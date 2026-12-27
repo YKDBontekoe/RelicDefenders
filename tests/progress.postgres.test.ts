@@ -9,7 +9,7 @@ import { reward } from './progress.fixture';
 
 /** Real PostgreSQL, separate from both production and the caller's fixture DB.
  * Only the random database created by this invocation can be dropped. */
-test(
+void test(
   'PostgreSQL progression, escrow, friend boundaries and season transfer',
   { skip: !process.env.TEST_DATABASE_URL },
   async (t) => {
@@ -162,6 +162,8 @@ test(
       assert.equal((await s.social(c, 'eternal')).messages.length, 0);
       await pool.query("update messages set created_at=now()-interval '31 days' where owner=$1", [a]);
       assert.equal((await s.social(b, 'eternal')).messages.length, 0);
+      await s.maintenance();
+      assert.equal((await pool.query('select 1 from messages where owner=$1', [a])).rowCount, 0);
       await interact(a, { type: 'message', player: b, body: 'Again' });
       await interact(b, { type: 'block', player: a });
       assert.equal((await s.social(a, 'eternal')).friends.length, 0);
@@ -277,14 +279,19 @@ test(
       await assert.rejects(interact(a, { type: 'bid', listing, amount: 80 }), /another player/);
       await assert.rejects(interact(b, { type: 'bid', listing, amount: 72 }), /higher bid/);
       await interact(b, { type: 'bid', listing, amount: 81 });
-      assert.equal((await self(b)).money.gold, bob.money.gold - 81);
+      const leading = await self(b);
+      assert.equal(leading.money.gold, bob.money.gold - 81);
+      assert.equal((await s.status(b, 'eternal', leading.revision)).profile, undefined);
       await interact(c, { type: 'bid', listing, amount: 94 });
+      const refreshed = (await s.status(b, 'eternal', leading.revision)).profile;
+      assert.equal(refreshed?.id, b);
+      assert.equal(refreshed?.money.gold, bob.money.gold);
       assert.equal((await self(b)).money.gold, bob.money.gold);
       assert.equal((await self(c)).money.gold, chris.money.gold - 94);
       await assert.rejects(interact(a, { type: 'withdraw', listing }), /completion/);
       await assert.rejects(interact(c, { type: 'bid', listing, amount: 99 }), /lead/);
       await pool.query("update market_listings set expires=now()-interval '1 second' where id=$1", [listing]);
-      await Promise.all([s.social(a, 'eternal'), s.social(c, 'eternal')]);
+      await Promise.all([s.maintenance(), s.social(a, 'eternal'), s.social(c, 'eternal')]);
       assert.equal((await self(c)).items.at(-1)!.id, item);
       assert.equal((await self()).money.gold, p.money.gold + 94 - marketFee(p, 94));
       const v = await act(a, { type: 'buy', kind: 'weapon', id: 4 });
@@ -369,6 +376,32 @@ test(
         );
         assert.equal(mismatch.rowCount, 0);
         assert.equal((await pool.query('select * from season_transfers where owner=$1', [a])).rowCount, 1);
+      },
+    );
+    await t.test(
+      'the outbox publishes revision hints and cleans expired hints without removing receipts',
+      async () => {
+        const events = await s.pendingEvents(1000);
+        assert.ok(events.length > 2);
+        for (const row of events) {
+          assert.deepEqual(Object.keys(row).sort(), ['created', 'id', 'owner', 'realm', 'revision']);
+          assert.ok(row.revision > 0);
+        }
+        const first = events[0],
+          last = events.at(-1)!;
+        assert.equal((await s.pendingEvents(1, 1))[0].id, events[1].id);
+        await s.published([first.id, last.id]);
+        await s.published([first.id]);
+        assert.equal((await s.pendingEvents(1000)).length, events.length - 2);
+        await pool.query("update game_outbox set published_at=now()-interval '8 days' where id=$1", [
+          first.id,
+        ]);
+        const before = (await pool.query('select count(*) as count from receipts')).rows[0].count;
+        await s.maintenance();
+        assert.equal((await pool.query('select id from game_outbox where id=$1', [first.id])).rowCount, 0);
+        assert.equal((await pool.query('select id from game_outbox where id=$1', [last.id])).rowCount, 1);
+        assert.equal((await s.pendingEvents(1000)).length, events.length - 2);
+        assert.equal((await pool.query('select count(*) as count from receipts')).rows[0].count, before);
       },
     );
   },

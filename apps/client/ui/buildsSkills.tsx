@@ -1,5 +1,56 @@
 import { useState } from 'preact/hooks';
-import { Check, ChevronRight, Crown, LockKeyhole, Minus, Plus, RotateCcw, Sparkles } from 'lucide-preact';
+import {
+  Check,
+  ChevronRight,
+  Crown,
+  Minus,
+  Plus,
+  RotateCcw,
+  Sun,
+  MoonStar,
+  Heart,
+  ArrowUpFromLine,
+  Scale,
+  ScanEye,
+  Hourglass,
+  Shield,
+  Swords,
+  Droplet,
+  Feather,
+  Bird,
+  Crosshair,
+  Castle,
+  Gem,
+  HeartPulse,
+  Orbit,
+  WandSparkles,
+  PawPrint,
+  Target,
+  Skull,
+  Bomb,
+  PackageOpen,
+  Wind,
+  ShieldCheck,
+  Dices,
+  Cross,
+  Hammer,
+  Clock,
+  Eye,
+  Bolt,
+  Flame,
+  Zap,
+  ArrowUpRight,
+  Axe,
+  Sprout,
+  RefreshCw,
+  Move,
+  Hand,
+  LockKeyholeOpen,
+  Shell as ShellIcon,
+  CircleDot,
+  Waypoints,
+} from 'lucide-preact';
+import type { Stat } from '../../../packages/sim/types';
 import { abilities, classes, defenses, weapons } from '../../../packages/content';
 import {
   masteryRequired,
@@ -58,18 +109,73 @@ function removeSkill(n: Skill, from: number[]): number[] {
     path = valid;
   }
 }
+const emblems: Partial<Record<Stat, typeof Heart>> = {
+  health: Heart,
+  armor: Shield,
+  damage: Swords,
+  move: Feather,
+  jump: Bird,
+  crit: Crosshair,
+  towerDamage: Castle,
+  mana: Gem,
+  healing: Cross,
+  elemental: Orbit,
+  abilityDamage: WandSparkles,
+  petDamage: PawPrint,
+  eliteDamage: Skull,
+  splash: Bomb,
+  reload: PackageOpen,
+  range: Target,
+  regen: Sprout,
+  dodge: Wind,
+  weakpoint: Eye,
+  lifesteal: Droplet,
+  towerHealth: ShieldCheck,
+  repair: Hammer,
+  towerSpeed: Bolt,
+  towerRange: ScanEye,
+  towerCost: Gem,
+  magazine: ShellIcon,
+  duration: Hourglass,
+  speed: Zap,
+  resource: Flame,
+  cooldown: Clock,
+  petCooldown: RefreshCw,
+  ultimate: Crown,
+  bossDamage: Skull,
+  pierce: ArrowUpRight,
+  critDamage: Dices,
+  execute: Axe,
+  knockback: Hand,
+  split: Waypoints,
+  echoes: CircleDot,
+};
+function glyph(n: Skill) {
+  if (n.name.endsWith(' · Sun')) return Sun;
+  if (n.name.endsWith(' · Moon')) return MoonStar;
+  if (n.name === 'Focus') return ScanEye;
+  if (n.name === 'Balance') return Scale;
+  if (n.name === 'Blood oath') return Droplet;
+  if (n.name === 'Vantage') return Target;
+  if (n.name === 'Field medicine') return HeartPulse;
+  if (n.name === 'Sharpshooter') return Crosshair;
+  if (n.unlock) return LockKeyholeOpen;
+  if (n.mobility) return n.mobility === 'glide' ? Bird : n.mobility === 'wallRun' ? ArrowUpFromLine : Move;
+  return emblems[Object.keys(n.stats)[0] as Stat] || Orbit;
+}
 function BranchIcon({ b }: { b: Branch }) {
   if (b.tree === 'ability') return <Art sheet="abilities" n={b.subject} />;
   if (b.tree === 'defense') return <Art sheet="defenses" n={b.subject} />;
   if (b.tree === 'class') return <Art sheet="heroes" n={b.subject} />;
   if (b.nodes[0].weapon !== undefined) return <Art sheet="equipment" n={b.nodes[0].weapon} />;
+  const Icon = glyph(b.nodes[0]);
   return (
-    <span class="runeGlyph">
-      <Sparkles />
+    <span class="pathEmblem">
+      <Icon />
     </span>
   );
 }
-const columns = [50, 25, 75, 25, 75, 50, 25, 75, 25, 75, 25, 75];
+const columns = [50, 31, 69, 25, 75, 50, 30, 70, 24, 76, 29, 71];
 const rows = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6];
 function Tree({
   b,
@@ -83,11 +189,28 @@ function Tree({
   draft: number[];
 }) {
   const height = rows[b.nodes.length - 1] + 1;
-  const y = (i: number) => ((rows[i] + 0.5) * 100) / height;
+  const y = (i: number) => ((rows[i] + 0.43) * 100) / height;
+  const preview = pathTo(node, draft);
   return (
     <div class="skillScroll scroll grow">
-      <div class="skillTree" style={{ minHeight: height * 3.85 + 'rem' }}>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <div class="skillTree" style={{ minHeight: height * 5.57 + 'rem' }}>
+        <svg class="orrery" aria-hidden="true" viewBox="-200 -200 400 400">
+          <g fill="none" stroke="currentColor">
+            {[92, 127, 137, 182, 187].map((r) => (
+              <circle r={r} strokeWidth=".7" />
+            ))}
+            <circle r={133} strokeWidth="4" strokeDasharray=".75 14.19" />
+            <circle r={179} strokeWidth="3" strokeDasharray="1 9" />
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+              <g transform={'rotate(' + a + ')'}>
+                <path d="M0 -196 L8 -182 0 -162 -8 -182 Z M0 -172 V-139 M0 -124 V-89" />
+                <path d="M0 -190 L3 -182 0 -176 -3 -182 Z" fill="currentColor" />
+              </g>
+            ))}
+            <path d="M0 -138 97 97 -138 0 97 -97 0 138 -97 -97 138 0 -97 97Z" opacity=".51" />
+          </g>
+        </svg>
+        <svg class="constellation" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {b.nodes.flatMap((n, i) =>
             n.parents.map((parent) => {
               const j = parent - b.nodes[0].id;
@@ -98,7 +221,13 @@ function Tree({
                   x2={columns[j]}
                   y2={y(j)}
                   vector-effect="non-scaling-stroke"
-                  class={draft.includes(n.id) && draft.includes(parent) ? 'lit' : ''}
+                  class={
+                    draft.includes(n.id) && draft.includes(parent)
+                      ? 'lit'
+                      : preview.includes(n.id) && preview.includes(parent)
+                        ? 'planned'
+                        : ''
+                  }
                 />
               );
             }),
@@ -106,26 +235,35 @@ function Tree({
         </svg>
         {b.nodes.map((n, i) => {
           const active = draft.includes(n.id);
+          const Emblem = glyph(n);
           return (
             <button
               type="button"
               class={'skillNode ' + (active ? 'active ' : '') + (n.excludes?.length ? 'keystone' : '')}
+              aria-label={
+                n.name +
+                ' · ' +
+                n.cost +
+                ' ' +
+                (n.cost === 1 ? 'point' : 'points') +
+                (active ? ' · learned' : '')
+              }
               aria-pressed={node.id === n.id}
               title={n.description}
               onClick={() => select(n)}
               style={{ left: columns[i] + '%', top: y(i) + '%' }}
             >
-              {active ? (
-                <Check />
-              ) : n.excludes?.length ? (
-                <Crown />
-              ) : n.unlock ? (
-                <LockKeyhole />
-              ) : (
-                <span class="skillGem">◆</span>
-              )}
-              <span class="truncate">{n.name}</span>
-              <b>{n.cost}</b>
+              <span class="constellationGem">
+                <Emblem />
+                {active ? (
+                  <b>
+                    <Check />
+                  </b>
+                ) : (
+                  <b>{n.cost}</b>
+                )}
+              </span>
+              <span class="nodeTitle truncate">{n.name}</span>
             </button>
           );
         })}
@@ -316,7 +454,10 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
       <Panel>
         {b ? (
           <>
-            <Head extra={<small>{b.title}</small>}>{b.name}</Head>
+            <div class="treeHeading">
+              <span class="kicker">{b.title}</span>
+              <h2>{b.name}</h2>
+            </div>
             {b.tree === 'ability' || b.tree === 'defense' ? (
               <Assign h={h} b={b} key={b.name} />
             ) : b.nodes[0].weapon !== undefined ? (
@@ -325,19 +466,17 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
                 {proficiency(p.weapons[b.nodes[0].weapon])} / 50
               </small>
             ) : (
-              <small>
-                Choose a node to preview its path. Each branch ends in a choice between two keystones.
-              </small>
+              <small>Choose a skill to trace its path. Pick one of two keystones.</small>
             )}
             <Tree b={b} node={n} select={(s) => pick(s.id)} draft={draft} />
             <div class="row between">
               <small class="aqua">
-                <Check /> Selected
+                <Check /> Learned
               </small>
               <small>
                 <Crown /> Keystone
               </small>
-              <small>Cost on right</small>
+              <small class="honey">Gold path · Preview</small>
             </div>
           </>
         ) : (
@@ -364,10 +503,11 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
         <div class="scroll grow stack">
           {n && (
             <>
-              <div class="buildBand stack">
-                <h3 class="honey">{n.name}</h3>
+              <div class="skillDetail stack">
+                <div class="kicker">{n.excludes?.length ? 'Keystone' : n.branch}</div>
+                <h2>{n.name}</h2>
                 <b>{n.description}</b>
-                {!!n.excludes?.length && <small>Exclusive with {skillTree[n.excludes![0]].name}</small>}
+                {!!n.excludes?.length && <small>Exclusive with {skillTree[n.excludes[0]].name}</small>}
                 {delta.gain.length + delta.loss.length > 1 && (
                   <>
                     {changes('Gain', delta.gain, 'leaf')}

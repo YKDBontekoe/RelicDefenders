@@ -495,7 +495,7 @@ function ListingDetails({ listing, browse }: { listing: Listing; browse: (owner:
   const item = options.find((i) => assetId(i) === selected) ?? options[0];
   const fee = marketFee(p, price);
   const deposit = auction?.bidder?.id === p.id ? auction.bid : 0;
-  const canPurchase = !!order ? !!item : p.money.gold + deposit >= price;
+  const canPurchase = order ? !!item : p.money.gold + deposit >= price;
   const withdraw = () => {
     ask(
       'Withdraw listing?',
@@ -1307,7 +1307,9 @@ function parseInvite(body: string) {
       (r === 'eternal' || r === 'seasonal')
     )
       return { room, invite, realm: r };
-  } catch {}
+  } catch {
+    // Most messages are ordinary text and have no invitation to parse.
+  }
   return null;
 }
 function MessageBody({ body, mine }: { body: string; mine: boolean }) {
@@ -1355,9 +1357,10 @@ function Messages({
   const entries = data.messages.filter(
     (e) => e.from.id === selectedFriend?.id || e.to.id === selectedFriend?.id,
   );
+  const lastSentAt = entries.at(-1)?.time;
   useEffect(() => {
     if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
-  }, [selectedFriend?.id, entries.at(-1)?.time]);
+  }, [selectedFriend?.id, lastSentAt]);
   if (!selectedFriend)
     return (
       <Empty title="No conversations">
@@ -1446,7 +1449,7 @@ function tradePeer(t: Trade) {
 }
 function describeSide(t: Trade, n: number) {
   return (
-    [t.offers[n].gold ? money(t.offers[n].gold!) : null, ...t.preview[n].map(describeGoods)]
+    [t.offers[n].gold ? money(t.offers[n].gold) : null, ...t.preview[n].map(describeGoods)]
       .filter(Boolean)
       .join(', ') || 'Nothing'
   );

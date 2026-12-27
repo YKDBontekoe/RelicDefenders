@@ -1,12 +1,11 @@
 import { fileURLToPath } from 'node:url';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type { Pool } from 'pg';
 import type { Action, Realm, SocialAction } from '../progression/types';
 import { inspection } from '../progression/build';
 import { applyAction, applyReward } from '../progression/profile';
 import { requireRule } from '../progression/loot';
-import type { Reward } from '../sim/types';
 import * as db from './schema';
 import {
   activeSeason,
@@ -19,6 +18,7 @@ import {
   openProfiles,
   readProfile,
   schemaLock,
+  scope,
   seen,
   writeProfiles,
   type Database,
@@ -27,6 +27,7 @@ import { parseAction, parseId, parseRealm, parseSocial } from './validation';
 import { blocked, exchange, getSocial, reclaimExpired } from './market';
 import { rollSeason } from './season';
 
+export type QueuedReward = { realm: Realm; season: string; reward: db.RecordedReward };
 export class GameStore {
   readonly db: Database;
   constructor(readonly pool: Pool) {
@@ -127,26 +128,86 @@ export class GameStore {
       return p;
     });
   }
-  async settle(id: string, realm: Realm, r: Reward) {
-    requireRule(id === r.playerId, 'Invalid reward owner.');
-    const run = parseId(r.config.runId);
-    const operation = 'reward:' + run + ':' + r.key;
+  /** Queue the server's original roll before applying it. A duplicate delivery
+   * cannot replace a prior roll with a different payload. */
+  async stageRewards(batch: QueuedReward[]) {
+    if (!batch.length) return;
+    await this.db.transaction(async (tx) => {
+      await fence(tx);
+      await tx
+        .insert(db.pendingRewards)
+        .values(
+          batch.map(({ realm, season, reward }) => ({
+            owner: parseId(reward.playerId),
+            realm: parseRealm(realm),
+            season,
+            run: parseId(reward.config.runId),
+            checkpoint: reward.key,
+            reward,
+          })),
+        )
+        .onConflictDoNothing();
+    });
+  }
+  async pendingRewards() {
+    const records = await this.db.select().from(db.pendingRewards).orderBy(db.pendingRewards.sequence);
+    return records.map(({ owner, realm, season, reward, run, checkpoint }) => {
+      requireRule(
+        owner === reward.playerId && run === reward.config.runId && checkpoint === reward.key,
+        'Inconsistent reward queue.',
+      );
+      return { realm: parseRealm(realm), season, reward };
+    });
+  }
+  async settle(id: string, realm: Realm, incoming: db.RecordedReward) {
+    requireRule(id === incoming.playerId, 'Invalid reward owner.');
+    const run = parseId(incoming.config.runId);
+    const operation = 'reward:' + run + ':' + incoming.key;
     return this.db.transaction(async (tx) => {
       await fence(tx);
       const ctx = context(),
         [p] = await openProfiles(tx, [id], realm, ctx.now);
+      const pending = db.pendingRewards;
+      const [queued] = await tx
+        .delete(pending)
+        .where(
+          and(
+            eq(pending.owner, id),
+            eq(pending.realm, realm),
+            eq(pending.run, run),
+            eq(pending.checkpoint, incoming.key),
+          ),
+        )
+        .returning();
       if (await seen(tx, id, realm, operation)) return p;
+      const r = queued?.reward ?? incoming;
+      requireRule(!queued || queued.season === p.season, 'This reward belongs to another season.');
+      requireRule(
+        id === r.playerId && run === r.config.runId && incoming.key === r.key,
+        'Inconsistent reward queue.',
+      );
       const before = structuredClone(p);
       await tx
         .insert(db.runs)
-        .values({ id: run, realm, season: p.season, config: r.config })
+        .values({
+          id: run,
+          realm,
+          season: p.season,
+          config: { ...r.config, contentRevision: r.contentRevision },
+        })
         .onConflictDoNothing();
       const [record] = await tx.select().from(db.runs).where(eq(db.runs.id, run));
       requireRule(
         record.realm === realm && record.season === p.season,
         'This run belongs to another realm or season.',
       );
-      const loot: Reward['loot'] = [];
+      requireRule(
+        !r.contentRevision ||
+          !record.config.contentRevision ||
+          r.contentRevision === record.config.contentRevision,
+        'This run belongs to another content revision.',
+      );
+      const loot: db.RecordedReward['loot'] = [];
       if (r.loot.length) {
         const fresh = await tx
           .insert(db.claims)
@@ -168,12 +229,63 @@ export class GameStore {
     });
   }
   async social(id: string, realm: Realm) {
+    return (await this.status(id, realm)).social;
+  }
+  /** Camp clients do not have a room socket. Only attach their own profile
+   * when another session, counterparty or expired listing has changed it. */
+  async status(id: string, realm: Realm, revision?: number) {
     return this.db.transaction(async (tx) => {
       parseRealm(realm);
       parseId(id);
       await fence(tx, true);
-      await reclaimExpired(tx, realm, Date.now());
-      return getSocial(tx, id, realm);
+      const now = Date.now();
+      await reclaimExpired(tx, realm, now);
+      const social = await getSocial(tx, id, realm);
+      if (revision !== undefined) {
+        const [latest] = await tx
+          .select({ revision: db.realms.revision })
+          .from(db.realms)
+          .where(scope(db.realms, id, realm));
+        if (latest && latest.revision > revision) {
+          const [profile] = await openProfiles(tx, [id], realm, now);
+          return { social, profile };
+        }
+      }
+      return { social };
+    });
+  }
+  /** Only version invalidations leave the transactional outbox. The recipient
+   * reloads their own profile from PostgreSQL, never a counterparty's payload. */
+  async pendingEvents(limit = 128, offset = 0) {
+    const e = db.outbox,
+      r = db.receipts;
+    const rows = await this.db
+      .select({ id: e.id, owner: e.owner, realm: e.realm, revision: r.revision, created: e.created })
+      .from(e)
+      .innerJoin(r, and(eq(e.owner, r.owner), eq(e.realm, r.realm), eq(e.operation, r.operation)))
+      .where(isNull(e.published))
+      .orderBy(e.created, e.id)
+      .limit(limit)
+      .offset(offset);
+    return rows.map((row) => ({ ...row, realm: parseRealm(row.realm) }));
+  }
+  async published(ids: string[]) {
+    if (!ids.length) return;
+    await this.db
+      .update(db.outbox)
+      .set({ published: new Date() })
+      .where(and(inArray(db.outbox.id, ids), isNull(db.outbox.published)));
+  }
+  /** Keep spent receipts and ledgers. Remove only delivered notices and
+   * expired messages, and settle idle auctions even without a status request. */
+  async maintenance(now = Date.now()) {
+    const day = 86400000;
+    await this.db.transaction(async (tx) => {
+      await fence(tx, true);
+      await reclaimExpired(tx, 'eternal', now);
+      await reclaimExpired(tx, 'seasonal', now);
+      await tx.delete(db.messages).where(lt(db.messages.created, new Date(now - 30 * day)));
+      await tx.delete(db.outbox).where(lt(db.outbox.published, new Date(now - 7 * day)));
     });
   }
   async interact(id: string, realm: Realm, request: string, input: SocialAction) {

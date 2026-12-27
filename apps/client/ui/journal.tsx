@@ -163,7 +163,7 @@ function model(p: Profile, entry: Discovery, step: number): View {
     case 'Armor':
       return { ...base, kind: 'armor', id: hero.appearance?.armor ?? 0, hero };
     case 'Runes':
-      return { ...base, kind: 'rune', id: runeTypes[id].element };
+      return { ...base, kind: 'rune', id: runeTypes[id].element, variant: id };
     case 'Pets':
       return { ...base, kind: 'pet', id, stage: step % 3, rare: step >= 3 };
     case 'Bestiary':

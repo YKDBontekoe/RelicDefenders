@@ -1,0 +1,13 @@
+# Lockfiles, generated migrations and staged design inputs
+package-lock.json
+packages/db/migrations/
+docs/design/
+
+# Generated output
+**/node_modules/
+**/dist/
+**/coverage/
+.artifacts/
+.data/
+playwright-report/
+test-results/

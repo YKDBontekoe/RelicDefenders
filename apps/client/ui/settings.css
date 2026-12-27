@@ -1,27 +1,131 @@
-.systemScreen .stage{align-self:center;width:min(78rem,100%)}
-.settingsNav{width:clamp(216px,24vw,19rem);flex-shrink:0}
-.settingsNav nav .btn{text-align:left;justify-content:flex-start;min-height:3.3rem}
-.pref,.padBinding{display:flex;align-items:center;justify-content:space-between;gap:1em;border-bottom:1px solid var(--line);min-height:2.55rem;padding:.25rem .4rem .82rem}
-.pref>span,.padBinding>b{flex:1}
-.pref input[type="checkbox"]{width:1.55em;height:1.55em}
-.pref.slider input{width:47%;flex-shrink:1}
-.pref.slider b{text-align:right;width:5.25rem;font-family:var(--cond);color:var(--gold);font-size:1.12em}
-.bindingList button,.keyHelp>div{justify-content:space-between;gap:.45rem}
-.bindingList kbd{min-width:3.6em}
-.keyHelp>div{padding:.32rem .62rem;border-bottom:1px solid var(--line)}
-.padBinding select{width:62%}
-.tip{display:flex;gap:1.12rem;background:#0a122470;border:1px solid var(--line);border-radius:4px;padding:1.25rem}
-.tip>b{width:2.2rem;height:2.2rem;border-radius:50%;border:1px solid var(--brass);display:grid;place-items:center;flex:none;color:var(--gold);font-family:var(--serif)}
-.tip h3{margin:.15rem 0 .45rem}
-.quickGuide .scroll>.row{font-weight:600;min-height:1.72rem}
-.accountMain{display:flex;align-items:center;gap:1.4rem;padding:1rem 0}
-.accountMain img{width:5.6rem;filter:drop-shadow(0 6px 12px #020e21)}
-.accountMain h2,.accountMain p{overflow-wrap:anywhere}
-.accountMain p{user-select:text}
-.safetyCodes{user-select:text;display:grid;grid-template-columns:repeat(2,1fr);justify-items:center;gap:.25rem;padding:1rem;background:#050914;border-radius:4px}
-.authQr{width:13rem;align-self:center;border-radius:4px}
-.realmChoice{padding:1.2rem;align-items:flex-start;gap:1.05rem}
-.realmChoice svg{color:var(--gold);width:1.8em;height:1.8em}
-.realmChoice h3{margin-bottom:.55rem}
-.realmChoice p{font-size:.98rem}
-
+.systemScreen .stage {
+  align-self: center;
+  width: min(78rem, 100%);
+}
+.settingsNav {
+  width: clamp(216px, 24vw, 19rem);
+  flex-shrink: 0;
+}
+.settingsNav nav .btn {
+  text-align: left;
+  justify-content: flex-start;
+  min-height: 3.3rem;
+}
+.pref,
+.padBinding {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  border-bottom: 1px solid var(--line);
+  min-height: 2.55rem;
+  padding: 0.25rem 0.4rem 0.82rem;
+}
+.pref > span,
+.padBinding > b {
+  flex: 1;
+}
+.pref input[type='checkbox'] {
+  width: 1.55em;
+  height: 1.55em;
+}
+.pref.slider input {
+  width: 47%;
+  flex-shrink: 1;
+}
+.pref.slider b {
+  text-align: right;
+  width: 5.25rem;
+  font-family: var(--cond);
+  color: var(--gold);
+  font-size: 1.12em;
+}
+.bindingList button,
+.keyHelp > div {
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+.bindingList kbd {
+  min-width: 3.6em;
+}
+.keyHelp > div {
+  padding: 0.32rem 0.62rem;
+  border-bottom: 1px solid var(--line);
+}
+.padBinding select {
+  width: 62%;
+}
+.tip {
+  display: flex;
+  gap: 1.12rem;
+  background: #0a122470;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1.25rem;
+}
+.tip > b {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  border: 1px solid var(--brass);
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--gold);
+  font-family: var(--serif);
+}
+.tip h3 {
+  margin: 0.15rem 0 0.45rem;
+}
+.quickGuide .scroll > .row {
+  font-weight: 600;
+  min-height: 1.72rem;
+}
+.accountMain {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  padding: 1rem 0;
+}
+.accountMain img {
+  width: 5.6rem;
+  filter: drop-shadow(0 6px 12px #020e21);
+}
+.accountMain h2,
+.accountMain p {
+  overflow-wrap: anywhere;
+}
+.accountMain p {
+  user-select: text;
+}
+.safetyCodes {
+  user-select: text;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1rem;
+  background: #050914;
+  border-radius: 4px;
+}
+.authQr {
+  width: 13rem;
+  align-self: center;
+  border-radius: 4px;
+}
+.realmChoice {
+  padding: 1.2rem;
+  align-items: flex-start;
+  gap: 1.05rem;
+}
+.realmChoice svg {
+  color: var(--gold);
+  width: 1.8em;
+  height: 1.8em;
+}
+.realmChoice h3 {
+  margin-bottom: 0.55rem;
+}
+.realmChoice p {
+  font-size: 0.98rem;
+}

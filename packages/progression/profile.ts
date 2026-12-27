@@ -273,13 +273,13 @@ export function decorationIssue(p: Profile, d: Omit<Decoration, 'id'> & { id?: s
   if (Math.abs(d.x) > fortress.bounds - 1 || Math.abs(d.z) > fortress.bounds - 1)
     return 'Choose a location inside the fortress.';
   if (
-    [...fortress.facilities, ...fortress.targets, ...fortress.pads, fortress.spawn, ...fortress.secrets].some(
-      (q) => near(q, 2),
-    )
+    fortress.facilities.some((q) => near(q, 2.45)) ||
+    fortress.visits.some((q) => near(q, 1.25)) ||
+    [...fortress.targets, ...fortress.pads, fortress.spawn, ...fortress.secrets].some((q) => near(q, 2))
   )
     return 'Leave this area clear.';
   if (p.home.decor.some((q) => d.id !== q.id && near(q, 1.3))) return 'Another decoration is too close.';
-  const solids = fortress.solids.filter((s) => beneath(s, d.x, d.z, 0.15));
+  const solids = fortress.solids.filter((s) => beneath(s, d.x, d.z, 0.45));
   if (solids.some((s) => s.y < d.y + 1 && floorAt(s, d.z) > d.y + 0.01)) return 'Clear the wall.';
   if (Math.abs(d.y) > 0.01 && !solids.some((s) => Math.abs(floorAt(s, d.z) - d.y) < 0.01))
     return 'Place on a floor or roof.';
@@ -517,7 +517,7 @@ function grantLoot(p: Profile, loot: Loot, difficulty: number, ctx: Source) {
   if (rand() < (loot.boss >= 0 ? 0.4 : 0.06)) p.eggs[index(pets.length)]++;
   advance(p, 'drops');
 }
-export function applyReward(p: Profile, r: Reward, ctx: Source) {
+export function applyReward(p: Profile, r: Reward & { contentRevision?: string }, ctx: Source) {
   refreshChallenges(p, ctx.now);
   requireRule(r.playerId === p.id, 'Wrong reward owner.');
   if (r.config.map === 10 || r.config.mode === 7) {
@@ -557,6 +557,7 @@ export function applyReward(p: Profile, r: Reward, ctx: Source) {
     const key = [map, mode, difficulty].join('-');
     const record = {
       runId,
+      ...(r.contentRevision ? { contentRevision: r.contentRevision } : {}),
       map,
       mode,
       difficulty,

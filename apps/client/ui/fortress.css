@@ -1,9 +1,91 @@
-.roomsList{gap:.42rem}
-.roomsList .listrow{padding:.51rem .82rem}
-.roomsList svg{color:var(--brass);margin-right:.45rem}
-.roomsList .honey{font:600 .85rem var(--cond);letter-spacing:.12rem}
-.roomTitle{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1rem;padding:1.75rem 0}
-.roomTitle svg{width:3.4rem;height:3.4rem;color:var(--brass)}
-.fortressView .centerTrack button{box-shadow:0 6px 26px #050810a3;padding:.84rem 1.65rem}
-@media(max-height:760px){.roomTitle{padding:1rem 0}.roomTitle svg{width:2.52rem;height:2.52rem}.roomsList .listrow{padding:.5rem}}
-
+.fortressView {
+  background: linear-gradient(90deg, #08101cbf, transparent 46% 55%, #090f1d70);
+}
+.fortressView .directory {
+  gap: 1.04rem;
+  width: clamp(305px, 26vw, 490px);
+}
+.roomsList {
+  gap: 0.15rem;
+  mask-image: linear-gradient(transparent, black 2% 96%, transparent);
+  padding-block: 0.67rem;
+}
+.roomsList .listrow {
+  position: relative;
+  padding: 0.51rem 0.82rem;
+  gap: 1rem;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: #dae1e6;
+}
+.roomsList .listrow:hover {
+  background: #ffffff08;
+}
+.roomsList .listrow[aria-pressed='true'] {
+  color: var(--gold);
+  background: linear-gradient(90deg, #eabd7421, transparent);
+  box-shadow: inset 2px 0 #f7d29d;
+}
+.roomsList .listrow h3 {
+  font-size: 1.06rem;
+  font-weight: 580;
+}
+.roomsList .listrow small {
+  font-weight: 500;
+  margin-top: 0.18rem;
+}
+.roomsList .art {
+  width: 3.26rem;
+  border-radius: 50%;
+  border: 1px solid #d6c6ab7a;
+}
+.roomsList .honey {
+  font: 600 0.85rem var(--cond);
+  letter-spacing: 0.12rem;
+}
+.roomTitle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.56rem;
+  padding: 1.75rem 0 0.76rem;
+}
+.roomTitle .art {
+  width: clamp(72px, 10.6vh, 155px);
+  border-radius: 50%;
+  outline: 1px solid #f8dca987;
+  outline-offset: 4px;
+  margin-bottom: 0.65rem;
+}
+.roomTitle svg {
+  width: 1.26rem;
+  height: 1.26rem;
+  color: var(--brass);
+  margin-right: 0.52rem;
+}
+.roomTitle h2 {
+  font-size: 2.49rem;
+  line-height: 1.05;
+}
+.fortressView .centerTrack button {
+  background: var(--pane);
+  backdrop-filter: var(--frost);
+  box-shadow: var(--shine);
+  padding: 0.84rem 1.65rem;
+}
+@media (max-height: 760px) {
+  .roomTitle {
+    padding: 0.72rem 0 0.48rem;
+  }
+  .roomTitle h2 {
+    font-size: 2.18rem;
+  }
+  .roomTitle p {
+    font-size: 0.98rem;
+  }
+  .roomsList .listrow {
+    padding: 0.48rem;
+  }
+}

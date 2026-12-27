@@ -1,55 +1,443 @@
-import {createRenderer,type View,type DisplayHero} from '../../apps/client/render/index';
-const key=new URLSearchParams(location.search).get('scene')||'camp';
-const id=Number(key.match(/\d+/)?.[0]??0);
-const canvas=document.querySelector('canvas')!;
-const lowEffects=key.includes('low'),reducedMotion=key.includes('still');
-const hero:DisplayHero={classId:id%6};
-const yaw=key.includes('back')?Math.PI-.235:key.includes('side')?Math.PI*.489:undefined;
-async function scene():Promise<View>{
- if(key.startsWith('arena')||key.startsWith('top')||key.startsWith('build')||key.startsWith('aim')){
-  const {initPhysics,Mission}=await import('../../packages/sim');
-  const {classes}=await import('../../packages/content');
-  await initPhysics();
-  const map=id,classId=key.includes('melee')?0:2;
-  const m=new Mission({runId:'art',seed:714,map,mode:map===10?7:0,difficulty:0,modifiers:[]});
-  m.join('me','Player',[{id:'p',name:'Player',classId,level:12,weapons:classes[classId].weapons.map(id=>({id})),
-   defenses:[0,1,2,3].map(id=>({id})),abilities:[0,1,2,3].map(id=>({id})),ultimate:{id:24}}]);
-  const snapshot=m.snapshot();
-  if(key.includes('alt'))snapshot.state=1;
-  let look=yaw,pitch=-.145;
-  const me=snapshot.players[0];
-  if(key.includes('stairs')){me.x=12;me.z=10.63;look=.021;pitch=.241}
-  if(key.includes('upper')){me.x=12;me.z=19.833;me.y=4.114;look=.03;pitch=.211}
-  if(key.includes('bridge')){me.x=7;me.z=-2.68;look=-.151;pitch=-.229}
-  if(key.includes('water')){me.x=-.416;me.z=-1.38;look=.331;pitch=-.242}
-  if(key.includes('slate')){me.x=.211;me.z=10.48;look=-.314;pitch=-.142}
-  if(key.includes('ground')){me.x=.02;me.z=-7.412;look=-.014;pitch=-.621}
-  if(key.includes('western')){me.x=-4.89;me.z=13.748;look=-1.539;pitch=-.162}
-  if(key.includes('east')){me.x=9.417;me.z=-4.911;look=1.583;pitch=-.153}
-  return {mode:'mission',snapshot,me:'me',overhead:key.startsWith('top'),aiming:key.startsWith('aim'),building:key.startsWith('build'),pitch,distance:4.7,fov:66,yaw:look};
- }
- if(key.startsWith('camp'))return {mode:'camp',heroes:[id%6,(id+1)%6,(id+2)%6,(id+3)%6].map((classId,i)=>key.includes('solo')&&i>0?null:{classId}),selected:0};
- if(key.startsWith('world'))return {mode:'world',selected:id,yaw};
- for(const kind of ['pet','boss','enemy','defense','weapon','decor','map','rune','armor'] as const){
-  if(key.startsWith(kind))return {mode:'inspect',kind,id,yaw,hero};
- }
- return {mode:'hero',hero,yaw};
+import { createRenderer, type View, type DisplayHero } from '../../apps/client/render/index';
+const key = new URLSearchParams(location.search).get('scene') || 'camp';
+const canvas = document.querySelector('canvas')!;
+const lowEffects = key.includes('low'),
+  reducedMotion = key.includes('still');
+const yaw = key.includes('back') ? Math.PI - 0.235 : key.includes('side') ? Math.PI * 0.489 : undefined;
+async function scene(key: string): Promise<View> {
+  const id = Number(key.match(/\d+/)?.[0] ?? 0);
+  const hero: DisplayHero = { classId: id % 6 };
+  if (key.startsWith('arena') || key.startsWith('top') || key.startsWith('build') || key.startsWith('aim')) {
+    const { initPhysics, Mission } = await import('../../packages/sim');
+    const { classes } = await import('../../packages/content');
+    await initPhysics();
+    const map = id,
+      classId = Number(key.match(/class(\d+)/)?.[1] ?? (key.includes('melee') ? 0 : 2));
+    const m = new Mission({
+      runId: 'art',
+      seed: 714,
+      map,
+      mode: map === 10 ? 7 : 0,
+      difficulty: 0,
+      modifiers: [],
+    });
+    m.join('me', 'Player', [
+      {
+        id: 'p',
+        name: 'Player',
+        classId,
+        level: 12,
+        weapons: classes[classId].weapons.map((id) => ({ id })),
+        defenses: [0, 1, 2, 3].map((id) => ({ id })),
+        abilities: [0, 1, 2, 3].map((id) => ({ id })),
+        ultimate: { id: 24 },
+      },
+    ]);
+    const snapshot = m.snapshot();
+    m.dispose();
+    const { exhibitEnemy, exhibitTower } = await import('../../apps/client/render/exhibits');
+    const { layout, approachHeight } = await import('../../packages/content/layout');
+    const arena = layout(map, 714);
+    if (key.includes('stress')) {
+      // Draw a consistent, intentionally crowded synthetic snapshot. These are
+      // visual fixtures, independent of the per-mode caps on enemies and DU.
+      for (let j = 0; j < 120; j++) {
+        const mob = exhibitEnemy(j % 20, false);
+        mob.id = 200 + j;
+        mob.x = ((j % 11) - 5) * 1.432 + Math.cos(j * 2.7) * 0.382;
+        mob.z = -1.73 + Math.floor(j / 11) * 1.415;
+        mob.y = approachHeight(arena, mob.x, mob.z) + (mob.flying ? 1.39 : 0);
+        mob.elite = j % 9 === 1;
+        snapshot.enemies.push(mob);
+      }
+      for (let j = 0; j < 24; j++) {
+        const tower = exhibitTower(j, 0, (j % 5) + 1, j % 8);
+        tower.x = (j % 2 ? -1 : 1) * (2.9 + ((j >> 1) % 4) * 1.793);
+        tower.z = -4.18 + Math.floor(j / 8) * 4.382;
+        tower.y = approachHeight(arena, tower.x, tower.z);
+        tower.id = 200 + j;
+        snapshot.towers.push(tower);
+      }
+      for (let j = 0; j < 4; j++) {
+        const peer = j ? structuredClone(snapshot.players[0]) : snapshot.players[0];
+        if (j) {
+          peer.id = 'peer' + j;
+          peer.x = [0, 3, -2.91, 5.6][j];
+          peer.z = -6.581;
+          peer.vx = j === 2 ? -2 : 1;
+          peer.vz = 4.2;
+          snapshot.players.push(peer);
+        }
+        const actor = peer.deck[0];
+        actor.classId = [2, 0, 1, 4][j];
+        actor.weapons[0] = classes[actor.classId].weapons[0];
+        actor.pet = [2, 0, 3, 7][j];
+        actor.stage = j % 3;
+      }
+      snapshot.phase = 'combat';
+      snapshot.tick = 83;
+    }
+    if (key.includes('pack')) {
+      for (let j = 0; j < 20; j++) {
+        const mob = exhibitEnemy(j, false);
+        mob.id = 41 + j;
+        mob.x = ((j % 6) - 2.5) * 1.739;
+        mob.z = 1.84 + Math.floor(j / 6) * 3.11;
+        snapshot.enemies.push(mob);
+      }
+      for (let j = 0; j < 5; j++) {
+        const tower = exhibitTower([0, 2, 6, 9, 13][j], 0, j + 1, j % 2);
+        tower.x = (j < 2 ? -1 : 1) * (3.1 + (j % 3) * 1.77);
+        tower.z = -3.48;
+        tower.id = j + 1;
+        snapshot.towers.push(tower);
+      }
+      snapshot.phase = 'combat';
+      snapshot.tick = 83;
+      snapshot.effects = [
+        {
+          id: 34,
+          x: 1.41,
+          y: 0,
+          z: -1.71,
+          kind: 'wedge',
+          radius: 2.33,
+          element: 0,
+          start: 60,
+          end: 98,
+          hostile: true,
+          to: { x: 1.71, y: 0, z: -5.28 },
+        },
+        {
+          id: 35,
+          x: -2.17,
+          y: 0.45,
+          z: -2.322,
+          kind: 'explosion',
+          radius: 1.851,
+          element: 1,
+          start: 79,
+          end: 98,
+          hostile: false,
+        },
+        {
+          id: 36,
+          x: 4.877,
+          y: 1,
+          z: -3.48,
+          kind: 'bolt',
+          radius: 0.114,
+          element: 3,
+          start: 80,
+          end: 92,
+          hostile: false,
+          to: { x: 4.34, y: 0.76, z: 1.841 },
+        },
+        {
+          id: 37,
+          x: 0,
+          y: 1.35,
+          z: -8,
+          kind: 'shot',
+          radius: 0.074,
+          element: 0,
+          start: 82,
+          end: 91,
+          hostile: false,
+          owner: 'me',
+          to: { x: 1.68, y: 0.681, z: 2.84 },
+        },
+      ];
+    }
+    if (key.includes('boss')) {
+      const mob = exhibitEnemy(map, true);
+      mob.id = 133;
+      mob.tell = 26;
+      mob.x = 1.416;
+      mob.z = -1.873;
+      snapshot.enemies.push(mob);
+      snapshot.phase = 'combat';
+    }
+    if (key.includes('alt')) snapshot.state = 1;
+    let look = yaw,
+      pitch = -0.145;
+    const me = snapshot.players[0];
+    const housing: Partial<Extract<View, { mode: 'mission' }>> = {};
+    if (map === 10) {
+      const scene = layout(10);
+      const room = key.match(/hall(\d+)/)?.[1];
+      if (room) {
+        const p = scene.facilities[Number(room)];
+        if (key.includes('talk')) housing.talkingTo = Number(room);
+        look = Math.abs(p.x) > Math.abs(p.z) ? (Math.sign(p.x) * Math.PI) / 2 : p.z < 0 ? Math.PI : 0;
+        me.x = p.x - Math.sin(look) * (key.includes('entry') ? -0.31 : 2.319);
+        me.z = p.z - Math.cos(look) * (key.includes('entry') ? -0.31 : 2.319);
+        pitch = -0.034;
+      }
+      const theme = Number(key.match(/theme(\d)/)?.[1] ?? 0),
+        light = Number(key.match(/light(\d)/)?.[1] ?? 1);
+      const weather = Number(key.match(/weather(\d)/)?.[1] ?? 0);
+      const decorated = key.includes('full');
+      housing.home = {
+        theme,
+        light,
+        weather,
+        music: 0,
+        secrets: [],
+        rooms: Array.from({ length: 12 }, (_, i) => i % 4),
+        decor: decorated
+          ? Array.from({ length: 12 }, (_, kind) => ({
+              id: String(kind),
+              kind,
+              x: ((kind % 6) - 2.5) * 2.34,
+              y: 0,
+              z: kind < 6 ? -4.267 : 0.554,
+              yaw: Math.PI,
+              variant: kind % 4,
+            }))
+          : [],
+      };
+      if (decorated || key.includes('pets')) {
+        housing.pets = Array.from({ length: 15 }, (_, kind) => ({
+          kind,
+          stage: kind % 3,
+          rare: kind === 7,
+          accessory: kind % 4,
+        }));
+        housing.residents = Array.from({ length: 16 }, (_, i) => ({ classId: i % 6 }));
+      }
+      if (key.includes('plot'))
+        housing.decorPreview = {
+          id: '',
+          x: -5,
+          y: 0,
+          z: 1,
+          kind: 4,
+          variant: 1,
+          yaw: Math.PI,
+          valid: !key.includes('bad'),
+        };
+    }
+    if (key.includes('pet')) {
+      me.deck[0].pet = Number(key.match(/pet(\d+)/)?.[1] ?? 0);
+      me.deck[0].stage = 2;
+    }
+    if (key.includes('run')) me.vz = 8.23;
+    if (key.includes('attack')) me.deck[0].fire = 5;
+    if (key.includes('stairs')) {
+      const step = arena.solids.find((s) => s.approach === 'steps')!;
+      me.x = step.x;
+      me.z = step.z - step.d * 0.5 - (key.includes('mid') ? -2.414 : 2.762);
+      me.y = approachHeight(arena, me.x, me.z);
+      look = 0.021;
+      pitch = 0.241;
+    }
+    if (key.includes('upper')) {
+      const step = arena.solids.find((s) => s.approach === 'steps')!;
+      me.x = step.x;
+      me.z = step.z + step.d * 0.382;
+      me.y = approachHeight(arena, me.x, me.z);
+      look = 0.03;
+      pitch = 0.211;
+    }
+    if (key.includes('bridge')) {
+      const span = arena.solids.findLast((s) => s.approach === 'crossing')!;
+      me.x = span.x;
+      me.z = span.z - span.d * 0.5 - (key.includes('mid') ? -1.447 : 2.688);
+      me.y = approachHeight(arena, me.x, me.z);
+      look = -0.151;
+      pitch = -0.229;
+    }
+    if (key.includes('water')) {
+      me.x = -0.416;
+      me.z = -1.38;
+      look = 0.331;
+      pitch = -0.242;
+    }
+    if (key.includes('slate')) {
+      me.x = 0.211;
+      me.z = 10.48;
+      look = -0.314;
+      pitch = -0.142;
+    }
+    if (key.includes('ground')) {
+      me.x = 0.02;
+      me.z = -7.412;
+      look = -0.014;
+      pitch = -0.621;
+    }
+    if (key.includes('western')) {
+      me.x = -4.89;
+      me.z = 13.748;
+      look = -1.539;
+      pitch = -0.162;
+    }
+    if (key.includes('east')) {
+      me.x = 9.417;
+      me.z = -4.911;
+      look = 1.583;
+      pitch = -0.153;
+    }
+    const ghost = key.startsWith('build')
+      ? { x: -1.1, y: 0, z: -4.38, kind: 2, yaw: 0.227, range: 7.8, arc: 2.29, valid: !key.includes('bad') }
+      : undefined;
+    if (ghost && key.includes('stairs')) {
+      ghost.x = me.x;
+      ghost.z = me.z + 1.452;
+      ghost.y = approachHeight(arena, ghost.x, ghost.z);
+    }
+    if (ghost && key.includes('bridge')) {
+      ghost.x = me.x;
+      ghost.z = me.z + 3.711;
+      ghost.y = approachHeight(arena, ghost.x, ghost.z);
+    }
+    return {
+      mode: 'mission',
+      snapshot,
+      ghost,
+      me: 'me',
+      overhead: key.startsWith('top'),
+      aiming: key.startsWith('aim'),
+      building: key.startsWith('build'),
+      pitch,
+      distance: 4.7,
+      fov: 66,
+      yaw: look,
+      ...housing,
+    };
+  }
+  if (key.startsWith('title')) return { mode: 'title' };
+  if (key.startsWith('camp'))
+    return {
+      mode: 'camp',
+      heroes: [id % 6, (id + 1) % 6, (id + 2) % 6, (id + 3) % 6].map((classId, i) =>
+        key.includes('solo') && i > 0
+          ? null
+          : { classId, pet: key.includes('pet') ? { kind: [2, 0, 3, 4][i], stage: i % 3 } : undefined },
+      ),
+      selected: 0,
+    };
+  if (key.startsWith('world')) return { mode: 'world', selected: id, yaw };
+  for (const kind of [
+    'pet',
+    'boss',
+    'enemy',
+    'defense',
+    'weapon',
+    'decor',
+    'map',
+    'rune',
+    'armor',
+  ] as const) {
+    if (key.startsWith(kind))
+      return {
+        mode: 'inspect',
+        kind,
+        id,
+        yaw,
+        hero,
+        variant: Number(key.match(/variant(\d+)/)?.[1] ?? 0),
+        stage: key.includes('grown') ? 2 : 0,
+        rare: key.includes('rare'),
+      };
+  }
+  if (key.includes('pet')) hero.pet = { kind: Number(key.match(/pet(\d+)/)?.[1] ?? 0) };
+  return { mode: 'hero', hero, yaw, closeup: key.includes('portrait') };
 }
-async function preview(){
- const p=await createRenderer(canvas);
- let n=0;
- const view={...await scene(),lowEffects,reducedMotion};
- function frame(){
-  p.frame(view);
-  if(++n===15){
-   console.log('READY',JSON.stringify(p.stats()));
-   const pins=view.mode==='camp'?p.campPins():view.mode==='world'?p.worldPins():null;
-   if(pins)console.log('PINS',JSON.stringify(pins.map(q=>[Math.round(q.x/innerWidth*100),Math.round(q.y/innerHeight*100)])));
+async function preview() {
+  const awaitLayout = await import('../../packages/content/layout');
+  const started = performance.now();
+  const p = await createRenderer(canvas);
+  const bootMs = performance.now() - started;
+  let n = 0;
+  const tour = key.includes('tour')
+    ? [
+        'title',
+        'camp0pet',
+        'portrait2',
+        'hero5',
+        'boss8',
+        'armor6',
+        'world9',
+        'arena0packboss',
+        'top0packboss',
+        'arena10full',
+        'arena10hall9talk',
+        'arena10hall1talk',
+        'build0',
+        'arena0stressboss',
+        'camp0solopet',
+      ]
+    : [key];
+  const views = await Promise.all(
+    tour.map(async (sceneKey) => ({ ...(await scene(sceneKey)), lowEffects, reducedMotion })),
+  );
+  const profile = key.includes('measure'),
+    resize = key.includes('resize');
+  const times: number[] = [],
+    cpu: number[] = [],
+    gpu: number[] = [];
+  let last = 0;
+  function range(values: number[]) {
+    const sorted = values.slice().sort((a, b) => a - b);
+    return [0.5, 0.95, 0.99].map((k) => Number((sorted[Math.floor(k * sorted.length)] || 0).toFixed(3)));
+  }
+  function frame() {
+    const view = views[Math.min(views.length - 1, Math.floor(n / 21))];
+    if (view.mode === 'mission' && key.includes('run')) {
+      const { layout, approachHeight } = awaitLayout;
+      const actor = view.snapshot.players[0];
+      actor.z += actor.vz / 60;
+      actor.y = approachHeight(layout(view.snapshot.map, 714), actor.x, actor.z);
+    }
+    if (resize) {
+      const ratio = n < 18 ? 1 : n < 33 ? 0.71 : n < 51 ? 0.94 : 1;
+      canvas.style.width = innerWidth * ratio + 'px';
+      canvas.style.height = innerHeight * ratio + 'px';
+      if (view.mode === 'mission') view.overhead = n > 24 && n < 47;
+    }
+    const time = performance.now();
+    p.frame(view);
+    if (profile && n >= 47) {
+      times.push(time - last);
+      cpu.push(performance.now() - time);
+      gpu.push(p.stats().gpuMs);
+    }
+    last = time;
+    if (++n === (profile ? 227 : resize ? 76 : views.length * 21)) {
+      const result = { ...p.stats(), bootMs: Math.round(bootMs) };
+      if (profile)
+        console.log(
+          'METRICS',
+          JSON.stringify({
+            samples: times.length,
+            frameMs: range(times),
+            cpuMs: range(cpu),
+            gpuMs: range(gpu),
+            fps: Math.round((1000 * times.length) / times.reduce((a, b) => a + b, 0)),
+          }),
+        );
+      if (resize && (result.width !== innerWidth || result.height !== innerHeight))
+        throw Error('Unexpected game surface size after resize');
+      if (key.includes('fallback') && (result.model !== 'generated' || result.surface !== 'generated'))
+        throw Error('Missing local asset fallback');
+      if (!key.includes('fallback') && (result.model !== 'meshopt' || result.surface !== 'ktx2'))
+        throw Error('Compressed assets failed to load');
+      console.log('READY', JSON.stringify(result));
+      const pins = view.mode === 'camp' ? p.campPins() : view.mode === 'world' ? p.worldPins() : null;
+      if (pins)
+        console.log(
+          'PINS',
+          JSON.stringify(
+            pins.map((q) => [Math.round((q.x / innerWidth) * 100), Math.round((q.y / innerHeight) * 100)]),
+          ),
+        );
+    }
+    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
- }
- requestAnimationFrame(frame);
 }
-if(key.startsWith('row')||key.startsWith('close'))await import('./actors');
+if (key.startsWith('row') || key.startsWith('close')) await import('./actors');
+else if (key.startsWith('zoo')) await import('./gallery');
+else if (key.startsWith('models')) await import('./models');
 else await preview();
-

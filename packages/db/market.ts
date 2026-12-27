@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { marketFee } from '../progression/catalog';
 import { requireRule } from '../progression/loot';
 import { describeGoods, matchesOrder, release, reserve, saleOffer, validOrder } from '../progression/trade';
@@ -136,20 +136,18 @@ export async function reclaimExpired(tx: Tx, realm: Realm, now: number, all = fa
       release(p, saleOffer(l.data.sale), winner);
       const fee = marketFee(p, auction.bid);
       p.money.gold += auction.bid - fee;
-      await tx
-        .insert(db.transfers)
-        .values({
-          id: l.id,
-          owner: p.id,
-          target: winner.id,
-          realm,
-          season: p.season,
-          kind: 'market',
-          name: describeGoods(l.data.sale),
-          price: auction.bid,
-          fee,
-          details: l.data,
-        });
+      await tx.insert(db.transfers).values({
+        id: l.id,
+        owner: p.id,
+        target: winner.id,
+        realm,
+        season: p.season,
+        kind: 'market',
+        name: describeGoods(l.data.sale),
+        price: auction.bid,
+        fee,
+        details: l.data,
+      });
     } else cancelListing(p, l.data);
     await tx.delete(db.listings).where(eq(db.listings.id, l.id));
     await writeProfiles(
@@ -299,7 +297,6 @@ export async function exchange(
       break;
     case 'message':
       requireRule(friends, 'Only friends can exchange messages.');
-      await tx.delete(db.messages).where(lt(db.messages.created, new Date(now - 30 * 86400000)));
       await tx.insert(db.messages).values({ id: randomUUID(), owner: id, target: a.player, body: a.body });
       break;
     case 'trade': {
@@ -360,20 +357,18 @@ export async function exchange(
         release(other, trade.offers[them], complete ? self : undefined);
         await removeTrade(tx, trade);
         if (complete)
-          await tx
-            .insert(db.transfers)
-            .values({
-              id: trade.id,
-              owner: id,
-              target: other.id,
-              realm,
-              season: self.season,
-              kind: 'direct',
-              name: 'Direct trade',
-              price: (trade.offers[me].gold ?? 0) + (trade.offers[them].gold ?? 0),
-              fee: 0,
-              details: trade,
-            });
+          await tx.insert(db.transfers).values({
+            id: trade.id,
+            owner: id,
+            target: other.id,
+            realm,
+            season: self.season,
+            kind: 'direct',
+            name: 'Direct trade',
+            price: (trade.offers[me].gold ?? 0) + (trade.offers[them].gold ?? 0),
+            fee: 0,
+            details: trade,
+          });
       } else await tx.update(db.trades).set({ data: trade }).where(eq(db.trades.id, trade.id));
       break;
     }
@@ -451,20 +446,18 @@ export async function exchange(
       const fee = marketFee(seller, data.price);
       seller.money.gold += data.price - fee;
       await tx.delete(db.listings).where(eq(db.listings.id, data.id));
-      await tx
-        .insert(db.transfers)
-        .values({
-          id: data.id,
-          owner: seller.id,
-          target: buyer.id,
-          realm,
-          season: self.season,
-          kind: 'market',
-          name: describeGoods(goods),
-          price: data.price,
-          fee,
-          details: { ...data, sale: goods },
-        });
+      await tx.insert(db.transfers).values({
+        id: data.id,
+        owner: seller.id,
+        target: buyer.id,
+        realm,
+        season: self.season,
+        kind: 'market',
+        name: describeGoods(goods),
+        price: data.price,
+        fee,
+        details: { ...data, sale: goods },
+      });
       peerWrite = true;
       break;
     }

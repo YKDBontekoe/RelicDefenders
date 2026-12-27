@@ -177,13 +177,34 @@ export const receipts = pgTable(
   },
   (t) => [primaryKey({ columns: [t.owner, t.realm, t.operation] })],
 );
+/** Older manifests did not record the gameplay revision. Keep their saved
+ * JSON readable without assigning them the version running during recovery. */
+export type RecordedReward = Reward & { contentRevision?: string };
 export const runs = pgTable('runs', {
   id: uuid('id').primaryKey(),
   realm: text('realm').notNull(),
   season: text('season').notNull(),
-  config: jsonb('config').$type<Config>().notNull(),
+  config: jsonb('config').$type<Config & { contentRevision?: string }>().notNull(),
   created: created(),
 });
+// Queued before attempting a settlement, then removed in the same transaction
+// as its receipt. A sequence preserves the order of rolls across restarts.
+export const pendingRewards = pgTable(
+  'pending_rewards',
+  {
+    sequence: bigint('sequence', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+    ...scope(),
+    season: text('season').notNull(),
+    run: uuid('run_id').notNull(),
+    checkpoint: text('checkpoint').notNull(),
+    reward: jsonb('reward').$type<RecordedReward>().notNull(),
+    created: created(),
+  },
+  (t) => [
+    uniqueIndex('pending_reward_once').on(t.owner, t.realm, t.run, t.checkpoint),
+    check('pending_reward_realm', sql`${t.realm} in ('eternal', 'seasonal')`),
+  ],
+);
 export const checkpoints = pgTable(
   'checkpoints',
   {
@@ -192,7 +213,7 @@ export const checkpoints = pgTable(
       .notNull()
       .references(() => runs.id),
     checkpoint: text('checkpoint').notNull(),
-    reward: jsonb('reward').$type<Reward>().notNull(),
+    reward: jsonb('reward').$type<RecordedReward>().notNull(),
     created: created(),
   },
   (t) => [primaryKey({ columns: [t.owner, t.realm, t.run, t.checkpoint] })],

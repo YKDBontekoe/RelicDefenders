@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import type { Page, WebSocketRoute } from 'playwright-core';
+import { maps, npcs } from '../packages/content';
+import {
+  account,
+  button,
+  camp,
+  click,
+  field,
+  guest,
+  origin,
+  rename,
+  scenario,
+  text,
+} from './browser.session';
+
+async function contacts(p: Page, name: string, player: string) {
+  await guest(p, name);
+  await account(p);
+  await rename(p, player);
+  await camp(p);
+  await click(p, 'Party & friends');
+  await field(p, 'Friend code').waitFor();
+  return p.getByTitle('Copy friend code').locator('b').innerText();
+}
+
+async function meet(p: Page, index: number, host: boolean) {
+  const npc = npcs[index];
+  await click(p, 'Residents & rooms');
+  await text(p, host ? 'Your headquarters' : 'Visiting headquarters');
+  await text(p.locator('.directory'), 'Sunwarden');
+  await p.locator('.roomsList .listrow').nth(index).click();
+  await click(p, 'Visit ' + npc.name);
+  await button(p, 'Talk to ' + npc.name).waitFor();
+  await p.keyboard.press('f');
+  const dialog = p.getByRole('dialog', { name: npc.name });
+  await text(dialog, npc.greeting);
+  await click(dialog, npc.topics[0].question);
+  await text(dialog, npc.topics[0].reply);
+  return dialog;
+}
+
+async function propose(p: Page, leader: boolean) {
+  await click(p, 'Party');
+  await click(p, 'Choose mission');
+  await click(p, 'Campaign');
+  await click(p.locator('.worldPage .tabs'), 'Party');
+  const scaling = p.getByRole('combobox', { name: /Hero scaling/ });
+  assert.equal(await scaling.isEnabled(), leader);
+  if (leader) await scaling.selectOption('mentor');
+  await click(p, 'Propose mission');
+  await p.locator('.vote').filter({ hasText: '1/2' }).waitFor();
+  assert.ok(await button(p.locator('.vote'), 'Accept').isDisabled());
+}
+
+async function leave(p: Page) {
+  await click(p, 'Party');
+  await click(p, 'Leave party');
+  await click(p.locator('.modal'), 'Leave');
+  await p.locator('.campnav').waitFor();
+}
+
+await scenario('Party', async (create, step) => {
+  const a = await create(),
+    b = await create();
+  const pair = [a, b];
+  let connection: { local: WebSocketRoute; server: WebSocketRoute } | undefined;
+  let connections = 0;
+  // Forward traffic untouched to the real room. Closing this one connection
+  // simulates a dropped browser socket without disrupting the other player.
+  await b.routeWebSocket(
+    (url) => url.host === new URL(origin).host,
+    (local) => {
+      connections++;
+      connection = { local, server: local.connectToServer() };
+    },
+  );
+  step('creating two independent guest saves');
+  const [first, second] = await Promise.all([contacts(a, 'Flint', 'Vesper'), contacts(b, 'Brook', 'Meadow')]);
+  assert.ok(first && second && first !== second);
+
+  step('requesting and accepting friendship');
+  await field(a, 'Friend code').fill(second);
+  await click(a, 'Add friend');
+  await text(a, 'Friend request sent');
+  await click(b, 'Refresh parties');
+  await click(b, /Requests · 1/);
+  await click(b.locator('.friendsPanel'), 'Accept');
+  await click(b, /Friends · 1/);
+  await click(a, 'Refresh parties');
+  await button(a, /Friends · 1/).waitFor();
+  await text(a.locator('.friendsPanel'), 'Meadow');
+  await text(b.locator('.friendsPanel'), 'Vesper');
+  assert.equal(await button(a, 'Invite').count(), 0);
+
+  step('inspecting the other hero and reading their build');
+  await click(a.locator('.friendsPanel'), 'Inspect Meadow');
+  await text(a, 'Inspect player');
+  await text(a.locator('.wide'), 'Brook');
+  await a
+    .locator('.wide')
+    .getByText(/Lv\. 1/)
+    .first()
+    .waitFor();
+  await click(a, 'Build');
+  await text(a, 'Abilities');
+  await text(a, 'Defenses');
+  await click(a, 'Back');
+
+  step('sending a direct message');
+  await click(a, 'Message');
+  await field(a, 'Message').fill('Meet in the courtyard');
+  await click(a.locator('.friendsPanel'), 'Send');
+  await text(a.locator('.directThread'), 'Meet in the courtyard');
+  await click(b, 'Messages');
+  await click(b, 'Refresh parties');
+  await text(b.locator('.directThread'), 'Meet in the courtyard');
+  step('sending a private headquarters invitation');
+  await field(a, 'Party visibility').selectOption('private');
+  await click(a, 'Headquarters');
+  await a.locator('.hud').waitFor();
+  await click(a, 'Party');
+  await click(a, 'Invite');
+  await text(a, 'Invitation sent');
+  step('joining the private headquarters');
+  await click(b, 'Refresh parties');
+  await click(b.locator('.directThread'), 'Join party');
+  await b.locator('.hud').waitFor();
+  await text(b.locator('.residence'), 'Vesper');
+  await text(a.locator('.partyMain'), 'Meadow');
+  step('changing the headquarters owner display name during the visit');
+  await click(a, 'Edit display name');
+  await rename(a, 'Sunwarden');
+  await text(a.locator('.partyMain'), 'Sunwarden · You');
+  await text(b.locator('.residence'), 'Sunwarden');
+  await click(b, 'Party');
+  await text(b.locator('.partyMain'), 'Sunwarden');
+  await click(b, 'Return');
+  await click(a, 'Return');
+
+  step('visiting distinct residents simultaneously');
+  const [smith, merchant] = await Promise.all([meet(a, 1, true), meet(b, 9, false)]);
+  assert.equal(await a.getByRole('dialog', { name: npcs[9].name }).count(), 0);
+  assert.equal(await b.getByRole('dialog', { name: npcs[1].name }).count(), 0);
+  await click(smith, npcs[1].action);
+  await a.locator('.forgeAction').waitFor();
+  await click(merchant, npcs[9].action);
+  await b.locator('.marketLayout').waitFor();
+  for (const p of pair) {
+    await click(p, 'Back');
+    await click(p, 'Farewell');
+    await click(p, 'Party');
+    await p.locator('.partyMain .playerCard').nth(1).waitFor();
+    await click(p, 'Party chat');
+  }
+  step('exchanging party chat independently of direct messages');
+  await field(a, 'Message party').fill('Defend the north gate');
+  await click(a.locator('.partyMain'), 'Send');
+  await b
+    .locator('.partyLog')
+    .getByText(/Defend the north gate/)
+    .waitFor();
+  await field(b, 'Message party').fill('On my way');
+  await click(b.locator('.partyMain'), 'Send');
+  await a
+    .locator('.partyLog')
+    .getByText(/On my way/)
+    .waitFor();
+  assert.ok(!(await a.locator('.partyLog').innerText()).includes('Meet in the courtyard'));
+  for (const p of pair) await click(p, 'Return');
+
+  step('declining a trip and requiring a unanimous second vote');
+  await propose(b, false);
+  await click(a.locator('.vote'), 'Decline');
+  await b.locator('.vote').waitFor({ state: 'hidden' });
+  await button(b, 'Residents & rooms').waitFor();
+  await propose(a, true);
+  await click(b.locator('.vote'), 'Accept');
+  for (const p of pair) {
+    await text(p.locator('.waveTitle'), maps[0].name);
+    await text(p.locator('.waveTitle'), 'Preparation');
+  }
+
+  step('restoring the reserved seat after a browser transport drop');
+  assert.ok(connection);
+  const initial = connections;
+  await Promise.all([connection.server.close({ code: 3998 }), connection.local.close({ code: 3998 })]);
+  await text(b, 'Party connection restored');
+  assert.ok(connections > initial);
+  await click(a, 'Party');
+  await text(a.locator('.partyMain'), 'Meadow');
+  await a
+    .locator('.partyMain')
+    .getByText(/Brook ·/)
+    .waitFor();
+  await click(a, 'Return');
+  await text(b.locator('.waveTitle'), maps[0].name);
+
+  step('rejoining through camp after a complete page reload');
+  await b.reload();
+  await click(b, 'Continue');
+  await click(b, /Rejoin Sunwarden/);
+  await text(b.locator('.waveTitle'), maps[0].name);
+  await click(b, 'Party');
+  await text(b.locator('.partyMain'), 'Sunwarden');
+  await b.locator('.partyMain .playerCard').nth(1).waitFor();
+  await click(b, 'Return');
+  await leave(b);
+  await leave(a);
+});

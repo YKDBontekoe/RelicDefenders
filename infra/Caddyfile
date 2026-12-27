@@ -1,0 +1,40 @@
+{
+	admin off
+	persist_config off
+	servers {
+		protocols h1 h2
+	}
+}
+
+# This check is available only to the gateway process namespace.
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	respond "ok" 200
+}
+
+http://{$RELIC_HOST} {
+	redir {$RELIC_ORIGIN}{uri} permanent
+}
+
+https://{$RELIC_HOST} {
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), geolocation=(), microphone=(self)"
+	}
+	# Avoid access logs that would record private invitations or connection tickets.
+	route {
+		@internal path /metrics /metrics/* /live /ready
+		respond @internal 404
+		@socket {
+			header Upgrade websocket
+			header Connection *Upgrade*
+		}
+		reverse_proxy @socket game:4210
+		reverse_proxy /api/* game:4210
+		encode zstd gzip
+		reverse_proxy web:8080
+	}
+}

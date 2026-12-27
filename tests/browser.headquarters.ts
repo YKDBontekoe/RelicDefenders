@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { npcs } from '../packages/content';
+import { base, out, browser, faults, createPage, button, shot, start } from './browser.driver';
+const p = await createPage('headquarters');
+const click = (name: string | RegExp) => button(p, name).click();
+const talk = async (i: number) => {
+  await button(p, 'Talk to ' + npcs[i].name).waitFor();
+  await p.keyboard.press('f');
+  await p.getByRole('dialog', { name: npcs[i].name }).waitFor();
+  await p.getByText(npcs[i].greeting, { exact: true }).waitFor();
+};
+try {
+  await start(p, base, 'Vale');
+  assert.equal(await button(p, 'Blacksmith').count(), 0);
+  assert.equal(await button(p, 'Marketplace').count(), 0);
+  await click('Inventory');
+  await click('Forge');
+  await p.locator('.hud').waitFor();
+  await talk(1);
+  await shot(p, 'brann', 800);
+  await click(npcs[1].topics[0].question);
+  await p.getByText(npcs[1].topics[0].reply, { exact: true }).waitFor();
+  await click(npcs[1].action);
+  await p.locator('.forgeAction').waitFor();
+  await shot(p, 'smith');
+  await click('Back');
+  await click(/Farewell/);
+  await button(p, 'Residents & rooms').waitFor();
+  for (const i of [9, 0, 2, 3, 4, 5, 6, 7, 8, 10, 11]) {
+    await click('Residents & rooms');
+    await p.locator('.roomsList .listrow').nth(i).click();
+    if (i === 9) await shot(p, 'directory');
+    await click('Visit ' + npcs[i].name);
+    await talk(i);
+    if (i === 9 || process.env.SHOW_ALL) await shot(p, 'resident-' + i, 750);
+    await click(npcs[i].topics[1].question);
+    await p.getByText(npcs[i].topics[1].reply, { exact: true }).waitFor();
+    if (i === 9) {
+      await click(npcs[i].action);
+      await p.locator('.marketLayout').waitFor();
+      await shot(p, 'merchant');
+      await click('Back');
+    }
+    await p.keyboard.press('Escape');
+    await p.locator('.conversation').waitFor({ state: 'hidden' });
+    if (i === 2) await shot(p, 'at-desk', 900);
+  }
+  await click('Menu');
+  await click('Return to camp');
+  await p.locator('.campnav').waitFor();
+  await click('Headquarters');
+  await p.locator('.hud').waitFor();
+  await shot(p, 'courtyard', 900);
+  assert.equal(await p.locator('.hud .tray').count(), 0);
+  await p.keyboard.press('Tab');
+  await p.locator('.residentPin').first().waitFor();
+  await shot(p, 'headquarters-map', 500);
+  assert.equal(await p.locator('.residentPin').count(), 12);
+  await click('Visit ' + npcs[9].name);
+  await talk(9);
+  await click(/Farewell/);
+  await button(p, 'Residents & rooms').waitFor();
+  await p.waitForTimeout(300);
+  await click('Menu');
+  await click('Return to camp');
+  await p.locator('.campnav').waitFor();
+  assert.deepEqual(faults, []);
+  console.log('All 12 named residents verified, with smith and merchant services.');
+} catch (e) {
+  console.log((await p.locator('body').innerText()).slice(0, 480));
+  await p.screenshot({ path: out + '/error.png' });
+  throw e;
+} finally {
+  await browser.close();
+}

@@ -1,104 +1,444 @@
-import {type ComponentChildren, type JSX} from 'preact'
-import {useLayoutEffect} from 'preact/hooks'
-import {ChevronLeft, ChevronRight, Coins, Diamond, Flame, Gem, LockKeyhole, Settings, Star, Users, X} from 'lucide-preact'
-import {abilities,classes,defenses,elements,pets,weapons} from '../../../packages/content'
-import {affixText, armorSkins,baseStats,canonical, currencyNames,effects, formatStats,quality,rollQuality, runeTypes,sets, slotNames,tiers,tradeRule,type Gear,type Money,type Profile} from '../../../packages/progression'
-import type { View } from '../render/api'
-import {back,busy,dialog,go,me,notices,page,profile,selected,selectedHero,view,working} from '../store'
+import { type ComponentChildren, type JSX } from 'preact';
+import { useLayoutEffect } from 'preact/hooks';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Coins,
+  Diamond,
+  Flame,
+  Gem,
+  LockKeyhole,
+  Settings,
+  Star,
+  Users,
+  X,
+} from 'lucide-preact';
+import { abilities, classes, defenses, elements, pets, weapons } from '../../../packages/content';
+import {
+  affixText,
+  baseStats,
+  canonical,
+  currencyNames,
+  effects,
+  formatStats,
+  quality,
+  rollQuality,
+  runeTypes,
+  sets,
+  slotNames,
+  tiers,
+  tradeRule,
+  type Gear,
+  type Money,
+  type Profile,
+} from '../../../packages/progression';
+import type { View } from '../render/api';
+import {
+  back,
+  busy,
+  dialog,
+  go,
+  me,
+  notices,
+  page,
+  profile,
+  selected,
+  selectedHero,
+  view,
+  working,
+} from '../store';
 
-type Kids={children?:ComponentChildren}
-export function useScene(scene?:View){
- useLayoutEffect(()=>{if(scene)view.value=scene})
+type Kids = { children?: ComponentChildren };
+export function useScene(scene?: View) {
+  useLayoutEffect(() => {
+    if (scene) view.value = scene;
+  });
 }
-export function Crest(){return <img class="crest" src="/crest.svg" alt="" draggable={false}/>}
-export function Button({children,accent='',class:cls='',...props}:JSX.IntrinsicElements['button']&{accent?:'gold'|'teal'|'bare'|'red'|''}){
- return <button type="button" class={`btn ${accent} ${cls}`} {...props}>{children}</button>
+export function Crest() {
+  return <img class="crest" src="/sigil.svg" alt="" draggable={false} />;
 }
-export function IconButton({title,children,...props}:Kids&JSX.IntrinsicElements['button']&{title:string}){
- return <button type="button" class="icon" title={title} aria-label={title} {...props}>{children}</button>
+export function Button({
+  children,
+  accent = '',
+  class: cls = '',
+  ...props
+}: Omit<JSX.IntrinsicElements['button'], 'class'> & {
+  class?: string;
+  accent?: 'gold' | 'teal' | 'bare' | 'red' | '';
+}) {
+  return (
+    <button type="button" class={`btn ${accent} ${cls}`} {...props}>
+      {children}
+    </button>
+  );
 }
-export function Rule({children}:Kids){return <div class="rule">{children||<span>◆</span>}</div>}
-export function Panel({title,kicker,children,class:cls=''}:Kids&{title?:ComponentChildren,kicker?:string,class?:string}){
- return <section class={'panel '+cls}>{kicker&&<div class="kicker">{kicker}</div>}{title&&<h2>{title}</h2>}{children}</section>
+export function IconButton({
+  title,
+  children,
+  ...props
+}: Kids & JSX.IntrinsicElements['button'] & { title: string }) {
+  return (
+    <button type="button" class="icon" title={title} aria-label={title} {...props}>
+      {children}
+    </button>
+  );
 }
-export function Bar({val,max=100,color='',children}:Kids&{val:number,max?:number,color?:string}){
- return <div class={'bar '+color}><i style={{width:Math.min(100,Math.max(0,100*val/(max||1)))+'%'}}/>{children&&<span>{children}</span>}</div>
+export function Rule({ children }: Kids) {
+  return <div class="rule">{children || <span>◆</span>}</div>;
 }
-export const fmt=(n:number)=>Math.round(n).toLocaleString('en-US')
-export function timer(s:number){
- const n=Math.max(0,Math.ceil(s));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
+export function Panel({
+  title,
+  kicker,
+  children,
+  class: cls = '',
+}: Kids & { title?: ComponentChildren; kicker?: string; class?: string }) {
+  return (
+    <section class={'panel ' + cls}>
+      {kicker && <div class="kicker">{kicker}</div>}
+      {title && <h2>{title}</h2>}
+      {children}
+    </section>
+  );
 }
-export const iconMaps={heroes:[3,2],equipment:[5,5],pets:[5,3],abilities:[5,6],defenses:[4,6],lands:[2,5]}
-export function Art({sheet,n,size,title,class:cls=''}:{sheet:keyof typeof iconMaps,n:number,size?:number,title?:string,class?:string}){
- const [x,y]=iconMaps[sheet]
- if(sheet==='abilities')n=n<24?n+Math.floor(n/4):5*(n-24)+4
- return <span role={title?'img':undefined} aria-label={title} title={title} class={'art '+sheet+' '+cls} style={{width:size?size+'px':undefined,height:size?size+'px':undefined,backgroundImage:'url(/art/'+sheet+'.webp)',backgroundSize:(x*100)+'% '+(y*100)+'%',backgroundPosition:`${(n%x)/(x-1)*100}% ${Math.floor(n/x)/(y-1)*100}%`}}/>
+export function Bar({
+  val,
+  max = 100,
+  color = '',
+  children,
+}: Kids & { val: number; max?: number; color?: string }) {
+  return (
+    <div class={'bar ' + color}>
+      <i style={{ width: Math.min(100, Math.max(0, (100 * val) / (max || 1))) + '%' }} />
+      {children && <span>{children}</span>}
+    </div>
+  );
 }
-export function Tool({kind,n}:{kind:'abilities'|'defenses'|'pets',n:number}){
- const item=({abilities,defenses,pets})[kind][n]
- if(!item)return null
- const text='description' in item?item.description:item.ability
- const detail='du' in item?item.cost+' mana · '+item.du+' DU':item.cooldown+'s cooldown'
- return <div class="row tooltip" title={text+' '+detail}><Art sheet={kind} n={n}/><div><b>{item.name}</b><small>{detail}</small></div></div>
+export const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
+export function timer(s: number) {
+  const n = Math.max(0, Math.ceil(s));
+  return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
 }
-export function ItemArt({gear:g,size}:{gear:Pick<Gear,'weapon'|'slot'|'tier'>,size?:number}){
- return <span class="itemart" style={{'--rarity':tiers[g.tier].color,width:size?size+'px':undefined,height:size?size+'px':undefined}}><Art sheet="equipment" n={g.weapon>=0?g.weapon:[0,0,15,16,17,18,19,20,21,21,22,23,24][canonical(g.slot)]}/><b>{tiers[g.tier].icon}</b></span>
+export const iconMaps = {
+  heroes: [3, 2],
+  residents: [4, 3],
+  equipment: [5, 5],
+  pets: [5, 3],
+  abilities: [5, 6],
+  defenses: [4, 6],
+  lands: [2, 5],
+};
+export function Art({
+  sheet,
+  n,
+  size,
+  title,
+  class: cls = '',
+}: {
+  sheet: keyof typeof iconMaps;
+  n: number;
+  size?: number;
+  title?: string;
+  class?: string;
+}) {
+  const [x, y] = iconMaps[sheet];
+  if (sheet === 'abilities') n = n < 24 ? n + Math.floor(n / 4) : 5 * (n - 24) + 4;
+  const image = {
+    backgroundImage: 'url(/art/' + sheet + '.webp)',
+    backgroundSize: x * 100 + '% ' + y * 100 + '%',
+    backgroundPosition: `${((n % x) / (x - 1)) * 100}% ${(Math.floor(n / x) / (y - 1)) * 100}%`,
+  };
+  // Region cards have different aspect ratios. Crop the selected cell inside a
+  // cover-sized frame so resizing a panel can never expose its neighboring cell.
+  const cover = sheet === 'lands';
+  return (
+    <span
+      role={title ? 'img' : undefined}
+      aria-label={title}
+      title={title}
+      class={'art ' + sheet + ' ' + cls}
+      style={{
+        width: size ? size + 'px' : undefined,
+        height: size ? size + 'px' : undefined,
+        ...(cover ? {} : image),
+      }}
+    >
+      {cover && <i style={image} />}
+    </span>
+  );
 }
-const moneyIcons={gold:Coins,essence:Flame,crystals:Gem,valor:Diamond}
-export function Purse({balances}:{balances?:Partial<Money>}){
- const money=balances??profile.value?.money
- return money?<div class="money">{(Object.keys(moneyIcons) as (keyof Money)[]).map(key=>{
-   const Icon=moneyIcons[key]
-   return money[key]!==undefined&&<span title={currencyNames[key]} class={key}><Icon size={16}/>{fmt(money[key]!)}</span>
- })}</div>:null
+export function Tool({ kind, n }: { kind: 'abilities' | 'defenses' | 'pets'; n: number }) {
+  const item = { abilities, defenses, pets }[kind][n];
+  if (!item) return null;
+  const text = 'description' in item ? item.description : item.ability;
+  const detail = 'du' in item ? item.cost + ' mana · ' + item.du + ' DU' : item.cooldown + 's cooldown';
+  return (
+    <div class="row tooltip" title={text + ' ' + detail}>
+      <Art sheet={kind} n={n} />
+      <div>
+        <b>{item.name}</b>
+        <small>{detail}</small>
+      </div>
+    </div>
+  );
 }
-export function Header({title,children,exit=back,account=false}:Kids&{title:string,exit?:(()=>void)|null,account?:boolean}){
- return <header>{exit?<IconButton title="Back" onClick={exit}><ChevronLeft/></IconButton>:<Crest/>}
- <h2>{title}</h2>{children}<div class="grow"/>{profile.value&&<Purse/>}{account&&<Button accent="bare" onClick={()=>go('party')}><Users/>{me().name}</Button>}
- {page.value!=='settings'&&<IconButton title="Settings" onClick={()=>go('settings')}><Settings/></IconButton>}</header>
+export function ItemArt({ gear: g, size }: { gear: Pick<Gear, 'weapon' | 'slot' | 'tier'>; size?: number }) {
+  return (
+    <span
+      class="itemart"
+      style={{
+        '--rarity': tiers[g.tier].color,
+        width: size ? size + 'px' : undefined,
+        height: size ? size + 'px' : undefined,
+      }}
+    >
+      <Art
+        sheet="equipment"
+        n={g.weapon >= 0 ? g.weapon : [0, 0, 15, 16, 17, 18, 19, 20, 21, 21, 22, 23, 24][canonical(g.slot)]}
+      />
+      <b>{tiers[g.tier].icon}</b>
+    </span>
+  );
 }
-export function Shell({children,title,class:cls='',tools}:Kids&{title:string,class?:string,tools?:ComponentChildren}){
- return <main class={'shell '+cls}><Header title={title}>{tools}</Header><div class="stage">{children}</div></main>
+const moneyIcons = { gold: Coins, essence: Flame, crystals: Gem, valor: Diamond };
+export function Purse({ balances }: { balances?: Partial<Money> }) {
+  const money = balances ?? profile.value?.money;
+  return money ? (
+    <div class="money">
+      {(Object.keys(moneyIcons) as (keyof Money)[]).map((key) => {
+        const Icon = moneyIcons[key];
+        return (
+          money[key] !== undefined && (
+            <span title={currencyNames[key]} class={key}>
+              <Icon size={16} />
+              {fmt(money[key])}
+            </span>
+          )
+        );
+      })}
+    </div>
+  ) : null;
 }
-export function Head({children,extra}:Kids&{extra?:ComponentChildren}){
- return <div class="row between"><h3>{children}</h3>{extra}</div>
+export function Header({
+  title,
+  children,
+  exit = back,
+  account = false,
+}: Kids & { title: string; exit?: (() => void) | null; account?: boolean }) {
+  return (
+    <header>
+      {exit ? (
+        <IconButton title="Back" onClick={exit}>
+          <ChevronLeft />
+        </IconButton>
+      ) : (
+        <Crest />
+      )}
+      <h2>{title}</h2>
+      {children}
+      <div class="grow" />
+      {profile.value && <Purse />}
+      {account && (
+        <Button accent="bare" onClick={() => go('party')}>
+          <Users />
+          {me().name}
+        </Button>
+      )}
+      {page.value !== 'settings' && (
+        <IconButton title="Settings" onClick={() => go('settings')}>
+          <Settings />
+        </IconButton>
+      )}
+    </header>
+  );
 }
-export function HeroChoice(){
- const p=me()
- return <select aria-label="Active hero" value={selectedHero(p)?.id} onChange={e=>selected.value=e.currentTarget.value}>{p.heroes.map(h=><option value={h.id}>{h.name} · {classes[h.classId].name} {h.level}</option>)}</select>
+export function Shell({
+  children,
+  title,
+  class: cls = '',
+  tools,
+}: Kids & { title: string; class?: string; tools?: ComponentChildren }) {
+  return (
+    <main class={'shell ' + cls}>
+      <Header title={title}>{tools}</Header>
+      <div class="stage">{children}</div>
+    </main>
+  );
 }
-export function Tabs({tabs,value,onChange}:{tabs:string[],value:number,onChange:(idx:number)=>void}){
- return <div class="tabs">{tabs.map((tab,i)=><button type="button" aria-pressed={i===value} onClick={()=>onChange(i)}>{tab}</button>)}</div>
+export function Head({ children, extra }: Kids & { extra?: ComponentChildren }) {
+  return (
+    <div class="row between">
+      <h3>{children}</h3>
+      {extra}
+    </div>
+  );
 }
-export function Step({label,value,change,options}:{label:string,value:number,change:(v:number)=>void,options:string[]}){
- return <div class="step"><span>{label}</span><IconButton title={'Previous '+label} onClick={()=>change((value+options.length-1)%options.length)}><ChevronLeft/></IconButton><b>{options[value]}</b><IconButton title={'Next '+label} onClick={()=>change((value+1)%options.length)}><ChevronRight/></IconButton></div>
+export function HeroChoice() {
+  const p = me();
+  return (
+    <select
+      aria-label="Active hero"
+      value={selectedHero(p)?.id}
+      onChange={(e) => (selected.value = e.currentTarget.value)}
+    >
+      {p.heroes.map((h) => (
+        <option value={h.id}>
+          {h.name} · {classes[h.classId].name} {h.level}
+        </option>
+      ))}
+    </select>
+  );
 }
-export function GearDetails({g,p=me(),compact=false}:{g:Gear,p?:Profile,compact?:boolean}){
- const t=tiers[g.tier],e=elements[g.element]
- return <div class="gearDetails">
-  <div class="row"><ItemArt gear={g} size={52}/><div><h3 style={{color:t.color}}>{g.name}{g.favorite&&<Star size={15}/>}</h3><small>{t.icon} {t.name} · Lv. {g.level} · {rollQuality(g)}% roll</small></div></div>
-  <div class="row"><b style={{color:e.color}}>{e.name}</b><span>{g.weapon>=0?weapons[g.weapon].name:slotNames[g.slot]}</span><div class="grow"/><small>{tradeRule(g)==='bound'?'Bound':tradeRule(g)==='party'?'Party only':'Tradable'}</small></div>
-  {g.weapon>=0&&!compact&&<p>{weapons[g.weapon].primary} / {weapons[g.weapon].alternate}</p>}
-  <p class="aqua">{formatStats(baseStats(g))}</p>
-  {!compact&&g.affixes.map(a=><div class="row between"><span>{a.locked&&<LockKeyhole size={13}/>} {affixText(a)}{a.masterwork>0?' ★'+a.masterwork:''}</span><small>{a.min}–{a.max} · {quality(a)}%</small></div>)}
-  {g.effects.map(i=><p class="honey"><b>{effects[i].name}</b> {effects[i].description}</p>)}
-  {g.set>=0&&<p class="leaf">{sets[g.set].name}</p>}
-  {!compact&&g.sockets.map(id=>{
-    const rune=p.runes.find(r=>r.id===id)
-    return <small>◇ {rune?runeTypes[rune.kind].name+' · '+rune.level:'Open socket'}</small>
-  })}
- </div>
+export function Tabs({
+  tabs,
+  value,
+  onChange,
+}: {
+  tabs: string[];
+  value: number;
+  onChange: (idx: number) => void;
+}) {
+  return (
+    <div class="tabs">
+      {tabs.map((tab, i) => (
+        <button type="button" aria-pressed={i === value} onClick={() => onChange(i)}>
+          {tab}
+        </button>
+      ))}
+    </div>
+  );
 }
-export function Overlay(){
- const d=dialog.value
- return <>
- {working.value&&<div class="saving"/>}
- {busy.value&&<div class="scrim busy"><Crest/><h3>{busy.value}</h3></div>}
- {d&&<div class="scrim" onMouseDown={e=>{if(e.currentTarget===e.target)back()}}>
-  <Panel class="modal"><div class="row between"><h2>{d.title}</h2><IconButton title="Cancel" onClick={back}><X/></IconButton></div>
-  <p class="multiline">{d.message}</p><div class="row end"><Button onClick={back}>Cancel</Button><Button accent="gold" onClick={()=>{dialog.value=undefined;d.confirm()}}>{d.label}</Button></div></Panel>
- </div>}
- <div class="notices" role="status">{notices.value.map(n=><div class={n.bad?'warn':''} key={n.id}>{n.text}</div>)}</div>
- </>
+export function Step({
+  label,
+  value,
+  change,
+  options,
+}: {
+  label: string;
+  value: number;
+  change: (v: number) => void;
+  options: string[];
+}) {
+  return (
+    <div class="step">
+      <span>{label}</span>
+      <IconButton
+        title={'Previous ' + label}
+        onClick={() => change((value + options.length - 1) % options.length)}
+      >
+        <ChevronLeft />
+      </IconButton>
+      <b>{options[value]}</b>
+      <IconButton title={'Next ' + label} onClick={() => change((value + 1) % options.length)}>
+        <ChevronRight />
+      </IconButton>
+    </div>
+  );
 }
-
+export function GearDetails({ g, p = me(), compact = false }: { g: Gear; p?: Profile; compact?: boolean }) {
+  const t = tiers[g.tier],
+    e = elements[g.element];
+  return (
+    <div class="gearDetails">
+      <div class="row">
+        <ItemArt gear={g} size={52} />
+        <div>
+          <h3 style={{ color: t.color }}>
+            {g.name}
+            {g.favorite && <Star size={15} />}
+          </h3>
+          <small>
+            {t.icon} {t.name} · Lv. {g.level} · {rollQuality(g)}% roll
+          </small>
+        </div>
+      </div>
+      <div class="row">
+        <b style={{ color: e.color }}>{e.name}</b>
+        <span>{g.weapon >= 0 ? weapons[g.weapon].name : slotNames[g.slot]}</span>
+        <div class="grow" />
+        <small>
+          {tradeRule(g) === 'bound' ? 'Bound' : tradeRule(g) === 'party' ? 'Party only' : 'Tradable'}
+        </small>
+      </div>
+      {g.weapon >= 0 && !compact && (
+        <p>
+          {weapons[g.weapon].primary} / {weapons[g.weapon].alternate}
+        </p>
+      )}
+      <p class="aqua">{formatStats(baseStats(g))}</p>
+      {!compact &&
+        g.affixes.map((a) => (
+          <div class="row between">
+            <span>
+              {a.locked && <LockKeyhole size={13} />} {affixText(a)}
+              {a.masterwork > 0 ? ' ★' + a.masterwork : ''}
+            </span>
+            <small>
+              {a.min}–{a.max} · {quality(a)}%
+            </small>
+          </div>
+        ))}
+      {g.effects.map((i) => (
+        <p class="honey">
+          <b>{effects[i].name}</b> {effects[i].description}
+        </p>
+      ))}
+      {g.set >= 0 && <p class="leaf">{sets[g.set].name}</p>}
+      {!compact &&
+        g.sockets.map((id) => {
+          const rune = p.runes.find((r) => r.id === id);
+          return <small>◇ {rune ? runeTypes[rune.kind].name + ' · ' + rune.level : 'Open socket'}</small>;
+        })}
+    </div>
+  );
+}
+export function Overlay() {
+  const d = dialog.value;
+  return (
+    <>
+      {working.value && <div class="saving" />}
+      {busy.value && (
+        <div class="scrim busy">
+          <Crest />
+          <h3>{busy.value}</h3>
+        </div>
+      )}
+      {d && (
+        <div
+          class="scrim"
+          onMouseDown={(e) => {
+            if (e.currentTarget === e.target) back();
+          }}
+        >
+          <Panel class="modal">
+            <div class="row between">
+              <h2>{d.title}</h2>
+              <IconButton title="Cancel" onClick={back}>
+                <X />
+              </IconButton>
+            </div>
+            <p class="multiline">{d.message}</p>
+            <div class="row end">
+              <Button onClick={back}>Cancel</Button>
+              <Button
+                accent="gold"
+                onClick={() => {
+                  dialog.value = undefined;
+                  d.confirm();
+                }}
+              >
+                {d.label}
+              </Button>
+            </div>
+          </Panel>
+        </div>
+      )}
+      <div class="notices" role="status">
+        {notices.value.map((n) => (
+          <div class={n.bad ? 'warn' : ''} key={n.id}>
+            {n.text}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,767 @@
+import type { Director } from './camera';
+import type { Stage, Environment } from './pipeline';
+import type { View, DisplayHero } from './api';
+import type { Effect, Player, Snapshot, Projectile } from '../../../packages/sim/types';
+import { weapons } from '../../../packages/content';
+import { tiers } from '../../../packages/progression/catalog';
+import { type Point } from '../../../packages/content/layout';
+import {
+  type V,
+  Mat,
+  T,
+  PI,
+  TAU,
+  O,
+  UP,
+  sin,
+  cos,
+  min,
+  max,
+  abs,
+  hypot,
+  sides,
+  unit,
+  scale,
+  cross,
+  sum,
+  sub,
+  random,
+  point,
+  lerp,
+  segment,
+  clamp,
+  blend,
+  atan2,
+  color,
+} from './sculpt';
+import { arc, brass, cream, wood, steel, iron, ember, elements } from './weapons';
+import { halo, band, mote, line } from './ambient';
+import { chest } from './shrines';
+import { decal, ground, telegraph, warning, white } from './indicators';
+
+type Mission = Extract<View, { mode: 'mission' }>;
+export type Anchor = { head: V; hand: V; muzzle: V };
+const glows = [0, 0xff6531, 0x68d4ff, 0xbf81ff, 0xa2ed75, 0xffc247];
+const distance = (a: Point, b: Point, h = 0) => hypot(a.x - b.x, a.y - b.y - h, a.z - b.z);
+const near = (camera: Director, p: V, r = 22) => hypot(...sub(p, camera.eye)) < r;
+
+export function enchantment(
+  stage: Stage,
+  lens: Director,
+  hero: DisplayHero,
+  p: V,
+  t: number,
+  low: boolean,
+  preview = false,
+  speed = 0,
+  yaw = 0,
+) {
+  const a = hero.appearance;
+  if (!a) return;
+  const aura = glows[a.aura ?? 0],
+    trail = glows[a.trail ?? 0];
+  if (aura) {
+    const u = sum(p, [0, 0.056, 0]);
+    band(stage, u, 0.539, aura, 0.664);
+    stage.draw(
+      'radiant sigil',
+      (s) => {
+        for (let j = 0; j < 7; j++) {
+          const q = (j * TAU) / 7;
+          s.ring(O, 0.444, 0.016, white, Mat.Mark, 8, q, q + 0.541);
+          s.group(T(0, 0, 0, q), () =>
+            s.quad(
+              [0.106, 0, 0.397],
+              [0.036, 0, 0.481],
+              [-0.103, 0, 0.28],
+              [0.017, 0, 0.329],
+              white,
+              Mat.Mark,
+            ),
+          );
+        }
+      },
+      T(...u, t * 0.624),
+      aura,
+      0.57,
+      'add',
+    );
+    for (let i = 0, n = low ? 4 : 12; i < n; i++) {
+      const k = (i * 0.687 + t * 0.464) % 1;
+      const q = i * 3.47 + t * 0.916;
+      const v = sum(p, [0.447 * sin(q), 0.061 + k * 0.792, 0.452 * cos(q)]);
+      mote(stage, v, 0.015, aura, 0.863 * (1 - k), 2.047, i, 0.141);
+    }
+    halo(stage, lens, sum(p, [0, 0.181, 0]), 0.647, aura, 0.247);
+  }
+  if (trail && (speed > 0.14 || preview)) {
+    for (let j = 0; j < (low ? 2 : 4); j++) {
+      let prev = p;
+      for (let i = 0; i < 8; i++) {
+        const k = i / 7;
+        const q = t * 4.476 + i * 0.431 + j * 1.654;
+        const d = k * min(1.861, 0.18 * speed + 0.217);
+        const v = sum(
+          p,
+          preview
+            ? [0.644 * sin(q), 0.561 + k * 0.721, 0.451 * cos(q)]
+            : [
+                0.241 * sin(q) - sin(yaw) * d,
+                0.327 + 0.129 * cos(q) + k * 0.25,
+                0.178 * cos(q) - cos(yaw) * d,
+              ],
+        );
+        if (i > 0) line(stage, prev, v, 0.014 * (1 - 0.59 * k), trail, 0.789 * (1 - k * 0.863));
+        prev = v;
+      }
+    }
+  }
+}
+function flash(
+  stage: Stage,
+  camera: Director,
+  p: V,
+  dir: V,
+  t: number,
+  c: number,
+  opacity: number,
+  low: boolean,
+) {
+  const factor = 0.864 + 0.281 * sin(t * 53);
+  const k = factor * (0.5 + 0.5 * opacity);
+  const v = unit(dir),
+    a = unit(cross(v, abs(v[1]) > 0.94 ? [1, 0, 0] : UP)),
+    b = cross(v, a);
+  const front = sum(p, scale(v, 0.169 * k));
+  stage.draw(
+    'muzzle crown',
+    (s) =>
+      s.lathe(
+        O,
+        [
+          [0, 0.467],
+          [0.16, 0.94],
+          [0.529, 0.581],
+          [1, 0.018],
+        ],
+        white,
+        Mat.Mark,
+        6,
+      ),
+    segment(p, sum(p, scale(v, 0.441 * k)), 0.11 * k),
+    c,
+    opacity,
+    'add',
+  );
+  for (let i = 0; i < (low ? 3 : 6); i++) {
+    const q = t * 37 + i * 1.047;
+    const tip = sum(front, sum(scale(a, 0.175 * k * sin(q)), scale(b, 0.175 * k * cos(q))));
+    line(stage, p, tip, 0.037 * k, c, opacity);
+  }
+  halo(stage, camera, p, 0.461 * k, c, opacity * 0.987);
+  halo(stage, camera, p, 0.213 * k, 0xffefb4, opacity);
+  stage.light(front, c, 1.518, opacity * 1.777);
+}
+function arcTrail(stage: Stage, p: V, yaw: number, reach: number, k: number, c: number) {
+  const r = clamp(reach * 0.641, 0.887, 2.978);
+  stage.draw(
+    'weapon slash',
+    (s) => {
+      s.patch(
+        24,
+        2,
+        (u, v) => {
+          const a = (u - 0.5) * 1.967;
+          const radius = 1 - v * 0.151 * sin(PI * u);
+          return [sin(a) * radius, 0.122 * Math.sin(a), cos(a) * radius];
+        },
+        (_u, v) => blend(white, 0xffc88e, v),
+        Mat.Mark,
+      );
+    },
+    T(...p, yaw + (k - 0.437) * 2.138, -0.096, 0.284, r),
+    c,
+    0.705 * sin(PI * k),
+    'add',
+  );
+}
+export function localFeedback(
+  stage: Stage,
+  lens: Director,
+  p: Player,
+  anchor: Anchor,
+  actorYaw: number,
+  alpha: number,
+  t: number,
+  low: boolean,
+) {
+  const h = p.deck[p.active],
+    id = h?.weapons[h.weapon] ?? 0;
+  if (!h || alpha <= 0) return;
+  const melee = weapons[id]?.melee;
+  const c = elements[h.elements[h.weapon]] ?? arc;
+  if (melee) {
+    arcTrail(stage, [p.x, p.y + 0.984, p.z], actorYaw, weapons[id].range, 1 - alpha, c);
+    return;
+  }
+  const dir: V = [sin(actorYaw) * cos(p.pitch), sin(p.pitch), cos(actorYaw) * cos(p.pitch)];
+  flash(stage, lens, anchor.muzzle, dir, t, h.elements[h.weapon] ? c : 0xffae42, alpha, low);
+}
+function arcBolt(
+  stage: Stage,
+  a: V,
+  b: V,
+  time: number,
+  width: number,
+  c: number,
+  alpha: number,
+  low = false,
+) {
+  const v = sub(b, a),
+    d = hypot(...v),
+    u = unit(v);
+  const x = unit(cross(u, abs(u[1]) > 0.96 ? [1, 0, 0] : UP)),
+    y = cross(u, x);
+  const n = low ? 5 : min(18, Math.ceil(d * 1.752) + 2);
+  const energy = min(0.44, d * 0.141);
+  let prev = a;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n,
+      s = sin(t * PI) * energy;
+    const next = sum(
+      lerp(a, b, t),
+      sum(scale(x, s * cos(i * 4.823 + time * 24.417)), scale(y, s * 0.852 * sin(9 * i + time * 13.837))),
+    );
+    line(stage, prev, next, width, c, alpha);
+    if (!low) line(stage, prev, next, width * 0.31, 0xc0f3ff, alpha * 0.868);
+    prev = next;
+  }
+}
+function sparks(stage: Stage, p: V, c: number, k: number, size: number, count: number, seed: number) {
+  const r = random(seed * 4417);
+  for (let i = 0; i < count; i++) {
+    const a = TAU * r(),
+      speed = size * (0.243 + r() * 0.746);
+    const x = speed * sin(a),
+      z = speed * cos(a),
+      h = size * (0.356 + r() * 0.836);
+    function at(t: number): V {
+      return [p[0] + x * t, p[1] + h * t - size * t * t * 0.719, p[2] + z * t];
+    }
+    const v = at(k);
+    line(stage, at(max(0, k - 0.122)), v, max(0.007, size * 0.014), i % 4 ? c : 0xffdc83, 1 - k * 0.812);
+    if (i % 3 === 0) mote(stage, v, max(0.014, size * 0.031), c, 1 - k, 1.618, a, a + 3 * k);
+  }
+}
+function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low: boolean) {
+  const p = point(s),
+    dir = unit([s.vx, s.vy, s.vz]);
+  const c = s.hostile ? warning : elements[s.element] || arc;
+  const yaw = atan2(dir[0], dir[2]),
+    pitch = -atan2(dir[1], hypot(dir[0], dir[2]));
+  const q = T(...p, yaw, pitch, s.kind === 'arrow' ? 0 : t * 4.187);
+  if (s.kind === 'arrow') {
+    stage.draw(
+      'arrow-flight',
+      (s) => {
+        s.rod([0, 0, -0.7], [0, 0, 0.046], 0.024, wood, Mat.Wood, 0.024, 6);
+        s.rod([0, 0, -0.052], [0, 0, 0.156], 0.065, steel, Mat.Metal, 0.004, 4);
+        for (const side of sides)
+          s.tri([0, 0, -0.494], [side * 0.068, 0, -0.735], [0, 0, -0.657], cream, Mat.Cloth);
+      },
+      q,
+    );
+  } else if (s.kind === 'rocket') {
+    stage.draw(
+      'rocket-flight',
+      (s) => {
+        s.rod([0, 0, -0.359], [0, 0, 0.052], 0.092, iron, Mat.Metal, 0.116, 9);
+        s.rod([0, 0, 0.034], [0, 0, 0.273], 0.124, brass, Mat.Brass, 0.03, 9);
+        for (let i = 0; i < 4; i++)
+          s.group(T(0, 0, 0, 0, 0, i * PI * 0.5), () =>
+            s.tri([0.066, 0, -0.052], [0.188, 0, -0.366], [0.064, 0, -0.312], ember, Mat.Metal),
+          );
+        s.rod([0, 0, -0.323], [0, 0, -0.587], 0.081, 0xff8736, Mat.Hot, 0.014, 7);
+      },
+      q,
+    );
+  } else if (s.kind === 'grenade') {
+    stage.draw(
+      'grenade-flight',
+      (s) => {
+        s.oval(O, [0.131, 0.168, 0.132], iron, Mat.Metal, 8, 7);
+        s.cylinder([0, 0.159, 0], 0.066, 0.064, brass, Mat.Brass, 8);
+        s.cylinder(O, 0.144, 0.048, ember, Mat.Light, 9);
+      },
+      q,
+    );
+  } else {
+    stage.draw('orb-flight', (s) => s.oval(O, [0.146, 0.146, 0.146], white, Mat.Hot, 10, 7), q, c);
+  }
+  const tail = sum(p, scale(dir, s.kind === 'arrow' ? -1.251 : -0.843));
+  line(stage, tail, p, s.kind === 'shell' ? 0.094 : s.kind === 'arrow' ? 0.021 : 0.056, c, 0.692);
+  halo(stage, lens, p, s.hostile ? 0.701 : 0.613, c, 0.782);
+  if (!low && near(lens, p)) {
+    for (let i = 0; i < 3; i++) {
+      const k = (i * 0.318 + t * 2.675) % 1;
+      mote(stage, sum(lerp(p, tail, k), [0.049 * cos(i), 0.123 * k * sin(t * 6 + i), 0]), 0.024, c, 1 - k);
+    }
+  }
+}
+function pickup(stage: Stage, lens: Director, p: V, t: number, tier: number, low: boolean) {
+  const c = color(tiers[tier]?.color);
+  const y = p[1] + 0.264 + 0.053 * cos(t * 2.47);
+  const q: V = [p[0], y, p[2]];
+  const height = [0, 0.19, 1.27, 1.793, 2.132, 2.502, 2.811, 3.719][tier] ?? 0.84;
+  const size = 0.134 + tier * 0.009;
+  stage.draw(
+    'drop-gem',
+    (s) => {
+      s.crystal(O, 0.126, 0.343, white, Mat.Crystal);
+      s.hoop(O, 0.154, 0.019, brass, Mat.Brass, 8, 4);
+    },
+    T(...q, t * 1.586, 0.096, 0, size * 7.26),
+    c,
+  );
+  if (tier === 0) {
+    mote(stage, [p[0], y + 0.126, p[2]], 0.036, white, 1, 1.614);
+    return;
+  }
+  halo(stage, lens, q, 0.567 + tier * 0.039, c, 0.513);
+  band(stage, p, 0.332 + 0.031 * tier, c, 0.723, true);
+  if (tier > 1) {
+    const tip: V = [p[0], y + height, p[2]];
+    line(stage, q, tip, tier === 7 ? 0.096 : 0.028, c, 0.754);
+    stage.draw(
+      'treasure-light',
+      (s) =>
+        s.lathe(
+          O,
+          [
+            [0, 1.127],
+            [0.816, 0.424],
+            [1, 0.037],
+          ],
+          white,
+          Mat.Mark,
+          9,
+          false,
+          false,
+        ),
+      T(...q, 0, 0, 0, tier === 7 ? 0.336 : 0.131, height, tier === 7 ? 0.336 : 0.131),
+      c,
+      0.087,
+      'add',
+    );
+  }
+  if (tier >= 3 && !low)
+    for (let i = 0; i < 3 + tier; i++) {
+      const k = (t * 0.481 + i * 0.317) % 1,
+        a = (TAU * i) / 7 + t * (tier === 5 ? 4.387 : 1.248);
+      const radius = tier === 5 || tier === 6 ? 0.338 : 0.201;
+      const v: V = [p[0] + sin(a) * radius, y + k * 0.866, p[2] + cos(a) * radius];
+      mote(stage, v, tier === 6 ? 0.078 : 0.032, c, 1 - k * 0.786, 1.477, a, tier === 6 ? 0.513 : 0);
+    }
+}
+
+function anchor(stage: Stage, lens: Director, q: V, f: Effect, _k: number, t: number, low: boolean) {
+  const c = elements[f.element] || 0xb068ff;
+  const p = sum(q, [0, 0.82 + 0.07 * sin(t * 3), 0]);
+  if (f.text === 'Burn roots') {
+    stage.draw(
+      'root prison',
+      (s) => {
+        for (let i = 0; i < 8; i++) {
+          const a = (TAU * i) / 8;
+          s.group(T(0, 0, 0, a), () => {
+            s.rod([0, 0.034, 0.883], [0.12, 0.421, 0.38], 0.133, 0x70442f, Mat.Wood, 0.187, 6);
+            s.rod([0.12, 0.421, 0.38], [0.036, 1.128, 0.261], 0.189, 0x825632, Mat.Wood, 0.052, 6);
+            s.rod([0.09, 0.651, 0.322], [0.16, 0.877, 0.569], 0.086, 0xd18c52, Mat.Wood, 0.014, 5);
+          });
+        }
+      },
+      T(...q),
+    );
+  } else {
+    stage.draw(
+      'ward anchor',
+      (s) => {
+        s.lathe(
+          O,
+          [
+            [0, 0.646],
+            [0.174, 0.539],
+            [0.295, 0.616],
+            [0.352, 0.441],
+          ],
+          iron,
+          Mat.Stone,
+          8,
+        );
+        for (let i = 0; i < 5; i++) {
+          const a = (i * TAU) / 5;
+          s.rod(
+            [sin(a) * 0.411, 0.18, cos(a) * 0.411],
+            [sin(a) * 0.721, 0.879, cos(a) * 0.721],
+            0.166,
+            steel,
+            Mat.Metal,
+            0.036,
+          );
+        }
+      },
+      T(...q),
+    );
+  }
+  stage.draw('anchor gem', (s) => s.crystal(O, 0.313, 1.057, white, Mat.Crystal), T(...p, t * 0.88), c);
+  halo(stage, lens, p, 1.136, c, 0.389);
+  if (f.to) arcBolt(stage, p, point(f.to), t, 0.046, c, 0.813, low);
+  band(stage, q, f.radius, warning, 0.839, true, true);
+}
+function wave(stage: Stage, q: V, r: number, c: number, k: number, opacity: number) {
+  const radius = max(0.103, r * (1 - (1 - k) ** 2));
+  band(stage, q, radius, c, opacity * (1 - k), true);
+  stage.draw(
+    'wave shell',
+    (s) =>
+      s.lathe(
+        O,
+        [
+          [0, 1.015],
+          [0.423, 0.869],
+          [1, 0.893],
+        ],
+        white,
+        Mat.Mark,
+        28,
+        false,
+        false,
+      ),
+    T(...q, 0, 0, 0, radius, 0.278 * (1 - k) + 0.113, radius),
+    c,
+    0.115 * opacity * (1 - k),
+    'add',
+  );
+}
+export function eventTime(f: Effect, tick: number) {
+  return clamp((tick - f.start) / max(1, f.end - f.start));
+}
+export function impactTimes(snapshot: Snapshot, tick: number) {
+  const out = new Map<number, number>();
+  const towers = snapshot.towers;
+  if (!towers.length) return out;
+  for (const f of snapshot.effects) {
+    if (
+      !f.owner ||
+      f.hostile ||
+      !['shot', 'beam', 'bolt', 'strike', 'gas', 'burn', 'pull', 'ring', 'freeze'].includes(f.kind)
+    )
+      continue;
+    for (const tower of towers) {
+      if (tower.owner !== f.owner || abs(tower.x - f.x) > 0.152 || abs(tower.z - f.z) > 0.152) continue;
+      if (
+        distance(f, tower, tower.surface === 'ground' ? 1 : tower.surface === 'ceiling' ? -0.25 : 0) > 0.19 &&
+        distance(f, tower) > 0.18
+      )
+        continue;
+      out.set(tower.id, eventTime(f, tick));
+    }
+  }
+  return out;
+}
+/** Effects consume replicated lifetimes. Predicted feedback is restricted to the
+ * local muzzle, recoil and pose. Damage, explosions and hits always originate
+ * from the simulation, including in an offline run. */
+export function effects(
+  stage: Stage,
+  lens: Director,
+  view: Mission,
+  e: Environment,
+  tick: number,
+  anchors: Map<string, Anchor>,
+) {
+  const snap = view.snapshot;
+  const low = !!view.overhead || e.low;
+  const time = e.time;
+  for (const s of snap.projectiles) projectile(stage, lens, s, time, low);
+  let weight = 0;
+  for (const f of snap.effects) {
+    const k = eventTime(f, tick);
+    if (k >= 1) continue;
+    const pulse = 0.686 + 0.228 * sin(time * 6.112 + f.id * 0.412);
+    const a = point(f),
+      b = f.to ? point(f.to) : undefined;
+    const q = ground(lens.layout, f, 0.062);
+    const c = f.hostile
+      ? warning
+      : f.kind === 'heal' || f.kind === 'revive'
+        ? 0x71ee87
+        : elements[f.element] || arc;
+    const r = max(f.radius, 0.12),
+      fade = 1 - k;
+    const inspect = near(lens, a, 24);
+    const detail = inspect && !low && weight < 132;
+    weight += inspect ? 1 : 0.249;
+    if (f.kind === 'warn' || f.kind === 'wedge') {
+      telegraph(stage, lens, f, k, time);
+      continue;
+    }
+    if (f.kind === 'anchor' || (f.kind === 'tether' && f.text === 'Break tether')) {
+      anchor(stage, lens, q, f, k, time, low);
+      continue;
+    }
+    if (f.kind === 'portal') {
+      const v = sum(q, [0, 0.035, 0]);
+      band(stage, v, r, c, pulse, true, true);
+      stage.draw(
+        'rift bloom',
+        (s) => {
+          s.ring(O, 1, 0.42, white, Mat.Rune, 32);
+          for (let i = 0; i < 6; i++)
+            s.ring(O, 0.526, 0.063, white, Mat.Mark, 6, (i * PI) / 3, (i * PI) / 3 + 0.724);
+        },
+        T(...v, time * 0.99, 0, 0, r),
+        c,
+        0.345 * pulse,
+        'translucent',
+      );
+      if (f.text || detail) {
+        const power = clamp(sin(PI * k) * 3);
+        const v = sum(q, [0, 0.682, 0]);
+        stage.draw(
+          'rift spire',
+          (s) =>
+            s.lathe(
+              O,
+              [
+                [0, 1],
+                [0.372, 0.59],
+                [0.791, 0.396],
+                [1, 0.02],
+              ],
+              white,
+              Mat.Mark,
+              13,
+              false,
+              false,
+            ),
+          T(...q, 0, 0, 0, r, 2.669 * power, r),
+          0xbb62ff,
+          0.131 * power,
+          'add',
+        );
+        halo(stage, lens, v, r * 1.487, 0xa06eef, 0.336 * power);
+      }
+      continue;
+    }
+    if (f.kind === 'shot' || f.kind === 'beam' || f.kind === 'bolt' || f.kind === 'tether') {
+      if (!b) continue;
+      const player = f.owner ? snap.players.find((p) => p.id === f.owner) : undefined;
+      const hero = player?.deck[player.active];
+      const actor = player && distance(f, player, 1.35) < 0.918 ? anchors.get(player.id) : undefined;
+      const p = actor?.muzzle ?? (f.kind === 'tether' ? sum(a, [0, 0.819, 0]) : a);
+      const v = f.kind === 'tether' ? sum(b, [0, 0.672, 0]) : b;
+      if (f.kind === 'shot') {
+        const shell = f.radius > 0.141;
+        const dest = shell ? sum(lerp(p, v, k), [0, 2.58 * sin(k * PI), 0]) : v;
+        const source = shell ? lerp(p, dest, 0.796) : lerp(p, v, k * 0.863);
+        const tone = f.element || f.hostile ? c : 0xffbd66;
+        line(stage, source, dest, min(0.106, 0.39 * f.radius), tone, clamp(fade * 1.9));
+        if (shell)
+          stage.draw(
+            'round',
+            (s) => s.oval(O, [0.175, 0.175, 0.175], white, Mat.Hot, 8, 6),
+            T(...dest),
+            tone,
+          );
+        if (detail && !shell && k < 0.42) halo(stage, lens, dest, 0.293, tone, 0.472);
+      } else if (f.kind === 'bolt') arcBolt(stage, p, v, time, 0.511 * f.radius, c, clamp(2 * fade), !detail);
+      else if (f.kind === 'beam') {
+        line(stage, p, v, f.radius * 0.355, c, clamp(fade * 3));
+        line(stage, p, v, f.radius * 0.135, 0xfffcf4, clamp(fade * 1.857));
+        if (detail) {
+          halo(stage, lens, v, f.radius * 2.444 + 0.561, c, 0.781 * fade);
+          sparks(stage, v, c, k, min(1.896, 0.817 + f.radius), 4, f.id);
+        }
+      } else {
+        const heal = f.text === 'Heal';
+        const tone = heal ? 0x5dff93 : c;
+        line(stage, p, v, max(0.022, min(0.061, f.radius * 0.47)), tone, pulse);
+        if (detail)
+          for (let i = 0; i < 4; i++) {
+            const progress = (time * 1.683 + 0.243 * i) % 1;
+            const q = lerp(p, v, progress);
+            mote(stage, q, 0.126, tone, 0.851, 1, time * 0.59, 0.52);
+          }
+        band(stage, ground(lens.layout, f.to!), 0.766, tone, pulse, true);
+      }
+      if (actor && hero && k < 0.457 && detail) {
+        const id = hero.weapons[hero.weapon];
+        if (!weapons[id]?.melee)
+          flash(stage, lens, p, sub(v, p), time, f.element ? c : 0xffb443, 0.59 * fade, low);
+      }
+      continue;
+    }
+    if (f.kind === 'loot') {
+      if (f.hostile) {
+        stage.draw('false hoard', (s) => chest(s, 0x713e2d), T(...q, time * 0.461, 0, 0, 0.766));
+        band(stage, q, 0.743, 0xffcb58, pulse, true);
+      } else pickup(stage, lens, q, time, 1, !detail);
+      continue;
+    }
+    if (f.kind === 'mana' && b) {
+      const v = sum(lerp(a, b, k), [0, 1.14 * sin(k * PI), 0]);
+      mote(stage, v, 0.143, arc, 0.94, 1.33, time, 0.561);
+      halo(stage, lens, v, 0.478, arc, 0.584);
+      line(stage, v, lerp(v, a, 0.173), 0.028, arc, 0.798);
+      continue;
+    }
+    if (f.kind === 'strike') {
+      if (b) {
+        const yaw = atan2(b[0] - a[0], b[2] - a[2]);
+        if (f.owner !== view.me) arcTrail(stage, a, yaw, r, k, c);
+        if (detail) sparks(stage, b, c, k, 0.918, 7, f.id);
+      } else wave(stage, q, r, c, k, 0.924);
+      continue;
+    }
+    if (f.kind === 'dash' || f.kind === 'jump') {
+      if (b)
+        for (let j = 0; j < (detail ? 6 : 2); j++) {
+          const y = 0.256 + 0.187 * j;
+          line(stage, sum(a, [0, y, 0]), sum(b, [0, y + 0.031, 0]), 0.043, c, fade * 0.56);
+        }
+      wave(stage, q, r, c, k, 0.981);
+      continue;
+    }
+    if (f.kind === 'explosion' || f.kind === 'death' || f.kind === 'shock') {
+      const core = sum(a, [0, 0.293, 0]);
+      const radius = min(f.kind === 'death' ? 1.644 : 3.774, r);
+      wave(stage, q, r, c, k, 0.972);
+      const size = radius * (0.285 + 0.625 * sin(PI * k));
+      if (f.kind === 'explosion') {
+        const bright = blend(c, 0xffcc79, 0.549);
+        stage.draw(
+          'burst',
+          (s) => s.oval(O, [0.71, 0.62, 0.71], white, Mat.Mark, 9, 6, false),
+          T(...core, time, 0, 0, size),
+          bright,
+          0.137 * fade,
+          'add',
+        );
+        halo(stage, lens, core, size * 1.425, c, 0.668 * fade);
+        if (detail) stage.light(core, c, r + 1.141, fade * 2.73);
+      }
+      if (f.kind === 'shock' && detail) {
+        for (let j = 0; j < 5; j++) {
+          const a = (TAU * j) / 5 + k;
+          const v: V = sum(core, [sin(a) * size, 0.413, cos(a) * size]);
+          arcBolt(stage, core, v, time, 0.027, c, fade, true);
+        }
+      }
+      if (inspect || !low) sparks(stage, core, c, k, radius * 1.491, detail ? 17 : 4, f.id);
+      continue;
+    }
+    if (f.kind === 'spark') {
+      const hit = f.crit ? 0xffbe47 : f.element || f.hostile ? c : 0xffdba4;
+      if (!low || inspect) halo(stage, lens, a, f.crit ? 0.772 : 0.473, hit, fade * 0.714);
+      sparks(stage, a, hit, k, f.crit ? 1.321 : 0.774, detail ? 8 : 3, f.id);
+      continue;
+    }
+    if (
+      f.kind === 'gas' ||
+      f.kind === 'soak' ||
+      f.kind === 'burn' ||
+      f.kind === 'mark' ||
+      f.kind === 'freeze' ||
+      f.kind === 'pull'
+    ) {
+      const shade =
+        f.kind === 'gas'
+          ? 0x9fe947
+          : f.kind === 'burn'
+            ? 0xff612f
+            : f.kind === 'soak' || f.kind === 'freeze'
+              ? 0x65c8ff
+              : c;
+      const pull = f.kind === 'pull';
+      const power = clamp(fade * 5);
+      band(stage, q, r, shade, pulse * power, true, f.hostile);
+      decal(stage, q, r, shade, 0.075 * power);
+      if (pull) band(stage, q, r * (1 - ((time * 1.45) % 1)), shade, pulse * 0.682);
+      if (f.kind === 'mark') continue;
+      for (let i = 0; i < (detail ? 14 : 4); i++) {
+        const progress = (i * 0.618 + taper(f.kind) * time) % 1;
+        const ang = i * 1.487 + time * (pull ? 4.615 : 0.438);
+        const d = r * (pull ? 1 - progress : 0.533 + 0.384 * sin(i * 3.976));
+        const h = f.kind === 'freeze' ? 0.343 : progress * 0.917;
+        const v = sum(q, [d * sin(ang), h, d * cos(ang)]);
+        if (f.kind === 'gas') halo(stage, lens, v, min(r, 1.572), shade, power * (1 - progress) * 0.346);
+        if (f.kind === 'freeze')
+          stage.draw(
+            'ice splinter',
+            (s) => s.crystal(O, 0.187, 0.957, white, Mat.Crystal),
+            T(...v, ang, 0.374, 0, power),
+            shade,
+          );
+        else
+          mote(
+            stage,
+            v,
+            pull ? 0.058 : 0.041,
+            shade,
+            power * (1 - progress),
+            pull ? 3.469 : 1.829,
+            ang,
+            pull ? PI / 2 : 0.037,
+          );
+      }
+      continue;
+    }
+    if (f.kind === 'shield') {
+      const m = T(a[0], max(a[1], q[1] + 0.782), a[2], time, 0, 0, r);
+      stage.draw(
+        'barrier',
+        (s) => s.oval(O, [1, 1, 1], white, Mat.Mark, 15, 8),
+        m,
+        c,
+        0.066 * fade,
+        'translucent',
+      );
+      stage.draw(
+        'barrier hoops',
+        (s) => {
+          for (let i = 0; i < 3; i++)
+            s.group(T(0, 0, 0, (i * PI) / 3, PI / 2), () => s.hoop(O, 0.999, 0.013, white, Mat.Mark, 24, 4));
+        },
+        m,
+        c,
+        0.477 * fade,
+        'add',
+      );
+      continue;
+    }
+    const tone = f.kind === 'mana' ? arc : f.kind === 'revive' || f.kind === 'heal' ? 0x61ff91 : c;
+    const p = sum(q, [0, 0.614 + k * 0.618, 0]);
+    band(stage, q, min(r, 1.779), tone, 0.788 * fade, true);
+    for (let i = 0; i < (detail ? 9 : 4); i++) {
+      const k = i * 2.399 + time * 1.651;
+      const v = sum(p, [0.521 * sin(k), 0.411 * cos(k * 2), 0.521 * cos(k)]);
+      if (f.kind === 'heal' || f.kind === 'revive') {
+        line(stage, sum(v, [-0.093, 0, 0]), sum(v, [0.093, 0, 0]), 0.028, tone, fade);
+        line(stage, sum(v, [0, -0.093, 0]), sum(v, [0, 0.093, 0]), 0.028, tone, fade);
+      } else mote(stage, v, 0.048, tone, fade, 2.343, k);
+    }
+    halo(stage, lens, p, 0.97, tone, 0.36 * fade);
+  }
+  let index = 0;
+  for (const drop of view.drops ?? []) {
+    const p = ground(lens.layout, drop);
+    const tier = clamp(drop.rarity ?? 0, 0, 7);
+    const far = !near(lens, p, 24);
+    if ((far || low) && tier < 2 && index > 24) continue;
+    pickup(stage, lens, p, time + index++ * 0.573, tier, low || far);
+  }
+}
+function taper(kind: Effect['kind']) {
+  return kind === 'pull' ? 0.986 : kind === 'burn' ? 1.43 : 0.562;
+}

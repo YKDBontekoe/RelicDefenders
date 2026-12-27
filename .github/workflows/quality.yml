@@ -1,0 +1,56 @@
+name: Code quality
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:d5daad18926b71c3d663f358af0aea798670cb79fb550c106d19662a9d1627ef
+        env:
+          POSTGRES_USER: relic
+          POSTGRES_PASSWORD: local_ci
+          POSTGRES_DB: relic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relic -d relic"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+      redis:
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --include=dev --ignore-scripts --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run architecture
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Run npm test with PostgreSQL and Chrome, then verify multiplayer and reconnects
+        env:
+          TEST_POSTGRES_URL: postgres://relic:local_ci@127.0.0.1:5432/relic
+          TEST_REDIS_URL: redis://127.0.0.1:6379/13
+        run: npm run test:integration

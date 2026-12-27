@@ -1,0 +1,88 @@
+# Code quality
+
+Run these commands from the repository root with Node.js 24 or newer. The lockfile covers the game, its private workspaces and the developer tools.
+
+```sh
+npm ci
+npm run check
+```
+
+`check` runs the static checks followed by the default test suite. PostgreSQL, account and Chrome fixtures report skips unless their test environments are configured. The integration command below enables all three and exercises a live two-player room.
+
+## During development
+
+| Command                     | What it checks                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------- |
+| `npm run lint`              | ESLint for JavaScript, TypeScript and TSX. Warnings fail the run.                      |
+| `npm run format:check`      | Prettier across the source tree, configuration and documentation.                      |
+| `npm run architecture`      | Package direction, browser dependencies and runtime cycles.                            |
+| `npm run typecheck`         | The game's strict TypeScript configuration with no emitted files.                      |
+| `npm run quality`           | All four static checks.                                                                |
+| `npm test`                  | Gameplay, progression, rendering logic, architecture and enabled integration fixtures. |
+| `npm run test:architecture` | Small positive and negative module graphs in temporary directories.                    |
+| `npm run build`             | Typecheck and production Vite build.                                                   |
+
+Use `npm run lint:fix` and `npm run format` for repository-wide edits. Review the diff before committing, especially removal of unused imports. Use an explicit side-effect import for modules that must run at startup. For a smaller change, scope the tools directly.
+
+```sh
+npx eslint --fix packages/progression
+npx prettier --write packages/progression
+node --import tsx --test tests/progress.test.ts
+```
+
+The lint rules check unused values, unobserved promises, promise-returning callbacks, invalid `await`, hooks, and errors such as deleting an array element or using an implicit numeric sort. Handle rejected work at a boundary that can report failure. Use `void` for intentional fire-and-forget work with its own error handling or for top-level registration with the Node test runner. Prefix an intentionally unused callback parameter with an underscore. The rule flags a parameter that keeps this prefix after it becomes used.
+
+TypeScript 7 checks and builds the game. The ESLint parser and the architecture checker use TypeScript 6's JavaScript compiler API in `scripts/quality`. Keep the parser, its TypeScript peer and `ts-api-utils` together when upgrading. The root npm override keeps that dependency on the supported compiler API. Test dependency changes with a clean `npm ci` and both `npm run lint` and `npm run typecheck`.
+
+Prettier follows `.prettierrc`. Generated output, dependency directories, Drizzle migration artifacts, the lockfile and supplied design documents are excluded from automated formatting.
+
+## Module boundaries
+
+Local imports stay inside their layer or point to the dependencies below. Contracts, content and progression are shared with the browser. The simulation owns combat authority. The database layer owns persistence.
+
+| Layer       | Runtime imports from other layers                                            | Additional type imports          |
+| ----------- | ---------------------------------------------------------------------------- | -------------------------------- |
+| Content     | None                                                                         | None                             |
+| Contracts   | None                                                                         | Progression and simulation types |
+| Progression | Content                                                                      | Simulation types                 |
+| Simulation  | Content                                                                      | Progression types                |
+| Database    | Content and progression                                                      | Simulation types                 |
+| Server      | All game packages and the revision helper                                    | None                             |
+| Browser     | Content, contracts, progression, renderer, simulation movement and placement | Simulation types                 |
+| Renderer    | Content and progression                                                      | Simulation types                 |
+
+Use `import type` or `export type` for the extra edges in the table. Each points to the corresponding package's `types.ts`. Mixed imports containing a value count as runtime edges. Type-only imports still obey layer boundaries. Shared movement and placement code cannot bring in authoritative physics or simulation code through another import. The rendering layer receives display state through its API and stays independent of browser UI and network modules.
+
+The architecture script parses the source syntax tree, resolves local imports with TypeScript, and checks runtime dependencies across entrypoints, re-exports, literal lazy imports and CommonJS calls. Computed module paths fail the check. A cycle report includes its closing line and complete chain. Extract shared data into a lower layer or pass state into a callback to break a cycle. For a new runtime dependency, update the layer policy in `scripts/quality/architecture.mjs` and add a fixture that exercises the boundary.
+
+## Full local verification
+
+Install desktop Chrome for the headless panel tests. The default local services are PostgreSQL 17 on port 55473 and Redis 7 on port 56383. The Chrome panel fixture uses loopback port 5394. The multiplayer test server chooses a free loopback port.
+
+```sh
+npm run db
+npm run quality
+npm run build
+npm run test:integration
+```
+
+The integration command creates randomly named test databases, runs `npm test` with authentication, PostgreSQL and the two-browser fixture enabled, then starts the built game and runs `npm run test:network`. Two simulated players test private admission, input checks, placement ownership, readiness and reconnects. A separate player visits the blacksmith and merchant, opens a listing and checks that service access ends on dismissal or disconnection. Three players verify private outbid refunds, buyout settlement and balance updates through the room and HTTP endpoints. A successful readiness response requires working PostgreSQL and Redis connections.
+
+Only the databases created by this invocation are dropped during cleanup. The browser test uses synthetic players and writes screenshots under `.artifacts`. The role needs permission to create test databases. Use a disposable local service. The helper ignores the game's database connection variables and disables external mail and sign-in integrations. Set `TEST_POSTGRES_URL` and `TEST_REDIS_URL` to override the local service addresses. Only loopback URLs without query parameters are accepted. Redis uses logical database 13 by default. Override `ASSET_DIR` when testing a build in an alternate directory.
+
+For an existing local test game, `TEST_ORIGIN=http://127.0.0.1:4210 npm run test:network` exercises only the room protocol. That command creates accounts and missions on the target server. Use `npm run smoke` separately to test the full game with a WebGPU-capable browser.
+
+## Browser checks for accounts and parties
+
+With the same local services, a current client build and WebGPU-enabled Chrome, run `npm run test:browser:accounts`. The command starts a temporary server on a free loopback port and creates its own database. It serves the production client with local test authentication, no outbound mail and no third-party sign-ins. It uses fresh headless profiles and removes the database on exit. The scenarios log named steps only. They never save screenshots, credentials, QR images, session tokens or message content.
+
+- `node scripts/quality/integration.mjs --account` checks guest conversion, session rotation, authenticator enrollment and recovery login, sign-out, realm isolation and settings saved across reloads.
+- `node scripts/quality/integration.mjs --party` checks friendship, inspection, a private invitation, direct and party chat, simultaneous resident conversations, unanimous travel and restoration after both a dropped socket and a page reload.
+
+Rebuild after a shared content change. The client and server compare revisions before accepting a new session. These browser journeys require WebGPU hardware and run separately from the standard CI checks.
+
+Run `npm run bench:browser` on the same setup to measure WebGPU, the HUD, Web Audio, room bandwidth and server step times with one, four and eight players. [Performance](Performance.md) describes the workloads, parameters and measurement limits.
+
+## Continuous integration
+
+The Code quality workflow runs on pushes and pull requests with read-only repository access. It uses Node.js 24, locked npm dependencies and disposable PostgreSQL and Redis services. Each static check has a separate step. The workflow builds the client before executing the integration command. It does not publish artifacts or deploy the game. Run `actionlint .github/workflows/quality.yml` when editing the workflow if actionlint is installed.

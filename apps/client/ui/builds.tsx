@@ -1,3 +1,4 @@
+import { visitService } from '../play/visits';
 import { useState } from 'preact/hooks';
 import {
   Check,
@@ -221,7 +222,7 @@ export function GearBrowser({
       {!values.length ? (
         <NoItems title="No matching gear">
           <p>Change your filters or look for equipment on the market.</p>
-          <Button onClick={() => go('market')}>Marketplace</Button>
+          <Button onClick={() => visitService('market')}>Marketplace</Button>
         </NoItems>
       ) : forge ? (
         <div class="scroll stack tight grow">
@@ -595,7 +596,6 @@ function Equipped({ h, p, pick }: { h: Hero; p: Profile; pick: (id: string, slot
                           : [0, 0, 15, 16, 17, 18, 19, 20, 21, 21, 22, 23, 24, 24, 24, 24][slot]
                       }
                     />
-                    <CirclePlus />
                   </>
                 )}
                 <span>{name}</span>
@@ -610,7 +610,7 @@ function Equipped({ h, p, pick }: { h: Hero; p: Profile; pick: (id: string, slot
 export function Inventory() {
   const p = me(),
     h = selectedHero(p);
-  useScene({ mode: 'hero', hero: display(p, h) });
+  useScene({ mode: 'hero', hero: { ...display(p, h), pet: undefined } });
   const [left, setLeft] = useState(0),
     [right, setRight] = useState(0),
     [chooseSlot, slotSelect] = useState(-1);
@@ -633,7 +633,8 @@ export function Inventory() {
   };
   const service = (screen: 'forge' | 'runes') => {
     if (g) inventoryItem.value = g.id;
-    go(screen);
+    if (screen === 'forge') visitService('forge');
+    else go(screen);
   };
   function equip() {
     if (!g) return;
@@ -672,7 +673,7 @@ export function Inventory() {
         {left === 0 ? (
           <>
             <GearBrowser p={p} selected={g} change={pick} />
-            <Button onClick={() => go('market')}>
+            <Button onClick={() => visitService('market')}>
               <ShoppingBag />
               Marketplace
             </Button>
@@ -779,7 +780,7 @@ export function Inventory() {
           </>
         ) : (
           <NoItems title="No equipment">
-            <Button onClick={() => go('market')}>Browse stock</Button>
+            <Button onClick={() => visitService('market')}>Browse stock</Button>
           </NoItems>
         )}
       </Panel>
@@ -846,7 +847,7 @@ function ForgeAction({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) 
     const details = [
       preview.description,
       preview.cost.consume
-        ? 'Consumes ' + p.items.find((i) => i.id === preview!.cost.consume)?.name + '.'
+        ? 'Consumes ' + p.items.find((i) => i.id === preview.cost.consume)?.name + '.'
         : '',
       lost ? 'This removes ' + lost + ' saved loadouts containing that item.' : '',
       'Cost · ' + formatCost(preview.cost),
@@ -1028,7 +1029,7 @@ export function Forge() {
           </>
         ) : (
           <NoItems title="No available gear">
-            <Button onClick={() => go('market')}>Marketplace</Button>
+            <Button onClick={() => visitService('market')}>Marketplace</Button>
           </NoItems>
         )}
       </div>

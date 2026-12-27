@@ -25,17 +25,17 @@ For development run `npm run dev` after the databases start. Restart after share
 
 ## First defense
 
-| Control | Action |
-| --- | --- |
-| Click, mouse | Capture the pointer, turn and aim |
-| WASD, Shift, Space, Alt | Move, sprint, jump, dodge |
-| Left and right mouse | Fire and alternate attack |
-| 1–2, Q E C V, Z, X | Weapons, abilities, ultimate, companion |
-| Tab, B, 1–4 | Tactical map, construction, defense choice |
-| Wheel, G, left click | Rotate, snap, confirm |
-| U, T, R, M, Delete | Upgrade, target, repair, move, sell |
-| Enter, F, F1–F4 | Ready, interact, switch heroes |
-| P, /, Escape | Party, chat, release the pointer or cancel |
+| Control                 | Action                                     |
+| ----------------------- | ------------------------------------------ |
+| Click, mouse            | Capture the pointer, turn and aim          |
+| WASD, Shift, Space, Alt | Move, sprint, jump, dodge                  |
+| Left and right mouse    | Fire and alternate attack                  |
+| 1–2, Q E C V, Z, X      | Weapons, abilities, ultimate, companion    |
+| Tab, B, 1–4             | Tactical map, construction, defense choice |
+| Wheel, G, left click    | Rotate, snap, confirm                      |
+| U, T, R, M, Delete      | Upgrade, target, repair, move, sell        |
+| Enter, F, F1–F4         | Ready, interact, switch heroes             |
+| P, /, Escape            | Party, chat, release the pointer or cancel |
 
 Select **Party & friends** to host at headquarters, find a public lobby, or share a room link. Private links grant entry to anyone who has the link. A localhost link works on the same machine. Open a separate browser profile to join as a second player. Menus leave the online simulation running.
 
@@ -48,13 +48,12 @@ Select **Party & friends** to host at headquarters, find a public lobby, or shar
 
 ## Source
 
-| Path | Contents |
-| --- | --- |
-| `apps/client` | WebGPU renderer, browser controls, menus, visual and audio assets |
-| `apps/server` | Fastify gateway, authentication, Colyseus rooms, metrics |
-| `packages/content` | World layouts, encounters, roster and equipment catalogue |
-| `packages/sim` | Fixed-step simulation, Rapier collision, AI, abilities and tower logic |
-| `packages/contracts` | Shared types, admission version and binary patch format |
-| `packages/progression`, `packages/db` | Characters, loot, crafting, economy, seasons and storage |
-| `assets` | Original art and soundtrack generation records |
-
+| Path                                  | Contents                                                               |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| `apps/client`                         | WebGPU renderer, browser controls, menus, visual and audio assets      |
+| `apps/server`                         | Fastify gateway, authentication, Colyseus rooms, metrics               |
+| `packages/content`                    | World layouts, encounters, roster and equipment catalogue              |
+| `packages/sim`                        | Fixed-step simulation, Rapier collision, AI, abilities and tower logic |
+| `packages/contracts`                  | Shared types, admission version and binary patch format                |
+| `packages/progression`, `packages/db` | Characters, loot, crafting, economy, seasons and storage               |
+| `assets`                              | Original art and soundtrack generation records                         |

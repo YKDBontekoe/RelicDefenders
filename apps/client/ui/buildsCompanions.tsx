@@ -1,3 +1,4 @@
+import { visitService } from '../play/visits';
 import { useState } from 'preact/hooks';
 import {
   Check,
@@ -112,7 +113,7 @@ function RuneSlot({ g, r, p }: { g: Gear; r?: Rune; p: Profile }) {
       <Button
         onClick={() => {
           inventoryItem.value = g.id;
-          go('forge');
+          visitService('forge');
         }}
       >
         Open Blacksmith
@@ -171,7 +172,7 @@ function RuneStudy({ r, p }: { r: Rune; p: Profile }) {
       {r.level < 10 && (
         <>
           <Head>Fuse duplicates</Head>
-          {!!candidate ? (
+          {candidate ? (
             <div class="row">
               <select
                 class="grow"
@@ -543,7 +544,7 @@ export function Pets() {
                 </button>
               ))}
         </div>
-        <Button onClick={() => go('market')}>
+        <Button onClick={() => visitService('market')}>
           <ShoppingBag />
           Marketplace
         </Button>
@@ -606,19 +607,7 @@ export function Pets() {
             </Button>
             <Rule />
             <CostLine cost={cost} />
-            <Button
-              disabled={working.value || !canPay(p, cost)}
-              onClick={() =>
-                ask(
-                  'Buy ' + spec.name + ' egg?',
-                  formatCost(cost) + ' for one egg.',
-                  'Buy',
-                  () => void act({ type: 'buy', kind: 'egg', id: n }, 'Egg purchased'),
-                )
-              }
-            >
-              Buy egg
-            </Button>
+            <Button onClick={() => visitService('market')}>Visit Mira for eggs</Button>
           </div>
         )}
       </Panel>

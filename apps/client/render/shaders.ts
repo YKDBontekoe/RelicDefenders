@@ -24,6 +24,7 @@ struct Uniforms {
   zenith: vec4f,
   mist: vec4f,
   lights: array<Light, 8>,
+  presentation: vec4f,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 fn shadowPosition(p:vec3f) -> vec3f {
@@ -51,6 +52,17 @@ fn deform(v:Vertex,m:Bone) -> vec3f {
   var w=vec3f(dot(p,m.x),dot(p,m.y),dot(p,m.z));
   let t=u.eye.w;
   let kind=u32(round(v.surface.w*255.));
+  if(kind==35u || kind==36u){
+    let tail=kind==36u;
+    let weight=select(smoothstep(-.02,1.31,-p.y),smoothstep(.162,.896,-p.z),tail);
+    let phase=select(p.y*4.+p.x*1.72,p.z*5.87,tail)+t*2.526;
+    let amount=select(.044,.144,tail)*weight;
+    let normal=vec3f(m.x.z,m.y.z,m.z.z);
+    let lateral=vec3f(m.x.x,m.y.x,m.z.x);
+    w+=lateral*(sin(phase)+.42*cos(phase*1.751))*amount;
+    w+=normal*sin(phase*1.32+.41)*amount*.51;
+    w.y+=cos(phase*1.227)*select(.012,.065,tail)*weight;
+  }
   if(kind==14u || kind==7u || kind==26u){
     let wave=sin(w.x*2.5+t*2.+w.z*1.7)+0.4*sin(5.*t+w.y*7.5-w.x*2.);
     var force=select(0.028,0.036,kind==26u);
@@ -59,6 +71,12 @@ fn deform(v:Vertex,m:Bone) -> vec3f {
   }
   if(kind==31u){
     w.y+=.007*sin(w.x*2.7+t*1.76+w.z*1.21)+.006*cos(w.z*3.1+w.x*.87-t*1.5);
+  }
+  if(kind==32u){
+    let k=clamp(v.p.y,0.,1.);
+    let wave=3.12*w.x+4.71*w.z-t*7.+k*8.;
+    let tongues=.057*sin(wave)+.038*sin(wave*1.637+v.p.x*6.+t*.917);
+    w+=vec3f(tongues,.042*cos(wave),.037*sin(wave*.817+v.p.z*4.))*k;
   }
   if(kind==17u){
     let k=clamp(v.p.y,0.,1.);
@@ -74,13 +92,19 @@ struct Full { @builtin(position) position:vec4f, @location(0) uv:vec2f, }
   return Full(vec4f(xy*2.-1.,0.,1.),vec2f(xy.x,1.-xy.y));
 }
 `;
-export const shadowSource = globals+mesh+ /* wgsl */ `
+export const shadowSource =
+  globals +
+  mesh +
+  /* wgsl */ `
 @vertex fn vertexMain(v:Vertex) -> @builtin(position) vec4f {
   return vec4f(shadowPosition(deform(v,pose(v))),1.);
 }
 @fragment fn fragmentMain() {}
 `;
-export const sceneSource = globals+mesh+ /* wgsl */ `
+export const sceneSource =
+  globals +
+  mesh +
+  /* wgsl */ `
 @group(0) @binding(3) var shadows:texture_depth_2d;
 @group(0) @binding(4) var checker:sampler_comparison;
 @group(0) @binding(5) var brush:texture_2d<f32>;
@@ -137,11 +161,19 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
   let amount=max(0.,d-u.sunlight.w)*u.horizon.w;
   let factor=exp(-amount*(1.+.055*max(0.,-p.y)));
   let color=mix(u.mist.rgb,u.horizon.rgb,smoothstep(.11,.78,-eye.y)*.65);
-  let haze=pow(max(0.,dot(-eye,u.sun.xyz)),8.)*.24*u.sun.w;
-  return mix(color+haze*u.sunlight.rgb,c,factor);
+  var haze=pow(max(0.,dot(-eye,u.sun.xyz)),8.)*.24*u.sun.w;
+  var mist=color+haze*u.sunlight.rgb;
+  if(u.presentation.w>0.){
+    let cone=max(0.,dot(-eye,normalize(vec3f(u.presentation.yz,1.))));
+    let frost=pow(cone,32.)*.158+pow(cone,94.)*.174;
+    let low=1.-smoothstep(-2.,7.,p.y);
+    mist=color+u.sunlight.rgb*(.034+frost*(.15+.62*low));
+  }
+  return mix(mist,c,factor);
 }
 @fragment fn fragmentMain(f:Visible) -> @location(0) vec4f {
-  let id=u32(round(f.surface.a*255.));
+  let material=u32(round(f.surface.a*255.));
+  let id=select(material,select(1u,12u,material==36u),material==35u||material==36u);
   let eye=normalize(u.eye.xyz-f.p);
   let dist=length(u.eye.xyz-f.p);
   let dep=1./f.clip.w;
@@ -163,6 +195,25 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
     return vec4f(albedo*2.*k,f.tint.a);
   }
   if(id==18u){return vec4f(albedo,dep);}
+  if(id==32u){
+    let y=clamp(f.original.y,0.,1.);
+    let plume=textureSampleLevel(brush,wrap,f.p.xy*vec2f(2.2,1.17)-vec2f(.153,.922)*t,0.);
+    let h=clamp(y*.98+.38*(plume.x-.5)+.28*(plume.y-.5)+.19*(1.-ndv),0.,1.);
+    let orange=mix(vec3f(3.393,2.104,.219),vec3f(2.882,.412,.016),smoothstep(.064,.634,h));
+    let color=mix(orange,vec3f(.887,.023,.011),smoothstep(.576,.97,h));
+    let opacity=f.tint.a*(1.-smoothstep(.702,1.,h))*(.219+.781*ndv);
+    return vec4f(color*albedo,opacity);
+  }
+  if(id==33u){
+    let r=length(f.original.xz);
+    let mist=textureSampleLevel(brush,wrap,f.original.xz*.281+f.p.xz*.413-vec2f(.019,.087)*t,0.);
+    let density=smoothstep(.329,.682,.563*mist.x+.437*mist.y);
+    return vec4f(albedo,f.tint.a*density*(1.-smoothstep(.17,1.,r)));
+  }
+  if(id==34u){
+    let light=2.86+.446*sin(1.472*t+4.11*f.p.x+2.6*f.p.y);
+    return vec4f(fog(f.p,eye,dist,albedo*light),dep);
+  }
   if(id==4u||id==5u||id==17u){
     let k=select(2.2,5.2,id==5u||id==17u);
     let value=fog(f.p,eye,dist,albedo*k+.06);
@@ -345,7 +396,10 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
   return vec4f(fog(f.p,eye,dist,result),select(dep,f.tint.a,f.tint.a<1.));
 }
 `;
-export const skySource = globals+fullscreen+ /* wgsl */ `
+export const skySource =
+  globals +
+  fullscreen +
+  /* wgsl */ `
 @group(0) @binding(1) var brush:texture_2d<f32>;
 @group(0) @binding(2) var wrap:sampler;
 fn rand(p:vec2f) -> f32 {
@@ -369,6 +423,31 @@ fn rand(p:vec2f) -> f32 {
  let silver=1.-smoothstep(.505,.639,strength);
  let vapor=mix(u.horizon.rgb,u.zenith.rgb,.35)*(.89+silver*.57)+u.sunlight.rgb*(.19+silver*.42)*u.sun.w;
  var col=mix(sky,vapor,cover);
+ let lunar=u.presentation.w;
+ if(lunar>0.&&ray.z>.42){
+  // The lunar disc, its ridges and cloud bands use the actual viewing ray.
+  let dir=normalize(vec3f(u.presentation.yz,1.));
+  let local=(ray-dir)/lunar;
+  let r=length(local);
+  let edge=1.-smoothstep(.974,1.005,r);
+  let q=local.xy;
+  let terrain=textureSampleLevel(brush,wrap,q*vec2f(.233,.166)+vec2f(.196,.299),0.);
+  let lunarSurface=.28*terrain.y+.442*terrain.x+.24*textureSampleLevel(brush,wrap,q*.414,0.).x;
+  let ice=vec3f(.539,.779,.971);
+  let ring=exp(-r*r*.143)*.289+exp(-r*r*.872)*.523;
+  let halo=pow(max(.0,1.-abs(r-1.144)),11.)*.066;
+  col+=ice*(ring+halo)*(1.-cover*.572);
+  let veil=1.-cover*.733;
+  let shade=clamp(.918-.074*q.y-.186*q.x+.488*(lunarSurface-.512),.487,1.123);
+  let moon=mix(vec3f(.827,1.327,1.642),vec3f(1.584,1.844,1.953),smoothstep(.328,.643,lunarSurface))*shade;
+  col=mix(col,moon,edge*veil);
+  col+=cover*ice*exp(-r*.487)*.396;
+  let stars=ray.xy/ray.z*vec2f(74.,49.);
+  let flicker=rand(floor(stars));
+  let delta=abs(fract(stars)-.5);
+  let star=exp(-dot(delta,delta)*318.)+1.173*exp(-min(delta.x,delta.y)*126.-max(delta.x,delta.y)*18.);
+  col+=(.753+.34*sin(6.283185*flicker+u.eye.w*1.363))*star*smoothstep(.91,.982,flicker)*ice*(1.-edge)*(1.-cover);
+ }
  let p=ray.xy/(abs(ray.z)+.68)*196.;
  let spark=smoothstep(.989,.997,rand(floor(p)))*(1.-smoothstep(.03,.25,length(fract(p)-.5)));
  col+=u.zenith.w*spark*(1.-cover)*smoothstep(.02,.25,height)*(.7+.4*cos(u.eye.w*2.+p.x));
@@ -377,7 +456,7 @@ fn rand(p:vec2f) -> f32 {
  return vec4f(col,512.);
 }
 `;
-const sample= /* wgsl */ `
+const sample = /* wgsl */ `
 @group(0) @binding(1) var screen:texture_2d<f32>;
 @group(0) @binding(2) var filterScreen:sampler;
 fn tap(p:vec2f) -> vec4f {
@@ -385,7 +464,11 @@ fn tap(p:vec2f) -> vec4f {
   return vec4f(raw.rgb,abs(raw.a));
 }
 `;
-export const bloomSource = globals+fullscreen+sample+ /* wgsl */ `
+export const bloomSource =
+  globals +
+  fullscreen +
+  sample +
+  /* wgsl */ `
 @fragment fn fragmentMain(f:Full)->@location(0) vec4f {
  let texel=1./vec2f(textureDimensions(screen));
  var value=vec3f(0.);
@@ -398,7 +481,11 @@ export const bloomSource = globals+fullscreen+sample+ /* wgsl */ `
  return vec4f(value/9.,1.);
 }
 `;
-export const postSource = globals+fullscreen+sample+ /* wgsl */ `
+export const postSource =
+  globals +
+  fullscreen +
+  sample +
+  /* wgsl */ `
 @group(0) @binding(3) var bloom:texture_2d<f32>;
 fn glow(uv:vec2f)->vec3f{return textureSampleLevel(bloom,filterScreen,uv,0.).rgb;}
 fn reflectionColor(q:vec2f,depth:f32,base:vec3f)->vec3f {
@@ -473,7 +560,8 @@ fn occlude(delta:f32,scale:f32)->f32 {
   let focus=-u.binormal.w;
   if(focus>0.){
    // Gather a soft-focus background and reject samples on the sharp subject.
-   let aperture=smoothstep(focus+1.4,focus+8.,depth);
+   let isCamp=u.presentation.w>0.;
+   let aperture=smoothstep(focus+1.4,focus+8.,depth)*select(1.,.382,isCamp);
    if(aperture>.05){
     var sum=c;
     var weight=1.;
@@ -488,7 +576,7 @@ fn occlude(delta:f32,scale:f32)->f32 {
     }
     c=mix(c,sum/weight,.9*aperture);
    }
-   c*=1.-smoothstep(focus+1.63,focus+5.,depth)*.31;
+   c*=1.-smoothstep(focus+1.63,focus+5.,depth)*select(.31,.206,isCamp);
   }
  }
  let g0=glow(q);
@@ -501,6 +589,11 @@ fn occlude(delta:f32,scale:f32)->f32 {
  c=(c+light*select(.42,.16,low))*u.ambient.w;
  let radial=length((q-.5)*1.42);
  c*=1.-.33*smoothstep(.42,1.04,radial);
+ let dialogue=u.presentation.x;
+ if(dialogue>.001){
+  let vignette=smoothstep(.194,.817,length((q-vec2f(.367,.376))*vec2f(1.743,1.)));
+  c*=1.-dialogue*(.288*vignette+.391*smoothstep(.514,.759,q.x));
+ }
  let luma=dot(c,vec3f(.26,.65,.09));
  c=mix(vec3f(luma),c,1.139);
  c=max(c*1.051-vec3f(.011,.009,.006),vec3f(.004,.003,.008));
@@ -512,4 +605,3 @@ fn occlude(delta:f32,scale:f32)->f32 {
  return vec4f(c+(dither-.5)/255.,1.);
 }
 `;
-

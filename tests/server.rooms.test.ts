@@ -1,0 +1,472 @@
+import test, { type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { setImmediate as turn } from 'node:timers/promises';
+import { CloseCode, type Client } from '@colyseus/core';
+import { decode } from '@msgpack/msgpack';
+import { Siege, active, rooms, requireStation } from '../apps/server/rooms';
+import { metrics } from '../apps/server/metrics';
+import { SettlementQueue } from '../apps/server/settlements';
+import { initPhysics, Mission, type PrivateState, type Reward, type Snapshot } from '../packages/sim';
+import type { Party } from '../packages/contracts';
+import { applyPrivateDelta, type PrivatePatch } from '../packages/contracts/patch';
+import type { Profile, Social } from '../packages/progression';
+import { fixture, reward } from './progress.fixture';
+
+await initPhysics();
+
+function defender(name: string) {
+  const { p } = fixture();
+  p.id = randomUUID();
+  p.name = name;
+  p.heroes[0].id = randomUUID();
+  p.deck = [p.heroes[0].id];
+  return p;
+}
+function socket() {
+  const packets: { kind: string; body: unknown }[] = [];
+  const fail = new Set<string>();
+  const client = {
+    send(kind: string, body: unknown) {
+      if (fail.delete(kind)) throw Error('Closed transport');
+      packets.push({ kind, body: structuredClone(body) });
+    },
+    sendBytes(kind: string, body: Uint8Array) {
+      if (fail.delete(kind)) throw Error('Closed transport');
+      packets.push({ kind, body: decode(body) });
+    },
+  } as unknown as Client;
+  const all = (type: string) => packets.filter((packet) => packet.kind === type);
+  const last = <T>(type: string) => all(type).at(-1)?.body as T;
+  const reset = () => {
+    packets.length = 0;
+  };
+  return { client, packets, all, last, reset, fail };
+}
+
+function harness(t: TestContext, training = true, save?: (id: string, r: Reward) => Promise<Profile>) {
+  const a = defender('Rowan'),
+    b = defender('Wren');
+  const players = new Map([a, b].map((p) => [p.id, p]));
+  const store = {
+    profile: async (id: string) => structuredClone(players.get(id)!),
+    social: async (): Promise<Social> => ({
+      friends: [],
+      incoming: [],
+      outgoing: [],
+      blocked: [],
+      messages: [],
+      trades: [],
+      listings: [],
+      history: [],
+    }),
+  };
+  const settlements = new SettlementQueue({
+    stageRewards: async () => {},
+    pendingRewards: async () => [],
+    settle: (id, _realm, r) => (save ? save(id, r) : store.profile(id)),
+  });
+  const room = new Siege({
+    store,
+    settlements,
+    authenticate: async () => ({ authId: 'guest', playerId: a.id }),
+    draining: () => false,
+  });
+  settlements.onRecovered = ({ reward }, profile) => room.recoverReward(reward, profile);
+  room.roomId = randomUUID();
+  const handlers = new Map<string, (client: Client, message: unknown) => void>();
+  let step!: (event: { tick: number }) => void;
+  // Exercise all real message handlers and authoritative steps without a live
+  // transport or a wall-clock interval making the race tests nondeterministic.
+  Object.assign(room, {
+    onMessage: (key: string, handler: (client: Client, data: unknown) => void) => handlers.set(key, handler),
+    setFixedTimestep: (fn: typeof step) => {
+      step = fn;
+    },
+  });
+  const config = { ...reward(a).config, mode: training ? 7 : 0, map: training ? 10 : 0, runId: randomUUID() };
+  room.onCreate({ host: { owner: a.id, realm: 'eternal', visibility: 'private', config } });
+  const ticket = (p: Profile) => ({
+    authId: 'guest',
+    playerId: p.id,
+    realm: p.realm,
+    expires: Date.now() + 14000,
+    invite: room.invite,
+  });
+  const join = async (p: Profile, invite = room.invite) => {
+    const target = socket();
+    await room.onJoin(target.client, { ...ticket(p), invite });
+    room.clients.push(target.client);
+    return target;
+  };
+  const send = (target: ReturnType<typeof socket>, key: string, data?: unknown) =>
+    handlers.get(key)!(target.client, data);
+  const action = (target: ReturnType<typeof socket>, data: object) =>
+    send(target, 'a', { requestId: randomUUID(), ...data });
+  const tick = (n: number) => step({ tick: n });
+  t.after(async () => {
+    if (rooms.has(room.roomId)) await room.onDispose();
+    await settlements.close();
+  });
+  return { room, a, b, join, ticket, config, send, action, tick, settlements, store };
+}
+
+void test('re-entry binds the same authenticated player and repairs only the reconnecting streams', async (t) => {
+  const { room, a, b, join, ticket, send, tick } = harness(t);
+  const headers = { headers: new Headers() } as Parameters<Siege['onAuth']>[2];
+  const first = await join(a),
+    second = await join(b);
+  assert.deepEqual(await room.onAuth(first.client, ticket(a), headers), { player: a.id });
+  assert.equal(await room.onAuth(first.client, ticket(b), headers), false);
+  assert.equal(await room.onAuth(first.client, { ...ticket(a), expires: 1 }, headers), false);
+  await assert.rejects(join(a), /active connection/);
+  tick(2);
+  for (const target of [first, second]) {
+    assert.ok(target.last('s'));
+    assert.ok(target.last('p'));
+    assert.ok(!JSON.stringify(target.last('party')).includes(a.items[0].id));
+    assert.ok(!JSON.stringify(target.last('s')).includes(a.items[0].id));
+    target.reset();
+  }
+  for (let i = 0; i < 30; i++) send(first, 'resync');
+  tick(4);
+  assert.equal(first.all('s').length, 1);
+  assert.equal(first.all('p').length, 1);
+  assert.equal(first.all('party').length, 1);
+  assert.equal(second.all('d').length, 1);
+  assert.equal(second.all('party').length, 0);
+  assert.equal(second.all('s').length, 0);
+  assert.equal(second.all('p').length, 0);
+  room.onLeave(first.client, CloseCode.WITH_ERROR);
+  assert.equal(active.get(a.id), room);
+  const restored = await join(a);
+  room.onLeave(first.client, CloseCode.CONSENTED);
+  send(first, 'chat', 'delayed packet');
+  send(first, 'voice', true);
+  send(first, 'propose', { mode: 0, map: 0, difficulty: 0, modifiers: [] });
+  assert.equal(second.all('chat').length, 0);
+  assert.deepEqual(second.last<Party>('party').voice, []);
+  assert.equal(second.last<Party>('party').proposal, undefined);
+  assert.equal(room.members.get(a.id)?.client, restored.client);
+  tick(6);
+  assert.ok(restored.last('s'));
+  assert.ok(restored.last('p'));
+  assert.equal(restored.all('q').length, 0);
+  assert.equal(restored.last<Profile>('profile').id, a.id);
+});
+
+void test('expired seats cannot rejoin before the next tick and a failed profile read stays private', async (t) => {
+  const { room, a, b, join, store } = harness(t);
+  await join(a);
+  const guest = await join(b);
+  room.onLeave(guest.client, CloseCode.WITH_ERROR);
+  room.members.get(b.id)!.expires = Date.now() - 1;
+  await assert.rejects(join(b), /reservation expired/);
+  assert.equal(active.has(b.id), false);
+  assert.equal(room.members.has(b.id), false);
+  const failed = t.mock.method(store, 'profile', async () => {
+    throw Error('query failed ' + JSON.stringify(b.items));
+  });
+  await assert.rejects(join(b), { message: 'Could not load this character. Try again shortly.' });
+  assert.equal(active.has(b.id), false);
+  failed.mock.restore();
+  await join(b);
+  assert.equal(active.get(b.id), room);
+});
+
+void test('private invitations expire even between ticks and fresh links preserve the existing party', async (t) => {
+  const { room, a, b, join, tick } = harness(t);
+  const first = await join(a);
+  const expired = room.invite;
+  const future = Date.now() + 31 * 60_000;
+  t.mock.method(Date, 'now', () => future);
+  await assert.rejects(join(b, expired), /current invitation/);
+  tick(2);
+  const next = first.last<Party>('party').invite;
+  assert.notEqual(next, expired);
+  await assert.rejects(join(b, expired), /current invitation/);
+  const second = await join(b, next);
+  assert.equal(second.last<Party>('party').leader, a.id);
+  assert.equal(room.members.size, 2);
+});
+
+void test('blocking removes existing voice peers in both directions and isolates signals, chat and home', async (t) => {
+  const { room, a, b, join, send } = harness(t);
+  const first = await join(a),
+    second = await join(b);
+  send(first, 'voice', true);
+  send(second, 'voice', true);
+  assert.deepEqual(first.last<Party>('party').voice, [a.id, b.id]);
+  const before = first.all('party').length;
+  send(first, 'voice', true);
+  assert.equal(first.all('party').length, before);
+  send(first, 'signal', { to: b.id, description: { type: 'offer', sdp: 'offer' } });
+  assert.equal(second.all('signal').length, 1);
+  room.updateBlocks(a.id, [b.id]);
+  assert.deepEqual(first.last<Party>('party').voice, [a.id]);
+  assert.deepEqual(second.last<Party>('party').voice, [b.id]);
+  assert.equal(second.last<Party>('party').home, undefined);
+  send(first, 'signal', { to: b.id, candidate: { candidate: 'candidate' } });
+  send(second, 'signal', { to: a.id, candidate: { candidate: 'candidate' } });
+  send(first, 'chat', 'from A');
+  send(second, 'chat', 'from B');
+  assert.equal(second.all('signal').length, 1);
+  assert.equal(first.all('signal').length, 0);
+  assert.equal(first.all('chat').length, 1);
+  assert.equal(second.all('chat').length, 1);
+  const invitation = room.invite;
+  room.onLeave(first.client, CloseCode.CONSENTED);
+  assert.equal(second.last<Party>('party').home?.id, b.id);
+  assert.notEqual(room.invite, invitation);
+  await assert.rejects(join(a, invitation), /invitation/);
+});
+
+void test('live renames update the current roster, headquarters owner and chat without regressing on stale responses', async (t) => {
+  const { room, a, b, join, tick, send } = harness(t);
+  const owner = await join(a),
+    visitor = await join(b);
+  const updated = { ...a, name: 'Juniper', revision: a.revision + 1 };
+  room.refresh(updated);
+  room.refresh(a);
+  tick(2);
+  assert.equal(visitor.last<Party>('party').host, updated.name);
+  assert.equal(visitor.last<Party>('party').home?.name, updated.name);
+  assert.equal(visitor.last<Snapshot>('s').players.find((player) => player.id === a.id)?.name, updated.name);
+  send(owner, 'chat', 'Welcome');
+  assert.equal(visitor.last<{ name: string }>('chat').name, updated.name);
+  room.onLeave(owner.client, CloseCode.WITH_ERROR);
+  const reconnected = await join(a);
+  tick(4);
+  assert.equal(
+    reconnected.last<Snapshot>('s').players.find((player) => player.id === a.id)?.name,
+    updated.name,
+  );
+  assert.equal(reconnected.last<Party>('party').home?.name, updated.name);
+});
+
+void test('a party member may propose travel but only the leader can change scaling', async (t) => {
+  const { room, a, b, join, send } = harness(t);
+  const owner = await join(a),
+    visitor = await join(b);
+  const mission = { mode: 0, map: 0, difficulty: 0, modifiers: [] };
+  const home = { ...mission, mode: 7, map: 10 };
+  send(visitor, 'propose', { ...mission, scaling: 'sync' });
+  assert.match(visitor.last<string>('reject'), /leader can change level scaling/);
+  assert.equal(owner.last<Party>('party').proposal, undefined);
+  send(visitor, 'propose', { ...mission, scaling: 'open' });
+  assert.equal(owner.last<Party>('party').proposal?.by, b.id);
+  send(owner, 'vote', false);
+  send(owner, 'propose', { ...mission, scaling: 'mentor' });
+  send(visitor, 'vote', true);
+  await turn();
+  assert.equal(room.info().choice.scaling, 'mentor');
+  for (const choice of [home, { ...home, scaling: 'open' }, { ...mission, scaling: 'sync' }]) {
+    visitor.reset();
+    send(visitor, 'propose', choice);
+    assert.match(visitor.last<string>('reject'), /leader can change level scaling/);
+    assert.equal(owner.last<Party>('party').proposal, undefined);
+  }
+  send(visitor, 'propose', { ...home, scaling: 'mentor' });
+  send(owner, 'vote', true);
+  await turn();
+  assert.equal(room.info().choice.mode, 7);
+  assert.equal(room.info().choice.scaling, 'mentor');
+  room.onLeave(owner.client, CloseCode.CONSENTED);
+  send(visitor, 'propose', { ...mission, scaling: 'sync' });
+  await turn();
+  assert.equal(room.info().leader, b.id);
+  assert.equal(room.info().choice.scaling, 'sync');
+});
+
+void test('a previously opened vote cannot replace a mission once the wave has started', async (t) => {
+  const { room, a, b, join, send, tick, action } = harness(t, false);
+  const first = await join(a),
+    second = await join(b);
+  tick(2);
+  send(first, 'propose', { mode: 7, map: 10, difficulty: 0, modifiers: [] });
+  assert.ok(first.last<Party>('party').proposal);
+  for (const client of [first, second]) action(client, { type: 'ready', wave: 1, choice: true });
+  tick(3); // Authoritative combat has started between outgoing deltas.
+  send(second, 'vote', true);
+  await turn();
+  tick(4);
+  assert.equal(room.info().choice.mode, 0);
+  assert.equal(room.info().phase, 'combat');
+  assert.equal(first.last<Party>('party').proposal, undefined);
+});
+
+void test('the roster is revalidated after every vote and the party can recover from a cancelled trip', async (t) => {
+  const { room, a, b, join, send, tick } = harness(t);
+  const first = await join(a),
+    second = await join(b);
+  tick(2);
+  const choice = { mode: 0, map: 0, difficulty: 0, modifiers: [] };
+  send(first, 'propose', choice);
+  send(second, 'vote', true);
+  room.onLeave(second.client, CloseCode.CONSENTED);
+  await turn();
+  assert.equal(room.info().choice.mode, 7);
+  assert.equal(first.last<Party>('party').proposal, undefined);
+  assert.match(first.last<string>('reject'), /Try a new vote/);
+  send(first, 'propose', choice);
+  await turn();
+  tick(4);
+  assert.equal(room.info().choice.mode, 0);
+  assert.equal(first.last<Party>('party').home, undefined);
+  assert.equal(first.all('p').length, 2);
+  assert.equal(first.all('s').length, 2);
+});
+
+void test('pending loot is not advertised as secured while live interaction still reaches its owner', async (t) => {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { a, b, join, tick, send, action, config } = harness(t, true, async () => {
+    await wait;
+    return { ...a, revision: a.revision + 1 };
+  });
+  const first = await join(a),
+    second = await join(b);
+  tick(2);
+  const before = first.last<PrivateState>('p');
+  const roll = reward(a, { config, key: 'delayed' });
+  const pending = [roll];
+  t.mock.method(Mission.prototype, 'drainRewards', () => pending.splice(0));
+  const read = Mission.prototype.privateState;
+  t.mock.method(Mission.prototype, 'privateState', function (this: Mission, id: string) {
+    const state = read.call(this, id);
+    if (id === a.id) {
+      state.banked.push(...roll.loot);
+      state.secured!.gold += roll.gold;
+    }
+    return state;
+  });
+  action(first, { type: 'visit', facility: 9 });
+  send(first, 'i', { seq: 1, x: 0, z: 0, pitch: 0, yaw: 0, interact: true });
+  tick(4);
+  const during = applyPrivateDelta(before, first.last<PrivatePatch>('q'));
+  release();
+  await turn();
+  assert.equal(during.talkingTo, 9);
+  assert.equal(during.secured?.gold, before.secured?.gold);
+  assert.deepEqual(during.banked, before.banked);
+  assert.equal(first.all('receipt').length, 0);
+  tick(6);
+  const after = applyPrivateDelta(during, first.last<PrivatePatch>('q'));
+  assert.equal(after.secured?.gold, roll.gold);
+  assert.equal(after.banked[0].id, roll.loot[0].id);
+  assert.equal(first.all('receipt').length, 1);
+  assert.equal(second.all('receipt').length, 0);
+  assert.ok(!JSON.stringify(second.packets).includes(roll.loot[0].id));
+});
+
+void test('a transport failure retries only delivery and preserves the committed receipt order', async (t) => {
+  const committed: string[] = [];
+  const { room, a, join, tick, config } = harness(t, false, async (id, r) => {
+    committed.push(r.key);
+    return { ...a, id, revision: a.revision + committed.length };
+  });
+  const target = await join(a);
+  tick(2);
+  target.reset();
+  const batch = ['one', 'two'].map((key) => reward(a, { config, key }));
+  t.mock.method(Mission.prototype, 'drainRewards', () => batch.splice(0));
+  const failures = metrics.deliveryFailures;
+  target.fail.add('profile');
+  tick(3);
+  await turn();
+  tick(4);
+  assert.deepEqual(committed, ['one', 'two']);
+  assert.equal(metrics.deliveryFailures, failures + 1);
+  assert.equal(target.all('receipt').length, 0);
+  tick(6);
+  assert.equal(target.all('profile').length, 1);
+  assert.equal(target.last<Profile>('profile').revision, a.revision + 2);
+  assert.deepEqual(
+    target.all('receipt').map((entry) => (entry.body as { key: string }).key),
+    ['one', 'two'],
+  );
+  assert.equal(committed.length, 2);
+  assert.equal(room.info().size, 1);
+});
+
+void test('shutdown finalizes connected and reserved seats once, then waits for their writes', async (t) => {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const wrote: string[] = [];
+  const { room, a, b, join, config, settlements } = harness(t, false, async (id) => {
+    await wait;
+    wrote.push(id);
+    return id === a.id ? a : b;
+  });
+  const first = await join(a),
+    second = await join(b);
+  const pending: Reward[] = [];
+  const leave = Mission.prototype.leave;
+  t.mock.method(Mission.prototype, 'leave', function (this: Mission, id: string) {
+    leave.call(this, id);
+    pending.push(reward(id === a.id ? a : b, { config, result: 'leave' }));
+  });
+  t.mock.method(Mission.prototype, 'drainRewards', () => pending.splice(0));
+  room.onLeave(first.client, CloseCode.WITH_ERROR);
+  room.onLeave(second.client, CloseCode.SERVER_SHUTDOWN);
+  let disposed = false,
+    fresh = false;
+  const disposing = room.onDispose().then(() => {
+    disposed = true;
+  });
+  const reading = settlements.wait(a.id, a.realm).then(() => {
+    fresh = true;
+  });
+  await turn();
+  assert.equal(disposed, false);
+  assert.equal(fresh, false);
+  assert.equal(active.has(a.id), false);
+  assert.equal(active.has(b.id), false);
+  release();
+  await Promise.all([disposing, reading]);
+  assert.equal(fresh, true);
+  assert.equal(disposed, true);
+  assert.deepEqual(wrote.sort(), [a.id, b.id].sort());
+});
+
+void test('merchant and blacksmith approval is limited to the active NPC and the current realm', async (t) => {
+  const { room, a, join, action, send, tick } = harness(t);
+  const player = await join(a);
+  tick(2);
+  const smith = () => requireStation(a.id, a.realm, 'act', { type: 'craft', op: 'upgrade' });
+  const shop = () => requireStation(a.id, a.realm, 'act', { type: 'buy' });
+  assert.throws(smith, /blacksmith/);
+  assert.throws(shop, /merchant/);
+  for (const type of ['favorite', 'equip', 'socket', 'rune', 'hatch', 'pet', 'skills'])
+    requireStation(a.id, a.realm, 'act', { type });
+  for (const type of ['trade', 'offer', 'confirm', 'cancel', 'message', 'block', 'remove'])
+    requireStation(a.id, a.realm, 'social', { type });
+  requireStation(a.id, a.realm, 'act', { type: 'craft', op: 'salvage' });
+  const enter = (facility: number, seq: number) => {
+    action(player, { type: 'visit', facility });
+    send(player, 'i', { seq, x: 0, z: 0, pitch: 0, yaw: 0, interact: true });
+    tick(seq * 2 + 2);
+  };
+  enter(1, 1);
+  assert.equal(room.talkingTo(a.id, a.realm), 1);
+  smith();
+  requireStation(a.id, a.realm, 'act', { type: 'lock' });
+  assert.throws(shop, /merchant/);
+  assert.throws(() => requireStation(a.id, 'seasonal', 'act', { type: 'lock' }), /blacksmith/);
+  const initial = player.last<PrivateState>('p');
+  assert.equal(applyPrivateDelta(initial, player.last<PrivatePatch>('q')).talkingTo, 1);
+  send(player, 'i', { seq: 2, x: 0, z: 0, pitch: 0, yaw: 0 });
+  tick(6);
+  enter(9, 3);
+  assert.equal(room.talkingTo(a.id, a.realm), 9);
+  assert.throws(smith, /blacksmith/);
+  shop();
+  for (const type of ['list', 'order', 'purchase', 'withdraw', 'bid'])
+    requireStation(a.id, a.realm, 'social', { type });
+  room.onLeave(player.client, CloseCode.WITH_ERROR);
+  assert.throws(shop, /merchant/);
+});

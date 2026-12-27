@@ -11,8 +11,8 @@ import {
   type Discovery,
   type Gear,
 } from '../../../packages/progression';
-import { go, me, toast, type Screen } from '../store';
-import { headquarters } from '../net';
+import { go, me, type Screen } from '../store';
+import { approachResident, visitService } from '../play/visits';
 import { Button, ItemArt, Rule } from './common';
 
 // A source link selects the relevant service once. Later visits, even with
@@ -20,7 +20,8 @@ import { Button, ItemArt, Rule } from './common';
 let focus: Discovery | undefined;
 export function visitSource(screen: Screen, entry: Discovery) {
   focus = entry;
-  go(screen);
+  if (screen === 'market' || screen === 'forge') visitService(screen);
+  else go(screen);
 }
 export function useSource() {
   const [entry] = useState(() => {
@@ -34,8 +35,7 @@ export function Training() {
   return (
     <Button
       onClick={() => {
-        toast('Use the Training Grounds and Defense Workshop in headquarters.');
-        void headquarters();
+        approachResident(4);
       }}
     >
       <Crosshair />

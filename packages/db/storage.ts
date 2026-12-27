@@ -370,18 +370,16 @@ export async function writeProfiles(
           target: [db.balances.owner, db.balances.realm, db.balances.currency],
           set: { amount: sql`excluded.amount` },
         });
-      await tx
-        .insert(db.ledger)
-        .values(
-          amounts.map(({ currency, amount }) => ({
-            owner,
-            realm,
-            currency,
-            operation,
-            change: amount - (old[currency] ?? 0),
-            balance: amount,
-          })),
-        );
+      await tx.insert(db.ledger).values(
+        amounts.map(({ currency, amount }) => ({
+          owner,
+          realm,
+          currency,
+          operation,
+          change: amount - (old[currency] ?? 0),
+          balance: amount,
+        })),
+      );
     }
     await journal(tx, p, operation, kind, details);
   }

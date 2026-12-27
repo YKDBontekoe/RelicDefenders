@@ -1,9 +1,9 @@
-import {defineConfig} from 'vite'
-import {resolve} from 'node:path'
-import {revision} from '../../scripts/revision.ts'
+import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
+import { revision } from '../../scripts/revision.ts';
 export default defineConfig({
- define:{__CONTENT__:JSON.stringify(revision())},
- server:{fs:{allow:[resolve('apps/client'),resolve('packages'),resolve('node_modules')]}},
- build:{target:'es2023',chunkSizeWarningLimit:1500},
- esbuild:{jsx:'automatic',jsxImportSource:'preact'},
-})
+  define: { __CONTENT__: JSON.stringify(revision()) },
+  server: { fs: { allow: [resolve('apps/client'), resolve('packages'), resolve('node_modules')] } },
+  build: { target: 'es2023', chunkSizeWarningLimit: 1500 },
+  esbuild: { jsx: 'automatic', jsxImportSource: 'preact' },
+});

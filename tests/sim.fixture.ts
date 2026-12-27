@@ -1,138 +1,275 @@
-import { classes, weapons } from '../packages/content'
-import { approachHeight, layout } from '../packages/content/layout'
-import { type Config, type HeroBuild, type Input, type Snapshot, type Action, type Reward, Mission } from '../packages/sim'
-import { geometryOf } from '../packages/sim/arena'
-import { dist2 } from '../packages/sim/move'
-import type { Intent } from '../packages/contracts'
+import { classes, weapons } from '../packages/content';
+import { approachHeight, layout } from '../packages/content/layout';
+import {
+  type Config,
+  type HeroBuild,
+  type Input,
+  type Snapshot,
+  type Reward,
+  Mission,
+} from '../packages/sim';
+import { geometryOf } from '../packages/sim/arena';
+import { dist2 } from '../packages/sim/move';
+import type { Intent } from '../packages/contracts';
 
-export function basicHero(classId=2,id='hero-'+classId,level=1):HeroBuild {
-  const tools=Array.from({length:4},(_,slot)=>({id:classId*4+slot}))
-  return {id,classId,name:classes[classId].name,level,
-    weapons:classes[classId].weapons.map(id=>({id})),defenses:tools,abilities:tools.map(t=>({...t})),ultimate:{id:24+classId}}
+export function basicHero(classId = 2, id = 'hero-' + classId, level = 1): HeroBuild {
+  const tools = Array.from({ length: 4 }, (_, slot) => ({ id: classId * 4 + slot }));
+  return {
+    id,
+    classId,
+    name: classes[classId].name,
+    level,
+    weapons: classes[classId].weapons.map((id) => ({ id })),
+    defenses: tools,
+    abilities: tools.map((t) => ({ ...t })),
+    ultimate: { id: 24 + classId },
+  };
 }
-export function config(overrides:Partial<Config>={}):Config {
-  return {runId:'184ab23d-17ab-4411-99aa-d48fed25520e',seed:256,difficulty:0,map:0,mode:0,modifiers:[],...overrides}
+export function config(overrides: Partial<Config> = {}): Config {
+  return {
+    runId: '184ab23d-17ab-4411-99aa-d48fed25520e',
+    seed: 256,
+    difficulty: 0,
+    map: 0,
+    mode: 0,
+    modifiers: [],
+    ...overrides,
+  };
 }
-export function commands(m:Mission) {
-  let index=0
-  return (id:string,intent:Intent)=>m.action(id,{...intent,requestId:'request-'+(++index)} as Action)
+export function commands(m: Mission) {
+  let index = 0;
+  return (id: string, intent: Intent) => m.action(id, { ...intent, requestId: 'request-' + ++index });
 }
 export interface Driver {
-  id:string
-  deck:HeroBuild[]
-  style:'build'|'gun'|'support'|'hybrid'|'idle'
-  extractAt?:number
-  risk?:boolean
-  blueprint?:number[]
+  id: string;
+  deck: HeroBuild[];
+  style: 'build' | 'gun' | 'support' | 'hybrid' | 'idle';
+  extractAt?: number;
+  risk?: boolean;
+  blueprint?: number[];
+  guardCore?: boolean;
 }
-export function driver(index:number,style:Driver['style']='hybrid',level=1):Driver {
-  return {id:'player-'+index,deck:[basicHero(2,'hero-'+index,level)],style}
+export function driver(index: number, style: Driver['style'] = 'hybrid', level = 1): Driver {
+  return { id: 'player-' + index, deck: [basicHero(2, 'hero-' + index, level)], style };
 }
-const offsets:[[number,number],...[number,number][]]=[[3,3],[-3,3],[3,0],[-3,0],[0,4.2],[5,5],[-5,5],[0,-3],[3,-3],[-3,-3],[6,0],[-6,0]]
+const offsets: [[number, number], ...[number, number][]] = [
+  [3, 3],
+  [-3, 3],
+  [3, 0],
+  [-3, 0],
+  [0, 4.2],
+  [5, 5],
+  [-5, 5],
+  [0, -3],
+  [3, -3],
+  [-3, -3],
+  [6, 0],
+  [-6, 0],
+];
 /** A deterministic remote builder. Uses only command validation, no private state changes. */
-function construct(state:Snapshot,pilot:Driver,index:number,send:ReturnType<typeof commands>) {
-  if(!['build','support','hybrid'].includes(pilot.style))return
-  const p=state.players[index]
-  if(!p||p.state==='extracted'||!state.objectives.length)return
-  const targets=state.objectives
-  const scene=layout(state.map,state.config.seed,state.state)
-  const slots=pilot.blueprint??(pilot.style==='support'?[3,0,1,2]:[0])
-  let used=0
-  for(let i=0;i<offsets.length;i++) {
-    for(let n=0;n<targets.length;n++) {
-      const o=targets[(n+index)%targets.length]
-      const [x,z]=offsets[(i+index)%offsets.length]
-      const spec=slots[used%slots.length]
-      if(send(p.id,{type:'place',slot:spec,x:o.x+x,y:approachHeight(scene,o.x+x,o.z+z),z:o.z+z,yaw:0})===null)used++
-      if(used>=12)break
+function construct(state: Snapshot, pilot: Driver, index: number, send: ReturnType<typeof commands>) {
+  if (!['build', 'support', 'hybrid'].includes(pilot.style)) return;
+  const p = state.players[index];
+  if (!p || p.state === 'extracted' || !state.objectives.length) return;
+  const targets = state.objectives;
+  const scene = layout(state.map, state.config.seed, state.state);
+  const slots = pilot.blueprint ?? (pilot.style === 'support' ? [3, 0, 1, 2] : [0]);
+  let used = 0;
+  for (let i = 0; i < offsets.length; i++) {
+    for (let n = 0; n < targets.length; n++) {
+      const o = targets[(n + index) % targets.length];
+      const [x, z] = offsets[(i + index) % offsets.length];
+      const spec = slots[used % slots.length];
+      if (
+        send(p.id, {
+          type: 'place',
+          slot: spec,
+          x: o.x + x,
+          y: approachHeight(scene, o.x + x, o.z + z),
+          z: o.z + z,
+          yaw: 0,
+        }) === null
+      )
+        used++;
+      if (used >= 12) break;
     }
-    if(used>=12)break
+    if (used >= 12) break;
   }
-  for(const t of state.towers.filter(t=>t.owner===p.id&&!t.temporary)) {
-    if(t.hp<t.maxHp)send(p.id,{type:'repair',id:t.id})
-    for(let tier=t.tier;tier<5;tier++) {
-      const err=send(p.id,{type:'upgrade',id:t.id,tier,branch:tier===2?1:tier===4?1:0})
-      if(err)break
+  for (const t of state.towers.filter((t) => t.owner === p.id && !t.temporary)) {
+    if (t.hp < t.maxHp) send(p.id, { type: 'repair', id: t.id });
+    for (let tier = t.tier; tier < 5; tier++) {
+      const err = send(p.id, {
+        type: 'upgrade',
+        id: t.id,
+        tier,
+        branch: tier === 2 ? 1 : tier === 4 ? 1 : 0,
+      });
+      if (err) break;
     }
   }
 }
-const focus=new WeakMap<Driver,{id:number,hp:number,since:number}>()
-function drive(s:Snapshot,pilot:Driver,index:number,send:ReturnType<typeof commands>):Input|undefined {
-  const p=s.players[index]
-  if(!p||p.state==='extracted'||pilot.style==='idle'||pilot.style==='build')return
-  const hero=p.deck[p.active]
-  const colossus=s.enemies.find(e=>e.boss===5&&e.phase===2&&e.hp>0)
-  if (colossus&&Number(colossus.x>0)!==s.state) {
-    const lever=layout(s.map,s.config.seed,s.state).switches[0]
-    const dx=lever.x-p.x,dz=lever.z-p.z,close=dist2(lever,p)<7
-    return {seq:s.tick+1,x:0,z:close?0:1,sprint:true,yaw:Math.atan2(dx,dz),pitch:0,interact:close}
+const focus = new WeakMap<Driver, { id: number; hp: number; since: number }>();
+/** Strafe around the initial courtyard. Move through a telegraphed hit with a
+ * real dodge, and stop to channel a revive if a teammate falls within reach. */
+function survivalMotion(s: Snapshot, index: number, yaw: number) {
+  const p = s.players[index];
+  if (p.state !== 'alive') return { x: 0, z: 0 };
+  const rescue = s.players.some((q) => q.state === 'down' && dist2(p, q) < 7);
+  if (rescue) return { x: 0, z: 0, interact: true };
+  const dodge =
+    p.dodges > 0 &&
+    s.effects.some(
+      (f) =>
+        f.hostile &&
+        (f.kind === 'warn' || f.kind === 'wedge') &&
+        f.end - s.tick <= 7 &&
+        dist2(f.to ?? f, p) < (f.radius + 1) ** 2,
+    );
+  const theta = s.tick * 0.026 + index * 1.57;
+  const dx = 6.2 * Math.sin(theta) - p.x,
+    dz = 4.6 * Math.cos(theta) - 10 - p.z;
+  const scale = 0.62 / Math.max(1, Math.hypot(dx, dz));
+  return {
+    x: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) * scale,
+    z: (dx * Math.sin(yaw) + dz * Math.cos(yaw)) * scale,
+    dodge,
+  };
+}
+function drive(
+  s: Snapshot,
+  pilot: Driver,
+  index: number,
+  send: ReturnType<typeof commands>,
+): Input | undefined {
+  const p = s.players[index];
+  if (!p || p.state === 'extracted' || pilot.style === 'idle' || pilot.style === 'build') return;
+  const hero = p.deck[p.active];
+  const colossus = s.enemies.find((e) => e.boss === 5 && e.phase === 2 && e.hp > 0);
+  if (colossus && Number(colossus.x > 0) !== s.state) {
+    const lever = layout(s.map, s.config.seed, s.state).switches[0];
+    const dx = lever.x - p.x,
+      dz = lever.z - p.z,
+      close = dist2(lever, p) < 7;
+    return {
+      seq: s.tick + 1,
+      x: 0,
+      z: close ? 0 : 1,
+      sprint: true,
+      yaw: Math.atan2(dx, dz),
+      pitch: 0,
+      interact: close,
+    };
   }
-  const targets=s.enemies.filter(e=>!e.hidden&&e.hp>0)
-  targets.sort((a,b)=>dist2(a,p)-dist2(b,p))
-  const target=targets[index%Math.max(1,Math.min(3,targets.length))]
-  if(!target)return
-  const aim=geometryOf(target)
-  const dx=target.x-p.x,dz=target.z-p.z,dy=target.y+aim.height*.69-p.y-(p.state==='down'?.65:1.35)
-  const yaw=Math.atan2(dx,dz),pitch=Math.max(-1.55,Math.min(1.55,Math.atan2(dy,Math.hypot(dx,dz))))
-  const gun=weapons[hero.weapons[hero.weapon]]
+  const targets = s.enemies.filter((e) => !e.hidden && e.hp > 0);
+  // A marksman covers the Heartstone even when chasing a target has carried
+  // them up a side lane. Survival has no Heartstone, so keep watching nearby foes.
+  const survival = s.activity === 1;
+  const marksman = pilot.style === 'gun' || pilot.guardCore || survival;
+  const core = marksman && s.objectives.length ? s.objectives[index % s.objectives.length] : undefined;
+  targets.sort((a, b) => dist2(a, core ?? p) - dist2(b, core ?? p));
+  if (survival && p.state === 'down') targets.sort((a, b) => a.hp - b.hp);
+  const target =
+    targets[survival && p.state === 'down' ? 0 : index % Math.max(1, Math.min(3, targets.length))];
+  if (!target) return;
+  const aim = geometryOf(target);
+  const dx = target.x - p.x,
+    dz = target.z - p.z,
+    dy = target.y + aim.height * (marksman ? 0.92 : 0.69) - p.y - (p.state === 'down' ? 0.65 : 1.35);
+  const yaw = Math.atan2(dx, dz),
+    pitch = Math.max(-1.55, Math.min(1.55, Math.atan2(dy, Math.hypot(dx, dz))));
+  const weaponId = hero.weapons[hero.weapon];
+  const gun = weapons[weaponId];
   // Walk out of cover if a sustained shot cannot reach a siege weapon or elevated target.
-  let mark=focus.get(pilot)
-  if(!mark||mark.id!==target.id||mark.hp!==target.hp||s.tick<mark.since){
-    mark={id:target.id,hp:target.hp,since:s.tick}
-    focus.set(pilot,mark)
+  let mark = focus.get(pilot);
+  if (!mark || mark.id !== target.id || mark.hp !== target.hp || s.tick < mark.since) {
+    mark = { id: target.id, hp: target.hp, since: s.tick };
+    focus.set(pilot, mark);
   }
-  const blocked=s.tick-mark.since>38
-  const engage=gun.melee?gun.range*.75:blocked?4:34
-  const z=Math.hypot(dx,dz)>engage?1:0
-  if(pilot.style==='hybrid'||pilot.style==='support') {
-    for(const slot of [4,5,0,2,1,3])if(!hero.cooldowns[slot]&&(slot!==4||hero.charge>=100)&&s.tick%12===0)send(p.id,{type:'cast',slot})
+  const blocked = s.tick - mark.since > 38;
+  const engage = gun.melee ? gun.range * 0.75 : blocked ? 4 : 34;
+  const z = Math.hypot(dx, dz) > engage ? 1 : 0;
+  if (!survival && (pilot.style === 'hybrid' || pilot.style === 'support')) {
+    for (const slot of [4, 5, 0, 2, 1, 3])
+      if (!hero.cooldowns[slot] && (slot !== 4 || hero.charge >= 100) && s.tick % 12 === 0)
+        send(p.id, { type: 'cast', slot });
   }
-  return {seq:s.tick+1,x:0,z,sprint:true,yaw,pitch,fire:pilot.style!=='support',alt:false,jump:!!z&&s.tick%48===0}
+  // The staff's secondary beam can hit weak points and pierce stacked attackers.
+  const alt = pilot.style === 'gun' && weaponId === 7;
+  return {
+    seq: s.tick + 1,
+    ...(survival && !gun.melee ? survivalMotion(s, index, yaw) : { x: 0, z, jump: !!z && s.tick % 48 === 0 }),
+    sprint: true,
+    yaw,
+    pitch,
+    fire: pilot.style !== 'support',
+    alt,
+  };
 }
-export type Trial={
-  result:Snapshot
-  rewards:Reward[]
-  pockets:ReturnType<Mission['privateState']>[]
-  waves:number[]
-  peak:number
-  ms:number
-  trace:string[]
-}
+export type Trial = {
+  result: Snapshot;
+  rewards: Reward[];
+  pockets: ReturnType<Mission['privateState']>[];
+  waves: number[];
+  peak: number;
+  ms: number;
+  trace: string[];
+};
 /** Inputs sent every four fixed steps. No faster movement, damage overrides or privileged rewards. */
-export function play(config:Config,drivers:Driver[],limit=30*2200,observe?:(s:Snapshot)=>void):Trial {
-  const m=new Mission(config,20800),send=commands(m)
-  drivers.forEach(p=>m.join(p.id,p.id,p.deck))
-  const start=performance.now()
-  let s=m.snapshot(),peak=0
-  const waves:number[]=[],trace:string[]=[]
-  const rewards:Reward[]=[]
-  while(s.tick<limit&&['prep','combat'].includes(s.phase)) {
-    if(s.phase==='prep'){
-      waves.push(s.tick)
-      trace.push([s.wave,s.tick,s.map,s.objectives.map(o=>o.hp).join('/'),s.players.map(p=>p.mana).join('/'),s.towers.length].join(':'))
-      drivers.forEach((pilot,index)=>{
-        const id=pilot.id,p=s.players[index]
-        if(!p||p.state==='extracted')return
-        if(pilot.extractAt===s.wave){send(id,{type:'extract'});return}
-        construct(s,pilot,index,send)
-        if(s.routeOptions?.length)send(id,{type:'route',risk:!!pilot.risk})
-        send(id,{type:'ready',wave:s.wave,choice:true})
-      })
+export function play(
+  config: Config,
+  drivers: Driver[],
+  limit = 30 * 2200,
+  observe?: (s: Snapshot) => void,
+): Trial {
+  const m = new Mission(config, 20800),
+    send = commands(m);
+  drivers.forEach((p) => m.join(p.id, p.id, p.deck));
+  const start = performance.now();
+  let s = m.snapshot(),
+    peak = 0;
+  const waves: number[] = [],
+    trace: string[] = [];
+  const rewards: Reward[] = [];
+  while (s.tick < limit && ['prep', 'combat'].includes(s.phase)) {
+    if (s.phase === 'prep') {
+      waves.push(s.tick);
+      trace.push(
+        [
+          s.wave,
+          s.tick,
+          s.map,
+          s.objectives.map((o) => o.hp).join('/'),
+          s.players.map((p) => p.mana).join('/'),
+          s.towers.length,
+        ].join(':'),
+      );
+      drivers.forEach((pilot, index) => {
+        const id = pilot.id,
+          p = s.players[index];
+        if (!p || p.state === 'extracted') return;
+        if (pilot.extractAt === s.wave) {
+          send(id, { type: 'extract' });
+          return;
+        }
+        construct(s, pilot, index, send);
+        if (s.routeOptions?.length) send(id, { type: 'route', risk: !!pilot.risk });
+        send(id, { type: 'ready', wave: s.wave, choice: true });
+      });
     } else {
-      drivers.forEach((pilot,index)=>{
-        const frame=drive(s,pilot,index,send)
-        if(frame)m.input(pilot.id,frame)
-      })
+      drivers.forEach((pilot, index) => {
+        const frame = drive(s, pilot, index, send);
+        if (frame) m.input(pilot.id, frame);
+      });
     }
-    for(let sub=0;sub<4;sub++)m.step()
-    const previous=s.tick
-    s=m.snapshot()
-    observe?.(s)
-    peak=Math.max(peak,s.enemies.length)
-    rewards.push(...m.drainRewards())
-    if(s.tick===previous)break
+    for (let sub = 0; sub < 4; sub++) m.step();
+    const previous = s.tick;
+    s = m.snapshot();
+    observe?.(s);
+    peak = Math.max(peak, s.enemies.length);
+    rewards.push(...m.drainRewards());
+    if (s.tick === previous) break;
   }
-  const pockets=drivers.map(p=>m.privateState(p.id))
-  m.dispose()
-  return {result:s,rewards,pockets,waves,peak,trace,ms:performance.now()-start}
+  const pockets = drivers.map((p) => m.privateState(p.id));
+  m.dispose();
+  return { result: s, rewards, pockets, waves, peak, trace, ms: performance.now() - start };
 }

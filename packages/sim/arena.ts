@@ -1,275 +1,466 @@
-import { Navigation } from './navigation'
-import { daily, enemies, featured, maps, modes } from '../content'
-import { layout, type Layout, type Point } from '../content/layout'
-import { random } from '../content/random'
-import { buildPrice } from './build'
-import { clamp, dist2, distance2 } from './move'
-import { Geometry } from './physics'
-import type { Config, Effect, Enemy, HeroBuild, Input, Loot, Player, PrivateState, Projectile, Report, Reward, Snapshot, Stat, Stats, Tower } from './types'
+import { Navigation } from './navigation';
+import { daily, enemies, featured, maps, modes } from '../content';
+import { layout, type Layout, type Point } from '../content/layout';
+import { random } from '../content/random';
+import { buildPrice } from './build';
+import { clamp, dist2, distance2 } from './move';
+import { Geometry } from './physics';
+import type {
+  Config,
+  Effect,
+  Enemy,
+  HeroBuild,
+  Input,
+  Loot,
+  Player,
+  PrivateState,
+  Projectile,
+  Report,
+  Reward,
+  Snapshot,
+  Stat,
+  Stats,
+  Tower,
+} from './types';
 
-export const at=(p:Point,dy=0):Point=>({x:p.x,y:p.y+dy,z:p.z})
-export const toward=(a:Point,b:Point)=>Math.atan2(b.x-a.x,b.z-a.z)
-export const deltaAngle=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
-export const bonus=(stats:Stats,key:Stat,min=.2,max=6)=>clamp(1+(stats[key]??0)/100,min,max)
-export function combine(...sources:(Stats|undefined)[]):Stats {
-  const out:Stats={}
-  for(const s of sources)if(s)for(const stat of Object.keys(s) as Stat[])out[stat]=(out[stat]??0)+(s[stat]??0)
-  return out
+export const at = (p: Point, dy = 0): Point => ({ x: p.x, y: p.y + dy, z: p.z });
+export const toward = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z);
+export const deltaAngle = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+export const bonus = (stats: Stats, key: Stat, min = 0.2, max = 6) =>
+  clamp(1 + (stats[key] ?? 0) / 100, min, max);
+export function combine(...sources: (Stats | undefined)[]): Stats {
+  const out: Stats = {};
+  for (const s of sources)
+    if (s) for (const stat of Object.keys(s) as Stat[]) out[stat] = (out[stat] ?? 0) + (s[stat] ?? 0);
+  return out;
 }
-export function geometryOf(enemy:Enemy) {
-  return enemy.boss>=0?maps[enemy.boss]:enemies[enemy.kind]??{height:1.8,radius:.5}
+export function geometryOf(enemy: Enemy) {
+  return enemy.boss >= 0 ? maps[enemy.boss] : (enemies[enemy.kind] ?? { height: 1.8, radius: 0.5 });
 }
-export const centerOf=(enemy:Enemy)=>at(enemy,geometryOf(enemy).height*.54)
-export const blankReport=():Report=>({deployments:[],damage:0,defenseDamage:0,bossDamage:0,support:0,control:0,repairs:0,crits:0,kills:0,deaths:0,revives:0,timeline:[]})
-export type Earnings=Pick<Reward,'xp'|'gold'|'essence'|'crystals'|'valor'|'weapons'|'defenses'|'kills'|'bosses'|'secrets'>
-export const earnings=():Earnings=>({gold:0,essence:0,xp:0,crystals:0,valor:0,weapons:{},defenses:{},kills:{},bosses:[],secrets:[]})
-export const still=(p:Player):Input=>({seq:p.ack,x:0,z:0,pitch:p.pitch,yaw:p.yaw})
+export const centerOf = (enemy: Enemy) => at(enemy, geometryOf(enemy).height * 0.54);
+export const blankReport = (): Report => ({
+  deployments: [],
+  damage: 0,
+  defenseDamage: 0,
+  bossDamage: 0,
+  support: 0,
+  control: 0,
+  repairs: 0,
+  crits: 0,
+  kills: 0,
+  deaths: 0,
+  revives: 0,
+  timeline: [],
+});
+export type Earnings = Pick<
+  Reward,
+  'xp' | 'gold' | 'essence' | 'crystals' | 'valor' | 'weapons' | 'defenses' | 'kills' | 'bosses' | 'secrets'
+>;
+export const earnings = (): Earnings => ({
+  gold: 0,
+  essence: 0,
+  xp: 0,
+  crystals: 0,
+  valor: 0,
+  weapons: {},
+  defenses: {},
+  kills: {},
+  bosses: [],
+  secrets: [],
+});
+export const still = (p: Player): Input => ({ seq: p.ack, x: 0, z: 0, pitch: p.pitch, yaw: p.yaw });
 export interface Member {
-  view: Player
-  build: HeroBuild[]
-  data: PrivateState
-  auto: (loot:Loot)=>boolean
-  queue: Input[]
-  frame: Input
-  lastInput: number
-  seq: number
-  requests: Map<string,string|null>
-  earn: Earnings
-  recovery: boolean
-  deaths: number
-  invuln: number
-  hit: number
-  slow: number
-  boost: number
-  power: number
-  guard: number
-  ward: number
-  combo: number
-  comboEnd: number
-  slam: boolean
-  summon: number
-  lastPing: number
-  nextPet: number
-  secrets: Set<number>
+  view: Player;
+  build: HeroBuild[];
+  data: PrivateState;
+  auto: (loot: Loot) => boolean;
+  queue: Input[];
+  frame: Input;
+  lastInput: number;
+  seq: number;
+  requests: Map<string, string | null>;
+  earn: Earnings;
+  recovery: boolean;
+  deaths: number;
+  invuln: number;
+  hit: number;
+  slow: number;
+  boost: number;
+  power: number;
+  guard: number;
+  boostFrom?: Supporter;
+  powerFrom?: Supporter;
+  guardFrom?: Supporter;
+  cadence?: Cadence;
+  ward: number;
+  combo: number;
+  comboEnd: number;
+  slam: boolean;
+  summon: number;
+  lastPing: number;
+  lastVisit: number;
+  secrets: Set<number>;
   /** Each newly discovered cache pays out once, even between risk checkpoints. */
-  pendingCaches: number
+  pendingCaches: number;
   /** Charge already earned this second from gun, towers and support. */
-  charged: number[]
-  budgetTick: number
-  earned: boolean
+  charged: number[];
+  budgetTick: number;
+  earned: boolean;
 }
-export const active=(m:Member)=>m.view.deck[m.view.active]
-export const buildOf=(m:Member)=>m.build[m.view.active]
-export const equipped=(m:Member)=>buildOf(m).weapons[active(m).weapon]
-export const movementStats=(m:Member)=>m.slow>0?combine(buildOf(m).stats,{move:-45}):buildOf(m).stats??{}
-export function refreshPrivate(m:Member) {
-  const build=buildOf(m)
-  m.data.costs=build.defenses.map(t=>buildPrice(t.id,(build.stats?.towerCost??0)+(t.stats?.towerCost??0)))
-  m.data.mobility=build.mobility??[]
-  m.data.stats=movementStats(m)
+export const active = (m: Member) => m.view.deck[m.view.active];
+export const buildOf = (m: Member) => m.build[m.view.active];
+export const equipped = (m: Member) => buildOf(m).weapons[active(m).weapon];
+export const movementStats = (m: Member) =>
+  m.slow > 0 ? combine(buildOf(m).stats, { move: -45 }) : (buildOf(m).stats ?? {});
+export function refreshPrivate(m: Member) {
+  const build = buildOf(m);
+  m.data.costs = build.defenses.map((t) =>
+    buildPrice(t.id, (build.stats?.towerCost ?? 0) + (t.stats?.towerCost ?? 0)),
+  );
+  m.data.mobility = build.mobility ?? [];
+  m.data.stats = movementStats(m);
 }
 export interface Structure {
-  view:Tower
-  owner:Member
-  stats:Stats
-  due:number
-  boost:number
-  expires:number
+  view: Tower;
+  owner: Member;
+  stats: Stats;
+  due: number;
+  boost: number;
+  boostFrom?: Supporter;
+  cadence?: Cadence;
+  expires: number;
 }
-export function defenseReport(t:Structure) {
-  const rows=t.owner.data.report.deployments??=[]
-  let row=rows.find(d=>d.kind===t.view.kind)
-  if(!row){
-    row={kind:t.view.kind,placed:0,spent:0,damage:0,kills:0,healing:0,repairs:0}
-    rows.push(row)
+export type Supporter = Member | Structure;
+/** A faster cooldown is an assist only if the next attack actually fires early. */
+export interface Cadence {
+  source: Supporter;
+  ready: number;
+  interval: number;
+}
+
+export interface Rally {
+  standard: Structure;
+  bonus: number;
+}
+/** Only the strongest nearby standard contributes to a given action.
+ * Snapshot its potency when the action begins, including travelling shots. */
+export function rallyAt(a: Arena, point: Point, base: number) {
+  let best: Rally | undefined;
+  for (const standard of a.structures) {
+    const t = standard.view;
+    if (t === point || t.kind !== 3 || t.hp <= 0 || t.disabled > 0 || !close(t, point, t.range)) continue;
+    const strength = bonus(standard.stats, 'towerDamage') * bonus(standard.stats, 'elemental');
+    const power = clamp(0.65 + 0.35 * strength + 0.07 * (t.tier - 1), 0.6, 2.5) * base;
+    if (!best || power > best.bonus) best = { standard, bonus: power };
   }
-  return row
+  return best;
+}
+export function defenseReport(t: Structure) {
+  const rows = (t.owner.data.report.deployments ??= []);
+  let row = rows.find((d) => d.kind === t.view.kind);
+  if (!row) {
+    row = { kind: t.view.kind, placed: 0, spent: 0, damage: 0, kills: 0, healing: 0, repairs: 0 };
+    rows.push(row);
+  }
+  return row;
 }
 export interface EnemyState {
-  view:Enemy
-  speed:number
-  reach:number
-  attack:number
-  cd:number
-  waypoint:number
+  view: Enemy;
+  speed: number;
+  reach: number;
+  attack: number;
+  cd: number;
+  waypoint: number;
   /** Target locations are recorded at windup so players can evade. */
-  target:Point
-  aimId:string|number
-  purpose:string
-  started:number
-  air:number
-  stunned:number
-  rooted:number
-  slow:number
-  chill:number
-  wet:number
-  burn:number
-  poison:number
-  marked:number
-  corrosion:number
-  viral:number
-  exposed:number
-  reveal:number
-  magnetic:number
-  pulls:number
-  taunt:number
-  lure?:Member|Structure
-  lastHit?:Attack
+  target: Point;
+  aimId: string | number;
+  purpose: string;
+  started: number;
+  air: number;
+  stunned: number;
+  rooted: number;
+  slow: number;
+  chill: number;
+  wet: number;
+  burn: number;
+  poison: number;
+  marked: number;
+  corrosion: number;
+  viral: number;
+  exposed: number;
+  reveal: number;
+  magnetic: number;
+  pulls: number;
+  taunt: number;
+  lure?: Member | Structure;
+  burning?: Attack;
+  poisoned?: Attack;
   /** Last element and expiration tick for reactions. */
-  element:number
-  until:number
-  ability:number
-  casts:number
-  phaseStart:number
-  aid:number
-  secret:boolean
-  bonusSpawn:boolean
-  disengage:number
+  element: number;
+  until: number;
+  ability: number;
+  casts: number;
+  phaseStart: number;
+  aid: number;
+  secret: boolean;
+  bonusSpawn: boolean;
+  disengage: number;
+  /** Ground pursuers can call a short-lived breach under a stationary,
+   * inaccessible target in weapons-only survival. */
+  pursuit?: Point & { hero: string; tick: number };
 }
 /** Every secondary hit shares the same budget with the attack that launched it. */
 export interface Attack {
-  owner:Member
-  source:'weapon'|'defense'|'spell'|'pet'|'environment'
-  tower?:Structure
-  hero:number
-  weapon:number
-  origin:Point
-  stats:Stats
-  element:number
-  budget:{left:number}
-  heavy?:boolean
-  knockback?:number
-  root?:number
-  freeze?:number
-  drain?:number
-  execute?:number
-  mark?:number
-  slow?:number
-  strip?:number
-  stun?:number
+  owner: Member;
+  source: 'weapon' | 'defense' | 'spell' | 'pet' | 'environment';
+  tower?: Structure;
+  rally?: Rally;
+  powerFrom?: Supporter;
+  haste?: { source: Supporter; fraction: number };
+  hero: number;
+  weapon: number;
+  origin: Point;
+  stats: Stats;
+  element: number;
+  budget: { left: number };
+  heavy?: boolean;
+  knockback?: number;
+  root?: number;
+  freeze?: number;
+  drain?: number;
+  execute?: number;
+  mark?: number;
+  slow?: number;
+  strip?: number;
+  stun?: number;
 }
 export interface Shell {
-  view:Projectile
-  attack?:Attack
-  target?:EnemyState
-  damage:number
-  radius:number
-  age:number
-  duration:number
-  bounces:number
-  remote:boolean
+  view: Projectile;
+  attack?: Attack;
+  target?: EnemyState;
+  /** IDs of foes already passed by a piercing shot, up to six per shell. */
+  pierced?: number[];
+  damage: number;
+  radius: number;
+  age: number;
+  duration: number;
+  bounces: number;
+  remote: boolean;
 }
 export interface Zone {
-  effect:Effect
-  attack?:Attack
-  kind:'gas'|'portal'|'anchor'|'tether'|'roots'|'corpse'|'rupture'
-  owner?:EnemyState
-  hp:number
-  due:number
-  lane:number
+  effect: Effect;
+  attack?: Attack;
+  kind: 'gas' | 'portal' | 'anchor' | 'tether' | 'roots' | 'corpse' | 'rupture';
+  owner?: EnemyState;
+  hp: number;
+  due: number;
+  lane: number;
 }
-export interface Spawn { due:number; kind:number; lane:number; boss:number; elite:boolean }
-export const playerCount=(a:Arena)=>a.members.size-[...a.members.values()].filter(m=>m.view.state==='extracted').length
-export const inPlay=(m:Member)=>m.view.state!=='extracted'
-export const alive=(m:Member)=>m.view.state==='alive'
-export const close=(a:Point,b:Point,r:number)=>dist2(a,b)<=r*r
-export const within=(a:Point,b:Point,r:number)=>distance2(a,b)<=r*r
-export const wavesFor=(map:number,mode:number)=>mode===7||mode===6||mode===1?0:mode===2?3:mode===3?9:mode===4?15:maps[map].waves
+export interface Spawn {
+  due: number;
+  kind: number;
+  lane: number;
+  boss: number;
+  elite: boolean;
+}
+export const playerCount = (a: Arena) =>
+  a.members.size - [...a.members.values()].filter((m) => m.view.state === 'extracted').length;
+export const inPlay = (m: Member) => m.view.state !== 'extracted';
+export const alive = (m: Member) => m.view.state === 'alive';
+export const close = (a: Point, b: Point, r: number) => dist2(a, b) <= r * r;
+export const within = (a: Point, b: Point, r: number) => distance2(a, b) <= r * r;
+export const wavesFor = (map: number, mode: number) =>
+  mode === 7 || mode === 6 || mode === 1
+    ? 0
+    : mode === 2
+      ? 3
+      : mode === 3
+        ? 9
+        : mode === 4
+          ? 15
+          : maps[map].waves;
 
 /** Mutable per-room state. Public Snapshot contains only view objects and never owner links. */
 export class Arena {
-  readonly config:Config
-  readonly mode:number
-  readonly featured:boolean
-  readonly roll:()=>number
-  readonly world:Snapshot
-  readonly members=new Map<string,Member>()
-  readonly departed=new Set<string>()
-  readonly foes:EnemyState[]=[]
-  readonly structures:Structure[]=[]
-  readonly shells:Shell[]=[]
-  readonly zones:Zone[]=[]
-  readonly rewards:Reward[]=[]
-  scene:Layout
-  nav:Navigation
-  physics:Geometry
-  queue:Spawn[]=[]
-  delayed:{at:number,run:()=>void}[]=[]
-  waveTime=0
-  battleTime=0
-  modifier=-1
-  playersAtStart=1
-  danger=0
-  stage=0
+  readonly config: Config;
+  readonly mode: number;
+  readonly featured: boolean;
+  readonly roll: () => number;
+  readonly world: Snapshot;
+  readonly members = new Map<string, Member>();
+  readonly departed = new Set<string>();
+  readonly foes: EnemyState[] = [];
+  readonly structures: Structure[] = [];
+  readonly shells: Shell[] = [];
+  readonly zones: Zone[] = [];
+  readonly rewards: Reward[] = [];
+  scene: Layout;
+  nav: Navigation;
+  physics: Geometry;
+  queue: Spawn[] = [];
+  delayed: { at: number; run: () => void }[] = [];
+  waveTime = 0;
+  battleTime = 0;
+  modifier = -1;
+  playersAtStart = 1;
+  danger = 0;
+  stage = 0;
   /** Server-side assistants and encounter controls. */
-  route:[number,number]=[0,0]
-  lastControl=-Infinity
-  lastCart=-Infinity
-  lastNotice=-Infinity
-  bonusSummoned=false
-  respawnMana=0
-  private next=1
-  constructor(config:Config,day?:number) {
-    this.config={...config,modifiers:[...config.modifiers]}
-    this.mode=config.mode===5?daily(config.seed).mode:config.mode
-    this.featured=config.map===featured(day)
-    this.roll=random(config.seed)
-    const state=config.map===9?1:0
-    this.scene=layout(config.map,config.seed,state)
-    this.physics=new Geometry(this.scene)
-    this.nav=new Navigation(this.scene)
-    this.world={previousMaps:[],activity:this.mode,routeOptions:[],routeVotes:[0,0],config:this.config,tick:0,map:config.map,state,phase:this.mode===7?'fortress':'prep',wave:1,
-      waves:wavesFor(config.map,this.mode),remaining:-1,toSpawn:0,forecast:[],bossIntro:0,objectives:[],players:[],
-      towers:[],enemies:[],effects:[],projectiles:[],signals:[],notice:'',heat:Array(256).fill(0),reports:{}}
-    this.setCores()
+  route: [number, number] = [0, 0];
+  lastControl = -Infinity;
+  lastCart = -Infinity;
+  lastNotice = -Infinity;
+  bonusSummoned = false;
+  respawnMana = 0;
+  private next = 1;
+  constructor(config: Config, day?: number) {
+    this.config = { ...config, modifiers: [...config.modifiers] };
+    this.mode = config.mode === 5 ? daily(config.seed).mode : config.mode;
+    this.featured = config.map === featured(day);
+    this.roll = random(config.seed);
+    const state = config.map === 9 ? 1 : 0;
+    this.scene = layout(config.map, config.seed, state);
+    this.physics = new Geometry(this.scene);
+    this.nav = new Navigation(this.scene);
+    this.world = {
+      previousMaps: [],
+      activity: this.mode,
+      routeOptions: [],
+      routeVotes: [0, 0],
+      config: this.config,
+      tick: 0,
+      map: config.map,
+      state,
+      phase: this.mode === 7 ? 'fortress' : 'prep',
+      wave: 1,
+      waves: wavesFor(config.map, this.mode),
+      remaining: -1,
+      toSpawn: 0,
+      forecast: [],
+      bossIntro: 0,
+      objectives: [],
+      players: [],
+      towers: [],
+      enemies: [],
+      effects: [],
+      projectiles: [],
+      signals: [],
+      notice: '',
+      heat: Array(256).fill(0),
+      reports: {},
+    };
+    this.setCores();
   }
   setCores() {
-    const hp=(this.mode===4?2900:this.mode===2?1750:1200)+this.world.map*70
-    this.world.objectives=this.mode===1?[]:this.scene.objectives.map(p=>({...p,hp,maxHp:hp,hit:0}))
+    const hp = (this.mode === 4 ? 2900 : this.mode === 2 ? 1750 : 1200) + this.world.map * 70;
+    this.world.objectives =
+      this.mode === 1 ? [] : this.scene.objectives.map((p) => ({ ...p, hp, maxHp: hp, hit: 0 }));
   }
   newGeometry() {
-    this.physics.free()
-    this.scene=layout(this.world.map,this.config.seed,this.world.state)
-    this.physics=new Geometry(this.scene)
-    this.nav=new Navigation(this.scene)
+    this.physics.free();
+    this.scene = layout(this.world.map, this.config.seed, this.world.state);
+    this.physics = new Geometry(this.scene);
+    this.nav = new Navigation(this.scene);
   }
-  get tick(){return this.world.tick}
-  get risk(){return modes[this.mode].risk}
-  get inBattle(){return this.world.phase==='combat'}
-  get training(){return this.mode===7}
-  get rewardBonus(){return 10*this.config.modifiers.length+this.danger*20+(this.featured?15:0)+(this.config.mode===5?20:0)}
-  get syncLevel(){return 5+this.world.map*4+this.config.difficulty*7}
-  has(index:number){return this.modifier===index||this.config.modifiers.includes(index)}
-  uid(){return this.next++}
-  fx(kind:Effect['kind'],where:Point,radius:number,life:number,options:Partial<Pick<Effect,'element'|'owner'|'hostile'|'crit'|'amount'|'to'|'text'>>={}):Effect {
-    const effect:Effect={id:this.uid(),kind,...at(where),radius,element:0,hostile:false,start:this.tick,end:this.tick+life,...options}
-    if(options.to)effect.to=at(options.to)
+  get tick() {
+    return this.world.tick;
+  }
+  get risk() {
+    return modes[this.mode].risk;
+  }
+  get inBattle() {
+    return this.world.phase === 'combat';
+  }
+  get training() {
+    return this.mode === 7;
+  }
+  get rewardBonus() {
+    return (
+      10 * this.config.modifiers.length +
+      this.danger * 20 +
+      (this.featured ? 15 : 0) +
+      (this.config.mode === 5 ? 20 : 0)
+    );
+  }
+  get syncLevel() {
+    return 5 + this.world.map * 4 + this.config.difficulty * 7;
+  }
+  has(index: number) {
+    return this.modifier === index || this.config.modifiers.includes(index);
+  }
+  uid() {
+    return this.next++;
+  }
+  fx(
+    kind: Effect['kind'],
+    where: Point,
+    radius: number,
+    life: number,
+    options: Partial<Pick<Effect, 'element' | 'owner' | 'hostile' | 'crit' | 'amount' | 'to' | 'text'>> = {},
+  ): Effect {
+    const effect: Effect = {
+      id: this.uid(),
+      kind,
+      ...at(where),
+      radius,
+      element: 0,
+      hostile: false,
+      start: this.tick,
+      end: this.tick + life,
+      ...options,
+    };
+    if (options.to) effect.to = at(options.to);
     // Keep warnings, map hazards and special interrupts even in crowded battles.
-    if(this.world.effects.length<220||life>=24||effect.hostile)this.world.effects.push(effect)
-    return effect
+    if (this.world.effects.length < 220 || life >= 24 || effect.hostile) this.world.effects.push(effect);
+    return effect;
   }
-  after(ticks:number,run:()=>void){this.delayed.push({at:this.tick+ticks,run})}
-  announce(text:string,life=125) {this.world.notice=text;this.lastNotice=this.tick+life}
-  addFoe(enemy:EnemyState){this.foes.push(enemy);this.world.enemies.push(enemy.view)}
-  addTower(t:Structure){
-    this.structures.push(t)
-    this.world.towers.push(t.view)
-    if(!t.view.temporary) {
-      const row=defenseReport(t)
-      row.placed++
-      row.spent+=t.view.spent
+  after(ticks: number, run: () => void) {
+    this.delayed.push({ at: this.tick + ticks, run });
+  }
+  announce(text: string, life = 125) {
+    this.world.notice = text;
+    this.lastNotice = this.tick + life;
+  }
+  addFoe(enemy: EnemyState) {
+    this.foes.push(enemy);
+    this.world.enemies.push(enemy.view);
+  }
+  addTower(t: Structure) {
+    this.structures.push(t);
+    this.world.towers.push(t.view);
+    if (!t.view.temporary) {
+      const row = defenseReport(t);
+      row.placed++;
+      row.spent += t.view.spent;
     }
   }
-  addShot(s:Shell){this.shells.push(s);this.world.projectiles.push(s.view)}
+  addShot(s: Shell) {
+    this.shells.push(s);
+    this.world.projectiles.push(s.view);
+  }
   /** Do not splice arrays that other systems could be iterating until the tick boundary. */
   sweep() {
-    for(let i=this.foes.length-1;i>=0;i--)if(this.foes[i].view.hp<=0){this.foes.splice(i,1);this.world.enemies.splice(i,1)}
-    for(let i=this.structures.length-1;i>=0;i--)if(this.structures[i].view.hp<=0){this.structures.splice(i,1);this.world.towers.splice(i,1)}
-    for(let i=this.shells.length-1;i>=0;i--)if(this.shells[i].age>=this.shells[i].duration){this.shells.splice(i,1);this.world.projectiles.splice(i,1)}
-    this.world.effects=this.world.effects.filter(f=>f.end>this.tick)
-    this.world.signals=this.world.signals.filter(f=>f.end>this.tick)
-    for(let i=this.zones.length-1;i>=0;i--)if(this.zones[i].effect.end<=this.tick)this.zones.splice(i,1)
+    for (let i = this.foes.length - 1; i >= 0; i--)
+      if (this.foes[i].view.hp <= 0) {
+        this.foes.splice(i, 1);
+        this.world.enemies.splice(i, 1);
+      }
+    for (let i = this.structures.length - 1; i >= 0; i--)
+      if (this.structures[i].view.hp <= 0) {
+        this.structures.splice(i, 1);
+        this.world.towers.splice(i, 1);
+      }
+    for (let i = this.shells.length - 1; i >= 0; i--)
+      if (this.shells[i].age >= this.shells[i].duration) {
+        this.shells.splice(i, 1);
+        this.world.projectiles.splice(i, 1);
+      }
+    this.world.effects = this.world.effects.filter((f) => f.end > this.tick);
+    this.world.signals = this.world.signals.filter((f) => f.end > this.tick);
+    for (let i = this.zones.length - 1; i >= 0; i--)
+      if (this.zones[i].effect.end <= this.tick) this.zones.splice(i, 1);
   }
-  dispose(){this.physics.free()}
+  dispose() {
+    this.physics.free();
+  }
 }
-

@@ -1,81 +1,286 @@
-import {machines} from './machinery';
-import {canals} from './crossings';
-import {drawEnemy} from './bestiary';
-import {drawTower} from './fortifications';
-import {exhibitEnemy,exhibitTower} from './exhibits';
-import {structures,boundary} from './architecture';
-import {courtyard,routeMarkers} from './roads';
-import {heartstones,interactables} from './shrines';
-import {contact,embers} from './ambient';
-import {horizon} from './landscape';
-import {groundAt} from '../../../packages/content/layout';
+import { coverage, ground, markers } from './indicators';
+import { effects, enchantment, impactTimes, localFeedback, type Anchor } from './effects';
+import { weapons } from '../../../packages/content';
+import { machines } from './machinery';
+import { fortress } from './fortress';
+import { canals } from './crossings';
+import { drawEnemy } from './bestiary';
+import { drawTower } from './fortifications';
+import { exhibitTower } from './exhibits';
+import { structures, boundary } from './architecture';
+import { courtyard, routeMarkers } from './roads';
+import { heartstones, interactables } from './shrines';
+import { contact, embers } from './ambient';
+import { horizon } from './landscape';
+import { groundAt, waterAt } from '../../../packages/content/layout';
+import { drawPet } from './companions';
 import type { View } from './api';
 import type { Environment, Stage } from './pipeline';
 import type { Director } from './camera';
 import type { Region } from './regions';
-import {T,Mat,PI,point,hypot,atan2,clamp} from './sculpt';
-import {displayHero,actor} from './actors';
-import {arc,ember} from './weapons';
-import {enemies,maps} from '../../../packages/content';
-type Mission=Extract<View,{mode:'mission'}>;
+import { type V, T, Mat, PI, point, hypot, atan2, clamp, sin, cos, min, max, sub, lerp } from './sculpt';
+import { displayHero, actor } from './actors';
+import { strideLength, walkSurface } from './locomotion';
+type Mission = Extract<View, { mode: 'mission' }>;
+interface Motion {
+  gait: number;
+  strafe: number;
+  speed: number;
+  lastFire: number;
+  trigger: number;
+  x: number;
+  z: number;
+  pet?: V;
+  petYaw?: number;
+}
 export class MissionScene {
- draw(stage:Stage,view:Mission,e:Environment,camera:Director,r:Region){
-  const snap=view.snapshot;
-  const t=e.time;
-  const scene=camera.layout,b=scene.bounds;
-  const overhead=!!view.overhead;
-  const key=camera.layoutKey+'/'+r.roof;
-  stage.draw('court/'+key,s=>courtyard(s,r,scene,snap.map),undefined,0xffffff,1,'opaque',undefined,e.low?0:1);
-  stage.draw('walls/'+key+'/'+overhead,s=>structures(s,scene,r,snap.map,overhead),undefined,0xffffff,1,'opaque',undefined,e.low?0:1);
-  if(!overhead)horizon(stage,r,snap.map,b);
-  boundary(stage,r,scene,snap.map,e.low,overhead);
-  if(overhead)for(const obj of scene.solids)if(obj.kind==='bridge'&&!obj.approach){
-   const {w,d,x,y,z,h}=obj;
-   const long=Math.max(w,d),wide=Math.min(w,d);
-   const frame=T(x,y+h+.006,z,w>d?0:PI/2);
-   stage.draw('tactical-deck/'+long+'/'+wide,s=>{
-    const n=Math.ceil(long/.83),span=long/n,k=wide*.5;
-    for(let i=0;i<n;i++){
-     const a=i*span-long*.5,b=a+.92*span;
-     s.quad([a,0,-k],[b,0,-k],[b,0,k],[a,0,k],i%2===0?0xa67746:0x9c6a37,Mat.Mark);
+  private key = '';
+  private people = new Map<string, Motion>();
+  private lastTick = -1;
+  private subTick = 0;
+  private lastPulse = -1;
+  reset(key: string) {
+    this.key = key;
+    this.people.clear();
+    this.lastTick = -1;
+    this.subTick = 0;
+    this.lastPulse = -1;
+  }
+  draw(stage: Stage, view: Mission, e: Environment, camera: Director, r: Region) {
+    const snap = view.snapshot;
+    const t = e.time;
+    if (this.key !== snap.config.runId) this.reset(snap.config.runId);
+    this.subTick = snap.tick !== this.lastTick ? 0 : min(1.37, this.subTick + 30 * e.dt);
+    this.lastTick = snap.tick;
+    const tick = snap.tick + this.subTick;
+    const scene = camera.layout,
+      b = scene.bounds;
+    const overhead = !!view.overhead;
+    const key = camera.layoutKey + '/' + r.roof;
+    stage.draw(
+      'court/' + key,
+      (s) => courtyard(s, r, scene, snap.map),
+      undefined,
+      0xffffff,
+      1,
+      'opaque',
+      undefined,
+      e.low ? 0 : 1,
+    );
+    stage.draw(
+      'walls/' + key + '/' + overhead,
+      (s) => structures(s, scene, r, snap.map, overhead),
+      undefined,
+      0xffffff,
+      1,
+      'opaque',
+      undefined,
+      e.low ? 0 : 1,
+    );
+    if (!overhead) horizon(stage, r, snap.map, b);
+    boundary(stage, r, scene, snap.map, e.low, overhead);
+    if (overhead)
+      for (const obj of scene.solids)
+        if (obj.kind === 'bridge' && !obj.approach) {
+          const { w, d, x, y, z, h } = obj;
+          const long = Math.max(w, d),
+            wide = Math.min(w, d);
+          const frame = T(x, y + h + 0.006, z, w > d ? 0 : PI / 2);
+          stage.draw(
+            'tactical-deck/' + long + '/' + wide,
+            (s) => {
+              const n = Math.ceil(long / 0.83),
+                span = long / n,
+                k = wide * 0.5;
+              for (let i = 0; i < n; i++) {
+                const a = i * span - long * 0.5,
+                  b = a + 0.92 * span;
+                s.quad(
+                  [a, 0, -k],
+                  [b, 0, -k],
+                  [b, 0, k],
+                  [a, 0, k],
+                  i % 2 === 0 ? 0xa67746 : 0x9c6a37,
+                  Mat.Mark,
+                );
+              }
+            },
+            frame,
+            0xffffff,
+            0.213,
+            'translucent',
+          );
+          stage.draw(
+            'tactical-edges/' + long + '/' + wide,
+            (s) => {
+              const n = Math.ceil(long / 0.964),
+                span = long / n;
+              for (const dir of [-1, 1])
+                for (let i = 0; i < n; i++) {
+                  const a = i * span - long * 0.5,
+                    b = a + 0.631 * span,
+                    z = dir * wide * 0.5;
+                  s.quad(
+                    [a, 0.01, z - 0.046],
+                    [b, 0.01, z - 0.046],
+                    [b, 0.01, z + 0.046],
+                    [a, 0.01, z + 0.046],
+                    0xffda8c,
+                    Mat.Mark,
+                  );
+                }
+            },
+            frame,
+            0xffffff,
+            0.821,
+            'translucent',
+          );
+        }
+    canals(stage, camera, r, snap, e, overhead);
+    machines(stage, camera, e, r, snap, overhead);
+    if (snap.map === 10) fortress(stage, camera, e, r, view);
+    heartstones(stage, camera, snap, e);
+    interactables(stage, camera, snap, e);
+    if (snap.phase === 'prep' || view.building || overhead)
+      routeMarkers(stage, camera, scene, e, !!view.building, overhead);
+    if (!overhead) embers(stage, camera, camera.eye, t, 14, e.low ? 124 : 437, r.weather);
+    // The authoritative cooldown can be a few ticks behind the input.
+    // Keep the muzzle and strike pose responsive while snapshots catch up.
+    const anchors = new Map<string, Anchor>();
+    for (const [index, p] of snap.players.entries()) {
+      const h = p.deck[p.active];
+      if (!h || p.state === 'extracted' || p.state === 'dead') continue;
+      const self = p.id === view.me;
+      if (camera.dialogueBlend > 0.175 && (self || hypot(...sub(point(p), camera.eye)) < 4.8)) continue;
+      const opacity = self ? camera.localOpacity : 1;
+      if (opacity < 0.12) continue;
+      const hero = displayHero(h),
+        spec = weapons[hero.weapon ?? 0];
+      const state = this.people.get(p.id) ?? {
+        gait: index * 0.63,
+        strafe: 0,
+        speed: 0,
+        lastFire: 0,
+        trigger: 2,
+        x: p.x,
+        z: p.z,
+      };
+      this.people.set(p.id, state);
+      state.trigger += e.dt;
+      if (self && view.firing && this.lastPulse !== snap.tick) {
+        state.trigger = 0;
+        this.lastPulse = snap.tick;
+      }
+      if (h.fire > state.lastFire && (!self || state.trigger > 0.124)) state.trigger = 0.018;
+      state.lastFire = h.fire;
+      const yaw = self ? (view.yaw ?? p.yaw) : p.yaw;
+      const speed = hypot(p.vx, p.vz);
+      const target =
+        speed > 0.28 ? atan2(p.vx * cos(yaw) - p.vz * sin(yaw), p.vx * sin(yaw) + p.vz * cos(yaw)) : 0;
+      const diff = atan2(sin(target - state.strafe), cos(target - state.strafe));
+      const blend = 1 - Math.exp(-e.dt * 17);
+      state.strafe += diff * blend;
+      state.speed += (speed - state.speed) * blend;
+      const traveled = hypot(p.x - state.x, p.z - state.z);
+      if (traveled < 0.96 && p.grounded && !p.slideTicks) {
+        state.gait += (traveled * 2 * PI) / strideLength(max(state.speed, speed * 0.86));
+      }
+      state.x = p.x;
+      state.z = p.z;
+      const life = spec?.melee ? clamp(spec.interval / 30, 0.26, 0.68) : 0.22;
+      const progress = state.trigger < life ? clamp(state.trigger / life, 0.014, 1) : 0;
+      const reload = spec?.reload && h.reload ? clamp(1 - (h.reload - this.subTick) / spec.reload) : 0;
+      const near = self || hypot(...sub(point(p), camera.eye)) < 12;
+      const surface = (x: number, z: number) => walkSurface(scene, snap.map, x, z, p.y);
+      const level = surface(p.x, p.z);
+      const shadow = ground(scene, p, 0.016);
+      if (p.grounded) shadow[1] = max(shadow[1] - 0.016, level) + 0.008;
+      const feet = p.grounded ? clamp(level - p.y, -0.034, 0.082) : 0;
+      contact(stage, shadow, 0.593, 0.511 / (1 + max(0, p.y - level)), 0.387, yaw);
+      const model = actor(stage, T(p.x, p.y + feet, p.z, yaw), hero, {
+        surface,
+        time: t + index * 0.757,
+        battle: true,
+        pitch: self ? view.pitch : p.pitch,
+        speed: state.speed,
+        jump: !p.grounded,
+        step: state.gait,
+        sidestep: state.strafe,
+        strike: progress,
+        reload,
+        celebrate: snap.phase === 'victory',
+        aim: self && view.aiming,
+        draw: h.draw,
+        block: h.block,
+        slide: p.slideTicks > 0,
+        dodge: p.dodgeTicks > 0,
+        down: p.state === 'down',
+        opacity,
+        detail: near && !e.low && !overhead ? 1 : 0,
+      });
+      anchors.set(p.id, model);
+      if (!overhead && p.state === 'alive') {
+        if (self && progress > 0)
+          localFeedback(
+            stage,
+            camera,
+            p,
+            model,
+            yaw,
+            spec?.melee ? 1 - progress : clamp(1 - state.trigger / 0.095),
+            t,
+            e.low,
+          );
+        enchantment(stage, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
+        if (hero.pet) {
+          const fx = snap.effects.find((q) => q.owner === p.id && q.kind === 'summon' && q.end >= tick);
+          const cast = fx ? clamp((tick - fx.start) / max(1, fx.end - fx.start)) : 0;
+          const side = self && view.shoulder === -1 ? 1 : -1;
+          const x = clamp(p.x + side * 0.989 * cos(yaw) - 0.32 * sin(yaw), -b + 0.44, b - 0.44);
+          const z = clamp(p.z - side * 0.989 * sin(yaw) - 0.32 * cos(yaw), -b + 0.44, b - 0.44);
+          const smooth =
+            !state.pet || e.still || hypot(...sub(state.pet, point(p))) > 3.18
+              ? 1
+              : 1 - Math.exp(-e.dt * 10.4);
+          const dest = lerp(state.pet ?? point(p), [x, p.y, z], smooth);
+          const floor = groundAt(scene, dest[0], dest[2], p.y + 0.683);
+          const water = waterAt(scene, dest[0], dest[2]);
+          const height = max(floor, water ? water.y - 0.07 : 0, p.y - 0.339);
+          dest[1] = max(floor, (state.pet?.[1] ?? height) + smooth * (height - (state.pet?.[1] ?? height)));
+          const direction = state.petYaw ?? yaw;
+          state.petYaw = direction + smooth * atan2(sin(yaw - direction), cos(yaw - direction));
+          state.pet = dest;
+          if (hypot(...sub(camera.eye, dest)) > 1.514)
+            drawPet(stage, camera, e, dest, state.petYaw, hero.pet, {
+              floor: [dest[0], floor, dest[2]],
+              scale: 0.731,
+              hover: 0.784,
+              phase: index * 0.662,
+              speed: state.speed,
+              cast,
+              detail: near && !e.low ? 1 : 0,
+            });
+        }
+      }
     }
-   },frame,0xffffff,.213,'translucent');
-   stage.draw('tactical-edges/'+long+'/'+wide,s=>{
-    const n=Math.ceil(long/.964),span=long/n;
-    for(const dir of [-1,1])for(let i=0;i<n;i++){
-      const a=i*span-long*.5,b=a+.631*span,z=dir*wide*.5;
-      s.quad([a,.01,z-.046],[b,.01,z-.046],[b,.01,z+.046],[a,.01,z+.046],0xffda8c,Mat.Mark);
+    for (const mob of snap.enemies) drawEnemy(stage, mob, e, camera);
+    const recentShots = impactTimes(snap, tick);
+    for (const tower of snap.towers) {
+      drawTower(stage, tower, e, camera, { attack: recentShots.get(tower.id) });
+      const focus = String(view.selectedTower) === String(tower.id);
+      if (focus || view.showCoverage) coverage(stage, camera, tower, focus);
     }
-   },frame,0xffffff,.821,'translucent');
+    markers(stage, camera, view, e);
+    effects(stage, camera, view, e, tick, anchors);
+    if (view.ghost) {
+      const g = view.ghost;
+      const tower = exhibitTower(g.kind, g.yaw);
+      tower.x = g.x;
+      tower.y = g.y;
+      tower.z = g.z;
+      if (g.surface === 'ceiling' || g.surface === 'wall') tower.surface = g.surface;
+      coverage(stage, camera, g, true, true);
+      drawTower(stage, tower, e, camera, { ghost: true, valid: g.valid });
+    }
   }
-  canals(stage,camera,r,snap,e,overhead);
-  machines(stage,camera,e,r,snap,overhead);
-  heartstones(stage,camera,snap,e);
-  interactables(stage,camera,snap,e);
-  if(snap.phase==='prep'||view.building||overhead)routeMarkers(stage,camera,scene,e,!!view.building,overhead);
-  if(!overhead)embers(stage,camera,camera.eye,t,14,e.low?124:437,r.weather);
-  for(const p of snap.players){
-   const hero=p.deck[p.active];if(!hero||p.state==='extracted'||p.state==='dead')continue;
-   const self=p.id===view.me;
-   const opacity=self?camera.localOpacity:1;
-   if(opacity<.12)continue;
-   contact(stage,[p.x,groundAt(scene,p.x,p.z,p.y+.13)+.043,p.z],.625,.678,.443);
-   actor(stage,T(...point(p),self?(view.yaw??p.yaw):p.yaw),displayHero(hero),{
-    time:t,battle:true,pitch:self?view.pitch:p.pitch,speed:hypot(p.vx,p.vz),jump:!p.grounded,
-    aim:self&&view.aiming,block:hero.block,slide:p.slideTicks>0,dodge:p.dodgeTicks>0,down:p.state==='down',
-    opacity,detail:self&&!e.low?1:0,
-   });
-  }
-  for(const mob of snap.enemies){
-   drawEnemy(stage,mob,e,camera);
-  }
-  for(const tower of snap.towers)drawTower(stage,tower,e,camera);
-  if(view.ghost){
-   const g=view.ghost;
-   const tower=exhibitTower(g.kind,g.yaw);
-   tower.x=g.x;tower.y=g.y;tower.z=g.z;
-   if(g.surface==='ceiling'||g.surface==='wall')tower.surface=g.surface;
-   drawTower(stage,tower,e,camera,{ghost:true,valid:g.valid});
-  }
- }
 }

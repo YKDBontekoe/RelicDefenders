@@ -1,0 +1,417 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { enemies, maps } from '../packages/content';
+import { point, floorAt } from '../packages/content/layout';
+import { initPhysics } from '../packages/sim';
+import { runEnemies } from '../packages/sim/ai';
+import { reveal } from '../packages/sim/abilities';
+import { active, Arena, at, type Member } from '../packages/sim/arena';
+import { mountPoint, validatePlacement } from '../packages/sim/build';
+import { damageZone, hit, originAttack } from '../packages/sim/damage';
+import { build, runDefenses } from '../packages/sim/defenses';
+import {
+  bossImpact,
+  bossTell,
+  hazard,
+  phases,
+  setState,
+  tickMap,
+  tickZones,
+  useControl,
+} from '../packages/sim/encounters';
+import { dist2 } from '../packages/sim/move';
+import { addPlayer } from '../packages/sim/party';
+import { spawn } from '../packages/sim/spawn';
+import { projectiles } from '../packages/sim/weapons';
+import { basicHero, config } from './sim.fixture';
+
+await initPhysics();
+function arena(map: number, run: (a: Arena, m: Member) => void) {
+  const a = new Arena(config({ map }));
+  try {
+    const m = addPlayer(a, 'player', 'Player', [basicHero()]);
+    a.world.phase = 'combat';
+    Object.assign(m.view, point(0, -8));
+    run(a, m);
+  } finally {
+    a.dispose();
+  }
+}
+function strike(m: Member, element = 0) {
+  return originAttack(m, 'weapon', { id: 0, stats: { crit: -100 } }, element, m.view);
+}
+function tick(a: Arena, n = 1, foes = true) {
+  for (let i = 0; i < n; i++) {
+    a.world.tick++;
+    for (const action of a.delayed) if (action.at <= a.tick) action.run();
+    a.delayed = a.delayed.filter((d) => d.at > a.tick);
+    tickZones(a);
+    projectiles(a);
+    if (foes) runEnemies(a);
+    a.sweep();
+  }
+}
+
+void test('all twenty enemy roles express their attack, tell, counterplay or aura in simulation', () => {
+  for (const [id, spec] of enemies.entries())
+    arena(0, (a, m) => {
+      const site = id === 12 ? undefined : id === 10 ? point(0, -3) : point(0, -6.8);
+      const enemy = spawn(a, id, 0, -1, false, site);
+      const v = enemy.view;
+      enemy.ability = 0;
+      const h = active(m);
+      const hp = h.hp;
+      const ally = () => {
+        const e = spawn(a, 0, 0, -1, false, point(1, -5));
+        e.cd = 180;
+        return e;
+      };
+      switch (id) {
+        case 0:
+          tick(a);
+          assert.ok(v.tell > 0);
+          tick(a, v.tell);
+          assert.equal(hp - h.hp, enemy.attack);
+          break;
+        case 1:
+          tick(a);
+          assert.equal(enemy.purpose, 'Slam');
+          hit(a, strike(m), enemy, 25, 0, true);
+          assert.ok(enemy.stunned && !v.tell);
+          tick(a, 36);
+          assert.equal(h.hp, hp);
+          break;
+        case 2: {
+          tick(a);
+          assert.equal(enemy.purpose, 'Ambush');
+          const mark = at(enemy.target);
+          m.view.x = 6;
+          tick(a, v.tell);
+          assert.equal(h.hp, hp, 'marked lunges can be dodged');
+          assert.equal(dist2(v, mark), 0);
+          break;
+        }
+        case 3:
+          assert.equal(
+            build(a, m, { type: 'place', requestId: 'place', slot: 0, ...point(2, -6), yaw: 0 }),
+            null,
+          );
+          tick(a);
+          assert.equal(enemy.purpose, 'Disable');
+          tick(a, v.tell);
+          assert.ok(a.structures[0].view.disabled > 0);
+          break;
+        case 4: {
+          const wounded = ally();
+          wounded.view.hp = 35;
+          tick(a);
+          assert.equal(enemy.purpose, 'Heal');
+          tick(a, v.tell);
+          assert.ok(wounded.view.hp > 35);
+          break;
+        }
+        case 5: {
+          hit(a, strike(m), ally(), 400);
+          assert.equal(a.zones[0].kind, 'corpse');
+          tick(a);
+          assert.equal(enemy.purpose, 'Raise');
+          tick(a, v.tell + 1);
+          assert.ok(a.foes.some((e) => e.bonusSpawn));
+          break;
+        }
+        case 6:
+          assert.ok(v.hidden);
+          a.world.tick = 23;
+          tick(a);
+          assert.ok(a.world.effects.some((f) => f.text === 'Burrow'));
+          reveal(enemy, 90);
+          tick(a);
+          assert.equal(v.hidden, false);
+          break;
+        case 7:
+          tick(a);
+          assert.ok(v.flying && v.y > 2 && v.tell);
+          tick(a, v.tell);
+          assert.ok(a.shells[0]?.view.hostile);
+          tick(a, 15);
+          assert.ok(h.hp < hp);
+          break;
+        case 8: {
+          v.yaw = Math.PI;
+          const front = hit(a, strike(m), enemy, 36);
+          const flank = hit(a, { ...strike(m), origin: point(0, -3) }, enemy, 36);
+          assert.ok(front * 4 < flank);
+          break;
+        }
+        case 9:
+          a.world.tick = 49;
+          tick(a);
+          assert.ok(v.hidden && a.world.effects.some((f) => f.kind === 'loot' && f.hostile));
+          reveal(enemy, 36);
+          tick(a);
+          assert.equal(v.hidden, false);
+          break;
+        case 10:
+          tick(a);
+          assert.equal(enemy.purpose, 'Mortar');
+          tick(a, v.tell);
+          assert.ok(a.world.objectives[0].hp < a.world.objectives[0].maxHp);
+          break;
+        case 11:
+          tick(a);
+          assert.equal(enemy.purpose, 'Gate');
+          tick(a, v.tell);
+          assert.equal(a.zones[0].kind, 'portal');
+          damageZone(a, strike(m), a.zones[0], 110);
+          tick(a, 65);
+          assert.equal(a.foes.length, 1);
+          break;
+        case 12: {
+          const start = at(v);
+          tick(a);
+          const burst = dist2(start, v);
+          a.world.tick = 49;
+          const middle = at(v);
+          tick(a);
+          assert.ok(burst > 2 * dist2(middle, v));
+          break;
+        }
+        case 13:
+          tick(a);
+          assert.equal(enemy.purpose, 'Frost');
+          tick(a, v.tell);
+          assert.ok(m.slow > 0 && h.hp < hp);
+          break;
+        case 14:
+          tick(a);
+          assert.equal(enemy.purpose, 'Burst');
+          tick(a, v.tell);
+          assert.ok(!a.foes.length && h.hp < hp);
+          break;
+        case 15: {
+          const friend = ally();
+          a.world.tick = 17;
+          tick(a);
+          assert.ok(friend.aid > 0);
+          break;
+        }
+        case 16: {
+          tick(a);
+          const shield = hit(a, strike(m), enemy, 31);
+          a.world.tick = 70;
+          tick(a);
+          assert.ok(hit(a, strike(m), enemy, 31) > shield * 3);
+          break;
+        }
+        case 17: {
+          const body = hit(a, strike(m), enemy, 35);
+          const joint = hit(a, strike(m), enemy, 35, 0, true);
+          assert.ok(body * 2 < joint && v.part < v.maxPart);
+          break;
+        }
+        case 18:
+          v.hp -= 60;
+          tick(a);
+          assert.equal(enemy.purpose, 'Drain');
+          tick(a, v.tell);
+          assert.ok(v.hp > v.maxHp - 60 && h.hp < hp);
+          break;
+        case 19: {
+          const friend = ally();
+          tick(a);
+          assert.equal(enemy.purpose, 'Thunder');
+          tick(a, v.tell);
+          assert.ok(friend.aid > 0 && h.hp < hp);
+          break;
+        }
+        default:
+          assert.fail('Unexercised enemy role ' + spec.name);
+      }
+    });
+});
+
+void test('all ten boss encounters survive burst damage until each phase and accept their regional counter', () => {
+  for (const [id, map] of maps.entries())
+    arena(id, (a, m) => {
+      const boss = spawn(a, -1, 0, id, false, point(-2, -4));
+      const v = boss.view;
+      const power = v.maxHp * 100;
+      const strength = boss.attack;
+      assert.equal(hit(a, strike(m), boss, power), 0, map.boss + ' protected entrance');
+      a.world.bossIntro = 0;
+      if (id === 0) {
+        v.yaw = Math.PI;
+        const front = hit(a, { ...strike(m), origin: point(-2, -8) }, boss, 100);
+        const rear = hit(a, { ...strike(m), origin: point(-2, -2) }, boss, 100);
+        assert.ok(rear > front * 4);
+      }
+      for (let i = 1; i <= 3; i++) {
+        const hp = v.hp;
+        hit(a, strike(m), boss, power);
+        assert.equal(v.hp, Math.floor(v.maxHp * (1 - 0.25 * i)), map.boss + ' phase lock');
+        assert.ok(v.hp < hp);
+        phases(a, boss);
+        assert.equal(v.phase, i);
+        if (i === 1)
+          assert.ok(a.foes.filter((x) => x.bonusSpawn).length >= 3, map.boss + ' reinforcement phase');
+        if (i === 2) {
+          bossTell(a, boss, m.view);
+          assert.ok(v.tell >= 48 && a.world.effects.some((f) => f.hostile && f.text === boss.purpose));
+          if ([1, 4, 8].includes(id)) {
+            const wards = a.zones.filter((z) => z.owner === boss && z.hp > 0);
+            assert.ok(v.shield && wards.length > 0);
+            for (const ward of wards) {
+              if (id === 1) damageZone(a, strike(m, 1), ward, Math.ceil(ward.hp * 0.25));
+              else damageZone(a, strike(m), ward, ward.hp);
+            }
+            assert.ok(wards.every((z) => z.hp <= 0));
+          } else if (id !== 0) {
+            useControl(a, m, 0);
+            if (id === 6) assert.equal(v.flying, false);
+            if (id === 9) assert.ok(a.zones.every((z) => z.effect.end <= a.tick));
+          }
+          if (id !== 0) assert.ok(boss.exposed > 0 && !v.shield && !v.tell, map.boss + ' counter');
+        }
+      }
+      assert.ok(boss.attack > strength && v.part === 0);
+      hit(a, strike(m), boss, power);
+      assert.equal(v.hp, 0);
+      assert.deepEqual(m.earn.bosses, [id]);
+      assert.ok(m.data.drops.some((d) => d.loot.boss === id));
+    });
+});
+
+void test('a single beam damages each stacked ally once, with a separate impact radius', () => {
+  for (const map of [3, 5])
+    arena(map, (a, m) => {
+      const crew = [m, ...[1, 2, 3].map((i) => addPlayer(a, 'ally-' + i, 'Ally', [basicHero()]))];
+      for (const ally of crew) {
+        Object.assign(ally.view, point(0, -4));
+        ally.invuln = 0;
+      }
+      Object.assign(crew[3].view, point(8, -4));
+      const boss = spawn(a, -1, 0, map, false, point(-8, -4));
+      boss.target = point(8, -4);
+      bossImpact(a, boss);
+      for (const [i, ally] of crew.entries()) {
+        const h = active(ally);
+        assert.equal(h.maxHp - h.hp, Math.round(boss.attack * (i === 3 ? 1.2 : 0.7)));
+      }
+    });
+});
+
+void test('destroying a marked anchor cancels its pending eruption', () => {
+  arena(4, (a, m) => {
+    const boss = spawn(a, -1, 0, 4, false, point(0, 0));
+    hazard(a, boss, 'anchor', m.view, 180, 120);
+    const z = a.zones[0];
+    a.world.tick = z.due;
+    tickZones(a);
+    assert.ok(a.delayed.length);
+    damageZone(a, strike(m), z, 160);
+    tick(a, 30, false);
+    assert.equal(active(m).hp, active(m).maxHp);
+    assert.equal(m.slow, 0);
+  });
+});
+
+void test('a portal on a roof and a raised corpse over water project to accessible ground', () => {
+  arena(0, (a, m) => {
+    const necro = spawn(a, 5, 0, -1, false, point(0, -2));
+    const wyvern = spawn(a, 7, 0, -1, false, point(0, 1.35));
+    hit(a, strike(m), wyvern, 500);
+    hazard(a, necro, 'portal', point(0, 13, 3.8), 180, 120);
+    assert.equal(a.zones.length, 2);
+    for (const z of a.zones) assert.ok(!a.nav.blocked(z.effect.x, z.effect.z));
+    tick(a, 93, false);
+    const extra = a.foes.filter((e) => e.bonusSpawn);
+    assert.equal(extra.length, 2);
+    for (const e of extra) assert.ok(!a.nav.blocked(e.view.x, e.view.z));
+  });
+});
+
+void test('grid snapping follows inclined floors and wall-mounted turrets fire out of the support plane', () => {
+  arena(0, (a, m) => {
+    a.world.phase = 'prep';
+    const input = { surface: 'wall' as const, ...point(0.24, 11.5, 1.6) };
+    const raw = { ...input, slot: 0, yaw: 0 };
+    assert.match(validatePlacement(a.scene, a.world, m.view, raw)!, /away from the wall/);
+    const face = mountPoint(a.scene, input, 0, true);
+    assert.equal(face.x, 0);
+    assert.equal(face.z, input.z);
+    assert.ok(Math.cos(face.yaw) < -0.99);
+    assert.equal(build(a, m, { type: 'place', requestId: 'place', slot: 0, ...face, surface: 'wall' }), null);
+    const e = spawn(a, 0, 0, -1, false, point(0, 9));
+    a.world.phase = 'combat';
+    a.world.tick = 10;
+    runDefenses(a);
+    assert.ok(e.view.hp < e.view.maxHp);
+    const ramp = a.scene.solids.find((s) => s.approach === 'steps')!;
+    const z = Math.floor(ramp.z) + 0.23;
+    const surface = mountPoint(
+      a.scene,
+      { surface: 'ground', ...point(ramp.x, z, floorAt(ramp, z)) },
+      0.45,
+      true,
+    );
+    assert.equal(surface.y, floorAt(ramp, surface.z));
+    a.world.phase = 'prep';
+    assert.equal(validatePlacement(a.scene, a.world, m.view, { slot: 0, ...surface }), null);
+  });
+});
+
+void test('switches may neither strand ceiling mounts nor grow temporary ice through placed defenses', () => {
+  arena(1, (a, m) => {
+    setState(a, 1);
+    a.world.phase = 'prep';
+    const hunter = addPlayer(a, 'hunter', 'Hunter', [basicHero(3)]);
+    const x = { slot: 2, surface: 'ceiling' as const, yaw: 0, ...point(-14, 6, 3.95) };
+    assert.match(validatePlacement(a.scene, a.world, hunter.view, x)!, /permanent/);
+    assert.ok(m.view.du > 0);
+  });
+  arena(4, (a, m) => {
+    setState(a, 1);
+    a.world.phase = 'prep';
+    const x = { slot: 0, yaw: 0, ...point(10, 6) };
+    assert.match(validatePlacement(a.scene, a.world, m.view, x)!, /permanent/);
+  });
+});
+
+void test('environment timing includes wet chains, cart impact warnings, lens reveal and lift transport', () => {
+  arena(2, (a, m) => {
+    const e = spawn(a, 0, 0, -1, false, point(7, 1));
+    const f = spawn(a, 0, 0, -1, false, point(4, 1));
+    tickMap(a);
+    assert.ok(e.wet);
+    useControl(a, m, 0);
+    a.waveTime = 65;
+    tickMap(a);
+    assert.ok(e.view.hp < e.view.maxHp && f.view.hp < f.view.maxHp);
+  });
+  arena(3, (a) => {
+    const e = spawn(a, 1, 0, -1, false, point(-10, -5));
+    a.waveTime = 1;
+    tickMap(a);
+    tick(a, 33, false);
+    assert.equal(e.view.hp, e.view.maxHp);
+    tick(a, 1, false);
+    assert.ok(e.view.hp < e.view.maxHp && e.stunned > 0);
+  });
+  arena(7, (a) => {
+    const e = spawn(a, 2, 0, -1, false, point(-3, -8));
+    assert.ok(e.view.hidden);
+    tickMap(a);
+    tick(a);
+    assert.ok(!e.view.hidden);
+  });
+  arena(8, (a, m) => {
+    const lift = a.scene.solids.find((s) => s.kind === 'lift' && s.h < 1)!;
+    Object.assign(m.view, point(lift.x, lift.z, lift.h));
+    a.waveTime = 330;
+    tickMap(a);
+    assert.match(a.world.notice, /Lifts/);
+    a.waveTime = 480;
+    tickMap(a);
+    assert.equal(m.view.y, 5);
+  });
+});

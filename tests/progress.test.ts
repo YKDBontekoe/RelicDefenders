@@ -47,7 +47,7 @@ import type { CraftAction, Skill } from '../packages/progression';
 import { parseAction, parseSocial } from '../packages/db/validation';
 import { drop, fixture, reward } from './progress.fixture';
 
-test('all skill paths are reachable and alter the active build in their scope', () => {
+void test('all skill paths are reachable and alter the active build in their scope', () => {
   validateProgression();
   assert.equal(skillTree.length, 1258);
   const f = fixture(),
@@ -80,7 +80,7 @@ test('all skill paths are reachable and alter the active build in their scope', 
   );
 });
 
-test('cross-class disciplines unlock and refund abilities, defenses and ultimates safely', () => {
+void test('cross-class disciplines unlock and refund abilities, defenses and ultimates safely', () => {
   const { p, act, h } = fixture(0);
   for (const [kind, id] of [
     ['defense', 8],
@@ -112,7 +112,7 @@ test('cross-class disciplines unlock and refund abilities, defenses and ultimate
   assert.equal(build.ultimate.id, 24);
 });
 
-test('all classes, duplicates, four-hero deck, reserve roster, private inspection and prestige', () => {
+void test('all classes, duplicates, four-hero deck, reserve roster, private inspection and prestige', () => {
   const { p, act, h, ctx } = fixture(0);
   for (let i = 0; i < 6; i++) act({ type: 'create', classId: i, name: 'Hero ' + i });
   assert.equal(p.heroes.length, 7);
@@ -146,7 +146,7 @@ test('all classes, duplicates, four-hero deck, reserve roster, private inspectio
   assert.equal(proficiency(proficiencyXP(50) * 4), 50);
 });
 
-test('each rarity, gear slot, weapon and boss has a valid roll and published source', () => {
+void test('each rarity, gear slot, weapon and boss has a valid roll and published source', () => {
   const { p, ctx, h, act } = fixture();
   const chance = dropOdds(5);
   for (let i = 0; i < tiers.length; i++) {
@@ -194,7 +194,7 @@ test('each rarity, gear slot, weapon and boss has a valid roll and published sou
   assert.equal(inspection(p).gear[0].length, 16);
 });
 
-test('gear eligibility, party binding, favorite protection and mixed six-piece sets', () => {
+void test('gear eligibility, party binding, favorite protection and mixed six-piece sets', () => {
   const { p, ctx, h, act } = fixture();
   const item = rollItem(ctx.uuid(), ctx.rand, 0, 1, 7, 1, 0, -1, [p.id, 'friend']);
   assert.equal(tradeRule(item), 'party');
@@ -219,7 +219,38 @@ test('gear eligibility, party binding, favorite protection and mixed six-piece s
   }
 });
 
-test('eleven forge services preview costs, preserve locks and remove sacrifices once', () => {
+void test('ascension previews predict binding and party eligibility at the destination rarity', () => {
+  const { p, ctx, h, act } = fixture();
+  p.money = { gold: 100000, essence: 10000, crystals: 1000, valor: 100 };
+  p.materials.fill(100);
+  for (const tier of [3, 4, 5, 6]) {
+    const item = rollItem(ctx.uuid(), ctx.rand, 0, 1, tier, 1, 0, -1, [p.id, 'friend']);
+    p.items.push(item);
+    const action: CraftAction = { type: 'craft', item: item.id, op: 'ascend' };
+    const { description } = previewCraft(p, action);
+    act(action);
+    assert.equal(item.tier, tier + 1);
+    assert.equal(description.includes('Party trade only'), tradeRule(item) === 'party');
+    bindEquipped(item);
+    assert.equal(description.includes('Binds on equip'), item.bound);
+  }
+  const worn = rollItem(ctx.uuid(), ctx.rand, 0, 1, 4, 1, 0);
+  p.items.push(worn);
+  act({ type: 'equip', hero: h.id, slot: 0, item: worn.id });
+  const action: CraftAction = { type: 'craft', item: worn.id, op: 'ascend' };
+  assert.match(previewCraft(p, action).description, /Binds immediately/);
+  act(action);
+  assert.equal(worn.bound, true);
+  assert.match(previewCraft(p, action).description, /Remains bound/);
+  const unique = rollItem(ctx.uuid(), ctx.rand, 0, 1, 4, 1, 0, 0);
+  p.items.push(unique);
+  assert.match(
+    previewCraft(p, { ...action, item: unique.id }).description,
+    /Party trade only. Binds on equip/,
+  );
+});
+
+void test('eleven forge services preview costs, preserve locks and remove sacrifices once', () => {
   const { p, ctx, act } = fixture();
   p.money = { gold: 100000, essence: 10000, crystals: 1000, valor: 100 };
   p.materials.fill(100);
@@ -276,7 +307,7 @@ test('eleven forge services preview costs, preserve locks and remove sacrifices 
   assert.equal(p.discovered.filter((k) => k.startsWith('Recipes-')).length, 11);
 });
 
-test('every rune can be made, fused, socketed, moved, leveled and specialized', () => {
+void test('every rune can be made, fused, socketed, moved, leveled and specialized', () => {
   const { p, h, act, ctx } = fixture();
   p.money.essence = 5000;
   const gear = rollItem(ctx.uuid(), ctx.rand, 12, -1, 2, 1, 0);
@@ -306,7 +337,7 @@ test('every rune can be made, fused, socketed, moved, leveled and specialized', 
   }
 });
 
-test('all companions grow in three stages, unlock branches and wear gear', () => {
+void test('all companions grow in three stages, unlock branches and wear gear', () => {
   const { p, h, act, ctx } = fixture();
   p.money = { gold: 5000, essence: 5000, crystals: 50, valor: 500 };
   for (let i = 0; i < pets.length; i++) {
@@ -329,7 +360,7 @@ test('all companions grow in three stages, unlock branches and wear gear', () =>
   assert.equal(p.discovered.filter((k) => k.startsWith('Pets-')).length, pets.length);
 });
 
-test('challenge rerolls, UTC turnover, accumulating weeklies, completion awards and private overflow', () => {
+void test('challenge rerolls, UTC turnover, accumulating weeklies, completion awards and private overflow', () => {
   const { p, act, ctx } = fixture();
   const daily = p.challenges.filter((c) => c.category === 'daily');
   const weekly = p.challenges.find((c) => c.category === 'weekly')!;
@@ -355,7 +386,7 @@ test('challenge rerolls, UTC turnover, accumulating weeklies, completion awards 
   assert.ok(p.cosmetics.includes(15) && p.cosmetics.includes(11));
 });
 
-test('loadouts track actual IDs, are invalidated on loss and reject unavailable equipment', () => {
+void test('loadouts track actual IDs, are invalidated on loss and reject unavailable equipment', () => {
   const { act, h } = fixture();
   act({ type: 'loadout', hero: h.id, op: 'save', index: 0, name: 'Relay' });
   const saved = h.gear[0]!;
@@ -367,7 +398,7 @@ test('loadouts track actual IDs, are invalidated on loss and reject unavailable 
   assert.equal(h.loadouts.length, 0);
 });
 
-test('strict request validation rejects arbitrary identity, credit, negative quantity and invalid decoration data', () => {
+void test('strict request validation rejects arbitrary identity, credit, negative quantity and invalid decoration data', () => {
   for (const raw of [
     { type: 'reward', gold: 1000 },
     { type: 'name', name: 'Mira', money: { gold: 900 } },

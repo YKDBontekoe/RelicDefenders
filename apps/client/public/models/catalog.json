@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "heartstone": {
+    "file": "heartstone.cccee37524fd077cabaf.glb",
+    "bytes": 224356,
+    "sha256": "cccee37524fd077cabaf99c99b1a1b8f76453c212bd9c61c3821d545455108e2"
+  },
+  "surface": {
+    "file": "surface.a04d2dc24db051eda9cd.ktx2",
+    "bytes": 248611,
+    "sha256": "a04d2dc24db051eda9cd9d4deee180a71a0787fe0a44205b3008d4b5f0301a15"
+  },
+  "colors": {
+    "file": "pigment.09c45ec08f3db54d912f.ktx2",
+    "bytes": 405,
+    "sha256": "09c45ec08f3db54d912f397b12737fe3d9a01fcce1346bfc64cc1bfe8ca82f7e"
+  },
+  "tiles": 256,
+  "swatches": 32,
+  "clip": {
+    "name": "Ascendant",
+    "duration": 36,
+    "framesPerSecond": 20
+  },
+  "geometry": {
+    "parts": 4,
+    "triangles": 5260,
+    "vertices": 8753
+  }
+}

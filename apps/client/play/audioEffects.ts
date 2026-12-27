@@ -1,0 +1,290 @@
+import { clamp } from '../../../packages/sim/move';
+import type { Point, Layout } from '../../../packages/content/layout';
+import type { Player, Effect } from '../../../packages/sim/types';
+import { transition } from './soundtrack';
+
+export type Cue =
+  | 'click'
+  | 'step'
+  | 'water'
+  | 'plank'
+  | 'metal'
+  | 'build'
+  | 'rifle'
+  | 'heavy'
+  | 'blade'
+  | 'bow'
+  | 'launch'
+  | 'magic'
+  | 'warning'
+  | 'shatter'
+  | 'hit'
+  | 'burst'
+  | 'treasure'
+  | 'wind'
+  | 'restore'
+  | 'signal'
+  | 'telegraph';
+type Part = [
+  source: 'noise' | 'sine' | 'triangle',
+  first: number,
+  last: number,
+  seconds: number,
+  volume: number,
+  delay?: number,
+];
+// Short, aperiodic impact envelopes. Noise, material resonances and pitch
+// sweeps provide fast audio feedback without downloading banks of variations.
+const shapes: Record<Cue, Part[]> = {
+  click: [
+    ['noise', 2800, 980, 0.043, 0.095],
+    ['sine', 1250, 625, 0.062, 0.047],
+  ],
+  step: [
+    ['noise', 670, 135, 0.135, 0.29],
+    ['sine', 126, 64, 0.082, 0.14],
+    ['noise', 3200, 840, 0.087, 0.07, 0.036],
+  ],
+  water: [
+    ['noise', 2200, 240, 0.29, 0.26],
+    ['sine', 282, 764, 0.046, 0.048, 0.063],
+  ],
+  plank: [
+    ['sine', 163, 90, 0.16, 0.185],
+    ['noise', 1300, 360, 0.16, 0.18],
+    ['triangle', 321, 255, 0.13, 0.06, 0.02],
+  ],
+  metal: [
+    ['noise', 4600, 1400, 0.087, 0.105],
+    ['sine', 904, 761, 0.13, 0.083],
+    ['sine', 186, 69, 0.15, 0.15],
+  ],
+  build: [
+    ['noise', 1527, 100, 0.32, 0.5],
+    ['sine', 220, 51, 0.24, 0.31],
+    ['triangle', 1190, 994, 0.24, 0.089, 0.092],
+    ['noise', 3800, 1720, 0.18, 0.11, 0.14],
+  ],
+  rifle: [
+    ['noise', 7930, 310, 0.135, 0.57],
+    ['sine', 193, 51, 0.11, 0.41],
+    ['triangle', 105, 46, 0.18, 0.16],
+    ['noise', 2130, 630, 0.09, 0.13, 0.067],
+  ],
+  heavy: [
+    ['noise', 7720, 420, 0.29, 0.64],
+    ['sine', 243, 44, 0.32, 0.44],
+    ['noise', 940, 146, 0.37, 0.38, 0.068],
+  ],
+  blade: [
+    ['noise', 530, 3700, 0.19, 0.25],
+    ['triangle', 112, 55, 0.23, 0.17],
+    ['sine', 1790, 763, 0.15, 0.112, 0.12],
+  ],
+  bow: [
+    ['noise', 2700, 1100, 0.15, 0.21],
+    ['triangle', 427, 96, 0.17, 0.13],
+    ['noise', 1540, 740, 0.085, 0.19, 0.12],
+  ],
+  launch: [
+    ['noise', 3600, 650, 0.54, 0.42],
+    ['triangle', 236, 70, 0.29, 0.33],
+    ['sine', 155, 470, 0.43, 0.075, 0.09],
+  ],
+  magic: [
+    ['sine', 1460, 226, 0.25, 0.19],
+    ['noise', 630, 5960, 0.23, 0.25],
+    ['sine', 2110, 480, 0.35, 0.066, 0.032],
+  ],
+  warning: [
+    ['noise', 1600, 151, 0.38, 0.48],
+    ['triangle', 367, 141, 0.73, 0.28],
+    ['sine', 630, 223, 0.61, 0.16, 0.081],
+  ],
+  shatter: [
+    ['noise', 5120, 1920, 0.22, 0.21],
+    ['sine', 2760, 1510, 0.28, 0.1],
+    ['sine', 3500, 2634, 0.29, 0.051, 0.035],
+  ],
+  hit: [
+    ['noise', 1800, 390, 0.09, 0.19],
+    ['triangle', 184, 98, 0.1, 0.18],
+  ],
+  burst: [
+    ['sine', 101, 28, 0.76, 0.44],
+    ['noise', 3140, 61, 0.64, 0.59],
+    ['noise', 545, 104, 0.81, 0.38, 0.04],
+  ],
+  treasure: [
+    ['triangle', 1170, 1810, 0.23, 0.082],
+    ['sine', 2920, 3050, 0.34, 0.078, 0.026],
+    ['noise', 6210, 1350, 0.23, 0.057],
+  ],
+  wind: [['noise', 2630, 373, 0.31, 0.22]],
+  restore: [
+    ['triangle', 346, 1075, 0.64, 0.15],
+    ['sine', 1703, 2187, 0.72, 0.066],
+    ['noise', 600, 4500, 0.47, 0.12],
+  ],
+  signal: [
+    ['sine', 1670, 918, 0.16, 0.105],
+    ['noise', 1540, 872, 0.1, 0.094],
+  ],
+  telegraph: [
+    ['triangle', 102, 463, 0.45, 0.26],
+    ['noise', 620, 1370, 0.33, 0.23],
+    ['sine', 612, 1290, 0.34, 0.119],
+  ],
+};
+export function spatial(listener: Player, at?: Point) {
+  if (!at) return { volume: 1, pan: 0 };
+  const x = at.x - listener.x,
+    z = at.z - listener.z;
+  const d = Math.hypot(x, at.y - listener.y, z);
+  const right = x * Math.cos(listener.yaw) - z * Math.sin(listener.yaw);
+  return {
+    volume: clamp((1 / (1 + (d / 7) ** 2)) * clamp((43 - d) / 9, 0, 1), 0, 1),
+    pan: clamp(right / Math.max(3, d), -0.94, 0.94),
+  };
+}
+export function footfall(p: Player, area: Layout): Cue {
+  const contains = (s: { x: number; z: number; w: number; d: number }) =>
+    Math.abs(p.x - s.x) <= s.w / 2 && Math.abs(p.z - s.z) <= s.d / 2;
+  const ground = area.solids.find((s) => contains(s) && p.y >= s.y - 0.1 && p.y <= s.y + s.h + 0.12);
+  if (ground?.kind === 'bridge') return 'plank';
+  if (ground?.kind === 'lift' || ground?.kind === 'ice') return 'metal';
+  if (p.y < 0.34 && area.water.some(contains)) return 'water';
+  return 'step';
+}
+export function weaponCue(id: number): Cue {
+  if (id >= 9 && id <= 13) return 'blade';
+  if (id === 1 || id === 2) return 'heavy';
+  if (id === 4 || id === 14) return 'launch';
+  if (id === 5 || id === 6) return 'bow';
+  if (id === 7 || id === 8) return 'magic';
+  return 'rifle';
+}
+const events: Partial<Record<Effect['kind'], Cue>> = {
+  shot: 'rifle',
+  beam: 'magic',
+  strike: 'blade',
+  heal: 'restore',
+  spark: 'hit',
+  explosion: 'burst',
+  warn: 'telegraph',
+  wedge: 'telegraph',
+  freeze: 'shatter',
+  pull: 'wind',
+  summon: 'magic',
+  death: 'hit',
+  shock: 'burst',
+  burn: 'wind',
+  ring: 'magic',
+  soak: 'water',
+  bolt: 'magic',
+  shield: 'metal',
+  portal: 'wind',
+  jump: 'wind',
+  dash: 'wind',
+  revive: 'restore',
+};
+export function soundFor(fx: Effect) {
+  if (fx.hostile && (fx.kind === 'ring' || fx.kind === 'wedge' || fx.kind === 'mark')) return 'telegraph';
+  return fx.crit ? 'shatter' : events[fx.kind];
+}
+
+export class Foley {
+  private noise: AudioBuffer;
+  private room: ConvolverNode;
+  private wet: GainNode;
+  private occupied = 0;
+  private recent = new Map<Cue, number>();
+  constructor(
+    private readonly context: AudioContext,
+    private readonly bus: GainNode,
+    private readonly priority: GainNode,
+  ) {
+    const rate = context.sampleRate;
+    this.noise = context.createBuffer(1, rate, rate);
+    const samples = this.noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    this.room = context.createConvolver();
+    const impulse = context.createBuffer(2, Math.floor(rate * 0.67), rate);
+    for (let side = 0; side < 2; side++) {
+      const data = impulse.getChannelData(side);
+      for (let i = Math.floor(0.019 * rate); i < data.length; i++)
+        data[i] = (2 * Math.random() - 1) * (1 - i / data.length) ** 3.6;
+    }
+    this.room.buffer = impulse;
+    this.wet = context.createGain();
+    this.wet.gain.value = 0.106;
+    this.room.connect(this.wet).connect(bus);
+  }
+  reverb(enclosed: boolean) {
+    transition(this.wet.gain, enclosed ? 0.235 : 0.088, this.context.currentTime, 0.58);
+  }
+  play(cue: Cue, volume = 1, pan = 0, rate = 1, urgent = false) {
+    const ctx = this.context,
+      now = ctx.currentTime;
+    if (ctx.state !== 'running' || volume < 0.02 || this.occupied >= (urgent ? 23 : 18)) return;
+    const gap =
+      cue === 'step'
+        ? 0.078
+        : cue === 'telegraph'
+          ? 0.37
+          : cue === 'burst'
+            ? 0.125
+            : cue === 'wind'
+              ? 0.09
+              : 0.048;
+    if (now - (this.recent.get(cue) ?? -1) < gap) return;
+    this.recent.set(cue, now);
+    this.occupied++;
+    const strip = ctx.createStereoPanner();
+    strip.pan.value = pan;
+    strip.connect(urgent ? this.priority : this.bus);
+    strip.connect(this.room);
+    const pitch = rate * (0.965 + Math.random() * 0.07);
+    let count = shapes[cue].length;
+    for (const [kind, f0, f1, duration, loudness, after = 0] of shapes[cue]) {
+      const begin = now + after,
+        end = begin + duration;
+      const envelope = ctx.createGain(),
+        amp = envelope.gain;
+      amp.setValueAtTime(0.0001, begin);
+      amp.exponentialRampToValueAtTime(Math.max(0.00015, loudness * volume), begin + 0.004);
+      amp.exponentialRampToValueAtTime(0.0001, end);
+      envelope.connect(strip);
+      let source: AudioBufferSourceNode | OscillatorNode, frequency: AudioParam;
+      if (kind === 'noise') {
+        const filter = ctx.createBiquadFilter(),
+          sample = ctx.createBufferSource();
+        sample.buffer = this.noise;
+        sample.connect(filter).connect(envelope);
+        filter.type = 'lowpass';
+        filter.Q.value = 1.6;
+        frequency = filter.frequency;
+        sample.start(begin, Math.random() * 0.13);
+        source = sample;
+      } else {
+        const oscillator = ctx.createOscillator();
+        oscillator.type = kind;
+        oscillator.connect(envelope);
+        frequency = oscillator.frequency;
+        oscillator.start(begin);
+        source = oscillator;
+      }
+      frequency.setValueAtTime(f0 * pitch, begin);
+      frequency.exponentialRampToValueAtTime(f1 * pitch, end);
+      source.onended = () => {
+        source.disconnect();
+        envelope.disconnect();
+        if (--count === 0) {
+          strip.disconnect();
+          this.occupied--;
+        }
+      };
+      source.stop(end + 0.008);
+    }
+  }
+}

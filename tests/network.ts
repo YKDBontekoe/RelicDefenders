@@ -1,105 +1,161 @@
-import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
-import {decode} from '@msgpack/msgpack'
-import {applyDelta,type Patch} from '../packages/contracts/patch'
-import type {Party,RunChoice,Receipt} from '../packages/contracts'
-import type {Snapshot,PrivateState} from '../packages/sim/types'
-import type {Profile} from '../packages/progression'
-import type {Room} from '@colyseus/sdk'
-import {setTimeout as delay} from 'node:timers/promises'
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { decode } from '@msgpack/msgpack';
+import { applyDelta, applyPrivateDelta, type PrivatePatch, type Patch } from '../packages/contracts/patch';
+import type { Party, RunChoice, Receipt } from '../packages/contracts';
+import type { Snapshot, PrivateState } from '../packages/sim/types';
+import type { Profile } from '../packages/progression';
+import type { Room } from '@colyseus/sdk';
+import { setTimeout as delay } from 'node:timers/promises';
 
 // The SDK uses the ws transport for cookie headers under Node.
-Reflect.deleteProperty(globalThis,'WebSocket')
-const {ColyseusSDK}=await import('@colyseus/sdk')
-export const origin=process.env.TEST_ORIGIN||'http://localhost:4210'
-if(!['localhost','127.0.0.1'].includes(new URL(origin).hostname))throw Error('Local test server required')
-const version=await (await fetch(origin+'/api/release')).json()
-export const waitFor=async(f:()=>unknown,message:string,timeout=5000)=>{
- const start=Date.now()
- while(!f()){if(Date.now()-start>timeout)throw Error('Timeout waiting for '+message);await delay(33)}
+Reflect.deleteProperty(globalThis, 'WebSocket');
+const { ColyseusSDK } = await import('@colyseus/sdk');
+export const origin = process.env.TEST_ORIGIN || 'http://localhost:4210';
+if (!['localhost', '127.0.0.1'].includes(new URL(origin).hostname)) throw Error('Local test server required');
+const version = await (await fetch(origin + '/api/release')).json();
+export const waitFor = async (f: () => unknown, message: string, timeout = 5000) => {
+  const start = Date.now();
+  while (!f()) {
+    if (Date.now() - start > timeout) throw Error('Timeout waiting for ' + message);
+    await delay(33);
+  }
+};
+export class Bot {
+  cookie = '';
+  s?: Snapshot;
+  own?: PrivateState;
+  party?: Party;
+  profile!: Profile;
+  room?: Room;
+  bytes = 0;
+  patches = 0;
+  errors: string[] = [];
+  receipts: Receipt[] = [];
+  seq = 0;
+  async api(path: string, body: object, fail = false) {
+    const res = await fetch(origin + '/api/' + path, {
+      method: 'POST',
+      headers: { origin, cookie: this.cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...(path.startsWith('auth/') ? {} : { realm: 'eternal' }), ...body }),
+    });
+    const cookies = res.headers.getSetCookie();
+    if (cookies.length) this.cookie = cookies.map((x) => x.split(';')[0]).join('; ');
+    const data = await res.json();
+    if (fail) {
+      assert.ok(!res.ok, 'Unexpected success for ' + path);
+      return data;
+    }
+    assert.ok(res.ok, path + ' ' + res.status + ' ' + data.message);
+    return data;
+  }
+  async create(i = 0, cls = 2) {
+    await this.api('auth/sign-in/anonymous', {});
+    this.profile = await this.api('act', {
+      action: { type: 'create', classId: cls, name: 'Sentry ' + (i + 1) },
+      request: randomUUID(),
+    });
+    return this;
+  }
+  get me() {
+    return this.s?.players.find((m) => m.id === this.profile.id);
+  }
+  action(cmd: object) {
+    this.room?.send('a', { requestId: randomUUID(), ...cmd });
+  }
+  input(opts: object) {
+    this.room?.send('i', { seq: ++this.seq, x: 0, z: 0, pitch: 0, yaw: 0, ...opts });
+  }
+  async join(args: { room?: string; choice?: RunChoice; visibility?: string; invite?: string }) {
+    const sdk = new ColyseusSDK(origin, { headers: { cookie: this.cookie, origin } });
+    const seat = await this.api('admit', { version: version.protocol, content: version.content, ...args });
+    const room = await sdk.consumeSeatReservation(seat);
+    this.s = undefined;
+    this.party = undefined;
+    this.own = undefined;
+    this.seq = 0;
+    this.room = room;
+    room.reconnection.enabled = false;
+    room.onMessage('party', (p) => (this.party = p));
+    room.onMessage('s', (data) => {
+      this.bytes += data.byteLength;
+      this.s = decode(data) as Snapshot;
+    });
+    room.onMessage('d', (data) => {
+      this.bytes += data.byteLength;
+      this.s = applyDelta(this.s!, decode(data) as Patch)!;
+      this.patches++;
+    });
+    room.onMessage('p', (data) => {
+      this.bytes += data.byteLength;
+      this.own = decode(data) as PrivateState;
+    });
+    room.onMessage('q', (data) => {
+      this.bytes += data.byteLength;
+      assert.ok(this.own);
+      this.own = applyPrivateDelta(this.own, decode(data) as PrivatePatch);
+    });
+    room.onMessage('reject', (err) => this.errors.push(err));
+    room.onMessage('profile', (p) => {
+      assert.equal(p.id, this.profile.id);
+      this.profile = p;
+    });
+    room.onMessage('receipt', (r) => this.receipts.push(r));
+    room.onMessage('chat', () => {});
+    room.send('resync');
+    await waitFor(() => this.party && this.own && this.s, 'first snapshot');
+  }
 }
-export class Bot{
- cookie=''
- s?:Snapshot
- own?:PrivateState
- party?:Party
- profile!:Profile
- room?:Room
- bytes=0
- patches=0
- errors:string[]=[]
- receipts:Receipt[]=[]
- seq=0
- async api(path:string,body:object,fail=false){
-    const res=await fetch(origin+'/api/'+path,{method:'POST',headers:{origin,cookie:this.cookie,'Content-Type':'application/json'},body:JSON.stringify({...(path.startsWith('auth/')?{}:{realm:'eternal'}),...body})})
-    const cookies=res.headers.getSetCookie()
-    if(cookies.length)this.cookie=cookies.map(x=>x.split(';')[0]).join('; ')
-    const data=await res.json()
-    if(fail){assert.ok(!res.ok,'Unexpected success for '+path);return data}
-    assert.ok(res.ok,path+' '+res.status+' '+data.message)
-    return data
- }
- async create(i=0,cls=2){
-    await this.api('auth/sign-in/anonymous',{})
-    this.profile=await this.api('act',{action:{type:'create',classId:cls,name:'Sentry '+(i+1)},request:randomUUID()})
-    return this
- }
- get me(){return this.s?.players.find(m=>m.id===this.profile.id)}
- action(cmd:object){this.room?.send('a',{requestId:randomUUID(),...cmd})}
- input(opts:object){this.room?.send('i',{seq:++this.seq,x:0,z:0,pitch:0,yaw:0,...opts})}
- async join(args:{room?:string,choice?:RunChoice,visibility?:string,invite?:string}){
-    const sdk=new ColyseusSDK(origin,{headers:{cookie:this.cookie,origin}})
-    const seat=await this.api('admit',{version:version.protocol,content:version.content,...args})
-    const room=await sdk.consumeSeatReservation(seat)
-    this.s=undefined;this.party=undefined;this.own=undefined;this.seq=0
-    this.room=room
-    room.reconnection.enabled=false
-    room.onMessage('party',p=>this.party=p)
-    room.onMessage('s',data=>{this.bytes+=data.byteLength;this.s=decode(data) as Snapshot})
-    room.onMessage('d',data=>{this.bytes+=data.byteLength;this.s=applyDelta(this.s!,decode(data) as Patch)!;this.patches++})
-    room.onMessage('p',data=>{this.bytes+=data.byteLength;this.own=decode(data) as PrivateState})
-    room.onMessage('reject',err=>this.errors.push(err))
-    room.onMessage('profile',p=>{assert.equal(p.id,this.profile.id);this.profile=p})
-    room.onMessage('receipt',r=>this.receipts.push(r))
-    room.onMessage('chat',()=>{})
-    room.send('resync')
-    await waitFor(()=>this.party&&this.own&&this.s,'first snapshot')
- }
+export async function testNetwork() {
+  const [a, b] = await Promise.all([new Bot().create(0), new Bot().create(1)]);
+  assert.notEqual(a.profile.id, b.profile.id);
+  await a.api('admit', { version: 0, content: 'old' }, true);
+  try {
+    await a.join({ choice: { map: 0, mode: 0, modifiers: [], difficulty: 0 } });
+    const room = a.room!.roomId;
+    console.log('Private room online');
+    const invite = a.party!.invite;
+    await b.api('admit', { room, version: version.protocol, content: version.content }, true);
+    await b.join({ room, invite });
+    await waitFor(() => a.s!.players.length === 2, 'second player');
+    assert.equal(a.s!.config.runId, b.s!.config.runId);
+    assert.ok(!JSON.stringify(a.s).includes(b.profile.items[0].id));
+    a.input({ z: 1 });
+    a.input({ z: -1, seq: 1 });
+    a.room!.send('hit', { damage: 1e6, target: 1 });
+    a.action({ type: 'place', x: 200, y: 0, z: 0, yaw: 0, slot: 0 });
+    await waitFor(() => a.me?.ack === 1 && a.errors.length === 2, 'server checks');
+    assert.equal(a.s!.towers.length, 0);
+    const spot = { type: 'place', slot: 0, x: 3, y: 0, z: 5, yaw: 0 };
+    const same = { ...spot, requestId: randomUUID() };
+    a.action(same);
+    a.action(same);
+    b.action(spot);
+    await waitFor(() => a.s!.towers.length === 1 && b.s!.towers.length === 1, 'placement');
+    assert.equal(a.s!.towers[0].owner, b.s!.towers[0].owner);
+    a.action({ type: 'ready', wave: 1, choice: true });
+    b.action({ type: 'ready', wave: 1, choice: true });
+    await waitFor(() => a.s!.phase === 'combat' && b.s!.phase === 'combat', 'combat');
+    await b.room!.leave(false);
+    await waitFor(() => a.s!.players.some((m) => !m.connected), 'reserve seat');
+    await b.join({ room });
+    await waitFor(
+      () => b.s!.enemies.length > 0 && a.s!.players.every((m) => m.connected),
+      'reconnected with wave',
+      10000,
+    );
+    assert.equal(b.s!.config.runId, a.s!.config.runId);
+    assert.equal(b.s!.towers[0].id, a.s!.towers[0].id);
+    console.log({
+      phase: a.s!.phase,
+      players: b.s!.players.length,
+      packets: a.patches,
+      tick: a.s!.tick,
+      bytes: a.bytes,
+      checks: a.errors.concat(b.errors),
+    });
+  } finally {
+    await Promise.all([a.room?.leave(), b.room?.leave()]);
+  }
 }
-export async function testNetwork(){
-  const [a,b]=await Promise.all([new Bot().create(0),new Bot().create(1)])
-  assert.notEqual(a.profile.id,b.profile.id)
-  await a.api('admit',{version:0,content:'old'},true)
-  try{
-   await a.join({choice:{map:0,mode:0,modifiers:[],difficulty:0}})
-   const room=a.room!.roomId
-   console.log('Private room online')
-   const invite=a.party!.invite
-   await b.api('admit',{room,version:version.protocol,content:version.content},true)
-   await b.join({room,invite})
-   await waitFor(()=>a.s!.players.length===2,'second player')
-   assert.equal(a.s!.config.runId,b.s!.config.runId)
-   assert.ok(!JSON.stringify(a.s).includes(b.profile.items[0].id))
-   a.input({z:1})
-   a.input({z:-1,seq:1})
-   a.room!.send('hit',{damage:1e6,target:1})
-   a.action({type:'place',x:200,y:0,z:0,yaw:0,slot:0})
-   await waitFor(()=>a.me?.ack===1&&a.errors.length===2,'server checks')
-   assert.equal(a.s!.towers.length,0)
-   const spot={type:'place',slot:0,x:3,y:0,z:5,yaw:0}
-   const same={...spot,requestId:randomUUID()}
-   a.action(same);a.action(same);b.action(spot)
-   await waitFor(()=>a.s!.towers.length===1&&b.s!.towers.length===1,'placement')
-   assert.equal(a.s!.towers[0].owner,b.s!.towers[0].owner)
-   a.action({type:'ready',wave:1,choice:true});b.action({type:'ready',wave:1,choice:true})
-   await waitFor(()=>a.s!.phase==='combat'&&b.s!.phase==='combat','combat')
-   await b.room!.leave(false)
-   await waitFor(()=>a.s!.players.some(m=>!m.connected),'reserve seat')
-   await b.join({room})
-   await waitFor(()=>b.s!.enemies.length>0&&a.s!.players.every(m=>m.connected),'reconnected with wave',10000)
-   assert.equal(b.s!.config.runId,a.s!.config.runId)
-   assert.equal(b.s!.towers[0].id,a.s!.towers[0].id)
-   console.log({phase:a.s!.phase,players:b.s!.players.length,packets:a.patches,tick:a.s!.tick,bytes:a.bytes,checks:a.errors.concat(b.errors)})
-  }finally{await Promise.all([a.room?.leave(),b.room?.leave()])}
-}
-if(process.argv[1]?.endsWith('/network.ts'))await testNetwork()
+if (process.argv[1]?.endsWith('/network.ts')) await testNetwork();

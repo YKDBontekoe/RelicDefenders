@@ -1,0 +1,182 @@
+name: relic-hosted
+
+x-runtime: &runtime
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '3'
+
+services:
+  gateway:
+    <<: *runtime
+    image: caddy:2@sha256:0c994536bddb66445885237f1a5dcc1916bccea922661c76b4e9fc24061f9b52
+    read_only: true
+    environment:
+      RELIC_HOST: ${RELIC_HOST:?Set the host name}
+      RELIC_ORIGIN: ${RELIC_ORIGIN:?Set a canonical HTTPS origin}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - gateway-config:/config
+    ports:
+      - '${RELIC_BIND:-127.0.0.1}:${RELIC_HTTP_PORT:-48080}:80/tcp'
+      - '${RELIC_BIND:-127.0.0.1}:${RELIC_HTTPS_PORT:-48443}:443/tcp'
+    networks: [front]
+    depends_on:
+      game: { condition: service_healthy }
+      web: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8081/']
+      interval: 10s
+      timeout: 4s
+      retries: 6
+
+  web:
+    <<: *runtime
+    image: relic-defenders-web:${RELIC_TAG:?Choose an immutable release tag}
+    build: { context: .., target: web }
+    read_only: true
+    cap_drop: [ALL]
+    networks: [front]
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/release-manifest.json']
+      interval: 10s
+      timeout: 4s
+      retries: 6
+
+  game:
+    <<: *runtime
+    image: relic-defenders-game:${RELIC_TAG:?Choose an immutable release tag}
+    build: { context: .., target: game }
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: ['/tmp:size=64m,mode=1777']
+    stop_grace_period: 120s
+    environment:
+      NODE_ENV: production
+      PORT: '4210'
+      ORIGIN: ${RELIC_ORIGIN:?Set a canonical HTTPS origin}
+      RECONNECT_GRACE_SECONDS: ${RECONNECT_GRACE_SECONDS:-75}
+      AUTH_SECRET: ${RELIC_AUTH_SECRET:?Run infra/ops.sh init}
+      DATABASE_URL: postgres://relic:${RELIC_DB_PASSWORD:?Run infra/ops.sh init}@postgres:5432/relic
+      REDIS_URL: redis://:${RELIC_REDIS_PASSWORD:?Run infra/ops.sh init}@redis:6379
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      ICE_URL: ${ICE_URL:-}
+    networks: [front, data, monitoring]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4210/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      start_period: 15s
+      timeout: 4s
+      retries: 6
+
+  postgres:
+    <<: *runtime
+    image: postgres:17-alpine@sha256:d5daad18926b71c3d663f358af0aea798670cb79fb550c106d19662a9d1627ef
+    environment:
+      POSTGRES_DB: relic
+      POSTGRES_USER: relic_admin
+      POSTGRES_PASSWORD: ${RELIC_ADMIN_PASSWORD:?Run infra/ops.sh init}
+      RELIC_DB_PASSWORD: ${RELIC_DB_PASSWORD:?Run infra/ops.sh init}
+      POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256 --data-checksums'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/10-relic.sql:ro
+      - ./audit.sql:/opt/relic-audit.sql:ro
+    networks: [data]
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'relic_admin', '-d', 'relic']
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  redis:
+    <<: *runtime
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: redis
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: ['/data:size=16m,mode=1777']
+    environment:
+      REDISCLI_AUTH: ${RELIC_REDIS_PASSWORD:?Run infra/ops.sh init}
+    # Redis stores ephemeral presence. Only PostgreSQL owns durable game state.
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        printf 'requirepass %s\n' "$$REDISCLI_AUTH" > /data/redis.conf
+        exec redis-server /data/redis.conf --save "" --appendonly no --maxmemory 128mb --maxmemory-policy allkeys-lru
+    networks: [data]
+    healthcheck:
+      test: ['CMD-SHELL', "redis-cli ping | grep -q '^PONG'"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  prometheus:
+    <<: *runtime
+    profiles: [observability]
+    image: prom/prometheus:v3.5.1@sha256:38c3b05c3bc744ff1b0b7b4eb82196026442845e62a1e2073795565da506d7a2
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=500MB
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/rules.yml:/etc/prometheus/rules.yml:ro
+      - prometheus-data:/prometheus
+    networks: [monitoring, management]
+    ports: ['127.0.0.1:${RELIC_PROM_PORT:-49090}:9090']
+
+  grafana:
+    <<: *runtime
+    profiles: [observability]
+    image: grafana/grafana:12.3.2@sha256:ba93c9d192e58b23e064c7f501d453426ccf4a85065bf25b705ab1e98602bfb1
+    environment:
+      GF_SECURITY_ADMIN_USER: operator
+      GF_SECURITY_ADMIN_PASSWORD: ${RELIC_GRAFANA_PASSWORD:?Run infra/ops.sh init}
+      GF_SECURITY_SECRET_KEY: ${RELIC_GRAFANA_KEY:?Run infra/ops.sh init}
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/relic/rooms.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/relic:ro
+      - grafana-data:/var/lib/grafana
+    networks: [monitoring, management]
+    depends_on: [prometheus]
+    ports: ['127.0.0.1:${RELIC_GRAFANA_PORT:-43000}:3000']
+
+networks:
+  front:
+  # An internal-only Docker network suppresses loopback port publishing.
+  # Keep the management bridge separate from the public gateway.
+  management:
+  data:
+    internal: true
+  monitoring:
+    internal: true
+
+volumes:
+  postgres-data:
+  certificates:
+  gateway-config:
+  prometheus-data:
+  grafana-data:

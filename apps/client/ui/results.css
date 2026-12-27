@@ -1,146 +1,654 @@
-.rdReport{background:linear-gradient(90deg,#090f23bc,transparent 37% 63%,#090f23bc),linear-gradient(180deg,#0b112652,transparent 25%,transparent 69%,#080d20b0)}
-.rdReport header,.rdHistory header{gap:1.55rem}
-.rdReport header .tabs{align-self:stretch;border-bottom:0}
-.rdReport header .tabs button{height:100%;padding-inline:1.3rem;font-size:1.16rem}
-.rdStage,.rdHistory .stage{width:min(100%,103rem);margin-inline:auto;animation:appear .24s ease-out}
-.rdSummary{width:100%;padding-inline:max(var(--edge),(100% - 114rem)/2)}
-.rdLeft,.rdLoot{width:clamp(20rem,28vw,33rem);align-self:stretch}
-.rdLeft.panel,.rdLoot.panel{padding:1.18rem;gap:.88rem}
-.rdRegion{position:relative;margin:-.92rem -.92rem 0;overflow:hidden;flex:none}
-.rdRegion .art.lands{display:block;border:0}
-.rdRegion>div{position:absolute;inset:auto 0 0;padding:2.55rem .96rem .68rem;background:linear-gradient(transparent,#071125c9 52%,#0b1329);text-shadow:0 2px 6px #000}
-.rdRegion small{font:600 .94rem var(--cond);letter-spacing:.085em;text-transform:uppercase;color:#ffdd9c}
-.rdRegion h2{font-size:clamp(1.23rem,1.44vw,1.7rem);margin-top:.12rem}
-.rdFacts{font:600 1.08rem var(--cond);padding-bottom:.8rem;border-bottom:1px solid var(--line);gap:.45rem}
-.rdFacts svg,.rdHealth svg,.rdChampion svg{width:1em}
-.rdFacts svg,.rdChampion svg{color:var(--brass);margin-right:.25rem;vertical-align:-.22em}
-.rdLeft .money{gap:.65rem}
-.rdLeft .money svg{width:.9em}
-.rdHero .art{width:2.72rem}
-.rdHero .bar{height:.39rem}
-.rdHero small{white-space:nowrap}
-.rdBest{display:flex;align-items:center;gap:.65em;color:var(--gold);font:600 1.12rem var(--cond);padding:.5em .76em;background:linear-gradient(90deg,#c4914527,#c4914512);border-left:2px solid var(--brass)}
-.rdBest strong{margin-left:auto}
-.rdHeroStage{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding-top:.45rem;text-align:center}
-.rdOutcome{display:flex;gap:.65rem;align-items:center;text-shadow:0 3px 4px #0a1128,0 6px 25px #070d21;justify-content:center;max-width:100%}
-.rdOutcome h1{font:900 clamp(2.4rem,min(4.12vw,6.6vh),5.35rem)/1.07 var(--serif);letter-spacing:.025em;color:inherit;text-transform:uppercase}
-.rdOutcome .rule{color:inherit;width:min(4vw,5rem);opacity:.95}
-.rdOutcome .rule span{font-size:1.16em}
-.rdOutcome .rule:first-child:after,.rdOutcome .rule:last-child:before{display:none}
-.rdChampion{padding:.52rem 1.1rem .7rem;border:1px solid #deb87973;box-shadow:inset 0 0 0 2px #080f24;min-width:64%;background:linear-gradient(90deg,#0a1227b5,#121a2fec,#0a1227b5);border-radius:3px}
-.rdChampion h3{font:700 1.15rem var(--serif);line-height:1.42;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:auto}
-.rdChampion .row{justify-content:center;font:600 1.03rem var(--cond);gap:1.28rem;color:var(--paper)}
-.rdLootTitle{background:radial-gradient(ellipse at 25% 35%,#9c652140,transparent 61%),linear-gradient(132deg,#242039,#141f38);margin:-.88rem -.88rem -.53rem;padding:.7rem 1rem;gap:1.5rem;min-height:6.25rem}
-.rdLootTitle small{color:var(--arc)}
-.rdLootTitle small svg{width:1.1em}
-.rdLootTitle h2{margin:.16rem 0 .28rem}
-.rdLootTitle .kicker{color:#f8cc83}
-svg.rdChest{width:37%;height:100%;max-height:min(13.5vh,8.35rem);filter:drop-shadow(0 2px 12px #ec962419);animation:rdLid .48s ease-out}
-.rdGlint{animation:rdShine 1.65s ease-in-out infinite alternate}
-.rdGallery{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.24rem;padding:.13rem 0;flex-shrink:0}
-.rdPager .icon{width:1.75rem;height:1.75rem}
-.rdLoot .rdItems .scroll{margin-right:0}
-.rdCompare{border-top:1px solid var(--line);padding:.5rem 0}
-.rdCompare summary{color:var(--gold);cursor:pointer}
-.rdCompare[open] summary{margin-bottom:.72rem}
-.rdGallery .itemart{width:100%;height:auto}
-.rdGallery button{display:block;border-radius:4px;padding:.13rem;border:1px solid transparent;position:relative;background:#060d20}
-.rdGallery button[aria-pressed=true]{border-color:#ffe7ab;box-shadow:0 0 9px #ffb84d66}
-.rdGallery button:hover{border-color:var(--arc)}
-.rdGallery button:focus-visible{outline-offset:1px}
-.rdLoot .gearDetails{gap:.36rem}
-.rdLoot .gearDetails .row:first-child h3{font-size:1.16rem}
-.rdActions{padding:.9rem max(var(--edge),(100% - 114rem)/2);background:linear-gradient(#121a2ed9,#091020);border-top:1px solid #b6955a8e;box-shadow:0 -4px 14px #0003}
-.rdActions .btn{min-height:clamp(39px,5.6vh,66px);font-size:1.15rem;padding-inline:1.34rem}
-.rdActions .btn.gold{min-width:13rem;font-size:1.24rem}
-.rdCelebrate{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:radial-gradient(ellipse at center,transparent 35%,#080d2299),linear-gradient(#090f25b5,transparent 25%,transparent 72%,#0a1129e6);padding:4.7vh 0 3vh}
-.rdCelebrate .rdOutcome{animation:rdWin .55s cubic-bezier(.15,.83,.4,1.1)}
-.rdCelebrate .rdOutcome h1{font-size:min(9vw,10vh);color:var(--gold);filter:drop-shadow(0 0 22px #ffc56555)}
-.rdCelebrate .rule{width:8vw}
-.rdCelebrateFoot{text-align:center;animation:appear .48s ease-out}
-.rdCelebrateFoot .kicker{margin-bottom:1.05vh;color:#c5fff9;text-shadow:0 1px 5px #080b16}
-.rdCelebrateFoot .btn{min-width:15rem;min-height:3.25rem;font-size:1.25rem}
-.rdRoster{width:31%;max-width:31rem;min-width:19rem}
-.rdRoster .rdHero{padding:.68rem}
-.rdSum{text-align:right}
-.rdSum h3{font-size:1.4rem}
-.rdDetails .scroll{gap:1.4rem}
-.rdDetails .rdSum h2{font-size:1.8rem}
-.rdValues{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-column-gap:1.1rem}
-.rdValues>div{padding:.63rem 0 .54rem;border-top:1px solid var(--line)}
-.rdValues b{font:600 1.56rem/1.26 var(--cond)}
-.rdValues small{font-size:.96rem}
-.rdTimeline{flex:1;border:1px solid #778fba45;background:#080e2091;padding:1.03rem 1.2rem .65rem}
-.rdTimeline .rdLegend{font:600 1.02rem var(--cond);gap:1.2rem}
-.rdChart{display:flex;gap:2px;align-items:flex-end;justify-content:flex-start;position:relative;margin-top:.35rem;min-height:clamp(80px,16vh,220px);background:repeating-linear-gradient(#7085b32e 0 1px,transparent 1px 25%);border-bottom:1px solid #8a9cbc6b}
-.rdChart>div{height:100%;flex:1;display:flex;flex-direction:column-reverse;gap:0;justify-content:flex-start;min-height:inherit}
-.rdChart i,.rdChart b{display:block;background:linear-gradient(#8cf9f0,#258b9c)}
-.rdChart b{background:linear-gradient(#faca85,#ad7034)}
-.rdChart>div.focused{filter:brightness(1.35);background:#d2f3ff22}
-.rdChart input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:crosshair}
-.rdChart:focus-within{outline:2px solid var(--arc)}
-.rdChart>div.rdChartEmpty{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft)}
-.rdFieldPanel{max-width:58%}
-.rdFieldHolder{position:relative;display:grid;place-items:center}
-svg.rdField{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto}
-.rdKey{gap:1.1em;font-size:.95rem}
-.rdScale{display:inline-block;width:3.8rem;height:.53em;vertical-align:.06em;margin-right:.38em;background:linear-gradient(90deg,#74364a,#ff8b38,#fff699)}
-.rdTowers{flex:1;max-width:44%}
-.rdTowers .listrow{padding:.78rem}
-.rdHealth b{font:600 1.06rem var(--cond)}
-.rdReport .rdEmpty,.rdHistory .rdEmpty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.85rem}
-.rdEmpty .crest{width:6.5rem}
-.rdEmpty>svg{width:2.5rem;height:2.5rem;color:var(--brass)}
-.rdEmpty.panel>.btn:last-child{margin:0}
-.rdArchive{width:34%;min-width:22rem}
-.rdRecord{position:relative;overflow:hidden;gap:.86rem}
-.rdRecord .lands{width:29%;aspect-ratio:1.28;background-size:385% 500%!important;border-color:transparent}
-.rdRecord .stack{gap:.15rem}
-.rdRecord .row{font-weight:600}
-.rdRecordDetails .rdValues>div{padding:.42rem 0 .33rem}
-.rdRecordDetails .rdValues b{font-size:1.36rem}
-.rdRecordDetails .rdTimeline{padding:.77rem .88rem .6rem}
-.rdRecordDetails .rdChart{min-height:clamp(69px,11vh,160px)}
-.rdRecordDetails .tabs{overflow:visible}
-.rdArchivedTower{padding:.75rem;border:1px solid var(--line);background:#131e36c9;text-align:left;border-radius:4px}
-@keyframes rdWin{from{opacity:0;transform:scale(.78) translateY(-18px)}to{opacity:1;transform:none}}
-@keyframes rdLid{0%{opacity:.6;transform:translateY(.7rem) scale(.83)}60%{transform:translateY(-.1rem) scale(1.04)}100%{opacity:1;transform:none}}
-@keyframes rdShine{from{opacity:.64}to{opacity:1}}
-@media(max-height:760px){
- .rdLeft.panel,.rdLoot.panel{padding:1rem;gap:.68rem}
- .rdRegion,.rdLootTitle{margin:-.7rem -.7rem 0}
- .rdLootTitle{min-height:5.7rem;max-height:15vh;padding:.38em 1em}
- .rdRegion .art.lands{aspect-ratio:3.45;background-size:200% 690%!important}
- .rdFacts{padding-bottom:.6rem}
- .rdActions{padding-block:.67rem}
- .rdOutcome h1{font-size:clamp(2rem,4vw,6vh)}
- .rdDetails .scroll{gap:.9rem}
- .rdValues>div{padding:.43rem 0 .38rem}
- .rdValues b{font-size:1.34rem}
- .rdRecordDetails .rdValues>div{padding:.25rem 0}
- .rdRecordDetails .rdValues b{font-size:1.22rem}
- .rdRecordDetails .rdChart{min-height:10vh}
- .rdTimeline{padding:.7rem .89rem .4rem}
+.rdReport {
+  background:
+    linear-gradient(90deg, #090f23bc, transparent 37% 63%, #090f23bc),
+    linear-gradient(180deg, #0b112652, transparent 25%, transparent 69%, #080d20b0);
 }
-@media(max-width:1130px){
- .rdReport header{gap:.7rem}
- .rdReport header .tabs button{padding-inline:.83rem}
- .rdLeft.panel,.rdLoot.panel{width:29.4vw;min-width:18rem}
- .rdChampion .row{gap:.48rem}
- .rdActions .btn{padding-inline:.84rem}
- .rdHistoryLink span{display:none}
- .rdLeft .money{gap:.38rem;font-size:.98rem}
- .rdReport .rdChampion{padding-inline:.52rem}
+.rdReport header,
+.rdHistory header {
+  gap: 1.55rem;
 }
-@media(max-width:880px){
- .rdReport header .money,.rdChampion,.rdHeroStage .rule{display:none}
- .rdStage,.rdHistory .stage{overflow:auto;pointer-events:auto}
- .rdHeroStage{position:absolute;top:4.25rem;left:0;right:0}
- .rdSummary{padding-top:4.95rem}
- .rdLeft.panel,.rdLoot.panel{width:calc(50% - .35rem);min-width:19rem}
- .rdActions{overflow-x:auto;pointer-events:auto}
- .rdRoster{min-width:17rem}
- .rdDetails,.rdRecordDetails{min-width:27rem}
- .rdValues{grid-template-columns:repeat(3,minmax(0,1fr))}
- .rdFieldPanel,.rdTowers{min-width:24rem}
+.rdReport header .tabs {
+  align-self: stretch;
+  border-bottom: 0;
+}
+.rdReport header .tabs button {
+  height: 100%;
+  padding-inline: 1.3rem;
+  font-size: 1.16rem;
+}
+.rdStage,
+.rdHistory .stage {
+  width: min(100%, 103rem);
+  margin-inline: auto;
+  animation: appear 0.24s ease-out;
+}
+.rdSummary {
+  width: 100%;
+  padding-inline: max(var(--edge), (100% - 114rem)/2);
+}
+.rdLeft,
+.rdLoot {
+  width: clamp(20rem, 28vw, 33rem);
+  align-self: stretch;
+}
+.rdLeft.panel,
+.rdLoot.panel {
+  padding: 1.18rem;
+  gap: 0.88rem;
+}
+.rdRegion {
+  position: relative;
+  margin: -0.92rem -0.92rem 0;
+  overflow: hidden;
+  flex: none;
+}
+.rdRegion .art.lands {
+  display: block;
+  border: 0;
+}
+.rdRegion > div {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2.55rem 0.96rem 0.68rem;
+  background: linear-gradient(transparent, #071125c9 52%, #0b1329);
+  text-shadow: 0 2px 6px #000;
+}
+.rdRegion small {
+  font: 600 0.94rem var(--cond);
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  color: #ffdd9c;
+}
+.rdRegion h2 {
+  font-size: clamp(1.23rem, 1.44vw, 1.7rem);
+  margin-top: 0.12rem;
+}
+.rdFacts {
+  font: 600 1.08rem var(--cond);
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--line);
+  gap: 0.45rem;
+}
+.rdFacts svg,
+.rdHealth svg,
+.rdChampion svg {
+  width: 1em;
+}
+.rdFacts svg,
+.rdChampion svg {
+  color: var(--brass);
+  margin-right: 0.25rem;
+  vertical-align: -0.22em;
+}
+.rdLeft .money {
+  gap: 0.65rem;
+}
+.rdLeft .money svg {
+  width: 0.9em;
+}
+.rdHero .art {
+  width: 2.72rem;
+}
+.rdHero .bar {
+  height: 0.39rem;
+}
+.rdHero small {
+  white-space: nowrap;
+}
+.rdBest {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  color: var(--gold);
+  font: 600 1.12rem var(--cond);
+  padding: 0.5em 0.76em;
+  background: linear-gradient(90deg, #c4914527, #c4914512);
+  border-left: 2px solid var(--brass);
+}
+.rdBest strong {
+  margin-left: auto;
+}
+.rdHeroStage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 0.45rem;
+  text-align: center;
+}
+.rdOutcome {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  text-shadow:
+    0 3px 4px #0a1128,
+    0 6px 25px #070d21;
+  justify-content: center;
+  max-width: 100%;
+}
+.rdOutcome h1 {
+  font: 900 clamp(2.4rem, min(4.12vw, 6.6vh), 5.35rem)/1.07 var(--serif);
+  letter-spacing: 0.025em;
+  color: inherit;
+  text-transform: uppercase;
+}
+.rdOutcome .rule {
+  color: inherit;
+  width: min(4vw, 5rem);
+  opacity: 0.95;
+}
+.rdOutcome .rule span {
+  font-size: 1.16em;
+}
+.rdOutcome .rule:first-child:after,
+.rdOutcome .rule:last-child:before {
+  display: none;
+}
+.rdChampion {
+  padding: 0.52rem 1.1rem 0.7rem;
+  border: 1px solid #deb87973;
+  box-shadow: inset 0 0 0 2px #080f24;
+  min-width: 64%;
+  background: linear-gradient(90deg, #0a1227b5, #121a2fec, #0a1227b5);
+  border-radius: 3px;
+}
+.rdChampion h3 {
+  font: 700 1.15rem var(--serif);
+  line-height: 1.42;
+  max-width: 22vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: auto;
+}
+.rdChampion .row {
+  justify-content: center;
+  font: 600 1.03rem var(--cond);
+  gap: 1.28rem;
+  color: var(--paper);
+}
+.rdLootTitle {
+  background:
+    radial-gradient(ellipse at 25% 35%, #9c652140, transparent 61%), linear-gradient(132deg, #242039, #141f38);
+  margin: -0.88rem -0.88rem -0.53rem;
+  padding: 0.7rem 1rem;
+  gap: 1.5rem;
+  min-height: 6.25rem;
+}
+.rdLootTitle small {
+  color: var(--arc);
+}
+.rdLootTitle small svg {
+  width: 1.1em;
+}
+.rdLootTitle h2 {
+  margin: 0.16rem 0 0.28rem;
+}
+.rdLootTitle .kicker {
+  color: #f8cc83;
+}
+svg.rdChest {
+  width: 37%;
+  height: 100%;
+  max-height: min(13.5vh, 8.35rem);
+  filter: drop-shadow(0 2px 12px #ec962419);
+  animation: rdLid 0.48s ease-out;
+}
+.rdGlint {
+  animation: rdShine 1.65s ease-in-out infinite alternate;
+}
+.rdGallery {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.24rem;
+  padding: 0.13rem 0;
+  flex-shrink: 0;
+}
+.rdPager .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.rdLoot .rdItems .scroll {
+  margin-right: 0;
+}
+.rdCompare {
+  border-top: 1px solid var(--line);
+  padding: 0.5rem 0;
+}
+.rdCompare summary {
+  color: var(--gold);
+  cursor: pointer;
+}
+.rdCompare[open] summary {
+  margin-bottom: 0.72rem;
+}
+.rdGallery .itemart {
+  width: 100%;
+  height: auto;
+}
+.rdGallery button {
+  display: block;
+  border-radius: 4px;
+  padding: 0.13rem;
+  border: 1px solid transparent;
+  position: relative;
+  background: #060d20;
+}
+.rdGallery button[aria-pressed='true'] {
+  border-color: #ffe7ab;
+  box-shadow: 0 0 9px #ffb84d66;
+}
+.rdGallery button:hover {
+  border-color: var(--arc);
+}
+.rdGallery button:focus-visible {
+  outline-offset: 1px;
+}
+.rdLoot .gearDetails {
+  gap: 0.36rem;
+}
+.rdLoot .gearDetails .row:first-child h3 {
+  font-size: 1.16rem;
+}
+.rdActions {
+  padding: 0.9rem max(var(--edge), (100% - 114rem)/2);
+  background: linear-gradient(#121a2ed9, #091020);
+  border-top: 1px solid #b6955a8e;
+  box-shadow: 0 -4px 14px #0003;
+}
+.rdActions .btn {
+  min-height: clamp(39px, 5.6vh, 66px);
+  font-size: 1.15rem;
+  padding-inline: 1.34rem;
+}
+.rdActions .btn.gold {
+  min-width: 13rem;
+  font-size: 1.24rem;
+}
+.rdCelebrate {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  background:
+    radial-gradient(ellipse at center, transparent 35%, #080d2299),
+    linear-gradient(#090f25b5, transparent 25%, transparent 72%, #0a1129e6);
+  padding: 4.7vh 0 3vh;
+}
+.rdCelebrate .rdOutcome {
+  animation: rdWin 0.55s cubic-bezier(0.15, 0.83, 0.4, 1.1);
+}
+.rdCelebrate .rdOutcome h1 {
+  font-size: min(9vw, 10vh);
+  color: var(--gold);
+  filter: drop-shadow(0 0 22px #ffc56555);
+}
+.rdCelebrate .rule {
+  width: 8vw;
+}
+.rdCelebrateFoot {
+  text-align: center;
+  animation: appear 0.48s ease-out;
+}
+.rdCelebrateFoot .kicker {
+  margin-bottom: 1.05vh;
+  color: #c5fff9;
+  text-shadow: 0 1px 5px #080b16;
+}
+.rdCelebrateFoot .btn {
+  min-width: 15rem;
+  min-height: 3.25rem;
+  font-size: 1.25rem;
+}
+.rdRoster {
+  width: 31%;
+  max-width: 31rem;
+  min-width: 19rem;
+}
+.rdRoster .rdHero {
+  padding: 0.68rem;
+}
+.rdSum {
+  text-align: right;
+}
+.rdSum h3 {
+  font-size: 1.4rem;
+}
+.rdDetails .scroll {
+  gap: 1.4rem;
+}
+.rdDetails .rdSum h2 {
+  font-size: 1.8rem;
+}
+.rdValues {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-column-gap: 1.1rem;
+}
+.rdValues > div {
+  padding: 0.63rem 0 0.54rem;
+  border-top: 1px solid var(--line);
+}
+.rdValues b {
+  font: 600 1.56rem/1.26 var(--cond);
+}
+.rdValues small {
+  font-size: 0.96rem;
+}
+.rdTimeline {
+  flex: 1;
+  border: 1px solid #778fba45;
+  background: #080e2091;
+  padding: 1.03rem 1.2rem 0.65rem;
+}
+.rdTimeline .rdLegend {
+  font: 600 1.02rem var(--cond);
+  gap: 1.2rem;
+}
+.rdChart {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+  justify-content: flex-start;
+  position: relative;
+  margin-top: 0.35rem;
+  min-height: clamp(80px, 16vh, 220px);
+  background: repeating-linear-gradient(#7085b32e 0 1px, transparent 1px 25%);
+  border-bottom: 1px solid #8a9cbc6b;
+}
+.rdChart > div {
+  height: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0;
+  justify-content: flex-start;
+  min-height: inherit;
+}
+.rdChart i,
+.rdChart b {
+  display: block;
+  background: linear-gradient(#8cf9f0, #258b9c);
+}
+.rdChart b {
+  background: linear-gradient(#faca85, #ad7034);
+}
+.rdChart > div.focused {
+  filter: brightness(1.35);
+  background: #d2f3ff22;
+}
+.rdChart input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: crosshair;
+}
+.rdChart:focus-within {
+  outline: 2px solid var(--arc);
+}
+.rdChart > div.rdChartEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--soft);
+}
+.rdFieldPanel {
+  max-width: 58%;
+}
+.rdFieldHolder {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+svg.rdField {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+.rdKey {
+  gap: 1.1em;
+  font-size: 0.95rem;
+}
+.rdScale {
+  display: inline-block;
+  width: 3.8rem;
+  height: 0.53em;
+  vertical-align: 0.06em;
+  margin-right: 0.38em;
+  background: linear-gradient(90deg, #74364a, #ff8b38, #fff699);
+}
+.rdTowers {
+  flex: 1;
+  max-width: 44%;
+}
+.rdTowers .listrow {
+  padding: 0.78rem;
+}
+.rdHealth b {
+  font: 600 1.06rem var(--cond);
+}
+.rdReport .rdEmpty,
+.rdHistory .rdEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.85rem;
+}
+.rdEmpty .crest {
+  width: 6.5rem;
+}
+.rdEmpty > svg {
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--brass);
+}
+.rdEmpty.panel > .btn:last-child {
+  margin: 0;
+}
+.rdArchive {
+  width: 34%;
+  min-width: 22rem;
+}
+.rdRecord {
+  position: relative;
+  overflow: hidden;
+  gap: 0.86rem;
+}
+.rdRecord .lands {
+  width: 29%;
+  aspect-ratio: 1.28;
+  border-color: transparent;
+}
+.rdRecord .stack {
+  gap: 0.15rem;
+}
+.rdRecord .row {
+  font-weight: 600;
+}
+.rdRecordDetails .rdValues > div {
+  padding: 0.42rem 0 0.33rem;
+}
+.rdRecordDetails .rdValues b {
+  font-size: 1.36rem;
+}
+.rdRecordDetails .rdTimeline {
+  padding: 0.77rem 0.88rem 0.6rem;
+}
+.rdRecordDetails .rdChart {
+  min-height: clamp(69px, 11vh, 160px);
+}
+.rdRecordDetails .tabs {
+  overflow: visible;
+}
+.rdArchivedTower {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  background: #131e36c9;
+  text-align: left;
+  border-radius: 4px;
+}
+@keyframes rdWin {
+  from {
+    opacity: 0;
+    transform: scale(0.78) translateY(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rdLid {
+  0% {
+    opacity: 0.6;
+    transform: translateY(0.7rem) scale(0.83);
+  }
+  60% {
+    transform: translateY(-0.1rem) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rdShine {
+  from {
+    opacity: 0.64;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-height: 760px) {
+  .rdLeft.panel,
+  .rdLoot.panel {
+    padding: 1rem;
+    gap: 0.68rem;
+  }
+  .rdRegion,
+  .rdLootTitle {
+    margin: -0.7rem -0.7rem 0;
+  }
+  .rdLootTitle {
+    min-height: 5.7rem;
+    max-height: 15vh;
+    padding: 0.38em 1em;
+  }
+  .rdRegion .art.lands {
+    aspect-ratio: 3.45;
+  }
+  .rdFacts {
+    padding-bottom: 0.6rem;
+  }
+  .rdActions {
+    padding-block: 0.67rem;
+  }
+  .rdOutcome h1 {
+    font-size: clamp(2rem, 4vw, 6vh);
+  }
+  .rdDetails .scroll {
+    gap: 0.9rem;
+  }
+  .rdValues > div {
+    padding: 0.43rem 0 0.38rem;
+  }
+  .rdValues b {
+    font-size: 1.34rem;
+  }
+  .rdRecordDetails .rdValues > div {
+    padding: 0.25rem 0;
+  }
+  .rdRecordDetails .rdValues b {
+    font-size: 1.22rem;
+  }
+  .rdRecordDetails .rdChart {
+    min-height: 10vh;
+  }
+  .rdTimeline {
+    padding: 0.7rem 0.89rem 0.4rem;
+  }
+}
+@media (max-width: 1130px) {
+  .rdReport header {
+    gap: 0.7rem;
+  }
+  .rdReport header .tabs button {
+    padding-inline: 0.83rem;
+  }
+  .rdLeft.panel,
+  .rdLoot.panel {
+    width: 29.4vw;
+    min-width: 18rem;
+  }
+  .rdChampion .row {
+    gap: 0.48rem;
+  }
+  .rdActions .btn {
+    padding-inline: 0.84rem;
+  }
+  .rdHistoryLink span {
+    display: none;
+  }
+  .rdLeft .money {
+    gap: 0.38rem;
+    font-size: 0.98rem;
+  }
+  .rdReport .rdChampion {
+    padding-inline: 0.52rem;
+  }
+}
+@media (max-width: 880px) {
+  .rdReport header .money,
+  .rdChampion,
+  .rdHeroStage .rule {
+    display: none;
+  }
+  .rdStage,
+  .rdHistory .stage {
+    overflow: auto;
+    pointer-events: auto;
+  }
+  .rdHeroStage {
+    position: absolute;
+    top: 4.25rem;
+    left: 0;
+    right: 0;
+  }
+  .rdSummary {
+    padding-top: 4.95rem;
+  }
+  .rdLeft.panel,
+  .rdLoot.panel {
+    width: calc(50% - 0.35rem);
+    min-width: 19rem;
+  }
+  .rdActions {
+    overflow-x: auto;
+    pointer-events: auto;
+  }
+  .rdRoster {
+    min-width: 17rem;
+  }
+  .rdDetails,
+  .rdRecordDetails {
+    min-width: 27rem;
+  }
+  .rdValues {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rdFieldPanel,
+  .rdTowers {
+    min-width: 24rem;
+  }
 }

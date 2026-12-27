@@ -7,6 +7,9 @@ import { Pool } from 'pg';
 import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 import { GameStore } from '../packages/db';
+import { validateStation } from '../apps/server/rooms';
+import { initPhysics, Mission } from '../packages/sim';
+import { toLoadout } from '../packages/progression';
 
 // Host the real progression panels. Two independent browser contexts
 // talk directly to GameStore via their own test identity. Authentication and the
@@ -19,11 +22,13 @@ import {Inventory,Forge,Pets,Runes,Skills} from '/ui/builds'
 import {Codex,Challenges} from '/ui/journal'
 import {World} from '/ui/world'
 import {Overlay,Panel,Shell} from '/ui/common'
-import {refresh,updateSocial,page} from '/store'
+import {refresh,updateSocial,page,pocket} from '/store'
 import '/style.css'
 async function main(){
   await refresh()
   page.value=location.hash.slice(1)||'market'
+  globalThis.meetResident=async facility=>{pocket.value=await globalThis.talk(facility)}
+  if(page.value==='market')await globalThis.meetResident(9)
   function App(){
     useEffect(()=>{const timer=setInterval(updateSocial,600);return ()=>clearInterval(timer)},[])
     const View=({inventory:Inventory,forge:Forge,pets:Pets,runes:Runes,skills:Skills,challenges:Challenges,codex:Codex,world:World})[page.value]??Market
@@ -38,7 +43,7 @@ async function main(){
 }
 main()
 `;
-test(
+void test(
   'community panels in two browsers against PostgreSQL',
   { skip: !process.env.TEST_DATABASE_URL || !process.env.COMMUNITY_BROWSER, timeout: 120_000 },
   async (t) => {
@@ -47,7 +52,7 @@ test(
     const pool = new Pool({ connectionString: url.href });
     const store = new GameStore(pool);
     t.after(() => pool.end());
-    await store.migrate();
+    await Promise.all([store.migrate(), initPhysics()]);
     const server = await createServer({
       root: resolve('apps/client'),
       configFile: false,
@@ -102,6 +107,24 @@ test(
       const id = await store.identify(randomUUID(), name);
       const p = await store.act(id, 'eternal', randomUUID(), { type: 'create', classId: 2, name });
       const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+      const fortress = new Mission({
+        runId: randomUUID(),
+        seed: 7,
+        map: 10,
+        mode: 7,
+        difficulty: 0,
+        modifiers: [],
+      });
+      t.after(() => fortress.dispose());
+      fortress.join(id, name, toLoadout(p));
+      let seq = 0;
+      await page.exposeFunction('talk', (facility: number) => {
+        assert.equal(fortress.action(id, { type: 'visit', facility, requestId: randomUUID() }), null);
+        assert.ok(fortress.input(id, { seq: ++seq, x: 0, z: 0, pitch: 0, yaw: 0, interact: true }));
+        fortress.step();
+        assert.equal(fortress.talkingTo(id), facility);
+        return fortress.privateState(id);
+      });
       page.setDefaultTimeout(7500);
       page.on('pageerror', (err) => {
         console.error(err.message);
@@ -111,16 +134,17 @@ test(
         if (message.type() === 'error') console.error(message.text().slice(0, 200));
       });
       await page.route('**/api/*', async (route) => {
-        const { action, request } = route.request().postDataJSON();
+        const { action, request, revision } = route.request().postDataJSON();
         const op = route.request().url().split('/').at(-1);
         try {
           const profile = () => store.profile(id, 'eternal');
+          if (op === 'act' || op === 'social') validateStation(fortress.talkingTo(id), op, action);
           let json;
           if (op === 'act') json = await store.act(id, 'eternal', request, action);
           else if (op === 'social')
             json = { social: await store.interact(id, 'eternal', request, action), profile: await profile() };
           else if (op === 'session') json = { profile: await profile() };
-          else json = { social: await store.social(id, 'eternal'), online: [], rooms: [] };
+          else json = { ...(await store.status(id, 'eternal', revision)), online: [], rooms: [] };
           await route.fulfill({ json });
         } catch (e) {
           console.error('Request rejected', String(e).slice(0, 180));
@@ -260,6 +284,7 @@ test(
       await press(p, 'Unequip');
       await press(p, 'Equip');
       await settle(p);
+      await p.evaluate('globalThis.meetResident(1)');
       await press(p, 'Forge');
       await p.locator('.forgeAction').waitFor();
       await screenshot(p, 'forge');
@@ -321,6 +346,7 @@ test(
       await open('codex', 'Codex');
       await p.getByLabel('Codex category').selectOption('Recipes');
       await press(p, /Masterwork/);
+      await p.evaluate('globalThis.meetResident(1)');
       await press(p, 'Open Blacksmith');
       await p.getByLabel('Affix', { exact: true }).waitFor();
       await open('challenges', 'Challenges');

@@ -212,8 +212,11 @@ export function resolvedElement(p: Profile, item: Gear): number {
 export function tradeRule(i: Gear): 'bound' | 'party' | 'open' {
   return i.bound ? 'bound' : i.unique >= 0 || i.tier === 7 ? 'party' : 'open';
 }
+function bindsOnEquip(tier: number) {
+  return tier === 5 || tier === 6;
+}
 export function bindEquipped(i: Gear) {
-  if (i.tier === 5 || i.tier === 6) i.bound = true;
+  if (bindsOnEquip(i.tier)) i.bound = true;
 }
 export function canTrade(i: Gear, recipient?: string): boolean {
   const rule = tradeRule(i);
@@ -369,8 +372,16 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
           ' unlocked values within their ranges. Rolls can go down.',
       };
     }
-    case 'ascend':
+    case 'ascend': {
       requireRule(i.tier < 7, 'Already Divine.');
+      const nextTier = i.tier + 1;
+      const rule = tradeRule({ ...i, tier: nextTier });
+      let binding = rule === 'party' ? ' Party trade only.' : '';
+      if (rule === 'bound') binding = ' Remains bound.';
+      else if (bindsOnEquip(nextTier)) {
+        if (i.location === 'equipped') binding = ' Binds immediately while equipped.';
+        else binding += ' Binds on equip.';
+      }
       return {
         cost: {
           gold: discount(50 * (i.tier + 1)),
@@ -378,11 +389,9 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
           ...material(1 + i.tier),
         },
         description:
-          'Ascend to ' +
-          tiers[i.tier + 1].name +
-          ' and gain an affix. Existing rolls stay.' +
-          (i.tier === 4 || i.tier === 5 ? ' Binds on equip.' : i.tier === 6 ? ' Party trade only.' : ''),
+          'Ascend to ' + tiers[nextTier].name + ' and gain an affix. Existing rolls stay.' + binding,
       };
+    }
     case 'enchant':
       requireRule(index > 0 && index <= 4, 'Choose an element.');
       requireRule(i.element !== index, 'Already enchanted with this element.');

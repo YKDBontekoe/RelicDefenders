@@ -1,25 +1,393 @@
-.worldRail{width:clamp(222px,17vw,315px);max-height:100%}
-.modes{padding:.95rem;flex-shrink:1}
-.modes .mode{justify-content:flex-start;text-align:left;gap:.78em;border:1px solid transparent;min-height:clamp(36px,5.75vh,70px);border-bottom-color:var(--line);font:600 1.18rem var(--cond);padding:.55em .75em;letter-spacing:.02em}
-.mode svg{color:var(--brass)}
-.mode[aria-pressed=true]{background:linear-gradient(90deg,#c9964540,#ac87331a);border:1px solid #deb570a3;color:var(--gold);box-shadow:inset 3px 0 #f7c97c}
-.mode:hover{background:#253551}
-.details{width:clamp(365px,31vw,615px);padding:1.28rem}
-.sceneCard{position:relative;margin:-.98rem -.98rem 0;flex:none}
-.sceneCard:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0d162c 3%,#0d162c4d 46%,transparent 80%)}
-.sceneCard>div{position:absolute;bottom:.6rem;left:1rem;right:.4rem;text-shadow:0 2px 6px #000;z-index:1}
-.sceneCard .kicker{color:#ffde9e}
-.sceneCard>.icon{position:absolute;right:.65rem;top:.65rem;z-index:1}
-.sceneCard .lands{border:0;display:block}
-.facts{font:600 1.03rem var(--cond)}
-.facts svg{width:1rem;color:#dbb97d}
-.level{border-top:1px solid var(--line);padding-top:.75rem}
-.level select{text-align:center;background:none;border:none;color:var(--gold);font:700 1.15rem var(--serif)}
-.level input{width:5.7em}
-.worldPins .pin{border:0;background:none;box-shadow:none;padding:0;width:2.55rem;transform:translate(-50%,-50%);flex-direction:column;justify-content:center;aspect-ratio:1;text-shadow:0 1px 3px black}
-.worldPins .pin span{background:linear-gradient(145deg,#33486a,#131c33);color:#fff3d4;border:2px solid #f3cb85;width:100%;height:100%;border-radius:50%;box-shadow:inset 0 0 0 2px #12172d,0 3px 8px #081632;display:grid;place-items:center}
-.worldPins .pin[aria-pressed=true] span{background:#ffcf77;color:#1c2338;text-shadow:none;box-shadow:0 0 0 3px #442108,0 0 0 5px #ffe2aa,0 0 20px 6px #f7bd4b90}
-.worldPins .pin b{position:absolute;top:125%;border:1px solid var(--brass);padding:.35rem .7rem;background:#121b2fed;border-radius:4px;max-width:none;pointer-events:none}
-.mapControls{display:flex;align-items:center;gap:1rem;padding:.45rem;background:#0b1124c7;border-radius:4rem;border:1px solid var(--line)}
-.mapControls span{font:600 1.05rem var(--cond)}
-@media(max-height:760px){.details{padding:14px}.sceneCard{margin:-10px -10px 0}.sceneCard .lands{aspect-ratio:3.25;background-size:200% 650%!important}.sceneCard h2{font-size:1.5rem}}
+.worldPage {
+  background: linear-gradient(90deg, #030a18dc, transparent 30% 58%, #070d1d7d);
+}
+.worldPage .stage {
+  padding: 0;
+  gap: 0;
+}
+.worldRail {
+  width: clamp(222px, 18vw, 355px);
+  max-height: 100%;
+  margin: auto 0 auto var(--edge);
+  padding: 3vh 0;
+  gap: 0.24rem;
+}
+.worldRail,
+.worldRail .btn {
+  pointer-events: auto;
+}
+.worldPage .panel.modes {
+  padding: 0;
+  flex-shrink: 1;
+  border: none;
+  box-shadow: none;
+  background: none;
+  backdrop-filter: none;
+  border-radius: 0;
+  margin-bottom: 1.55rem;
+}
+.modes:after {
+  content: '';
+  flex: none;
+  height: 1px;
+  background: linear-gradient(90deg, #ffdfa37a, transparent);
+  margin: 1vh 0 0;
+}
+.modes .row {
+  padding-right: 1rem;
+}
+.modes .kicker {
+  color: #eed9af;
+  letter-spacing: 0.21em;
+}
+.modes .icon {
+  border-color: #fff1cf4a;
+}
+.modes .mode,
+.worldRail > .btn {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 1em;
+  position: relative;
+  text-shadow: 0 2px 6px #030918;
+}
+.modes .mode {
+  min-height: clamp(38px, 5.9vh, 79px);
+  font: 540 1.14rem var(--cond);
+  padding: 0.55em 0.82em;
+  letter-spacing: 0.015em;
+  color: #e3e5e9;
+}
+.mode svg,
+.worldRail > .btn svg {
+  color: #e4c794;
+  stroke-width: 1.45;
+  width: 1.32em;
+  height: 1.32em;
+}
+.mode[aria-pressed='true'],
+.mode:hover {
+  background: linear-gradient(90deg, #fbd79930, #f9c3780c 83%, transparent);
+  color: var(--gold);
+}
+.mode[aria-pressed='true']:before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: linear-gradient(transparent, #f8d694 50%, transparent);
+}
+.mode[aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  left: -0.18em;
+  background: var(--gold);
+  width: 0.5em;
+  height: 0.5em;
+  transform: rotate(45deg);
+  box-shadow: 0 0 16px #fbc467;
+}
+.mode[aria-pressed='true'] {
+  border-image: linear-gradient(90deg, #ffda9775, transparent) 1;
+  border-block: 1px solid;
+}
+.modes .scroll {
+  padding-left: 0.38em;
+  margin-inline: -0.38em 0;
+  scrollbar-width: none;
+}
+.worldRail > .btn {
+  font-size: 1rem;
+  font-weight: 510;
+  color: #dedfe4;
+  padding-left: 0.98rem;
+}
+.worldRail > .btn:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+  color: var(--gold);
+}
+.worldPage .details {
+  --padX: clamp(20px, 1.9vw, 42px);
+  width: clamp(371px, 32vw, 655px);
+  padding: 0 var(--padX) clamp(18px, 3.2vh, 46px);
+  gap: 1rem;
+  border: none;
+  border-left: 1px solid #fff3da38;
+  border-radius: 0;
+  box-shadow: -15px 0 65px #080f1c44;
+  background: linear-gradient(130deg, #14243bbf, #131f2fb0 65%, #212b397a);
+  backdrop-filter: var(--frost);
+}
+.sceneCard {
+  position: relative;
+  margin: 0 calc(-1 * var(--padX));
+  flex: none;
+}
+.sceneCard:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #101c2dda 3%, #101b2d42 60%, transparent 84%);
+}
+.sceneCard > div {
+  position: absolute;
+  bottom: 1.05rem;
+  left: var(--padX);
+  right: var(--padX);
+  text-shadow: 0 2px 9px #080e1a;
+  z-index: 1;
+}
+.sceneCard .kicker {
+  color: #ffe0a6;
+  margin-bottom: 0.3rem;
+}
+.sceneCard h2 {
+  font-size: clamp(26px, 2.4vw, 47px);
+  font-weight: 550;
+  letter-spacing: 0.01em;
+}
+.sceneCard > .icon {
+  position: absolute;
+  right: 1.1rem;
+  top: 1.08rem;
+  z-index: 1;
+  backdrop-filter: blur(16px);
+  background: #151e2f57;
+  border-color: #ffeccb77;
+}
+.sceneCard .lands {
+  border: 0;
+  display: block;
+  aspect-ratio: 2.26;
+  border-radius: 0;
+  max-height: 25vh;
+}
+.facts {
+  font: 550 0.98rem var(--cond);
+  color: #e0e5ed;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  gap: 0.32rem;
+}
+.facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36em;
+}
+.facts svg {
+  width: 1.05rem;
+  color: #dbb97d;
+}
+.details .tabs button {
+  padding-inline: 0.4em;
+}
+.missionCopy {
+  gap: 1.08rem;
+  padding: 0.53rem 0;
+}
+.missionCopy h3 {
+  font: 520 1.64rem/1.16 var(--serif);
+}
+.missionCopy p {
+  font-size: 1.01rem;
+  line-height: 1.58;
+  color: #d0d5df;
+  font-weight: 480;
+}
+.missionCopy .row + p {
+  margin-top: -0.6rem;
+}
+.missionCopy .missionMechanic {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  border-left: 2px solid #94d6cfad;
+  padding-left: 0.98rem;
+}
+.missionMechanic strong {
+  font-weight: 590;
+  font-size: 0.95rem;
+  color: var(--arc);
+}
+.missionMechanic p {
+  font-size: 0.96rem;
+  color: #dbeeea;
+}
+.rosterPreview {
+  display: flex;
+  gap: 0.45rem 1.1rem;
+  flex-wrap: wrap;
+  font-size: 0.91rem;
+  letter-spacing: 0.012em;
+}
+.rosterPreview span {
+  position: relative;
+  cursor: help;
+  white-space: nowrap;
+}
+.rosterPreview span:not(:last-child):after {
+  position: absolute;
+  content: '·';
+  right: -0.65rem;
+  opacity: 0.81;
+  color: var(--brass);
+}
+.difficultyText {
+  margin-top: auto;
+  color: var(--brass);
+}
+.level {
+  border-top: 1px solid var(--line);
+  padding-top: 0.82rem;
+}
+.level select {
+  text-align: center;
+  background: none;
+  border: none;
+  color: var(--gold);
+  font: 540 1.35rem var(--serif);
+  padding: 0.4em 0.78em;
+}
+.level input {
+  width: 5.7em;
+}
+.worldPins .pin {
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  padding: 0;
+  width: 2.1rem;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  justify-content: center;
+  aspect-ratio: 1;
+  text-shadow: 0 1px 3px #13213b;
+}
+.worldPins .pin span {
+  background: linear-gradient(145deg, #243951e3, #0d1727f0);
+  color: #fff3d4;
+  border: 1px solid #f5d399;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #151c2d75,
+    0 3px 12px #081632;
+  display: grid;
+  place-items: center;
+  transition: transform 0.19s;
+}
+.worldPins .pin[aria-pressed='true'] span {
+  background: #ffdf9a;
+  color: #261c21;
+  text-shadow: none;
+  box-shadow:
+    0 0 0 2px #30201a,
+    0 0 0 3px #fff0c1,
+    0 0 21px 5px #f7bd4b90;
+  transform: scale(1.13);
+}
+.worldPins .pin:hover span {
+  transform: scale(1.15);
+}
+.worldPins .pin b {
+  position: absolute;
+  top: 146%;
+  background: #101a29d9;
+  padding: 0.43rem 0.95rem;
+  border: 1px solid #e6ce9344;
+  border-radius: 1.5rem;
+  max-width: none;
+  pointer-events: none;
+  box-shadow: 0 4px 11px #0308176b;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.worldPins .pin:hover b,
+.worldPins .pin[aria-pressed='true'] b,
+.worldPins .pin:focus-visible b {
+  opacity: 1;
+}
+.worldPins .pin[aria-pressed='true'] {
+  z-index: 1;
+}
+.worldPage .centerTrack {
+  margin-left: calc(-1 * var(--edge));
+  margin-bottom: 2vh;
+  z-index: 2;
+}
+.mapControls {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 0.34rem;
+  background: #0a122164;
+  backdrop-filter: var(--frost);
+  border-radius: 4rem;
+  border: 1px solid var(--line);
+}
+.mapControls span {
+  font: 510 0.98rem var(--cond);
+  letter-spacing: 0.02em;
+}
+@media (max-height: 820px) {
+  .worldPage .details {
+    gap: 0.65rem;
+    --padX: 1.52rem;
+  }
+  .sceneCard .lands {
+    aspect-ratio: 3.1;
+  }
+  .sceneCard h2 {
+    font-size: 2.08rem;
+  }
+  .sceneCard > div {
+    bottom: 0.86rem;
+  }
+  .missionCopy {
+    gap: 0.8rem;
+  }
+  .missionCopy p {
+    line-height: 1.45;
+  }
+  .missionCopy .row + p {
+    margin-top: -0.37rem;
+  }
+  .missionCopy h3 {
+    font-size: 1.48rem;
+  }
+  .level {
+    padding-top: 0.68rem;
+  }
+  .level select {
+    padding-block: 0.12rem;
+  }
+  .worldPage .panel.modes {
+    margin-bottom: 1rem;
+  }
+}
+@media (max-width: 1210px) {
+  .worldRail {
+    margin-left: 1.5vw;
+    width: 205px;
+  }
+  .worldPage .details {
+    width: 349px;
+  }
+}
+@media (min-aspect-ratio: 26/10) {
+  .worldRail {
+    margin-left: 10vw;
+  }
+  .worldPage .details {
+    margin: 2vh 6vw 2vh 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+  }
+  .worldPage .centerTrack {
+    margin-left: 0;
+  }
+}

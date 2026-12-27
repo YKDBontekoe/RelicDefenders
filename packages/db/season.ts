@@ -85,6 +85,12 @@ export async function rollSeason(tx: Tx, season: string, next = season + ' II') 
     requireRule(previous.length, 'Unknown season.');
     return 0;
   }
+  const [unsettled] = await tx
+    .select({ id: db.pendingRewards.sequence })
+    .from(db.pendingRewards)
+    .where(eq(db.pendingRewards.realm, 'seasonal'))
+    .limit(1);
+  requireRule(!unsettled, 'Settle all seasonal rewards before changing seasons.');
   const now = Date.now();
   await reclaimExpired(tx, 'seasonal', now, true);
   const ids = await tx.select({ id: db.realms.owner }).from(db.realms).where(eq(db.realms.realm, 'seasonal'));

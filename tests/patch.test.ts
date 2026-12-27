@@ -1,0 +1,382 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { decode, encode } from '@msgpack/msgpack';
+import { applyDelta, applyPrivateDelta, delta, privateDelta } from '../packages/contracts/patch';
+import { random } from '../packages/content/random';
+import { canTrade, previewLoot } from '../packages/progression';
+import { initPhysics, type PrivateState, type Snapshot } from '../packages/sim';
+import { at } from '../packages/sim/arena';
+import { rollLoot, settle } from '../packages/sim/rewards';
+import { fixture } from './progress.fixture';
+import { type Frame, raidFrames, testRoom } from './patch.fixture';
+await initPhysics();
+
+// MessagePack materializes explicit undefined values as null. Compare against
+// a full wire frame to preserve that distinction from deleting the field.
+const wire = <T>(value: T) => decode(encode(value)) as T;
+function freeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const v of Object.values(value)) freeze(v);
+  }
+  return value;
+}
+function publicStep(before: Snapshot, after: Snapshot, base = wire(before)) {
+  const patch = wire(delta(before, after));
+  const next = applyDelta(freeze(base), freeze(patch));
+  assert.ok(next);
+  assert.deepEqual(next, wire(after));
+  return next;
+}
+function privateStep(before: PrivateState, after: PrivateState, base = wire(before)) {
+  const patch = privateDelta(before, after);
+  const next = patch ? applyPrivateDelta(freeze(base), freeze(wire(patch))) : base;
+  assert.deepEqual(next, wire(after));
+  return next;
+}
+
+void test('a real party of eight with four heroes each preserves untouched objects and refuses stale ticks', () => {
+  const { game, members, send } = testRoom();
+  try {
+    const start = game.snapshot();
+    const base = wire(start);
+    assert.equal(base.players.length, 8);
+    for (const p of base.players) {
+      assert.equal(p.deck.length, 4);
+      assert.equal(new Set(p.deck.map((h) => h.id)).size, 4);
+      assert.ok(p.deck.every((h) => h.appearance && h.cooldowns.length === 6 && h.weapon === 0));
+    }
+    assert.ok(encode(base).byteLength > 16000);
+    const id = members[0].id;
+    assert.equal(send(id, { type: 'weapon', slot: 1 }), null);
+    game.step();
+    const next = game.snapshot();
+    const received = publicStep(start, next, base);
+    assert.notEqual(received, base);
+    assert.notEqual(received.players, base.players);
+    assert.notEqual(received.players[0].deck[0], base.players[0].deck[0]);
+    assert.equal(received.players[0].deck[0].appearance, base.players[0].deck[0].appearance);
+    assert.equal(received.players[0].deck[1], base.players[0].deck[1]);
+    assert.equal(received.players[5], base.players[5]);
+    assert.equal(received.heat, base.heat);
+    assert.equal(received.reports, base.reports);
+    const packet = wire(delta(start, next));
+    assert.ok(
+      encode(packet).byteLength < encode(next).byteLength * 0.1,
+      'A weapon swap should not retransmit the party',
+    );
+    assert.equal(applyDelta(received, packet), null);
+    game.step();
+    const third = game.snapshot();
+    assert.equal(applyDelta(base, wire(delta(next, third))), null);
+    // Replacing a missed frame with a keyframe recovers the next patch.
+    game.step();
+    publicStep(third, game.snapshot(), wire(third));
+    const roster = game.snapshot();
+    game.rename(id, 'Wren');
+    game.disconnect(members[1].id);
+    game.rename(members[1].id, 'Bell');
+    const changed = game.snapshot();
+    const names = publicStep(roster, changed);
+    assert.equal(names.players[0].name, 'Wren');
+    assert.equal(names.players[1].name, 'Bell');
+    assert.equal(names.players[1].connected, false);
+    game.reconnect(members[1].id);
+    const rejoined = publicStep(changed, game.snapshot(), names);
+    assert.equal(rejoined.players[1].name, 'Bell');
+    assert.equal(rejoined.players[1].connected, true);
+    assert.equal(rejoined.players[1].deck, names.players[1].deck);
+    assert.deepEqual(base, wire(start));
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('reorders, replacements, deletions and length-only edits preserve the right nested records', () => {
+  const { game, members, send } = testRoom(true);
+  try {
+    const p = members[2];
+    const start = game.snapshot(),
+      wireStart = wire(start);
+    const rotated = [p.deck[1], p.deck[2], p.deck[3], p.deck[0]];
+    game.updateDeck(p.id, rotated);
+    game.leave(members[1].id);
+    game.join('replacement', 'Guest', members[1].deck);
+    const after = game.snapshot();
+    const got = publicStep(start, after, wireStart);
+    assert.equal(got.players[1].id, p.id);
+    assert.equal(got.players[1].deck[0], wireStart.players[2].deck[1]);
+    assert.equal(got.players[1].deck[3], wireStart.players[2].deck[0]);
+    assert.equal(got.players[5], wireStart.players[6]);
+    assert.equal(got.players[7].id, 'replacement');
+    assert.ok(!Object.hasOwn(got.reports, members[1].id));
+    assert.ok(Object.hasOwn(got.reports, 'replacement'));
+    assert.equal(
+      send(p.id, {
+        type: 'draw',
+        points: [
+          { x: 0, z: 0 },
+          { x: 1, z: 2 },
+          { x: 1, z: 3 },
+        ],
+      }),
+      null,
+    );
+    game.step();
+    const drawn = game.snapshot();
+    const rendered = publicStep(after, drawn, got);
+    const change = structuredClone(drawn);
+    const h = change.players[1].deck[0];
+    delete h.appearance;
+    change.players[1].deck[1].appearance = undefined;
+    delete change.modifier;
+    change.signals[0].points.length = 2;
+    change.signals[0].points[1].x = -7.55;
+    change.previousMaps = [{ map: 4, state: 1, heat: change.heat.map((_, i) => i) }];
+    change.players[1].deck.length = 2;
+    change.players[4].deck[3].cooldowns[5] = 77;
+    change.enemies.reverse();
+    change.enemies[0].hp--;
+    const trimmed = publicStep(drawn, change, rendered);
+    assert.ok(!Object.hasOwn(trimmed.players[1].deck[0], 'appearance'));
+    assert.equal(trimmed.players[1].deck[1].appearance, null);
+    assert.equal(trimmed.enemies[1], rendered.enemies.at(-2));
+    assert.equal(trimmed.signals[0].points[0], rendered.signals[0].points[0]);
+    const restored = publicStep(change, drawn, trimmed);
+    assert.deepEqual(restored, rendered);
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('the captain at index zero and route false survive private encoding, then disappear on dismissal', () => {
+  const { game, members, send } = testRoom(true);
+  try {
+    const id = members[0].id,
+      ally = members[1].id;
+    const begin = game.privateState(id),
+      other = game.privateState(ally);
+    assert.equal(privateDelta(begin, structuredClone(begin)), null);
+    assert.equal(send(id, { type: 'visit', facility: 0 }), null);
+    assert.ok(game.input(id, { seq: 1, x: 0, z: 0, pitch: 0, yaw: 0, interact: true }));
+    game.step();
+    const open = game.privateState(id);
+    const pocket = privateStep(begin, open);
+    assert.equal(pocket.talkingTo, 0);
+    assert.equal(pocket.prompt, '');
+    assert.equal(privateDelta(other, game.privateState(ally)), null);
+    assert.equal(send(id, { type: 'dismiss' }), null);
+    const closed = game.privateState(id);
+    const exit = privateStep(open, closed, pocket);
+    assert.ok(!Object.hasOwn(exit, 'talkingTo'));
+    assert.match(exit.prompt, /Aveline/);
+    const changes = structuredClone(closed);
+    changes.route = false;
+    delete changes.pending;
+    delete changes.secured;
+    changes.stats.damage = 0;
+    changes.report.timeline = [
+      [0, 1024],
+      [34, 0],
+    ];
+    const newer = privateStep(closed, changes, exit);
+    assert.equal(newer.route, false);
+    assert.ok(!Object.hasOwn(newer, 'pending'));
+    assert.equal(newer.mobility, exit.mobility);
+    assert.equal(newer.banked, exit.banked);
+    const incoming = structuredClone(closed);
+    incoming.pending!.gold += 15;
+    const changedGold = wire(privateDelta(closed, incoming)!);
+    assert.throws(() => applyPrivateDelta(newer, changedGold), /baseline/i);
+    privateStep(changes, closed, newer);
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('loot reuse tracks nested drop IDs, protection and the original party through a bank and a member change', () => {
+  const { game, arena, members, send } = testRoom();
+  try {
+    const id = members[0].id,
+      other = members[1].id,
+      leaver = members[2].id;
+    const pc = arena.members.get(id)!;
+    const first = rollLoot(arena, 9),
+      second = rollLoot(arena),
+      third = rollLoot(arena, 6);
+    const before = game.privateState(id);
+    const publicBefore = game.snapshot();
+    const otherBefore = game.privateState(other);
+    pc.data.drops.push(...[first, second, third].map((loot) => ({ ...at(pc.view), loot })));
+    const withLoot = game.privateState(id);
+    const receiver = privateStep(before, withLoot);
+    assert.deepEqual(game.snapshot(), publicBefore);
+    assert.equal(privateDelta(otherBefore, game.privateState(other)), null);
+    assert.ok(!JSON.stringify(game.snapshot()).includes(first.id));
+    assert.ok(!JSON.stringify(game.privateState(other)).includes(first.id));
+    assert.ok(send(other, { type: 'claim', id: first.id }));
+    assert.equal(send(id, { type: 'claim', id: second.id }), null);
+    assert.equal(send(id, { type: 'protect', id: second.id }), null);
+    const claimed = game.privateState(id);
+    const pending = privateStep(withLoot, claimed, receiver);
+    assert.equal(pending.drops[1], receiver.drops[2]);
+    assert.equal(pending.risk[0].id, second.id);
+    assert.equal(pending.protectedId, second.id);
+    game.leave(leaver);
+    const next = rollLoot(arena, 9);
+    pc.data.drops.unshift({ ...at(pc.view), loot: next });
+    const rotated = game.privateState(id);
+    const reordered = privateStep(claimed, rotated, pending);
+    assert.equal(reordered.drops[1], pending.drops[0]);
+    assert.ok(reordered.drops[1].loot.party.includes(leaver));
+    assert.ok(!reordered.drops[0].loot.party.includes(leaver));
+    settle(arena, pc, 'checkpoint');
+    const secured = game.privateState(id);
+    const banked = privateStep(rotated, secured, reordered);
+    assert.deepEqual(
+      [banked.drops.length, banked.risk.length, banked.banked.length, banked.secured?.count],
+      [0, 0, 4, 4],
+    );
+    assert.equal(banked.protectedId, '');
+    const { p } = fixture();
+    for (const loot of banked.banked) {
+      // Force the party-restricted tier without depending on a random Divine roll.
+      const restricted = { ...previewLoot(p, loot, 2), tier: 7 };
+      assert.ok(canTrade(restricted, other));
+      assert.equal(canTrade(restricted, leaver), loot.id !== next.id);
+      assert.equal(canTrade(restricted, 'outside'), false);
+    }
+    assert.equal(game.privateState(other).banked.length, 0);
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('rolling 96-receipt windows retain item identity and patch one changed party list in place', () => {
+  const { game, arena, members } = testRoom();
+  try {
+    const initial = game.privateState(members[0].id);
+    initial.banked = Array.from({ length: 96 }, () => rollLoot(arena, 4));
+    const wireInitial = wire(initial),
+      after = structuredClone(initial);
+    after.banked.shift();
+    after.banked.push(rollLoot(arena, 8));
+    after.banked[15].party.splice(2, 1);
+    after.banked[21].party.reverse();
+    after.banked[39].bonus = 54.25;
+    const merged = privateStep(initial, after, wireInitial);
+    assert.equal(merged.banked[14], wireInitial.banked[15]);
+    assert.notEqual(merged.banked[15], wireInitial.banked[16]);
+    assert.equal(merged.banked[39].party, wireInitial.banked[40].party);
+    const packet = privateDelta(initial, after)!;
+    assert.ok(
+      encode(packet).length < encode(after).length * 0.1,
+      'Rolling one receipt cannot resend 96 rolls',
+    );
+    const shortened = structuredClone(after);
+    shortened.banked.length = 1;
+    privateStep(after, shortened, merged);
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('seeded entity churn survives consecutive sparse updates including empty arrays and optional values', () => {
+  const { game } = testRoom(true);
+  const roll = random(91521);
+  const index = (n: number) => Math.floor(n * roll());
+  try {
+    let before = game.snapshot();
+    let client = wire(before);
+    for (let turn = 1; turn <= 150; turn++) {
+      const current = structuredClone(before);
+      current.tick += 2;
+      const p = current.players[index(current.players.length)];
+      p.deck.reverse();
+      p.deck[index(p.deck.length)].ammo[0] = index(40);
+      current.players.push(...current.players.splice(0, index(current.players.length)));
+      current.effects.splice(0, index(6));
+      if (turn % 23 === 0) current.effects.length = 0;
+      if (turn % 4 === 0) current.effects.reverse();
+      const added = index(5);
+      for (let j = 0; j < added; j++) {
+        const q = { x: roll() * 32, y: roll() * 4, z: roll() * 18 };
+        current.effects.splice(index(current.effects.length + 1), 0, {
+          id: 50000 + turn * 10 + j,
+          ...q,
+          kind: 'spark',
+          radius: 0.65,
+          element: 2,
+          start: turn * 2,
+          end: turn * 2 + 10,
+          hostile: false,
+          to: turn % 2 === 0 ? q : undefined,
+          crit: !!index(2),
+          amount: index(500),
+        });
+      }
+      if (current.effects.length) {
+        const effect = current.effects[index(current.effects.length)];
+        if (index(2)) delete effect.to;
+        else effect.text = 'Interrupt ' + turn + ' ✶';
+      }
+      const report = current.reports[p.id];
+      report.timeline.push([turn, turn * 25]);
+      if (report.timeline.length > 6) report.timeline.shift();
+      const cell = index(256);
+      current.heat[cell] += turn;
+      if (turn % 9 === 1) delete current.routeVotes;
+      if (turn % 9 === 3) current.routeVotes = [index(4), index(4)];
+      client = publicStep(before, current, client);
+      before = current;
+    }
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('live raid patches reconstruct every public frame and each active private pocket across a reconnect', () => {
+  let previous: Frame | undefined;
+  let client: Snapshot | undefined;
+  let pockets = new Map<string, PrivateState>();
+  let beforeBytes = 0,
+    afterBytes = 0,
+    privateBytes = 0,
+    privateSent = 0,
+    baselines = 0,
+    frames = 0;
+  for (const frame of raidFrames(120, 80, 8, 2)) {
+    if (client && previous) {
+      const update = delta(previous.world, frame.world);
+      const packet = encode(update);
+      afterBytes += packet.length;
+      beforeBytes += encode(frame.world).length;
+      const copy = applyDelta(client, decode(packet) as typeof update);
+      assert.ok(copy);
+      assert.deepEqual(copy, wire(frame.world), 'public tick ' + frame.world.tick);
+      client = copy;
+    } else client = wire(frame.world);
+    const next = new Map<string, PrivateState>();
+    for (const [id, state] of frame.pockets) {
+      const prior = pockets.get(id);
+      if (!prior) {
+        next.set(id, wire(state));
+        baselines++;
+        continue;
+      }
+      const change = privateDelta(previous!.pockets.get(id)!, state);
+      privateBytes += encode(state).length;
+      if (change) privateSent += encode(change).length;
+      const got = change ? applyPrivateDelta(prior, wire(change)) : prior;
+      assert.deepEqual(got, wire(state), id + ' tick ' + frame.world.tick);
+      next.set(id, got);
+    }
+    previous = frame;
+    pockets = next;
+    frames++;
+  }
+  assert.equal(frames, 121);
+  assert.equal(baselines, 9);
+  assert.ok(afterBytes < beforeBytes / 2, 'Public updates should save at least half the full-frame bytes');
+  assert.ok(privateSent < privateBytes / 3, 'Private updates should avoid repeated receipts');
+});

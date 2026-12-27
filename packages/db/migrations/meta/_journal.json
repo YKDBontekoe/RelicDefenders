@@ -8,6 +8,13 @@
       "when": 1798387331408,
       "tag": "0000_game",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798391457831,
+      "tag": "0001_pending_rewards",
+      "breakpoints": true
     }
   ]
 }

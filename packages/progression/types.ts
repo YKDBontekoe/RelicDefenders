@@ -165,6 +165,7 @@ export interface Challenge {
 }
 export interface RecordEntry {
   runId: string;
+  contentRevision?: string;
   map: number;
   mode: number;
   difficulty: number;

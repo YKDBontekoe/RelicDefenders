@@ -1,8 +1,37 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Relic Defenders</title>
-<meta name="theme-color" content="#10172c">
-<link rel="icon" href="/crest.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="/art/watch.webp">
-<style>body{margin:0;background:#0b1226;color:#fff2da}#boot{position:fixed;inset:0;display:grid;place-items:center;gap:12px;align-content:center;font:16px system-ui}#boot img{width:88px}</style>
-</head>
-<body><canvas id="world" aria-label="Relic Defenders 3D world" tabindex="-1"></canvas><div id="app"><div id="boot"><img src="/crest.svg" alt="">Checking WebGPU…</div></div><script type="module" src="/main.tsx"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Relic Defenders</title>
+    <meta name="theme-color" content="#10172c" />
+    <link rel="icon" href="/sigil.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="/sigil.svg" />
+    <style>
+      body {
+        margin: 0;
+        background: #0b1226;
+        color: #fff2da;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        gap: 12px;
+        align-content: center;
+        font: 16px system-ui;
+      }
+      #boot img {
+        width: 88px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="world" aria-label="Relic Defenders 3D world" tabindex="-1"></canvas>
+    <div id="app">
+      <div id="boot"><img src="/sigil.svg" alt="" />Checking WebGPU…</div>
+    </div>
+    <script type="module" src="/main.tsx"></script>
+  </body>
+</html>
