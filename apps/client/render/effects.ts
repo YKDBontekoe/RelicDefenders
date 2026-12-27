@@ -1,12 +1,14 @@
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
 import type { View, DisplayHero } from './api';
-import type { Effect, Player, Snapshot, Projectile } from '../../../packages/sim/types';
-import { weapons } from '../../../packages/content';
+import type { Effect, Snapshot, Projectile } from '../../../packages/sim/types';
+import { confirmedContacts, surfaceDust } from './impacts';
+import { type Anchor, shotTone, haze } from './arms';
 import { tiers } from '../../../packages/progression/catalog';
 import { type Point } from '../../../packages/content/layout';
 import {
   type V,
+  type Sculpt,
   Mat,
   T,
   PI,
@@ -23,12 +25,12 @@ import {
   unit,
   scale,
   cross,
+  dot,
   sum,
   sub,
   random,
   point,
   lerp,
-  segment,
   clamp,
   blend,
   atan2,
@@ -40,7 +42,6 @@ import { chest } from './shrines';
 import { decal, ground, telegraph, warning, white } from './indicators';
 
 type Mission = Extract<View, { mode: 'mission' }>;
-export type Anchor = { head: V; hand: V; muzzle: V };
 const glows = [0, 0xff6531, 0x68d4ff, 0xbf81ff, 0xa2ed75, 0xffc247];
 const distance = (a: Point, b: Point, h = 0) => hypot(a.x - b.x, a.y - b.y - h, a.z - b.z);
 const near = (camera: Director, p: V, r = 22) => hypot(...sub(p, camera.eye)) < r;
@@ -117,51 +118,6 @@ export function enchantment(
     }
   }
 }
-function flash(
-  stage: Stage,
-  camera: Director,
-  p: V,
-  dir: V,
-  t: number,
-  c: number,
-  opacity: number,
-  low: boolean,
-) {
-  const factor = 0.864 + 0.281 * sin(t * 53);
-  const k = factor * (0.5 + 0.5 * opacity);
-  const v = unit(dir),
-    a = unit(cross(v, abs(v[1]) > 0.94 ? [1, 0, 0] : UP)),
-    b = cross(v, a);
-  const front = sum(p, scale(v, 0.169 * k));
-  stage.draw(
-    'muzzle crown',
-    (s) =>
-      s.lathe(
-        O,
-        [
-          [0, 0.467],
-          [0.16, 0.94],
-          [0.529, 0.581],
-          [1, 0.018],
-        ],
-        white,
-        Mat.Mark,
-        6,
-      ),
-    segment(p, sum(p, scale(v, 0.441 * k)), 0.11 * k),
-    c,
-    opacity,
-    'add',
-  );
-  for (let i = 0; i < (low ? 3 : 6); i++) {
-    const q = t * 37 + i * 1.047;
-    const tip = sum(front, sum(scale(a, 0.175 * k * sin(q)), scale(b, 0.175 * k * cos(q))));
-    line(stage, p, tip, 0.037 * k, c, opacity);
-  }
-  halo(stage, camera, p, 0.461 * k, c, opacity * 0.987);
-  halo(stage, camera, p, 0.213 * k, 0xffefb4, opacity);
-  stage.light(front, c, 1.518, opacity * 1.777);
-}
 function arcTrail(stage: Stage, p: V, yaw: number, reach: number, k: number, c: number) {
   const r = clamp(reach * 0.641, 0.887, 2.978);
   stage.draw(
@@ -185,30 +141,9 @@ function arcTrail(stage: Stage, p: V, yaw: number, reach: number, k: number, c: 
     'add',
   );
 }
-export function localFeedback(
-  stage: Stage,
-  lens: Director,
-  p: Player,
-  anchor: Anchor,
-  actorYaw: number,
-  alpha: number,
-  t: number,
-  low: boolean,
-) {
-  const h = p.deck[p.active],
-    id = h?.weapons[h.weapon] ?? 0;
-  if (!h || alpha <= 0) return;
-  const melee = weapons[id]?.melee;
-  const c = elements[h.elements[h.weapon]] ?? arc;
-  if (melee) {
-    arcTrail(stage, [p.x, p.y + 0.984, p.z], actorYaw, weapons[id].range, 1 - alpha, c);
-    return;
-  }
-  const dir: V = [sin(actorYaw) * cos(p.pitch), sin(p.pitch), cos(actorYaw) * cos(p.pitch)];
-  flash(stage, lens, anchor.muzzle, dir, t, h.elements[h.weapon] ? c : 0xffae42, alpha, low);
-}
 function arcBolt(
   stage: Stage,
+  lens: Director,
   a: V,
   b: V,
   time: number,
@@ -232,8 +167,7 @@ function arcBolt(
       lerp(a, b, t),
       sum(scale(x, s * cos(i * 4.823 + time * 24.417)), scale(y, s * 0.852 * sin(9 * i + time * 13.837))),
     );
-    line(stage, prev, next, width, c, alpha);
-    if (!low) line(stage, prev, next, width * 0.31, 0xc0f3ff, alpha * 0.868);
+    tracer(stage, lens, prev, next, width, c, alpha, true);
     prev = next;
   }
 }
@@ -253,24 +187,65 @@ function sparks(stage: Stage, p: V, c: number, k: number, size: number, count: n
     if (i % 3 === 0) mote(stage, v, max(0.014, size * 0.031), c, 1 - k, 1.618, a, a + 3 * k);
   }
 }
+/** A single tapered ribbon avoids the double brightness of both sides of
+ * a tube. Clip in view space first so a beam passing behind the camera
+ * never projects a giant triangle across the near plane. */
+export function tracer(
+  stage: Stage,
+  lens: Director,
+  from: V,
+  to: V,
+  radius: number,
+  c: number,
+  alpha: number,
+  beam = false,
+) {
+  const front = 0.25;
+  const a = sub(from, lens.eye),
+    b = sub(to, lens.eye);
+  const da = dot(a, lens.forward),
+    db = dot(b, lens.forward);
+  if (max(da, db) <= front || !(radius > 0) || alpha < 0.005) return;
+  const start = da < front ? lerp(from, to, (front - da) / (db - da)) : from;
+  const end = db < front ? lerp(to, from, (front - db) / (da - db)) : to;
+  const projected = sub(scale(b, da), scale(a, db));
+  const across = cross(projected, lens.forward);
+  if (dot(across, across) < 1e-10) return;
+  const side = unit(across);
+  const span = sub(end, start);
+  const pixelRadius = (beam ? 7.79 : 2.37) * clamp(lens.height / 842, 1, 1.56);
+  const slope = (2 * Math.tan(lens.fov / 2) * pixelRadius) / lens.height;
+  const u = scale(side, min(radius, max(front, da) * slope));
+  const v = scale(side, min(radius, max(front, db) * slope));
+  stage.draw(
+    beam ? 'energy ribbon' : 'tracer',
+    (s) => {
+      s.quad([-1, 0, 0], [1, 0, 0], [0, 1, 1], [0, 1, -1], white, beam ? Mat.Beam : Mat.Tracer);
+    },
+    [u[0], span[0], v[0], start[0], u[1], span[1], v[1], start[1], u[2], span[2], v[2], start[2]],
+    c,
+    alpha,
+    'add',
+  );
+}
+function arrow(s: Sculpt) {
+  s.rod([0, 0, -0.7], [0, 0, 0.046], 0.024, wood, Mat.Wood, 0.024, 6);
+  s.rod([0, 0, -0.052], [0, 0, 0.156], 0.065, steel, Mat.Metal, 0.004, 4);
+  for (const side of sides)
+    s.tri([0, 0, -0.494], [side * 0.068, 0, -0.735], [0, 0, -0.657], cream, Mat.Cloth);
+}
 function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low: boolean) {
   const p = point(s),
     dir = unit([s.vx, s.vy, s.vz]);
   const c = s.hostile ? warning : elements[s.element] || arc;
   const yaw = atan2(dir[0], dir[2]),
     pitch = -atan2(dir[1], hypot(dir[0], dir[2]));
-  const q = T(...p, yaw, pitch, s.kind === 'arrow' ? 0 : t * 4.187);
+  const depth = dot(sub(p, lens.eye), lens.forward);
+  if (depth <= 0.169) return;
+  const size = clamp(depth * 0.667, 0.153, 1);
+  const q = T(...p, yaw, pitch, s.kind === 'arrow' ? 0 : t * 4.187, size);
   if (s.kind === 'arrow') {
-    stage.draw(
-      'arrow-flight',
-      (s) => {
-        s.rod([0, 0, -0.7], [0, 0, 0.046], 0.024, wood, Mat.Wood, 0.024, 6);
-        s.rod([0, 0, -0.052], [0, 0, 0.156], 0.065, steel, Mat.Metal, 0.004, 4);
-        for (const side of sides)
-          s.tri([0, 0, -0.494], [side * 0.068, 0, -0.735], [0, 0, -0.657], cream, Mat.Cloth);
-      },
-      q,
-    );
+    stage.draw('arrow-flight', arrow, q);
   } else if (s.kind === 'rocket') {
     stage.draw(
       'rocket-flight',
@@ -295,16 +270,47 @@ function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low:
       },
       q,
     );
+  } else if (s.kind === 'orb') {
+    stage.draw(
+      'spell core',
+      (s) => {
+        s.oval(O, [0.103, 0.106, 0.179], white, Mat.Hot, 8, 6);
+        for (const side of sides) {
+          s.group(T(0, 0, 0, side * 0.74, PI / 2), () => s.hoop(O, 0.218, 0.012, white, Mat.Light, 15, 4));
+        }
+      },
+      q,
+      c,
+    );
   } else {
     stage.draw('orb-flight', (s) => s.oval(O, [0.146, 0.146, 0.146], white, Mat.Hot, 10, 7), q, c);
   }
   const tail = sum(p, scale(dir, s.kind === 'arrow' ? -1.251 : -0.843));
-  line(stage, tail, p, s.kind === 'shell' ? 0.094 : s.kind === 'arrow' ? 0.021 : 0.056, c, 0.692);
-  halo(stage, lens, p, s.hostile ? 0.701 : 0.613, c, 0.782);
-  if (!low && near(lens, p)) {
+  tracer(
+    stage,
+    lens,
+    tail,
+    p,
+    s.kind === 'shell' ? 0.094 : s.kind === 'arrow' ? 0.021 : 0.056,
+    c,
+    0.692,
+    s.hostile,
+  );
+  halo(stage, lens, p, size * (s.hostile ? 0.601 : s.kind === 'arrow' ? 0.169 : 0.437), c, 0.673);
+  if (!low && near(lens, p) && depth > 1.3) {
     for (let i = 0; i < 3; i++) {
       const k = (i * 0.318 + t * 2.675) % 1;
-      mote(stage, sum(lerp(p, tail, k), [0.049 * cos(i), 0.123 * k * sin(t * 6 + i), 0]), 0.024, c, 1 - k);
+      if (s.kind === 'rocket') {
+        const q = sum(p, scale(dir, -0.46 - 1.277 * k));
+        q[1] += k * 0.202;
+        haze(stage, lens, q, 0.124 + 0.262 * k, 0x80675c, 0.749 * (1 - k));
+      } else if (s.kind === 'orb') {
+        const ang = TAU * k + t * 4.835;
+        const radius = 0.211 * (1 - k);
+        const swirl = sum(scale(lens.right, radius * cos(ang)), scale(lens.up, radius * sin(ang)));
+        mote(stage, sum(lerp(p, tail, k), swirl), 0.047, c, 1 - k, 1.547, 0.569, ang);
+      } else
+        mote(stage, sum(lerp(p, tail, k), [0.049 * cos(i), 0.123 * k * sin(t * 6 + i), 0]), 0.024, c, 1 - k);
     }
   }
 }
@@ -415,7 +421,7 @@ function anchor(stage: Stage, lens: Director, q: V, f: Effect, _k: number, t: nu
   }
   stage.draw('anchor gem', (s) => s.crystal(O, 0.313, 1.057, white, Mat.Crystal), T(...p, t * 0.88), c);
   halo(stage, lens, p, 1.136, c, 0.389);
-  if (f.to) arcBolt(stage, p, point(f.to), t, 0.046, c, 0.813, low);
+  if (f.to) arcBolt(stage, lens, p, point(f.to), t, 0.046, c, 0.813, low);
   band(stage, q, f.radius, warning, 0.839, true, true);
 }
 function wave(stage: Stage, q: V, r: number, c: number, k: number, opacity: number) {
@@ -483,11 +489,14 @@ export function effects(
   const snap = view.snapshot;
   const low = !!view.overhead || e.low;
   const time = e.time;
-  for (const s of snap.projectiles) projectile(stage, lens, s, time, low);
+  for (const s of snap.projectiles) projectile(stage, lens, s, time, low || !!e.still);
+  confirmedContacts(stage, lens, e, tick, snap.effects, view.me, !!view.overhead);
   let weight = 0;
+  let dust = 0;
+  const volleys = new Map<string, number>();
   for (const f of snap.effects) {
     const k = eventTime(f, tick);
-    if (k >= 1) continue;
+    if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
     const pulse = 0.686 + 0.228 * sin(time * 6.112 + f.id * 0.412);
     const a = point(f),
       b = f.to ? point(f.to) : undefined;
@@ -500,7 +509,7 @@ export function effects(
     const r = max(f.radius, 0.12),
       fade = 1 - k;
     const inspect = near(lens, a, 24);
-    const detail = inspect && !low && weight < 132;
+    const detail = inspect && !low && !e.still && weight < 132;
     weight += inspect ? 1 : 0.249;
     if (f.kind === 'warn' || f.kind === 'wedge') {
       telegraph(stage, lens, f, k, time);
@@ -545,7 +554,7 @@ export function effects(
               false,
               false,
             ),
-          T(...q, 0, 0, 0, r, 2.669 * power, r),
+          T(...q, 0, 0, 0, r, (lens.entrance ? 0.576 : 2.669) * power, r),
           0xbb62ff,
           0.131 * power,
           'add',
@@ -557,16 +566,58 @@ export function effects(
     if (f.kind === 'shot' || f.kind === 'beam' || f.kind === 'bolt' || f.kind === 'tether') {
       if (!b) continue;
       const player = f.owner ? snap.players.find((p) => p.id === f.owner) : undefined;
-      const hero = player?.deck[player.active];
-      const actor = player && distance(f, player, 1.35) < 0.918 ? anchors.get(player.id) : undefined;
+      const actor =
+        player &&
+        f.weapon != null &&
+        player.deck[player.active]?.weapons[player.deck[player.active].weapon] === f.weapon &&
+        distance(f, player, 1.35) < 1.76
+          ? anchors.get(player.id)
+          : undefined;
       const p = actor?.muzzle ?? (f.kind === 'tether' ? sum(a, [0, 0.819, 0]) : a);
       const v = f.kind === 'tether' ? sum(b, [0, 0.672, 0]) : b;
       if (f.kind === 'shot') {
         const shell = f.radius > 0.141;
-        const dest = shell ? sum(lerp(p, v, k), [0, 2.58 * sin(k * PI), 0]) : v;
-        const source = shell ? lerp(p, dest, 0.796) : lerp(p, v, k * 0.863);
-        const tone = f.element || f.hostile ? c : 0xffbd66;
-        line(stage, source, dest, min(0.106, 0.39 * f.radius), tone, clamp(fade * 1.9));
+        const bow = f.weapon === 5 || f.weapon === 6;
+        const wand = f.weapon === 8;
+        let strength = 1;
+        if (f.weapon != null && f.owner) {
+          const key = f.owner + '/' + f.start;
+          const count = volleys.get(key) ?? 0;
+          if (count >= (low ? 3 : 9)) continue;
+          volleys.set(key, count + 1);
+          // Keep the spread legible without stacking a full-alpha tracer at the sight.
+          if (count) strength = f.weapon === 1 ? 0.443 : 0.287;
+        }
+        const distanceToHit = hypot(...sub(v, p));
+        // Hitscan impacts still appear immediately. Limit the visible trail
+        // to the last few metres of its flight, including for crossfire.
+        const head = min(1, (bow ? 0.181 : 0.294) + (bow ? 1.39 : 2.527) * k);
+        const dest = shell ? sum(lerp(p, v, k), [0, 2.58 * sin(k * PI), 0]) : lerp(p, v, head);
+        const tail = max(k * 0.872, head - 6.718 / max(0.01, distanceToHit));
+        const source = shell ? lerp(p, dest, 0.796) : lerp(p, v, tail);
+        const tone = f.hostile ? c : shotTone(f.weapon ?? 0, f.element);
+        if (bow && head < 1 && !low && !e.still) {
+          const delta = unit(sub(v, p));
+          stage.draw(
+            'arrow-flight',
+            arrow,
+            T(...dest, atan2(delta[0], delta[2]), -atan2(delta[1], hypot(delta[0], delta[2])), 0, 0.87),
+          );
+        }
+        if (wand && head < 1 && !e.still) {
+          mote(stage, dest, 0.087, tone, strength, 1.376, time * 3.86, 0.393);
+          halo(stage, lens, dest, 0.279, tone, 0.568 * strength);
+        }
+        tracer(
+          stage,
+          lens,
+          source,
+          dest,
+          min(0.092, (f.weapon === 2 ? 0.717 : bow ? 0.357 : 0.522) * f.radius),
+          tone,
+          clamp(fade * 1.9) * 0.918 * strength * (e.still ? 0.53 : 1),
+          f.hostile || shell,
+        );
         if (shell)
           stage.draw(
             'round',
@@ -574,19 +625,45 @@ export function effects(
             T(...dest),
             tone,
           );
-        if (detail && !shell && k < 0.42) halo(stage, lens, dest, 0.293, tone, 0.472);
-      } else if (f.kind === 'bolt') arcBolt(stage, p, v, time, 0.511 * f.radius, c, clamp(2 * fade), !detail);
+        if (detail && !shell && f.owner === view.me && f.weapon != null && dust < 4 && head >= 1) {
+          surfaceDust(stage, lens, v, k, f.id);
+          dust++;
+        }
+      } else if (f.kind === 'bolt')
+        arcBolt(stage, lens, p, v, time, 0.511 * f.radius, c, clamp(2 * fade), !detail);
       else if (f.kind === 'beam') {
-        line(stage, p, v, f.radius * 0.355, c, clamp(fade * 3));
-        line(stage, p, v, f.radius * 0.135, 0xfffcf4, clamp(fade * 1.857));
+        const beamTone = f.weapon != null ? shotTone(f.weapon, f.element) : c;
+        tracer(
+          stage,
+          lens,
+          p,
+          v,
+          f.radius * 0.411,
+          beamTone,
+          clamp(fade * 3) * (e.still && !f.hostile ? 0.591 : 1),
+          true,
+        );
         if (detail) {
-          halo(stage, lens, v, f.radius * 2.444 + 0.561, c, 0.781 * fade);
-          sparks(stage, v, c, k, min(1.896, 0.817 + f.radius), 4, f.id);
+          if (f.weapon === 7) {
+            const d = unit(sub(v, p));
+            const across = unit(cross(d, UP));
+            const up = cross(d, across);
+            for (let i = 0; i < 5; i++) {
+              const u = (i * 0.2 + k * 1.713) % 1;
+              const a = TAU * (u * 1.513 - k * 1.233);
+              const pos = sum(lerp(p, v, u), sum(scale(across, 0.086 * cos(a)), scale(up, 0.086 * sin(a))));
+              if (dot(sub(pos, lens.eye), lens.forward) > 2.1)
+                mote(stage, pos, 0.031, beamTone, fade * 0.746);
+            }
+          } else if (dot(sub(v, lens.eye), lens.forward) > 2.1) {
+            halo(stage, lens, v, min(1.073, f.radius * 2.444 + 0.417), beamTone, 0.611 * fade);
+            if (f.weapon == null) sparks(stage, v, c, k, min(1.896, 0.817 + f.radius), 4, f.id);
+          }
         }
       } else {
         const heal = f.text === 'Heal';
         const tone = heal ? 0x5dff93 : c;
-        line(stage, p, v, max(0.022, min(0.061, f.radius * 0.47)), tone, pulse);
+        tracer(stage, lens, p, v, max(0.022, min(0.061, f.radius * 0.47)), tone, pulse, true);
         if (detail)
           for (let i = 0; i < 4; i++) {
             const progress = (time * 1.683 + 0.243 * i) % 1;
@@ -594,11 +671,6 @@ export function effects(
             mote(stage, q, 0.126, tone, 0.851, 1, time * 0.59, 0.52);
           }
         band(stage, ground(lens.layout, f.to!), 0.766, tone, pulse, true);
-      }
-      if (actor && hero && k < 0.457 && detail) {
-        const id = hero.weapons[hero.weapon];
-        if (!weapons[id]?.melee)
-          flash(stage, lens, p, sub(v, p), time, f.element ? c : 0xffb443, 0.59 * fade, low);
       }
       continue;
     }
@@ -617,10 +689,13 @@ export function effects(
       continue;
     }
     if (f.kind === 'strike') {
+      // Weapon arcs attach to the presented blade. The end of the range
+      // vector is not evidence that a target was hit.
+      if (f.weapon != null && f.owner && anchors.has(f.owner)) continue;
       if (b) {
         const yaw = atan2(b[0] - a[0], b[2] - a[2]);
         if (f.owner !== view.me) arcTrail(stage, a, yaw, r, k, c);
-        if (detail) sparks(stage, b, c, k, 0.918, 7, f.id);
+        if (detail && f.weapon == null) sparks(stage, b, c, k, 0.918, 7, f.id);
       } else wave(stage, q, r, c, k, 0.924);
       continue;
     }
@@ -655,16 +730,16 @@ export function effects(
         for (let j = 0; j < 5; j++) {
           const a = (TAU * j) / 5 + k;
           const v: V = sum(core, [sin(a) * size, 0.413, cos(a) * size]);
-          arcBolt(stage, core, v, time, 0.027, c, fade, true);
+          arcBolt(stage, lens, core, v, time, 0.027, c, fade, true);
         }
       }
-      if (inspect || !low) sparks(stage, core, c, k, radius * 1.491, detail ? 17 : 4, f.id);
+      if (!e.still && (inspect || !low)) sparks(stage, core, c, k, radius * 1.191, detail ? 13 : 4, f.id);
       continue;
     }
     if (f.kind === 'spark') {
       const hit = f.crit ? 0xffbe47 : f.element || f.hostile ? c : 0xffdba4;
       if (!low || inspect) halo(stage, lens, a, f.crit ? 0.772 : 0.473, hit, fade * 0.714);
-      sparks(stage, a, hit, k, f.crit ? 1.321 : 0.774, detail ? 8 : 3, f.id);
+      if (!e.still) sparks(stage, a, hit, k, f.crit ? 1.321 : 0.774, detail ? 8 : 3, f.id);
       continue;
     }
     if (

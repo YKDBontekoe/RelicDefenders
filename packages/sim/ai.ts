@@ -53,12 +53,18 @@ function tell(
   v.tell = delay;
   const help = kind === 'Heal' || kind === 'Haste';
   const warning = kind === 'Disable' || kind === 'Drain' || kind === 'Heal';
-  a.fx(wedge ? 'wedge' : warning ? 'tether' : 'warn', wedge || warning ? v : dest, radius, delay, {
-    hostile: !help,
-    to: wedge || warning ? dest : undefined,
-    text: kind === 'Hit' ? undefined : kind,
-    element: v.kind === 13 ? 2 : kind === 'Drain' ? 4 : kind === 'Disable' || kind === 'Breach' ? 3 : 0,
-  });
+  e.warning = a.fx(
+    wedge ? 'wedge' : warning ? 'tether' : 'warn',
+    wedge || warning ? v : dest,
+    radius,
+    delay,
+    {
+      hostile: !help,
+      to: wedge || warning ? dest : undefined,
+      text: kind === 'Hit' ? undefined : kind,
+      element: v.kind === 13 ? 2 : kind === 'Drain' ? 4 : kind === 'Disable' || kind === 'Breach' ? 3 : 0,
+    },
+  );
 }
 function launch(a: Arena, e: EnemyState) {
   const origin = centerOf(e.view);
@@ -85,6 +91,7 @@ function launch(a: Arena, e: EnemyState) {
 }
 function resolve(a: Arena, e: EnemyState) {
   const v = e.view;
+  e.warning = undefined;
   e.cd = v.kind === 1 ? 46 : v.kind === 10 ? 70 : 29;
   switch (e.purpose) {
     case 'Hit': {
@@ -268,7 +275,7 @@ function conditions(a: Arena, e: EnemyState) {
   }
   if (a.world.map === 7 && v.kind === 2) v.hidden = !e.reveal && age % 180 < 108;
   if (v.flying) {
-    const altitude = a.nav.height(v.x, v.z) + e.air + Math.sin(age * 0.11 + v.id) * 0.22;
+    const altitude = a.nav.airFloor(v.x, v.z) + e.air + Math.sin(age * 0.11 + v.id) * 0.22;
     v.y = Math.max(altitude, v.y - 0.145);
   } else if (!a.training) v.y = a.nav.height(v.x, v.z);
 }
@@ -348,6 +355,9 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
   const v = e.view;
   if (v.boss >= 0) {
     phases(a, e);
+    // A non-interrupting stagger or a second boss's entrance suspends the
+    // cast timer. The warning must stay visible for every remaining tick.
+    if (e.warning && (e.stunned || a.world.bossIntro > 0)) e.warning.end = a.tick + v.tell;
     if (a.world.bossIntro > 0) return;
   }
   conditions(a, e);
@@ -382,7 +392,11 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
     return;
   }
   const pursue = !!hero && (v.kind === 2 || v.kind === 9 || v.kind === 18);
-  if (hero && (pursue || close(v, hero.view, Math.min(4, reach + 0.45)))) {
+  if (
+    hero &&
+    (pursue || close(v, hero.view, Math.min(4, reach + 0.45))) &&
+    (!v.flying || a.physics.clear(centerOf(v), at(hero.view, 0.6)))
+  ) {
     if (within(v, hero.view, reach + 0.45)) strike(a, e, hero.view, hero.view.id);
     else advance(a, e, hero.view);
     return;
@@ -394,7 +408,7 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
       return;
     }
   }
-  if (core && within(v, core, reach + 1)) {
+  if (core && within(v, core, reach + 1) && (!v.flying || a.physics.clear(centerOf(v), at(core, 0.6)))) {
     v.hidden = false;
     strike(a, e, core, 'core');
     return;

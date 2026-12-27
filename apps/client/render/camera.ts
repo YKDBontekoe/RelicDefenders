@@ -5,6 +5,7 @@ import { enemies, maps, weapons } from '../../../packages/content';
 import { defaultAppearance } from '../../../packages/progression/catalog';
 import { bodyScale } from './costumes';
 import { eyeHeight } from './portraits';
+import { Discharge } from './discharge';
 import {
   type V,
   unit,
@@ -87,10 +88,19 @@ function boundary(o: V, d: V, extent: number) {
   return min(tx, tz);
 }
 export const campSlots: V[] = [
-  [-0.69, 0, 0.25],
-  [0.69, 0, 0.25],
-  [-1.95, 0, -0.17],
-  [1.95, 0, -0.17],
+  [-0.67, 0, 0.2],
+  [0.67, 0, 0.2],
+  [-1.733, 0, 1.172],
+  [1.733, 0, 1.172],
+];
+const pairSlots: V[] = [
+  [-0.778, 0, 0.07],
+  [0.778, 0, 0.07],
+];
+const trioSlots: V[] = [
+  [0, 0, 1.128],
+  [1.227, 0, -0.062],
+  [-1.227, 0, -0.062],
 ];
 export const atlas: V[] = [
   [-1.12, 0.8, -5.7],
@@ -112,6 +122,10 @@ export class Director implements CameraFrame {
   speaker = -1;
   dialogueBlend = 0;
   dialogueDepth = 0;
+  entrance?: { id: number; height: number; radius: number; distance: number };
+  private shotId = -1;
+  private shotOffset = 0;
+  private shotTime = 0;
   width = 1;
   height = 1;
   eye: V = [0, 0, -5];
@@ -126,7 +140,7 @@ export class Director implements CameraFrame {
   localOpacity = 1;
   private mode = '';
   private view?: View;
-  private recoil = 0;
+  release = new Discharge();
   private follow = 3.35;
   private lens = 0;
   private offset = 0.86;
@@ -134,7 +148,6 @@ export class Director implements CameraFrame {
   private pivot: V = [0, 1.4, 0];
   private cameraDistance = 4;
   private pitchAdjust = 0;
-  private previousShot = false;
   private direction(yaw: number, pitch: number) {
     this.forward = direction(yaw, pitch);
     this.right = [cos(yaw), 0, -sin(yaw)];
@@ -165,6 +178,8 @@ export class Director implements CameraFrame {
         : mode;
     const instant = key !== this.mode;
     this.mode = key;
+    this.entrance = undefined;
+    if (instant || view.mode !== 'mission' || !view.snapshot.bossIntro) this.shotId = -1;
     this.localOpacity = 1;
     this.shadowOrigin = [0, 0, 0];
     const yaw = view.yaw ?? 0;
@@ -191,11 +206,18 @@ export class Director implements CameraFrame {
       this.shadowOrigin = [0, 1.01, 0];
       this.shadowExtent = 6.9;
     } else if (view.mode === 'camp') {
-      const single = view.heroes.filter(Boolean).length === 1 ? view.heroes.findIndex(Boolean) : -1;
+      const count = view.heroes.filter(Boolean).length;
+      const single = count === 1 ? view.heroes.findIndex(Boolean) : -1;
       this.solo = single >= 0;
+      // Stagger the back row so the wings can frame the party without
+      // intercepting the outer heroes' projected click targets.
       this.campSlots = this.solo
         ? campSlots.map((p, i): V => (i === single ? [-0.274, 0, 0.069] : p))
-        : campSlots;
+        : view.heroes.slice(0, count).every(Boolean) && count === 2
+          ? pairSlots
+          : view.heroes.slice(0, count).every(Boolean) && count === 3
+            ? trioSlots
+            : campSlots;
       this.orbit(
         [0, this.solo ? 1.023 : 0.94, -0.05],
         0.032 * sin(yaw),
@@ -242,6 +264,8 @@ export class Director implements CameraFrame {
         this.layout = layout(snap.map, snap.config.seed, snap.state);
       }
       const player = snap.players.find((p) => p.id === view.me) ?? snap.players[0];
+      if (instant) this.release = new Discharge();
+      if (player) this.release.sample(player, snap, dt, view);
       const hero = player?.deck[player.active];
       const at = player ? point(player) : point(this.layout.spawn);
       const pYaw = view.yaw ?? player?.yaw ?? 0;
@@ -260,6 +284,21 @@ export class Director implements CameraFrame {
       const build = !!view.building,
         aim = !!view.aiming && !melee && !build;
       const motion = !view.fixed && !view.reducedMotion;
+      // Move in beside the visitor on approach. A camera directly behind
+      // the hero would conceal both the artisan's hands and the workbench.
+      // Keep yaw, pitch and every shot/aim mode under the player's control.
+      let visiting = 0;
+      if (snap.map === 10 && motion && !build && !view.aiming && !view.steady && view.focusEnemy == null) {
+        for (const npc of this.layout.npcs) {
+          const dx = npc.x - at[0],
+            dz = npc.z - at[2],
+            d = hypot(dx, dz);
+          if (d > 4.7 || d < 0.24 || abs(npc.y - at[1]) > 1.3) continue;
+          const facing = (sin(pYaw) * dx + cos(pYaw) * dz) / d;
+          const focus = clamp((4.7 - d) * 0.512) * clamp((facing - 0.711) * 3.759);
+          visiting = max(visiting, focus * focus * (3 - 2 * focus));
+        }
+      }
       const base = clamp(view.distance ?? 3.08, 1.8, 9.5);
       const dist = view.fixed
         ? base
@@ -278,16 +317,16 @@ export class Director implements CameraFrame {
       const lens = fov * (!motion ? 1 : aim ? 0.81 : run ? 1.045 : 1);
       const speed = clamp(view.smoothing ?? 0.36);
       const k = instant || !speed || view.reducedMotion ? 1 : 1 - Math.exp(-dt * (32 - 24 * speed));
-      this.follow = mix(this.follow, dist, k);
+      const visitDistance = min(dist, 3.456);
+      const visitOffset = min(1.919, 0.665 * visitDistance * Math.tan(lens / 2) * aspect);
+      this.follow = mix(this.follow, mix(dist, visitDistance, visiting), k);
       this.rise = mix(this.rise, rise, k);
-      this.offset = mix(this.offset, shoulder, k);
+      this.offset = mix(this.offset, mix(shoulder, (view.shoulder ?? 1) * visitOffset, visiting), k);
       this.pitchAdjust = mix(this.pitchAdjust, build && !view.fixed ? -0.24 : 0, k);
       this.lens = mix(this.lens, lens, k);
-      this.fov = this.lens;
-      if (view.firing && !this.previousShot && motion && !view.steady) this.recoil = aim ? 0.007 : 0.011;
-      this.previousShot = !!view.firing;
-      this.recoil *= Math.exp(-dt * 12);
-      this.direction(pYaw, clamp(pPitch + this.pitchAdjust + this.recoil, -1.54, 1.54));
+      const kick = motion && !view.steady && !build ? this.release.cameraKick : 0;
+      this.fov = this.lens + kick * (aim ? 0.0039 : 0.0092);
+      this.direction(pYaw, clamp(pPitch + this.pitchAdjust, -1.54, 1.54));
       const target: V = [
         at[0],
         at[1] + (player.slideTicks > 0 || player.state === 'down' ? 0.86 : 1.42),
@@ -310,18 +349,81 @@ export class Director implements CameraFrame {
       );
       this.cameraDistance = min(limit, mix(this.cameraDistance, limit, k));
       this.eye = sum(this.pivot, scale(dir, this.cameraDistance));
+      // Recoil moves the lens along its sightline. Never rotate the aim ray
+      // or perturb shoulder smoothing, even while firing into a small target.
+      if (kick > 0) {
+        const back = scale(this.forward, -1);
+        const clearance = min(
+          (castLevel(this.eye, back, this.layout, 0.2)?.time ?? Infinity) - 0.05,
+          boundary(this.eye, back, b + 0.15),
+        );
+        this.eye = sum(this.eye, scale(back, clamp(clearance, 0, kick * (aim ? 0.031 : 0.072))));
+      }
       this.localOpacity = clamp((this.cameraDistance - 0.42) / 0.88);
+      if (view.focusEnemy != null && !build) {
+        const foe = snap.enemies.find((e) => e.id === view.focusEnemy && !e.hidden && e.hp > 0);
+        if (foe) {
+          const def = foe.boss >= 0 ? maps[foe.boss] : enemies[foe.kind];
+          const delta = sub([foe.x, foe.y + (def?.height ?? 1.8) * 0.55, foe.z], this.eye);
+          this.direction(atan2(delta[0], delta[2]), atan2(delta[1], hypot(delta[0], delta[2])));
+        }
+      }
       this.shadowExtent = view.lowEffects ? 18 : 23;
       this.shadowOrigin = sum(this.pivot, scale(direction(pYaw, 0), min(10, this.shadowExtent * 0.47)));
-      if (snap.bossIntro > 0 && boss && !view.fixed && !view.reducedMotion) {
-        const focus: V = [boss.x, boss.y + (maps[boss.boss]?.height ?? 3.6) * 0.52, boss.z];
-        const action = clamp(snap.bossIntro * 0.09);
-        const side = direction(boss.yaw + 0.42, 0.03);
-        const start = sum(focus, scale(side, 7.8 + min(2, snap.bossIntro * 0.038)));
+      if (snap.bossIntro > 0 && boss && motion && !build && player.state === 'alive') {
+        const { height, radius } = maps[boss.boss];
+        const focus: V = [boss.x, boss.y + height * 0.417, boss.z];
+        // Pick a clear side of the lane once. Holding that choice prevents
+        // a cut whenever an enemy advances through the shot.
+        if (this.shotId !== boss.id) {
+          this.shotId = boss.id;
+          this.shotTime = 0;
+          let best = -1;
+          for (const offset of [0.431, 0.316, -0.316, -0.51, 0.766, -0.766, 0]) {
+            const dir = direction(boss.yaw + offset, -0.049);
+            const score = min(
+              height * 2.52,
+              castLevel(focus, dir, this.layout, 0.66)?.time ?? Infinity,
+              boundary(focus, dir, b - 0.8),
+            );
+            if (score > best) {
+              this.shotOffset = offset;
+              best = score;
+            }
+            if (best >= height * 2.52) break;
+          }
+        }
+        this.shotTime = max(this.shotTime + dt, (90 - snap.bossIntro) / 30);
+        const movement = clamp(this.shotTime / 2.67);
+        const action = 1 - (1 - clamp(snap.bossIntro / 11)) ** 2;
+        const yaw = boss.yaw + this.shotOffset * (1.112 - movement * 0.303);
+        const tilt = -0.016 + movement * 0.075;
+        const side = direction(yaw, -tilt);
+        const boom = height * (2.417 - movement * 0.29);
+        const distance = max(
+          height,
+          min(
+            boom,
+            (castLevel(focus, side, this.layout, 0.337)?.time ?? Infinity) - 0.05,
+            boundary(focus, side, b - 0.37),
+          ),
+        );
+        const start = sum(focus, scale(side, distance));
         this.eye = lerp(this.eye, start, action);
-        const look = unit(lerp(this.forward, unit(sub(focus, start)), action));
-        this.direction(atan2(look[0], look[2]), Math.asin(look[1]));
-        this.shadowOrigin = focus;
+        const initial = atan2(this.forward[0], this.forward[2]);
+        const turn = yaw + PI - initial;
+        this.direction(
+          initial + action * atan2(sin(turn), cos(turn)),
+          mix(Math.asin(this.forward[1]), tilt, action),
+        );
+        this.fov = mix(
+          this.fov,
+          2 * Math.atan((height * 0.945 + (1 - movement) * 0.064 * height) / distance),
+          action,
+        );
+        this.shadowOrigin = lerp(this.shadowOrigin, focus, action);
+        this.shadowExtent = mix(this.shadowExtent, height * 1.94, action);
+        if (action > 0.94) this.entrance = { id: boss.id, distance, radius, height };
       }
       const talking = view.talkingTo ?? -1;
       if (this.layout.npcs[talking]) this.speaker = talking;
@@ -365,6 +467,20 @@ export class Director implements CameraFrame {
       }
     }
   }
+  /** While the entrance is full-screen, clear only silhouettes that would
+   * hide the boss. Never edit the snapshot, targeting, or combat visibility. */
+  coversEntrance(p: V, radius: number, height: number) {
+    const frame = this.entrance;
+    if (!frame) return false;
+    const rel: V = [p[0] - this.eye[0], p[1] + height * 0.5 - this.eye[1], p[2] - this.eye[2]];
+    const depth = dot(rel, this.forward);
+    if (depth < -radius || depth > frame.distance + radius) return false;
+    const size = clamp(depth / frame.distance);
+    return (
+      abs(dot(rel, this.right)) < frame.radius * size * 1.21 + radius * 1.37 + 0.086 &&
+      abs(dot(rel, this.up)) < frame.height * size * 0.632 + height * 0.58 + radius * 0.25
+    );
+  }
   project(x: number, y: number, z: number): Projection {
     const p: V = [x - this.eye[0], y - this.eye[1], z - this.eye[2]];
     const depth = dot(this.forward, p);
@@ -395,13 +511,22 @@ export class Director implements CameraFrame {
     const hit = castLevel(this.eye, d, this.layout);
     return hit ? { ...toPoint(sum(this.eye, scale(d, hit.time))), surface: hit.surface } : null;
   }
+  lineOfSight(from: Point, to: Point) {
+    if (this.view?.mode !== 'mission') return false;
+    const origin = point(from),
+      delta = sub(point(to), origin);
+    const length = hypot(...delta);
+    if (length < EPS) return true;
+    const hit = castLevel(origin, scale(delta, 1 / length), this.layout);
+    return !hit || hit.time >= length - 0.01;
+  }
   fireAim() {
     const view = this.view;
     const fallback = { yaw: view?.yaw ?? 0, pitch: view?.pitch ?? 0 };
     if (view?.mode !== 'mission' || view.overhead || view.building) return fallback;
     const me = view.snapshot.players.find((p) => p.id === view.me);
     if (!me) return fallback;
-    const origin: V = [me.x, me.y + 1.35, me.z],
+    const origin: V = [me.x, me.y + (me.state === 'down' ? 0.65 : 1.35), me.z],
       ray = this.forward;
     let t = castLevel(this.eye, ray, this.layout)?.time ?? 80;
     for (const enemy of view.snapshot.enemies) {

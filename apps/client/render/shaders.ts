@@ -8,6 +8,11 @@ struct Light {
   position: vec4f,
   energy: vec4f,
 }
+struct Field {
+  origin: vec4f,
+  sector: vec4f,
+  color: vec4f,
+}
 struct Uniforms {
   camera: mat4x4f,
   eye: vec4f,
@@ -25,11 +30,19 @@ struct Uniforms {
   mist: vec4f,
   lights: array<Light, 8>,
   presentation: vec4f,
+  fieldCount: vec4f,
+  fields: array<Field, 16>,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 fn shadowPosition(p:vec3f) -> vec3f {
   let d=p-u.shadow.xyz;
   return vec3f(dot(d,u.tangent.xyz)*u.shadow.w, dot(d,u.binormal.xyz)*u.shadow.w, dot(d,u.sun.xyz)*u.tangent.w+0.5);
+}
+fn roundSun(ray:vec3f)->f32{
+ let facing=dot(u.sun.xyz,u.fwd.xyz);
+ if(facing<.2){return 0.;}
+ let delta=ray/max(.001,dot(ray,u.fwd.xyz))-u.sun.xyz/facing;
+ return max(0.,1.-.5*dot(delta,delta)*facing*facing);
 }
 `;
 const mesh = /* wgsl */ `
@@ -51,7 +64,26 @@ fn deform(v:Vertex,m:Bone) -> vec3f {
   let p=vec4f(v.p,1.);
   var w=vec3f(dot(p,m.x),dot(p,m.y),dot(p,m.z));
   let t=u.eye.w;
-  let kind=u32(round(v.surface.w*255.));
+  let kind=u32(round(v.surface.w*255.)) & 127u;
+  if(kind==39u){
+    let loose=1.-smoothstep(.936,2.411,p.y);
+    let gust=sin(t*2.114+p.x*4.178+p.y*2.737)*.092+.021*sin(w.y*7.7-t*1.46);
+    w+=vec3f(m.x.z,m.y.z,m.z.z)*loose*gust;
+    w.y+=loose*.041*sin(t*3.114+p.y*1.635);
+  }
+  if(kind==38u){
+    let loose=1.-smoothstep(3.21,3.617,p.y);
+    let gust=sin(t*3.61+w.x*1.713+w.z*.871)*.061+.027*sin(w.y*7.7-t*1.46);
+    w+=vec3f(m.x.z,m.y.z,m.z.z)*loose*gust;
+    w.y+=loose*abs(gust)*.153;
+  }
+  if(kind==37u){
+    let loose=smoothstep(.058,.339,-p.y);
+    let lateral=vec3f(m.x.x,m.y.x,m.z.x);
+    let normal=vec3f(m.x.z,m.y.z,m.z.z);
+    let phase=t*2.7+p.y*6.71+p.x*4.34;
+    w+=loose*(lateral*(.008*sin(phase)+.005*cos(phase*1.76))+normal*.004*sin(phase*1.51));
+  }
   if(kind==35u || kind==36u){
     let tail=kind==36u;
     let weight=select(smoothstep(-.02,1.31,-p.y),smoothstep(.162,.896,-p.z),tail);
@@ -97,7 +129,9 @@ export const shadowSource =
   mesh +
   /* wgsl */ `
 @vertex fn vertexMain(v:Vertex) -> @builtin(position) vec4f {
-  return vec4f(shadowPosition(deform(v,pose(v))),1.);
+  let bone=pose(v);
+  if(bone.tint.a < -.548){return vec4f(0.,0.,-1.,1.);}
+  return vec4f(shadowPosition(deform(v,bone)),1.);
 }
 @fragment fn fragmentMain() {}
 `;
@@ -171,9 +205,62 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
   }
   return mix(mist,c,factor);
 }
+// A sphere intersecting the visible floor. The radius shortens uphill and
+// across a channel exactly as a distance check does in the simulation. The
+// arc itself uses the horizontal direction, including for hanging towers.
+fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
+  if(!terrain || n.y<.497 || u.fieldCount.x<.5){return rgb;}
+  var painted=rgb;
+  let t=u.eye.w;
+  let aa=clamp(dist*.00197,.016,.091);
+  for(var i=0u;i<u32(u.fieldCount.x);i++){
+    let f=u.fields[i];
+    let delta=p-f.origin.xyz;
+    let radius=f.origin.w;
+    let distance2=dot(delta,delta);
+    if(distance2>(radius+aa)*(radius+aa)){continue;}
+    let distance=sqrt(distance2);
+    let radial=length(delta.xz);
+    let width=max(aa,.052);
+    let d=distance-radius;
+    let strength=f.color.w;
+    let isWarning=f.sector.w>=0.;
+    var coverage=1.-smoothstep(-aa,aa,d);
+    var edge=1.-smoothstep(width-aa,width+aa,abs(d));
+    if(f.sector.z>-.9999){
+      let horizontal=dot(delta.xz,f.sector.xy);
+      let gap=(horizontal-radial*f.sector.z)/max(.21,sqrt(max(0.,1.-f.sector.z*f.sector.z)));
+      if(gap< -aa){continue;}
+      let sectorSide=1.-smoothstep(.0,width+aa,abs(gap));
+      edge=max(edge,sectorSide);
+      coverage*=smoothstep(-aa,aa,gap);
+    }
+    let forward=dot(delta.xz,f.sector.xy);
+    let across=dot(delta.xz,vec2f(-f.sector.y,f.sector.x));
+    let stripes=.5+.5*cos(across*17.+forward*15.-t*3.);
+    var fill=.119+smoothstep(-.526,0.,d)*.178;
+    if(isWarning){
+      let k=f.sector.w;
+      let sweep=abs(distance-radius*(1.-k));
+      edge=max(edge,(1.-smoothstep(.0,width+aa,sweep))*.786);
+      fill=.199+k*.141+.177*smoothstep(.35,.68,stripes);
+    }else if(d < -.086&&d>-.274){
+      let theta=atan2(across,forward);
+      let dash=smoothstep(.134,.34,cos(theta*round(radius*4.3)-t*1.94));
+      edge=max(edge,dash*.735*(1.-smoothstep(.0,aa+.019,abs(d+.161))));
+    }
+    let opacity=strength*clamp(max(edge*.961,coverage*fill),0.,1.);
+    painted=mix(painted,f.color.rgb*(1.021+edge*.467),opacity);
+  }
+  return painted;
+}
 @fragment fn fragmentMain(f:Visible) -> @location(0) vec4f {
-  let material=u32(round(f.surface.a*255.));
-  let id=select(material,select(1u,12u,material==36u),material==35u||material==36u);
+  let packed=u32(round(f.surface.a*255.));
+  let material=packed & 127u;
+  let terrain=packed>=128u;
+  let fabric=select(1u,12u,material==36u||material==37u);
+  let id=select(select(material,fabric,material>=35u&&material<=39u),8u,material==40u);
+  let footprint=max(abs(dpdx(f.p.xz)),abs(dpdy(f.p.xz)));
   let eye=normalize(u.eye.xyz-f.p);
   let dist=length(u.eye.xyz-f.p);
   let dep=1./f.clip.w;
@@ -184,6 +271,22 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
   let t=u.eye.w;
   let base=f.surface.rgb*f.tint.rgb;
   var albedo=base*base;
+  // A defeated actor still occupies its ordinary instanced mesh. Consume
+  // its silhouette in bind space so glowing fragments follow falling limbs.
+  let dissolving=f.tint.a<0.;
+  let alphaOut=select(dep,f.tint.a,!dissolving && f.tint.a<1.);
+  var fringe=vec3f(0.);
+  if(dissolving){
+    let p=f.original;
+    let uv=p.xy*vec2f(.65,.39)+p.z*vec2f(.27,-.23);
+    let grit=textureSampleLevel(brush,wrap,uv,0.);
+    let noise=clamp(.5+(grit.r-.5)*1.84+(grit.a-.5)*.51,.0,1.);
+    let rise=smoothstep(-.044,1.947,p.y+.193*sin(p.x*8.371+p.z*6.574));
+    let margin=.018+rise*.588+noise*.374-clamp(-f.tint.a,0.,1.);
+    if(margin<0.){discard;}
+    let glow=1.-smoothstep(.0,.083,margin);
+    fringe=glow*mix(vec3f(1.59,.196,.059),vec3f(2.78,1.423,.461),glow);
+  }
   if(id==22u||id==23u){
     let r=clamp(length(f.original.xz),0.,1.);
     if(id==22u){return vec4f(albedo,f.tint.a*(1.-smoothstep(.0,1.,r)));}
@@ -193,6 +296,22 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
     let edge=abs(sin((f.p.x-f.p.z)*9.+t*4.));
     let k=select(1.,.52+.7*smoothstep(.65,.72,edge),id==25u);
     return vec4f(albedo*2.*k,f.tint.a);
+  }
+  if(id==41u || id==42u){
+    // Endpoints carry different widths. X and Z hold the respective
+    // signed distances, so their sum remains continuous along the ribbon.
+    let beam=id==42u;
+    let x=abs(f.original.x+f.original.z);
+    let core=1.-smoothstep(.0,.346,x);
+    let wing=1.-smoothstep(.011,1.,x);
+    let tip=smoothstep(.0,.136,f.original.y)*(1.-smoothstep(.931,1.,f.original.y));
+    let along=select((.37+.63*f.original.y)*tip,.84+.16*tip,beam);
+    let visibility=select(smoothstep(.79,5.63,dep),.07+.93*smoothstep(.19,4.14,dep),beam);
+    let color=mix(albedo,vec3f(1.),core*select(.412,.671,beam));
+    let center=length(vec2f(dot(eye,u.right.xyz),dot(eye,u.up.xyz)))/u.up.w;
+    let clearAim=mix(.429,1.,max(smoothstep(.058,.367,center),smoothstep(4.7,9.,dep)));
+    let alpha=f.tint.a*visibility*along*clearAim*(.37*wing+.63*core);
+    return vec4f(color*select(2.42,2.52,beam),alpha);
   }
   if(id==18u){return vec4f(albedo,dep);}
   if(id==32u){
@@ -217,7 +336,7 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
   if(id==4u||id==5u||id==17u){
     let k=select(2.2,5.2,id==5u||id==17u);
     let value=fog(f.p,eye,dist,albedo*k+.06);
-    return vec4f(value,select(dep,f.tint.a,f.tint.a<1.));
+    return vec4f(value+fringe,alphaOut);
   }
   if(id==13u || id==21u){
     let tone=mix(.72,1.1,n.y*.5+.5)+max(0.,dot(n,u.sun.xyz))*.5;
@@ -283,7 +402,10 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
     emit=albedo*(.75+rim*.98+sin(t*2.+f.p.y*3.)*.28);
     c*=1.13;
   } else if(id==7u||id==26u){
-    c*=.81+grain.r*.42;
+    let leaves=textureSampleLevel(brush,wrap,coord*.44+grain.y*.134,0.);
+    let scale=smoothstep(.417,.669,leaves.g+rough*.43);
+    c*=.696+grain.r*.367+scale*.248;
+    c=mix(c,c*vec3f(1.233,1.108,.831),smoothstep(.497,.611,strokes.b)*max(0.,n.y));
     spec=.035;
   } else if(id==8u||id==15u||id==16u||id==20u||id==27u||id==29u||id==30u){
     let v=grain.x*.62+strokes.y*.38;
@@ -291,6 +413,19 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
     let edge=smoothstep(.54,.65,grain.y+rough*.25);
     c=mix(c,c*1.17,edge);
     if(id==20u){c+=vec3f(.18)*smoothstep(.95,.99,strokes.b)*textureFade;}
+    if(id==16u && abs(n.y)>.21 && abs(n.y)<.917){
+      let a=abs(n);
+      let face=select(world.xy,world.zy,a.x>=a.z);
+      let k=face/vec2f(.249,.219);
+      let tile=k+vec2f(floor(k.y)*.5,0.);
+      let row=fract(tile);
+      let seam=min(min(row.x,1.-row.x),row.y);
+      let patina=fract(sin(dot(floor(tile),vec2f(4.451,7.341)))*316.83);
+      let detail=1.-smoothstep(16.,62.,dist);
+      let shadow=.792+.23*smoothstep(.001,.096,seam);
+      let rim=.16*smoothstep(.851,.987,row.y);
+      c*=mix(1.,(shadow+rim)*(.855+.273*patina),detail);
+    }
     if(id==15u||id==30u||id==29u){
       let wall=id==30u;
       let rimStone=id==29u;
@@ -319,7 +454,7 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
       let grass=textureSampleLevel(brush,wrap,world.xz*.323+rough*.037,0.);
       let blades=max(0.,rough+grass.b-.43);
       let weeds=smoothstep(.536,.612,grass.y+rough*.082);
-      c*=1.+textureFade*(blades*.33+weeds*.116);
+      c*=1.+textureFade*(blades*.445+weeds*.16);
       c=mix(c,c*vec3f(.48,.72,.697),smoothstep(.49,.632,grain.x+strokes.y*.115)*.729);
     }
   } else if(id==31u){
@@ -338,7 +473,10 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
     c=mix(albedo*(.737+.655*ripple),reflection,.054+rim*.36);
     c+=vec3f(.296,.687,.748)*(glint+.346*crest)+u.sunlight.xyz*(shine+.338*sparkle);
     c*=.517+.491*shade;
-    return vec4f(fog(f.p,eye,dist,c),-dep);
+    let surface=fog(f.p,eye,dist,c);
+    let marked=fields(surface,terrain,f.p,n,dist);
+    let accent=smoothstep(.24,.56,length(marked-surface));
+    return vec4f(mix(marked,marked*1.456+vec3f(.122,.083,.013),accent),-dep);
   } else if(id==10u||id==19u){
     let bands=textureSampleLevel(brush,wrap,world.xz*vec2f(.05,.125)+vec2f(.02,-.015)*t,0.);
     let wave=bands.y*.4+.6*textureSampleLevel(brush,wrap,world.zx*.14+vec2f(.02,.012)*t,0.).x;
@@ -353,6 +491,28 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
   } else if(id==11u){
     c*=1.+textureFade*((strokes.w-.5)*.47+rough*.45);
     c*=.81+grain.r*.36;
+  }
+  if(material==40u){
+    // Measure coverage of the thin joints in metres. A subpixel groove
+    // loses contrast as its footprint widens instead of flashing black.
+    let radius=length(f.p.xz);
+    let radial=radius/(7.573*.966/8.);
+    let row=min(7.,floor(radial));
+    let division=9.*(1.+row);
+    let angle=atan2(f.p.x,f.p.z+.00001)/6.283185307;
+    let turn=fract(angle+.5*(row-2.*floor(row*.5))/division)*division;
+    let sector=6.283185307*radius/division;
+    let tangent=(.5-abs(fract(turn)-.5))*sector;
+    let course=(.5-abs(fract(radial)-.5))*.914;
+    let gap=min(course,tangent);
+    let span=clamp(.596*length(footprint),.005,.148);
+    let valley=1.-smoothstep(.0,span+.007,gap);
+    let idstone=fract(sin(dot(vec2f(floor(turn),row),vec2f(48.812,6.177)))*516.814);
+    c*=mix(1.,.876+.243*idstone,smoothstep(.047,.432,radius));
+    c*=1.-.415*valley*min(1.,.013/span);
+    let ring=abs(vec3f(radius)-vec3f(.694,.904,.932)*7.573);
+    let ruled=1.-smoothstep(.0,.012+span,min(ring.x,min(ring.y,ring.z)));
+    c=mix(c,vec3f(.619,.359,.116),ruled*min(1.,.023/span));
   }
   let raw=dot(n,u.sun.xyz);
   let lit=max(0.,raw);
@@ -391,9 +551,16 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
   }
   let rimColor=rim*(.15+.48*max(0.,n.y)+.41*max(0.,dot(-eye,u.sun.xyz)))*u.horizon.rgb;
   var result=c*(irradiance*(1.-metal*.38)+local)+specular+emit+rimColor*(.24+.56*base);
-  if(f.tint.a>1.){ result=mix(result,vec3f(1.8,.72,.47),min(.82,f.tint.a-1.)); }
-  if(f.tint.a<1.){ result=mix(result,f.tint.rgb*1.6,.68+rim*.26); }
-  return vec4f(fog(f.p,eye,dist,result),select(dep,f.tint.a,f.tint.a<1.));
+  if(f.tint.a>1.){
+    let impact=clamp(f.tint.a-1.,0.,.584);
+    result=result*(1.+1.78*impact)+vec3f(1.78,.642,.217)*impact*(.126+.964*rim);
+  }
+  if(!dissolving && f.tint.a<1. && any(f.tint.rgb<vec3f(.975))){
+    let height=.086*sin(f.p.y*62.-t*7.1);
+    let outline=f.tint.rgb*(.791+rim*.887+height);
+    result=mix(result,outline,.36+rim*.449);
+  }
+  return vec4f(fields(fog(f.p,eye,dist,result+fringe),terrain,f.p,n,dist),alphaOut);
 }
 `;
 export const skySource =
@@ -451,8 +618,15 @@ fn rand(p:vec2f) -> f32 {
  let p=ray.xy/(abs(ray.z)+.68)*196.;
  let spark=smoothstep(.989,.997,rand(floor(p)))*(1.-smoothstep(.03,.25,length(fract(p)-.5)));
  col+=u.zenith.w*spark*(1.-cover)*smoothstep(.02,.25,height)*(.7+.4*cos(u.eye.w*2.+p.x));
- let flare=pow(sun,8.)*.29+pow(sun,200.)*.58+smoothstep(.9983,.9989,sun)*1.54;
- col+=flare*u.sunlight.rgb*(1.-cover*.68)*u.sun.w;
+ let disc=smoothstep(.9983,.9989,select(sun,roundSun(ray),u.fieldCount.z>.5));
+ if(u.fieldCount.z>.5){
+  let aureole=.128*pow(sun,8.)+.294*pow(sun,180.)+.221*pow(sun,548.);
+  col+=vec3f(1.671,.767,.217)*aureole*(1.-cover*.616);
+  col=mix(col,vec3f(2.262,.998,.212)+pow(sun,1003.)*vec3f(.36,.131,.117),disc);
+ }else{
+  let flare=pow(sun,8.)*.29+pow(sun,200.)*.58+disc*1.54;
+  col+=flare*u.sunlight.rgb*(1.-cover*.68)*u.sun.w;
+ }
  return vec4f(col,512.);
 }
 `;
@@ -469,6 +643,34 @@ export const bloomSource =
   fullscreen +
   sample +
   /* wgsl */ `
+@group(0) @binding(3) var sunDepth:texture_depth_2d;
+@group(0) @binding(4) var checker:sampler_comparison;
+// Integrate only the illuminated air between the eye and the first visible
+// surface. The lower resolution highlights pass diffuses the samples into a
+// soft shaft. Occluders include flags, tree branches and animated characters.
+fn air(f:Full)->f32 {
+ let density=u.fieldCount.y;
+ if(density<.001){return 0.;}
+ let screenRay=f.uv*2.-1.;
+ let ray=u.fwd.xyz+u.right.xyz*u.right.w*screenRay.x-u.up.xyz*u.up.w*screenRay.y;
+ let lengthRay=min(31.,tap(f.uv).a);
+ let incidence=max(0.,dot(normalize(ray),u.sun.xyz));
+ let power=(.076+.924*pow(incidence,4.1))*density;
+ if(power<.009){return 0.;}
+ let stride=ray*(lengthRay/14.);
+ let offset=fract(52.982*fract(dot(f.position.xy,vec2f(.06711056,.00583715))));
+ let start=u.eye.xyz+stride*offset;
+ var light=0.;
+ for (var i=0;i<14;i++){
+   let p=start+stride*f32(i);
+   let q=shadowPosition(p);
+   let edge=smoothstep(.84,1.,max(abs(q.x),abs(q.y)));
+   let view=textureSampleCompareLevel(sunDepth,checker,q.xy*vec2f(.5,-.5)+.5,q.z);
+   let ground=1.-smoothstep(2.4,8.9,p.y);
+   light+=ground*(1.-edge)*view;
+ }
+ return power*light*lengthRay/434.;
+}
 @fragment fn fragmentMain(f:Full)->@location(0) vec4f {
  let texel=1./vec2f(textureDimensions(screen));
  var value=vec3f(0.);
@@ -478,7 +680,7 @@ export const bloomSource =
    value+=max(c-vec3f(.81),vec3f(0.));
   }
  }
- return vec4f(value/9.,1.);
+ return vec4f(value/9.,air(f));
 }
 `;
 export const postSource =
@@ -580,6 +782,15 @@ fn occlude(delta:f32,scale:f32)->f32 {
   }
  }
  let g0=glow(q);
+ if(u.fieldCount.y>.0){
+  var air=0.;
+  for(var i=0;i<5;i++){
+    let theta=f32(i)*2.399963;
+    let delta=vec2f(cos(theta),sin(theta))*texel*(1.+f32(i)*1.37);
+    air+=textureSampleLevel(bloom,filterScreen,q+delta,0.).a;
+  }
+  c+=u.sunlight.xyz*air*.2*smoothstep(.82,6.,depth);
+ }
  var light=g0*.3;
  for(var i=0;i<8;i++){
    let rad=f32(i)*2.399963;
@@ -601,6 +812,14 @@ fn occlude(delta:f32,scale:f32)->f32 {
  let s=c*1.19;
  c=s*(1.+s*.23)/(1.+s*.89);
  c=sqrt(clamp(c,vec3f(.0),vec3f(1.)));
+ if(u.fieldCount.z>.5 && depth>430.){
+  let uv=q*2.-1.;
+  let ray=normalize(u.fwd.xyz+u.right.xyz*u.right.w*uv.x-u.up.xyz*u.up.w*uv.y);
+  let sun=roundSun(ray);
+  let warmth=smoothstep(.993,.9983,sun);
+  c=mix(c,c*vec3f(1.,.927,.745),warmth);
+  c=mix(c,mix(vec3f(1.,.709,.239),vec3f(1.,.914,.567),smoothstep(.99835,1.,sun)),smoothstep(.9982,.99868,sun));
+ }
  let dither=fract(52.982*(fract(dot(f.position.xy,vec2f(.06711056,.00583715)))));
  return vec4f(c+(dither-.5)/255.,1.);
 }

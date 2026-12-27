@@ -43,7 +43,8 @@ import {
   snap,
   wheelOpen,
 } from '../store';
-import { key, settings } from '../settings';
+import { key, padActive, padKey, settings } from '../settings';
+import { greetPasserby, passerby } from '../play/street';
 import {
   branch,
   building,
@@ -72,6 +73,7 @@ import { Art, Bar, Button, IconButton, Panel, fmt, timer } from './common';
 import { Tactical, AbilityTray, BuildCard, Supplies } from './tactical';
 import { Conversation, VisitFade, MeetPrompt } from './residents';
 import { openDirectory, visit } from '../play/visits';
+import { Pickup } from './pickup';
 import './hud.css';
 function Training({ s, p }: { s: Snapshot; p: Player }) {
   const [kind, pick] = useState(20);
@@ -205,6 +207,7 @@ function TopHud({ s, p }: PlayerView) {
   const hq = s.phase === 'fortress',
     prep = s.phase === 'prep';
   const bosses = s.enemies.filter((e) => e.boss >= 0);
+  const loose = pocket.value?.drops.length ?? 0;
   return (
     <>
       <div class="quick glass">
@@ -217,6 +220,18 @@ function TopHud({ s, p }: PlayerView) {
         <IconButton title="Tactical map" onClick={toggleMap}>
           <MapIcon />
         </IconButton>
+        {loose > 0 && (
+          <button
+            type="button"
+            class="icon lootCount"
+            aria-label="Find uncollected loot"
+            title={loose + (loose === 1 ? ' item' : ' items') + ' on the ground · Track on map'}
+            onClick={toggleMap}
+          >
+            <Diamond size={15} />
+            {loose}
+          </button>
+        )}
         {hq && (
           <IconButton title="Headquarters" onClick={() => openDirectory()}>
             <Castle />
@@ -290,6 +305,7 @@ function TopHud({ s, p }: PlayerView) {
 }
 function Courtyard({ s, p }: PlayerView) {
   const host = party.value?.home?.name;
+  const nearby = passerby(s);
   const other = s.players.filter((m) => p.id !== m.id);
   return (
     <>
@@ -317,10 +333,10 @@ function Courtyard({ s, p }: PlayerView) {
       </div>
       <div class="courtyardControls">
         <button aria-label="Menu" onClick={() => go('pause')}>
-          <kbd>Esc</kbd> Menu
+          <kbd>{padActive.value ? key('wheel') : 'Esc'}</kbd> Menu
         </button>
         <button aria-label="Party" onClick={() => go('party')}>
-          <kbd>{key('party')}</kbd> Party {voiceActive.value && <Mic class="aqua" />}
+          {!padActive.value && <kbd>{key('party')}</kbd>} Party {voiceActive.value && <Mic class="aqua" />}
         </button>
         <button aria-label="Tactical map" onClick={toggleMap}>
           <kbd>{key('map')}</kbd> Map
@@ -329,7 +345,22 @@ function Courtyard({ s, p }: PlayerView) {
           <kbd>{key('build')}</kbd> Build
         </button>
       </div>
-      {settings.value.hints && !captured.value && !pocket.value?.prompt && (
+      {nearby &&
+        (nearby.speaking ? (
+          <div class="interact streetReply" role="status">
+            <b>{nearby.visitor.name}</b> {nearby.visitor.line}
+          </div>
+        ) : (
+          <button
+            class="interact meet streetPrompt"
+            onClick={() => greetPasserby(s)}
+            aria-label={'Greet ' + nearby.visitor.name}
+          >
+            <kbd>{key('use')}</kbd>
+            <span>Greet {nearby.visitor.name}</span>
+          </button>
+        ))}
+      {settings.value.hints && !captured.value && !padActive.value && !pocket.value?.prompt && !nearby && (
         <button class="lookHint" onClick={() => void capture()}>
           <MousePointer2 />
           Click to look around
@@ -391,7 +422,7 @@ function EquipmentHud({ s, p }: PlayerView) {
     gun = weapons[weapon],
     weaponsOnly = (s.activity ?? s.config.mode) === 1;
   const b = building.value,
-    free = !captured.value && p.state === 'alive';
+    free = !captured.value && !padActive.value && p.state === 'alive';
   return (
     <>
       <HeroHud p={p} />
@@ -460,6 +491,30 @@ export function Hud() {
   const miniLeft = opts.minimapLeft && !map,
     alive = p.state === 'alive',
     info = pocket.value;
+  const boss = s.enemies.find((e) => e.boss >= 0);
+  if (
+    !map &&
+    !b &&
+    !chatOpen.value &&
+    alive &&
+    boss &&
+    s.bossIntro > 0 &&
+    !opts.fixed &&
+    !opts.reducedMotion
+  ) {
+    const enemy = maps[boss.boss];
+    return (
+      <div class="entrance" role="region" aria-label="Boss entrance">
+        <div class="opponent">
+          <h1>{enemy.boss}</h1>
+          <span>{enemy.counter}</span>
+        </div>
+        <button onClick={ready}>
+          <kbd>{key('ready')}</kbd> Skip entrance
+        </button>
+      </div>
+    );
+  }
   if (visit.value) return <VisitFade />;
   if (hq && info?.talkingTo != null) return <Conversation key={info.talkingTo} index={info.talkingTo} />;
   return (
@@ -483,7 +538,10 @@ export function Hud() {
         <>
           <TopHud s={s} p={p} />
           {hq && training.value && <Training s={s} p={p} />}
-          {s.notice && <div class="notice glass">{s.notice}</div>}
+          {s.notice &&
+            !s.enemies.some(
+              (e) => e.boss >= 0 && s.notice === maps[e.boss].boss + ' · ' + maps[e.boss].counter,
+            ) && <div class="notice glass">{s.notice}</div>}
           {(b || decor.value) && <BuildCard s={s} p={p} />}
           <EquipmentHud s={s} p={p} />
         </>
@@ -513,7 +571,7 @@ export function Hud() {
               </Button>
             )}
           </div>
-        ) : (
+        ) : b || decor.value || exploring ? (
           <div class={'cross ' + (b || decor.value ? (reason.value ? 'bad' : 'good') : '')}>
             <i />
             <i />
@@ -521,8 +579,13 @@ export function Hud() {
             <i />
             <b />
           </div>
-        ))}
-      {!map && info?.prompt && <MeetPrompt prompt={info.prompt} />}
+        ) : null)}
+      {!map && alive && !b && !decor.value && info && info.drops.length > 0 && (
+        <Pickup p={p} info={info} difficulty={s.config.difficulty} />
+      )}
+      {!map && info?.prompt && (info.prompt !== 'Collect loot' || b || !info.drops.length) && (
+        <MeetPrompt prompt={info.prompt} />
+      )}
       {chatOpen.value ? (
         <form
           class="chatbox glass"
@@ -578,6 +641,11 @@ export function Hud() {
                 {name}
               </button>
             ))}
+            {padActive.value && (
+              <span class="padPause">
+                <kbd>{padKey(3)}</kbd> Pause
+              </span>
+            )}
             <IconButton title="Cancel" onClick={cancel}>
               <X />
             </IconButton>

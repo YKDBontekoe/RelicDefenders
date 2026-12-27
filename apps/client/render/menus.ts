@@ -22,7 +22,7 @@ export function showCamp(stage: Stage, view: Camp, e: Environment, camera: Direc
   campScene(stage, e, camera);
   for (const [i, p] of camera.campSlots.entries()) {
     const hero = view.heroes[i];
-    if (camera.solo && !hero) continue;
+    if (!hero) continue;
     stage.draw(
       'camp-seat',
       (s) => {
@@ -34,14 +34,14 @@ export function showCamp(stage: Stage, view: Camp, e: Environment, camera: Direc
     if (hero) contact(stage, [p[0], 0.018, p[2]], 0.575, 0.744, 0.363);
     if (hero) enchantment(stage, camera, hero, p, t, e.low);
     if (hero)
-      actor(stage, T(p[0], 0.011, p[2], PI + p[0] * 0.15), hero, {
+      actor(stage, T(p[0], 0.011, p[2], PI + p[0] * (!camera.solo && i < 2 ? -0.126 : 0.15)), hero, {
         time: t + i * 0.96,
         detail: e.low ? 0 : 1,
       });
     if (hero?.pet) {
       const side = p[0] < 0 ? -1 : 1;
       const left = hero.classId === 0 || hero.classId === 4;
-      const x = camera.solo ? p[0] - 0.762 : p[0] + (left ? 0.087 : side * (i < 2 ? 0.357 : 0.31));
+      const x = camera.solo ? p[0] - 0.762 : p[0] + (i >= 2 ? -side * 0.19 : left ? 0.087 : side * 0.357);
       drawPet(stage, camera, e, [x, 0.018, p[2] - 0.671], PI + p[0] * 0.198, hero.pet, {
         scale: camera.solo ? 0.683 : 0.576,
         hover: 0.48,

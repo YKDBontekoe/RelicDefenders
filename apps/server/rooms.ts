@@ -33,6 +33,7 @@ import {
   type PrivateState,
 } from '../../packages/sim/types';
 import { metrics } from './metrics';
+import { startFixedSteps } from './timestep';
 import { allowed, content, reconnectGraceMs } from './config';
 import type { SettlementQueue } from './settlements';
 
@@ -181,12 +182,16 @@ export class Siege extends Room {
   private transitioning = false;
   private commits = new Set<Promise<void>>();
   private previousStep = 0;
+  private stopSteps?: () => void;
   private phaseEnded = false;
   private disposed = false;
   private starting = Date.now();
   private occupied = new Set<string>();
 
-  constructor(private readonly game: Service = service) {
+  constructor(
+    private readonly game: Service = service,
+    private readonly startSteps = startFixedSteps,
+  ) {
     super();
   }
 
@@ -401,7 +406,17 @@ export class Siege extends Room {
         this.sendMessage(m.client, 'signal', { from, ...data });
     });
     this.onMessage('*', (c) => this.reject(c, 'Unknown message.'));
-    this.setFixedTimestep(({ tick }) => this.runTick(tick), 30);
+    // This is the room's only mission loop. Colyseus continues to manage its
+    // ordinary patch timer and clock independently of our binary snapshots.
+    this.stopSteps = this.startSteps(
+      (tick) => {
+        if (this.autoBatchMessages) this.batchMessages(() => this.runTick(tick));
+        else this.runTick(tick);
+      },
+      (count) => {
+        if (this.previousStep) metrics.dropped += count;
+      },
+    );
   }
   async onAuth(_c: Client, options: Ticket, ctx: AuthContext) {
     if (
@@ -710,11 +725,9 @@ export class Siege extends Room {
       this.proposal = undefined;
       this.party();
     }
-    if (this.previousStep && now - this.previousStep > 60) metrics.late++;
-    if (this.previousStep && now - this.previousStep > 300)
-      metrics.dropped += Math.floor((now - this.previousStep - 300) * 0.03);
-    this.previousStep = now;
     const start = performance.now();
+    if (this.previousStep && start - this.previousStep > 60) metrics.late++;
+    this.previousStep = start;
     if (!this.phaseEnded) {
       this.sim.step();
       this.settle();
@@ -764,6 +777,8 @@ export class Siege extends Room {
   }
   async onDispose() {
     this.disposed = true;
+    this.stopSteps?.();
+    this.stopSteps = undefined;
     rooms.delete(this.roomId);
     // Shutdown also owns disconnected seats still inside the reconnect grace
     // period. Finalize them before releasing their room or disposing physics.

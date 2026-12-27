@@ -22,6 +22,7 @@ import {
   invitation,
   mapView,
   messages,
+  notices,
   page,
   party,
   pingMs,
@@ -67,7 +68,12 @@ function publish(s: Snapshot) {
   receive(s);
   snap.value = s;
   if (s.phase === 'victory' || s.phase === 'defeat') {
-    if (page.peek() !== 'results' && prev?.phase !== s.phase) go('results', true);
+    if (page.peek() !== 'results' && prev?.phase !== s.phase) {
+      // A missed cast is irrelevant on the reward screen. Keep durable
+      // feedback such as banked items and connection warnings visible.
+      notices.value = notices.peek().filter((n) => !n.action);
+      go('results', true);
+    }
   }
 }
 async function connect(admission: Partial<Admission>, key: number) {
@@ -149,7 +155,9 @@ async function connect(admission: Partial<Admission>, key: number) {
     if (r.result === 'checkpoint' || r.result === 'extract')
       toast('Rewards banked · ' + r.count + ' items · ' + r.gold + ' gold');
   });
-  client.onMessage('reject', (msg: string) => toast(msg, true));
+  client.onMessage('reject', (msg: string) =>
+    toast(msg, true, page.peek() === 'play' && snap.peek()?.phase === 'combat'),
+  );
   client.onMessage('chat', (entry) => (messages.value = [...messages.peek().slice(-60), entry]));
   setVoiceRoom(client);
   clearInterval(pingTimer);
@@ -226,7 +234,10 @@ export function send(cmd: Intent) {
 }
 export function input(cmd: Omit<Input, 'seq'>) {
   const s = snap.peek();
-  if (s && connected.peek()) room?.send('i', predict(cmd, s));
+  if (!s || !connected.peek() || !room) return;
+  const sent = predict(cmd, s);
+  room.send('i', sent);
+  return sent;
 }
 export async function leave() {
   generation++;

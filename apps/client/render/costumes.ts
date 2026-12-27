@@ -471,10 +471,11 @@ function thigh(s: Sculpt, p: Palette, side: number) {
       piping(s, 15, (t) => sideGuard(t, v), v > 0.8 ? 0.009 : 0.004, trim);
   }
 }
-function fingers(s: Sculpt, p: Palette, side: number) {
+export type HandPose = 'grip' | 'gun' | 'free' | 'spell';
+function fingers(s: Sculpt, p: Palette, side: number, pose: HandPose) {
   const { skin, light, dark, trim, main } = p;
   const glove = p.mage || p.scout ? dark : leather;
-  if (p.mage && side < 0) {
+  if (pose === 'spell' && side < 0) {
     s.oval([0, -0.004, 0.006], [0.046, 0.026, 0.057], glove, Mat.Cloth, 14, 9);
     s.oval([0, -0.022, 0.028], [0.032, 0.017, 0.041], main, Mat.Metal, 11, 6);
     for (let i = 0; i < 4; i++) {
@@ -507,43 +508,114 @@ function fingers(s: Sculpt, p: Palette, side: number) {
     );
     return;
   }
-  s.oval([0, 0, -0.013], [0.052, 0.066, 0.048], glove, Mat.Cloth, 12, 7);
-  s.oval([0.016 * side, -0.004, -0.027], [0.038, 0.052, 0.027], main, Mat.Metal, 10, 6);
+  const loose = side < 0 && pose === 'free';
+  const trigger = side > 0 && pose === 'gun';
+  const gloveBack = tint(glove, 1.128);
+  // A shaped palm seats on the grip. Each knuckle has its own reach and
+  // bend radius, with the index finger extended through the trigger guard.
+  s.oval([side * 0.019, -0.002, -0.025], [0.043, 0.053, 0.051], glove, Mat.Cloth, 14, 9);
+  s.oval([side * 0.041, -0.002, -0.028], [0.024, 0.043, 0.039], gloveBack, Mat.Cloth, 12, 8);
+  if (!light) {
+    s.oval([side * 0.054, 0.003, -0.026], [0.014, 0.042, 0.034], main, Mat.Metal, 12, 7);
+    if (s.detail) bolt(s, [side * 0.063, 0.011, -0.022], 0.008, trim);
+  }
   for (let i = 0; i < 4; i++) {
-    const y = 0.035 - i * 0.024;
+    const y = 0.035 - i * 0.023;
+    const reach = [0.051, 0.055, 0.052, 0.045][i];
+    const radius = [0.0126, 0.0129, 0.0124, 0.0109][i];
+    const bulge = reach * side;
+    const bend = (i - 1.6) * 0.003;
+    const ext = trigger && i === 0;
+    const path: V[] = loose
+      ? [
+          [side * 0.024, y, -0.041],
+          [side * 0.041, y, 0.002],
+          [side * 0.038, y - bend, reach * 0.653],
+          [side * 0.026, y - bend * 1.6, reach * 1.26],
+          [side * 0.004, y - bend * 2, reach * 1.621],
+          [-side * 0.013, y - bend * 2.15, reach * 1.505],
+        ]
+      : ext
+        ? [
+            [side * 0.029, y, -0.033],
+            [bulge, y - 0.006, 0.019],
+            [bulge, y - 0.019, 0.051],
+            [side * 0.032, y - 0.029, 0.086],
+            [side * 0.007, y - 0.036, 0.078],
+            [-side * 0.009, y - 0.033, 0.061],
+          ]
+        : [
+            [side * 0.029, y, -0.033],
+            [bulge * 0.949, y - bend, 0.008],
+            [bulge * 0.847, y - bend * 0.42, reach * 0.823],
+            [side * 0.017, y - 0.003, reach * 1.076],
+            [-side * 0.015, y - 0.002, reach * 0.89],
+            [-side * 0.033, y + 0.004, reach * 0.487],
+          ];
+    const tip = path[path.length - 1];
+    const hideColor = tint(glove, 1.21 + 0.047 * cos(i * 2.301));
     flute(
       s,
-      [
-        [0.035 * side, y, -0.031],
-        [0.044 * side, y, 0.021],
-        [0.039 * side, y, 0.047],
-        [-0.003 * side, y, 0.055],
-        [-0.028 * side, y, 0.033],
-      ],
-      (t) => 0.0119 - 0.0035 * t,
-      (_u, v) => (v > 0.73 && light ? skin : tint(glove, 1.23)),
+      path,
+      (t) => radius * (1 - 0.224 * t + 0.035 * cos(t * PI * 6)),
+      (_u, v) => (light && v > 0.68 ? skin : hideColor),
       Mat.Cloth,
-      0.94,
+      0.936,
       [0, 1, 0],
-      7,
-      2,
+      8,
+      3,
     );
-    if (s.detail) bolt(s, [0.042 * side, y, 0.002], 0.008, trim);
+    if (s.detail) {
+      s.oval(
+        tip,
+        [radius * 0.833, radius * 0.76, radius * 0.804],
+        light ? skin : hideColor,
+        light ? Mat.Skin : Mat.Cloth,
+        8,
+        5,
+      );
+      s.oval(
+        path[2],
+        [radius * 1.037, radius * 0.993, radius * 1.198],
+        light ? gloveBack : main,
+        light ? Mat.Cloth : Mat.Metal,
+        8,
+        5,
+      );
+      if (!light || i === 1) {
+        const q = path[1];
+        s.oval([q[0] + side * 0.01, q[1], q[2]], [0.004, 0.008, 0.009], trim, Mat.Brass, 7, 5);
+      }
+    }
+  }
+  const thumb: V[] = [
+    [side * 0.024, 0.026, -0.058],
+    [-side * 0.008, 0.038, -0.049],
+    [-side * 0.042, 0.036, -0.02],
+    [-side * 0.05, 0.017, 0.007],
+    [-side * 0.041, 0.007, 0.031],
+    [-side * 0.017, 0.011, 0.041],
+  ];
+  if (loose) {
+    thumb[3] = [-side * 0.056, 0.056, 0.001];
+    thumb[4] = [-side * 0.047, 0.065, 0.016];
+    thumb[5] = [-side * 0.036, 0.066, 0.028];
   }
   flute(
     s,
-    [
-      [0, 0.047, -0.034],
-      [-0.037 * side, 0.036, -0.007],
-      [-0.036 * side, 0.013, 0.024],
-      [-0.023 * side, 0.022, 0.041],
-    ],
-    (v) => 0.016 - 0.005 * v,
-    glove,
+    thumb,
+    (t) => 0.019 - 0.008 * t,
+    (_u, t) => (light && t > 0.68 ? skin : gloveBack),
     Mat.Cloth,
+    1,
+    [0, 1, 0],
+    8,
+    3,
   );
+  if (s.detail)
+    s.oval(thumb[5], [0.011, 0.011, 0.01], light ? skin : gloveBack, light ? Mat.Skin : Mat.Cloth, 9, 5);
 }
-function arms(s: Sculpt, p: Palette, side: number) {
+function arms(s: Sculpt, p: Palette, side: number, pose: HandPose) {
   const { strong, mage, dwarf, maker, trim, main, shade, light, dark, boot, skin, slim } = p;
   const left = side < 0;
   s.bind(left ? J.left : J.right, () => {
@@ -631,7 +703,18 @@ function arms(s: Sculpt, p: Palette, side: number) {
     }
   });
   s.bind(left ? J.foreL : J.foreR, () => {
-    s.oval(O, [0.065, 0.201, 0.068], leather, Mat.Cloth, 12, 6);
+    s.oval(
+      O,
+      [0.065, 0.183, 0.068],
+      maker && !left ? skin : leather,
+      maker && !left ? Mat.Skin : Mat.Cloth,
+      14,
+      7,
+    );
+    if (s.detail && !mage) {
+      s.oval([0, 0.034, -0.039], [0.071, 0.188, 0.052], maker ? main : shade, Mat.Metal, 12, 7);
+      s.oval([0, 0.023, -0.082], [0.035, 0.095, 0.011], trim, Mat.Brass, 9, 6);
+    }
     shape(
       s,
       [
@@ -684,7 +767,7 @@ function arms(s: Sculpt, p: Palette, side: number) {
     s.cylinder([0, 0.862, 0], 0.063, 0.043, main, Mat.Metal, 12, 0.059);
     s.oval([0, 0.952, 0], [0.052, 0.176, 0.052], leather, Mat.Cloth, 11, 6);
   });
-  s.bind(left ? J.handL : J.handR, () => fingers(s, p, side));
+  s.bind(left ? J.handL : J.handR, () => fingers(s, p, side, pose));
 }
 
 function tassets(s: Sculpt, p: Palette) {
@@ -1263,7 +1346,12 @@ function kit(s: Sculpt, p: Palette) {
     }
   }
 }
-export function heroModel(s: Sculpt, a: Appearance, id: number) {
+export function heroModel(
+  s: Sculpt,
+  a: Appearance,
+  id: number,
+  pose: HandPose = id === 1 ? 'spell' : 'grip',
+) {
   const p = palette(a, id);
   s.bind(J.head, () => head(s, a, id));
   s.bind(J.torso, () => {
@@ -1288,7 +1376,7 @@ export function heroModel(s: Sculpt, a: Appearance, id: number) {
   for (const side of sides) {
     const left = side < 0;
     s.bind(left ? J.armourL : J.armourR, () => pauldron(s, p, side, a));
-    arms(s, p, side);
+    arms(s, p, side, pose);
     s.bind(left ? J.thighL : J.thighR, () => thigh(s, p, side));
     s.bind(left ? J.shinL : J.shinR, () => greave(s, p, side));
     s.bind(left ? J.footL : J.footR, () => boot(s, p, side));

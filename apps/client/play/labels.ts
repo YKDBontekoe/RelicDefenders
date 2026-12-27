@@ -1,32 +1,40 @@
 import { enemies, facilities, maps, npcs } from '../../../packages/content';
 import { type Point } from '../../../packages/content/layout';
-import { previewLoot, tiers } from '../../../packages/progression';
+import { mappedItem, markerFor, dropDistance, trackedLoot } from './lootMap';
+import { tiers } from '../../../packages/progression';
 import type { Snapshot } from '../../../packages/sim/types';
 import { clamp, distance2 } from '../../../packages/sim/move';
 import { graphics, localPlayer, mapView, me, page, pocket } from '../store';
-import { settings, gamepad } from '../settings';
-import { building, cursor, heatmap, locked, stroke, coverage } from './controls';
+import { settings, padActive } from '../settings';
+import {
+  building,
+  cursor,
+  heatmap,
+  locked,
+  stroke,
+  coverage,
+  decor,
+  training,
+  practicingUntil,
+} from './controls';
+import { hitFeedback, contact } from './feedback';
+import { drawReticle, shotNumber } from './reticle';
 import { scene } from './prediction';
+import { compass, type Cue } from './compass';
+import { LabelSpace, attentionOrder, combineHit, miniLayout, type FloatHit } from './labelSpace';
 
 const colors = ['#ffd499', '#fd8767', '#70dafe', '#cd9bff', '#c6ff8c'];
 const teal = '#69fff5',
   red = '#ff765d',
   cream = '#fff0cd',
   gold = '#ffd483';
-const cache = new Map<string, number>();
+// The engine and the HUD share a single per-frame list of this player's drops.
 export function ratedDrops(s: Snapshot) {
   return (
-    pocket.peek()?.drops.map((d) => {
-      let rarity = cache.get(d.loot.id);
-      if (rarity == null) {
-        rarity = previewLoot(me(), d.loot, s.config.difficulty).tier;
-        if (cache.size > 512) cache.clear();
-        cache.set(d.loot.id, rarity);
-      }
-      return { ...d, rarity };
-    }) ?? []
+    pocket.peek()?.drops.map((d) => ({ ...d, rarity: mappedItem(me(), d, s.config.difficulty).tier })) ?? []
   );
 }
+type RatedDrops = ReturnType<typeof ratedDrops>;
 const labels = document.createElement('canvas');
 labels.id = 'floating';
 document.body.insertBefore(labels, document.getElementById('app'));
@@ -44,7 +52,7 @@ function text(str: string, x: number, y: number, color = cream, size = 14) {
 }
 // Reserve the full label area before drawing. Raise an occluded name by one
 // line at a time so map controls, switches and gates never print into each other.
-const occupied: { x: number; y: number; width: number; height: number }[] = [];
+const space = new LabelSpace();
 function plate(label: string, x: number, y: number, color: string, size: number, line = '') {
   size = Math.max(size, 12);
   const large = line.length > 0;
@@ -55,19 +63,13 @@ function plate(label: string, x: number, y: number, color: string, size: number,
   const w = ctx.measureText(label).width + size * 2.35;
   const h = size * (large ? 3.12 : 1.9);
   x = clamp(x, w / 2 + 6, innerWidth - w / 2 - 6);
-  y = Math.min(y, innerHeight - h / 2);
-  for (let i = 0; i < 5; i++) {
-    const hit = occupied.find(
-      (r) => Math.abs(r.x - x) < (r.width + w) / 2 + 4 && Math.abs(r.y - y) < (r.height + h) / 2 + 3,
-    );
-    if (!hit) break;
-    y = hit.y - (hit.height + h) / 2 - 4;
-  }
-  if (y < h / 2) {
+  y = Math.min(y, innerHeight - h / 2 - 3);
+  const free = space.place(x, y, w, h, 4 * h);
+  if (free == null) {
     ctx.restore();
     return;
   }
-  occupied.push({ x, y, width: w, height: h });
+  y = free;
   const bg = ctx.createLinearGradient(x - w / 2, y, x + w / 2, y);
   bg.addColorStop(0, '#06101c00');
   bg.addColorStop(0.17, '#08101dba');
@@ -112,10 +114,20 @@ let oldW = 0,
 export function clearLabels() {
   if (!labels.hidden) labels.hidden = true;
 }
-export function drawLabels(s: Snapshot) {
+export function drawLabels(s: Snapshot, drops: RatedDrops) {
   const r = graphics.peek(),
     p = localPlayer(s);
   if (page.peek() !== 'play' || !r || !p || (s.phase === 'fortress' && pocket.peek()?.talkingTo != null)) {
+    clearLabels();
+    return;
+  }
+  if (
+    s.bossIntro > 0 &&
+    !mapView.peek() &&
+    !building.peek() &&
+    !settings.peek().fixed &&
+    !settings.peek().reducedMotion
+  ) {
     clearLabels();
     return;
   }
@@ -123,7 +135,7 @@ export function drawLabels(s: Snapshot) {
   const W = innerWidth,
     H = innerHeight,
     scale = Math.min(devicePixelRatio, 1.5);
-  occupied.length = 0;
+  space.reset(W, H);
   if (W !== oldW || H !== oldH || scale !== oldScale) {
     labels.width = W * scale;
     labels.height = H * scale;
@@ -141,6 +153,32 @@ export function drawLabels(s: Snapshot) {
     unit = clamp(H / 880, 0.81, 1.5) * pref.hud;
   const point = (v: Point, h = 0) => r.project(v.x, v.y + h, v.z);
   const d = layout.bounds;
+  const now = performance.now();
+  hitFeedback.ingest(s, p.id, now);
+  if (!map) {
+    const { cx, cy, radius } = miniLayout(W, H, unit, pref.hud, pref.minimapLeft, pref.safeWidth);
+    space.reserve(cx, cy, radius * 2 + 16, radius * 2 + 16);
+    space.reserve(W / 2, H / 2, 54 * unit, 52 * unit);
+    const edge = (W - Math.min(W, pref.safeWidth)) / 2;
+    const statusX = pref.minimapLeft ? W - edge - 151 * unit : edge + 151 * unit;
+    const side = hq ? 159 * unit : (s.players.length - 1) * 48 * unit + 65 * unit;
+    const statusWidth = Math.min(W * 0.248, 327 * unit);
+    space.reserve(statusX, side / 2, statusWidth, side);
+    if (!hq) {
+      const meters = s.enemies.some((e) => e.boss >= 0) ? 185 : 111;
+      const top = (s.phase === 'prep' ? 153 : meters) * unit;
+      space.reserve(W / 2, top / 2, Math.min(W * 0.44, 624 * unit), top);
+      space.reserve(W / 2, H - 52 * unit, W, 104 * unit);
+      if (p.state === 'alive' || p.state === 'down') {
+        const feet = point(p),
+          head = point(p, p.slideTicks > 0 || p.state === 'down' ? 1.1 : 2.04);
+        if (head.depth > 0.9 && feet.depth > 0.9) {
+          const high = Math.min(H * 0.6, Math.abs(feet.y - head.y));
+          space.reserve((feet.x + head.x) / 2, (feet.y + head.y) / 2, high * 0.51, high);
+        }
+      }
+    }
+  }
   if (map) {
     if (heatmap.peek()) {
       const peak = Math.max(1, ...s.heat);
@@ -194,7 +232,7 @@ export function drawLabels(s: Snapshot) {
       }
       ctx.stroke();
     }
-    if (gamepad.peek()) dot(cursor.x, cursor.y, 5, cream);
+    if (padActive.peek()) dot(cursor.x, cursor.y, 5, cream);
   }
   for (const sig of s.signals) {
     const q = sig.points[0],
@@ -213,8 +251,10 @@ export function drawLabels(s: Snapshot) {
       '◆ ' +
       (s.objectives.length > 1 ? String.fromCharCode(index + 65) + ' ' : '') +
       (map ? Math.ceil((o.hp / o.maxHp) * 100) + '%' : 'Heartstone · ' + Math.round(dist) + ' m');
-    text(title, a.x, a.y - 11, teal, 15 * unit);
-    bar(a.x, a.y, 78 * unit, 4 * unit, o.hp / o.maxHp, teal);
+    const mid = space.place(a.x, a.y - 6, (map ? 84 : 165) * unit, Math.max(24, 27 * unit), 30 * unit);
+    if (mid == null) continue;
+    text(title, a.x, mid - 5, teal, 15 * unit);
+    bar(a.x, mid + 6, 78 * unit, 4 * unit, o.hp / o.maxHp, teal);
   }
   if (hq) {
     const pins = map ? document.querySelectorAll<HTMLElement>('.residentPin') : null;
@@ -251,92 +291,221 @@ export function drawLabels(s: Snapshot) {
       if (a.visible)
         plate((lane[0].y > 0 ? 'High gate ' : 'Gate ') + (i + 1), a.x, a.y, '#ffb595', 14 * unit);
     }
+  const targets = [];
+  const selected = locked.peek();
+  for (const enemy of s.enemies) {
+    if (enemy.hidden || (hq && !map && enemy.kind === 20 && distance2(p, enemy) > 128)) continue;
+    const boss = enemy.boss >= 0;
+    const def = boss ? maps[enemy.boss] : enemies[enemy.kind];
+    const a = point(enemy, map ? 0.5 : (def?.height || 1.8) + 0.31);
+    if (!a.visible) continue;
+    if (map) {
+      dot(a.x, a.y, boss ? 8 : enemy.elite ? 5 : 3.8, enemy.elite ? gold : red);
+      continue;
+    }
+    const distance = Math.hypot(a.x - W / 2, a.y - H / 2);
+    const focused = enemy.id === selected;
+    const near = distance < Math.max(145, 164 * unit);
+    if (!boss && !near && !focused && !enemy.elite && enemy.hp >= enemy.maxHp && a.depth > 20 && !enemy.tell)
+      continue;
+    targets.push({
+      enemy,
+      boss,
+      a,
+      near,
+      focused,
+      priority: attentionOrder(enemy, selected, distance, a.depth),
+    });
+  }
+  targets.sort((a, b) => a.priority - b.priority);
+  let named = 0;
+  for (const { enemy: e, boss, a, near, focused } of targets) {
+    const sz = clamp(1.38 - a.depth * 0.026, 0.65, 1.1) * unit;
+    const type = boss ? maps[e.boss].boss : enemies[e.kind]?.name || 'Target';
+    const tint = e.frozen ? '#86eaff' : e.shield ? '#b8c5ff' : e.elite ? '#ffc869' : red;
+    const show = e.tell > 0 || boss || e.elite || focused || (near && named < 2);
+    const w = (boss ? 110 : 52) * sz;
+    const name = (e.tell ? '! ' : '') + (e.elite ? 'ELITE ' : '') + (e.shield ? '▱ ' : '') + type;
+    const font = Math.max(13, 15 * sz);
+    const anchor = focused ? Math.min(H / 2 - 22 * unit, a.y) : a.y;
+    let y: number | undefined;
+    if (show) {
+      ctx.font = '620 ' + Math.max(11, font * 0.87) + 'px Manrope, sans-serif';
+      const free = space.place(
+        a.x,
+        anchor - 0.54 * font,
+        Math.max(w, ctx.measureText(name).width) + 6,
+        1.66 * font,
+        focused || boss || e.tell ? 64 * unit : 14 * unit,
+      );
+      if (free != null) {
+        y = free + 0.54 * font;
+        text(name, a.x, y - 0.87 * font, tint, font);
+        named++;
+      }
+    }
+    y ??= space.place(a.x, anchor, w + 3, 7 * sz);
+    if (y == null) continue;
+    bar(a.x, y, w, 4.5 * sz, e.hp / e.maxHp, tint);
+    if (focused) {
+      // Small brackets leave the reticle and the exposed weak point clear.
+      ctx.strokeStyle = cream;
+      ctx.lineWidth = Math.max(1, unit * 1.6);
+      for (const d of [-1, 1]) {
+        const end = a.x + d * (w / 2 + 4 * unit);
+        ctx.beginPath();
+        ctx.moveTo(end - d * 4 * unit, y - 3 * unit);
+        ctx.lineTo(end, y - 3 * unit);
+        ctx.lineTo(end, y + 7 * unit);
+        ctx.lineTo(end - d * 4 * unit, y + 7 * unit);
+        ctx.stroke();
+      }
+    }
+  }
   for (const ally of s.players) {
     const a = point(ally, map ? 0 : 2.62);
     if (!a.visible) continue;
     if (map) dot(a.x, a.y, 7, ally.id === p.id ? gold : teal);
     if (ally.id === p.id) continue;
-    const hero = ally.deck[ally.active];
-    text(
-      (ally.connected ? '' : '↺ ') + ally.name,
+    const hero = ally.deck[ally.active],
+      down = ally.state === 'down';
+    const name = (ally.connected ? '' : '↺ ') + ally.name;
+    const y = space.place(
       a.x,
-      a.y - 11,
-      ally.state === 'down' ? red : teal,
-      16 * unit,
+      a.y - 7,
+      Math.max(65, (name.length + 1) * 9 * unit),
+      24 * unit,
+      down ? 65 * unit : 20 * unit,
     );
-    bar(a.x, a.y, 58, 4, hero.hp / hero.maxHp, teal);
+    if (y == null) continue;
+    text(name, a.x, y - 5, down ? red : teal, 16 * unit);
+    bar(a.x, y + 6, 58 * unit, 4 * unit, hero.hp / hero.maxHp, down ? red : teal);
   }
   if (!map)
     for (const t of s.towers) {
       const a = point(t, t.surface === 'ceiling' ? -1.5 : 2.1);
       if (!a.visible || a.depth > 33) continue;
       if (building.peek() || t.hp < t.maxHp * 0.92 || t.disabled > 0) {
-        text(
-          t.disabled > 0 ? 'DISABLED' : '◆ ' + t.tier,
-          a.x,
-          a.y - 10,
-          t.disabled > 0 ? red : teal,
-          14 * unit,
-        );
-        bar(a.x, a.y, 48, 3, t.hp / t.maxHp, teal);
+        const y = space.place(a.x, a.y - 7, (t.disabled ? 83 : 54) * unit, 24 * unit, 33 * unit);
+        if (y == null) continue;
+        text(t.disabled > 0 ? 'DISABLED' : '◆ ' + t.tier, a.x, y - 4, t.disabled > 0 ? red : teal, 14 * unit);
+        bar(a.x, y + 6, 48 * unit, 3 * unit, t.hp / t.maxHp, teal);
       }
     }
-  for (const e of s.enemies) {
-    if (e.hidden || (hq && !map && e.kind === 20 && distance2(p, e) > 128)) continue;
-    const boss = e.boss >= 0,
-      def = boss ? maps[e.boss] : enemies[e.kind];
-    const a = point(e, map ? 0.5 : (def?.height || 1.8) + 0.31);
+  const tracked = markerFor(drops);
+  for (const d of drops) {
+    const a = point(d, 1.05);
     if (!a.visible) continue;
+    const tier = tiers[d.rarity];
     if (map) {
-      dot(a.x, a.y, boss ? 8 : e.elite ? 5 : 3.8, e.elite ? gold : red);
-      continue;
+      lootDiamond(a.x, a.y, unit * 5.2, tier.color, d === tracked);
+    } else if (a.depth < 15 && d !== tracked) {
+      const free = space.place(a.x, a.y, 108 * unit, Math.max(14, 17 * unit), 18 * unit);
+      if (free != null) text(tier.icon + ' ' + tier.name, a.x, free, tier.color, 14 * unit);
     }
-    const near = Math.hypot(a.x - W / 2, a.y - H / 2) < 190;
-    if (!boss && !near && !e.elite && e.hp >= e.maxHp && a.depth > 20 && !e.tell) continue;
-    const sz = clamp(1.38 - a.depth * 0.026, 0.57, 1.1) * unit;
-    const type = boss ? maps[e.boss].boss : enemies[e.kind]?.name || 'Target';
-    const tint = e.frozen ? '#86eaff' : e.shield ? '#b8c5ff' : e.elite ? '#ffc869' : red;
-    if (e.tell > 0 || near || boss || e.elite || e.id === locked.peek()) {
-      const name = (e.tell ? '! ' : '') + (e.elite ? 'ELITE ' : '') + (e.shield ? '▱ ' : '') + type;
-      text(name, a.x, a.y - 11 * sz, tint, Math.max(12, 15 * sz));
+    if (d === tracked) {
+      const offset = map ? 22 : 14;
+      plate('Loot · ' + dropDistance(p, d), a.x, a.y - offset * unit, tier.color, 14 * unit);
     }
-    bar(a.x, a.y, (boss ? 110 : 52) * sz, 4.5 * sz, e.hp / e.maxHp, tint);
-    if (e.id === locked.peek()) text('◇', a.x, a.y + 28, cream, 31);
   }
-  if (!map)
-    for (const d of ratedDrops(s)) {
-      const a = point(d, 1.05);
-      if (a.visible && a.depth < 15)
-        text(tiers[d.rarity].icon + ' ' + tiers[d.rarity].name, a.x, a.y, tiers[d.rarity].color, 14 * unit);
-    }
   if (!map && cfg.motionNumbers) {
-    let count = 0;
+    for (const hit of hitFeedback.strikes.slice(-10).reverse()) {
+      const a = point(hit.point);
+      if (a.visible) shotNumber(ctx, space, hit, a.x, a.y, now, unit, pref.reducedMotion);
+    }
+    const hits: FloatHit[] = [];
     for (const fx of s.effects) {
-      if (!fx.amount || fx.hostile || fx.owner !== p.id || count >= 24) continue;
-      const t = (s.tick - fx.start) / (fx.end - fx.start || 1);
-      const a = point(fx, 1.65 + (pref.reducedMotion ? 0 : t * 0.58));
+      if (!fx.amount || fx.hostile || fx.owner !== p.id || (fx.victim != null && contact(fx))) continue;
+      const age = clamp((s.tick - fx.start) / Math.max(1, fx.end - fx.start), 0, 1);
+      const a = point(fx, 1.65 + (pref.reducedMotion ? 0 : age * 0.58));
       if (!a.visible) continue;
-      count++;
-      text(
-        (fx.crit ? '✦ ' : '') + Math.round(fx.amount),
-        a.x + ((fx.id * 17) % 47) - 22,
-        a.y - 23,
-        fx.crit ? gold : colors[fx.element] || cream,
-        (fx.crit ? 24 : 17) * unit,
+      combineHit(
+        hits,
+        {
+          x: a.x,
+          y: a.y - 23,
+          amount: fx.amount,
+          age,
+          color: fx.crit ? gold : colors[fx.element] || cream,
+          crit: !!fx.crit,
+        },
+        unit,
       );
     }
+    for (const hit of hits) {
+      const font = (hit.crit ? 24 : 17) * unit;
+      const caption = (hit.crit ? '✦ ' : '') + Math.round(hit.amount);
+      const y = space.place(hit.x, hit.y, (caption.length + 1) * font * 0.63, font * 1.06, 72 * unit);
+      if (y == null) continue;
+      ctx.globalAlpha = clamp((1 - hit.age) * 3.1, 0, 1);
+      text(caption, hit.x, y, hit.color, font);
+      ctx.globalAlpha = 1;
+    }
   }
-  if (!map) drawMini(s, W, H, unit);
+  if (!map) {
+    drawMini(s, W, H, unit, drops);
+    if (
+      !building.peek() &&
+      !decor.peek() &&
+      (p.state === 'alive' || p.state === 'down') &&
+      (!hq || training.peek() || practicingUntil.peek() >= s.tick)
+    )
+      drawReticle(ctx, p, now, unit, pref.reducedMotion || pref.steady, cfg.motionNumbers);
+    if (!building.peek()) {
+      const cues = compass(
+        s,
+        p,
+        Math.min(W, pref.safeWidth),
+        H,
+        unit,
+        (target, h) => point(target, h).visible,
+        tracked,
+      );
+      for (const cue of cues) drawCue(cue, W, H, unit);
+    }
+  }
 }
-function drawMini(s: Snapshot, w: number, h: number, u: number) {
+function drawCue(cue: Cue, w: number, h: number, u: number) {
+  const color = cue.kind === 'danger' ? red : cue.kind === 'home' ? teal : gold;
+  const x = w / 2 + cue.x,
+    y = h / 2 + cue.y;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(u, u);
+  ctx.rotate(cue.angle);
+  ctx.shadowColor = '#080c13';
+  ctx.shadowBlur = 5;
+  ctx.strokeStyle = '#060e19db';
+  ctx.lineWidth = 2;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(8, 0);
+  ctx.lineTo(-7, -11);
+  ctx.lineTo(-3, 0);
+  ctx.lineTo(-7, 11);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+  text(cue.label, x - 43 * u * Math.cos(cue.angle), y - 23 * u * Math.sin(cue.angle), color, 14 * u);
+}
+function lootDiamond(x: number, y: number, r: number, c: string, pinned: boolean) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.PI * 0.25);
+  dot(0, 0, r, c, true);
+  if (pinned) {
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = cream;
+    ctx.strokeRect(-2 * r, -2 * r, 4 * r, 4 * r);
+  }
+  ctx.restore();
+}
+function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrops) {
   const p = localPlayer(s)!,
     l = scene(s),
     me = settings.peek();
-  const wide = Math.min(w, me.safeWidth);
-  const radius = clamp(Math.min(h * 0.104, wide * 0.071) * me.hud, 64, 165);
-  const margin = 25 + 10 * u;
-  const cx = w / 2 + (me.minimapLeft ? -1 : 1) * (wide / 2 - radius - margin),
-    cy = radius + margin;
+  const { cx, cy, radius } = miniLayout(w, h, u, me.hud, me.minimapLeft, me.safeWidth);
   ctx.save();
   ctx.translate(cx, cy);
   ctx.strokeStyle = '#d5bc8dd4';
@@ -407,6 +576,8 @@ function drawMini(s: Snapshot, w: number, h: number, u: number) {
   }
   for (const a of s.players)
     if (a.id !== p.id) dot(a.x * f, -a.z * f, 4 * u, a.state === 'down' ? red : '#97afff');
+  for (const d of drops)
+    lootDiamond(d.x * f, -d.z * f, 2.38 * u, tiers[d.rarity].color, d.loot.id === trackedLoot.peek());
   for (const sig of s.signals) {
     const q = sig.points[0];
     dot(q.x * f, -q.z * f, 5 * u, gold);

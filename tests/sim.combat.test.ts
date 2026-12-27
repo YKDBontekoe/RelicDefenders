@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { abilities, defenses, pets, reactions, weapons } from '../packages/content';
+import { impactOf } from '../packages/content/impact';
 import { groundAt, point, waterAt, type Point } from '../packages/content/layout';
 import { initPhysics, type Config, type HeroBuild, type Input } from '../packages/sim';
 import { active, Arena, at, still, type Member } from '../packages/sim/arena';
 import { cast } from '../packages/sim/abilities';
 import { ageEnemy, area, hit, hurtTower, originAttack } from '../packages/sim/damage';
 import { build, runDefenses } from '../packages/sim/defenses';
-import { addPlayer, clockMember, hurt } from '../packages/sim/party';
+import { addPlayer, clockMember, hurt, reconnect } from '../packages/sim/party';
 import { claim, closeWave, creditKill, foundSecret, settle } from '../packages/sim/rewards';
 import { spawn } from '../packages/sim/spawn';
 import { fire, projectiles } from '../packages/sim/weapons';
@@ -78,6 +79,7 @@ void test('all weapon primary and alternate actions deliver hits, spend ammo and
           for (let n = 0; n < 12; n++) pull(a, m, button);
           assert.equal(e.view.hp, e.view.maxHp, label + ' charges before release');
           assert.equal(h.draw, 12, label);
+          assert.equal(m.view.lastShot, undefined);
           pull(a, m, {});
           assert.equal(h.draw, 0, label);
         } else if (id === 14 && alternate) {
@@ -89,6 +91,21 @@ void test('all weapon primary and alternate actions deliver hits, spend ammo and
           assert.equal(a.shells[0].age, a.shells[0].duration, label);
           assert.equal(h.fire, delay, 'remote signal cannot skip reload time');
         } else pull(a, m, button);
+        if (id === 13 && alternate)
+          assert.equal(m.view.lastShot, undefined, 'raising a shield does not fire');
+        else
+          assert.deepEqual(
+            m.view.lastShot,
+            {
+              tick: a.tick,
+              seq: 0,
+              weapon: id,
+              alt: alternate && id !== 14,
+              charge: (id === 0 && alternate) || (id === 5 && !alternate) ? 12 : 0,
+              interval: h.fire,
+            },
+            label,
+          );
         if (spec.ammo) assert.equal(h.ammo[0], h.capacity[0] - (id === 3 && alternate ? 2 : 1), label);
         if (id === 4 && alternate) assert.equal(a.shells.filter((s) => s.target === e).length, 3, label);
         if (id === 5 && alternate) assert.ok(a.delayed.length && e.view.hp === e.view.maxHp, label);
@@ -111,6 +128,53 @@ void test('all weapon primary and alternate actions deliver hits, spend ammo and
         }
       });
     }
+});
+
+void test('shot receipts use actual aim intersections, preserve credit and separate impacts from trails', () => {
+  const hero = basicHero();
+  hero.weapons[0] = { id: 2, stats: { crit: 999, speed: 50 } };
+  scenario(hero, (a, m) => {
+    const victim = target(a);
+    victim.view.hp = 5;
+    m.view.pitch = 0.06;
+    a.world.tick = 88;
+    pull(a, m, { fire: true, seq: 122 });
+    const receipt = m.view.lastShot;
+    assert.deepEqual(receipt, {
+      tick: 88,
+      seq: 122,
+      weapon: 2,
+      alt: false,
+      charge: 0,
+      interval: Math.round(weapons[2].interval / 1.5),
+    });
+    const spark = a.world.effects.find((x) => x.kind === 'spark')!;
+    const death = a.world.effects.find((x) => x.kind === 'death')!;
+    const trail = a.world.effects.find((x) => x.kind === 'shot')!;
+    assert.ok(spark && death && trail);
+    assert.equal(trail.weapon, 2);
+    assert.equal(impactOf(trail), undefined);
+    assert.equal(spark.owner, m.view.id);
+    assert.equal(spark.amount, 5);
+    assert.equal(spark.victim, victim.view.id);
+    assert.equal(spark.crit, true);
+    assert.equal(death.crit, true);
+    assert.equal(spark.impact, death.impact);
+    assert.equal(death.victim, spark.victim);
+    assert.deepEqual(at(spark), trail.to);
+    assert.ok(spark.z < victim.view.z && spark.y > 1.35);
+    const impact = impactOf(spark)!;
+    assert.equal(impact.source, 'weapon');
+    assert.equal(impact.weapon, 2);
+    assert.equal(impact.surface, 'flesh');
+    assert.ok(impact.weak && impact.lethal && !impact.guard);
+    assert.equal(impact.yaw, 0);
+    assert.ok(Math.abs(impact.pitch - m.view.pitch) < 0.013);
+    pull(a, m, { fire: true, seq: 123 });
+    assert.equal(m.view.lastShot, receipt, 'cooldown has no shot confirmation');
+    reconnect(m, false);
+    assert.equal(m.view.lastShot, undefined);
+  });
 });
 
 void test('weapon timing respects the magazine, recharge bonuses and affinity', () => {
@@ -137,6 +201,31 @@ void test('weapon timing respects the magazine, recharge bonuses and affinity', 
     });
   }
   assert.equal(damage[1], Math.round(damage[0] * 1.25));
+});
+
+void test('a capped effect list retains one real hit per shotgun discharge and every confirmed kill', () => {
+  const hero = basicHero();
+  hero.weapons[0] = { id: 1 };
+  scenario(hero, (a, m) => {
+    const enemy = target(a, point(0, -6.8));
+    for (let i = 0; i < 220; i++) a.fx('warn', point(0, -2), 0.5, 50, { hostile: true });
+    m.view.yaw = Math.PI;
+    pull(a, m);
+    assert.ok(!a.world.effects.some((f) => f.victim === enemy.view.id), 'misses give no hit confirmation');
+    active(m).fire = 0;
+    m.view.yaw = 0;
+    pull(a, m);
+    const hits = a.world.effects.filter((f) => f.victim === enemy.view.id);
+    assert.equal(hits.length, 1);
+    assert.equal(impactOf(hits[0])?.weapon, 1);
+    assert.ok(enemy.view.maxHp - enemy.view.hp > hits[0].amount!, 'the others still deal damage');
+    enemy.view.hp = 1;
+    active(m).fire = 0;
+    pull(a, m);
+    const death = a.world.effects.find((x) => x.kind === 'death')!;
+    assert.ok(death && impactOf(death)?.lethal);
+    assert.equal(death.victim, enemy.view.id);
+  });
 });
 
 void test('launcher and staff rounds honor pierce once per target, obey reach and stop at solid cover', () => {

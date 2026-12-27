@@ -9,6 +9,8 @@ import {
   TAU,
   O,
   abs,
+  max,
+  clamp,
   sin,
   cos,
   sides,
@@ -44,6 +46,44 @@ export function pine(s: Sculpt, h: number, c: number, snow = false, seed = 1, lo
     s.loft(rings, tint(c, 0.745 + i * 0.072), Mat.Leaf, false, false, snow ? 0xe1ecf8 : tint(c, 1.36));
   }
 }
+/** A lobed crown with uneven branch tips and a scalloped edge. Low detail uses
+ * the same silhouette and colour gradient with fewer lobes and no sprays. */
+function broadleaf(s: Sculpt, p: V, size: number, c: number, seed: number, lod: boolean) {
+  const rng = random(seed);
+  const n = lod ? 12 : 22;
+  const bias = rng() * TAU;
+  const rings: V[][] = [];
+  const spike = Array.from({ length: n }, () => rng());
+  for (let i = 0; i < 4; i++) {
+    const ring: V[] = [];
+    for (let j = 0; j < n; j++) {
+      const a = (j * TAU) / n + bias + 0.137 * i;
+      const ridge = spike[j];
+      const r = size * [0.092, 0.953, 0.834, 0.137][i] * (0.835 + 0.29 * ridge + (j % 2 ? 0.157 : -0.078));
+      const rise = [-0.571, -0.277, 0.334, 0.618][i] + (ridge - 0.5) * 0.417 + 0.088 * sin(a * 3);
+      ring.push(sum(p, [sin(a) * r, rise * size, cos(a) * r * 0.865]));
+    }
+    rings.push(ring);
+  }
+  s.loft(rings, tint(c, 0.539), Mat.Leaf, false, true, tint(c, 1.389));
+  if (!s.detail) return;
+  for (let j = 0; j < (lod ? 6 : 14); j++) {
+    const a = (TAU * (j + rng() * 0.319)) / (lod ? 6 : 14);
+    const l = size * (0.81 + 0.162 * rng()),
+      w = 0.283 * size;
+    const h = size * (0.519 - rng() * 0.608);
+    const shade = tint(c, 0.89 + 0.183 * rng());
+    const top = sum(p, [sin(a) * l, h, cos(a) * l * 0.864]);
+    const root = sum(p, [sin(a) * l * 0.516, h - size * 0.218, cos(a) * l * 0.51]);
+    const tip = sum(top, [sin(a) * w, w * (rng() - 0.917), cos(a) * w]);
+    const side = sum(top, [cos(a) * w, -w * 0.447, -sin(a) * w]);
+    const end = sum(top, [-cos(a) * w * 0.774, -w * 0.219, sin(a) * w * 0.774]);
+    s.tri(root, side, top, tint(shade, 1.122), Mat.Leaf);
+    s.tri(top, tip, side, shade, Mat.Leaf);
+    s.tri(top, tip, end, tint(shade, 0.837), Mat.Leaf);
+    s.tri(tip, root, end, tint(shade, 0.671), Mat.Leaf);
+  }
+}
 export function oak(s: Sculpt, h: number, c: number, seed = 1, lod = false) {
   const r = random(seed);
   const mid: V = [h * 0.049, h * 0.37, h * 0.016];
@@ -57,7 +97,7 @@ export function oak(s: Sculpt, h: number, c: number, seed = 1, lod = false) {
     s.rod(joint, top, h * 0.024, 0x603e2d, Mat.Wood, h * 0.013, 6);
     const a = tint(c, 0.87 + 0.339 * r());
     const size = h * (0.172 + 0.107 * r());
-    s.oval(top, [size, size * 0.736, size * 0.89], tint(a, 0.683), Mat.Leaf, 8, 5, false, tint(a, 1.28));
+    broadleaf(s, top, size, a, seed * 11 + i, lod);
     if (!lod)
       for (let j = 0; j < 4; j++) {
         const r1 = 0.26 + r() * 0.347;
@@ -315,16 +355,68 @@ export function castle(s: Sculpt, r: Region, seed = 1, crystal = true) {
     s.group(T(0, 13.938, 0, 0, 0.511), () => s.hoop(O, 1.251, 0.039, 0x58eeec, Mat.Light, 20, 5));
   }
 }
+/** A continuous ridgeline fills the horizon at every heading. Facets are
+ * shaped by the same ridge samples at each elevation, with wind-carved
+ * saddles, darker folds below and exposed snow around the highest peaks. */
+function alpineRange(s: Sculpt, r: Region, map: number, b: number) {
+  const rand = random(0x71bc + map);
+  const rock = blend(r.roof, 0x44496e, 0.637);
+  const frost = map === 4 || map === 6;
+  const ash = map === 3 || map === 5 || map === 9;
+  const snow = ash ? blend(r.light, rock, 0.688) : 0xe9f3ff;
+  for (let layer = 0; layer < 2; layer++) {
+    const count = layer ? 161 : 213;
+    const radius = b + 79 - layer * 22;
+    const folds = Array.from({ length: count }, () => rand());
+    const peaks = Array.from({ length: count }, (_, i) => {
+      const k = (i * TAU) / count;
+      const a = sin(k * 5 + layer * 2.7),
+        v = cos(k * 9 - 1.355 + layer);
+      const rock = 0.23 + 0.072 * a + 0.041 * v + 0.056 * sin(19 * k + 0.776 * layer) + 0.017 * cos(k * 29);
+      return max(0.056, rock + 0.093 * (folds[i] - 0.5) - layer * 0.106);
+    });
+    const rows: V[][] = [];
+    for (let ring = 0; ring < 5; ring++) {
+      const plane: V[] = [];
+      for (let j = 0; j < count; j++) {
+        const k = (j * TAU) / count;
+        const y = [-0.274, 0.291, 0.617, 0.862 + 0.074 * sin(k * 21), 1][ring];
+        const depth = radius * (0.779 + 0.213 * y + (0.116 + 0.037 * y) * (folds[j] - 0.5));
+        const az = k + 0.03 * cos(k * 6 + layer) * (1 - y);
+        const h = radius * (peaks[j] * y + 0.034 * sin(16 * k) * (1 - y));
+        plane.push([depth * sin(az), h - 0.71, depth * cos(az)]);
+      }
+      rows.push(plane);
+    }
+    for (let j = 0; j < count; j++) {
+      const next = (j + 1) % count;
+      const f = clamp(0.634 + 1.713 * (folds[j] - folds[next]), 0.36, 1.328);
+      const base = tint(rock, (layer ? 0.721 : 1.168) * f);
+      const summit = clamp((peaks[j] - (frost ? 0.12 : ash ? 0.316 : 0.246)) * 12);
+      for (let a = 0; a < 4; a++) {
+        const x = rows[a][j],
+          y = rows[a][next],
+          z = rows[a + 1][j],
+          q = rows[a + 1][next];
+        const ice = summit * (a === 3 ? 0.869 : a === 2 ? 0.172 : 0);
+        const c = blend(tint(base, 0.583 + 0.188 * a), tint(snow, 0.73 + f * 0.23), ice);
+        s.tri(x, y, z, c, Mat.Distant);
+        s.tri(y, q, z, tint(c, 0.741 + folds[next] * 0.416), Mat.Distant);
+      }
+    }
+  }
+}
 export function horizon(stage: Stage, r: Region, map: number, b: number, camp = false) {
   const prefix = (camp ? 'camp' : 'mission') + 'vista/' + map + '/' + r.roof;
   stage.draw(
     prefix,
     (s) => {
       const rng = random(991 + map);
-      for (let i = 0; i < 38; i++) {
-        const a = (TAU * (i + rng() * 0.32)) / 38;
+      alpineRange(s, r, map, b);
+      for (let i = 0; i < 12; i++) {
+        const a = (TAU * (i + rng() * 0.32)) / 12;
         const d = b * 2.137 + 14 + rng() * 37;
-        const h = d * (0.155 + 0.277 * rng());
+        const h = d * (0.165 + 0.122 * rng());
         const w = d * (0.087 + 0.102 * rng());
         const p: V = [sin(a) * d, -0.113 * d - 8, cos(a) * d];
         rockSpire(s, p, w, h + 6, blend(r.roof, 0x374268, 0.42), map === 4 || map === 6 || i % 4 === 0, i);
@@ -336,7 +428,7 @@ export function horizon(stage: Stage, r: Region, map: number, b: number, camp = 
           s,
           [sin(a) * d, -10, cos(a) * d],
           7 + rng() * 8,
-          8 + 14 * rng(),
+          7 + 10 * rng(),
           blend(r.tree, r.roof, 0.56),
           map === 4,
           77 + i,

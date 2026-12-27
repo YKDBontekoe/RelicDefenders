@@ -49,7 +49,19 @@ async function ready(server, origin) {
 }
 
 async function run() {
-  const scenarios = ['account', 'party', 'bench'].filter((name) => process.argv.includes('--' + name));
+  const scenarios = [
+    'account',
+    'party',
+    'bench',
+    'latency',
+    'headquarters',
+    'motion',
+    'play',
+    'controller',
+    'collection',
+    'journey',
+    'screens',
+  ].filter((name) => process.argv.includes('--' + name));
   const postgres = localService(
     process.env.TEST_POSTGRES_URL ?? 'postgres://relic:relic_local@127.0.0.1:55473/relic',
     ['postgres:', 'postgresql:'],
@@ -94,6 +106,7 @@ async function run() {
       PORT: String(port),
       ORIGIN: origin,
       TEST_ORIGIN: origin,
+      GAME_URL: origin,
       NODE_ENV: 'test',
       DATABASE_URL: await database('_game'),
       TEST_DATABASE_URL: scenarios.length ? '' : await database('_test'),

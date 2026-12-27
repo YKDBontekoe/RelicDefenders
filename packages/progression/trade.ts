@@ -107,8 +107,11 @@ export function release(p: Profile, offer: Offer, recipient?: Profile) {
     const gear = findById(p.items, offer.item, 'item');
     requireRule(gear.location === 'escrow', 'Escrow unavailable.');
     if (recipient) {
-      delete gear.sourceDrop;
       requireRule(canTrade(gear, recipient.id), 'Binding prevents this trade.');
+      delete gear.sourceDrop;
+      // An unrestricted sale may go to a stranger. Never reveal the original
+      // mission roster to them, or make them eligible if they ascend the item.
+      if (!gear.party.includes(recipient.id)) gear.party = [];
       for (const h of p.heroes) h.loadouts = h.loadouts.filter((l) => !l.gear.includes(gear.id));
     }
     p.items.splice(p.items.indexOf(gear), 1);

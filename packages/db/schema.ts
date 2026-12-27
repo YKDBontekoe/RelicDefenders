@@ -74,7 +74,11 @@ export type ProgressState = Omit<
   | 'money'
   | 'cosmetics'
   | 'pets'
-> & { order: { heroes: string[]; items: string[]; runes: string[]; pets: string[] } };
+> & {
+  order: { heroes: string[]; items: string[]; runes: string[]; pets: string[] };
+  /** Empty after rollover until the owner elects to enter another season. */
+  awaitingEntry?: true;
+};
 export const realms = pgTable(
   'realm_memberships',
   {

@@ -5,7 +5,16 @@ import { requireRule } from '../progression/loot';
 import { describeGoods, matchesOrder, release, reserve, saleOffer, validOrder } from '../progression/trade';
 import type { Listing, Person, Profile, Realm, Social, SocialAction, Trade } from '../progression/types';
 import * as db from './schema';
-import { activeSeason, journal, openProfiles, person, scope, writeProfiles, type Tx } from './storage';
+import {
+  activeSeason,
+  enteredRealm,
+  journal,
+  openProfiles,
+  person,
+  scope,
+  writeProfiles,
+  type Tx,
+} from './storage';
 
 const between = (a: string, b: string) =>
   or(
@@ -238,7 +247,7 @@ export async function exchange(
     const [active] = await tx
       .select({ owner: db.realms.owner })
       .from(db.realms)
-      .where(scope(db.realms, a.player, realm));
+      .where(and(scope(db.realms, a.player, realm), enteredRealm));
     requireRule(active, 'This player has not entered this realm.');
   }
   const owners = target && changed ? [id, target] : [id];

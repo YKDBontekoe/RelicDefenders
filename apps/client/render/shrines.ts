@@ -12,6 +12,7 @@ import {
   sin,
   cos,
   max,
+  min,
   sides,
   point,
   clamp,
@@ -20,6 +21,7 @@ import {
   multiply,
   hypot,
   sub,
+  dot,
 } from './sculpt';
 import { arc, brass, ink, wood, steel, cog, ember } from './weapons';
 import { halo, band, mote, contact } from './ambient';
@@ -99,10 +101,19 @@ export function heartstones(stage: Stage, lens: Director, snap: Snapshot, e: Env
     const health = clamp(p.hp / max(p.maxHp, 1)),
       hit = p.hit > 0;
     const c = hit ? 0xff643f : health < 0.3 ? 0xffad48 : arc;
-    stage.draw('heartstone plinth', pedestal, T(...point(p)));
     const t0 = t + i * 0.613;
     const y = p.y + 1.768 + lift(t0),
       v: V = [p.x, y, p.z];
+    stage.light(v, c, 5.673, hit ? 2.667 : 1.689);
+    // At spawn the extended melee boom can pass through the suspended
+    // crystal. Keep light and ground markings, cull the obstructing mesh.
+    // Test the whole animated envelope to avoid flicker as its bands rotate.
+    const planar = hypot(lens.eye[0] - p.x, lens.eye[2] - p.z);
+    if (planar > 1.49 || lens.eye[1] > p.y + 1.34) stage.draw('heartstone plinth', pedestal, T(...point(p)));
+    band(stage, [p.x, p.y + 0.046, p.z], 1.672, c, 0.694);
+    const offset = sub([p.x, p.y + 1.768, p.z], lens.eye);
+    const depth = dot(offset, lens.forward);
+    if (depth < -1.6 || (planar < 1.393 && Math.abs(offset[1]) < 1.522)) continue;
     const body = T(p.x, p.y + 1.768, p.z);
     const asset = stage.heartstone,
       pose = asset?.sample(t0);
@@ -120,10 +131,8 @@ export function heartstones(stage: Stage, lens: Director, snap: Snapshot, e: Env
         alpha === 1 ? 'opaque' : 'translucent',
       );
     }
-    stage.light(v, c, 5.673, hit ? 2.667 : 1.689);
     const distance = hypot(...sub(lens.eye, v));
     if (distance > 1.218) halo(stage, lens, v, 1.974, c, 0.366);
-    band(stage, [p.x, p.y + 0.046, p.z], 1.672, c, 0.694);
     if (!e.low && distance > 1.912)
       for (let k = 0; k < 16; k++) {
         const a = t * 0.632 + i * 0.31 + k * 1.482,
@@ -212,19 +221,25 @@ export function interactables(stage: Stage, lens: Director, snap: Snapshot, e: E
       T(p.x, p.y + 0.689, p.z, 0, on ? 0.546 : -0.546),
       c,
     );
-    stage.draw(
-      'handle diamond',
-      (s) => {
-        for (const side of sides) {
-          s.rod([0, 0.212, 0], [side * 0.173, 0, 0], 0.029, 0xffffff, Mat.Light);
-          s.rod([0, -0.212, 0], [side * 0.173, 0, 0], 0.029, 0xffffff, Mat.Light);
-        }
-        s.crystal(O, 0.062, 0.197, 0xffffff, Mat.Crystal);
-      },
-      T(p.x, p.y + 1.592 + 0.08 * sin(t * 2), p.z, t * 1.214),
-      c,
-    );
-    halo(stage, lens, [p.x, p.y + 0.977, p.z], 0.721, c, 0.272);
+    const marker: V = [p.x, p.y + 1.569 + 0.035 * sin(t * 2), p.z];
+    const depth = dot(sub(marker, lens.eye), lens.forward);
+    const size = min(0.89, depth * Math.tan(lens.fov * 0.5) * 0.155);
+    if (depth > 0.73)
+      stage.draw(
+        'handle diamond',
+        (s) => {
+          for (const side of sides) {
+            s.rod([0, 0.212, 0], [side * 0.173, 0, 0], 0.018, 0xffffff, Mat.Mark);
+            s.rod([0, -0.212, 0], [side * 0.173, 0, 0], 0.018, 0xffffff, Mat.Mark);
+          }
+          s.crystal(O, 0.062, 0.197, 0xffffff, Mat.Crystal);
+        },
+        T(...marker, atan2(lens.eye[0] - p.x, lens.eye[2] - p.z) + 0.269 * sin(t * 1.218), 0, 0, size),
+        c,
+        0.186 + 0.578 * clamp((depth - 0.68) / 6.58),
+        'translucent',
+      );
+    halo(stage, lens, [p.x, p.y + 0.977, p.z], 0.576, c, 0.227 * clamp(depth / 5.33));
     band(stage, [p.x, p.y + 0.044, p.z], 0.893, c, 0.748, true);
   }
   for (const p of scene.secrets) {

@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { bodyAt, dist2, HZ, move } from '../packages/sim/move';
+import type { Input } from '../packages/sim/types';
+import { combatState, target } from './client.fixture';
+import { aimAngles } from '../apps/client/play/targeting';
+import { fixture } from './progress.fixture';
+import { loadPrediction } from './client.prediction';
+
+const game = await loadPrediction();
+function street() {
+  const s = combatState();
+  s.map = 10;
+  s.phase = 'fortress';
+  const p = s.players[0];
+  Object.assign(p, bodyAt({ x: 0, y: 0, z: -9 }));
+  game.resetPrediction();
+  game.pocket.value = undefined;
+  game.profile.value = { ...fixture().p, id: p.id };
+  game.receive(s);
+  return { s, p };
+}
+
+void test('the camera and hero move every frame, with identical speed at 60, 90, 120 and 144 Hz', () => {
+  for (const fps of [60, 90, 120, 144]) {
+    const { s, p } = street();
+    const cmd = { x: 0, z: 1, yaw: 0, pitch: 0 };
+    for (let i = 0; i < 7; i++) game.predict(cmd, s);
+    const original = structuredClone(p);
+    let at = game.localPlayer(game.renderState(s, 0, 0, 0))!;
+    for (let i = 1; i <= fps; i++) {
+      const n = Math.floor((i * HZ) / fps);
+      if (n > Math.floor(((i - 1) * HZ) / fps)) game.predict(cmd, s);
+      const next = game.localPlayer(
+        game.renderState(s, 1000 / fps, 0, 0, { fraction: (i * HZ) / fps - n, input: cmd }),
+      )!;
+      const speed = (next.z - at.z) * fps;
+      assert.ok(Math.abs(speed - 6.7) < 0.002, `${fps} Hz frame ${i} moved at ${speed}`);
+      at = next;
+    }
+    assert.deepEqual(p, original, 'display sampling mutated the network snapshot');
+    assert.equal(game.predict(cmd, s).seq, 38, 'display sampling sent extra inputs');
+  }
+});
+void test('render previews preserve jump and dodge edges, run the shared collision code, and obey an ack', () => {
+  for (const kind of ['jump', 'dodge', 'slide'] as const) {
+    const { s, p } = street();
+    const input: Omit<Input, 'seq'> = { x: 1, z: 0, pitch: 0, yaw: 0, [kind]: true };
+    const copy = structuredClone(p);
+    const body = { ...p };
+    move(body, { ...input, seq: 1 }, game.scene(s));
+    for (const fraction of [0.25, 0.5, 0.75, 0.999]) {
+      const shown = game.localPlayer(game.renderState(s, 8, 0, 0, { fraction, input }))!;
+      for (const axis of ['x', 'y', 'z'] as const)
+        assert.ok(Math.abs(shown[axis] - p[axis] - (body[axis] - p[axis]) * fraction) < 0.00001);
+      assert.equal(shown.dodges, p.dodges);
+      assert.equal(shown.jumps, p.jumps);
+      assert.equal(shown.held, p.held);
+    }
+    assert.deepEqual(p, copy);
+    assert.equal(game.predict(input, s).seq, 1);
+    const committed = game.localPlayer(game.renderState(s, 16, 0, 0))!;
+    assert.equal(committed.held, body.held);
+    assert.equal(dist2(committed, body), 0);
+    const ack = structuredClone(s);
+    Object.assign(ack.players[0], body, { ack: 1 });
+    ack.tick++;
+    game.receive(ack);
+    assert.equal(game.corrections.at(-1), 0);
+    assert.equal(dist2(game.localPlayer(game.renderState(ack, 16, 0, 0))!, body), 0);
+  }
+});
+void test('a wall-limited sprint and a discontinuous visit cannot carry a render pose into solid scenery', () => {
+  const { s, p } = street();
+  const next = structuredClone(s);
+  next.tick++;
+  const edge = game.scene(next).bounds - 0.41;
+  Object.assign(next.players[0], bodyAt({ x: edge - 0.01, y: 0, z: -5 }));
+  game.receive(next);
+  const input = { x: 1, z: 0, yaw: 0, pitch: 0, sprint: true };
+  const preview = game.localPlayer(game.renderState(next, 16, 0, 0, { fraction: 0.6, input }))!;
+  assert.ok(preview.x <= edge && preview.x >= edge - 0.01);
+  assert.ok(preview.x > p.x + 20, 'must cut immediately on long-distance travel');
+  game.predict(input, next);
+  assert.equal(game.localPlayer(game.renderState(next, 16, 0, 0))!.x, edge);
+});
+
+void test('remote movement follows simulation time when snapshots arrive in alternating bursts and gaps', () => {
+  const { s } = street();
+  game.resetPrediction();
+  let tick = 0;
+  let previous = -1;
+  let observed = 0;
+  for (let f = 0; f <= 120; f++) {
+    const ms = (f * 1000) / 60;
+    // Emulate differently scheduled WebSocket delivery of identical physics.
+    while ((tick * 1000) / 30 + (tick % 4 ? 30 : 0) <= ms + 0.001) {
+      s.tick = tick;
+      s.players[1].z = tick * 0.2;
+      game.receive(structuredClone(s), ms);
+      tick += 2;
+    }
+    const pose = game.renderState(s, 1000 / 60, 0, 0, undefined, ms).players[1];
+    if (f > 10) {
+      assert.ok(Math.abs(pose.z - previous - 0.1) < 0.0001, `frame ${f} advanced ${pose.z - previous}`);
+      observed++;
+    }
+    previous = pose.z;
+  }
+  assert.equal(observed, 110);
+  const latest = game.renderState(s, 16, 0, 0, undefined, 5400);
+  assert.equal(latest.players[1].z, s.players[1].z, 'after a stall, stop at the most recent known position');
+  const next = structuredClone(s);
+  next.tick = 0;
+  next.config.runId = 'other-run';
+  next.players[1].z = -12;
+  game.receive(next, 5410);
+  assert.equal(game.renderState(next, 16, 0, 0, undefined, 5420).players[1].z, -12);
+});
+
+void test('the locked shoulder view orbits the interpolated target, preserving the submitted aim', () => {
+  const { s, p } = street();
+  game.resetPrediction();
+  const foe = target({ x: -2, z: 5 });
+  s.enemies = [foe];
+  s.tick = 0;
+  game.receive(structuredClone(s), 0);
+  s.tick = 2;
+  foe.x = 2;
+  game.receive(s, 2000 / HZ);
+  const shot = aimAngles(p, foe);
+  const input = { ...shot, x: 1, z: 0 };
+  const frame = game.renderState(
+    s,
+    16,
+    shot.yaw,
+    shot.pitch,
+    { fraction: 0.5, input, focusEnemy: foe.id },
+    5000 / HZ,
+  );
+  const hero = game.localPlayer(frame)!;
+  assert.ok(Math.abs(frame.enemies[0].x) < 0.00001);
+  assert.equal(hero.yaw, aimAngles(hero, frame.enemies[0]).yaw);
+  assert.notEqual(hero.yaw, shot.yaw);
+  assert.equal(game.predict(input, s).yaw, shot.yaw);
+});

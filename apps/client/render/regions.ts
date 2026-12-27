@@ -303,15 +303,60 @@ export const regions: Region[] = [
   },
   { ...keep, roof: 0x436a9e, cloth: 0x264186, light: 0x64ece7, weather: '' },
 ];
-export function regionStyle(map: number, home?: Home): Region {
-  if (map !== 10 || !home) return regions[map] ?? keep;
-  const style = regions[[10, 4, 6, 9][home.theme] ?? 10];
-  const dawn: Mood = {
+// The courtyard is only 56 m across. Keep the four workshops on the far
+// side distinct, even with a low sun. The distant mountain layers can haze.
+const courtyardLight: Mood[] = [
+  {
     ...DAY,
-    sun: [-0.8, 0.41, -0.35],
-    horizon: [1.176, 0.72, 0.569],
-    key: [1.26, 0.78, 0.56],
-  };
-  const mood = [DAY, DUSK, NIGHT, dawn][home.light] ?? DAY;
-  return { ...style, mood, weather: ['', 'rain', 'snow', 'fireflies'][home.weather] ?? '' };
+    sun: [-0.584, 0.834, 0.267],
+    ambient: [0.278, 0.325, 0.478],
+    strength: 1.276,
+    key: [1.147, 0.954, 0.713],
+    horizon: [0.729, 0.872, 1.016],
+    zenith: [0.019, 0.227, 0.558],
+    fog: [0.192, 0.38, 0.581],
+    near: 14,
+    density: 0.00743,
+    shafts: 0.082,
+  },
+  {
+    ...DUSK,
+    sun: [0.512, 0.342, 0.879],
+    strength: 1.457,
+    ambient: [0.224, 0.271, 0.412],
+    key: [1.39, 0.864, 0.451],
+    horizon: [1.214, 0.699, 0.371],
+    zenith: [0.041, 0.129, 0.338],
+    fog: [0.182, 0.222, 0.364],
+    near: 12.4,
+    density: 0.00846,
+    clouds: 0.521,
+    shafts: 0.198,
+  },
+  {
+    ...NIGHT,
+    ambient: [0.185, 0.232, 0.37],
+    near: 10.8,
+    density: 0.0147,
+    shafts: 0.068,
+  },
+  {
+    ...DAY,
+    sun: [-0.8, 0.373, -0.554],
+    strength: 1.434,
+    ambient: [0.226, 0.305, 0.432],
+    key: [1.316, 0.874, 0.63],
+    horizon: [1.141, 0.731, 0.654],
+    zenith: [0.094, 0.191, 0.481],
+    fog: [0.251, 0.298, 0.447],
+    near: 10,
+    density: 0.0113,
+    shafts: 0.151,
+  },
+];
+export function regionStyle(map: number, home?: Home): Region {
+  if (map !== 10) return regions[map] ?? keep;
+  const style = regions[[10, 4, 6, 9][home?.theme ?? 0] ?? 10];
+  const mood = courtyardLight[home?.light ?? 1] ?? courtyardLight[0];
+  return { ...style, mood, weather: ['', 'rain', 'snow', 'fireflies'][home?.weather ?? 0] ?? '' };
 }

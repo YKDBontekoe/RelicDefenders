@@ -126,7 +126,7 @@ export function shoot(
   const all = contacts(a, origin, d, range, beam ? 0.14 : 0.05);
   for (const c of all) {
     dest = plus(origin, d, c.t);
-    if (c.foe) hit(a, attack, c.foe, damage, 0, c.weak);
+    if (c.foe) hit(a, attack, c.foe, damage, 0, c.weak, { point: dest, direction: d });
     if (c.zone) damageZone(a, attack, c.zone, damage);
     if (remaining-- <= 0) break;
     damage *= 0.87;
@@ -136,6 +136,7 @@ export function shoot(
     to: dest,
     owner: attack.owner.view.id,
     element: attack.element,
+    ...(attack.source === 'weapon' ? { weapon: attack.weapon } : {}),
   });
   if (radius > 0) {
     a.fx('explosion', dest, radius, 13, { owner: attack.owner.view.id, element: attack.element || 1 });
@@ -212,14 +213,18 @@ export function projectiles(a: Arena) {
           if (s.pierced?.includes(id)) continue;
           if ((s.pierced?.length ?? 0) < Math.min(6, attack.stats.pierce)) {
             (s.pierced ??= []).push(id);
-            hit(a, attack, contact.foe, s.damage, 0, contact.weak);
+            hit(a, attack, contact.foe, s.damage, 0, contact.weak, {
+              point: plus(v, d, contact.t),
+              direction: d,
+            });
             if (s.target === contact.foe) s.target = undefined;
             s.damage *= 0.87;
             continue;
           }
         }
         Object.assign(v, plus(v, d, contact.t));
-        if (s.radius <= 0 && contact.foe) hit(a, attack, contact.foe, s.damage, 0, contact.weak);
+        if (s.radius <= 0 && contact.foe)
+          hit(a, attack, contact.foe, s.damage, 0, contact.weak, { point: v, direction: d });
         if (s.radius <= 0 && contact.zone) damageZone(a, attack, contact.zone, s.damage);
         detonate(a, s);
         break;
@@ -309,6 +314,7 @@ function melee(a: Arena, attack: Attack, power: number, range: number, alt: bool
   for (const z of a.zones) if (close(z.effect, p, range + 1)) damageZone(a, attack, z, power);
   a.fx(alt && attack.heavy ? 'shock' : 'strike', at(p, 1), range, 10, {
     owner: p.id,
+    weapon: id,
     element: attack.element,
     to: plus(p, direction(p.yaw), range),
   });
@@ -338,7 +344,7 @@ export function fire(a: Arena, m: Member, frame: Input) {
         if (e.view.tell > 0 && close(p, e.view, 4) && Math.abs(deltaAngle(toward(p, e.view), p.yaw)) < 1.6) {
           const attack = originAttack(m, 'weapon', tool, 0, p);
           control(a, attack, e, 36);
-          hit(a, attack, e, 130);
+          hit(a, attack, e, 130, 0, false, { parry: e.view.tell === 0 });
         }
     }
     h.block = true;
@@ -390,6 +396,7 @@ export function fire(a: Arena, m: Member, frame: Input) {
   }
   const delay = interval / rate;
   h.fire = Math.max(1, Math.round(delay / (m.boost ? 1.45 : 1)));
+  p.lastShot = { tick: a.tick, seq: frame.seq, weapon: id, alt: useAlt, charge, interval: h.fire };
   attack.haste = haste(a, m, Math.max(1, Math.round(delay)), h.fire);
   if (w.melee) {
     melee(a, attack, power, range, useAlt);
@@ -434,7 +441,7 @@ export function fire(a: Arena, m: Member, frame: Input) {
           a.after(13, () => {
             for (let k = 0; k < 8; k++) {
               const offset = plus(dest, direction((k * Math.PI) / 4), 2);
-              a.fx('shot', at(offset, 9), 0.09, 8, { to: offset, owner: p.id });
+              a.fx('shot', at(offset, 9), 0.09, 8, { to: offset, owner: p.id, weapon: id });
             }
             area(a, attack, dest, 4.6, damage * 0.72);
           });

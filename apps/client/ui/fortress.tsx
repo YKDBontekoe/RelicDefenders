@@ -33,6 +33,7 @@ import {
 import { act, ask, copy, escapeToPlay, go, link, me, party, working } from '../store';
 import { placeDecoration } from '../play/controls';
 import { approachResident, directoryRoom } from '../play/visits';
+import { key, padActive, padKey } from '../settings';
 import { Art, Bar, Button, Head, IconButton, Panel, Rule, Shell, Tabs, useScene } from './common';
 import './fortress.css';
 const icons = [
@@ -70,7 +71,11 @@ function Personalize() {
   const field = (id: 'theme' | 'light' | 'weather' | 'music', name: string, values: string[]) => (
     <label class="stack tight">
       <span>{name}</span>
-      <select value={p.home[id]} onChange={(e) => void act({ type: 'home', [id]: +e.currentTarget.value })}>
+      <select
+        value={p.home[id]}
+        disabled={working.value}
+        onChange={(e) => void act({ type: 'home', [id]: +e.currentTarget.value })}
+      >
         {values.map((label, i) => (
           <option value={i}>{label}</option>
         ))}
@@ -157,12 +162,24 @@ function Decorate() {
       {!available && <small>Restore the Great Hall or Trophy Hall for more space.</small>}
       <Button
         accent="teal"
-        disabled={!permitted(variant) || !available}
+        disabled={working.value || !permitted(variant) || !available}
         onClick={() => placeDecoration(kind, variant)}
       >
         Place {decorations[kind]}
       </Button>
-      <p>Point to a floor on the map. Rotate with the mouse wheel and click to place.</p>
+      <p>
+        {padActive.value ? (
+          <>
+            Aim at a floor with the right stick. Press <kbd>{padKey(6)}</kbd> to rotate and{' '}
+            <kbd>{padKey(7)}</kbd> to place.
+          </>
+        ) : (
+          <>
+            Point to a floor on the map. Rotate with the mouse wheel and press <kbd>{key('fire')}</kbd> to
+            place.
+          </>
+        )}
+      </p>
       {!!p.home.decor.length && <Head>Placed objects</Head>}
       {p.home.decor.map((d) => (
         <div class="row" key={d.id}>

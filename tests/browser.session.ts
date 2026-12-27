@@ -63,7 +63,7 @@ export async function scenario(label: string, run: Scenario) {
     // Playwright exceptions can include the filled value and the page URL.
     const stack = error instanceof Error ? error.stack : '';
     const at =
-      stack?.match(/browser\.(?:party|account|bench)\.ts:\d+:\d+/)?.[0] ??
+      stack?.match(/browser\.(?:party|account|bench|controller|collection)\.ts:\d+:\d+/)?.[0] ??
       stack?.match(/browser\.session\.ts:\d+:\d+/)?.[0];
     const name =
       error instanceof Error && ['TimeoutError', 'AssertionError'].includes(error.name)

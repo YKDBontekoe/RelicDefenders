@@ -54,7 +54,9 @@ export async function createRenderer(
               ? { ...DAY, density: 0 }
               : NIGHT));
     const focus =
-      menu && view.mode !== 'world' ? Math.hypot(camera.eye[0], camera.eye[2]) : camera.dialogueDepth;
+      menu && view.mode !== 'world'
+        ? Math.hypot(camera.eye[0], camera.eye[2])
+        : (camera.entrance?.distance ?? camera.dialogueDepth);
     const env: Environment = {
       camera,
       time,
@@ -81,6 +83,7 @@ export async function createRenderer(
     campPins: () => camera.campSlots.map(([x, y, z]) => camera.project(x, y + 2.19, z)),
     ray: (x, y) => camera.ray(x, y),
     aim: (x, y) => camera.aim(x, y),
+    lineOfSight: (from, to) => camera.lineOfSight(from, to),
     fireAim: () => camera.fireAim(),
     stats: stage.stats,
     dispose() {

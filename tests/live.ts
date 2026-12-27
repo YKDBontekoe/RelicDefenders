@@ -1,28 +1,12 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Bot, origin, waitFor } from './network';
-import { geometryOf } from '../packages/sim/arena';
-import { dist2, clamp } from '../packages/sim/move';
-import { improveCost } from '../packages/sim/build';
+import { defend, engage } from './party.driver';
 
 const count = Number(process.argv[2] || 4),
   mode = Number(process.argv[3] || 2);
 const party = await Promise.all(Array.from({ length: count }, (_, i) => new Bot().create(i)));
 const a = party[0];
-const offsets = [
-  [3, 3],
-  [-3, 3],
-  [3, 0],
-  [-3, 0],
-  [0, 4.2],
-  [5, 5],
-  [-5, 5],
-  [0, -3],
-  [3, -3],
-  [-3, -3],
-  [6, 0],
-  [-6, 0],
-];
 const choice = { mode, map: 0, difficulty: 0, modifiers: [] };
 try {
   await a.join({ choice: count === 8 ? { ...choice, mode: 7, map: 10 } : choice });
@@ -54,50 +38,10 @@ try {
         cores: s.objectives.length,
         errors: a.errors.slice(-3),
       });
-      for (const [i, p] of party.entries()) {
-        const me = p.me!;
-        const assigned = offsets.filter((_, idx) => idx % count === i);
-        for (const [x, z] of assigned.slice(0, Math.floor(me.du / 5))) {
-          const core = s.objectives[i % s.objectives.length];
-          p.action({ type: 'place', slot: 0, x: core.x + x, y: 0, z: core.z + z, yaw: 0 });
-        }
-      }
-      await delay(350);
-      for (const p of party) {
-        let mana = p.me!.mana;
-        for (const tower of p.s!.towers.filter((t) => t.owner === p.profile.id)) {
-          if (tower.hp < tower.maxHp) p.action({ type: 'repair', id: tower.id });
-          for (let tier = tower.tier; tier < 5; tier++) {
-            const cost = improveCost({ ...tower, tier });
-            if (mana < cost) break;
-            mana -= cost;
-            p.action({ type: 'upgrade', id: tower.id, branch: 1, tier });
-          }
-        }
-      }
+      await defend(party);
       party.forEach((p) => p.action({ type: 'ready', wave, choice: true }));
     } else if (s.phase === 'combat') {
-      for (const p of party) {
-        const me = p.me!;
-        const h = me.deck[me.active];
-        const enemy = p
-          .s!.enemies.filter((e) => !e.hidden && e.hp > 0)
-          .sort((a, b) => dist2(me, a) - dist2(me, b))[0];
-        if (enemy) {
-          const { height } = geometryOf(enemy);
-          const dx = enemy.x - me.x,
-            dz = enemy.z - me.z,
-            dy = enemy.y + height * 0.67 - me.y - 1.35;
-          p.input({
-            yaw: Math.atan2(dx, dz),
-            pitch: clamp(Math.atan2(dy, Math.hypot(dx, dz)), -1.55, 1.55),
-            fire: true,
-          });
-          if (s.tick % 16 === 0 && h.resource > 25 && !h.cooldowns[0]) p.action({ type: 'cast', slot: 0 });
-          if (h.charge >= 100 && h.cooldowns[4] === 0 && s.tick % 8 === 0)
-            p.action({ type: 'cast', slot: 4 });
-        } else p.input({ reload: h.ammo[0] < 10 });
-      }
+      engage(party);
     }
     if (s.phase !== 'combat' || s.toSpawn || !s.enemies.length) quietSince = s.tick;
     if (++batched % 500 === 0 && s.tick - quietSince > 1200)

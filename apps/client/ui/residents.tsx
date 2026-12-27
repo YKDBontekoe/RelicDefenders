@@ -4,7 +4,7 @@ import { npcs } from '../../../packages/content';
 import { rooms } from '../../../packages/progression';
 import { facility, interactOnce } from '../play/controls';
 import { dismiss, visit } from '../play/visits';
-import { key } from '../settings';
+import { cancelKey, key, padActive, padKey } from '../settings';
 import { residentLine } from '../play/sound';
 import './residents.css';
 
@@ -32,7 +32,7 @@ export function Conversation({ index }: { index: number }) {
           <button class="serviceChoice" onClick={() => facility(index)} ref={first}>
             <MoveRight />
             <span>{npc.action}</span>
-            <CornerDownLeft />
+            {padActive.value ? <kbd>{padKey(0)}</kbd> : <CornerDownLeft />}
           </button>
           {npc.topics.map((choice, i) => (
             <button onClick={() => choose(i === topic ? -1 : i)} aria-pressed={i === topic}>
@@ -43,7 +43,7 @@ export function Conversation({ index }: { index: number }) {
           <button class="goodbye" aria-label="Farewell" onClick={dismiss}>
             <ArrowUpRight />
             <span>Farewell</span>
-            <kbd>Esc</kbd>
+            <kbd>{cancelKey()}</kbd>
           </button>
         </div>
       </div>

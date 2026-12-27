@@ -50,6 +50,10 @@ import { ogee, gateYaw, keepGate } from './architecture';
 import { drawTower } from './fortifications';
 import { actor } from './actors';
 import { attendant } from './people';
+import { townsfolk, squareClock } from './townsfolk';
+import { gardens } from './gardens';
+import { frontage } from './guildhalls';
+import { activity } from './workdays';
 import { exhibitTower } from './exhibits';
 import { drawPet } from './companions';
 import { bench, brazier, gemStand, decorate, runeModel, runeCircle } from './decorations';
@@ -968,7 +972,11 @@ function residents(stage: Stage, lens: Director, e: Environment, view: Fortress)
       T(...p),
     );
     const root = T(p[0], p[1] + 0.288, p[2], yaw);
-    actor(stage, root, hero, { time: t + index * 1.867, detail: dist < 7.7 && !e.low ? 1 : 0 });
+    actor(stage, root, hero, {
+      time: t + index * 1.867,
+      detail: dist < 7.7 && !e.low ? 1 : 0,
+      resident: true,
+    });
     contact(stage, [p[0], p[1] + 0.296, p[2]], 0.519, 0.517);
   }
   for (const [i, pet] of (view.pets ?? []).entries()) {
@@ -993,7 +1001,11 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
     overhead = !!view.overhead;
   const surface = String(r.roof);
   const level = home?.rooms ?? [];
+  const visitor = view.snapshot.players.find((p) => p.id === view.me);
+  const clock = squareClock(lens, view, e);
+  const residentFrame = { ...e, time: clock.t };
   const env = overhead ? 0 : 1;
+  gardens(stage, lens, e, r, overhead);
   stage.draw('vaults/' + surface, (s) => hiddenRooms(s, r));
   for (const [i, p] of lens.layout.facilities.entries()) {
     const yaw = gateYaw(point(p)),
@@ -1001,6 +1013,7 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
       w = wide ? 11 : 7;
     const node: V = [p.x, 0, wide ? Math.sign(p.z) * 22 : p.z];
     const root = T(...node, yaw);
+    if (!overhead) frontage(stage, lens, e, root, i, r, w, labels[i]);
     const d = hypot(...sub(lens.eye, node));
     if (!overhead && !onScreen(lens, node, 8.64) && d > 16.667) continue;
     const tier = safe(level[i] ?? 0);
@@ -1026,7 +1039,8 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
       undefined,
       near && !e.low ? 1 : 0,
     );
-    attendant(stage, lens, e, i, overhead);
+    attendant(stage, lens, residentFrame, i, overhead, visitor ? point(visitor) : undefined);
+    if (!overhead) activity(stage, lens, e, root, i, labels[i], near);
     if (!overhead && d < 39) serviceMotion(stage, lens, e, root, i, yaw, near, tier);
     if (!overhead)
       for (const d of sides)
@@ -1034,6 +1048,7 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
     if (lens.dialogueBlend < 0.26) band(stage, [p.x, 0.131, p.z], 1.514, lights[i], 0.53);
   }
   residents(stage, lens, e, view);
+  if (!overhead) townsfolk(stage, lens, e, view, clock);
   for (const d of home?.decor ?? []) {
     if (d.id === view.decorPreview?.id) continue;
     const p = point(d);

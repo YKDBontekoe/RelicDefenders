@@ -60,6 +60,63 @@ async function leave(p: Page) {
   await p.locator('.campnav').waitFor();
 }
 
+async function exerciseResidents(p: Page, step: (label: string) => void) {
+  const screens = [
+    'Party & friends',
+    'Blacksmith',
+    'Skills',
+    'Rune Laboratory',
+    null,
+    'Pet Sanctuary',
+    'Challenges',
+    'Inventory',
+    'World map',
+    'Marketplace',
+    'Inventory',
+    null,
+  ];
+  assert.equal(screens.length, npcs.length);
+  await click(p, 'Headquarters');
+  for (const [index, npc] of npcs.entries()) {
+    step('checking the tactical shortcut and service for ' + npc.name);
+    await button(p, 'Residents & rooms').waitFor();
+    await p.keyboard.press('Tab');
+    await p.locator('.residentPin').first().waitFor();
+    assert.equal(await p.locator('.residentPin').count(), npcs.length);
+    await click(p, 'Visit ' + npc.name);
+    await click(p, 'Talk to ' + npc.name);
+    const dialog = p.getByRole('dialog', { name: npc.name });
+    await text(dialog, npc.greeting);
+    for (const topic of npc.topics) {
+      await click(dialog, topic.question);
+      await text(dialog, topic.reply);
+    }
+    await click(dialog, npc.action);
+    const title = screens[index];
+    if (title) {
+      await text(p.locator('header'), title);
+      if (index === 7 || index === 10)
+        assert.equal(await field(p, 'Storage').inputValue(), index === 7 ? '2' : '3');
+      await click(p, 'Back');
+      await click(dialog, 'Farewell');
+    } else {
+      await text(p.locator('.training'), 'Training grounds');
+      await p.locator('.training select').selectOption('0');
+      await click(p, 'Reset targets');
+      await click(p, 'Close panel');
+      if (index === 11) {
+        await p.locator('.buildInfo').waitFor();
+        await p.keyboard.press('b');
+      }
+    }
+    await p.locator('.conversation').waitFor({ state: 'hidden' });
+  }
+  await button(p, 'Residents & rooms').waitFor();
+  await click(p, 'Menu');
+  await click(p, 'Return to camp');
+  await p.locator('.campnav').waitFor();
+}
+
 await scenario('Party', async (create, step) => {
   const a = await create(),
     b = await create();
@@ -207,4 +264,5 @@ await scenario('Party', async (create, step) => {
   await click(b, 'Return');
   await leave(b);
   await leave(a);
+  await exerciseResidents(a, step);
 });

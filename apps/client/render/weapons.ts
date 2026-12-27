@@ -188,9 +188,11 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
     }
   } else if (mini) {
     tube(0, height, 0.1, 0.33, 0.16, metal);
-    for (let i = 0; i < 6; i++)
-      tube(0.089 * sin((i * TAU) / 6), height + 0.089 * cos((i * TAU) / 6), 0.2, l, 0.035, steel, 8);
-    for (const z of [0.32, 0.45, 0.74]) tube(0, height, z - 0.026, z + 0.026, 0.135, trim);
+    s.bind(1, () => {
+      for (let i = 0; i < 6; i++)
+        tube(0.089 * sin((i * TAU) / 6), height + 0.089 * cos((i * TAU) / 6), 0.2, l, 0.035, steel, 8);
+      for (const z of [0.32, 0.45, 0.74]) tube(0, height, z - 0.026, z + 0.026, 0.135, trim);
+    });
     s.rod([-0.17, -0.015, 0.198], [0.17, -0.015, 0.198], 0.152, metal, Mat.Metal, 0.152, 12);
     s.rod([-0.18, -0.015, 0.198], [0.18, -0.015, 0.198], 0.106, trim, Mat.Brass, 0.106, 10);
   } else {
@@ -375,7 +377,12 @@ export function weaponModel(s: Sculpt, id: number, element = 0, skin = 0) {
 export function muzzle(id: number): V {
   if (id === 7 || id === 8) return [0, id === 7 ? 1.11 : 0.52, 0.05];
   if (id === 5) return [0, 0, 0.62];
-  return [0, id === 4 || id === 14 ? 0.21 : 0.136, id === 2 ? 1.18 : id === 14 ? 0.716 : 0.905];
+  if (id === 6) return [0, 0.132, 0.981];
+  return [
+    0,
+    id === 4 ? 0.2 : 0.132,
+    id === 2 ? 1.2 : id === 14 ? 0.698 : id === 4 ? 0.932 : id === 3 ? 0.87 : 0.895,
+  ];
 }
 export function drawWeapon(
   stage: Stage,
@@ -386,17 +393,37 @@ export function drawWeapon(
   opacity = 1,
   detail = 1,
   drawing = 0,
+  shotAge = 2,
 ) {
   const key = 'weapon/' + [id, element, skin].join('/');
   const stretch = 1 + (drawing * 0.135) / 0.172;
   const matrices =
-    id === 5 && drawing
+    id === 3 && shotAge < 0.31
       ? [
           root,
-          multiply(root, T(0, 0, 0.318 * (stretch - 1), 0, 0, 0, 1, 1, stretch)),
-          multiply(root, T(0, 0, -0.135 * drawing)),
+          multiply(
+            root,
+            multiply(T(0, 0.132, 0, 0, 0, TAU * (1 - (1 - shotAge / 0.31) ** 2)), T(0, -0.132, 0)),
+          ),
         ]
-      : undefined;
+      : id === 5 && (drawing || shotAge < 0.223)
+        ? [
+            root,
+            multiply(root, T(0, 0, 0.318 * (stretch - 1), 0, 0, 0, 1, 1, stretch)),
+            multiply(
+              root,
+              T(
+                0,
+                0,
+                -0.135 * drawing,
+                0,
+                0,
+                0,
+                drawing ? 1 : Math.min(1, Math.max(0.001, (shotAge - 0.123) * 10)),
+              ),
+            ),
+          ]
+        : undefined;
   stage.draw(
     key,
     (s) => weaponModel(s, id, element, skin),

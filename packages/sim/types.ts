@@ -104,6 +104,8 @@ export interface Reward {
   wave: number;
   result: 'pickup' | 'checkpoint' | 'extract' | 'defeat' | 'victory' | 'leave';
   loot: Loot[];
+  /** Explicitly retained by the player. Preserve the item through auto-salvage. */
+  protectedId?: string;
   xp: number;
   gold: number;
   essence: number;
@@ -280,6 +282,15 @@ export interface Player extends Body {
   timer: number;
   revive: number;
   buffs: string[];
+  /** Latest confirmed discharge. Charge and effective fire interval are in ticks. */
+  lastShot?: {
+    tick: number;
+    seq: number;
+    weapon: number;
+    alt: boolean;
+    charge: number;
+    interval: number;
+  };
 }
 export interface Tower extends Point {
   id: number;
@@ -365,6 +376,11 @@ export interface Effect extends Point {
   owner?: string;
   amount?: number;
   crit?: boolean;
+  /** Weapon that produced this trail. Confirmed impacts use impactOf instead. */
+  weapon?: number;
+  /** Enemy id and compact contact details on confirmed hit sparks and deaths. */
+  victim?: number;
+  impact?: number;
   text?: string;
 }
 export interface Projectile extends Point {

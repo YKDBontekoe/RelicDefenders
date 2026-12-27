@@ -16,6 +16,45 @@ import { decorationIssue } from '../packages/progression';
 import { fixture } from './progress.fixture';
 
 await initPhysics();
+void test('Wyverns and Wisps clear raised roofs and find an open shot at their assigned core', () => {
+  for (const [map, zone] of maps.entries()) {
+    const a = new Arena(config({ map, seed: 42 }));
+    try {
+      a.world.phase = 'combat';
+      const flyers = a.scene.lanes.flatMap((_, lane) => [7, 16].map((kind) => spawn(a, kind, lane)));
+      const pending = new Set(flyers);
+      for (let i = 0; i < 950 && pending.size; i++) {
+        a.world.tick++;
+        runEnemies(a);
+        for (const e of pending) {
+          const v = e.view;
+          assert.ok(v.y > groundAt(a.scene, v.x, v.z), zone.name + ' flew through scenery');
+          if (e.aimId === 'core') pending.delete(e);
+        }
+      }
+      assert.equal(pending.size, 0, zone.name + ' flyer failed to attack');
+    } finally {
+      a.dispose();
+    }
+  }
+});
+void test('a Wyvern climbs out of the Emberfall roof even with a nearby hero behind cover', () => {
+  const a = new Arena(config({ seed: 42 }));
+  try {
+    a.world.phase = 'combat';
+    const m = addPlayer(a, 'p', 'Engineer', [basicHero()]);
+    Object.assign(m.view, point(-13.1, 4.2));
+    const e = spawn(a, 7, 0, -1, false, point(-15.05, 3.56));
+    for (let i = 0; i < 100; i++) {
+      a.world.tick++;
+      runEnemies(a);
+      assert.ok(e.view.y > groundAt(a.scene, e.view.x, e.view.z));
+    }
+    assert.ok(e.view.x > -14.5);
+  } finally {
+    a.dispose();
+  }
+});
 void test('stationary survivors remain vulnerable on roofs, stairs and in shallows across every region', () => {
   let goals = 0;
   for (const [map, zone] of maps.entries()) {
@@ -225,7 +264,16 @@ void test('all fortress interiors admit heroes, stop projectiles and check decor
     const { p } = fixture();
     const decor = (x: number, z: number, y = 0) =>
       decorationIssue(p, { x, z, y, yaw: 0, kind: 1, variant: 0 });
-    const walls = a.scene.solids.filter((s) => s.alcove);
+    const trunks = a.scene.solids.filter((s) => s.alcove && s.h === 2.45);
+    assert.equal(trunks.length, 4);
+    for (const tree of trunks) {
+      assert.equal(decor(tree.x, tree.z), 'Clear the wall.');
+      const body = bodyAt(point(tree.x, tree.z - 1.5));
+      for (let seq = 0; seq < 18; seq++) move(body, { seq, x: 0, z: 1, yaw: 0, pitch: 0 }, a.scene);
+      assert.ok(body.z < tree.z - 0.5 && body.z > tree.z - 1);
+      assert.equal(groundAt(a.scene, tree.x, tree.z), 2.45);
+    }
+    const walls = a.scene.solids.filter((s) => s.alcove && s.h === 4.3);
     assert.equal(walls.length, 36);
     for (const s of walls) {
       assert.equal(s.h, 4.3);

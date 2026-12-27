@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { decode, encode } from '@msgpack/msgpack';
 import { applyDelta, applyPrivateDelta, delta, privateDelta } from '../packages/contracts/patch';
 import { random } from '../packages/content/random';
+import { impactOf } from '../packages/content/impact';
 import { canTrade, previewLoot } from '../packages/progression';
 import { initPhysics, type PrivateState, type Snapshot } from '../packages/sim';
 import { at } from '../packages/sim/arena';
 import { rollLoot, settle } from '../packages/sim/rewards';
+import { spawn } from '../packages/sim/spawn';
 import { fixture } from './progress.fixture';
 import { type Frame, raidFrames, testRoom } from './patch.fixture';
 await initPhysics();
@@ -34,6 +36,56 @@ function privateStep(before: PrivateState, after: PrivateState, base = wire(befo
   assert.deepEqual(next, wire(after));
   return next;
 }
+
+void test('the final kill and firing sequence survive a wave transition and patch after the target is gone', () => {
+  const { game, arena, members } = testRoom(false, 1);
+  try {
+    const id = members[0].id;
+    const player = arena.members.get(id)!.view;
+    arena.world.phase = 'combat';
+    arena.queue = [];
+    Object.assign(player, { x: 0, y: 0, z: -8 });
+    arena.fx('warn', player, 3, 240, { hostile: true });
+    const target = spawn(arena, 0, 0, -1, false, { x: player.x, y: player.y, z: player.z + 4 });
+    target.view.hp = 1;
+    const before = game.snapshot();
+    assert.ok(game.input(id, { seq: 12, x: 0, z: 0, pitch: -0.03, yaw: 0, fire: true }));
+    game.step();
+    game.step();
+    const fired = game.snapshot();
+    const copy = publicStep(before, fired);
+    assert.equal(copy.phase, 'prep');
+    assert.equal(copy.wave, 2);
+    assert.ok(!copy.effects.some((f) => f.hostile));
+    assert.ok(copy.effects.some((f) => f.kind === 'shot' && f.weapon === 0));
+    assert.ok(!copy.enemies.some((e) => e.id === target.view.id));
+    const shot = copy.players[0].lastShot!;
+    assert.ok(shot);
+    assert.equal(shot.seq, 12);
+    assert.equal(shot.tick, before.tick + 1);
+    assert.equal(shot.weapon, player.deck[0].weapons[0]);
+    const sparks = copy.effects.filter((f) => f.victim === target.view.id);
+    assert.deepEqual(
+      sparks.map((f) => f.kind),
+      ['spark', 'death'],
+    );
+    for (const effect of sparks) {
+      assert.equal(effect.owner, id);
+      assert.equal(impactOf(effect)?.kind, 0);
+      assert.equal(impactOf(effect)?.weapon, shot.weapon);
+      assert.ok(impactOf(effect)?.lethal);
+    }
+    game.disconnect(id);
+    game.reconnect(id);
+    const reconnected = publicStep(fired, game.snapshot(), copy);
+    assert.ok(!Object.hasOwn(reconnected.players[0], 'lastShot'));
+    assert.equal(copy.effects, reconnected.effects);
+    for (let i = 0; i < 22; i++) game.step();
+    assert.ok(!game.snapshot().effects.some((f) => f.victim === target.view.id));
+  } finally {
+    game.dispose();
+  }
+});
 
 void test('a real party of eight with four heroes each preserves untouched objects and refuses stale ticks', () => {
   const { game, members, send } = testRoom();

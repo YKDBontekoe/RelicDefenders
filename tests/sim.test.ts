@@ -399,13 +399,20 @@ void test('private claims, invalid distance, one protected reward and checkpoint
     m.earn.gold = 350;
     settle(a, m, 'defeat');
     assert.deepEqual(a.rewards[0].loot, [second]);
+    assert.equal(a.rewards[0].protectedId, second.id);
+    assert.equal(m.data.protectedId, '');
+    assert.equal(m.data.secured?.lost, 1);
     assert.equal(a.rewards[0].gold, 0);
     assert.equal(JSON.stringify(a.world).includes(first.id), false);
     other.data.risk.push(rollLoot(a));
+    const retained = other.data.risk[0].id;
+    assert.equal(protect(a, other, retained), null);
     a.world.wave = 5;
     closeWave(a, other);
     assert.equal(a.rewards[1].result, 'checkpoint');
     assert.equal(a.rewards[1].loot.length, 1);
+    assert.equal(a.rewards[1].protectedId, retained);
+    assert.equal(other.data.protectedId, '');
     assert.equal(other.data.risk.length, 0);
     assert.equal(other.data.banked.length, 1);
   } finally {

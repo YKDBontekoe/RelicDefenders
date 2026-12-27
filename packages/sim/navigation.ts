@@ -5,6 +5,7 @@ import type { EnemyState } from './arena';
 const tileWidth = 4;
 interface Tile {
   floors: Solid[];
+  air: Solid[];
   walls: Solid[];
   water: Water[];
 }
@@ -31,8 +32,14 @@ export class Navigation {
     // The grid accelerates exact world-space queries. Height and edge tests
     // still use the authored planes, including fractional stair coordinates.
     this.width = Math.ceil(this.size / tileWidth);
-    this.tiles = Array.from({ length: this.width ** 2 }, () => ({ floors: [], walls: [], water: [] }));
+    this.tiles = Array.from({ length: this.width ** 2 }, () => ({
+      floors: [],
+      air: [],
+      walls: [],
+      water: [],
+    }));
     for (const s of scene.solids) {
+      this.cover(s, 3, (t) => t.air.push(s));
       if (s.approach) this.cover(s, 0, (t) => t.floors.push(s));
       else if (s.y < 1.6 && s.h > 0.5) this.cover(s, 0.38, (t) => t.walls.push(s));
     }
@@ -58,6 +65,17 @@ export class Navigation {
     const tile = this.tiles[this.column(x) + this.column(z) * this.width];
     let y = 0;
     for (const s of tile.floors) if (beneath(s, x, z)) y = Math.max(y, floorAt(s, z));
+    return y;
+  }
+  /** Flyers climb over the full scene, including roofs above walkable lanes.
+   * Start ascending three metres before an edge so they never pop onto it. */
+  airFloor(x: number, z: number) {
+    const tile = this.tiles[this.column(x) + this.column(z) * this.width];
+    let y = 0;
+    for (const s of tile.air) {
+      const gap = Math.max(0, Math.abs(x - s.x) - s.w / 2, Math.abs(z - s.z) - s.d / 2);
+      if (gap < 3) y = Math.max(y, floorAt(s, z) * (1 - gap / 3));
+    }
     return y;
   }
   blocked(x: number, z: number) {

@@ -1,4 +1,5 @@
 import { createRenderer, type View, type DisplayHero } from '../../apps/client/render/index';
+import { layout, approachHeight } from '../../packages/content/layout';
 const key = new URLSearchParams(location.search).get('scene') || 'camp';
 const canvas = document.querySelector('canvas')!;
 const lowEffects = key.includes('low'),
@@ -36,16 +37,16 @@ async function scene(key: string): Promise<View> {
     const snapshot = m.snapshot();
     m.dispose();
     const { exhibitEnemy, exhibitTower } = await import('../../apps/client/render/exhibits');
-    const { layout, approachHeight } = await import('../../packages/content/layout');
     const arena = layout(map, 714);
     if (key.includes('stress')) {
       // Draw a consistent, intentionally crowded synthetic snapshot. These are
       // visual fixtures, independent of the per-mode caps on enemies and DU.
+      const clash = key.includes('clash');
       for (let j = 0; j < 120; j++) {
-        const mob = exhibitEnemy(j % 20, false);
+        const mob = exhibitEnemy(clash ? j % 2 : j % 20, false);
         mob.id = 200 + j;
         mob.x = ((j % 11) - 5) * 1.432 + Math.cos(j * 2.7) * 0.382;
-        mob.z = -1.73 + Math.floor(j / 11) * 1.415;
+        mob.z = (clash ? -8.471 : -1.73) + Math.floor(j / 11) * (clash ? 1.188 : 1.415);
         mob.y = approachHeight(arena, mob.x, mob.z) + (mob.flying ? 1.39 : 0);
         mob.elite = j % 9 === 1;
         snapshot.enemies.push(mob);
@@ -149,7 +150,37 @@ async function scene(key: string): Promise<View> {
         },
       ];
     }
-    if (key.includes('boss')) {
+    if (key.includes('intro')) {
+      const [gate, next] = arena.lanes[Number(key.match(/lane(\d+)/)?.[1] ?? 0)];
+      const yaw = Math.atan2(next.x - gate.x, next.z - gate.z);
+      const boss = { ...exhibitEnemy(map, true, yaw), ...gate, id: 133 };
+      if (boss.flying) boss.y += 3.2;
+      snapshot.enemies.push(boss);
+      snapshot.bossIntro = Number(key.match(/intro(\d+)/)?.[1] ?? 58);
+      snapshot.phase = 'combat';
+      snapshot.tick = 90 - snapshot.bossIntro;
+      snapshot.effects.push({
+        ...gate,
+        id: 134,
+        kind: 'portal',
+        radius: 3.2,
+        element: 0,
+        start: 0,
+        end: 90,
+        hostile: true,
+      });
+      for (const [j, side] of [0.19, 1.15, -3.38, 4.06].entries()) {
+        const x = gate.x + Math.cos(yaw) * side + Math.sin(yaw) * (j + 1.75);
+        const z = gate.z - Math.sin(yaw) * side + Math.cos(yaw) * (j + 1.75);
+        snapshot.enemies.push({
+          ...exhibitEnemy([8, 1, 3, 7][j], false, yaw),
+          id: 135 + j,
+          x,
+          y: approachHeight(arena, x, z),
+          z,
+        });
+      }
+    } else if (key.includes('boss')) {
       const mob = exhibitEnemy(map, true);
       mob.id = 133;
       mob.tell = 26;
@@ -162,8 +193,44 @@ async function scene(key: string): Promise<View> {
     let look = yaw,
       pitch = -0.145;
     const me = snapshot.players[0];
+    if (key.includes('crossfire')) {
+      // Another player's rounds pass across the shoulder at about one
+      // metre from the lens. The nearest lever is two metres in front of it.
+      look = -0.622;
+      pitch = 0.086;
+      const lever = arena.switches[0];
+      const relative = (x: number, y: number, z: number) => ({
+        x: lever.x + (x - 0.452) * Math.cos(look!) + (z - 2.016) * Math.sin(look!),
+        y,
+        z: lever.z + (z - 2.016) * Math.cos(look!) - (x - 0.452) * Math.sin(look!),
+      });
+      Object.assign(me, relative(-0.87, 0, 4.69));
+      me.deck[0].pet = 0;
+      snapshot.tick = 83;
+      snapshot.phase = 'combat';
+      for (const [j, z] of [1.13, 3.98, 7.23].entries()) {
+        const y = 1.218 + z * 0.017;
+        snapshot.effects.push({
+          ...relative(4.213, y, z - 0.477),
+          id: 314 + j,
+          kind: key.includes('beam') ? 'beam' : 'shot',
+          radius: key.includes('beam') ? 0.14 : 0.055,
+          element: 0,
+          start: 83,
+          end: 87,
+          hostile: false,
+          to: relative(-4.561, y + 0.006, z + 0.538),
+        });
+      }
+    }
     const housing: Partial<Extract<View, { mode: 'mission' }>> = {};
     if (map === 10) {
+      if (key.includes('greeting')) {
+        me.x = 3.387;
+        me.z = -5.87;
+        look = 0.033;
+        pitch = -0.141;
+      }
       const scene = layout(10);
       const room = key.match(/hall(\d+)/)?.[1];
       if (room) {
@@ -223,6 +290,7 @@ async function scene(key: string): Promise<View> {
       me.deck[0].stage = 2;
     }
     if (key.includes('run')) me.vz = 8.23;
+    if (key.includes('walk')) me.vz = 5.5;
     if (key.includes('attack')) me.deck[0].fire = 5;
     if (key.includes('stairs')) {
       const step = arena.solids.find((s) => s.approach === 'steps')!;
@@ -307,6 +375,12 @@ async function scene(key: string): Promise<View> {
     };
   }
   if (key.startsWith('title')) return { mode: 'title' };
+  if (key.startsWith('campfour'))
+    return {
+      mode: 'camp',
+      heroes: [{ classId: 2, pet: { kind: 1 } }, { classId: 0 }, { classId: 1 }, { classId: 3 }],
+      selected: 0,
+    };
   if (key.startsWith('camp'))
     return {
       mode: 'camp',
@@ -345,7 +419,6 @@ async function scene(key: string): Promise<View> {
   return { mode: 'hero', hero, yaw, closeup: key.includes('portrait') };
 }
 async function preview() {
-  const awaitLayout = await import('../../packages/content/layout');
   const started = performance.now();
   const p = await createRenderer(canvas);
   const bootMs = performance.now() - started;
@@ -372,23 +445,35 @@ async function preview() {
   const views = await Promise.all(
     tour.map(async (sceneKey) => ({ ...(await scene(sceneKey)), lowEffects, reducedMotion })),
   );
+  const walk = key.includes('walk');
+  if(key.includes('shoulder') && views[0].mode==='mission')
+    (await import('./shoulder')).shoulderFixture(views[0],key);
+  const fire =
+    key.includes('salvo') && views[0].mode === 'mission'
+      ? (await import('./firing')).firingSequence(views[0], key)
+      : undefined;
+  const run =
+    views[0].mode === 'mission' && (key.includes('run') || walk) ? layout(views[0].snapshot.map, 714) : null;
   const profile = key.includes('measure'),
     resize = key.includes('resize');
   const times: number[] = [],
     cpu: number[] = [],
     gpu: number[] = [];
   let last = 0;
+  const stalls: { frame: number; cpu: number; interval: number; batches?: unknown; geometryMB?: unknown }[] =
+    [];
   function range(values: number[]) {
     const sorted = values.slice().sort((a, b) => a - b);
     return [0.5, 0.95, 0.99].map((k) => Number((sorted[Math.floor(k * sorted.length)] || 0).toFixed(3)));
   }
   function frame() {
     const view = views[Math.min(views.length - 1, Math.floor(n / 21))];
-    if (view.mode === 'mission' && key.includes('run')) {
-      const { layout, approachHeight } = awaitLayout;
+    if (view.mode === 'mission' && view.snapshot.map === 10) view.snapshot.tick = Math.floor(n / 2);
+    if (view.mode === 'mission' && run) {
       const actor = view.snapshot.players[0];
       actor.z += actor.vz / 60;
-      actor.y = approachHeight(layout(view.snapshot.map, 714), actor.x, actor.z);
+      actor.y = approachHeight(run, actor.x, actor.z);
+      if (walk) view.yaw = Math.sin(n / 27) * 0.81;
     }
     if (resize) {
       const ratio = n < 18 ? 1 : n < 33 ? 0.71 : n < 51 ? 0.94 : 1;
@@ -396,8 +481,22 @@ async function preview() {
       canvas.style.height = innerHeight * ratio + 'px';
       if (view.mode === 'mission') view.overhead = n > 24 && n < 47;
     }
+    fire?.(n);
     const time = performance.now();
     p.frame(view);
+    if (profile && run) {
+      const cpu = performance.now() - time;
+      if (n > 1 && (cpu > 7 || time - last > 22)) {
+        const stats = p.stats();
+        stalls.push({
+          frame: n,
+          cpu: +cpu.toFixed(2),
+          interval: +(time - last).toFixed(2),
+          batches: 'batches' in stats ? stats.batches : undefined,
+          geometryMB: 'geometryMB' in stats ? stats.geometryMB : undefined,
+        });
+      }
+    }
     if (profile && n >= 47) {
       times.push(time - last);
       cpu.push(performance.now() - time);
@@ -414,6 +513,7 @@ async function preview() {
             frameMs: range(times),
             cpuMs: range(cpu),
             gpuMs: range(gpu),
+            stalls,
             fps: Math.round((1000 * times.length) / times.reduce((a, b) => a + b, 0)),
           }),
         );
@@ -424,6 +524,7 @@ async function preview() {
       if (!key.includes('fallback') && (result.model !== 'meshopt' || result.surface !== 'ktx2'))
         throw Error('Compressed assets failed to load');
       console.log('READY', JSON.stringify(result));
+      if (fire) return;
       const pins = view.mode === 'camp' ? p.campPins() : view.mode === 'world' ? p.worldPins() : null;
       if (pins)
         console.log(
@@ -440,4 +541,5 @@ async function preview() {
 if (key.startsWith('row') || key.startsWith('close')) await import('./actors');
 else if (key.startsWith('zoo')) await import('./gallery');
 else if (key.startsWith('models')) await import('./models');
+else if (key.startsWith('bestiary')) await import('../sim.gallery');
 else await preview();

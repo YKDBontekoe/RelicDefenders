@@ -73,9 +73,11 @@ import {
 import { bloomSource, postSource, sceneSource, shadowSource, skySource } from './shaders';
 import { TILE_SIZE } from './texture';
 import { surfaces, fetchStone, type AnimatedStone } from './model-bank';
+import { DetailQueue, trimModels, type DetailRecipe } from './details';
 
 const MAX_JOINTS = 32768,
-  MAX_BATCHES = 640;
+  MAX_BATCHES = 640,
+  MAX_FIELDS = 16;
 const vertices: GPUVertexBufferLayout[] = [
   {
     arrayStride: 32,
@@ -108,6 +110,8 @@ export interface Mood {
   stars: number;
   clouds: number;
   moon?: V;
+  /** Sunlight scattered along a sightline, in linear radiance. */
+  shafts?: number;
 }
 export const DAY: Mood = {
   sun: [-0.51, 0.8, -0.4],
@@ -147,6 +151,7 @@ export interface Environment {
 }
 interface Batch {
   index: number;
+  bytes: number;
   stream: Float32Array;
   length: number;
   joints: number;
@@ -170,8 +175,20 @@ export interface Stage {
     layer?: Layer,
     joints?: (M | undefined)[],
     detail?: number,
+    upgrade?: DetailRecipe,
   ): void;
   light(p: V, c: number, radius: number, brightness?: number): void;
+  /** Project a sector directly onto terrain. If the pool fills up, callers
+   * retain a geometric fallback so no gameplay warning can be dropped. */
+  field?(
+    p: V,
+    radius: number,
+    yaw: number,
+    arc: number,
+    c: number,
+    strength: number,
+    progress?: number,
+  ): boolean;
 }
 
 const blend = (additive: boolean): GPUBlendState => ({
@@ -219,7 +236,7 @@ async function configure(
   camera.nearPlane = 0.045;
   camera.farPlane = 480;
   addToScene(scene, camera);
-  const uniforms = new Float32Array(16 + 4 * 13 + 8 * 8 + 4);
+  const uniforms = new Float32Array(140 + 12 * MAX_FIELDS);
   const bones = new Float32Array(16 * MAX_JOINTS),
     pages = new Uint32Array(2 * MAX_BATCHES);
   const globals = createUniformBuffer(engine, uniforms);
@@ -360,10 +377,23 @@ async function configure(
     addRenderDraw(t, createRenderDraw(shader, set, { vertexCount: 3 }));
   }
   fill(sky, 'Atmosphere', skySource, [sample('brush', 1), sampler('wrap', 2)], { brush, wrap });
-  fill(down, 'Bright pass', bloomSource, [sample('screen', 1), sampler('filterScreen', 2)], {
-    screen,
-    filterScreen: linear,
-  });
+  fill(
+    down,
+    'Bright pass',
+    bloomSource,
+    [
+      sample('screen', 1),
+      sampler('filterScreen', 2),
+      sample('sunDepth', 3, true),
+      sampler('checker', 4, true),
+    ],
+    {
+      screen,
+      sunDepth: shadows,
+      checker,
+      filterScreen: linear,
+    },
+  );
   fill(
     post,
     'Illustration finish',
@@ -376,9 +406,11 @@ async function configure(
   let clock = 0,
     rows = 0,
     lights = 0,
+    fields = 0,
     environment: Environment;
   let bytes = 0;
   const cache = new Map<string, Batch>();
+  const upgrades = new DetailQueue();
   const slots = Array.from({ length: MAX_BATCHES }, (_, i) => MAX_BATCHES - 1 - i);
   const active: Batch[] = [];
   function free(key: string, b: Batch) {
@@ -415,6 +447,7 @@ async function configure(
     };
     const b: Batch = {
       index,
+      bytes: v.byteLength + i.byteLength,
       stream: new Float32Array(16 * g.joints),
       length: 0,
       joints: g.joints,
@@ -437,9 +470,18 @@ async function configure(
     layer: Layer = 'opaque',
     joints?: (M | undefined)[],
     detail = 1,
+    upgrade?: DetailRecipe,
   ) {
     const uid = layer + detail + key;
-    const b = cache.get(uid) ?? compile(uid, model, layer, detail);
+    let b = cache.get(uid);
+    if (!b && detail === 1 && upgrade) {
+      const mesh = upgrades.request(uid, upgrade);
+      if (mesh === null) {
+        const distant = layer + '0' + key;
+        b = cache.get(distant) ?? compile(distant, model, layer, 0);
+      } else if (mesh) b = compile(uid, mesh, layer, detail);
+    }
+    b ??= compile(uid, model, layer, detail);
     if (rows + b.joints > MAX_JOINTS) return;
     if (!b.length) {
       active.push(b);
@@ -478,6 +520,19 @@ async function configure(
     );
     lights++;
   }
+  function field(p: V, radius: number, yaw: number, arc: number, c: number, strength: number, progress = -1) {
+    if (fields >= MAX_FIELDS) return false;
+    const k = 140 + 12 * fields++;
+    uniforms.set(p, k);
+    uniforms[k + 3] = radius;
+    uniforms.set([Math.sin(yaw), Math.cos(yaw), Math.cos(arc * 0.5), progress], k + 4);
+    uniforms.set(
+      rgb(c).map((x) => x * x),
+      k + 8,
+    );
+    uniforms[k + 11] = strength;
+    return true;
+  }
   function reset(e: Environment) {
     if (dead) return;
     environment = e;
@@ -488,11 +543,9 @@ async function configure(
     clock++;
     rows = 0;
     lights = 0;
+    fields = 0;
     active.length = 0;
-    if (clock % 60 === 0 || bytes > 64_000_000) {
-      const lifetime = bytes > 64_000_000 ? 3 : 210;
-      for (const [key, b] of cache) if (clock - b.lastFrame > lifetime) free(key, b);
-    }
+    trimModels(cache, clock, bytes, e.low, free);
     for (const b of cache.values()) {
       b.draw.enabled = false;
       if (b.caster) b.caster.enabled = false;
@@ -540,6 +593,9 @@ async function configure(
     put(64, m.fog, m.clouds);
     uniforms[132] = e.dialogue ?? 0;
     uniforms.set(m.moon ?? [0, 0, 0], 133);
+    uniforms[136] = fields;
+    uniforms[137] = e.low ? 0 : (m.shafts ?? 0);
+    uniforms[138] = m.shafts && m.strength > 1.3 ? 1 : 0;
     updateUniformBuffer(engine, globals, uniforms);
     let p = 0;
     for (const b of active) {
@@ -576,6 +632,7 @@ async function configure(
   function dispose() {
     if (dead) return;
     dead = true;
+    upgrades.dispose();
     unregisterScene(scene);
     for (const [key, b] of cache) free(key, b);
     disposeScene(scene);
@@ -587,6 +644,7 @@ async function configure(
     reset,
     draw,
     light,
+    field,
     submit,
     stats,
     dispose,

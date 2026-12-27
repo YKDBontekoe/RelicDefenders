@@ -29,7 +29,7 @@ import { joint } from './actors';
 import { expressionKeys, speakingJoint } from './faces';
 import { staffModel } from './uniforms';
 import { handwork } from './instruments';
-import { halo, contact, mote } from './ambient';
+import { halo, contact, mote, line } from './ambient';
 import { edge, ember, arc } from './weapons';
 
 interface Routine {
@@ -99,9 +99,9 @@ export function routine(id: number, t: number, attention: number): Routine {
     case 1: {
       // Hammer head face meets the iron at y=.954, z=.567 just as sparks launch.
       const tick = (t / 1.968) % 1;
-      const load = smooth((tick - 0.052) / 0.588) * (1 - smooth((tick - 0.736) / 0.264));
-      const rebound = 0.099 * sin(PI * clamp(tick / 0.124));
-      const raised = mix(load + 0.126 * rebound, 0.265 + 0.047 * wave, attention);
+      const load = smooth((tick - 0.136) / 0.514) * (1 - smooth((tick - 0.812) / 0.188));
+      const rebound = 0.153 * sin(PI * clamp(tick / 0.106));
+      const raised = mix(load + rebound, 0.265 + 0.047 * wave, attention);
       right = T(
         0.276 + 0.019 * raised,
         1.065 + 0.359 * raised,
@@ -112,9 +112,9 @@ export function routine(id: number, t: number, attention: number): Routine {
       );
       tool = right;
       left = T(-0.199, 1.006, 0.41, 0.068, 1.342, -0.869);
-      torso = 0.118 + 0.157 * (1 - raised) * idle;
-      turn = 0.127 - 0.183 * raised;
-      gaze = 0.409 * idle;
+      torso = 0.104 + 0.191 * (1 - raised) * idle;
+      turn = 0.127 - 0.247 * raised;
+      gaze = (0.476 - 0.18 * raised) * idle;
       angle = 0.199;
       if (tick < 0.259 && attention < 0.48) impact = tick / 0.259;
       break;
@@ -122,10 +122,17 @@ export function routine(id: number, t: number, attention: number): Routine {
     case 2: {
       const p: V = [0.139 + 0.043 * wave, 1.234 + lift + 0.036 * gesture, 0.473];
       tool = T(...p, -0.211 + 0.13 * wave, -0.373 + 0.058 * gesture, 0.064 * wave);
-      left = gestureLeft;
       right = T(...sum(p, [0.049, -0.129, -0.092]), -0.73, -0.081, 0.268);
       const flip = smooth((cycle - 0.649) / 0.212);
       motion = multiply(tool, T(0, 0.008, 0, 0, 0, 0.224 + flip * (PI - 0.448)));
+      const read = idle * smooth((cycle - 0.226) / 0.143) * (1 - smooth((cycle - 0.761) / 0.161));
+      const follow: V = at(tool, [-0.112, 0.153, 0.102 * sin(10 * cycle)]);
+      left = T(
+        ...lerp(position(gestureLeft), follow, read),
+        -0.971 + 0.681 * read,
+        -0.091 + 0.21 * read,
+        -0.411 + 0.751 * read,
+      );
       torso = 0.011;
       turn = -0.185;
       gaze = 0.347 * idle * (1 - smooth((cycle - 0.71) / 0.21));
@@ -148,38 +155,49 @@ export function routine(id: number, t: number, attention: number): Routine {
     }
     case 4: {
       const rotate = smooth(0.478 + 0.522 * wave);
+      const instruct = smooth(0.14 + sin(t * 0.849)) * idle;
       right = T(
-        0.367 + 0.039 * gesture,
-        1.093 + 0.107 * rotate + lift,
-        0.417,
-        0.641 - rotate * 0.894,
-        0.71 - rotate * 0.497,
+        0.367 + 0.039 * gesture - 0.167 * instruct,
+        1.093 + 0.107 * rotate + lift + 0.107 * instruct,
+        0.417 + 0.088 * instruct,
+        0.641 - rotate * 0.894 - 0.248 * instruct,
+        0.71 - rotate * 0.497 + 0.649 * instruct,
         -0.641 + rotate * 0.51,
       );
       left = T(-0.272 - 0.084 * explain, 1.161 + 0.122 * explain + lift, 0.308, 0.426, -0.859, -0.827);
       tool = right;
-      turn = 0.303;
-      torso = 0.082;
+      turn = 0.303 - 0.609 * instruct;
+      torso = 0.082 + 0.141 * instruct;
       angle = 0.198;
       break;
     }
     case 5: {
-      const p: V = [0.029 + 0.061 * wave, 1.239 + lift + 0.032 * gesture, 0.355];
-      tool = T(...p, 0.355 * wave, 0.084 * gesture, 0.094 * wave);
+      const rock = sin(t * 1.791);
+      const p: V = [0.029 + 0.112 * rock, 1.239 + lift + 0.032 * gesture, 0.355];
+      tool = T(...p, 0.355 * wave, 0.084 * gesture, 0.127 * rock);
       right = T(...sum(p, [0.094, -0.119, -0.042]), -0.641, -0.026, 0.573);
       left = T(...sum(p, [-0.097, -0.119, -0.046]), 0.62, -0.081, -0.465);
       torso = 0.024;
-      turn = 0.122 * wave;
+      turn = 0.189 * rock;
+      angle = rock * 0.196;
       gaze = idle * (0.256 + 0.189 * gesture);
       break;
     }
     case 6: {
-      left = T(-0.222 + 0.047 * gesture, 1.203 + lift + 0.03 * wave, 0.476, 0.201, 0.072, 0.126 * gesture);
+      const toast = smooth(0.177 + 0.844 * sin(t * 1.177)) * idle;
+      left = T(
+        -0.222 + 0.047 * gesture,
+        1.203 + lift + 0.03 * wave + 0.281 * toast,
+        0.476 - 0.038 * toast,
+        0.201,
+        0.072,
+        0.126 * gesture,
+      );
       right = T(0.211 + 0.076 * explain, 1.046 + lift + 0.181 * explain, 0.372, -0.456, -0.143, 0.297);
       tool = left;
       turn = 0.251;
       torso = -0.034;
-      gaze = 0.166 * idle;
+      gaze = (0.166 - 0.318 * toast) * idle;
       angle = -0.214;
       break;
     }
@@ -263,7 +281,14 @@ export function routine(id: number, t: number, attention: number): Routine {
   }
   return { left, right, tool, motion, torso, turn, gaze, angle, accent, impact };
 }
-export function staffPose(root: M, member: CastMember, t: number, attention: number, still = false) {
+export function staffPose(
+  root: M,
+  member: CastMember,
+  t: number,
+  attention: number,
+  still = false,
+  guest?: { angle: number; near: number },
+) {
   const id = member.id,
     look = clamp(attention);
   const a = routine(id, t, look);
@@ -273,7 +298,13 @@ export function staffPose(root: M, member: CastMember, t: number, attention: num
   const sway = sin(1.161 * t + 0.351 * id) * q;
   const shift = (id % 2 ? 0.027 : -0.017) + 0.012 * sway;
   const h = 0.919 + 0.006 * breath;
-  const yaw = a.turn + 0.046 * sway;
+  const glanceAtVisitor =
+    (guest?.near ?? 0) *
+    (1 - look) *
+    q *
+    smooth(0.514 + 0.627 * sin(t * 0.891 + id)) *
+    (id === 1 ? 0.347 : 0.753);
+  const yaw = a.turn + 0.046 * sway + (guest?.angle ?? 0) * glanceAtVisitor * 0.221;
   const lean = a.torso + 0.018 * breath + 0.022 * talk;
   const hips = T(shift, h, 0, 0.437 * yaw, 0, shift * 0.674);
   const torso = multiply(hips, T(0, 0.098, 0, 0.563 * yaw, lean, -0.511 * shift));
@@ -282,7 +313,11 @@ export function staffPose(root: M, member: CastMember, t: number, attention: num
   const tilt = 0.026 * sway + 0.061 * look * intent * sin(t * 2.544) * q - 0.039 * listen;
   const glance =
     listen * (id === 1 ? 0.147 : id === 2 ? 0.158 : id === 9 ? 0.179 : id === 7 ? -0.153 : -0.086);
-  const focus = mix(a.angle + 0.029 * breath, -0.094 + 0.062 * sway + glance, look);
+  const focus = mix(
+    mix(a.angle + 0.029 * breath, guest?.angle ?? 0, glanceAtVisitor),
+    -0.094 + 0.062 * sway + glance,
+    look,
+  );
   const head = multiply(
     torso,
     T(
@@ -290,7 +325,7 @@ export function staffPose(root: M, member: CastMember, t: number, attention: num
       0.629,
       0.04,
       focus - yaw,
-      a.gaze -
+      a.gaze * (1 - glanceAtVisitor) -
         0.916 * lean -
         0.023 * breath +
         0.031 * talk +
@@ -390,7 +425,14 @@ export function staffPose(root: M, member: CastMember, t: number, attention: num
   }
   return { matrices, accent: a.accent ? at(root, a.accent) : undefined, impact: a.impact };
 }
-export function attendant(stage: Stage, lens: Director, e: Environment, id: number, overhead = false) {
+export function attendant(
+  stage: Stage,
+  lens: Director,
+  e: Environment,
+  id: number,
+  overhead = false,
+  visitor?: V,
+) {
   const anchor = lens.layout.npcs[id];
   const person = staff[id];
   if (!anchor || !person) return;
@@ -402,9 +444,22 @@ export function attendant(stage: Stage, lens: Director, e: Environment, id: numb
   const near = d < 11.318 || speaking > 0;
   const detail = !near || overhead ? 0 : speaking > 0.093 && !e.low ? 2 : 1;
   const t = e.time + id * 0.517;
-  const { matrices, accent, impact } = staffPose(root, person, t, speaking, e.still);
+  let guest;
+  if (visitor && near && !overhead) {
+    const [dx, , dz] = sub(visitor, p),
+      angle = Math.atan2(dx, dz) - anchor.yaw;
+    const facing = cos(angle);
+    guest = {
+      angle: clamp(Math.atan2(sin(angle), facing), -0.793, 0.793),
+      near: clamp((5.5 - hypot(dx, dz)) * 0.457) * clamp((facing - 0.119) * 1.937),
+    };
+  }
+  const { matrices, accent, impact } = staffPose(root, person, t, speaking, e.still, guest);
   contact(stage, p, 0.421 * person.width, 0.76, 0.296);
-  stage.draw('stewards/' + id, (s) => staffModel(s, person), root, 0xffffff, 1, 'opaque', matrices, detail);
+  stage.draw('stewards/' + id, (s) => staffModel(s, person), root, 0xffffff, 1, 'opaque', matrices, detail, {
+    kind: 'steward',
+    id,
+  });
   if (!near || overhead) return;
   if (speaking > 0.01) {
     stage.light(at(root, [0.773, 2.117, 0.949]), 0xffdbb1, 2.44, 1.081 * speaking);
@@ -426,13 +481,17 @@ export function attendant(stage: Stage, lens: Director, e: Environment, id: numb
     halo(stage, lens, hit, 0.344, ember, 0.497);
     if (impact !== undefined && !e.still) {
       const f = 1 - impact;
-      stage.light(hit, ember, 1.426, 2 * f);
-      halo(stage, lens, hit, 0.471 * f, edge, 0.49 * f);
+      stage.light(hit, ember, 2.084, 2.817 * f);
+      halo(stage, lens, hit, 0.674 * f, edge, 0.682 * f);
       for (let i = 0; i < (e.low ? 6 : 23); i++) {
         const a = i * 2.399;
-        const r = (0.171 + 0.39 * abs(sin(1.71 * i))) * impact;
-        const rise = (0.11 + 0.274 * abs(cos(i * 2.73))) * 4 * f * impact;
-        mote(stage, sum(hit, [r * sin(a), rise, r * cos(a)]), 0.016, i % 2 ? edge : ember, f, 2.07);
+        const distance = 0.213 + 0.576 * abs(sin(1.71 * i));
+        const boost = 0.127 + 0.361 * abs(cos(i * 2.73));
+        const spark = (k: number) =>
+          sum(hit, [distance * k * sin(a), boost * 4 * k * (1 - k), distance * k * cos(a)]);
+        const end = spark(impact);
+        mote(stage, end, 0.014, i % 2 ? edge : ember, f, 2.13);
+        if (!e.low && impact > 0.057) line(stage, spark(impact - 0.052), end, 0.007, ember, f * 0.868);
       }
     }
   }

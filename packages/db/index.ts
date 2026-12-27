@@ -12,6 +12,7 @@ import {
   authLock,
   connect,
   context,
+  enteredRealm,
   ensureIdentity,
   fence,
   lockPlayers,
@@ -245,7 +246,7 @@ export class GameStore {
         const [latest] = await tx
           .select({ revision: db.realms.revision })
           .from(db.realms)
-          .where(scope(db.realms, id, realm));
+          .where(and(scope(db.realms, id, realm), enteredRealm));
         if (latest && latest.revision > revision) {
           const [profile] = await openProfiles(tx, [id], realm, now);
           return { social, profile };

@@ -10,6 +10,7 @@ import {
   Mat,
   T,
   PI,
+  TAU,
   sin,
   cos,
   max,
@@ -22,6 +23,62 @@ import {
 } from './sculpt';
 import { tuft, boulder } from './landscape';
 import { rosette } from './sanctuary';
+
+function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: number, z: number) => boolean) {
+  const rng = random(0xe912 + map),
+    b = layout.bounds;
+  const count = Math.floor(b * b * (s.detail ? 0.532 : 0.235));
+  const spring = map === 1 || map === 2;
+  for (let i = 0; i < count; i++) {
+    const x = (rng() - 0.5) * (2 * b - 2.117),
+      z = (rng() - 0.5) * (2 * b - 2.117);
+    if (map === 10 && (Math.abs(z) > 17.7 || Math.abs(x) > 17.7 || hypot(x, z) < 8.71)) continue;
+    if (waterAt(layout, x, z, 0.169) || road(x, z)) continue;
+    if (layout.solids.some((q) => q.y === 0 && beneath(q, x, z, 0.036))) continue;
+    if (layout.objectives.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 19.33)) continue;
+    const light = blend(r.turf, 0xeccf6d, rng() * 0.457);
+    const leaf = blend(r.tree, r.turf, 0.35 + 0.44 * rng());
+    const h = 0.077 + rng() * 0.121;
+    for (let k = 0; k < 4; k++) {
+      const dir = TAU * (k * 0.25 + rng() * 0.161);
+      const reach = 0.354 * rng();
+      const tx = x + sin(dir) * reach,
+        tz = z + cos(dir) * reach;
+      if (road(tx, tz)) continue;
+      const tip: V = [tx + sin(dir) * 0.086, h * (0.578 + rng() * 0.699), tz + cos(dir) * 0.086];
+      const w = 0.026 + rng() * 0.021;
+      s.tri(
+        [tx - w * cos(dir), 0.006, tz + w * sin(dir)],
+        [tx + w * cos(dir), 0.006, tz - w * sin(dir)],
+        tip,
+        k % 2 ? light : leaf,
+        Mat.Grass,
+      );
+    }
+    if (!s.detail || i % 4) continue;
+    tuft(s, [x, -0.021, z], leaf, h * 1.361, i);
+    const petal = i % 8 ? 0xffdf84 : spring ? 0xddadfd : 0xf9ebe3;
+    for (let j = 0; j < 3; j++) {
+      const tx = x + 0.119 * cos(j * 2.091),
+        tz = z + 0.119 * sin(j * 2.091);
+      const h1 = h * (1.022 + 0.567 * rng());
+      const bud: V = [tx + 0.033, h1, tz + 0.034];
+      s.tri([tx - 0.012, 0.001, tz], [tx + 0.013, 0.001, tz], bud, leaf, Mat.Grass);
+      s.tri([tx, 0.001, tz - 0.012], [tx, 0.001, tz + 0.012], bud, light, Mat.Grass);
+      for (let m = 0; m < 5; m++) {
+        const a = (m * TAU) / 5,
+          k = a + 0.903;
+        s.tri(
+          bud,
+          [bud[0] + sin(a) * 0.053, h1 + 0.027, bud[2] + cos(a) * 0.053],
+          [bud[0] + sin(k) * 0.045, h1 + 0.035, bud[2] + cos(k) * 0.045],
+          petal,
+          Mat.Leaf,
+        );
+      }
+    }
+  }
+}
 
 export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
   const b = layout.bounds;
@@ -53,12 +110,18 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
     map === 4 ? Mat.Snow : organic ? Mat.Floor : Mat.Ground,
   );
   const inside = paving(s, layout, r, map);
+  if (organic) meadow(s, r, layout, map, inside);
   if (map === 10) {
-    for (const rad of [9.71, 11.44, 14.18, 16.79]) {
-      s.ring([0, 0.031, 0], rad, 0.123, r.trim, Mat.Stone, 88);
-      s.ring([0, 0.032, 0], rad - 0.197, 0.069, r.metal, Mat.Brass, 88);
+    for (const rad of [11.44, 14.18, 16.79]) {
+      for (let i = 0; i < 180; i++) {
+        const a = (i / 180) * TAU,
+          k = TAU / 180;
+        if (inside(rad * sin(a), rad * cos(a)) || inside(rad * sin(a + k), rad * cos(a + k))) continue;
+        s.ring([0, 0.022, 0], rad, 0.123, r.trim, Mat.Stone, 1, a, a + k);
+        s.ring([0, 0.023, 0], rad - 0.197, 0.069, r.metal, Mat.Brass, 1, a, a + k);
+      }
     }
-    s.group(T(0, 0.046, 0), () => rosette(s, 7.573, 72, blend(r.stone, r.trim), r.metal, 8));
+    s.group(T(0, 0.046, 0), () => rosette(s, 7.573, 72, blend(r.stone, r.trim), r.metal, 8, true));
     s.ring([0, 0.03, 0], 8.06, 8.06, r.stone, Mat.Ground, 56);
   } else {
     for (const p of layout.objectives) {

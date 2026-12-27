@@ -9,6 +9,7 @@ import { reclaimExpired } from './market';
 import * as db from './schema';
 import {
   activeSeason,
+  enteredRealm,
   lockPlayers,
   marketLock,
   readProfile,
@@ -93,13 +94,19 @@ export async function rollSeason(tx: Tx, season: string, next = season + ' II') 
   requireRule(!unsettled, 'Settle all seasonal rewards before changing seasons.');
   const now = Date.now();
   await reclaimExpired(tx, 'seasonal', now, true);
-  const ids = await tx.select({ id: db.realms.owner }).from(db.realms).where(eq(db.realms.realm, 'seasonal'));
+  const ids = await tx
+    .select({ id: db.realms.owner })
+    .from(db.realms)
+    .where(and(eq(db.realms.realm, 'seasonal'), enteredRealm));
   for (const { id } of ids) {
     const [player] = await lockPlayers(tx, [id]);
     const seasonal = await readProfile(tx, player, 'seasonal', now);
     requireRule(seasonal.season === season, 'Profile belongs to a different season.');
     const eternal = await readProfile(tx, player, 'eternal', now);
     const reset = freshProfile(id, player.code, player.name, 'seasonal', next, now);
+    // Never mint a new starter allowance for a player who skips the next season.
+    // Their first explicit entry starts a fresh ledger credit under the new name.
+    for (const key of currencies) reset.money[key] = 0;
     reset.cosmetics = [...seasonal.cosmetics];
     const before = structuredClone(eternal);
     merge(eternal, seasonal);
@@ -114,7 +121,7 @@ export async function rollSeason(tx: Tx, season: string, next = season + ' II') 
     await writeProfiles(
       tx,
       [
-        { before: seasonal, after: reset },
+        { before: seasonal, after: reset, awaitingEntry: true },
         { before, after: eternal },
       ],
       'rollover:' + season,

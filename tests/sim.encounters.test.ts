@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { enemies, maps } from '../packages/content';
+import { impactOf, packImpact } from '../packages/content/impact';
 import { point, floorAt } from '../packages/content/layout';
 import { initPhysics } from '../packages/sim';
 import { runEnemies } from '../packages/sim/ai';
 import { reveal } from '../packages/sim/abilities';
 import { active, Arena, at, type Member } from '../packages/sim/arena';
 import { mountPoint, validatePlacement } from '../packages/sim/build';
-import { damageZone, hit, originAttack } from '../packages/sim/damage';
+import { control, damageZone, expose, hit, originAttack } from '../packages/sim/damage';
 import { build, runDefenses } from '../packages/sim/defenses';
 import {
   bossImpact,
@@ -51,6 +52,106 @@ function tick(a: Arena, n = 1, foes = true) {
     a.sweep();
   }
 }
+
+void test('impact packing covers every enemy, boss, weapon and indirect source with bounded angular error', () => {
+  for (let family = 0; family <= 30; family++)
+    for (let source = 0; source < 19; source++) {
+      const yaw = (family * Math.PI) / 15 - Math.PI;
+      const pitch = (source * Math.PI) / 18 - Math.PI / 2;
+      const value = {
+        kind: family < 21 ? family : -1,
+        boss: family < 21 ? -1 : family - 21,
+        source:
+          source < 15
+            ? ('weapon' as const)
+            : (['defense', 'spell', 'pet', 'environment'] as const)[source - 15],
+        weapon: source < 15 ? source : -1,
+        yaw,
+        pitch,
+        guard: !!(family & 1),
+        weak: !!(family & 2),
+        broken: !!(family & 4),
+        interrupt: !!(family & 8),
+        lethal: !!(family & 16),
+      };
+      const impact = packImpact(value);
+      assert.ok(impact >= 0 && impact < 2 ** 30);
+      const result = impactOf({ impact })!;
+      const { surface, ...fields } = result;
+      assert.deepEqual({ ...fields, yaw, pitch }, value);
+      assert.ok(Math.abs(Math.cos(result.yaw - yaw) - 1) < 0.0001);
+      assert.ok(Math.abs(result.pitch - pitch) < 0.013);
+      if (value.guard) assert.equal(surface, 'shield');
+    }
+});
+
+void test('windup interruption and a killing blow retire only their own red telegraphs', () => {
+  arena(0, (a, m) => {
+    const first = spawn(a, 1, 0, -1, false, point(0, -6.8));
+    const second = spawn(a, 1, 0, -1, false, point(1, -6.8));
+    tick(a);
+    const slam = first.warning,
+      other = second.warning;
+    assert.ok(slam && other && slam.kind === 'wedge' && other.kind === 'wedge');
+    hit(a, strike(m), first, 24, 0, true);
+    const impact = a.world.effects.find((x) => x.victim === first.view.id)!;
+    assert.ok(impactOf(impact)?.interrupt);
+    tick(a);
+    assert.ok(!a.world.effects.includes(slam) && a.world.effects.includes(other));
+    hit(a, originAttack(m, 'pet', { id: 4 }, 4, m.view), second, 5000);
+    const death = a.world.effects.find((x) => x.kind === 'death')!;
+    assert.equal(impactOf(death)?.source, 'pet');
+    assert.equal(impactOf(death)?.weapon, -1);
+    tick(a);
+    assert.ok(!a.world.effects.includes(other));
+    assert.ok(a.world.effects.includes(death));
+  });
+});
+
+void test('shield effects match physical facing and part loss, not an unrelated critical or flank', () => {
+  arena(0, (a, m) => {
+    const e = spawn(a, 8, 0, -1, false, point(0, -5));
+    e.view.yaw = Math.PI;
+    hit(a, strike(m), e, 25);
+    const front = impactOf(a.world.effects.at(-1)!)!;
+    assert.ok(front.guard && !front.broken);
+    assert.equal(front.surface, 'shield');
+    hit(a, { ...strike(m), origin: point(0, -3) }, e, 12);
+    const flank = impactOf(a.world.effects.at(-1)!)!;
+    assert.ok(!flank.guard && !flank.broken);
+    assert.equal(flank.surface, 'armor');
+    e.view.part = 1;
+    hit(a, { ...strike(m), source: 'defense' }, e, 25);
+    const broken = impactOf(a.world.effects.at(-1)!)!;
+    assert.ok(broken.guard && broken.broken);
+    assert.equal(broken.source, 'defense');
+    assert.equal(broken.weapon, -1);
+  });
+});
+
+void test('boss warning follows a stagger, exposure and a phase transition', () => {
+  arena(7, (a, m) => {
+    const b = spawn(a, -1, 0, 7, false, point(0, -5));
+    a.world.bossIntro = 0;
+    bossTell(a, b, m.view);
+    const first = b.warning!;
+    assert.equal(first.text, 'Alignment');
+    const delay = b.view.tell;
+    control(a, strike(m), b, 30);
+    tick(a, 3);
+    assert.equal(b.view.tell, delay);
+    assert.equal(first.end, a.tick + delay);
+    expose(a, b, 180);
+    tick(a);
+    assert.ok(!a.world.effects.includes(first));
+    bossTell(a, b, m.view);
+    const second = b.warning!;
+    b.view.hp = Math.floor(b.view.maxHp * 0.75);
+    tick(a);
+    assert.equal(b.view.phase, 1);
+    assert.ok(!a.world.effects.includes(second) && !b.view.tell);
+  });
+});
 
 void test('all twenty enemy roles express their attack, tell, counterplay or aura in simulation', () => {
   for (const [id, spec] of enemies.entries())

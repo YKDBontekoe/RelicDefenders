@@ -6,7 +6,7 @@ import { decorations, previewLoot, rooms } from '../../../packages/progression';
 import type { Snapshot, Player, Tower } from '../../../packages/sim/types';
 import { improveCost, repairCost, sellValue } from '../../../packages/sim/build';
 import { ask, me, pocket } from '../store';
-import { key } from '../settings';
+import { key, padActive, padKey, placementButtons } from '../settings';
 import {
   building,
   buildSlot,
@@ -27,6 +27,7 @@ import {
   toggleMap,
 } from '../play/controls';
 import { send } from '../net';
+import { FloorLoot } from './pickup';
 import { approachResident, openDirectory } from '../play/visits';
 import { Art, Bar, Button, Head, ItemArt, Panel, Purse, fmt } from './common';
 
@@ -63,7 +64,7 @@ export function AbilityTray({ player: p }: { player: Player }) {
                 onClick={() => slot(i)}
               >
                 <Art sheet="defenses" n={id} />
-                <kbd>{key(slotKeys[i])}</kbd>
+                <kbd>{padActive.value ? padKey(placementButtons[i]) : key(slotKeys[i])}</kbd>
                 <small>
                   <span class="aqua">{pocket.value?.costs[i] ?? def.cost}</span>
                   <span class="honey">{def.du} DU</span>
@@ -169,10 +170,57 @@ export function BuildCard({ s, p }: { s: Snapshot; p: Player }) {
       </div>
       {!d && <p>{def.description}</p>}
       <div class="row tight wrap">
-        <kbd>{key('fire')}</kbd> Place <kbd>Wheel</kbd> Rotate <kbd>{key('snap')}</kbd> Snap{' '}
-        {snapGrid.value ? 'on' : 'off'}
+        <kbd>{padActive.value ? padKey(7) : key('fire')}</kbd> Place{' '}
+        <kbd>{padActive.value ? padKey(6) : 'Wheel'}</kbd> Rotate{' '}
+        {!padActive.value && (
+          <>
+            <kbd>{key('snap')}</kbd> Snap {snapGrid.value ? 'on' : 'off'}
+          </>
+        )}
       </div>
       <span class={reason.value ? 'warn' : 'aqua'}>{reason.value || 'Valid placement'}</span>
+    </div>
+  );
+}
+
+function ShareUnits({ p, allies }: { p: Player; allies: Player[] }) {
+  const [amount, setAmount] = useState('5');
+  const [recipient, setRecipient] = useState('');
+  const other = allies.find((a) => a.id === recipient) ?? allies[0];
+  const limit = Math.min(500, p.du);
+  const qty = Math.min(Number(amount), limit);
+  const valid = qty > 0 && Number.isInteger(qty);
+  if (!other || limit < 1) return null;
+  return (
+    <div class="shareUnits">
+      <label for="give-units">Share defense units</label>
+      <select
+        id="give-units"
+        aria-label="Transfer to"
+        value={other.id}
+        onChange={(e) => setRecipient(e.currentTarget.value)}
+      >
+        {allies.map((ally) => (
+          <option value={ally.id} key={ally.id}>
+            {ally.name}
+          </option>
+        ))}
+      </select>
+      <input
+        type="number"
+        aria-label="Defense units to offer"
+        min={1}
+        max={limit}
+        value={amount === '' ? '' : qty}
+        onInput={(e) => setAmount(e.currentTarget.value)}
+      />
+      <Button
+        disabled={!valid}
+        title={'Offer ' + qty + ' DU to ' + other.name}
+        onClick={() => valid && send({ type: 'offerDU', amount: qty, to: other.id })}
+      >
+        Offer DU
+      </Button>
     </div>
   );
 }
@@ -184,9 +232,7 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
     hq = s.phase === 'fortress';
   const browsing = hq && !b && !decor.value && !drawing.value;
   const [layer, setLayer] = useState(0);
-  const [amount, setAmount] = useState(5);
-  const [recipient, setRecipient] = useState('');
-  const allies = s.players.filter((m) => m.id !== p.id && m.connected);
+  const allies = s.players.filter((m) => m.id !== p.id && m.connected && m.state !== 'extracted');
   return (
     <>
       {browsing && (
@@ -208,7 +254,7 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
         {!hq && children}
         <div class="scroll stack">
           <Button onClick={toggleMap}>
-            <kbd>{key('map')}</kbd>Return to hero
+            <kbd>{padActive.value ? padKey(8) : key('map')}</kbd>Return to hero
           </Button>
           {hq && (
             <>
@@ -218,7 +264,7 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
           )}
           {s.phase !== 'combat' && (s.activity ?? s.config.mode) !== 1 && (
             <Button aria-pressed={b} onClick={() => setBuild(!b)}>
-              <kbd>{key('build')}</kbd>Remote build
+              <kbd>{padActive.value ? padKey(2) : key('build')}</kbd>Remote build
             </Button>
           )}
           <div class="grid">
@@ -237,8 +283,10 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
           </Button>
           <p>
             {drawing.value
-              ? 'Drag to draw. Allies see the line for five seconds.'
-              : `Use ${key('ping')} to ping. Select a defense to manage it.`}
+              ? padActive.value
+                ? `Hold ${padKey(7)} and draw with the right stick. Allies see the line for five seconds.`
+                : 'Drag to draw. Allies see the line for five seconds.'
+              : `Use ${padActive.value ? padKey(7) : key('ping')} to ping. Select a defense to manage it.`}
           </p>
           {zone && (
             <>
@@ -319,34 +367,7 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
                     </div>
                   </div>
                 ))}
-                {allies.length > 0 && (
-                  <>
-                    <select
-                      aria-label="Transfer to"
-                      value={recipient}
-                      onChange={(e) => setRecipient(e.currentTarget.value)}
-                    >
-                      {allies.map((p) => (
-                        <option value={p.id}>{p.name}</option>
-                      ))}
-                    </select>
-                    <div class="row">
-                      <input
-                        class="grow"
-                        type="number"
-                        value={amount}
-                        min={1}
-                        max={Math.max(p.du, 1)}
-                        onChange={(e) => setAmount(+e.currentTarget.value)}
-                      />
-                      <Button
-                        onClick={() => send({ type: 'offerDU', amount, to: recipient || allies[0].id })}
-                      >
-                        Offer DU
-                      </Button>
-                    </div>
-                  </>
-                )}
+                {(s.activity ?? s.config.mode) !== 1 && <ShareUnits p={p} allies={allies} />}
                 {data?.bonuses.map((b) => (
                   <small class="aqua">{b}</small>
                 ))}
@@ -369,10 +390,14 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
                     <Head>Run rewards</Head>
                     <Purse balances={{ gold: data?.pending?.gold, essence: data?.pending?.essence }} />
                     <small>
-                      {data?.banked.length ?? 0} banked · {data?.protectedId ? 1 : 0} protected ·{' '}
-                      {Math.max(0, (data?.risk.length ?? 0) - (data?.protectedId ? 1 : 0))} at risk
+                      {data?.secured?.count ?? data?.banked.length ?? 0} banked · {data?.protectedId ? 1 : 0}{' '}
+                      protected · {Math.max(0, (data?.risk.length ?? 0) - (data?.protectedId ? 1 : 0))} at
+                      risk
                     </small>
                   </>
+                )}
+                {zone && data && data.drops.length > 0 && (
+                  <FloorLoot p={p} info={data} difficulty={s.config.difficulty} />
                 )}
                 {data?.risk.map((l) => {
                   const g = previewLoot(me(), l, s.config.difficulty);

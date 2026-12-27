@@ -1,5 +1,6 @@
 import { type ComponentChildren, type JSX } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
+import { cancelKey } from '../settings';
 import {
   ChevronLeft,
   ChevronRight,
@@ -227,7 +228,7 @@ export function Header({
   return (
     <header>
       {exit ? (
-        <IconButton title="Back" onClick={exit}>
+        <IconButton title={`Back (${cancelKey()})`} aria-label="Back" onClick={exit}>
           <ChevronLeft />
         </IconButton>
       ) : (

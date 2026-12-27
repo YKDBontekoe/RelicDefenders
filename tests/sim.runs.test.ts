@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { daily, maps } from '../packages/content';
+import { applyReward, toLoadout } from '../packages/progression';
 import { initPhysics } from '../packages/sim';
 import { basicHero, config, driver, play, type Trial } from './sim.fixture';
+import { fixture } from './progress.fixture';
 
 await initPhysics();
 
@@ -77,10 +79,10 @@ void test('all six classes finish the opening mission with their own tools', () 
     [2, 1],
     [1, 0, 3],
   ].entries()) {
-    // Melee heroes intercept enemies close to the Heartstone instead of
-    // chasing a retreating pack up the stairs and abandoning siege crews.
+    // Melee heroes and the Alchemist intercept enemies close to the
+    // Heartstone. A launcher needs a clear line of sight to the siege crews.
     const run = play(config(), [
-      { ...driver(0), deck: [basicHero(id)], blueprint, guardCore: id === 0 || id === 4 },
+      { ...driver(0), deck: [basicHero(id)], blueprint, guardCore: id === 0 || id === 4 || id === 5 },
     ]);
     verifyRun(run);
     const r = run.result.reports['player-0'];
@@ -141,6 +143,30 @@ void test('risk checkpoints and extraction work after multiple bosses, including
     endless.rewards.filter((r) => r.result === 'checkpoint').map((r) => r.wave),
     [5, 10],
   );
+});
+void test('both melee starters can circle and sweep through a solo Survival checkpoint', () => {
+  for (const id of [0, 4]) {
+    const { p, h, ctx } = fixture(id);
+    const run = play(config({ seed: 42, mode: 1 }), [
+      {
+        ...driver(0, 'gun'),
+        id: p.id,
+        deck: toLoadout(p),
+        kite: true,
+        alternate: true,
+        extractAt: 7,
+      },
+    ]);
+    verifyRun(run, 'extract');
+    const { result, rewards, pockets } = run;
+    assert.equal(result.towers.length, 0);
+    assert.equal(result.reports[p.id].defenseDamage, 0);
+    assert.ok(rewards.some((r) => r.wave === 5 && r.result === 'checkpoint' && r.bosses.includes(0)));
+    assert.ok(rewards.some((r) => r.result === 'extract' && r.xp > 0));
+    for (const reward of rewards) applyReward(p, reward, ctx);
+    assert.ok(h.level > 1 && pockets[0].secured!.count > 0);
+    assert.equal(pockets[0].secured!.lost, 0);
+  }
 });
 void test('Apocalypse twin bosses and per-wave modifiers are playable', () => {
   const run = play(config({ difficulty: 5 }), [

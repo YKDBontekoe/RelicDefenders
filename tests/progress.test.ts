@@ -360,6 +360,19 @@ void test('all companions grow in three stages, unlock branches and wear gear', 
   assert.equal(p.discovered.filter((k) => k.startsWith('Pets-')).length, pets.length);
 });
 
+void test('explicit protection overrides automatic salvage for that drop only', () => {
+  const { p, act, ctx } = fixture();
+  act({ type: 'options', salvage: 3 });
+  const keep = drop(p, { seed: 7 }),
+    dismantle = drop(p, { id: ctx.uuid(), seed: 7 });
+  assert.equal(previewLoot(p, keep, 1).tier, 0);
+  const initial = p.items.length;
+  applyReward(p, reward(p, { result: 'checkpoint', protectedId: keep.id, loot: [keep, dismantle] }), ctx);
+  assert.equal(p.items.length, initial + 1);
+  assert.equal(p.items.at(-1)?.sourceDrop, keep.id);
+  assert.ok(!p.items.some((i) => i.sourceDrop === dismantle.id));
+});
+
 void test('challenge rerolls, UTC turnover, accumulating weeklies, completion awards and private overflow', () => {
   const { p, act, ctx } = fixture();
   const daily = p.challenges.filter((c) => c.category === 'daily');

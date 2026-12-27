@@ -17,6 +17,7 @@ import {
   accessoryCost,
   buyCost,
   canPay,
+  codex,
   formatCost,
   formatStats,
   petAccessories,
@@ -49,7 +50,7 @@ import {
   Tabs,
   useScene,
 } from './common';
-import { CostLine, GearRow, NoItems, SearchFilter, useSource } from './buildsCommon';
+import { CostLine, GearRow, NoItems, SearchFilter, useSource, visitSource } from './buildsCommon';
 
 function RuneSlot({ g, r, p }: { g: Gear; r?: Rune; p: Profile }) {
   const incompatible = !!r && runeTypes[r.kind].element > 0 && ![0, 12].includes(g.slot);
@@ -511,6 +512,11 @@ export function Pets() {
     else action();
   };
   const cost = buyCost(p, 'egg', kind);
+  const shop = () =>
+    visitSource(
+      'market',
+      codex.find((d) => d.category === 'Pets' && d.kind === n)!,
+    );
   return (
     <Shell title="Pet Sanctuary" class="buildScreen" tools={<HeroChoice />}>
       <Panel class="buildRail">
@@ -544,7 +550,7 @@ export function Pets() {
                 </button>
               ))}
         </div>
-        <Button onClick={() => visitService('market')}>
+        <Button onClick={shop}>
           <ShoppingBag />
           Marketplace
         </Button>
@@ -585,8 +591,8 @@ export function Pets() {
         ) : (
           <div class="scroll stack grow">
             <p>
-              Find eggs in mission drops and boss chests, or buy them here. Each egg has an 8% chance of a
-              rare color.
+              Find eggs in mission drops and boss chests, or buy from Mira at the Marketplace. Each egg has an
+              8% chance of a rare color.
             </p>
             <h3>
               <Egg /> {p.eggs[n]} {p.eggs[n] === 1 ? 'egg' : 'eggs'} available
@@ -607,7 +613,7 @@ export function Pets() {
             </Button>
             <Rule />
             <CostLine cost={cost} />
-            <Button onClick={() => visitService('market')}>Visit Mira for eggs</Button>
+            <Button onClick={shop}>Visit Mira for eggs</Button>
           </div>
         )}
       </Panel>

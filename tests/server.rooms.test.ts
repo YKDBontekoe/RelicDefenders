@@ -8,10 +8,12 @@ import { Siege, active, rooms, requireStation } from '../apps/server/rooms';
 import { metrics } from '../apps/server/metrics';
 import { SettlementQueue } from '../apps/server/settlements';
 import { initPhysics, Mission, type PrivateState, type Reward, type Snapshot } from '../packages/sim';
+import type { Arena } from '../packages/sim/arena';
+import { rollLoot } from '../packages/sim/rewards';
 import type { Party } from '../packages/contracts';
 import { applyPrivateDelta, type PrivatePatch } from '../packages/contracts/patch';
-import type { Profile, Social } from '../packages/progression';
-import { fixture, reward } from './progress.fixture';
+import { applyReward, type Profile, type Social } from '../packages/progression';
+import { fixture, reward, source } from './progress.fixture';
 
 await initPhysics();
 
@@ -44,7 +46,7 @@ function socket() {
   return { client, packets, all, last, reset, fail };
 }
 
-function harness(t: TestContext, training = true, save?: (id: string, r: Reward) => Promise<Profile>) {
+function harness(t: TestContext, mode = 7, save?: (id: string, r: Reward) => Promise<Profile>) {
   const a = defender('Rowan'),
     b = defender('Wren');
   const players = new Map([a, b].map((p) => [p.id, p]));
@@ -66,25 +68,32 @@ function harness(t: TestContext, training = true, save?: (id: string, r: Reward)
     pendingRewards: async () => [],
     settle: (id, _realm, r) => (save ? save(id, r) : store.profile(id)),
   });
-  const room = new Siege({
-    store,
-    settlements,
-    authenticate: async () => ({ authId: 'guest', playerId: a.id }),
-    draining: () => false,
-  });
+  let step!: (tick: number) => void;
+  let stops = 0;
+  const room = new Siege(
+    {
+      store,
+      settlements,
+      authenticate: async () => ({ authId: 'guest', playerId: a.id }),
+      draining: () => false,
+    },
+    (run) => {
+      step = run;
+      return () => {
+        stops++;
+        step = () => assert.fail('Disposed room was stepped');
+      };
+    },
+  );
   settlements.onRecovered = ({ reward }, profile) => room.recoverReward(reward, profile);
   room.roomId = randomUUID();
   const handlers = new Map<string, (client: Client, message: unknown) => void>();
-  let step!: (event: { tick: number }) => void;
   // Exercise all real message handlers and authoritative steps without a live
   // transport or a wall-clock interval making the race tests nondeterministic.
   Object.assign(room, {
     onMessage: (key: string, handler: (client: Client, data: unknown) => void) => handlers.set(key, handler),
-    setFixedTimestep: (fn: typeof step) => {
-      step = fn;
-    },
   });
-  const config = { ...reward(a).config, mode: training ? 7 : 0, map: training ? 10 : 0, runId: randomUUID() };
+  const config = { ...reward(a).config, mode, map: mode === 7 ? 10 : 0, runId: randomUUID() };
   room.onCreate({ host: { owner: a.id, realm: 'eternal', visibility: 'private', config } });
   const ticket = (p: Profile) => ({
     authId: 'guest',
@@ -103,10 +112,11 @@ function harness(t: TestContext, training = true, save?: (id: string, r: Reward)
     handlers.get(key)!(target.client, data);
   const action = (target: ReturnType<typeof socket>, data: object) =>
     send(target, 'a', { requestId: randomUUID(), ...data });
-  const tick = (n: number) => step({ tick: n });
+  const tick = (n: number) => step(n);
   t.after(async () => {
     if (rooms.has(room.roomId)) await room.onDispose();
     await settlements.close();
+    assert.equal(stops, 1);
   });
   return { room, a, b, join, ticket, config, send, action, tick, settlements, store };
 }
@@ -153,6 +163,67 @@ void test('re-entry binds the same authenticated player and repairs only the rec
   assert.ok(restored.last('p'));
   assert.equal(restored.all('q').length, 0);
   assert.equal(restored.last<Profile>('profile').id, a.id);
+});
+
+void test('a dropped connection restores private loot and only the protected roll survives expiry', async (t) => {
+  const receipts: Reward[] = [];
+  const { room, a, b, join, tick, action, settlements } = harness(t, 6, async (id, r) => {
+    const player = id === a.id ? a : b;
+    receipts.push(r);
+    applyReward(player, r, { ...source(), uuid: randomUUID });
+    return player;
+  });
+  a.salvage = 3;
+  const first = await join(a),
+    peer = await join(b);
+
+  // Place fixture drops on the server. All subsequent commands, re-entry and
+  // settlement go through the room, mission, queue and progression code.
+  const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+  const owner = arena.members.get(a.id)!;
+  const { x, y, z } = owner.view;
+  const keep = { ...rollLoot(arena), seed: 7 },
+    held = rollLoot(arena),
+    ground = rollLoot(arena);
+  owner.data.drops.push({ x, y, z, loot: keep }, { x, y, z, loot: held }, { x: x + 7, y, z, loot: ground });
+  action(peer, { type: 'claim', id: keep.id });
+  assert.match(peer.last<string>('reject'), /unavailable/);
+  for (const loot of [held, keep]) {
+    action(first, { type: 'claim', id: loot.id });
+    action(first, { type: 'protect', id: loot.id });
+  }
+  tick(2);
+  assert.equal(first.last<PrivateState>('p').protectedId, keep.id);
+  room.onLeave(first.client, CloseCode.WITH_ERROR);
+  tick(4);
+  const restored = await join(a);
+  tick(6);
+  assert.equal(receipts.length, 0);
+  const state = restored.last<PrivateState>('p');
+  assert.equal(state.protectedId, keep.id);
+  assert.deepEqual(
+    state.risk.map((item) => item.id),
+    [held.id, keep.id],
+  );
+  assert.deepEqual(
+    state.drops.map((drop) => drop.loot.id),
+    [ground.id],
+  );
+  room.onLeave(restored.client, CloseCode.WITH_ERROR);
+  room.members.get(a.id)!.expires = Date.now() - 1;
+  tick(8);
+  tick(10);
+  await settlements.wait(a.id, a.realm);
+  assert.equal(room.members.has(a.id), false);
+  assert.equal(receipts.length, 1);
+  assert.equal(receipts[0].result, 'leave');
+  assert.equal(receipts[0].protectedId, keep.id);
+  assert.deepEqual(receipts[0].loot, [keep]);
+  assert.deepEqual(
+    a.items.flatMap((item) => item.sourceDrop ?? []),
+    [keep.id],
+  );
+  for (const loot of [keep, held, ground]) assert.ok(!JSON.stringify(peer.packets).includes(loot.id));
 });
 
 void test('expired seats cannot rejoin before the next tick and a failed profile read stays private', async (t) => {
@@ -279,7 +350,7 @@ void test('a party member may propose travel but only the leader can change scal
 });
 
 void test('a previously opened vote cannot replace a mission once the wave has started', async (t) => {
-  const { room, a, b, join, send, tick, action } = harness(t, false);
+  const { room, a, b, join, send, tick, action } = harness(t, 0);
   const first = await join(a),
     second = await join(b);
   tick(2);
@@ -322,7 +393,7 @@ void test('pending loot is not advertised as secured while live interaction stil
   const wait = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const { a, b, join, tick, send, action, config } = harness(t, true, async () => {
+  const { a, b, join, tick, send, action, config } = harness(t, 7, async () => {
     await wait;
     return { ...a, revision: a.revision + 1 };
   });
@@ -363,7 +434,7 @@ void test('pending loot is not advertised as secured while live interaction stil
 
 void test('a transport failure retries only delivery and preserves the committed receipt order', async (t) => {
   const committed: string[] = [];
-  const { room, a, join, tick, config } = harness(t, false, async (id, r) => {
+  const { room, a, join, tick, config } = harness(t, 0, async (id, r) => {
     committed.push(r.key);
     return { ...a, id, revision: a.revision + committed.length };
   });
@@ -397,7 +468,7 @@ void test('shutdown finalizes connected and reserved seats once, then waits for 
     release = resolve;
   });
   const wrote: string[] = [];
-  const { room, a, b, join, config, settlements } = harness(t, false, async (id) => {
+  const { room, a, b, join, config, settlements } = harness(t, 0, async (id) => {
     await wait;
     wrote.push(id);
     return id === a.id ? a : b;

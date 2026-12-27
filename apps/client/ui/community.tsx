@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useSource } from './buildsCommon';
+import { loadoutWarning, useSource, visitSource } from './buildsCommon';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   ArrowLeftRight,
@@ -38,6 +38,7 @@ import {
   canPay,
   canTrade,
   canonicalSlots,
+  codex,
   describeGoods,
   describeOrder,
   formatCost,
@@ -427,7 +428,16 @@ function Outfitter() {
               <ShoppingBag />
               {owns(n) ? 'Already owned' : canPay(p, cost) ? 'Purchase' : 'Insufficient funds'}
             </Button>
-            <Button onClick={() => go(gear ? 'inventory' : pet ? 'pets' : 'roster')}>
+            <Button
+              onClick={() =>
+                pet
+                  ? visitSource(
+                      'pets',
+                      codex.find((d) => d.category === 'Pets' && d.kind === n)!,
+                    )
+                  : go(gear ? 'inventory' : 'roster')
+              }
+            >
               {gear ? 'Open inventory' : pet ? 'Pet Sanctuary' : 'Open roster'}
               <ChevronRight />
             </Button>
@@ -513,12 +523,18 @@ function ListingDetails({ listing, browse }: { listing: Listing; browse: (owner:
         listingName(listing) +
         '.' +
         (deposit ? ' Your reserved bid counts toward the price.' : '');
-    ask(order ? 'Fill this order?' : 'Buy this listing?', message, order ? 'Sell' : 'Buy', () => {
-      void interact(
-        { type: 'purchase', listing: listing.id, offer: order ? saleOffer(item) : undefined },
-        order ? 'Order filled' : 'Purchase complete',
-      );
-    });
+    const warning = order && item.kind === 'gear' ? loadoutWarning(item.gear.id) : '';
+    ask(
+      order ? 'Fill this order?' : 'Buy this listing?',
+      [message, warning].filter(Boolean).join('\n\n'),
+      order ? 'Sell' : 'Buy',
+      () => {
+        void interact(
+          { type: 'purchase', listing: listing.id, offer: order ? saleOffer(item) : undefined },
+          order ? 'Order filled' : 'Purchase complete',
+        );
+      },
+    );
   };
   return (
     <>
@@ -885,11 +901,17 @@ function Publish({ open }: { open: (s: Section) => void }) {
         ' · Receive ' +
         money(price - marketFee(p, price)) +
         ' at this price.';
-    ask(wanted ? 'Post buy order?' : 'Publish listing?', details, 'Publish', () => {
-      void interact(action, 'Listing published').then((r) => {
-        if (r) open('Shop');
-      });
-    });
+    const warning = !wanted && current.kind === 'gear' ? loadoutWarning(current.gear.id) : '';
+    ask(
+      wanted ? 'Post buy order?' : 'Publish listing?',
+      [details, warning].filter(Boolean).join('\n\n'),
+      'Publish',
+      () => {
+        void interact(action, 'Listing published').then((r) => {
+          if (r) open('Shop');
+        });
+      },
+    );
   };
   return (
     <>
@@ -1585,13 +1607,15 @@ function TradeDetails({ trade }: { trade: Trade }) {
     );
   };
   const confirm = () => {
+    const warning = loadoutWarning(trade.offers[n].item);
     ask(
       'Trade with ' + peer.name + '?',
       'You give ' +
         describeSide(trade, n) +
         '.\nYou receive ' +
         describeSide(trade, 1 - n) +
-        '.\n\nThis transfer is final when both players confirm.',
+        '.\n\nThis transfer is final when both players confirm.' +
+        (warning ? '\n\n' + warning : ''),
       'Confirm trade',
       () => {
         void interact({ type: 'confirm', trade: trade.id, revision: trade.revision }).then((v) => {

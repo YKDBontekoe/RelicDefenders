@@ -65,6 +65,9 @@ export async function ensureIdentity(tx: Tx, authId: string, name?: string) {
 }
 export const scope = (table: { owner: AnyColumn; realm: AnyColumn }, owner: string, realm: Realm) =>
   and(eq(table.owner, owner), eq(table.realm, realm));
+// A closed seasonal save keeps its membership row for ledger and receipt
+// continuity. Older active saves have no marker and remain active.
+export const enteredRealm = sql`coalesce(${db.realms.state}->>'awaitingEntry','false') <> 'true'`;
 export async function seen(tx: Tx, owner: string, realm: Realm, operation: string) {
   const [row] = await tx
     .select({ revision: db.receipts.revision })
@@ -149,7 +152,8 @@ export async function readProfile(
     await writeProfiles(tx, [{ after: p }], operation, 'create');
     return p;
   }
-  const { order, ...state } = row.state;
+  const { order, awaitingEntry, ...state } = row.state;
+  requireRule(!awaitingEntry || init, 'This player has not entered this realm.');
   const heroRows = await tx
     .select()
     .from(db.heroes)
@@ -205,6 +209,23 @@ export async function readProfile(
   };
   for (const [key, value] of Object.entries(balances(p)))
     requireRule((index.get(key) ?? 0) === value, 'Inventory and ledger disagree.');
+  if (awaitingEntry) {
+    requireRule(
+      realm === 'seasonal' &&
+        !p.heroes.length &&
+        !p.items.length &&
+        !p.pets.length &&
+        !p.runes.length &&
+        Object.values(balances(p)).every((value) => value === 0),
+      'Closed season still has untransferred progress.',
+    );
+    const season = await activeSeason(tx);
+    const next = freshProfile(id, code, name, realm, season, now);
+    next.cosmetics = [...cosmetics];
+    next.collection = collection;
+    await writeProfiles(tx, [{ before: p, after: next }], 'create:' + season, 'create');
+    return next;
+  }
   refreshChallenges(p, now);
   updateCollection(p);
   return p;
@@ -218,6 +239,7 @@ export async function openProfiles(tx: Tx, ids: string[], realm: Realm, now: num
 export interface Change {
   before?: Profile;
   after: Profile;
+  awaitingEntry?: true;
 }
 type RowSet = {
   heroes: (typeof db.heroes.$inferInsert)[];
@@ -314,7 +336,7 @@ export async function writeProfiles(
   details: Record<string, unknown> = {},
 ) {
   const pending: RowSet = { heroes: [], inventory: [], companions: [] };
-  for (const { before, after: p } of changes) {
+  for (const { before, after: p, awaitingEntry } of changes) {
     updateCollection(p);
     const prev = before ? normalise(before) : { heroes: [], inventory: [], companions: [] };
     const next = normalise(p);
@@ -339,7 +361,8 @@ export async function writeProfiles(
     pending.inventory.push(...inventory.insert);
     pending.companions.push(...pets.insert);
     p.revision = (before?.revision ?? 0) + 1;
-    const state = snapshot(p);
+    const state: db.ProgressState = snapshot(p);
+    if (awaitingEntry) state.awaitingEntry = true;
     await tx
       .insert(db.realms)
       .values({ owner, realm, state, revision: p.revision })

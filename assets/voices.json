@@ -1,0 +1,385 @@
+{
+  "hero0": {
+    "speaker": "Resolute",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 3.085,
+        "text": "Gates are opening. Hold the line!"
+      },
+      {
+        "start": 4.035,
+        "end": 5.935,
+        "text": "Defend the Heartstone!"
+      },
+      {
+        "start": 6.885,
+        "end": 9.485,
+        "text": "Stay with me. On your feet!"
+      },
+      {
+        "start": 10.435,
+        "end": 12.485,
+        "text": "Something big is coming."
+      },
+      {
+        "start": 13.435,
+        "end": 16.485,
+        "text": "That’s the last of them. Well fought."
+      },
+      {
+        "start": 17.435,
+        "end": 20.285,
+        "text": "Back to camp. We’ll try again."
+      }
+    ]
+  },
+  "hero1": {
+    "speaker": "Radiant",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 3.185,
+        "text": "Gates are opening. Hold the line!"
+      },
+      {
+        "start": 4.135,
+        "end": 6.035,
+        "text": "Defend the Heartstone!"
+      },
+      {
+        "start": 6.985,
+        "end": 9.485,
+        "text": "Stay with me. On your feet!"
+      },
+      {
+        "start": 10.435,
+        "end": 12.535,
+        "text": "Something big is coming."
+      },
+      {
+        "start": 13.485,
+        "end": 16.435,
+        "text": "That’s the last of them. Well fought."
+      },
+      {
+        "start": 17.385,
+        "end": 20.085,
+        "text": "Back to camp. We’ll try again."
+      }
+    ]
+  },
+  "hero2": {
+    "speaker": "Rugged",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 3.335,
+        "text": "Gates are opening. Hold the line!"
+      },
+      {
+        "start": 4.285,
+        "end": 6.385,
+        "text": "Defend the Heartstone!"
+      },
+      {
+        "start": 7.335,
+        "end": 10.135,
+        "text": "Stay with me. On your feet!"
+      },
+      {
+        "start": 11.085,
+        "end": 13.335,
+        "text": "Something big is coming."
+      },
+      {
+        "start": 14.285,
+        "end": 17.535,
+        "text": "That’s the last of them. Well fought."
+      },
+      {
+        "start": 18.485,
+        "end": 21.435,
+        "text": "Back to camp. We’ll try again."
+      }
+    ]
+  },
+  "hero3": {
+    "speaker": "Quiet",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 3.335,
+        "text": "Gates are opening. Hold the line!"
+      },
+      {
+        "start": 4.285,
+        "end": 6.385,
+        "text": "Defend the Heartstone!"
+      },
+      {
+        "start": 7.335,
+        "end": 10.135,
+        "text": "Stay with me. On your feet!"
+      },
+      {
+        "start": 11.085,
+        "end": 13.335,
+        "text": "Something big is coming."
+      },
+      {
+        "start": 14.285,
+        "end": 17.585,
+        "text": "That’s the last of them. Well fought."
+      },
+      {
+        "start": 18.535,
+        "end": 21.485,
+        "text": "Back to camp. We’ll try again."
+      }
+    ]
+  },
+  "resident0": {
+    "speaker": "Captain Aveline",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 5.285,
+        "text": "You’re early. Good. We have time to put a crew together."
+      },
+      {
+        "start": 6.485,
+        "end": 13.435,
+        "text": "One for each gate I’ve held. The short one? Emberfall. A wyvern took the rest."
+      },
+      {
+        "start": 14.635,
+        "end": 25.785,
+        "text": "Give each gate a name in chat. If a builder runs short, open the tactical map and offer them spare Defense Units. They’ll need to accept."
+      }
+    ]
+  },
+  "resident1": {
+    "speaker": "Brann Copperhand",
+    "cues": [
+      {
+        "start": 2.5,
+        "end": 7.185,
+        "text": "Mind the sparks. Lay your gear on the bench and tell me what you want to keep."
+      },
+      {
+        "start": 8.385,
+        "end": 16.735,
+        "text": "Aye. I caught a falling ladle at the foundry. Fine save. Fool thing to do with my good hand."
+      },
+      {
+        "start": 17.935,
+        "end": 29.085,
+        "text": "Bring a higher-level piece for the same slot. Infusion keeps your rolls and takes its level. Check the donor twice. That one goes in the fire."
+      }
+    ]
+  },
+  "resident2": {
+    "speaker": "Ilyra Vale",
+    "cues": [
+      {
+        "start": 0.72,
+        "end": 6.685,
+        "text": "Ah. A visitor with a pulse. My books have been arguing about your next skill.",
+        "separate": true
+      },
+      {
+        "start": 7.885,
+        "end": 16.235,
+        "text": "Only when it finds a mistake. I once lost a whole afternoon to a misplaced comma in a levitation spell."
+      },
+      {
+        "start": 17.435,
+        "end": 28.385,
+        "text": "Certainly. Learn the turret’s Blueprint in its defense tree, then equip it in a defense slot. Leave room in your build for the upgrades you want."
+      }
+    ]
+  },
+  "resident3": {
+    "speaker": "Nox",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 5.985,
+        "text": "Three sparks in orbit. One empty socket. Let us try a combination."
+      },
+      {
+        "start": 7.185,
+        "end": 16.035,
+        "text": "In a cracked rune. It held the last word of every spell ever cast through it. My first sentence was quite loud."
+      },
+      {
+        "start": 17.235,
+        "end": 29.885,
+        "text": "Strike a shield with ice. Before the chill fades, have an ally hit it with electricity. The magnetic reaction drops its guard. Watch for the opening."
+      }
+    ]
+  },
+  "resident4": {
+    "speaker": "Kael",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 4.285,
+        "text": "Feet apart. Chin up. Pick your opponent."
+      },
+      {
+        "start": 5.485,
+        "end": 13.135,
+        "text": "Me. First lesson with a steel blade. Turns out a tiger’s grip is rather sharp."
+      },
+      {
+        "start": 14.335,
+        "end": 25.585,
+        "text": "Face the attacker with sword and shield. Start your block just before the blow lands. A clean parry can stop a brute in mid-swing."
+      }
+    ]
+  },
+  "resident5": {
+    "speaker": "Pippa Moss",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 3.985,
+        "text": "Soft voices, please. This egg just sneezed."
+      },
+      {
+        "start": 5.185,
+        "end": 12.435,
+        "text": "Something that snores and likes cinnamon. I’ve narrowed it down to a dragon or a very ambitious owl."
+      },
+      {
+        "start": 13.635,
+        "end": 22.185,
+        "text": "A Moss Stag heals the group. For a rescue, keep a Phoenix ready. Its command works even when you’re down."
+      }
+    ]
+  },
+  "resident6": {
+    "speaker": "Orin Bell",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 6.985,
+        "text": "Come closer. The small names on these trophies matter as much as the big ones."
+      },
+      {
+        "start": 8.185,
+        "end": 17.835,
+        "text": "The cook’s. During the first siege he rang it with a spoon to warn us of a breach. I still have the spoon."
+      },
+      {
+        "start": 0.325,
+        "end": 8.77,
+        "text": "Defeat the boss. Then find its trophy among the fortress decorations. My advice? Leave enough space for the horns.",
+        "separate": true
+      }
+    ]
+  },
+  "resident7": {
+    "speaker": "Sera Flint",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 5.685,
+        "text": "Turn around. That shoulder strap is one hit away from a very bad afternoon."
+      },
+      {
+        "start": 0.325,
+        "end": 7.27,
+        "text": "A buckle under tension. I’ve stared down a charging Marshal, and it’s still the buckles I watch.",
+        "separate": true
+      },
+      {
+        "start": 15.035,
+        "end": 24.185,
+        "text": "Match the slot numbers. The first defense relic powers the first equipped defense. Check them again whenever you rearrange your loadout."
+      }
+    ]
+  },
+  "resident8": {
+    "speaker": "Vaelor",
+    "cues": [
+      {
+        "start": 1.46,
+        "end": 5.585,
+        "text": "The far side is clear for a moment. Where shall I send you?"
+      },
+      {
+        "start": 6.785,
+        "end": 14.235,
+        "text": "The distance between doors. Last night the Rift moved three of them while I was making tea."
+      },
+      {
+        "start": 15.435,
+        "end": 25.285,
+        "text": "Choose a boss hunt on the world map. Check the region’s loot before you travel. The local boss arrives on the third wave."
+      }
+    ]
+  },
+  "resident9": {
+    "speaker": "Mira Goldleaf",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 5.285,
+        "text": "First look is free. So is the second, if you’re comparing prices."
+      },
+      {
+        "start": 6.485,
+        "end": 14.435,
+        "text": "It’s the first gold I ever earned. My mother said to keep it moving. I suspect she meant invest it."
+      },
+      {
+        "start": 15.635,
+        "end": 26.285,
+        "text": "Check the binding. Mythic and Ascendant pieces bind when worn. Divine and unique boss finds stay between eligible party members in direct trades."
+      }
+    ]
+  },
+  "resident10": {
+    "speaker": "Ledger",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 6.185,
+        "text": "Welcome back. Your belongings are accounted for. Your pockets appear to need assistance."
+      },
+      {
+        "start": 7.385,
+        "end": 14.135,
+        "text": "Eleven open vaults. The twelfth winds my heart. I keep it on a separate ring."
+      },
+      {
+        "start": 15.335,
+        "end": 23.585,
+        "text": "Heroes in this realm share the vault. Mark prized equipment as a favorite before sorting the rest for salvage."
+      }
+    ]
+  },
+  "resident11": {
+    "speaker": "Tamsin Bolt",
+    "cues": [
+      {
+        "start": 0.335,
+        "end": 4.885,
+        "text": "Grab those goggles. I’ve just tightened the last spring. Probably."
+      },
+      {
+        "start": 6.085,
+        "end": 13.235,
+        "text": "It worked beautifully. Launched the whole ballista clear over the rampart. Next time I’ll bolt the feet down."
+      },
+      {
+        "start": 14.435,
+        "end": 25.285,
+        "text": "Look down the length of a lane. Pick Piercing at tier three and one bolt can catch a whole line. A crowded corner calls for Multishot."
+      }
+    ]
+  }
+}

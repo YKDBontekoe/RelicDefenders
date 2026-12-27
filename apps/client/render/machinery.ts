@@ -341,10 +341,19 @@ export function machines(
           });
           s.group(T(-16.66, 4.489, 14.412, 2.079), () => {
             s.box(O, [4.176, 0.762, 1.276], r.stone, Mat.Masonry, 0.086);
-            s.rod([-1.612, 0, 0], [-1.612, -1.734, -6.483], 0.337, r.stone, Mat.Stone, 0.304);
-            s.rod([1.612, 0, 0], [1.612, -1.734, -6.483], 0.337, r.stone, Mat.Stone, 0.304);
-            s.rod([-1.612, 0, 0], [-2.116, 1.781, -7.786], 0.053, iron, Mat.Metal, 0.051);
-            s.rod([1.612, 0, 0], [1.412, 1.781, -7.786], 0.053, iron, Mat.Metal, 0.051);
+            // A pair of masonry towers just outside the west boundary take
+            // the load of the swinging grating and the two hoisting lines.
+            for (const d of sides) {
+              const x = 1.612 * d;
+              s.group(T(x, -4.49, -11.65), () => turret(s, r, 8.861, 1.063, false, false));
+              s.rod([x, 0, 0], [x, -1.653, -11.663], 0.337, r.stone, Mat.Stone, 0.42);
+              chain(s, [x, 0.051, 0], [x, 2.816, -11.65], 0.061, iron);
+              s.rod([x, -0.242, -0.662], [x, -1.724, -10.324], 0.138, r.metal, Mat.Brass, 0.152, 6);
+              for (let i = 0; i < 4; i++) {
+                const h = 1.97 + i * 2.137;
+                s.rod([x, -0.151 * h, -h], [x, 0.236 * h, -h], 0.061, iron, Mat.Metal, 0.071);
+              }
+            }
           });
         },
         undefined,

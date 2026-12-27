@@ -1,6 +1,7 @@
 import { causeway, stairway } from './crossings';
 import type { Region } from './regions';
-import type { Stage } from './pipeline';
+import type { Stage, Environment } from './pipeline';
+import type { Director } from './camera';
 import type { Layout, Solid } from '../../../packages/content/layout';
 import {
   type V,
@@ -24,8 +25,9 @@ import {
   atan2,
 } from './sculpt';
 import { arc, brass, edge, ink, wood, steel, iron, cog, bolt, ember } from './weapons';
-import { lantern } from './ambient';
+import { lantern, halo, mote } from './ambient';
 import { turret, parapet, pine, oak, banner, boulder, rockSpire } from './landscape';
+import { fir } from './valley';
 
 export function gateYaw([x, , z]: V) {
   return abs(x) > abs(z) ? -Math.sign(x) * PI * 0.5 : z < 0 ? 0 : PI;
@@ -93,10 +95,77 @@ function bridge(s: Sculpt, r: Region, w: number, d: number, h: number, map: numb
       );
     }
     const span = Math.ceil(long / 3.5);
+    // Alternate decking and tied crossbeams all the way through the section.
+    // Keep the passage under the centre open to sight and ranged attacks.
+    for (let i = 0; i <= span; i++) {
+      const x = (i / span - 0.5) * long;
+      s.box(
+        [x, -0.044, 0],
+        [0.176, 0.214, wide + 0.065],
+        timber ? wood : r.stone,
+        timber ? Mat.Wood : Mat.Stone,
+        0.036,
+      );
+      if (s.detail)
+        for (const d of sides)
+          s.box([x, -0.105, d * (wide * 0.5 - 0.203)], [0.233, 0.134, 0.355], r.metal, Mat.Metal, 0.024);
+    }
     for (const dir of sides) {
       const z = dir * (wide * 0.5 - 0.096);
       s.box([0, h - 0.151, z], [long, 0.284, 0.221], accent, timber ? Mat.Wood : Mat.Stone, 0.043);
       s.box([0, 0.126, z], [long, 0.172, 0.158], r.metal, Mat.Metal, 0.024);
+      if (!timber && (map === 0 || map === 5 || map === 7)) {
+        const half = long * 0.5;
+        const sections = Math.round(half * 2.35);
+        const soffit = (k: number, t = 0): V => [
+          half * Math.sin(k),
+          -0.027 - 1.189 * (1 - Math.cos(k)) - t,
+          z + dir * 0.119,
+        ];
+        // Cut stone voussoirs follow a shallow elliptical arch. The
+        // outside ends seat into the abutments of the climbable platforms.
+        for (let i = 0; i < sections; i++) {
+          const a = Math.asin((i * 2) / sections - 1);
+          const b = Math.asin(((i + 1) * 2) / sections - 1);
+          const x = soffit(a),
+            y = soffit(b);
+          const a0: V = [x[0], 0.098, x[2]],
+            b0: V = [y[0], 0.098, y[2]];
+          const shade = tint(c, 0.647 + 0.149 * cos(i * 2.078));
+          s.quad(a0, b0, y, x, shade, Mat.Masonry);
+          const qa = soffit(a, 0.151),
+            qb = soffit(b, 0.151);
+          s.quad(x, y, qb, qa, tint(r.trim, 0.803 + 0.097 * (i % 2)), Mat.Stone);
+          const depth: V = [0, 0, -dir * 0.293];
+          s.quad(
+            qa,
+            qb,
+            [qb[0], qb[1], qb[2] + depth[2]],
+            [qa[0], qa[1], qa[2] + depth[2]],
+            shade,
+            Mat.Stone,
+          );
+          if (s.detail && i % 2 === 1) s.rod(x, qa, 0.026, r.metal, Mat.Brass, 0.031, 5);
+        }
+        for (const side of sides) {
+          const x = side * (half - 0.124);
+          s.box([x, -0.291, z], [0.47, 1.569, 0.29], r.stone, Mat.Masonry, 0.034);
+          for (const y of [-1.052, -0.931, 0.105, 0.376])
+            s.box([x, y, z], [0.516, 0.115, 0.365], y > 0 ? r.trim : r.metal, Mat.Stone, 0.016);
+          if (s.detail) {
+            const mount: V = [x - side * 0.376, -0.648, z + dir * 0.331];
+            lantern(s, mount, r.light, 1.227);
+            s.rod([mount[0], -0.167, z], [mount[0], -0.193, mount[2]], 0.056, iron, Mat.Metal);
+          }
+        }
+      } else if ((map === 2 || map === 3 || map === 8) && long > 8.5 && s.detail) {
+        for (const side of sides) {
+          const x = side * (long * 0.5 - 0.124);
+          s.rod([x, -0.824, z], [x - side * 2.381, -0.045, z], 0.15, wood, Mat.Wood, 0.166, 6);
+          s.rod([x, -0.923, z], [x, 0.164, z], 0.159, wood, Mat.Wood, 0.149, 6);
+          s.rod([x, -0.672, z], [x - side * 1.155, -0.077, z], 0.102, r.metal, Mat.Metal, 0.094, 5);
+        }
+      }
       for (let j = 0; j < span; j++) {
         const x = ((j + 0.5) * long) / span - long * 0.5;
         s.box([x, h * 0.5, z], [0.361, h + 0.041, 0.316], timber ? iron : r.roof, Mat.Metal, 0.042);
@@ -262,27 +331,151 @@ function masonry(s: Sculpt, r: Region, w: number, d: number, h: number, kind: So
   }
 }
 function ice(s: Sculpt, w: number, h: number, d: number) {
-  s.box([0, h * 0.465, 0], [w, h * 0.917, d], 0x5086b4, Mat.Crystal, 0.137);
+  s.box([0, h * 0.431, 0], [w - 0.171, h * 0.862, d - 0.294], 0x356397, Mat.Crystal, 0.182);
   const rand = random(1);
-  for (let i = 0; i < 21; i++) {
-    const x = (i / 21 - 0.482) * w,
-      z = (i % 2 ? 1 : -1) * d * 0.467;
-    const k = h * (0.81 + 0.197 * rand());
+  for (let i = 0; i < 27; i++) {
+    const side = i % 2 ? 1 : -1;
+    const x = (i / 27 - 0.482) * (w - 0.149),
+      z = side * d * (0.371 + rand() * 0.041);
+    const k = h * (0.774 + 0.247 * rand());
+    const radius = 0.312 + 0.125 * rand(),
+      lateral = (rand() - 0.5) * 0.597;
+    const facet = tint(0x4470a9, 0.741 + rand() * 0.439);
     s.lathe(
       [x, 0, z],
       [
-        [0, 0.331],
-        [k * 0.284, 0.517],
-        [k * 0.864, 0.298],
-        [k, 0.032, 0.055, (rand() - 0.5) * 0.381],
+        [0, radius * 1.12],
+        [k * (0.221 + rand() * 0.156), radius * 1.22, radius * 0.861, lateral * 0.38],
+        [k * (0.681 + rand() * 0.214), radius * 0.78, radius * 0.69, lateral * 0.79],
+        [k, 0.022, 0.018, lateral, side * rand() * 0.18],
       ],
-      0x5577ad,
+      facet,
       Mat.Crystal,
       5,
       false,
       true,
-      0xb7eaff,
+      tint(0xa6e3ff, 0.789 + rand() * 0.281),
     );
+    if (s.detail) {
+      for (let j = 0; j < 3; j++) {
+        const px = x + (rand() - 0.5) * 0.273,
+          pz = z + side * 0.193;
+        const shard: V = [
+          px + (rand() - 0.5) * 0.504,
+          0.387 + rand() * 0.867,
+          pz + side * (0.161 + rand() * 0.191),
+        ];
+        s.rod(
+          [px, 0.015, pz],
+          shard,
+          0.129 + 0.116 * rand(),
+          tint(0x62adcf, 0.717 + rand() * 0.316),
+          Mat.Crystal,
+          0.012,
+          5,
+        );
+        s.tri(
+          [px - 0.151, 0.019, pz + side * 0.102],
+          [px + 0.137, 0.118, pz + side * 0.113],
+          shard,
+          0xb7eaff,
+          Mat.Snow,
+        );
+      }
+    }
+  }
+  s.box([0, h - 0.039, 0], [w - 0.053, 0.079, d - 0.152], 0xb8e0f6, Mat.Snow, 0.042);
+}
+/** Aether anchors hold up isolated platforms without adding impassable
+ * supports to routes that creatures can follow under the upper deck. */
+export function suspenders(stage: Stage, lens: Director, r: Region, map: number, e: Environment) {
+  if (![1, 4, 6, 9].includes(map)) return;
+  for (const s of lens.layout.solids) {
+    if (s.kind !== 'bridge' || s.approach) continue;
+    const dx = s.w > s.d ? 1 : 0,
+      dz = 1 - dx;
+    for (const dir of sides) {
+      const offset = dir * (Math.max(s.w, s.d) * 0.5 - 0.741);
+      const x = s.x + offset * dx,
+        z = s.z + offset * dz;
+      const attached = lens.layout.solids.some(
+        (q) =>
+          q !== s &&
+          q.y === 0 &&
+          q.h > 2.65 &&
+          Math.abs(q.x - x) < q.w * 0.5 + 1 &&
+          Math.abs(q.z - z) < q.d * 0.5 + 1,
+      );
+      if (attached) continue;
+      const p: V = [x, s.y - 0.584, z];
+      const range = hypot(lens.eye[0] - x, lens.eye[2] - z);
+      if (range > 41) continue;
+      stage.draw(
+        'levitation/' + r.roof,
+        (m) => {
+          m.lathe(
+            O,
+            [
+              [-0.072, 0.174],
+              [0.082, 0.372],
+              [0.162, 0.442],
+              [0.321, 0.53],
+              [0.457, 0.735],
+              [0.573, 0.796],
+            ],
+            tint(r.stone, 0.817),
+            Mat.Metal,
+            8,
+          );
+          for (const [h, rad] of [
+            [0.35, 0.592],
+            [0.12, 0.466],
+            [-0.016, 0.364],
+          ]) {
+            m.hoop([0, h, 0], rad, 0.044, r.metal, Mat.Brass, 14, 5);
+          }
+          for (let j = 0; j < 6; j++) {
+            const a = (j * TAU) / 6;
+            m.rod(
+              [sin(a) * 0.681, 0.442, cos(a) * 0.681],
+              [sin(a) * 0.298, -0.207, cos(a) * 0.298],
+              0.061,
+              r.metal,
+              Mat.Brass,
+              0.028,
+              5,
+            );
+          }
+        },
+        T(...p),
+      );
+      stage.draw(
+        'anchor-crystal/' + r.light,
+        (m) => {
+          m.crystal(O, 0.284, 0.937, r.light, Mat.Crystal, 6);
+          m.hoop(O, 0.388, 0.021, r.light, Mat.Light, 20, 5);
+          for (let i = 0; i < 5; i++) {
+            const a = (i * TAU) / 5;
+            m.crystal([sin(a) * 0.371, -0.043, cos(a) * 0.371], 0.052, 0.213, r.light, Mat.Crystal, 5);
+          }
+        },
+        T(x, p[1] - 0.361 + 0.047 * sin(e.time * 2 + x), z, e.time * 0.719),
+      );
+      if (e.low || range > 29) continue;
+      halo(stage, lens, [x, p[1] - 0.427, z], 1.118, r.light, 0.281);
+      for (let j = 0; j < 8; j++) {
+        const a = e.time + j * 2.381;
+        const f = (j / 8 + e.time * 0.443) % 1;
+        mote(
+          stage,
+          [x + sin(a) * 0.233, p[1] - 1.429 + f * 0.999, z + cos(a) * 0.233],
+          0.038,
+          r.light,
+          0.582 * sin(f * PI),
+          1.607,
+        );
+      }
+    }
   }
 }
 export function structures(s: Sculpt, scene: Layout, r: Region, map: number, overhead = false) {
@@ -482,7 +675,9 @@ export function boundary(stage: Stage, r: Region, scene: Layout, map: number, lo
             const fern = blend(r.tree, r.leaves, 0.621 * rng());
             s.group(T(x, -1.68, z, TAU * rng()), () => {
               if (map === 0 || map === 1 || map === 2 || map === 4 || map === 10) {
-                if (map === 4 || i % 4 === 0) pine(s, h, r.tree, map === 4, i, true);
+                if (!low && (map !== 4 ? i % 3 === 0 : i % 4 === 0))
+                  fir(s, h * 1.231, r.tree, i * 17 + side, 2);
+                else if (map === 4 || i % 4 === 0) pine(s, h, r.tree, map === 4, i, true);
                 else oak(s, h, i % 3 ? fern : r.leaves, i, true);
               } else if (map === 3 || map === 5 || map === 8 || map === 9) {
                 const color = blend(r.stone, r.roof, 0.56);

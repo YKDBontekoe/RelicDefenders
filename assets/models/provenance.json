@@ -43,31 +43,79 @@
   "sources": [
     {
       "path": "apps/client/render/actors.ts",
-      "sha256": "eba3ac22451a11fb2d086749e828ca338a082742d1040a15b72300fbc554a899"
+      "sha256": "01798cad3774cdd092f567ace4433767d146f0ec184ae8b885021654e9940e60"
     },
     {
       "path": "apps/client/render/ambient.ts",
-      "sha256": "7b194142969abe1775b18a2c25735df666cfb1d2915badf26909ebd87e24b4df"
+      "sha256": "9567dce03c5843bbeac3a2bada9ab1c160a2ea41a1f7c970bc1a1e35f7f4ab8c"
     },
     {
       "path": "apps/client/render/api.ts",
-      "sha256": "8433608c767fa6aa4ab85098ded047c093149d6ce1f0711fec3885d7ec3b4c02"
+      "sha256": "ecad21e1a102eefdb5a08e7834fff9e21b7c5edf56dd7427afb62e50fa63b40d"
     },
     {
       "path": "apps/client/render/architecture.ts",
-      "sha256": "c7a098fee50519234c9b7643a261ad68be757a89c0b7cf39d2a6f5f0a9e77892"
+      "sha256": "3ee4aafb1f3d008134098a2544cb57b88ead5f35daefb80bf095e9acb887284f"
+    },
+    {
+      "path": "apps/client/render/arms.ts",
+      "sha256": "b4babd59be102dfdc18b43f45f042b85b280f0f972ea0c0fe77ad382f6ed13e1"
     },
     {
       "path": "apps/client/render/atlas.ts",
       "sha256": "9db8655d3e52a36fca8155263735a44dbe527baa3aa92ed6902a9f4f748397ad"
     },
     {
+      "path": "apps/client/render/bestiary-ancients.ts",
+      "sha256": "24baa9d7bd6d525d3f880aef1afb9689c937c5a0edb7800784a574bc81467ec1"
+    },
+    {
+      "path": "apps/client/render/bestiary-giants.ts",
+      "sha256": "8d898f1b1a7aadf09fc5898120f2522f78d6e6b05fa256df6b72ea2f599007ad"
+    },
+    {
+      "path": "apps/client/render/bestiary-hounds.ts",
+      "sha256": "2c8af1bd1c46f9eebbd9905c70530ee75f04cb1a1e8a9e8e57cfecd8a3d1e163"
+    },
+    {
+      "path": "apps/client/render/bestiary-knights.ts",
+      "sha256": "75c210a43f84fa192fd6741b7b955b170f99dedd6ae2b02e431062b43fbb4c60"
+    },
+    {
+      "path": "apps/client/render/bestiary-motion.ts",
+      "sha256": "78a43105c18956ea701887ff9a3192222983a98d3d23a81a4025f794e796c31f"
+    },
+    {
+      "path": "apps/client/render/bestiary-occult.ts",
+      "sha256": "47aed96e0c5908fed2438b864acbf5a1a3f08501b772e3a2362dd41e6dd71ce8"
+    },
+    {
+      "path": "apps/client/render/bestiary-oddities.ts",
+      "sha256": "c6b3445f7dfe0f16651e642e49404ca5a0cf422615b07c986ec6da110d6efdaa"
+    },
+    {
+      "path": "apps/client/render/bestiary-raiders.ts",
+      "sha256": "8256932b5a1ae1b8110a1c97362b7689a98e6fe5a09fde69817c388eac4300c9"
+    },
+    {
+      "path": "apps/client/render/bestiary-reactions.ts",
+      "sha256": "1090b7c7469d59a9f72e92463b9844a0d5122c8c2163490588459293b00fdd2d"
+    },
+    {
+      "path": "apps/client/render/bestiary-sculpt.ts",
+      "sha256": "ffc5c5dab93fea9b0f60b63b3ee704c0a22b20d4e880f474740716eafe8d2365"
+    },
+    {
+      "path": "apps/client/render/bestiary-wings.ts",
+      "sha256": "d62890f3b5dfd81899cdb0d0c62163afd930a79ea87bbef6b5dc3941ab03e2ee"
+    },
+    {
       "path": "apps/client/render/bestiary.ts",
-      "sha256": "94eec02fa7fbedbe2a04483934499c66b53cd79d38f5788304f22147cd66ecaf"
+      "sha256": "9a1120119b6e66e453960d52a213b9d9c01645babc72d8155517ee4224abf06d"
     },
     {
       "path": "apps/client/render/camera.ts",
-      "sha256": "671b1f399f7f20ebfa47113977485222b1a41f1cf850ee33a97a422358516735"
+      "sha256": "f92cc0b2062870e362ab1532c391a1dbc6564bf92a872612ae224b28f328a555"
     },
     {
       "path": "apps/client/render/companions.ts",
@@ -75,19 +123,35 @@
     },
     {
       "path": "apps/client/render/costumes.ts",
-      "sha256": "dd05f4458e5e2de30e09998cfc7e46dbe14c6826a1b328a2695d97b89a51ca76"
+      "sha256": "29ee8ce96cac4417dc234d7380370c6ca0f115943874cc2cc801115e237d3d94"
     },
     {
       "path": "apps/client/render/crossings.ts",
-      "sha256": "42ec1218c7558ecf0374130755b38e35e846f11df32774c6d571ac442d4d90fe"
+      "sha256": "0e1a92711004f3dc920884ff3fd5fa5c68b9a0d9d71d9d865e275338128d2a1c"
     },
     {
       "path": "apps/client/render/decorations.ts",
       "sha256": "0f868a24dd3b8cc64f9ef70c634221559bdd4bd36759a60105fd9d6d7a73131c"
     },
     {
+      "path": "apps/client/render/details.ts",
+      "sha256": "c7682f36f8738ff6502395c4e2d9d86b65f9d5881d956bd18f81c5a059c75856"
+    },
+    {
+      "path": "apps/client/render/details.worker.ts",
+      "sha256": "8b021a89acdab3f446ee1abf4419a2e02363aad6805e4c81c0d1fbebc4235be0"
+    },
+    {
+      "path": "apps/client/render/discharge.ts",
+      "sha256": "3511cf1aa0aa44abb719e80bb1ca6278b480a4ea3163e1c2dc29a136137b8e52"
+    },
+    {
       "path": "apps/client/render/effects.ts",
-      "sha256": "e7ebd2aeddbc1b07739e01e6359d311f58f3baa1c8ae934d85dfd6287a01ae71"
+      "sha256": "413c5cc37d82a70546af809b4a5ef47787a378ff7441ab50b54debf87fbd2ad0"
+    },
+    {
+      "path": "apps/client/render/errands.ts",
+      "sha256": "779cb08233d292765d36c4ed116f119c67be3fd0833f450ddac6f1ee6ebea553"
     },
     {
       "path": "apps/client/render/exhibits.ts",
@@ -95,7 +159,7 @@
     },
     {
       "path": "apps/client/render/faces.ts",
-      "sha256": "b57f3ed2831996b8e87727cad9212f93231d8355a3fa421268fc023d271aa9b1"
+      "sha256": "bd3ad53462d4029118be269840f82ceb72098c78f22ff9e61e801a2495677ed0"
     },
     {
       "path": "apps/client/render/fortifications.ts",
@@ -103,15 +167,27 @@
     },
     {
       "path": "apps/client/render/fortress.ts",
-      "sha256": "c6bbd2143400635b3a22d6a96735c19423276b4c9cecd3f113ca5159dca51511"
+      "sha256": "3ae1d8b98796f651cf8fb80cda9220ae0002af7375b1e01f39d53f58754d2c51"
+    },
+    {
+      "path": "apps/client/render/gardens.ts",
+      "sha256": "c1102bbfc2551424a999910c7759a28eb9e1145daeeaaa41e785bcc9cdcdcbb0"
+    },
+    {
+      "path": "apps/client/render/guildhalls.ts",
+      "sha256": "29ddee15c9e86fc0827d845667116feb4302bf145c255eba555888ff3ce1c490"
+    },
+    {
+      "path": "apps/client/render/impacts.ts",
+      "sha256": "a6d9f9add91c3e692a2af9b20fbcf98ab04daab8c4516917a3d48638e4310784"
     },
     {
       "path": "apps/client/render/index.ts",
-      "sha256": "ee89cadf25c2863a3a7a4b8e83d88553801da4baa93f1b7d6a8e15c488d4ce03"
+      "sha256": "582a64e6ba1e9a450ccc4c73b26b374ec3db5b616ab83bc2646440557b90bfec"
     },
     {
       "path": "apps/client/render/indicators.ts",
-      "sha256": "c1ae51fbc8df5072dd9cf88d5951122d72d94fd2279e7e0c30e4552d8428b482"
+      "sha256": "f7203b45b89e229c214a06f24231950578312ec3f4e11ef14103055a3ce969e9"
     },
     {
       "path": "apps/client/render/instruments.ts",
@@ -119,23 +195,27 @@
     },
     {
       "path": "apps/client/render/landscape.ts",
-      "sha256": "381899a6e5fc3375d29be05ec2c5fc119fc4be81b91f75d259eff2afc25c8c0a"
+      "sha256": "c4e32380fadc9ddeaaca3348d3f8c1721d3d0e133dfa3df8ee6678dcb5c62a62"
+    },
+    {
+      "path": "apps/client/render/livingRelic.ts",
+      "sha256": "5b2ba2c1688d00f3089ff0e31709ab27f3b3d59226c126ff85561de73100523d"
     },
     {
       "path": "apps/client/render/locomotion.ts",
-      "sha256": "a5e920e2d238a77a3a797248ad23a1ad2be83e424b88b916cdad8942f4c39c3c"
+      "sha256": "69b56ac4f14129a77e4db3ece836df3975d5939789b0e927a876ecfc8ca5a9c9"
     },
     {
       "path": "apps/client/render/machinery.ts",
-      "sha256": "22af9009cacc276d93d6a89e9a58e66811bf2e7f0a47f53407b8b066b7550991"
+      "sha256": "40538e9eab62c8808f0d4d72142283da083ccbf230e4638d412f52105f094593"
     },
     {
       "path": "apps/client/render/menus.ts",
-      "sha256": "267ca98689978bd400b26578c40b5045e06942c8f83dd2c7153f4ea3a2e33300"
+      "sha256": "bce63ea93845cfa78443acdaae32e4685a74868536d65f89773582e47b994ff4"
     },
     {
       "path": "apps/client/render/mission.ts",
-      "sha256": "4c7029844e13462b3625d5e8a81b420cf823351cbdd2b82fcc9eacf0a26891ce"
+      "sha256": "2c557958fabec7f29f646d5ee246ce76da942d45ce3aa50286f1c5db2297c3b0"
     },
     {
       "path": "apps/client/render/model-bank.ts",
@@ -151,11 +231,11 @@
     },
     {
       "path": "apps/client/render/people.ts",
-      "sha256": "3702ca3d980fdde515c1cd5e27e36d1edc820f68677debeb1335c71af3b58823"
+      "sha256": "f16f545ea333e76c58e6062fb10ec8f61d47fbd67a1ac60ccb37c769c07dd17b"
     },
     {
       "path": "apps/client/render/pipeline.ts",
-      "sha256": "7986a3c673af1e73c42edb7cccec61c468a716b6c4eaf7e078436d3333c8384d"
+      "sha256": "a8a30d48b7d3b3cbd29ce4f8df9605eec1a9b6372f54fbc35e02d99ad179438c"
     },
     {
       "path": "apps/client/render/portraits.ts",
@@ -163,7 +243,7 @@
     },
     {
       "path": "apps/client/render/regions.ts",
-      "sha256": "a1312a381f4cb9b3bec43025a2ab8fcbc0a2bdc2b32ee04b01f599c350d8da0b"
+      "sha256": "f36673579a69fca660dcaea4557f73ac8c76d96639413674348ee1df8b407b35"
     },
     {
       "path": "apps/client/render/reliquary.ts",
@@ -171,23 +251,27 @@
     },
     {
       "path": "apps/client/render/roads.ts",
-      "sha256": "b342b7f889e8b0b8097114aa96e9a1d655b8e0e800848e5bd4c0b34bf5b1b98e"
+      "sha256": "766aedef0bbb594a921b5d1ce0d47d26cb9c3e1e9a29edcf8b1d773dc123e851"
     },
     {
       "path": "apps/client/render/sanctuary.ts",
-      "sha256": "20e1de754c64fb49e4e05ae01517744948500929bd6b3e616f7d4e8083bdbde3"
+      "sha256": "868ee38d492738e8d1c9d23f1f6f219660c82a79651dd35c6b902b1f7ac01e58"
     },
     {
       "path": "apps/client/render/sculpt.ts",
-      "sha256": "333a93f5ddb1b848425f10f2bb8857eaf2593f9caf315111d8f7c69fb75e0504"
+      "sha256": "0434f025fbb8501135fa6b5eeb8c7fde65ef34f227358e8caf2e50c559dbafe5"
     },
     {
       "path": "apps/client/render/shaders.ts",
-      "sha256": "5887c5c90f7dece3ea3096984cb46fe39cded441dfc7273ca72b49ded34e6782"
+      "sha256": "f9b3176ad8431ca8f249fc6a2ca97a2948eaef61be4f7f7186e09023a64015aa"
     },
     {
       "path": "apps/client/render/shrines.ts",
-      "sha256": "a79b489fcd2b6bed35a4008a02c602363d84985391b6a9fa9f785318747a9606"
+      "sha256": "6cd56785eab319d04662cd0665e9bcc93267044260b1db11991005c6c28148f6"
+    },
+    {
+      "path": "apps/client/render/square.ts",
+      "sha256": "e003406900899d3b4f1236d59b72b5f70245f297eb0905326f659de34c49408a"
     },
     {
       "path": "apps/client/render/tailor.ts",
@@ -198,8 +282,16 @@
       "sha256": "b5172bce79ad2d179694b81ed8de0366e7a7779e10b513444310472e95d79173"
     },
     {
+      "path": "apps/client/render/townsfolk.ts",
+      "sha256": "1f38eab251fa99b1156aa160828abaf420d0474db2902869a1c369fcce30963d"
+    },
+    {
+      "path": "apps/client/render/trades.ts",
+      "sha256": "c5cf69199ed6e412e664336f410e9dd26b322b195b05eed197eae6a77acac991"
+    },
+    {
       "path": "apps/client/render/uniforms.ts",
-      "sha256": "53e0ee27a38b794d706b115267714ce3dc56a11820189b7aa466dd6da8890435"
+      "sha256": "bc081bd9ca9ae1530e69040479f4a5933c6cf8c29b7bbf23e1b01bfaff8b853d"
     },
     {
       "path": "apps/client/render/valley.ts",
@@ -207,7 +299,11 @@
     },
     {
       "path": "apps/client/render/weapons.ts",
-      "sha256": "8b2f83440f01cc752f1f46a06e77ab89b4db9021c1000db6bac167ff0ea1506d"
+      "sha256": "70f9611d2ebe06d44d898d860659d3d94977061fda0e83ad7292ca8fd1660183"
+    },
+    {
+      "path": "apps/client/render/workdays.ts",
+      "sha256": "e476b54a3ca53e55ada575a37e252db7da2fc136b856197705285dd97e35efba"
     }
   ]
 }

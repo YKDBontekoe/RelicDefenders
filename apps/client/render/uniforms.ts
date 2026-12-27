@@ -1153,7 +1153,7 @@ function distant(s: Sculpt, p: Livery) {
   for (const d of sides)
     s.oval([0.032 * d, 0, 0.095], [0.014, 0.009, 0.004], p.iris, p.metal ? Mat.Light : Mat.Paint, 6, 4);
 }
-export function staffModel(s: Sculpt, a: CastMember) {
+export function staffModel(s: Sculpt, a: CastMember, withTools = true) {
   const p = palette(a);
   s.bind(J.head, () => {
     if (s.detail) head(s, a.appearance, a.id === 11 ? 2 : 0, a.id);
@@ -1187,5 +1187,5 @@ export function staffModel(s: Sculpt, a: CastMember) {
         0.09,
       );
     });
-  props(s, a.id, p.dye, p.trim);
+  if (withTools) props(s, a.id, p.dye, p.trim);
 }

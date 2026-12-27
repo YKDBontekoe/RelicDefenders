@@ -1,12 +1,44 @@
 import type { Layout, Solid } from '../../../packages/content/layout';
+import type { Body } from '../../../packages/sim/types';
 import { beneath, floorAt } from '../../../packages/content/layout';
-import { TAU, PI, clamp, sin, abs, min, max, hypot } from './sculpt';
+import { TAU, PI, clamp, sin, cos, atan2, abs, min, max, hypot } from './sculpt';
 import { roadDistance } from './paving';
 
 /** Distance travelled by the hips in a complete left-right cycle.
  * The stride grows before the cadence does, then saturates at a sprint. */
 export function strideLength(speed: number) {
   return min(3.84, 0.518 + 0.426 * max(0, speed));
+}
+
+export interface Stride {
+  gait: number;
+  strafe: number;
+  speed: number;
+  x: number;
+  z: number;
+}
+
+/** Intended velocity can point into an obstacle, even at a complete stop.
+ * Orient grounded steps along the resolved path and fade to standing when
+ * blocked. Cap the pace at the input speed so network corrections don't
+ * trigger a sprint. A teleport consumes no part of the stride. */
+export function advanceStride(state: Stride, p: Readonly<Body>, yaw: number, dt: number) {
+  const dx = p.x - state.x,
+    dz = p.z - state.z;
+  const traveled = hypot(dx, dz);
+  const walking = p.grounded && !p.slideTicks && !p.dodgeTicks && traveled < 0.96 && dt > 0;
+  const intended = hypot(p.vx, p.vz);
+  const speed = walking ? min(intended, traveled / dt) : intended;
+  const heading = walking ? atan2(dx, dz) : atan2(p.vx, p.vz);
+  const target = speed > 0.28 ? heading - yaw : 0;
+  const diff = atan2(sin(target - state.strafe), cos(target - state.strafe));
+  const blend = 1 - Math.exp(-dt * 17);
+  state.strafe += diff * blend;
+  state.speed += (speed - state.speed) * blend;
+  if (walking && speed > 0.01) state.gait += (traveled * TAU) / strideLength(max(state.speed, speed * 0.86));
+  state.x = p.x;
+  state.z = p.z;
+  return speed;
 }
 
 /** The planted interval moves against the hip at exactly the ground speed.
@@ -27,8 +59,8 @@ export function footCycle(gait: number, side: number, speed: number) {
   const arc = sin(PI * v);
   const support = span * half;
   const carry = span * (1 - duty);
-  // Cubic Hermite curve between toe-off and heel strike, with short exponential
-  // tails to ease the velocity at both ends without overextending a leg.
+  // Match velocity on toe-off and heel strike, damping the tangent terms
+  // of the cubic Hermite curve so that a sprint does not overextend a leg.
   const forward =
     support * (2 * v * v * (3 - 2 * v) - 1) + (carry * v * (1 - v) * (2 * v - 1)) / (1 + 10 * v * (1 - v));
   const lift = arc ** 1.48 * (0.146 + 0.137 * run) * (0.925 + 0.281 * sin(TAU * v));
@@ -63,6 +95,10 @@ export function walkSurface(scene: Layout, map: number, x: number, z: number, re
     const radial = hypot(x, z);
     if (radial < 7.57) return 0.044;
     if (radial < 8.06) return 0.03;
+    if (radial < 9.274) {
+      if (min(abs(x), abs(z)) < radial * sin(0.192)) return 0.051;
+      return radial < 8.218 || radial > 9.072 ? 0.065 : 0.043;
+    }
     if (radial > 17.61) {
       for (const [i, p] of scene.facilities.entries()) {
         const wide = i < 3 || (i >= 6 && i < 9);

@@ -1,4 +1,5 @@
 import './style.css';
+import { streetScene } from './play/street';
 import { render, type ComponentType } from 'preact';
 import { batch, signal } from '@preact/signals';
 import { Fortress } from './ui/fortress';
@@ -261,12 +262,12 @@ function setPins(r: Renderer, type: 'world' | 'camp') {
     pin.style.top = Math.round(p.y) + 'px';
   });
 }
-function draw(dt: number) {
+function draw(dt: number, time: number) {
   const s = snap.peek(),
     r = graphics.peek(),
     screen = page.peek(),
     opt = settings.peek();
-  controlsFrame(s, dt);
+  const motion = controlsFrame(s, dt);
   if (!r) {
     clearLabels();
     return;
@@ -290,17 +291,19 @@ function draw(dt: number) {
       (!view.peek() && screen !== 'results'));
   if (s && mission) {
     const info = party.peek()?.home;
-    const frame = renderState(s, dt, camera.yaw, camera.pitch);
+    const frame = renderState(s, dt, camera.yaw, camera.pitch, motion, time);
+    const drops = ratedDrops(s);
     const missionView: View = {
       mode: 'mission',
       snapshot: frame,
       me: me().id,
-      ...consumeView(),
+      ...consumeView(frame),
       ...opts,
       scale: opt.scale,
-      drops: ratedDrops(s),
+      drops,
       home: info?.home,
       residents: info?.display.map(resident),
+      encounter: streetScene(s),
       pets: info?.pets,
       distance: opt.distance,
       fov: opt.fov,
@@ -309,7 +312,7 @@ function draw(dt: number) {
       fixed: opt.fixed,
     };
     r.frame(missionView);
-    drawLabels(frame);
+    drawLabels(frame, drops);
   } else {
     clearLabels();
     const v = view.peek();
@@ -324,7 +327,7 @@ function frame(time: number) {
   lastTime = time;
   if (document.hidden) return;
   try {
-    draw(dt);
+    draw(dt, time);
     failed = false;
   } catch (e) {
     if (!failed) {

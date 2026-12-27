@@ -9,7 +9,7 @@ import { pavilion, lineOfLamps } from './pavilion';
 import { bonfire } from './ambient';
 
 /** Inlaid, slightly worn paving laid in staggered concentric courses. */
-export function rosette(s: Sculpt, r: number, n: number, c: number, trim = brass, count = 4) {
+export function rosette(s: Sculpt, r: number, n: number, c: number, trim = brass, count = 4, plaza = false) {
   const rand = random(18);
   s.lathe(
     O,
@@ -28,27 +28,31 @@ export function rosette(s: Sculpt, r: number, n: number, c: number, trim = brass
     c,
   );
   s.hoop([0, -0.116, 0], 0.997 * r, 0.017, trim, Mat.Brass, n, 5);
-  for (let i = 0; i < count; i++) {
-    const m = Math.max(6, Math.ceil((n * (i + 1)) / count));
-    const size = (r * 0.966) / count;
-    const start = ((i % 2 ? 0.5 : 0) * TAU) / m;
-    for (let k = 0; k < m; k++) {
-      const a = start + (k * TAU) / m,
-        b = start + ((k + 1) * TAU) / m;
-      const tone = tint(c, 0.913 + 0.186 * rand());
-      s.ring(
-        [0, -0.003 - 0.003 * rand(), 0],
-        size * (i + 1),
-        size - (i ? 0.008 : 0),
-        tone,
-        Mat.Stone,
-        4,
-        a + 0.003,
-        b - 0.003,
-      );
+  // This large plaza travels from underfoot to the horizon. Keep its top
+  // continuous and resolve the narrow radial joints at fragment scale.
+  if (plaza) s.ring([0, -0.004, 0], 0.966 * r, 0.966 * r, c, Mat.Medallion, n * 2);
+  else
+    for (let i = 0; i < count; i++) {
+      const m = Math.max(6, Math.ceil((n * (i + 1)) / count));
+      const size = (r * 0.966) / count;
+      const start = ((i % 2 ? 0.5 : 0) * TAU) / m;
+      for (let k = 0; k < m; k++) {
+        const a = start + (k * TAU) / m,
+          b = start + ((k + 1) * TAU) / m;
+        const tone = tint(c, 0.913 + 0.186 * rand());
+        s.ring(
+          [0, -0.003 - 0.003 * rand(), 0],
+          size * (i + 1),
+          size - (i ? 0.008 : 0),
+          tone,
+          Mat.Stone,
+          4,
+          a + 0.003,
+          b - 0.003,
+        );
+      }
     }
-  }
-  for (const i of [0.694, 0.904, 0.932]) s.ring(O, r * i, 0.009, trim, Mat.Brass, n * 2);
+  if (!plaza) for (const i of [0.694, 0.904, 0.932]) s.ring(O, r * i, 0.009, trim, Mat.Brass, n * 2);
   for (let k = 0; k < n; k++) {
     const a = (k * TAU) / n;
     s.group(T(0, 0.0001, 0, a), () => {
@@ -155,13 +159,19 @@ export function campScene(stage: Stage, e: Environment, lens: Director, title = 
     ? -Math.min(1.287, Math.max(0.824, (0.603 * lens.width) / lens.height - 0.139))
     : lens.solo
       ? 0.643
-      : 0;
-  const depth = title ? -1.473 : -1.416;
+      : lens.campSlots.length === 4
+        ? -0.084
+        : 0;
+  // Give the front pair room to rest their weapons, including the point
+  // of the Vanguard's long sword. Keep the larger solo and title fires.
+  const party = !title && !lens.solo;
+  const size = party ? 0.807 : 1;
+  const depth = title ? -1.473 : party ? -1.711 : -1.416;
   stage.draw('campground', encampment);
-  stage.draw('fire-circle', hearth, T(center, 0, depth));
+  stage.draw('fire-circle', hearth, T(center, 0, depth, 0, 0, 0, size));
   valley(stage, lens, e);
-  bonfire(stage, lens, [center, 0.081, depth], t, e.low);
-  contact(stage, [center, 0.002, depth], 0.785, 0.843);
+  bonfire(stage, lens, [center, 0.081 * size, depth], t, e.low, size);
+  contact(stage, [center, 0.002, depth], 0.785 * size, 0.843);
   stage.light(
     [center + 0.026 * sin(3.12 * t), 0.491 + 0.057 * cos(t * 4.59), depth],
     0xff9137,

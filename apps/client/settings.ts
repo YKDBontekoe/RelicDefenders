@@ -56,7 +56,7 @@ export const defaults = {
 export type Binding = keyof typeof defaults;
 export const names: Partial<Record<Binding, string>> = {
   use: 'Interact / revive',
-  dodge: 'Dodge (also double W)',
+  dodge: 'Dodge (double-tap forward)',
   one: 'Weapon / defense 1',
   two: 'Weapon / defense 2',
   three: 'Defense 3',
@@ -64,7 +64,7 @@ export const names: Partial<Record<Binding, string>> = {
   fire: 'Fire / place',
   alt: 'Alternate / cancel',
   aim: 'Precision aim',
-  lock: 'Melee lock',
+  lock: 'Lock target',
   map: 'Tactical map',
   build: 'Build mode',
   upgrade: 'Upgrade tower',
@@ -132,24 +132,59 @@ export const defaultSettings = {
   pad: padDefaults.slice(),
   deadzone: 0.15,
 };
-function read() {
+const limits: Record<string, [number, number]> = {
+  scale: [0.5, 2],
+  distance: [1.8, 9.5],
+  fov: [60, 120],
+  smoothing: [0, 1],
+  sensitivity: [0.05, 3],
+  vertical: [0.05, 3],
+  hud: [0.8, 1.25],
+  safeWidth: [1200, 5120],
+  deadzone: [0.02, 0.4],
+};
+function read(): typeof defaultSettings {
   try {
-    return JSON.parse(localStorage.getItem('rd.settings.2') || '{}');
+    const saved = JSON.parse(localStorage.getItem('rd.settings.2') || '{}');
+    const config = { ...defaultSettings, bindings: { ...defaults }, pad: padDefaults.slice() };
+    for (const [name, initial] of Object.entries(defaultSettings)) {
+      if (typeof initial === 'object' || typeof saved?.[name] !== typeof initial) continue;
+      const value = saved[name];
+      if (name === 'layout' && !['Auto', 'Xbox', 'PlayStation'].includes(value)) continue;
+      if (name === 'shoulder' && ![-1, 0, 1].includes(value)) continue;
+      if (typeof value === 'number' && name !== 'shoulder') {
+        const [from, to] = limits[name] ?? [0, 100];
+        if (!Number.isFinite(value) || value < from || value > to) continue;
+      }
+      Object.assign(config, { [name]: value });
+    }
+    for (const key of Object.keys(defaults) as Binding[]) {
+      const code = saved?.bindings?.[key];
+      if (typeof code === 'string' && /^[A-Za-z][A-Za-z0-9]{0,40}$/.test(code) && code !== 'Escape')
+        config.bindings[key] = code;
+    }
+    if (new Set(Object.values(config.bindings)).size !== Object.keys(defaults).length)
+      config.bindings = { ...defaults };
+    if (
+      Array.isArray(saved?.pad) &&
+      saved.pad.length === padDefaults.length &&
+      new Set(saved.pad).size === padDefaults.length &&
+      saved.pad.every((k: unknown) => typeof k === 'string' && Object.hasOwn(defaults, k))
+    )
+      config.pad = saved.pad;
+    return config;
   } catch {
-    return {};
+    return defaultSettings;
   }
 }
-export const settings = signal({
-  ...defaultSettings,
-  ...read(),
-  bindings: { ...defaults, ...read().bindings },
-} as typeof defaultSettings);
+export const settings = signal(read());
 export function adjust(patch: Partial<typeof defaultSettings>) {
   settings.value = { ...settings.peek(), ...patch };
 }
 export const listening = signal<Binding | number | undefined>(undefined);
 export const gamepad = signal('');
 export function pretty(code: string) {
+  if (code.startsWith('Arrow')) return code.slice(5);
   return code
     .replace(/^Key|^Digit/, '')
     .replace(/^Mouse0$/, 'LMB')
@@ -162,7 +197,44 @@ export function pretty(code: string) {
     .replace('Space', 'Space')
     .replace('Delete', 'Del');
 }
-export const key = (action: Binding) => pretty(settings.value.bindings[action] || '—');
+export const padActive = signal(false);
+export const padDraft = signal<{ index: number; binding: Binding } | undefined>(undefined);
+export const placementButtons = [4, 5, 13, 14];
+export function bindPad(index: number, binding: Binding) {
+  const pad = settings.peek().pad.slice();
+  const previous = pad.indexOf(binding);
+  if (previous >= 0) pad[previous] = pad[index];
+  pad[index] = binding;
+  padDraft.value = undefined;
+  adjust({ pad });
+}
+export function padLabels() {
+  const { layout } = settings.value;
+  const ps =
+    layout === 'PlayStation' ||
+    (layout === 'Auto' && /dualsense|dualshock|playstation|054c/i.test(gamepad.value));
+  return [
+    ...(ps
+      ? ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3']
+      : ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS']),
+    'D-pad up',
+    'D-pad down',
+    'D-pad left',
+    'D-pad right',
+  ];
+}
+export function padKey(index: number) {
+  const icon = ['↑', '↓', '←', '→'][index - 12];
+  if (icon) return icon;
+  const name = padLabels()[index];
+  return ({ Cross: '×', Circle: '○', Square: '□', Triangle: '△' } as Record<string, string>)[name] ?? name;
+}
+export function key(action: Binding) {
+  const current = settings.value;
+  const pad = padActive.value ? current.pad.indexOf(action) : -1;
+  return pad >= 0 ? padKey(pad) : pretty(current.bindings[action] || '—');
+}
+export const cancelKey = () => (padActive.value ? padKey(1) : 'Esc');
 export function bind(action: Binding, code: string) {
   const bindings = { ...settings.peek().bindings };
   const prior = bindings[action];
@@ -173,7 +245,14 @@ export function bind(action: Binding, code: string) {
 }
 effect(() => {
   const prefs = settings.value;
-  localStorage.setItem('rd.settings.2', JSON.stringify(prefs));
+  try {
+    localStorage.setItem('rd.settings.2', JSON.stringify(prefs));
+  } catch {
+    /* A full or disabled store should not interrupt an active match. */
+  }
   document.documentElement.classList.toggle('still', prefs.reducedMotion);
   document.documentElement.style.setProperty('--hud', String(prefs.hud));
+});
+effect(() => {
+  document.documentElement.classList.toggle('padActive', padActive.value);
 });

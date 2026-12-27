@@ -56,6 +56,9 @@ function bank(a: Arena, m: Member, result: Reward['result'], loot: Loot[]) {
     wave: a.world.wave,
     result,
     loot,
+    ...(m.data.protectedId && loot.some((item) => item.id === m.data.protectedId)
+      ? { protectedId: m.data.protectedId }
+      : {}),
     ...awards,
     heroes: m.build.map((h) => h.id),
     stats: structuredClone(m.data.report),
@@ -188,7 +191,6 @@ export function settle(
   m.data.risk.push(...m.data.drops.splice(0).map((d) => d.loot));
   const total = m.data.risk.length;
   const loot = m.data.risk.splice(0).filter((l) => !loss || m.data.protectedId === l.id);
-  m.data.protectedId = '';
   if (loss) {
     m.earn = earnings();
     m.data.secured!.lost += total - loot.length;
@@ -203,4 +205,5 @@ export function settle(
   m.earn.gold = Math.ceil(m.earn.gold * (1 + (a.rewardBonus + Math.min(90, a.config.difficulty * 10)) / 100));
   if (a.config.scaling === 'mentor' && m.build.some((h) => h.level > a.syncLevel) && success) m.earn.valor++;
   bank(a, m, result, loot);
+  m.data.protectedId = '';
 }

@@ -2,10 +2,16 @@ import { clamp } from '../../../packages/sim/move';
 import type { Point, Layout } from '../../../packages/content/layout';
 import type { Player, Effect } from '../../../packages/sim/types';
 import { transition } from './soundtrack';
+import { WeaponAudio } from './weaponAudio';
 
 export type Cue =
   | 'click'
   | 'step'
+  | 'footpad'
+  | 'hammer'
+  | 'ripple'
+  | 'wing'
+  | 'applause'
   | 'water'
   | 'plank'
   | 'metal'
@@ -44,6 +50,35 @@ const shapes: Record<Cue, Part[]> = {
     ['noise', 670, 135, 0.135, 0.29],
     ['sine', 126, 64, 0.082, 0.14],
     ['noise', 3200, 840, 0.087, 0.07, 0.036],
+  ],
+  footpad: [
+    ['noise', 790, 190, 0.153, 0.12],
+    ['noise', 3200, 1470, 0.077, 0.057, 0.031],
+    ['sine', 148, 68, 0.075, 0.067],
+  ],
+  hammer: [
+    ['noise', 4600, 1032, 0.062, 0.228],
+    ['triangle', 315, 287, 0.09, 0.115],
+    ['sine', 1910, 1880, 0.467, 0.043],
+    ['sine', 3391, 3377, 0.291, 0.037],
+    ['noise', 915, 571, 0.139, 0.078, 0.051],
+  ],
+  ripple: [
+    ['noise', 3250, 1008, 0.326, 0.039],
+    ['noise', 1814, 461, 0.547, 0.075, 0.122],
+    ['sine', 572, 1026, 0.057, 0.021, 0.238],
+    ['sine', 403, 884, 0.086, 0.026, 0.361],
+    ['noise', 1804, 693, 0.297, 0.051, 0.408],
+  ],
+  wing: [
+    ['noise', 2100, 184, 0.187, 0.105],
+    ['noise', 2282, 570, 0.143, 0.11, 0.147],
+    ['noise', 2133, 196, 0.179, 0.079, 0.29],
+  ],
+  applause: [
+    ['noise', 3103, 1906, 0.053, 0.14],
+    ['noise', 1596, 726, 0.125, 0.139, 0.009],
+    ['noise', 4132, 2224, 0.041, 0.056, 0.015],
   ],
   water: [
     ['noise', 2200, 240, 0.29, 0.26],
@@ -152,6 +187,10 @@ export function footfall(p: Player, area: Layout): Cue {
     Math.abs(p.x - s.x) <= s.w / 2 && Math.abs(p.z - s.z) <= s.d / 2;
   const ground = area.solids.find((s) => contains(s) && p.y >= s.y - 0.1 && p.y <= s.y + s.h + 0.12);
   if (ground?.kind === 'bridge') return 'plank';
+  if (area.facilities.length && p.y < 0.24) {
+    const r = Math.hypot(p.x, p.z);
+    if (r > 8.056 && r < 9.281) return Math.min(Math.abs(p.x), Math.abs(p.z)) < 1.6 ? 'plank' : 'water';
+  }
   if (ground?.kind === 'lift' || ground?.kind === 'ice') return 'metal';
   if (p.y < 0.34 && area.water.some(contains)) return 'water';
   return 'step';
@@ -170,7 +209,6 @@ const events: Partial<Record<Effect['kind'], Cue>> = {
   strike: 'blade',
   heal: 'restore',
   spark: 'hit',
-  explosion: 'burst',
   warn: 'telegraph',
   wedge: 'telegraph',
   freeze: 'shatter',
@@ -181,19 +219,27 @@ const events: Partial<Record<Effect['kind'], Cue>> = {
   burn: 'wind',
   ring: 'magic',
   soak: 'water',
-  bolt: 'magic',
   shield: 'metal',
   portal: 'wind',
   jump: 'wind',
   dash: 'wind',
   revive: 'restore',
 };
+// Active skills and pet commands carry their name. Silent construction
+// metadata and ordinary hero swaps use the ambient summon effect instead.
+export function spellCast(fx: Effect) {
+  return fx.kind === 'bolt' || (fx.kind === 'summon' && !!fx.text);
+}
 export function soundFor(fx: Effect) {
+  // Player trails can include pellets, chain beams or delayed volleys. The
+  // actual discharge is keyed to the input sequence in the weapons mixer.
+  if (fx.weapon != null || fx.impact != null || fx.kind === 'explosion' || spellCast(fx)) return;
   if (fx.hostile && (fx.kind === 'ring' || fx.kind === 'wedge' || fx.kind === 'mark')) return 'telegraph';
   return fx.crit ? 'shatter' : events[fx.kind];
 }
 
 export class Foley {
+  readonly weapons: WeaponAudio;
   private noise: AudioBuffer;
   private room: ConvolverNode;
   private wet: GainNode;
@@ -219,6 +265,7 @@ export class Foley {
     this.wet = context.createGain();
     this.wet.gain.value = 0.106;
     this.room.connect(this.wet).connect(bus);
+    this.weapons = new WeaponAudio(context, bus, this.room);
   }
   reverb(enclosed: boolean) {
     transition(this.wet.gain, enclosed ? 0.235 : 0.088, this.context.currentTime, 0.58);

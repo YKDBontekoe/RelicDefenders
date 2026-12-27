@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { effect } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import { ChevronRight, Crosshair, Search, Star } from 'lucide-preact';
 import {
@@ -11,21 +12,34 @@ import {
   type Discovery,
   type Gear,
 } from '../../../packages/progression';
-import { go, me, type Screen } from '../store';
-import { approachResident, visitService } from '../play/visits';
+import { go, me, page, type Screen } from '../store';
+import { approachResident, visit, visitService } from '../play/visits';
 import { Button, ItemArt, Rule } from './common';
 
 // A source link selects the relevant service once. Later visits, even with
 // another hero, use the normal default selection.
-let focus: Discovery | undefined;
+let focus: { screen: Screen; entry: Discovery; trip?: ReturnType<typeof visit.peek> } | undefined;
+effect(() => {
+  const active = page.value;
+  const trip = visit.value;
+  // Going elsewhere cancels an unclaimed shop or recipe link. Never pass a
+  // weapon index to the pet or rune catalogue after abandoning a visit.
+  if (focus && ((trip && trip !== focus.trip) || (active !== 'play' && active !== focus.screen)))
+    focus = undefined;
+});
 export function visitSource(screen: Screen, entry: Discovery) {
-  focus = entry;
-  if (screen === 'market' || screen === 'forge') visitService(screen);
-  else go(screen);
+  if (screen === 'market' || screen === 'forge') {
+    visitService(screen);
+    if (!visit.peek() && page.peek() !== screen) return;
+    focus = { screen, entry, trip: visit.peek() };
+  } else {
+    focus = { screen, entry };
+    go(screen);
+  }
 }
 export function useSource() {
   const [entry] = useState(() => {
-    const target = focus;
+    const target = focus?.screen === page.peek() ? focus.entry : undefined;
     focus = undefined;
     return target;
   });
@@ -87,6 +101,17 @@ export function CostLine({ cost }: { cost: Cost }) {
       )}
     </div>
   );
+}
+export function loadoutWarning(item?: string) {
+  if (!item) return '';
+  const count = me().heroes.reduce(
+    (total, h) => total + h.loadouts.filter((l) => l.gear.includes(item)).length,
+    0,
+  );
+  if (!count) return '';
+  return count === 1
+    ? 'Losing this item deletes 1 saved loadout.'
+    : 'Losing this item deletes ' + count + ' saved loadouts.';
 }
 export function GearRow({
   g,

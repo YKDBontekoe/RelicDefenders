@@ -9,7 +9,8 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { GameStore } from '../packages/db';
 import { SettlementQueue } from '../apps/server/settlements';
 import { Metrics } from '../apps/server/metrics';
-import { reward } from './progress.fixture';
+import { drop, reward } from './progress.fixture';
+import { audit } from './progress.audit';
 
 void test(
   'additive queue migration and replay after an interrupted receipt',
@@ -57,16 +58,30 @@ void test(
       classId: 1,
       name: 'Juniper',
     });
+    await audit(pool);
     await Promise.all([store.migrate(), store.migrate()]);
     await pool.query(await readFile(join(source, '0001_pending_rewards.sql'), 'utf8'));
     assert.equal(await store.identify(auth), id);
     assert.deepEqual((await store.profile(id, 'eternal')).items, before.items);
     const contentRevision = '81ef109b70cfd13e1c65';
-    const a = { ...reward(before, { key: 'first', gold: 21 }), contentRevision };
+    await store.act(id, 'eternal', randomUUID(), { type: 'options', salvage: 3 });
+    const item = drop(before, { seed: 7 });
+    const a = {
+      ...reward(before, { key: 'first', gold: 21, loot: [item], protectedId: item.id }),
+      contentRevision,
+    };
     const b = { ...reward(before, { key: 'second', gold: 37, loot: [] }), contentRevision };
     const record = { realm: before.realm, season: before.season, reward: a };
     await store.stageRewards([record, { ...record, reward: b }]);
     await store.stageRewards([{ ...record, reward: { ...a, gold: 9999 } }]);
+    await audit(pool, {
+      statement: "UPDATE pending_rewards SET reward=reward-'key'",
+      error: /Inconsistent pending settlement/,
+    });
+    await audit(pool, {
+      statement: "UPDATE pending_rewards SET reward=jsonb_set(reward,'{loot}','[]'::jsonb)",
+      error: /Inconsistent pending settlement/,
+    });
     assert.deepEqual(
       (await store.pendingRewards()).map((e) => e.reward.gold),
       [21, 37],
@@ -99,6 +114,8 @@ void test(
       /another content revision/,
     );
     assert.equal(after.items.length, before.items.length + 1);
+    assert.equal(after.items.at(-1)?.sourceDrop, item.id);
+    assert.equal(after.items.at(-1)?.tier, 0);
     assert.ok(!JSON.stringify(await store.inspect(id, 'eternal', id)).includes(a.loot[0].id));
     // A retry after losing the commit response must only clear the stale journal.
     await store.stageRewards([record]);
@@ -107,6 +124,7 @@ void test(
     assert.deepEqual((await store.profile(id, 'eternal')).items, after.items);
     assert.equal((await pool.query('select * from checkpoints')).rowCount, 2);
     assert.equal((await pool.query('select * from drop_claims')).rowCount, 1);
+    await audit(pool);
     await queue.close();
 
     // An invalid season is rejected without consuming the journal or applying

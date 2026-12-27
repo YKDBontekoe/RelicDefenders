@@ -121,7 +121,7 @@ function FactorSetup({ close }: { close: () => void }) {
 }
 async function changeRealm(next: Realm) {
   const prior = realm.peek();
-  if (prior === next || snap.peek()) return;
+  if (prior === next || snap.peek() || previousRoom.peek() || working.peek()) return;
   await run('Opening realm', async () => {
     realm.value = next;
     try {
@@ -280,7 +280,7 @@ export function Account() {
             return (
               <button
                 class="listrow realmChoice"
-                disabled={!p || active || !!snap.value || !!previousRoom.value}
+                disabled={!p || active || !!snap.value || !!previousRoom.value || working.value}
                 aria-pressed={active}
                 onClick={() => void changeRealm(r)}
               >

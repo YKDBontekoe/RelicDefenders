@@ -1,13 +1,15 @@
 import { coverage, ground, markers } from './indicators';
-import { effects, enchantment, impactTimes, localFeedback, type Anchor } from './effects';
-import { weapons } from '../../../packages/content';
+import { effects, enchantment, impactTimes } from './effects';
+import { weaponCue, Ejections, type Anchor } from './arms';
+import { Discharge } from './discharge';
+import { weapons, enemies, defenses } from '../../../packages/content';
 import { machines } from './machinery';
 import { fortress } from './fortress';
 import { canals } from './crossings';
-import { drawEnemy } from './bestiary';
+import { drawEnemy, prepareBestiary, drawFallen } from './bestiary';
 import { drawTower } from './fortifications';
 import { exhibitTower } from './exhibits';
-import { structures, boundary } from './architecture';
+import { structures, boundary, suspenders } from './architecture';
 import { courtyard, routeMarkers } from './roads';
 import { heartstones, interactables } from './shrines';
 import { contact, embers } from './ambient';
@@ -20,16 +22,11 @@ import type { Director } from './camera';
 import type { Region } from './regions';
 import { type V, T, Mat, PI, point, hypot, atan2, clamp, sin, cos, min, max, sub, lerp } from './sculpt';
 import { displayHero, actor } from './actors';
-import { strideLength, walkSurface } from './locomotion';
+import { advanceStride, walkSurface, type Stride } from './locomotion';
 type Mission = Extract<View, { mode: 'mission' }>;
-interface Motion {
-  gait: number;
-  strafe: number;
-  speed: number;
-  lastFire: number;
-  trigger: number;
-  x: number;
-  z: number;
+interface Motion extends Stride {
+  release: Discharge;
+  lowered: number;
   pet?: V;
   petYaw?: number;
 }
@@ -38,13 +35,13 @@ export class MissionScene {
   private people = new Map<string, Motion>();
   private lastTick = -1;
   private subTick = 0;
-  private lastPulse = -1;
+  private ejections = new Ejections();
   reset(key: string) {
     this.key = key;
     this.people.clear();
     this.lastTick = -1;
     this.subTick = 0;
-    this.lastPulse = -1;
+    this.ejections = new Ejections();
   }
   draw(stage: Stage, view: Mission, e: Environment, camera: Director, r: Region) {
     const snap = view.snapshot;
@@ -57,9 +54,35 @@ export class MissionScene {
       b = scene.bounds;
     const overhead = !!view.overhead;
     const key = camera.layoutKey + '/' + r.roof;
+    if (camera.entrance) {
+      const { height } = camera.entrance;
+      const [x, y, z] = camera.shadowOrigin;
+      const [dx, , dz] = camera.right;
+      const [fx, , fz] = camera.forward;
+      stage.light(
+        [x + height * (dx * 0.42 - fx * 0.48), y + height * 0.59, z + height * (dz * 0.42 - fz * 0.48)],
+        0xffddaa,
+        height * 1.43,
+        1.52,
+      );
+      stage.light(
+        [x - height * (dx * 0.61 - fx * 0.29), y + height * 0.39, z - height * (dz * 0.61 - fz * 0.29)],
+        0xa597ff,
+        height * 1.19,
+        1.87,
+      );
+    } else if (!overhead && !e.low && camera.dialogueBlend < 0.06) {
+      const local = snap.players.find((p) => p.id === view.me);
+      if (local) {
+        const yaw = view.yaw ?? local.yaw;
+        const x = local.x - 0.511 * cos(yaw) - 1.061 * sin(yaw);
+        const z = local.z + 0.511 * sin(yaw) - 1.061 * cos(yaw);
+        stage.light([x, local.y + 2.096, z], 0xffe6c6, 2.866, 0.386);
+      }
+    }
     stage.draw(
       'court/' + key,
-      (s) => courtyard(s, r, scene, snap.map),
+      (s) => s.terrain(() => courtyard(s, r, scene, snap.map)),
       undefined,
       0xffffff,
       1,
@@ -69,7 +92,7 @@ export class MissionScene {
     );
     stage.draw(
       'walls/' + key + '/' + overhead,
-      (s) => structures(s, scene, r, snap.map, overhead),
+      (s) => s.terrain(() => structures(s, scene, r, snap.map, overhead)),
       undefined,
       0xffffff,
       1,
@@ -79,6 +102,7 @@ export class MissionScene {
     );
     if (!overhead) horizon(stage, r, snap.map, b);
     boundary(stage, r, scene, snap.map, e.low, overhead);
+    if (!overhead) suspenders(stage, camera, r, snap.map, e);
     if (overhead)
       for (const obj of scene.solids)
         if (obj.kind === 'bridge' && !obj.approach) {
@@ -151,6 +175,7 @@ export class MissionScene {
       const h = p.deck[p.active];
       if (!h || p.state === 'extracted' || p.state === 'dead') continue;
       const self = p.id === view.me;
+      if (camera.entrance && camera.coversEntrance(point(p), 0.66, 1.97)) continue;
       if (camera.dialogueBlend > 0.175 && (self || hypot(...sub(point(p), camera.eye)) < 4.8)) continue;
       const opacity = self ? camera.localOpacity : 1;
       if (opacity < 0.12) continue;
@@ -160,35 +185,16 @@ export class MissionScene {
         gait: index * 0.63,
         strafe: 0,
         speed: 0,
-        lastFire: 0,
-        trigger: 2,
+        release: new Discharge(),
+        lowered: snap.map === 10 ? 1 : 0,
         x: p.x,
         z: p.z,
       };
       this.people.set(p.id, state);
-      state.trigger += e.dt;
-      if (self && view.firing && this.lastPulse !== snap.tick) {
-        state.trigger = 0;
-        this.lastPulse = snap.tick;
-      }
-      if (h.fire > state.lastFire && (!self || state.trigger > 0.124)) state.trigger = 0.018;
-      state.lastFire = h.fire;
+      const release = self ? camera.release : state.release;
+      if (!self) release.sample(p, snap, e.dt);
       const yaw = self ? (view.yaw ?? p.yaw) : p.yaw;
-      const speed = hypot(p.vx, p.vz);
-      const target =
-        speed > 0.28 ? atan2(p.vx * cos(yaw) - p.vz * sin(yaw), p.vx * sin(yaw) + p.vz * cos(yaw)) : 0;
-      const diff = atan2(sin(target - state.strafe), cos(target - state.strafe));
-      const blend = 1 - Math.exp(-e.dt * 17);
-      state.strafe += diff * blend;
-      state.speed += (speed - state.speed) * blend;
-      const traveled = hypot(p.x - state.x, p.z - state.z);
-      if (traveled < 0.96 && p.grounded && !p.slideTicks) {
-        state.gait += (traveled * 2 * PI) / strideLength(max(state.speed, speed * 0.86));
-      }
-      state.x = p.x;
-      state.z = p.z;
-      const life = spec?.melee ? clamp(spec.interval / 30, 0.26, 0.68) : 0.22;
-      const progress = state.trigger < life ? clamp(state.trigger / life, 0.014, 1) : 0;
+      const speed = advanceStride(state, p, yaw, e.dt);
       const reload = spec?.reload && h.reload ? clamp(1 - (h.reload - this.subTick) / spec.reload) : 0;
       const near = self || hypot(...sub(point(p), camera.eye)) < 12;
       const surface = (x: number, z: number) => walkSurface(scene, snap.map, x, z, p.y);
@@ -196,17 +202,33 @@ export class MissionScene {
       const shadow = ground(scene, p, 0.016);
       if (p.grounded) shadow[1] = max(shadow[1] - 0.016, level) + 0.008;
       const feet = p.grounded ? clamp(level - p.y, -0.034, 0.082) : 0;
+      // The practice dummies are always present in town. Only a live opponent
+      // or a deliberate attack, block or lock-on should put heroes on guard.
+      const peaceful =
+        snap.map === 10 &&
+        !snap.enemies.some((enemy) => enemy.kind !== 20 && enemy.hp > 0) &&
+        !h.block &&
+        !h.draw &&
+        !h.reload &&
+        !h.fire &&
+        release.age > 0.961 &&
+        !(self && (view.aiming || view.firing || view.focusEnemy != null));
+      state.lowered = peaceful ? (e.still ? 1 : 1 - (1 - state.lowered) * Math.exp(-e.dt * 7.53)) : 0;
       contact(stage, shadow, 0.593, 0.511 / (1 + max(0, p.y - level)), 0.387, yaw);
       const model = actor(stage, T(p.x, p.y + feet, p.z, yaw), hero, {
         surface,
         time: t + index * 0.757,
         battle: true,
+        lowered: state.lowered,
         pitch: self ? view.pitch : p.pitch,
         speed: state.speed,
         jump: !p.grounded,
         step: state.gait,
         sidestep: state.strafe,
-        strike: progress,
+        strike: release.progress,
+        shotAge: e.still ? undefined : release.age,
+        kick: e.still ? 0 : release.kick,
+        alt: release.alt,
         reload,
         celebrate: snap.phase === 'victory',
         aim: self && view.aiming,
@@ -219,18 +241,20 @@ export class MissionScene {
         detail: near && !e.low && !overhead ? 1 : 0,
       });
       anchors.set(p.id, model);
-      if (!overhead && p.state === 'alive') {
-        if (self && progress > 0)
-          localFeedback(
-            stage,
-            camera,
-            p,
-            model,
-            yaw,
-            spec?.melee ? 1 - progress : clamp(1 - state.trigger / 0.095),
-            t,
-            e.low,
-          );
+      if (!overhead) {
+        weaponCue(
+          stage,
+          camera,
+          p,
+          model,
+          yaw,
+          self ? (view.pitch ?? p.pitch) : p.pitch,
+          release,
+          e,
+          self,
+          this.ejections,
+        );
+        if (p.state !== 'alive') continue;
         enchantment(stage, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
         if (hero.pet) {
           const fx = snap.effects.find((q) => q.owner === p.id && q.kind === 'summon' && q.end >= tick);
@@ -250,7 +274,7 @@ export class MissionScene {
           const direction = state.petYaw ?? yaw;
           state.petYaw = direction + smooth * atan2(sin(yaw - direction), cos(yaw - direction));
           state.pet = dest;
-          if (hypot(...sub(camera.eye, dest)) > 1.514)
+          if (hypot(...sub(camera.eye, dest)) > 1.514 && !camera.coversEntrance(dest, 0.46, 1.22))
             drawPet(stage, camera, e, dest, state.petYaw, hero.pet, {
               floor: [dest[0], floor, dest[2]],
               scale: 0.731,
@@ -263,9 +287,23 @@ export class MissionScene {
         }
       }
     }
-    for (const mob of snap.enemies) drawEnemy(stage, mob, e, camera);
+    this.ejections.draw(stage, camera, e, e.low || overhead || !!camera.entrance);
+    prepareBestiary(snap, camera, tick);
+    for (const mob of snap.enemies) {
+      if (camera.entrance && camera.entrance.id !== mob.id) {
+        const def = enemies[mob.kind];
+        // Include the articulated wings and outstretched weapons beyond
+        // the smaller collision bodies used by the simulation.
+        const extent = mob.flying ? 2.26 : (def?.radius ?? 0.67) + 0.317;
+        if (camera.coversEntrance(point(mob), extent, def?.height ?? 2)) continue;
+      }
+      drawEnemy(stage, mob, e, camera);
+    }
+    drawFallen(stage, snap, e, camera);
     const recentShots = impactTimes(snap, tick);
     for (const tower of snap.towers) {
+      if (camera.entrance && camera.coversEntrance(point(tower), defenses[tower.kind]?.radius ?? 0.77, 2.69))
+        continue;
       drawTower(stage, tower, e, camera, { attack: recentShots.get(tower.id) });
       const focus = String(view.selectedTower) === String(tower.id);
       if (focus || view.showCoverage) coverage(stage, camera, tower, focus);

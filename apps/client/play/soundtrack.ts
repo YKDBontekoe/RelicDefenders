@@ -42,7 +42,7 @@ interface Active {
 export class Ensemble {
   private readonly active = new Map<Layer, Active>();
   private readonly waiting = new Set<Layer>();
-  private readonly retryAfter = new Map<Layer, number>();
+  private readonly retries = new Map<Layer, number>();
   private desired: Mix = {};
   private origin: number;
   constructor(
@@ -54,6 +54,11 @@ export class Ensemble {
   }
   update(plan: Mix) {
     this.desired = plan;
+    for (const [key, handle] of this.retries) {
+      if (plan[key]) continue;
+      window.clearTimeout(handle);
+      this.retries.delete(key);
+    }
     const now = this.context.currentTime;
     for (const [key, track] of this.active) {
       const amount = plan[key] ?? 0;
@@ -66,22 +71,23 @@ export class Ensemble {
       }
     }
     for (const key of Object.keys(plan) as Layer[]) {
-      if (
-        !plan[key] ||
-        this.active.has(key) ||
-        this.waiting.has(key) ||
-        now < (this.retryAfter.get(key) ?? 0)
-      )
-        continue;
+      if (!plan[key] || this.active.has(key) || this.waiting.has(key) || this.retries.has(key)) continue;
       this.waiting.add(key);
       void this.begin(key)
-        .catch(() => this.retryAfter.set(key, this.context.currentTime + 30))
+        .catch(() => {
+          if (!this.desired[key]) return;
+          const retry = window.setTimeout(() => {
+            this.retries.delete(key);
+            this.update(this.desired);
+          }, 30000);
+          this.retries.set(key, retry);
+        })
         .finally(() => this.waiting.delete(key));
     }
   }
   private async begin(key: Layer) {
     const c = this.context;
-    const response = await fetch(`/audio/${key}.mp3`);
+    const response = await fetch(`/audio/${key}.mp3`, { signal: AbortSignal.timeout(20000) });
     if (!response.ok) throw Error('Missing audio');
     const data = await response.arrayBuffer();
     if (!this.desired[key]) return;

@@ -338,7 +338,7 @@ export function lantern(s: Sculpt, p: V, c = 0xffb749, size = 1) {
 
 /** Daybreak camp fire. Varying growth cycles keep the silhouette alive without
  * stretching a single billboard. The shorter tongues are occluded by the logs. */
-export function bonfire(stage: Stage, lens: Director, p: V, t: number, low = false) {
+export function bonfire(stage: Stage, lens: Director, p: V, t: number, low = false, size = 1) {
   const x = p[0],
     y = p[1],
     z = p[2];
@@ -347,13 +347,13 @@ export function bonfire(stage: Stage, lens: Director, p: V, t: number, low = fal
   for (let i = 0; i < (low ? 7 : 13); i++) {
     const n = low ? 7 : 13;
     const a = (i * TAU) / n + t * 0.287;
-    const radius = i === 0 ? 0 : 0.146 + 0.056 * cos(4.18 * i + 1.236 * t);
+    const radius = i === 0 ? 0 : size * (0.146 + 0.056 * cos(4.18 * i + 1.236 * t));
     const wave = 0.81 + 0.18 * sin(5.581 * t + i * 3.167) + 0.12 * sin(2.789 * t + i * 1.814);
-    const h = peak(i) * wave;
-    const s = i === 0 ? 0.129 : 0.099 - 0.019 * cos(i);
+    const h = peak(i) * wave * size;
+    const s = (i === 0 ? 0.129 : 0.099 - 0.019 * cos(i)) * size;
     const m = T(
       x + sin(a) * radius,
-      y + 0.103,
+      y + 0.103 * size,
       z + cos(a) * radius,
       a,
       0.021 + 0.177 * sin(2.741 * t + i),
@@ -412,9 +412,9 @@ export function bonfire(stage: Stage, lens: Director, p: V, t: number, low = fal
       );
   }
   const heat = 0.81 + 0.146 * cos(t * 5.421) + 0.064 * sin(t * 8.179);
-  halo(stage, lens, [x, y + 0.224, z - 0.087], 1.103, 0xff7936, 0.669 * pulse);
-  halo(stage, lens, [x, y + 0.174, z - 0.152], 0.557, 0xffb03d, 0.596 * heat);
-  halo(stage, lens, [x, y + 0.284, z - 0.242], 0.349, 0xffd675, 0.309 * heat);
+  halo(stage, lens, [x, y + 0.224 * size, z - 0.087], 1.103 * size, 0xff7936, 0.669 * pulse);
+  halo(stage, lens, [x, y + 0.174 * size, z - 0.152], 0.557 * size, 0xffb03d, 0.596 * heat);
+  halo(stage, lens, [x, y + 0.284 * size, z - 0.242], 0.349 * size, 0xffd675, 0.309 * heat);
   for (let i = 0; i < (low ? 14 : 44); i++) {
     const k = (i * 0.4179 + t * (0.336 + 0.026 * (i % 9))) % 1;
     const r = 0.103 + 0.287 * k;
@@ -428,9 +428,9 @@ export function bonfire(stage: Stage, lens: Director, p: V, t: number, low = fal
   if (low) return;
   for (let i = 0; i < 6; i++) {
     const k = (t * 0.278 + i * 0.16667) % 1;
-    const size = 0.127 + 0.412 * k;
-    const d = scale(lens.up, size),
-      r = scale(lens.right, size),
+    const cloudSize = (0.127 + 0.412 * k) * size;
+    const d = scale(lens.up, cloudSize),
+      r = scale(lens.right, cloudSize),
       n = lens.forward;
     const m: M = [
       r[0],

@@ -1,12 +1,17 @@
 import { effect, signal } from '@preact/signals';
 import { tiers, previewLoot } from '../../../packages/progression';
-import type { Drop, Player, Snapshot } from '../../../packages/sim/types';
+import type { Drop, Input, Player, Snapshot } from '../../../packages/sim/types';
+import { TriggerQueue } from './trigger';
 import { localPlayer, party, pocket, profile, snap } from '../store';
 import { settings } from '../settings';
 import { scene } from './prediction';
+import { courtyardSound } from './courtyardSound';
+import { streetScene } from './street';
 import { heroLines, recorded } from './lines';
 import { Ensemble, soundtrack, transition } from './soundtrack';
-import { Foley, footfall, soundFor, spatial, weaponCue, type Cue } from './audioEffects';
+import { Foley, footfall, soundFor, spatial, type Cue } from './audioEffects';
+import { contactMix, shotMix, triggerMix } from './combatMix';
+import { reloadCue } from './weaponTimbres';
 
 const hasTake = new Set(recorded);
 export const caption = signal('');
@@ -57,6 +62,7 @@ class Sound {
     const signature = [opt.master, opt.music, opt.dialogue, opt.effects, opt.mute, document.hidden].join('/');
     if (this.volumes !== signature) {
       this.volumes = signature;
+      if (opt.mute || document.hidden || !opt.master || !opt.effects) this.foley.weapons.clear();
       const now = this.c.currentTime;
       transition(this.master.gain, opt.mute || document.hidden ? 0 : opt.master * 0.01, now, 0.04);
       transition(this.music.gain, opt.music * 0.01, now);
@@ -68,7 +74,14 @@ class Sound {
       this.inside = inside;
       this.foley.reverb(inside);
     }
-    if (opt.mute || document.hidden || !opt.master) return;
+    if (opt.mute || document.hidden || !opt.master) {
+      if (this.plan) {
+        this.score.update({});
+        this.plan = '';
+        this.silence();
+      }
+      return;
+    }
     const mix = soundtrack(s, home);
     const key = JSON.stringify(mix);
     if (this.plan !== key) {
@@ -92,9 +105,16 @@ class Sound {
   }
   async speech(id: string) {
     this.silence();
-    if (!hasTake.has(id) || settings.peek().mute || document.hidden || !settings.peek().dialogue) return;
+    if (
+      !hasTake.has(id) ||
+      !settings.peek().master ||
+      settings.peek().mute ||
+      document.hidden ||
+      !settings.peek().dialogue
+    )
+      return;
     const token = this.generation;
-    const response = await fetch('/voices/' + id + '.mp3');
+    const response = await fetch('/voices/' + id + '.mp3', { signal: AbortSignal.timeout(12000) });
     if (!response.ok || token !== this.generation) return;
     const sample = await this.c.decodeAudioData(await response.arrayBuffer());
     if (token !== this.generation) return;
@@ -112,6 +132,21 @@ class Sound {
 }
 
 let player: Sound | undefined;
+const triggers = new TriggerQueue();
+function activeFoley() {
+  const opt = settings.peek();
+  return !document.hidden && opt.master && opt.effects && !opt.mute ? player?.foley : undefined;
+}
+export function soundInput(s: Snapshot, p: Player, cmd: Input) {
+  const result = triggers.submit(s, p, cmd, pocket.peek());
+  const weapons = activeFoley()?.weapons;
+  if (result && weapons) {
+    const hero = p.deck[p.active];
+    if (result.kind === 'shot') weapons.release();
+    for (const layer of triggerMix(result, hero.elements[hero.weapon])) weapons.emit(layer);
+  }
+  return result;
+}
 function speak(id: string) {
   void player?.speech(id).catch(() => {});
 }
@@ -142,7 +177,15 @@ class Listener {
   update(s?: Snapshot) {
     const old = this.past;
     this.past = s;
-    if (!s || old?.config.runId !== s.config.runId || s.map !== old.map || s.tick < old.tick) {
+    if (
+      !s ||
+      old?.config.runId !== s.config.runId ||
+      s.map !== old.map ||
+      s.tick < old.tick ||
+      s.tick - old.tick > 15
+    ) {
+      triggers.clear();
+      player?.foley.weapons.clear();
       this.footsteps.clear();
       this.drops.clear();
       this.lastThreat = this.voiced = -400;
@@ -165,7 +208,7 @@ class Listener {
     const current = listener.deck[listener.active];
     const ox = localPlayer(old);
     const previous = ox?.deck[ox.active];
-    const sound = settings.peek().effects && !settings.peek().mute ? player?.foley : undefined;
+    const sound = activeFoley();
     const play = (cue: Cue, volume = 1, pan = 0, rate = 1, urgent = false) =>
       sound?.play(cue, volume, pan, rate, urgent);
     const say = (index: number) => {
@@ -188,20 +231,39 @@ class Listener {
       player?.priority();
       play('warning', 1, 0, 1, true);
     }
-    if (current.id === previous?.id) {
-      if (
-        current.fire > Math.max(0, previous.fire - (s.tick - old.tick)) ||
-        current.ammo[current.weapon] < previous.ammo[current.weapon]
-      ) {
-        play(weaponCue(current.weapons[current.weapon]), 0.84);
+    const weapons = sound?.weapons;
+    const shot = listener.lastShot;
+    if (shot && shot.tick > old.tick && !triggers.consume(shot) && weapons && s.tick - shot.tick <= 6) {
+      weapons.release();
+      for (const layer of shotMix(shot, current.elements[current.weapon])) weapons.emit(layer);
+    }
+    if (current.id === previous?.id && current.weapon === previous.weapon) {
+      if (current.reload > 0 && !previous.reload) {
+        weapons?.release();
+        weapons?.emit({
+          sample: reloadCue(current.weapons[current.weapon]),
+          gain: 0.74,
+          pan: 0.16,
+          rate: 1,
+          priority: 2,
+        });
       }
-      if (current.reload > 0 && !previous.reload) play('metal', 0.85);
+      if (
+        !current.reload &&
+        previous.reload > 0 &&
+        current.ammo[current.weapon] > previous.ammo[current.weapon]
+      ) {
+        weapons?.emit({ sample: 'chamber', gain: 0.72, pan: 0.08, rate: 1, priority: 2 });
+      }
+    } else weapons?.release();
+    if (current.id === previous?.id) {
       if (current.hp < previous.hp && s.tick - this.lastHit >= 7) {
         this.lastHit = s.tick;
         play('hit', 1.22, 0, 0.71);
       }
-      if (current.cooldowns.some((v, i) => v > previous.cooldowns[i])) play('magic', 0.84, 0, 0.7);
     }
+    if (weapons)
+      for (const layer of contactMix(listener, s.effects, this.highest, s.tick)) weapons.emit(layer);
     if (
       old.players.some((p) => p.state === 'down' && p.id !== listener.id) &&
       s.reports[listener.id]?.revives > old.reports[listener.id]?.revives
@@ -216,11 +278,38 @@ class Listener {
     // Step cadence follows distance, so changing a movement-speed stat also changes the gait.
     for (const p of s.players) {
       const loc = spatial(listener, p);
+      if (
+        weapons &&
+        p !== listener &&
+        p.connected &&
+        p.lastShot &&
+        p.lastShot.tick > old.tick &&
+        s.tick - p.lastShot.tick <= 6
+      ) {
+        const h = p.deck[p.active];
+        for (const layer of shotMix(p.lastShot, h.elements[h.weapon], loc)) weapons.emit(layer);
+      }
       if (!p.connected || p.state !== 'alive' || loc.volume < 0.085 || !p.grounded) continue;
       const metres =
         (this.footsteps.get(p.id) ?? 0) + (Math.hypot(p.vx, p.vz) * Math.min(3, s.tick - old.tick)) / 30;
       this.footsteps.set(p.id, metres % 1.78);
       if (metres >= 1.78) play(footfall(p, scene(s)), loc.volume * (p === listener ? 0.61 : 0.38), loc.pan);
+    }
+    if (
+      sound &&
+      s.phase === 'fortress' &&
+      pocket.peek()?.talkingTo == null &&
+      !settings.peek().reducedMotion
+    ) {
+      courtyardSound(
+        old.tick,
+        s,
+        listener,
+        scene(s),
+        party.peek()?.home?.home.decor ?? [],
+        streetScene(s),
+        play,
+      );
     }
     const priorId = this.highest;
     let budget = 6;
@@ -239,9 +328,7 @@ class Listener {
         player?.priority();
       }
       if (loc.volume < 0.03 && !urgent) continue;
-      // The first-person weapon response was already played above.
-      if (fx.owner === listener.id && (fx.kind === 'shot' || fx.kind === 'strike') && loc.volume > 0.88)
-        continue;
+      if (fx.owner === listener.id && fx.kind === 'shield' && fx.radius === 1.35) continue;
       const gain = urgent
         ? Math.max(0.22, loc.volume)
         : loc.volume * (fx.owner === listener.id ? 0.52 : 0.37);
@@ -261,7 +348,7 @@ class Listener {
     }
     if (this.drops.size > 256) this.drops = new Set(drops.map((d) => d.loot.id));
     if (best >= 0) {
-      player?.foley.play('treasure', 0.54 + 0.062 * best, 0, 0.66 + 0.143 * best);
+      activeFoley()?.play('treasure', 0.54 + 0.062 * best, 0, 0.66 + 0.143 * best);
       if (best >= 4) subtitle(tiers[best].name + ' gear dropped', 1.9);
     }
   }
@@ -284,7 +371,7 @@ export function setupAudio() {
     'click',
     (e) => {
       if (e.target instanceof Element && e.target.closest('button:not(:disabled)'))
-        player?.foley.play('click');
+        activeFoley()?.play('click');
     },
     true,
   );

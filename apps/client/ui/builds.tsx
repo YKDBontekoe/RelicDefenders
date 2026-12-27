@@ -84,7 +84,15 @@ import './builds.css';
 export { Runes, Pets } from './buildsCompanions';
 export { Skills } from './buildsSkills';
 
-import { Training, SearchFilter, NoItems, CostLine, GearRow, useSource } from './buildsCommon';
+import {
+  Training,
+  SearchFilter,
+  NoItems,
+  CostLine,
+  GearRow,
+  loadoutWarning,
+  useSource,
+} from './buildsCommon';
 function gearHero(p: Profile, g: Gear) {
   return p.heroes.find((hero) => hero.gear.includes(g.id));
 }
@@ -266,6 +274,11 @@ export function GearBrowser({
 }
 function Loadouts({ hero: h }: { hero: Hero }) {
   const [name, edit] = useState('');
+  const reserved = new Set(
+    me()
+      .items.filter((g) => g.location === 'escrow')
+      .map((g) => g.id),
+  );
   const save = (i: number) =>
     void act(
       { type: 'loadout', op: 'save', hero: h.id, index: i, name: name.trim() || undefined },
@@ -296,7 +309,9 @@ function Loadouts({ hero: h }: { hero: Hero }) {
         Save current build
       </Button>
       {h.loadouts.map((l, i) => {
-        const issue = skillPreview(h, l.skills);
+        const issue = l.gear.some((id) => id && reserved.has(id))
+          ? 'An item in this loadout is reserved for a listing or a trade.'
+          : skillPreview(h, l.skills);
         return (
           <div class="buildBand stack" key={i}>
             <Head
@@ -839,17 +854,12 @@ function ForgeAction({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) 
   const name = recipes.find((r) => r.op === op)!.name;
   const execute = () => {
     if (!preview) return;
-    const lost = p.heroes.reduce(
-      (n, h) =>
-        n + h.loadouts.filter((l) => !!preview?.cost.consume && l.gear.includes(preview.cost.consume)).length,
-      0,
-    );
     const details = [
       preview.description,
       preview.cost.consume
         ? 'Consumes ' + p.items.find((i) => i.id === preview.cost.consume)?.name + '.'
         : '',
-      lost ? 'This removes ' + lost + ' saved loadouts containing that item.' : '',
+      loadoutWarning(preview.cost.consume),
       'Cost · ' + formatCost(preview.cost),
     ]
       .filter(Boolean)

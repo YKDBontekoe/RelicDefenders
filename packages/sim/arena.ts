@@ -173,6 +173,8 @@ export interface EnemyState {
   waypoint: number;
   /** Target locations are recorded at windup so players can evade. */
   target: Point;
+  /** Private link to this cast's area or tether. Other hazards may outlive the caster. */
+  warning?: Effect;
   aimId: string | number;
   purpose: string;
   started: number;
@@ -222,7 +224,7 @@ export interface Attack {
   origin: Point;
   stats: Stats;
   element: number;
-  budget: { left: number };
+  budget: { left: number; confirmed?: boolean };
   heavy?: boolean;
   knockback?: number;
   root?: number;
@@ -396,7 +398,13 @@ export class Arena {
     where: Point,
     radius: number,
     life: number,
-    options: Partial<Pick<Effect, 'element' | 'owner' | 'hostile' | 'crit' | 'amount' | 'to' | 'text'>> = {},
+    options: Partial<
+      Pick<
+        Effect,
+        'element' | 'owner' | 'hostile' | 'crit' | 'amount' | 'to' | 'text' | 'weapon' | 'victim' | 'impact'
+      >
+    > = {},
+    required = false,
   ): Effect {
     const effect: Effect = {
       id: this.uid(),
@@ -411,7 +419,8 @@ export class Arena {
     };
     if (options.to) effect.to = at(options.to);
     // Keep warnings, map hazards and special interrupts even in crowded battles.
-    if (this.world.effects.length < 220 || life >= 24 || effect.hostile) this.world.effects.push(effect);
+    if (required || this.world.effects.length < 220 || life >= 24 || effect.hostile || kind === 'death')
+      this.world.effects.push(effect);
     return effect;
   }
   after(ticks: number, run: () => void) {

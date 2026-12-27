@@ -53,12 +53,16 @@ try {
       .catch(() => undefined);
     await p.goto('http://127.0.0.1:5308/?scene=' + encodeURIComponent(name));
     const result = await ready;
-    await p.screenshot({ path: base + '/' + name + '.png' });
+    if (process.env.ART_METRICS_ONLY !== '1') {
+      if (process.env.ART_JPEG === '1')
+        await p.screenshot({ path: base + '/' + name + '.jpg', type: 'jpeg', quality: 92 });
+      else await p.screenshot({ path: base + '/' + name + '.png' });
+    }
     if (!result) throw new Error('No rendered output in ' + name);
     if (name.includes('measure'))
       await writeFile(
         base + '/' + name + '.json',
-        JSON.stringify({ name, ...metrics, ...JSON.parse(result.text().slice(6)) }, null, 2) + '\n',
+        JSON.stringify({ name, ...JSON.parse(result.text().slice(6)), ...metrics }, null, 2) + '\n',
       );
   }
   if (errors.length) throw new Error(errors.length + ' page errors');

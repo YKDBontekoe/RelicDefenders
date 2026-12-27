@@ -1,0 +1,88 @@
+/**
+ * On the wire each confirmed enemy contact needs only a victim id and one
+ * integer in the existing effect. Keep indices aligned with the combat catalog.
+ * This module is shared by simulation, rendering, audio and HUD.
+ */
+const otherSources = ['defense', 'spell', 'pet', 'environment'] as const;
+export type ImpactSource = 'weapon' | (typeof otherSources)[number];
+export type ImpactSurface = 'shield' | 'wood' | 'armor' | 'flesh';
+export interface Impact {
+  kind: number;
+  boss: number;
+  weapon: number;
+  source: ImpactSource;
+  /** Incoming vector, radians, using the same basis as player aim. */
+  yaw: number;
+  pitch: number;
+  guard: boolean;
+  weak: boolean;
+  broken: boolean;
+  interrupt: boolean;
+  lethal: boolean;
+}
+const tau = 2 * Math.PI;
+export function packImpact(hit: Impact): number {
+  // 8 bits horizontal, 7 vertical (zero at 63), 5 family, 5 source, 5 flags.
+  // Normalized angles and IDs are never used to resolve damage.
+  const yaw = Math.round((hit.yaw * 256) / tau) & 255;
+  const pitch = 63 + Math.round((hit.pitch * 126) / Math.PI);
+  const family = hit.boss < 0 ? hit.kind : 21 + hit.boss;
+  const tool = hit.source === 'weapon' ? hit.weapon : 15 + otherSources.indexOf(hit.source);
+  return (
+    yaw |
+    (pitch << 8) |
+    (family << 15) |
+    (tool << 20) |
+    (Number(hit.guard) << 25) |
+    (Number(hit.weak) << 26) |
+    (Number(hit.broken) << 27) |
+    (Number(hit.interrupt) << 28) |
+    (Number(hit.lethal) << 29)
+  );
+}
+
+function material(kind: number, boss: number, guard: boolean, weak: boolean): ImpactSurface {
+  if (guard) return 'shield';
+  if (kind === 20 || boss === 1 || (kind === 9 && !weak)) return 'wood';
+  if (
+    boss === 0 ||
+    boss === 2 ||
+    boss === 3 ||
+    boss === 5 ||
+    boss === 8 ||
+    boss === 9 ||
+    kind === 8 ||
+    kind === 13 ||
+    kind === 15 ||
+    kind === 16 ||
+    kind === 17
+  )
+    return 'armor';
+  if (!weak && (kind === 1 || kind === 10)) return 'armor';
+  return 'flesh';
+}
+
+export function impactOf(f: { impact?: number }): (Impact & { surface: ImpactSurface }) | undefined {
+  const bits = f.impact;
+  if (bits == null) return;
+  const family = (bits >>> 15) & 31;
+  const kind = family < 21 ? family : -1;
+  const boss = family < 21 ? -1 : family - 21;
+  const tool = (bits >>> 20) & 31;
+  const guard = !!(bits & (1 << 25));
+  const weak = !!(bits & (1 << 26));
+  return {
+    kind,
+    boss,
+    source: tool < 15 ? 'weapon' : otherSources[tool - 15],
+    weapon: tool < 15 ? tool : -1,
+    yaw: ((bits << 24) >> 24) * (tau / 256),
+    pitch: (((bits >>> 8) & 127) - 63) * (Math.PI / 126),
+    guard,
+    weak,
+    broken: !!(bits & (1 << 27)),
+    interrupt: !!(bits & (1 << 28)),
+    lethal: !!(bits & (1 << 29)),
+    surface: material(kind, boss, guard, weak),
+  };
+}

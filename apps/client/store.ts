@@ -102,9 +102,9 @@ export function display(p: Profile, h: Hero): DisplayHero {
 export function localPlayer(s = snap.value) {
   return s?.players.find((m) => m.id === profile.value?.id);
 }
-export const notices = signal<{ id: number; text: string; bad: boolean }[]>([]);
+export const notices = signal<{ id: number; text: string; bad: boolean; action: boolean }[]>([]);
 let serial = 0;
-export function toast(text: string, bad = false) {
+export function toast(text: string, bad = false, action = false) {
   if (!text) return;
   const id = ++serial;
   notices.value = [
@@ -112,9 +112,9 @@ export function toast(text: string, bad = false) {
       .peek()
       .filter((t) => t.text !== text)
       .slice(-2),
-    { id, text, bad },
+    { id, text, bad, action },
   ];
-  window.setTimeout(() => (notices.value = notices.peek().filter((n) => n.id !== id)), 4000);
+  window.setTimeout(() => (notices.value = notices.peek().filter((n) => n.id !== id)), action ? 1800 : 4000);
 }
 export const fail = (e: unknown) => toast(e instanceof Error ? e.message : String(e), true);
 export const dialog = signal<

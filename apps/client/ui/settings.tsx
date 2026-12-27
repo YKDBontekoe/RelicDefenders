@@ -13,13 +13,19 @@ import {
 } from 'lucide-preact';
 import {
   adjust,
+  bindPad,
+  cancelKey,
   defaults,
   defaultSettings as initial,
   gamepad,
   key,
   listening,
   names,
+  pretty as prettyKey,
   padDefaults,
+  padDraft,
+  padActive,
+  padLabels,
   settings,
   type Binding,
 } from '../settings';
@@ -88,26 +94,11 @@ export function Settings() {
     [filter, search] = useState('');
   const p = settings.value,
     s = graphics.value?.stats();
-  const ps =
-    p.layout === 'PlayStation' ||
-    (p.layout === 'Auto' && /dualsense|dualshock|playstation|054c/i.test(gamepad.value));
-  const buttons = [
-    ...(ps
-      ? ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3']
-      : ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS']),
-    'D-pad up',
-    'D-pad down',
-    'D-pad left',
-    'D-pad right',
-  ];
-  function changePad(i: number, v: Binding) {
-    const pad = p.pad.slice(),
-      old = pad.indexOf(v);
-    if (old !== -1) pad[old] = pad[i];
-    pad[i] = v;
-    adjust({ pad });
-  }
+  const buttons = padLabels();
+  const draft = padDraft.value;
   const reset = () => {
+    padDraft.value = undefined;
+    listening.value = undefined;
     if (tab === 4) adjust({ bindings: { ...defaults } });
     else if (tab === 5) adjust({ pad: padDefaults.slice(), layout: 'Auto', deadzone: 0.15 });
     else
@@ -275,7 +266,7 @@ export function Settings() {
                   .map((k) => (
                     <Button aria-pressed={listening.value === k} onClick={() => (listening.value = k)}>
                       <span>{pretty(k)}</span>
-                      <kbd>{listening.value === k ? 'Press key' : key(k)}</kbd>
+                      <kbd>{listening.value === k ? 'Press key' : prettyKey(p.bindings[k])}</kbd>
                     </Button>
                   ))}
               </div>
@@ -284,8 +275,8 @@ export function Settings() {
             <>
               <Head>{gamepad.value || 'No controller connected'}</Head>
               <small>
-                Move with the left stick and look with the right. Use the D-pad to focus menu controls.
-                Confirm with {buttons[0]} or cancel with {buttons[1]}.
+                Navigate with the left stick or D-pad. Left and right adjust a slider or list. Use the bumpers
+                to move between controls. Confirm with {buttons[0]} or go back with {buttons[1]}.
               </small>
               <label class="pref">
                 Button layout
@@ -296,18 +287,22 @@ export function Settings() {
                 </select>
               </label>
               <Range name="Stick dead zone" id="deadzone" from={0.02} to={0.4} step={0.01} factor={100} />
-              <p>
-                During placement, {buttons[4]}, {buttons[5]}, D-pad Down and Left pick a defense. {buttons[1]}{' '}
-                cancels placement.
-              </p>
+              <small>
+                Move with the left stick and look with the right. In placement, {buttons[4]}, {buttons[5]},
+                D-pad down and left pick a defense. On the tactical map, use {buttons[2]} to build, the right
+                stick to aim and {buttons[7]} to ping, draw or place. In the wheel, {buttons[7]} confirms and{' '}
+                {buttons[3]} pauses. Press {buttons[8]} and {buttons[9]} together to pause during play.
+              </small>
+              <p>These assignments apply during play. Conflicting actions swap buttons.</p>
               <div class="grid">
                 {buttons.map((name, i) => (
                   <label class="padBinding">
                     <b>{name}</b>
                     <select
                       aria-label={name}
-                      value={p.pad[i]}
-                      onChange={(e) => changePad(i, e.currentTarget.value as Binding)}
+                      data-mapbutton={i}
+                      value={draft?.index === i ? draft.binding : p.pad[i]}
+                      onChange={(e) => bindPad(i, e.currentTarget.value as Binding)}
                     >
                       {binds.map((k) => (
                         <option value={k}>{pretty(k)}</option>
@@ -319,7 +314,20 @@ export function Settings() {
             </>
           )}
         </div>
-        <small>Saved automatically on this device.</small>
+        <small class={draft ? 'padHint' : ''} role="status">
+          {draft
+            ? buttons[draft.index] +
+              ' → ' +
+              pretty(draft.binding) +
+              ' · ' +
+              buttons[0] +
+              ' Save · ' +
+              buttons[1] +
+              ' Cancel'
+            : padActive.value
+              ? 'Use ' + buttons[0] + ' to confirm and ' + cancelKey() + ' to go back.'
+              : 'Saved automatically on this device.'}
+        </small>
       </Panel>
     </Shell>
   );
@@ -419,7 +427,7 @@ export function Help() {
             </div>
           ))}
         </div>
-        <p>Press Esc to close the top menu or release your pointer.</p>
+        <p>Press {cancelKey()} to close the top menu or release your pointer.</p>
         <Button onClick={() => go('settings')}>
           <Keyboard />
           Remap controls

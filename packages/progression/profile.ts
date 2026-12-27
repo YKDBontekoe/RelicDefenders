@@ -501,7 +501,7 @@ function progressDeck(p: Profile, r: Reward) {
   p.mastery += Math.floor(p.masteryXp / masteryRequired);
   p.masteryXp %= masteryRequired;
 }
-function grantLoot(p: Profile, loot: Loot, difficulty: number, ctx: Source) {
+function grantLoot(p: Profile, loot: Loot, difficulty: number, ctx: Source, protectedId?: string) {
   const gear = previewLoot(p, loot, difficulty);
   const rand = random(loot.seed ^ 0xda9);
   gear.id = ctx.uuid();
@@ -509,7 +509,8 @@ function grantLoot(p: Profile, loot: Loot, difficulty: number, ctx: Source) {
   if (loot.boss >= 0) p.pity[loot.boss] = gear.unique >= 0 ? 0 : p.pity[loot.boss] + 1;
   if (gear.weapon >= 0) discover(p, 'Weapons', gear.weapon);
   else discover(p, 'Armor', gear.slot);
-  if (gear.tier <= p.salvage && gear.unique === -1 && gear.tier < 4) gainSalvage(p, gear);
+  if (loot.id !== protectedId && gear.tier <= p.salvage && gear.unique === -1 && gear.tier < 4)
+    gainSalvage(p, gear);
   else receive(p, gear);
   p.materials[loot.map] += loot.boss >= 0 ? 3 : 1;
   const index = (n: number) => (rand() < 0.5 ? loot.map % n : Math.floor(rand() * n));
@@ -529,7 +530,7 @@ export function applyReward(p: Profile, r: Reward & { contentRevision?: string }
   for (const key of currencies) p.money[key] += r[key];
   p.money.gold += Math.floor(r.gold * p.home.rooms[8] * 0.03);
   advance(p, 'gold', r.gold);
-  for (const loot of r.loot) grantLoot(p, loot, r.config.difficulty, ctx);
+  for (const loot of r.loot) grantLoot(p, loot, r.config.difficulty, ctx, r.protectedId);
   if (r.xp > 0) progressDeck(p, r);
   for (const field of ['weapons', 'defenses'] as const) {
     for (const [index, value] of Object.entries(r[field])) {

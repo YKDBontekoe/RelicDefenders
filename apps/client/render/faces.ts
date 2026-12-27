@@ -480,7 +480,7 @@ function lock(s: Sculpt, path: V[], width: number, c: number, axis: V = [0, 0, 1
       const variation = 0.078 * sin(a * 7) + 0.046 * sin(a * 11 + seed) + 0.057 * cos(2 * a + v * 1.3);
       return tint(c, 0.63 + (0.31 + 0.051 * k) * sin(v * PI * 1.086) + variation + 0.053 * sin(a + 1.1));
     },
-    Mat.Fur,
+    Mat.Hair,
     round,
     axis,
     n,
@@ -832,10 +832,11 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
     ];
     if (long && style !== 6) {
       path[1][2] -= 0.017;
+      const shoulder = Math.abs(sin(theta));
       path.push(
-        [x * 1.098 + 0.017 * sin(i), -0.166, z - 0.058],
-        [x * 1.27 + 0.024 * cos(i), -0.272, z - 0.083],
-        [x * 1.19 + 0.023 * sin(i * 3), -0.389 + 0.052 * cos(i * 2), z - 0.124],
+        [x * 1.098 + 0.017 * sin(i), -0.151 + 0.027 * shoulder, z - 0.064 - 0.061 * shoulder],
+        [x * 1.17 + 0.024 * cos(i), -0.247 + 0.033 * shoulder, z - 0.099 - 0.083 * shoulder],
+        [x * 1.061 + 0.023 * sin(i * 3), -0.376 + 0.049 * cos(i * 2), z - 0.147 - 0.069 * shoulder],
       );
     } else if (style === 6) {
       path[2] = [x * 1.081, -0.033, z - 0.011];
@@ -906,7 +907,11 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
           const a = (j * PI) / 5;
           path.push([x + 0.081 * cos(phi) * sin(a), y + 0.081 * sin(phi) * sin(a), z + 0.087 * cos(a)]);
         }
-        if (style === 1) path.push([x - 0.026, -0.074, -0.221], [x + 0.035, -0.237, -0.177]);
+        if (style === 1)
+          path.push(
+            [x - 0.026 + 0.037 * sin(phi), -0.074, -0.221 + 0.019 * cos(phi)],
+            [x + 0.035 + 0.026 * sin(phi), -0.237 + 0.026 * cos(phi), -0.226 + 0.031 * cos(phi)],
+          );
         lock(s, path, 0.032, tone(), [0, 1, 0], 0.61, i);
       }
       s.group(T(x, y - 0.025, z + 0.044, 0, PI / 2), () => s.hoop(O, 0.072, 0.009, F.gold, Mat.Brass, 14, 5));

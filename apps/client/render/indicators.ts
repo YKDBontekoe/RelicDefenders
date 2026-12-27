@@ -60,41 +60,44 @@ export function coverage(stage: Stage, camera: Director, q: Tower | Ghost, focus
   const m = T(...center, q.yaw, 0, 0, radius);
   const key = Math.round(angle * 1000);
   // A translucent footprint and projected arc use the exact range of the tower.
-  stage.draw(
-    'coverage-disk/' + key,
-    (s) => s.ring(O, 1, 1, white, Mat.Mark, 66, -angle * 0.5, angle * 0.5),
-    m,
-    c,
-    focus ? 0.063 : 0.014,
-    'translucent',
-  );
-  stage.draw(
-    'coverage-band/' + key,
-    (s) => {
-      s.ring(O, 1, 0.009, white, Mat.Mark, 66, -angle * 0.5, angle * 0.5);
-      if (angle < TAU - 0.001) {
-        for (const side of sides) {
-          const a = angle * side * 0.5;
-          s.quad(
-            [-0.004, 0, 0.001],
-            [0.004, 0, 0],
-            [sin(a + 0.003), 0, cos(a + 0.003)],
-            [sin(a - 0.003), 0, cos(a - 0.003)],
-            white,
-            Mat.Mark,
-          );
+  const projected = focus && stage.field?.([q.x, q.y, q.z], radius, q.yaw, angle, c, 0.96);
+  if (!projected) {
+    stage.draw(
+      'coverage-disk/' + key,
+      (s) => s.ring(O, 1, 1, white, Mat.Mark, 66, -angle * 0.5, angle * 0.5),
+      m,
+      c,
+      focus ? 0.063 : 0.014,
+      'translucent',
+    );
+    stage.draw(
+      'coverage-band/' + key,
+      (s) => {
+        s.ring(O, 1, 0.009, white, Mat.Mark, 66, -angle * 0.5, angle * 0.5);
+        if (angle < TAU - 0.001) {
+          for (const side of sides) {
+            const a = angle * side * 0.5;
+            s.quad(
+              [-0.004, 0, 0.001],
+              [0.004, 0, 0],
+              [sin(a + 0.003), 0, cos(a + 0.003)],
+              [sin(a - 0.003), 0, cos(a - 0.003)],
+              white,
+              Mat.Mark,
+            );
+          }
         }
-      }
-      for (let i = 0; i < 24; i++) {
-        const k = i / 24;
-        s.ring(O, 0.975, 0.004, white, Mat.Mark, 4, angle * (k - 0.5), angle * (k - 0.476));
-      }
-    },
-    m,
-    c,
-    focus ? 0.867 : 0.331,
-    'translucent',
-  );
+        for (let i = 0; i < 24; i++) {
+          const k = i / 24;
+          s.ring(O, 0.975, 0.004, white, Mat.Mark, 4, angle * (k - 0.5), angle * (k - 0.476));
+        }
+      },
+      m,
+      c,
+      focus ? 0.867 : 0.331,
+      'translucent',
+    );
+  }
   if (!focus) return;
   band(stage, center, spec.radius, c, 0.986, true, !valid);
   const x = sin(q.yaw),
@@ -126,10 +129,13 @@ export function telegraph(stage: Stage, camera: Director, f: Effect, k: number, 
   const c = f.hostile ? warning : f.kind === 'wedge' ? edge : arc;
   const r = max(f.radius, 0.29);
   const pulse = 0.725 + 0.212 * cos(t * 7.754);
-  decal(stage, p, r, c, 0.06 + 0.097 * k);
-  band(stage, p, r, c, pulse, true, f.hostile);
-  band(stage, p, r * (1.008 - 0.953 * k), c, 0.694, true);
-  band(stage, p, r * 0.853, c, 0.48);
+  const center = f.to ?? f;
+  if (!stage.field?.([center.x, center.y, center.z], r, 0, TAU, c, 0.824 + 0.166 * pulse, k)) {
+    decal(stage, p, r, c, 0.06 + 0.097 * k);
+    band(stage, p, r, c, pulse, true, f.hostile);
+    band(stage, p, r * (1.008 - 0.953 * k), c, 0.694, true);
+    band(stage, p, r * 0.853, c, 0.48);
+  }
   for (let i = 0; i < (r > 2 ? 8 : 4); i++) {
     const a = (i * PI) / 2 + (i < 4 ? 0 : PI * 0.25);
     const x = sin(a) * r,

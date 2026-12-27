@@ -150,6 +150,10 @@ export function layout(map: number, seed = 0, state = 0): Layout {
         for (const side of [-1, 1]) alcove(sign * 18.41, z + side * 3.11, 0.82, 0.78);
       }
     }
+    // The four courtyard trees use dedicated scenery rather than wall art.
+    for (const x of [-4.44, 4.44])
+      for (const z of [-9.51, 9.51])
+        solids.push({ ...point(x, z), kind: 'wall', w: 0.54, d: 0.54, h: 2.45, alcove: true });
     springs([-16, -17], [16, 17]);
     secrets.push(point(-26, 24, 4.85), point(26, -24, 4.85));
     return scene;

@@ -173,6 +173,12 @@ export const Mat = {
   Window: 34,
   Drape: 35,
   Tail: 36,
+  Hair: 37,
+  Curtain: 38,
+  Silk: 39,
+  Medallion: 40,
+  Tracer: 41,
+  Beam: 42,
 } as const;
 export type Material = (typeof Mat)[keyof typeof Mat];
 export interface Geometry {
@@ -220,6 +226,13 @@ export class Sculpt {
     this.paint = c;
     f();
     this.paint = prior;
+  }
+  /** Reserve the high bit of the material byte for world surfaces. Tower
+   * coverage may land on the paving or water, never across a moving actor. */
+  terrain(f: () => void): void {
+    const start = this.v;
+    f();
+    for (let i = start + 6; i < this.v; i += 8) this.bits[i] |= 0x80000000;
   }
   /** Cast the same posed mesh in bronze or marble for victory displays. */
   cast(coat: number, mat: Material, gem: number, f: () => void): void {

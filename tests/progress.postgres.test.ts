@@ -5,7 +5,8 @@ import { Pool } from 'pg';
 import { GameStore } from '../packages/db';
 import type { Action, Realm, SocialAction } from '../packages/progression';
 import { marketFee, previewLoot } from '../packages/progression';
-import { reward } from './progress.fixture';
+import { drop, reward } from './progress.fixture';
+import { audit } from './progress.audit';
 
 /** Real PostgreSQL, separate from both production and the caller's fixture DB.
  * Only the random database created by this invocation can be dropped. */
@@ -189,6 +190,10 @@ void test(
         ).trades[0];
         assert.equal(trade.preview[0].length, 2);
         assert.equal((await self()).items.at(-1)?.location, 'escrow');
+        await audit(pool, {
+          statement: "UPDATE trade_sessions SET data=jsonb_set(data,'{offers}','[{},{}]'::jsonb)",
+          error: /escrow item/,
+        });
         await assert.rejects(act(a, { type: 'craft', item, op: 'salvage' }), /Withdraw/);
         await interact(a, { type: 'confirm', trade: opened.id, revision: trade.revision });
         trade = (
@@ -237,6 +242,7 @@ void test(
         const loot = p.items.at(-1)!.id;
         const listing = (await interact(a, { type: 'list', offer: { item: loot }, price: 100 })).listings[0];
         assert.equal(listing.shop, 'Forge twenty');
+        await audit(pool, { statement: "UPDATE market_listings SET data=data-'sale'", error: /escrow item/ });
         await act(a, { type: 'shop', name: 'Satellite Forge' });
         assert.equal((await s.social(b, 'eternal')).listings[0].shop, 'Satellite Forge');
         assert.equal((await s.social(a, 'seasonal')).listings.length, 0);
@@ -308,6 +314,58 @@ void test(
       await interact(b, { type: 'purchase', listing: second });
       assert.equal((await self(b)).money.gold, bob.money.gold - 70);
     });
+    await t.test(
+      'Divine and boss drops keep their eligibility across direct trades and hide the roster from outsiders',
+      async () => {
+        const owner = await self();
+        const run = reward(owner, {
+          result: 'checkpoint',
+          config: { ...reward(owner).config, runId: randomUUID(), difficulty: 5 },
+          loot: [43, 6, 2].map((seed) =>
+            drop(owner, { seed, bonus: 100, id: randomUUID(), boss: seed === 6 ? 0 : -1, party: [a, b] }),
+          ),
+        });
+        const withDrops = await s.settle(a, 'eternal', run);
+        const [divine, boss, regular] = run.loot.map((l) =>
+          withDrops.items.find((i) => i.sourceDrop === l.id)!,
+        );
+        assert.equal(divine.tier, 7);
+        assert.equal(boss.unique, 0);
+        assert.equal(regular.tier, 3);
+        const gift = async (seller: string, buyer: string, item: string, eligible: boolean) => {
+          const trade = (await interact(seller, { type: 'trade', player: buyer })).trades[0].id;
+          const offer = () => interact(seller, { type: 'offer', trade, revision: 0, offer: { item } });
+          if (!eligible) {
+            await assert.rejects(offer(), /party restriction/);
+            await interact(seller, { type: 'cancel', revision: 0, trade });
+            return;
+          }
+          await offer();
+          const detail = (await s.social(buyer, 'eternal')).trades[0];
+          const preview = detail.preview[0][0];
+          assert.ok(preview.kind === 'gear');
+          assert.deepEqual(preview.gear.party, []);
+          assert.ok(!('sourceDrop' in preview.gear));
+          await interact(seller, { type: 'confirm', trade, revision: detail.revision });
+          await interact(buyer, { type: 'confirm', trade, revision: detail.revision });
+          assert.ok(!(await self(seller)).items.some((i) => i.id === item));
+          const received = (await self(buyer)).items.find((i) => i.id === item);
+          assert.ok(received && !('sourceDrop' in received));
+          return received;
+        };
+        for (const { id } of [divine, boss]) {
+          await assert.rejects(
+            interact(a, { type: 'list', offer: { item: id }, price: 99 }),
+            /party restriction/,
+          );
+          await gift(a, c, id, false);
+          assert.deepEqual((await gift(a, b, id, true))?.party, [a, b]);
+          await gift(b, c, id, false);
+          assert.deepEqual((await gift(b, a, id, true))?.party, [a, b]);
+        }
+        assert.deepEqual((await gift(a, c, regular.id, true))?.party, []);
+      },
+    );
     await t.test('fortress save, hidden room and multiple guest inspections', async () => {
       await act(a, { type: 'home', theme: 2, weather: 3, music: 10 });
       await act(a, { type: 'room', room: 0 });
@@ -357,8 +415,13 @@ void test(
           { type: 'offer', trade: trade.id, revision: 0, offer: { gold: 75, rune: v.runes[0].id } },
           'seasonal',
         );
+        await audit(pool, {
+          statement: `UPDATE realm_memberships SET state=state||'{"awaitingEntry":true}' WHERE realm='seasonal'`,
+          error: /untransferred progress/,
+        });
         assert.ok((await s.rollover(season, 'Storm tide')) >= 1);
         assert.equal(await s.rollover(season, 'Storm tide'), 0);
+        await audit(pool);
         const after = await self();
         assert.equal(after.money.gold, initial.money.gold + v.money.gold);
         assert.equal(after.items.find((i) => i.id === item.id)!.location, 'season');
@@ -376,6 +439,35 @@ void test(
         );
         assert.equal(mismatch.rowCount, 0);
         assert.equal((await pool.query('select * from season_transfers where owner=$1', [a])).rowCount, 1);
+      },
+    );
+    await t.test(
+      'skipped seasons neither grant another starter balance nor permit involuntary entry',
+      async () => {
+        const idle = await self(b);
+        await assert.rejects(s.inspect(a, 'seasonal', b), /not entered/);
+        await assert.rejects(interact(a, { type: 'trade', player: b }, 'seasonal'), /not entered/);
+        assert.equal((await s.status(b, 'seasonal', 0)).profile, undefined);
+        // Only the owner who explicitly opened the reset profile entered this season.
+        assert.equal(await s.rollover('Storm tide', 'Quiet sky'), 1);
+        assert.equal(await s.rollover('Quiet sky', 'Daybreak'), 0);
+        assert.deepEqual((await self(b)).money, idle.money);
+        const rows = await pool.query('select * from season_transfers where owner=$1', [b]);
+        assert.equal(rows.rowCount, 1);
+        const returns = await Promise.all(Array.from({ length: 5 }, () => self(b, 'seasonal')));
+        assert.equal(new Set(returns.map((p) => p.revision)).size, 1);
+        assert.equal(returns[0].season, 'Daybreak');
+        assert.equal(returns[0].heroes.length, 0);
+        assert.equal(returns[0].money.gold, 400);
+        assert.ok(!('awaitingEntry' in returns[0]));
+        assert.equal((await s.inspect(a, 'seasonal', b)).id, b);
+        assert.equal(await s.rollover('Daybreak', 'Moonrise'), 1);
+        assert.equal((await self(b)).money.gold, idle.money.gold + 400);
+        assert.equal(await s.rollover('Daybreak', 'Moonrise'), 0);
+        const mismatch = await pool.query(
+          'select owner,realm,currency,sum(change) as net,amount from ledger_entries join balances using(owner,realm,currency) group by owner,realm,currency,amount having sum(change)<>amount',
+        );
+        assert.equal(mismatch.rowCount, 0);
       },
     );
     await t.test(

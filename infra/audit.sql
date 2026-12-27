@@ -50,6 +50,54 @@ BEGIN
     )
   ) THEN RAISE EXCEPTION 'Missing or misplaced companion'; END IF;
 
+  -- Escrow has one backing instance per gear or rune offer. Stackables and
+  -- currency instead leave spendable balances when the offer is reserved.
+  IF EXISTS (
+    WITH reservations AS (
+      SELECT owner, realm, data #>> '{sale,kind}' AS kind,
+        coalesce(data #>> '{sale,gear,id}', data #>> '{sale,rune,id}') AS item
+      FROM market_listings WHERE data #>> '{sale,kind}' IN ('gear','rune')
+      UNION ALL
+      SELECT CASE WHEN side=1 THEN t.owner ELSE t.target END, t.realm, asset.kind, asset.item
+      FROM trade_sessions t
+      CROSS JOIN LATERAL jsonb_array_elements(t.data->'offers') WITH ORDINALITY AS entry(offer,side)
+      CROSS JOIN LATERAL (VALUES ('gear',offer->>'item'),('rune',offer->>'rune')) AS asset(kind,item)
+      WHERE asset.item IS NOT NULL
+    ), expected AS (
+      SELECT owner, realm, kind, item, count(*) AS copies
+      FROM reservations GROUP BY owner, realm, kind, item
+    ), held AS (
+      SELECT owner, realm, kind, id::text AS item FROM item_instances WHERE location='escrow'
+    )
+    SELECT 1 FROM expected FULL JOIN held USING(owner,realm,kind,item)
+    WHERE expected.copies IS DISTINCT FROM 1 OR held.item IS NULL
+  ) THEN RAISE EXCEPTION 'Missing, duplicate or unclaimed escrow item'; END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM realm_memberships r
+    WHERE r.state->>'awaitingEntry'='true' AND (
+      r.realm<>'seasonal' OR
+      EXISTS (SELECT 1 FROM balances b WHERE (b.owner,b.realm)=(r.owner,r.realm) AND b.amount<>0) OR
+      EXISTS (SELECT 1 FROM heroes h WHERE (h.owner,h.realm)=(r.owner,r.realm)) OR
+      EXISTS (SELECT 1 FROM item_instances i WHERE (i.owner,i.realm)=(r.owner,r.realm)) OR
+      EXISTS (SELECT 1 FROM companions c WHERE (c.owner,c.realm)=(r.owner,r.realm))
+    )
+  ) THEN RAISE EXCEPTION 'Closed season contains untransferred progress'; END IF;
+
+  -- Archived releases before the journal migration have no pending table.
+  IF to_regclass('public.pending_rewards') IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1 FROM pending_rewards p
+      WHERE p.reward->>'playerId' IS DISTINCT FROM p.owner::text
+         OR p.reward #>> '{config,runId}' IS DISTINCT FROM p.run_id::text
+         OR p.reward->>'key' IS DISTINCT FROM p.checkpoint
+         OR (p.reward ? 'protectedId' AND NOT EXISTS (
+           SELECT 1 FROM jsonb_array_elements(p.reward->'loot') AS item
+           WHERE item->>'id'=p.reward->>'protectedId'
+         ))
+    ) THEN RAISE EXCEPTION 'Inconsistent pending settlement'; END IF;
+  END IF;
+
   IF EXISTS (
     SELECT 1 FROM drop_claims d LEFT JOIN checkpoints c USING(owner,realm,run_id,checkpoint)
     WHERE c.owner IS NULL

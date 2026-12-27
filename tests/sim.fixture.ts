@@ -48,6 +48,8 @@ export interface Driver {
   risk?: boolean;
   blueprint?: number[];
   guardCore?: boolean;
+  kite?: boolean;
+  alternate?: boolean;
 }
 export function driver(index: number, style: Driver['style'] = 'hybrid', level = 1): Driver {
   return { id: 'player-' + index, deck: [basicHero(2, 'hero-' + index, level)], style };
@@ -194,10 +196,12 @@ function drive(
         send(p.id, { type: 'cast', slot });
   }
   // The staff's secondary beam can hit weak points and pierce stacked attackers.
-  const alt = pilot.style === 'gun' && weaponId === 7;
+  const alt = pilot.alternate ?? (pilot.style === 'gun' && weaponId === 7);
   return {
     seq: s.tick + 1,
-    ...(survival && !gun.melee ? survivalMotion(s, index, yaw) : { x: 0, z, jump: !!z && s.tick % 48 === 0 }),
+    ...(survival && (pilot.kite ?? !gun.melee)
+      ? survivalMotion(s, index, yaw)
+      : { x: 0, z, jump: !!z && s.tick % 48 === 0 }),
     sprint: true,
     yaw,
     pitch,

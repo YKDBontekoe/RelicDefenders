@@ -1,8 +1,11 @@
 import { layout, type Layout } from '../../../packages/content/layout';
-import { move, clamp, distance2 } from '../../../packages/sim/move';
+import { move, clamp, distance2, dist2 } from '../../../packages/sim/move';
 import type { Snapshot, Player, Input, PrivateState } from '../../../packages/sim/types';
 import { localPlayer, pocket, profile } from '../store';
+import { RemoteClock } from './remoteClock';
+import { aimAngles } from './targeting';
 
+const clock = new RemoteClock();
 let pending: Input[] = [];
 let samples: { time: number; s: Snapshot }[] = [];
 let predicted: Player | undefined;
@@ -22,6 +25,8 @@ export function scene(s: Snapshot) {
   return cache;
 }
 export function resetPrediction() {
+  clock.reset();
+  corrections.length = 0;
   samples = [];
   pending = [];
   seq = 0;
@@ -40,10 +45,10 @@ export function predict(frame: Omit<Input, 'seq'>, s: Snapshot): Input {
   }
   return next;
 }
-export function receive(s: Snapshot) {
-  const t = performance.now(),
-    last = samples.at(-1)?.s;
+export function receive(s: Snapshot, t = performance.now()) {
+  const last = samples.at(-1)?.s;
   if (last && (last.config.runId !== s.config.runId || last.map !== s.map || last.tick > s.tick)) {
+    clock.reset();
     samples = [];
     pending = [];
     predicted = undefined;
@@ -68,6 +73,10 @@ export function receive(s: Snapshot) {
     }
     predicted = next;
   }
+  if (last && samples.length && last.tick === s.tick) {
+    samples[samples.length - 1].s = s;
+    return;
+  }
   samples.push({ time: t, s });
   if (samples.length > 9) samples.shift();
 }
@@ -88,14 +97,44 @@ function interpolate<T extends { id: number | string; x: number; y: number; z: n
     return c;
   });
 }
-export function renderState(s: Snapshot, dt: number, yaw: number, pitch: number): Snapshot {
+export type MotionFrame = { fraction: number; input: Omit<Input, 'seq'>; focusEnemy?: number };
+
+/** Advance a throwaway body through the same walls, ramps and floor checks as
+ * the server. Only its position is sampled, never its cooldowns, edges or ack.
+ * The next real tick consumes the input exactly once. */
+function localPose(p: Player, s: Snapshot, step: MotionFrame | undefined, yaw: number, pitch: number) {
+  const local = { ...p };
+  if (step && step.fraction > 0 && p.state === 'alive') {
+    integrate(local, { ...step.input, seq: seq + 1 }, s, pocket.peek());
+    // A blink is instantaneous. Never sweep the view through its path.
+    const f = dist2(p, local) > 1.75 ** 2 ? 0 : clamp(step.fraction, 0, 1);
+    const x = p.x + (local.x - p.x) * f;
+    const y = p.y + (local.y - p.y) * f;
+    const z = p.z + (local.z - p.z) * f;
+    return { ...p, x: x + errorX, y: y + errorY, z: z + errorZ, yaw, pitch };
+  }
+  local.x += errorX;
+  local.y += errorY;
+  local.z += errorZ;
+  local.yaw = yaw;
+  local.pitch = pitch;
+  return local;
+}
+export function renderState(
+  s: Snapshot,
+  dt: number,
+  yaw: number,
+  pitch: number,
+  step?: MotionFrame,
+  now = performance.now(),
+): Snapshot {
   let next = s;
-  const t = performance.now() - 133;
+  const t = clock.read(samples, now);
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1],
       b = samples[i];
-    if (b.time < t) continue;
-    const f = clamp((t - a.time) / Math.max(1, b.time - a.time), 0, 1);
+    if (b.s.tick < t) continue;
+    const f = clamp((t - a.s.tick) / Math.max(1, b.s.tick - a.s.tick), 0, 1);
     next = {
       ...s,
       enemies: interpolate(a.s.enemies, b.s.enemies, f),
@@ -106,13 +145,16 @@ export function renderState(s: Snapshot, dt: number, yaw: number, pitch: number)
   }
   if (!predicted) return next;
   const d = Math.exp(-dt * 0.022);
-  const x = predicted.x + errorX,
-    y = predicted.y + errorY,
-    z = predicted.z + errorZ;
+  const local = localPose(predicted, s, step, yaw, pitch);
+  if (step?.focusEnemy != null) {
+    // Orbit around the *visible* target every frame while shots keep the
+    // authoritative aim angles chosen by controlsFrame at the input tick.
+    const foe = next.enemies.find((e) => e.id === step.focusEnemy && !e.hidden && e.hp > 0);
+    if (foe) Object.assign(local, aimAngles(local, foe));
+  }
   errorX *= d;
   errorY *= d;
   errorZ *= d;
-  const local = { ...predicted, x, y, z, yaw, pitch };
   return {
     ...next,
     players: s.players.map((m) =>

@@ -144,37 +144,37 @@ export function causeway(s: Sculpt, r: Region, q: Solid, map: number) {
   const rand = random((w * 128 + d * 301) | 0);
   s.group(T(0, 0, 0, acrossX ? PI * 0.5 : 0), () => {
     s.box(
-      [0, h * 0.36, 0],
-      [w - 0.021, h * 0.673, d],
+      [0, (h - 0.006) * 0.5, 0],
+      [w - 0.021, h - 0.006, d],
       tint(base, 0.878),
       timber ? Mat.Wood : Mat.Masonry,
       0.072,
     );
+    // Closed top with a painted bevel. Open gaps and the dark vertical
+    // faces inside them flicker into view at shallow viewing angles.
     const n = Math.ceil(d / (timber ? 0.427 : 0.673)),
-      distance = d / n;
+      distance = d / n,
+      edge = timber ? 0.024 : 0.036;
     for (let j = 0; j < n; j++) {
       const z = (j + 0.5) * distance - d * 0.5;
-      if (timber)
-        s.box(
-          [0, h - 0.091, z],
-          [w - 0.017, 0.182, distance - 0.009],
-          tint(cap, 0.86 + rand() * 0.235),
-          Mat.Wood,
-          0.018,
-        );
-      else {
-        const segments = j % 2 ? 4 : 5;
-        const width = (w - 0.059) / segments;
-        for (let i = 0; i < segments; i++) {
-          const x = width * (i + 0.5 - segments * 0.5);
-          s.box(
-            [x, h - 0.116, z],
-            [width - 0.008, 0.232, distance - 0.008],
-            tint(cap, 0.853 + 0.211 * rand()),
-            Mat.Stone,
-            0.027,
-          );
-        }
+      const segments = timber ? 1 : j % 2 ? 4 : 5;
+      const width = w / segments;
+      for (let i = 0; i < segments; i++) {
+        const x = width * (i + 0.5 - segments * 0.5);
+        const c = tint(cap, 0.919 + rand() * 0.177);
+        const rim = (inset: number): [V, V, V, V] => {
+          const dx = width * 0.5 - inset,
+            dz = distance * 0.5 - inset;
+          return [
+            [x - dx, h, z + dz],
+            [x + dx, h, z + dz],
+            [x + dx, h, z - dz],
+            [x - dx, h, z - dz],
+          ];
+        };
+        const face = rim(edge);
+        s.loft([rim(0), face], tint(c, 0.808), finish, false, false, c);
+        s.quad(...face, c, finish);
       }
       for (const side of sides)
         for (const lateral of sides) {
@@ -197,8 +197,10 @@ export function causeway(s: Sculpt, r: Region, q: Solid, map: number) {
           s.box([x, 0.471, z], [0.604, 0.117, 0.834], r.trim, Mat.Stone, 0.027);
         }
         bollard(s, r, [x, raised ? h : 0.526, z], raised);
-        s.box([0, h - 0.068, dir * (d * 0.5 - 0.131)], [w - 0.287, 0.144, 0.251], r.trim, Mat.Stone, 0.033);
-        s.box([0, h + 0.007, dir * (d * 0.5 - 0.131)], [w - 0.461, 0.017, 0.041], r.metal, Mat.Brass);
+        if (side === 1) {
+          s.box([0, h - 0.068, dir * (d * 0.5 - 0.131)], [w - 0.287, 0.144, 0.251], r.trim, Mat.Stone, 0.033);
+          s.box([0, h + 0.007, dir * (d * 0.5 - 0.131)], [w - 0.461, 0.017, 0.041], r.metal, Mat.Brass);
+        }
       }
       for (let j = 1; j <= 3; j++) {
         const z = (j / 4 - 0.5) * d;
@@ -298,7 +300,7 @@ export function canals(
   if (!scene.water.length) return;
   stage.draw(
     'canals/' + snap.map,
-    (s) => scene.water.forEach((v, i) => shore(s, r, v, scene, i)),
+    (s) => s.terrain(() => scene.water.forEach((v, i) => shore(s, r, v, scene, i))),
     undefined,
     0xffffff,
     1,

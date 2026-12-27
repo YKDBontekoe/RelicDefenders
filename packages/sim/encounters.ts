@@ -12,7 +12,7 @@ import {
   toward,
   within,
 } from './arena';
-import { expose, hit, hostileArea, hostileBeam, originAttack } from './damage';
+import { cancelCast, expose, hit, hostileArea, hostileBeam, originAttack } from './damage';
 import { clamp, direction, plus, slideBody } from './move';
 import { recoverLane } from './navigation';
 import { landing } from './rewards';
@@ -237,7 +237,7 @@ export function phases(a: Arena, e: EnemyState) {
     e.cd = 18;
     e.exposed = 0;
     v.part = v.maxPart;
-    v.tell = 0;
+    cancelCast(a, e);
     if (v.phase === 1) {
       const adds = 2 + a.playersAtStart;
       for (let i = 0; i < adds; i++)
@@ -306,7 +306,7 @@ export function bossTell(a: Arena, e: EnemyState, target: Point) {
   v.yaw = toward(v, target);
   const radius = [3.6, 4.4, 5.8, 3.6, 5.4, 5.1, 5, 7.4, 5.2, 5.7][b];
   const wedge = b === 0 || b === 3 || b === 5;
-  a.fx(wedge ? 'wedge' : 'warn', wedge ? v : e.target, radius, time, {
+  e.warning = a.fx(wedge ? 'wedge' : 'warn', wedge ? v : e.target, radius, time, {
     to: wedge ? e.target : undefined,
     hostile: true,
     text: e.purpose,

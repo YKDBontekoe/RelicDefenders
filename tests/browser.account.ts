@@ -148,6 +148,22 @@ await scenario('Accounts', async (create, step) => {
   await fresh.getByRole('heading', { name: 'Eternal', exact: true }).click();
   await fresh.getByTitle('Dawn', { exact: true }).first().waitFor({ state: 'attached' });
   await account(fresh);
+  await signOut(fresh);
+
+  step('requiring the authenticator again after a recovery login');
+  await click(fresh, 'Sign in');
+  await credentials(fresh);
+  await click(fresh, 'Sign in');
+  await field(fresh, 'Authenticator code').waitFor();
+  const pending = await fresh.request.get(origin + '/api/auth/get-session');
+  assert.ok(pending.ok() && (await pending.json()) === null);
+  assert.equal(await fresh.locator('.campnav').count(), 0);
+  await field(fresh, 'Authenticator code').fill(await otp.totp());
+  await click(fresh, 'Continue');
+  await fresh.getByTitle('Dawn', { exact: true }).first().waitFor({ state: 'attached' });
+  await account(fresh);
+  assert.ok((await code(fresh)) === original);
+  await text(fresh, 'Stonewarden');
   step('removing the authenticator and ending the session');
   await click(fresh, 'Remove authenticator');
   await fresh.getByPlaceholder('Current password').fill(password);

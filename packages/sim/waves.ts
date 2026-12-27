@@ -213,9 +213,16 @@ export function resolveWave(a: Arena) {
   a.shells.length = 0;
   w.projectiles = [];
   a.zones.length = 0;
-  w.effects = [];
-  if ((a.mode === 3 && w.wave % 3 === 0) || (a.mode === 4 && w.wave % 5 === 0)) advanceRegion(a);
-  else a.announce('Wave cleared · Prepare your defenses');
+  if ((a.mode === 3 && w.wave % 3 === 0) || (a.mode === 4 && w.wave % 5 === 0)) {
+    w.effects = [];
+    advanceRegion(a);
+  } else {
+    // The enemy dies and preparation starts on the same tick. Keep the
+    // last shot, contact and defeat until their normal expiry so even a
+    // client receiving every other tick can confirm the kill. No hazards.
+    w.effects = w.effects.filter((f) => !f.hostile && (f.victim != null || f.weapon != null));
+    a.announce('Wave cleared · Prepare your defenses');
+  }
   w.phase = 'prep';
   w.wave++;
   w.remaining = 45 * HZ;

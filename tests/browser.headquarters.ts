@@ -52,6 +52,21 @@ try {
   await p.locator('.hud').waitFor();
   await shot(p, 'courtyard', 900);
   assert.equal(await p.locator('.hud .tray').count(), 0);
+  // Walk from the canal to the eastern half of the square and talk to a
+  // passerby with the same button used for the resident services.
+  await p.keyboard.down('w');
+  await p.keyboard.down('d');
+  try {
+    await p.locator('.streetPrompt').waitFor({ timeout: 3800 });
+  } finally {
+    await p.keyboard.up('w');
+    await p.keyboard.up('d');
+  }
+  await p.keyboard.press('f');
+  await p.locator('.streetReply').waitFor();
+  await shot(p, 'greeting', 550);
+  assert.equal(await p.locator('.conversation').count(), 0);
+  await p.locator('.streetReply').waitFor({ state: 'hidden', timeout: 6500 });
   await p.keyboard.press('Tab');
   await p.locator('.residentPin').first().waitFor();
   await shot(p, 'headquarters-map', 500);

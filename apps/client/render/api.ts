@@ -63,6 +63,8 @@ export type View = Quality &
         me: string;
         /** Facility index of a live fortress conversation. */
         talkingTo?: number;
+        /** Paused street conversation in this client's view of the square. */
+        encounter?: import('./square').Encounter;
         /** 60..120 degrees vertical. Camera distance in meters. */
         fov?: number;
         distance?: number;
@@ -71,6 +73,8 @@ export type View = Quality &
         smoothing?: number;
         fixed?: boolean;
         aiming?: boolean;
+        /** Track the rendered opponent from the offset shoulder camera. */
+        focusEnemy?: number;
         overhead?: boolean;
         building?: boolean;
         ghost?: Ghost;
@@ -78,6 +82,10 @@ export type View = Quality &
         showCoverage?: boolean;
         /** Supply as one-frame local fire pulse for immediate predicted muzzle flash and recoil. */
         firing?: boolean;
+        /** The input commanding this shot. A confirmation never fires it twice. */
+        fireSequence?: number;
+        fireAlt?: boolean;
+        fireCharge?: number;
         drops?: (Drop & { rarity?: number })[];
         home?: Home;
         decorPreview?: Decoration & { valid?: boolean };
@@ -107,6 +115,7 @@ export interface Renderer {
   ray(x?: number, y?: number): { origin: Point; direction: Point };
   /** First structural surface intersection in the mission, or null if aiming at sky. */
   aim(x?: number, y?: number): AimHit | null;
+  lineOfSight(from: Point, to: Point): boolean;
   fireAim(): { yaw: number; pitch: number };
   stats(): {
     width: number;

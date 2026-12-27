@@ -1,4 +1,5 @@
 import { reactions, defenses } from '../content';
+import { packImpact } from '../content/impact';
 import type { Point } from '../content/layout';
 import {
   type Arena,
@@ -163,6 +164,11 @@ export function creditControl(a: Arena, source: Supporter, e: EnemyState, previo
   m.data.report.control += added;
   charge(a, m, 2, added / 100);
 }
+export function cancelCast(a: Arena, e: EnemyState) {
+  if (e.warning) e.warning.end = a.tick;
+  e.warning = undefined;
+  e.view.tell = 0;
+}
 export function control(a: Arena, attack: Attack, e: EnemyState, ticks: number) {
   if (ticks <= 0) return;
   if (e.view.boss >= 0) ticks = Math.ceil(ticks * 0.22);
@@ -170,7 +176,7 @@ export function control(a: Arena, attack: Attack, e: EnemyState, ticks: number) 
   const previous = controlWindow(e);
   e.stunned = Math.max(e.stunned, ticks);
   if (e.view.boss < 0 && e.view.tell > 0) {
-    e.view.tell = 0;
+    cancelCast(a, e);
     e.cd = Math.max(e.cd, 22);
   }
   creditControl(a, attack.tower ?? attack.owner, e, previous);
@@ -179,7 +185,7 @@ export function expose(a: Arena, e: EnemyState, ticks: number, text = 'Guard bro
   e.exposed = Math.max(ticks, e.exposed);
   e.view.shield = false;
   e.view.part = 0;
-  e.view.tell = 0;
+  cancelCast(a, e);
   e.cd = Math.max(e.cd, 24);
   e.stunned = Math.max(e.stunned, 23);
   a.fx('shock', centerOf(e.view), 2.5, 20, { text, element: 3 });
@@ -224,14 +230,21 @@ function knock(a: Arena, e: EnemyState, p: Point, amount: number) {
     } else a.nav.displace(v, x, z);
   }
 }
-function kill(a: Arena, attack: Attack, e: EnemyState) {
+function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boolean) {
   const m = attack.owner,
     v = e.view;
   if (a.training && v.kind === 20) {
     v.hp = v.maxHp;
     return;
   }
-  a.fx('death', at(v, 0.65), v.boss >= 0 ? 3.5 : 1.2, 21, { element: attack.element, owner: m.view.id });
+  cancelCast(a, e);
+  a.fx('death', at(v, 0.65), v.boss >= 0 ? 3.5 : 1.2, 21, {
+    element: attack.element,
+    owner: m.view.id,
+    victim: v.id,
+    impact,
+    crit,
+  });
   if (v.boss >= 0) {
     a.world.bossIntro = 0;
     for (const z of a.zones) if (z.owner === e) z.effect.end = a.tick;
@@ -431,7 +444,43 @@ function turret(a: Arena, attack: Attack, p: Point) {
     },
   });
 }
-export function hit(a: Arena, attack: Attack, e: EnemyState, power: number, depth = 0, weak = false) {
+/** A ray or a projectile already tested the exact collision surface. For
+ * area effects use the side of the enemy facing the blast, even when the
+ * hero who launched it has since moved to the opposite side. */
+interface Contact {
+  origin?: Point;
+  point?: Point;
+  direction?: Point;
+  parry?: boolean;
+}
+function impactPoint(e: EnemyState, attack: Attack, trace?: Contact) {
+  const v = e.view;
+  const center = centerOf(v);
+  const origin = trace?.origin ?? attack.origin;
+  const x = trace?.direction?.x ?? center.x - origin.x;
+  const z = trace?.direction?.z ?? center.z - origin.z;
+  const y = trace?.direction?.y ?? center.y - origin.y;
+  const flat = Math.hypot(x, z);
+  const yaw = flat > 1e-5 ? Math.atan2(x, z) : v.yaw + Math.PI;
+  const pitch = Math.atan2(y, flat);
+  if (trace?.point) return { yaw, pitch, point: trace.point };
+  const { radius, height } = geometryOf(v);
+  const s = Math.min(radius / Math.max(1e-5, flat), (0.44 * height) / Math.max(1e-5, Math.abs(y)));
+  return {
+    yaw,
+    pitch,
+    point: { x: center.x - x * s, y: center.y - y * s, z: center.z - z * s },
+  };
+}
+export function hit(
+  a: Arena,
+  attack: Attack,
+  e: EnemyState,
+  power: number,
+  depth = 0,
+  weak = false,
+  trace?: Contact,
+) {
   const v = e.view;
   if (
     v.hp <= 0 ||
@@ -459,8 +508,12 @@ export function hit(a: Arena, attack: Attack, e: EnemyState, power: number, dept
     v.frozen = false;
     a.fx('explosion', v, 2.1, 14, { element: 2, text: 'Shatter' });
   }
+  const casting = v.tell > 0;
+  const part = v.part > 0;
   const frontal = Math.abs(deltaAngle(v.yaw, toward(v, attack.origin))) < 1.38;
-  if (v.shield && e.magnetic <= 0 && e.exposed <= 0) {
+  const shield = v.shield && e.magnetic <= 0 && e.exposed <= 0;
+  const guard = shield && ((v.kind !== 8 && v.boss !== 0) || frontal);
+  if (shield) {
     if (v.kind === 16) amount *= 0.08;
     else if (v.kind === 8 || v.boss === 0) amount *= frontal ? 0.17 : 1.3;
     else amount *= 0.36;
@@ -504,10 +557,52 @@ export function hit(a: Arena, attack: Attack, e: EnemyState, power: number, dept
     (weak || amount >= v.maxHp * 0.18 || attack.heavy)
   )
     control(a, attack, e, 20);
-  if (depth === 0 || crit)
-    a.fx('spark', centerOf(v), 0.6, 10, { owner: m.view.id, element: attack.element, amount, crit });
-  if (v.hp <= 0) kill(a, attack, e);
-  else status(a, attack, e, depth, amount);
+  // Preserve the emission order and shared attack budget if the status
+  // triggers another attack. Ordinary DoT ticks don't need extra events.
+  const lethal = v.hp <= 0;
+  if (depth === 0 || lethal) {
+    const { point, yaw, pitch } = impactPoint(e, attack, trace);
+    // At saturation reserve one real contact per player attack, even for
+    // a many-pellet volley. A missed attack never gets a confirmation.
+    const first =
+      !attack.budget.confirmed &&
+      m.view.connected &&
+      (attack.source === 'weapon' || attack.source === 'spell');
+    const spark =
+      depth === 0
+        ? a.fx(
+            'spark',
+            point,
+            0.6,
+            10,
+            {
+              owner: m.view.id,
+              element: attack.element,
+              amount,
+              crit,
+              victim: v.id,
+            },
+            first,
+          )
+        : undefined;
+    if (spark && first) attack.budget.confirmed = true;
+    if (!lethal) status(a, attack, e, depth, amount);
+    const impact = packImpact({
+      kind: v.kind,
+      boss: v.boss,
+      weapon: attack.weapon,
+      source: attack.source,
+      yaw,
+      pitch,
+      guard,
+      weak,
+      broken: (part && !v.part) || (shield && !v.shield),
+      interrupt: !!trace?.parry || (casting && !v.tell),
+      lethal: lethal && !(a.training && v.kind === 20),
+    });
+    if (spark) spark.impact = impact;
+    if (lethal) kill(a, attack, e, impact, crit);
+  } else status(a, attack, e, depth, amount);
   if (depth === 0 && attack.budget.left > 0) {
     if (stats.ricochet) chain(a, attack, e, amount * 0.54, Math.min(5, stats.ricochet), 8, 1);
     if (stats.split) chain(a, attack, e, amount * 0.38, Math.min(5, stats.split * 2), 4, 1);
@@ -533,7 +628,8 @@ export function area(a: Arena, attack: Attack, p: Point, radius: number, power: 
   if (attack.element === 1 && depth === 0) ignite(a, attack, p);
   for (const e of a.foes) {
     if (!attack.budget.left) break;
-    if (e.view.hp > 0 && close(e.view, p, r + geometryOf(e.view).radius)) hit(a, attack, e, power, depth);
+    if (e.view.hp > 0 && close(e.view, p, r + geometryOf(e.view).radius))
+      hit(a, attack, e, power, depth, false, { origin: p });
   }
   if (!depth) for (const z of a.zones) if (close(p, z.effect, r + 1)) damageZone(a, attack, z, power);
 }
@@ -567,7 +663,7 @@ export function chain(
       element: attack.element,
       owner: attack.owner.view.id,
     });
-    hit(a, attack, pick, power, depth);
+    hit(a, attack, pick, power, depth, false, { origin: centerOf(prev.view) });
     if (burst) {
       a.fx('explosion', pick.view, 2.6, 10, { element: 3 });
       area(a, attack, pick.view, 2.6, power * 0.3, depth + 1);

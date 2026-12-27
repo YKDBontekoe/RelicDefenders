@@ -1,0 +1,68 @@
+import { setTimeout as delay } from 'node:timers/promises';
+import type { Bot } from './network';
+import { geometryOf } from '../packages/sim/arena';
+import { dist2, clamp } from '../packages/sim/move';
+import { improveCost } from '../packages/sim/build';
+const offsets = [
+  [3, 3],
+  [-3, 3],
+  [3, 0],
+  [-3, 0],
+  [0, 4.2],
+  [5, 5],
+  [-5, 5],
+  [0, -3],
+  [3, -3],
+  [-3, -3],
+  [6, 0],
+  [-6, 0],
+];
+
+export async function defend(party: Bot[]) {
+  const count = party.length,
+    s = party[0].s!;
+  for (const [i, p] of party.entries()) {
+    const me = p.me!;
+    const assigned = offsets.filter((_, idx) => idx % count === i);
+    for (const [x, z] of assigned.slice(0, Math.floor(me.du / 5))) {
+      const core = s.objectives[i % s.objectives.length];
+      p.action({ type: 'place', slot: 0, x: core.x + x, y: 0, z: core.z + z, yaw: 0 });
+    }
+  }
+  await delay(350);
+  for (const p of party) {
+    let mana = p.me!.mana;
+    for (const tower of p.s!.towers.filter((t) => t.owner === p.profile.id)) {
+      if (tower.hp < tower.maxHp) p.action({ type: 'repair', id: tower.id });
+      for (let tier = tower.tier; tier < 5; tier++) {
+        const cost = improveCost({ ...tower, tier });
+        if (mana < cost) break;
+        mana -= cost;
+        p.action({ type: 'upgrade', id: tower.id, branch: 1, tier });
+      }
+    }
+  }
+}
+export function engage(party: Bot[]) {
+  const s = party[0].s!;
+  for (const p of party) {
+    const me = p.me!;
+    const h = me.deck[me.active];
+    const enemy = p
+      .s!.enemies.filter((e) => !e.hidden && e.hp > 0)
+      .sort((a, b) => dist2(me, a) - dist2(me, b))[0];
+    if (enemy) {
+      const { height } = geometryOf(enemy);
+      const dx = enemy.x - me.x,
+        dz = enemy.z - me.z,
+        dy = enemy.y + height * 0.67 - me.y - 1.35;
+      p.input({
+        yaw: Math.atan2(dx, dz),
+        pitch: clamp(Math.atan2(dy, Math.hypot(dx, dz)), -1.55, 1.55),
+        fire: true,
+      });
+      if (s.tick % 16 === 0 && h.resource > 25 && !h.cooldowns[0]) p.action({ type: 'cast', slot: 0 });
+      if (h.charge >= 100 && h.cooldowns[4] === 0 && s.tick % 8 === 0) p.action({ type: 'cast', slot: 4 });
+    } else p.input({ reload: h.ammo[0] < 10 });
+  }
+}

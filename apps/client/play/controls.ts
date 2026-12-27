@@ -10,7 +10,7 @@ import {
   weapons,
 } from '../../../packages/content';
 import { decorationIssue, type Decoration } from '../../../packages/progression';
-import { clamp, dist2, distance2 } from '../../../packages/sim/move';
+import { HZ, clamp, distance2 } from '../../../packages/sim/move';
 import {
   mountPoint,
   validatePlacement,
@@ -24,6 +24,7 @@ import {
   act,
   ask,
   back,
+  busy,
   canvas,
   captured,
   chatOpen,
@@ -37,18 +38,27 @@ import {
   orbit,
   storageFilter,
   page,
+  party,
   pocket,
   profile,
   snap,
+  status,
   toast,
   wheelOpen,
   type Screen,
 } from '../store';
-import { settings, adjust, bind, gamepad, listening, type Binding } from '../settings';
+import { settings, adjust, bind, padActive, placementButtons, listening, type Binding } from '../settings';
+import { gateHeld, navigatePad, readPad, resetNavigation, stopPad } from './pad';
+import './pad.css';
 import { input, send } from '../net';
-import { scene } from './prediction';
+import { scene, type MotionFrame } from './prediction';
+import { aimAngles, lockable, selectTarget } from './targeting';
 import { voiceFrame } from './voice';
+import { soundInput } from './sound';
+import type { Shot } from './trigger';
+import { reticleShot } from './feedback';
 import { approachFrame, dismiss, visit } from './visits';
+import { greetPasserby } from './street';
 
 export const building = signal(false);
 export const buildSlot = signal(0);
@@ -68,6 +78,7 @@ export const trainingStart = signal({ time: 0, damage: 0 });
 export const wheelChoice = signal(0);
 export const locked = signal<number | undefined>(undefined);
 export const camera = { yaw: 0, pitch: -0.12 };
+let focusEnemy: number | undefined;
 export const cursor = { x: 0, y: 0 };
 export let stroke: { x: number; z: number }[] = [];
 export const heroKeys: Binding[] = ['hero1', 'hero2', 'hero3', 'hero4'];
@@ -86,16 +97,14 @@ let dragging = false,
   lastW = 0,
   aimLatch = false,
   sprintLatch = false;
-let yaw = 0,
-  fireAt = 0,
-  localPulse = false;
+let yaw = 0;
+let localPulse: Shot | undefined;
 let ghost: Ghost | undefined, spot: Placement | undefined, decorPoint: Decoration | undefined;
 let xAxis = 0,
   zAxis = 0,
-  delay = 0,
-  lastPad = '',
-  padFired = 0;
-let padDown: boolean[] = [];
+  delay = 0;
+const padHeld = new Map<number, Binding>();
+let padLayer = '';
 const allow = () =>
   page.peek() === 'play' &&
   !visit.peek() &&
@@ -128,6 +137,7 @@ export function pickWheel(i: number) {
 function reset() {
   holds.clear();
   pressed.clear();
+  padHeld.clear();
   xAxis = zAxis = 0;
   dragging = pointerLook = false;
   sprintLatch = aimLatch = false;
@@ -147,7 +157,7 @@ function release() {
   reset();
 }
 export async function capture() {
-  if (document.pointerLockElement === canvas || pointerFree()) return;
+  if (padActive.peek() || document.pointerLockElement === canvas || pointerFree()) return;
   try {
     await canvas.requestPointerLock();
   } catch {
@@ -320,7 +330,7 @@ export function facility(n: number) {
 }
 export function placeDecoration(kind: number, variant: number, id?: string) {
   setBuild(false);
-  yaw = 0;
+  yaw = id ? (me().home.decor.find((d) => d.id === id)?.yaw ?? 0) : 0;
   escapeToPlay();
   decor.value = { kind, variant, id };
   if (!mapView.peek()) toggleMap();
@@ -362,6 +372,8 @@ function down(key: Binding) {
   if (!s || !allow()) return;
   const b = building.peek(),
     map = mapView.peek();
+  if (key === 'use' && !b && !map && !decor.peek() && s.phase === 'fortress' && !pocket.peek()?.prompt)
+    greetPasserby(s);
   if (quick[key]) {
     go(quick[key]);
     return;
@@ -383,6 +395,7 @@ function down(key: Binding) {
   }
   if (key === 'wheel') {
     release();
+    wheelChoice.value = padActive.peek() ? 7 : 0;
     wheelOpen.value = true;
     return;
   }
@@ -470,9 +483,8 @@ function press(k: Binding) {
   down(k);
 }
 function closestEnemy(s: Snapshot, p: Player) {
-  return s.enemies
-    .filter((e) => !e.hidden && dist2(e, p) < 18 * 18)
-    .sort((a, b) => dist2(a, p) - dist2(b, p))[0]?.id;
+  const renderer = graphics.peek();
+  return renderer && selectTarget(s.enemies, p, camera, renderer.lineOfSight)?.id;
 }
 function rotate(dir: number) {
   if (building.peek() || decor.peek()) yaw += dir * (snapGrid.peek() ? Math.PI / 4 : Math.PI / 12);
@@ -506,6 +518,22 @@ function startStroke() {
   const p = pointAtCursor();
   if (p) stroke = [{ x: p.x, z: p.z }];
 }
+function extendStroke() {
+  if (stroke.length && stroke.length < 32) {
+    const hit = pointAtCursor();
+    if (hit && distance2(stroke.at(-1)!, hit) > 0.6) stroke.push({ x: hit.x, z: hit.z });
+  }
+}
+function finishStroke() {
+  if (stroke.length > 1) send({ type: 'draw', points: stroke });
+  stroke = [];
+}
+function keyboardOrMouse() {
+  if (!padActive.peek()) return;
+  stopPad();
+  stroke = [];
+  reset();
+}
 function pointer(e: MouseEvent) {
   cursor.x = e.clientX;
   cursor.y = e.clientY;
@@ -520,19 +548,24 @@ export function setupControls() {
     locked.value = undefined;
     camera.pitch = -0.12;
     camera.yaw = 0;
-    delay = fireAt = 0;
+    delay = 0;
+    localPulse = undefined;
     cursor.x = innerWidth * 0.5;
     cursor.y = innerHeight * 0.5;
   });
   document.addEventListener('pointerlockchange', () => {
     captured.value = document.pointerLockElement === canvas;
-    if (!captured.value) reset();
+    if (!captured.value && !padActive.peek()) reset();
   });
-  window.addEventListener('blur', release);
+  window.addEventListener('blur', () => {
+    keyboardOrMouse();
+    release();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) release();
   });
   window.addEventListener('keydown', (e) => {
+    keyboardOrMouse();
     if (listen(e.code)) {
       e.preventDefault();
       return;
@@ -574,11 +607,14 @@ export function setupControls() {
   window.addEventListener('contextmenu', (e) => {
     if (page.peek() === 'play') e.preventDefault();
   });
+  let boundMouse = false;
   window.addEventListener(
     'mousedown',
     (e) => {
+      keyboardOrMouse();
       const code = 'Mouse' + e.button;
-      if (listen(code)) {
+      boundMouse = listen(code);
+      if (boundMouse) {
         e.preventDefault();
         e.stopPropagation();
         return;
@@ -607,14 +643,26 @@ export function setupControls() {
     },
     true,
   );
+  window.addEventListener(
+    'click',
+    (e) => {
+      if (boundMouse && e.detail) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        boundMouse = false;
+      }
+    },
+    true,
+  );
   window.addEventListener('mouseup', (e) => {
     dragging = false;
     const b = keyFor('Mouse' + e.button);
     if (b) holds.delete(b);
-    if (stroke.length > 1) send({ type: 'draw', points: stroke });
-    stroke = [];
+    finishStroke();
   });
   window.addEventListener('mousemove', (e) => {
+    if (e.movementX || e.movementY) keyboardOrMouse();
+    if (padActive.peek()) return;
     pointer(e);
     if (page.peek() !== 'play') {
       if (dragging) {
@@ -635,13 +683,11 @@ export function setupControls() {
     }
     if (!allow()) return;
     if (mapView.peek()) {
-      if (stroke.length && stroke.length < 32) {
-        const hit = pointAtCursor();
-        if (hit && distance2(stroke.at(-1)!, hit) > 0.6) stroke.push({ x: hit.x, z: hit.z });
-      }
+      extendStroke();
     } else if (captured.peek() || (pointerLook && e.buttons === 1))
       look(e.movementX * 0.00235, e.movementY * 0.00235);
   });
+  window.addEventListener('wheel', keyboardOrMouse, { passive: true });
   canvas.addEventListener(
     'wheel',
     (e) => {
@@ -679,91 +725,151 @@ export function branch(i: number) {
   if (t && i < upgrades(t).length) send({ type: 'upgrade', id: t.id, tier: t.tier, branch: i });
   upgradeId.value = undefined;
 }
-function focusPad(dx: number, dy: number) {
-  const root = document.querySelector('.modal') ?? document;
-  const items = [
-    ...root.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled)'),
-  ].filter((e) => e.offsetWidth && e.offsetHeight && getComputedStyle(e).visibility !== 'hidden');
-  const current = document.activeElement as HTMLElement;
-  if (!items.includes(current)) {
-    items[0]?.focus();
-    return;
-  }
-  const { x, y, width, height } = current.getBoundingClientRect();
-  let best: HTMLElement | undefined,
-    score = Infinity;
-  for (const el of items) {
-    if (el === current) continue;
-    const r = el.getBoundingClientRect(),
-      rx = r.x + r.width * 0.5 - (x + width * 0.5),
-      ry = r.y + r.height * 0.5 - (y + height * 0.5),
-      dot = rx * dx + ry * dy;
-    const cost = Math.hypot(rx, ry) + 2.4 * Math.abs(rx * dy - ry * dx);
-    if (dot > 3 && cost < score) {
-      score = cost;
-      best = el;
-    }
-  }
-  best?.focus();
-  best?.scrollIntoView({ block: 'nearest' });
+function controllerLayer() {
+  if (busy.peek() || status.peek()) return 'busy';
+  if (listening.peek() != null) return 'listening';
+  if (dialog.peek()) return 'modal';
+  if (party.peek()?.proposal) return 'vote';
+  if (page.peek() !== 'play') return page.peek();
+  if (visit.peek()) return 'visit';
+  if (pocket.peek()?.talkingTo != null) return 'conversation';
+  if (chatOpen.peek()) return 'chat';
+  if (upgradeId.peek() != null) return 'upgrade';
+  if (wheelOpen.peek()) return 'wheel';
+  if (training.peek()) return 'training';
+  if (mapView.peek()) return 'map';
+  if (localPlayer(snap.peek())?.state === 'extracted') return 'extracted';
+  if (building.peek() || decor.peek()) return 'placement';
+  return 'play';
 }
 function gamepadFrame(dt: number) {
-  const pad = Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
+  const prior = padActive.peek();
+  const pad = readPad();
   if (!pad) {
-    if (lastPad) {
+    if (prior) {
       reset();
-      gamepad.value = lastPad = '';
-      padDown = [];
+      stroke = [];
     }
     return;
   }
-  const o = settings.peek();
-  if (lastPad !== pad.id) {
-    lastPad = pad.id;
-    gamepad.value = pad.id;
+  const layer = controllerLayer();
+  const pauseShortcut = pad.held[8] && pad.held[9] && (pad.pressed.includes(8) || pad.pressed.includes(9));
+  gateHeld(pad, pad.fresh || layer !== padLayer);
+  if (pad.fresh || layer !== padLayer) {
+    if (pad.fresh) release();
+    else reset();
+    resetNavigation();
+    stroke = [];
+    padLayer = layer;
   }
-  const axis = (i: number) => (Math.abs(pad.axes[i] || 0) < o.deadzone ? 0 : pad.axes[i] || 0);
-  const moving = allow() && !training.peek(),
-    dtScale = dt * 0.0026;
-  if (moving) {
-    xAxis = axis(0);
-    zAxis = -axis(1);
-    if (mapView.peek()) {
-      cursor.x = clamp(cursor.x + axis(2) * dt * 0.95, 0, innerWidth);
-      cursor.y = clamp(cursor.y + axis(3) * dt * 0.95, 0, innerHeight);
-    } else if (axis(2) || axis(3)) look(axis(2) * dtScale, axis(3) * dtScale);
-  } else if (page.peek() === 'play' && wheelOpen.peek() && (axis(0) || axis(1))) {
-    wheelChoice.value = Math.round((Math.atan2(axis(1), axis(0)) + Math.PI * 2.5) / (Math.PI / 4)) % 8;
-  } else if (performance.now() - padFired > 190 && Math.max(Math.abs(axis(0)), Math.abs(axis(1))) > 0.52) {
-    padFired = performance.now();
-    const horiz = Math.abs(axis(0)) > Math.abs(axis(1));
-    focusPad(horiz ? Math.sign(axis(0)) : 0, horiz ? 0 : Math.sign(axis(1)));
+  if (layer === 'busy') return;
+  const { axes, pressed, held, released } = pad;
+  const keys = settings.peek().pad;
+  for (const i of released) {
+    const original = padHeld.get(i);
+    if (original) holds.delete(original);
+    padHeld.delete(i);
   }
-  pad.buttons.forEach((v, i) => {
-    const on = v.pressed;
-    if (!!padDown[i] === on) return;
-    padDown[i] = on;
-    const key = o.pad[i];
-    if (!on) {
-      if (key) holds.delete(key);
+  if (pauseShortcut && ['play', 'wheel', 'map', 'placement'].includes(layer)) {
+    wheelOpen.value = false;
+    go('pause');
+    return;
+  }
+  if (layer === 'listening' || layer === 'visit') {
+    if (pressed.includes(1)) cancel();
+    return;
+  }
+  if (layer === 'wheel') {
+    if (pressed.includes(1) || pressed.includes(9)) {
+      cancel();
       return;
     }
-    if (moving && key) {
-      if (building.peek() && [4, 5, 13, 14].includes(i)) {
-        slot([4, 5, 13, 14].indexOf(i));
-        return;
-      }
-      if (building.peek() && i === 1) {
+    if (pressed.includes(3)) {
+      wheelOpen.value = false;
+      go('pause');
+      return;
+    }
+    if (pressed.includes(8)) {
+      pickWheel(2);
+      return;
+    }
+    const x = Number(held[15]) - Number(held[14]) || axes[0] || axes[2];
+    const y = Number(held[13]) - Number(held[12]) || axes[1] || axes[3];
+    if (Math.hypot(x, y) > 0.45)
+      wheelChoice.value = Math.round((Math.atan2(y, x) + Math.PI * 2.5) / (Math.PI / 4)) % 8;
+    if (pressed.includes(4)) wheelChoice.value = (wheelChoice.peek() + 7) % 8;
+    if (pressed.includes(5)) wheelChoice.value = (wheelChoice.peek() + 1) % 8;
+    if (pressed.includes(0) || pressed.includes(7)) pickWheel(wheelChoice.peek());
+    return;
+  }
+  if (layer === 'map') {
+    if (pressed.includes(8)) {
+      toggleMap();
+      return;
+    }
+    if (pressed.includes(2)) {
+      down('build');
+      return;
+    }
+    if (pressed.includes(9)) {
+      down('wheel');
+      return;
+    }
+    const placeMode = building.peek() || !!decor.peek();
+    cursor.x = clamp(cursor.x + axes[2] * dt * 0.95, 0, innerWidth);
+    cursor.y = clamp(cursor.y + axes[3] * dt * 0.95, 0, innerHeight);
+    if (pressed.includes(1)) {
+      cancel();
+      return;
+    }
+    if (building.peek() && !drawing.peek()) {
+      const chosen = placementButtons.findIndex((i) => pressed.includes(i));
+      if (chosen >= 0) slot(chosen);
+      if (placementButtons.some((i) => held[i])) return;
+    }
+    if (pressed.includes(7)) {
+      if (drawing.peek()) startStroke();
+      else down('fire');
+    }
+    if (drawing.peek() && held[7]) extendStroke();
+    if (released.includes(7)) finishStroke();
+    if (placeMode && pressed.includes(6)) rotate(1);
+    navigatePad(pad, cancel, dt, true);
+    return;
+  }
+  if (layer !== 'play' && layer !== 'placement') {
+    navigatePad(pad, cancel, dt);
+    return;
+  }
+  xAxis = axes[0];
+  zAxis = -axes[1];
+  if (axes[2] || axes[3]) look(axes[2] * dt * 0.0026, axes[3] * dt * 0.0026);
+  for (const i of pressed) {
+    if (layer === 'placement') {
+      if (i === 1) {
         cancel();
         return;
       }
+      if (i === 6) {
+        rotate(1);
+        continue;
+      }
+      if (i === 7) {
+        down('fire');
+        continue;
+      }
+      if (placementButtons.includes(i)) {
+        slot(placementButtons.indexOf(i));
+        continue;
+      }
+    }
+    const key = keys[i];
+    if (key) {
+      padHeld.set(i, key);
       press(key);
-    } else if (i === 0) {
-      if (wheelOpen.peek()) pickWheel(wheelChoice.peek());
-      else (document.activeElement as HTMLElement)?.click?.();
-    } else if (i === 1 || i === 9) cancel();
-    else if (i >= 12 && i <= 15) focusPad(i === 14 ? -1 : i === 15 ? 1 : 0, i === 12 ? -1 : i === 13 ? 1 : 0);
-  });
+      if (controllerLayer() !== layer) return;
+    }
+  }
 }
 function preview(s: Snapshot, p: Player) {
   const r = graphics.peek()!;
@@ -824,7 +930,7 @@ function frameInput(live: boolean): Omit<Input, 'seq'> {
   const shoot = !building.peek() && !decor.peek();
   const fire = shoot && active('fire'),
     alt = shoot && active('alt');
-  const aim = fire || alt || aiming() ? graphics.peek()?.fireAim() : undefined;
+  const aim = focusEnemy === undefined && (fire || alt || aiming()) ? graphics.peek()?.fireAim() : undefined;
   const options = settings.peek();
   const frame: Omit<Input, 'seq'> = {
     yaw: aim?.yaw ?? yaw,
@@ -845,7 +951,9 @@ function frameInput(live: boolean): Omit<Input, 'seq'> {
   if (move) frame.moveSkill = move;
   return frame;
 }
-export function controlsFrame(s: Snapshot | undefined, dt: number) {
+const tickMs = 1000 / HZ;
+export function controlsFrame(s: Snapshot | undefined, dt: number): MotionFrame | undefined {
+  focusEnemy = undefined;
   approachFrame(s, camera);
   gamepadFrame(dt);
   voiceFrame(holds.has('pushVoice') && document.hasFocus());
@@ -860,48 +968,57 @@ export function controlsFrame(s: Snapshot | undefined, dt: number) {
     preview(s, p);
     const h = p.deck[p.active],
       gun = weapons[h.weapons[h.weapon]];
-    const target = locked.peek() ?? (settings.peek().autoLock && gun.melee ? closestEnemy(s, p) : undefined);
-    const enemy = target === undefined ? null : s.enemies.find((e) => e.id === target && !e.hidden);
-    if (!enemy) locked.value = undefined;
-    else if (!building.peek() && !mapView.peek()) {
-      camera.yaw = Math.atan2(enemy.x - p.x, enemy.z - p.z);
-      camera.pitch = Math.atan2(enemy.y - p.y - 0.45, Math.sqrt(distance2(enemy, p)));
-    }
-    if (
-      active('fire') &&
-      !building.peek() &&
-      !mapView.peek() &&
-      !decor.peek() &&
-      performance.now() > fireAt &&
-      h.reload === 0 &&
-      (!gun.ammo || h.ammo[h.weapon] > 0)
-    ) {
-      if (s.phase === 'fortress') practicingUntil.value = s.tick + 114;
-      localPulse = true;
-      fireAt = performance.now() + (gun.interval * 1000) / 30;
+    const sight = graphics.peek()!.lineOfSight;
+    const target = locked.peek();
+    if (!building.peek() && !mapView.peek() && !decor.peek()) {
+      const enemy =
+        target !== undefined
+          ? s.enemies.find((e) => e.id === target && lockable(e, p, sight))
+          : settings.peek().autoLock && gun.melee
+            ? selectTarget(s.enemies, p, camera, sight, true)
+            : undefined;
+      if (!enemy) locked.value = undefined;
+      else {
+        focusEnemy = enemy.id;
+        Object.assign(camera, aimAngles(p, enemy));
+      }
     }
   }
   delay = Math.min(delay + dt, 100);
-  while (delay >= 1000 / 30) {
-    input(frameInput(live));
+  while (delay >= tickMs) {
+    const sent = input(frameInput(live));
+    const event = sent && soundInput(s, p, sent);
+    if (event?.kind === 'shot') {
+      localPulse = event;
+      reticleShot(event.weapon, event.alt, event.charge, event.interval);
+      if (s.phase === 'fortress') practicingUntil.value = s.tick + 114;
+    }
     pressed.clear();
-    delay -= 1000 / 30;
+    delay -= tickMs;
   }
+  // Sample the unsent part of this display frame without queuing a command
+  // or consuming a key press. It drives both the avatar and its camera.
+  return { fraction: delay / tickMs, input: frameInput(live), focusEnemy };
 }
-export function consumeView() {
-  const firing = localPulse;
-  localPulse = false;
+export function consumeView(frame: Snapshot) {
+  const pose = localPlayer(frame) ?? camera;
+  const pulse = localPulse;
+  localPulse = undefined;
   return {
     talkingTo: page.peek() === 'play' ? (pocket.peek()?.talkingTo ?? undefined) : undefined,
-    yaw: camera.yaw,
-    pitch: camera.pitch,
+    yaw: pose.yaw,
+    pitch: pose.pitch,
     overhead: mapView.peek(),
     building: building.peek(),
     ghost,
     selectedTower: selectTower.peek(),
     showCoverage: mapView.peek() && coverage.peek(),
     aiming: aiming(),
-    firing,
+    focusEnemy,
+    firing: !!pulse,
+    fireSequence: pulse?.seq,
+    fireAlt: pulse?.alt,
+    fireCharge: pulse?.charge,
     decorPreview: decorPoint && { ...decorPoint, valid: !reason.peek() },
   };
 }

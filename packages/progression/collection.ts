@@ -101,15 +101,29 @@ function entry(category: Discovery['category'], kind: number, name: string, map:
     source: source ?? maps[map]?.name ?? 'Headquarters',
   });
 }
-weapons.forEach((v, i) => entry('Weapons', i, v.name, i % 10, maps[i % 10].name + ' or the Armory'));
+weapons.forEach((v, i) =>
+  entry('Weapons', i, v.name, i % maps.length, maps[i % maps.length].name + ' or Mira at the Marketplace'),
+);
 canonicalSlots
   .filter((i) => i > 0)
   .forEach((i) =>
-    entry('Armor', i, slotNames[i], i % 10, 'Target this slot in loot settings or buy at the Armory'),
+    entry(
+      'Armor',
+      i,
+      slotNames[i],
+      i % 10,
+      'Target this slot in loot settings or buy from Mira at the Marketplace',
+    ),
   );
 runeTypes.forEach((v, i) => entry('Runes', i, v.name, i % 10, 'Rune Laboratory or ' + maps[i % 10].name));
 pets.forEach((v, i) =>
-  entry('Pets', i, v.name, i % 10, 'Hatch an egg from ' + maps[i % 10].name + ' or the Pet Sanctuary'),
+  entry(
+    'Pets',
+    i,
+    v.name,
+    i % 10,
+    'Find an egg in ' + maps[i % 10].name + ' or buy one at the Marketplace. Hatch it in the Pet Sanctuary.',
+  ),
 );
 enemies.forEach((v, i) =>
   entry(
