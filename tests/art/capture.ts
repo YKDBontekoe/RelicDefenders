@@ -16,8 +16,7 @@ const browser = await chromium.launch({
   channel: 'chrome',
   headless: true,
   args: [
-    '--enable-unsafe-webgpu',
-    '--enable-features=Vulkan,WebGPU',
+    ...(process.env.DEBUG_WEBGPU ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan,WebGPU'] : []),
     '--disable-background-timer-throttling',
   ],
 });

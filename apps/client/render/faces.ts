@@ -28,6 +28,9 @@ import { type Cut, shape, flute, strand, curve, piping } from './tailor';
 
 const gauss = (x: number) => Math.exp(-x * x);
 export const irisJoint = 20;
+// Hero portraits use a compact rig. This slot belongs to the jaw in the
+// separate talking character rig, which has its own pupil channel.
+export const pupilJoint = 21;
 export const speakingJoint = 21;
 /** Additional channels used only by the conversational cast. */
 export const expressionKeys = { left: 26, right: 27, pupils: 28, jaw: 29, blink: 30, lip: 31 } as const;
@@ -240,6 +243,7 @@ function portrait(s: Sculpt, a: Appearance, F: Features, voice = false) {
           },
         );
       if (voice) s.bind(expressionKeys.pupils, renderIris);
+      else if (s.detail > 1) s.bind(pupilJoint, renderIris);
       else renderIris();
       piping(s, 9, (t) => eyeAt(t, 1, 0.001), slim ? 0.00168 : 0.00136, lash, Mat.Fur);
       piping(s, 9, (t) => eyeAt(t, 0, 0.00063), 0.00083, tint(tone, 0.62), Mat.Skin);

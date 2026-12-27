@@ -4,25 +4,30 @@ import {
   Check,
   ChevronRight,
   Clock,
+  Crown,
   Zap,
   Diamond,
+  Hammer,
   Heart,
   Map as MapIcon,
   Menu,
   Mic,
   MousePointer2,
+  Settings,
   Skull,
   Swords,
   Users,
   X,
 } from 'lucide-preact';
 import {
+  abilities,
   classes,
   defenses,
   enemies,
   maps,
   modes,
   modifiers,
+  pets,
   weapons,
   difficultyName,
 } from '../../../packages/content';
@@ -70,6 +75,7 @@ import {
 import { speaking, voiceActive } from '../play/voice';
 import { chat, leave, send, vote } from '../net';
 import { Art, Bar, Button, IconButton, Panel, fmt, timer } from './common';
+import { Insignia } from './insignia';
 import { Tactical, AbilityTray, BuildCard, Supplies } from './tactical';
 import { Conversation, VisitFade, MeetPrompt } from './residents';
 import { openDirectory, visit } from '../play/visits';
@@ -130,6 +136,7 @@ function MissionStatus({ s, p }: PlayerView) {
   const prep = s.phase === 'prep',
     info = pocket.value,
     group = s.players.filter((m) => m.connected && m.state !== 'extracted');
+  const gatheringRaid = s.config.mode === 4 && s.wave === 1 && group.length < modes[4].min;
   if (s.phase === 'fortress')
     return (
       <div class="wave glass">
@@ -184,10 +191,15 @@ function MissionStatus({ s, p }: PlayerView) {
         <div class="readyGroup">
           <button class="ready" onClick={ready} aria-pressed={p.ready}>
             {p.ready ? <Check /> : <Swords />}
-            {p.ready ? 'Ready' : s.players.length === 1 ? 'Start wave' : 'Ready up'}
+            {p.ready ? 'Ready' : s.players.length === 1 && !gatheringRaid ? 'Start wave' : 'Ready up'}
             {s.players.length > 1 ? ' · ' + group.filter((m) => m.ready).length + '/' + group.length : ''}
             <kbd>{key('ready')}</kbd>
           </button>
+          {gatheringRaid && (
+            <button class="raidInvite" onClick={() => go('party')}>
+              <Users /> {group.length} / {modes[4].min} needed · Invite players
+            </button>
+          )}
           {!!s.routeOptions?.length && (
             <div class="glass stack tight">
               <div class="kicker">Vote on the next region</div>
@@ -244,9 +256,11 @@ function TopHud({ s, p }: PlayerView) {
         {bosses.length > 0 && (
           <div class="bossMeters">
             {bosses.map((e) => (
-              <div class="glass">
+              <div class="glass" key={e.id}>
                 <div class="row between">
-                  <b>{maps[e.boss].boss}</b>
+                  <b>
+                    <Crown /> {maps[e.boss].boss}
+                  </b>
                   <span>{Math.ceil((100 * e.hp) / e.maxHp)}%</span>
                 </div>
                 <Bar val={e.hp} max={e.maxHp} color="hp" />
@@ -278,13 +292,23 @@ function TopHud({ s, p }: PlayerView) {
           ))}
         {prep && !building.value && settings.value.hints && (
           <div class="context glass">
-            <div class="kicker">Incoming</div>
+            <div class="row between">
+              <div class="kicker">Incoming</div>
+              <strong>
+                <Skull /> {s.toSpawn}
+              </strong>
+            </div>
             <small>
               {s.forecast
-                .map((n, i) => (n ? enemies[i].name + ' ×' + n : ''))
+                .map((n, i) => (n ? enemies[i].name + '\u00a0×' + n : ''))
                 .filter(Boolean)
                 .join(' · ')}
             </small>
+            {!!s.bossCount && (
+              <b class="incomingBoss">
+                <Crown /> {s.bossCount === 1 ? 'Boss incoming' : s.bossCount + ' bosses incoming'}
+              </b>
+            )}
             <hr />
             <p>{maps[s.map]?.mechanic}</p>
           </div>
@@ -387,7 +411,7 @@ function HeroHud({ p }: { p: Player }) {
         ))}
         {p.swap > 0 && <small>{timer(p.swap / 30)}</small>}
       </div>
-      <div class="heroBar glass">
+      <div class="heroBar glass" key={h.id}>
         <div class="row between">
           <h3>{h.name}</h3>
           <span>Lv. {h.level}</span>
@@ -420,6 +444,9 @@ function EquipmentHud({ s, p }: PlayerView) {
   const h = p.deck[p.active],
     weapon = h.weapons[h.weapon],
     gun = weapons[weapon],
+    ammo = h.ammo[h.weapon],
+    capacity = h.capacity[h.weapon],
+    low = !!capacity && ammo <= Math.ceil(capacity / 5),
     weaponsOnly = (s.activity ?? s.config.mode) === 1;
   const b = building.value,
     free = !captured.value && !padActive.value && p.state === 'alive';
@@ -455,20 +482,106 @@ function EquipmentHud({ s, p }: PlayerView) {
       </div>
       <div class="weaponHud glass">
         {!weaponsOnly && <Supplies p={p} />}
-        <button class="gun" title={gun.alternate} disabled={b} onClick={() => slot(h.weapon ? 0 : 1)}>
+        <button
+          class={'gun' + (low ? ' low' : '')}
+          title={gun.alternate}
+          disabled={b}
+          onClick={() => slot(h.weapon ? 0 : 1)}
+        >
           <Art sheet="equipment" n={weapon} />
           <div class="grow">
             <h3>{gun.name}</h3>
             <small>
-              {gun.alternate} · {key('alt')}
+              {h.reload ? (
+                'Reloading'
+              ) : low ? (
+                <>
+                  <kbd>{key('reload')}</kbd> Reload
+                </>
+              ) : (
+                <>
+                  {gun.alternate} · {key('alt')}
+                </>
+              )}
             </small>
           </div>
-          <b class={gun.ammo && !h.ammo[h.weapon] ? 'warn' : ''}>
-            {h.reload ? timer(h.reload / 30) : gun.ammo ? h.ammo[h.weapon] : '∞'}
+          <b class={low && !h.reload ? 'warn' : ''}>
+            {h.reload ? (Math.ceil(h.reload / 3) / 10).toFixed(1) + 's' : capacity ? ammo : '∞'}
           </b>
+          {!!capacity && !h.reload && (
+            <span class="magazine" title="Magazine capacity">
+              / {capacity}
+            </span>
+          )}
         </button>
       </div>
     </>
+  );
+}
+function CommandWheel({ player, match }: { player: Player; match: Snapshot }) {
+  const hero = player.deck[player.active],
+    next = player.deck[(player.active + 1) % player.deck.length],
+    selected = wheelChoice.value;
+  const readyLabel = match.bossIntro
+    ? 'Skip introduction'
+    : match.phase !== 'prep'
+      ? 'During preparation'
+      : player.ready
+        ? 'Withdraw readiness'
+        : 'Prepare for the wave';
+  const details = [
+    readyLabel,
+    'Choose a defense',
+    'Plan your route',
+    player.deck.length > 1 ? 'Switch to ' + next.name : 'One hero in deck',
+    abilities[hero.ultimate].name,
+    pets[hero.pet]?.name ?? 'No companion equipped',
+    'Manage your group',
+    'Game preferences',
+  ];
+  const marks = [
+    <Check />,
+    <Hammer />,
+    <MapIcon />,
+    <Insignia name="roster" />,
+    <Art sheet="abilities" n={hero.ultimate} />,
+    hero.pet < 0 ? <Insignia name="pets" /> : <Art sheet="pets" n={hero.pet} />,
+    <Users />,
+    <Settings />,
+  ];
+  return (
+    <div class="scrim">
+      <div class="wheel" role="group" aria-label="Quick actions">
+        <div class="wheelCaption" aria-hidden="true">
+          <strong>{choices[selected]}</strong>
+          <span>{details[selected]}</span>
+        </div>
+        {choices.map((name, i) => (
+          <button
+            class="wheelAction"
+            aria-pressed={i === selected}
+            onClick={() => pickWheel(i)}
+            style={{
+              left: 50 + Math.sin((i * Math.PI) / 4) * 44 + '%',
+              top: 50 - Math.cos((i * Math.PI) / 4) * 44 + '%',
+            }}
+          >
+            <span class="wheelMark" aria-hidden="true">
+              {marks[i]}
+            </span>
+            {name}
+          </button>
+        ))}
+        {padActive.value && (
+          <span class="padPause">
+            <kbd>{padKey(3)}</kbd> Pause
+          </span>
+        )}
+        <IconButton title="Cancel" onClick={cancel}>
+          <X />
+        </IconButton>
+      </div>
+    </div>
   );
 }
 export function Hud() {
@@ -541,7 +654,11 @@ export function Hud() {
           {s.notice &&
             !s.enemies.some(
               (e) => e.boss >= 0 && s.notice === maps[e.boss].boss + ' · ' + maps[e.boss].counter,
-            ) && <div class="notice glass">{s.notice}</div>}
+            ) && (
+              <div class="notice glass" key={s.notice} role="status">
+                {s.notice}
+              </div>
+            )}
           {(b || decor.value) && <BuildCard s={s} p={p} />}
           <EquipmentHud s={s} p={p} />
         </>
@@ -625,33 +742,7 @@ export function Hud() {
           </Panel>
         </div>
       )}
-      {wheelOpen.value && (
-        <div class="scrim">
-          <div class="wheel">
-            {choices.map((name, i) => (
-              <button
-                class="btn"
-                aria-pressed={i === wheelChoice.value}
-                onClick={() => pickWheel(i)}
-                style={{
-                  left: 50 + Math.sin((i * Math.PI) / 4) * 44 + '%',
-                  top: 50 - Math.cos((i * Math.PI) / 4) * 44 + '%',
-                }}
-              >
-                {name}
-              </button>
-            ))}
-            {padActive.value && (
-              <span class="padPause">
-                <kbd>{padKey(3)}</kbd> Pause
-              </span>
-            )}
-            <IconButton title="Cancel" onClick={cancel}>
-              <X />
-            </IconButton>
-          </div>
-        </div>
-      )}
+      {wheelOpen.value && <CommandWheel player={p} match={s} />}
     </div>
   );
 }

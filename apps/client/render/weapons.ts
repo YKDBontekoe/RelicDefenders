@@ -11,8 +11,10 @@ import {
   cos,
   sides,
   tint,
+  blend,
+  mix,
+  lerp,
   multiply,
-  sum,
 } from './sculpt';
 import type { Stage } from './pipeline';
 
@@ -120,14 +122,29 @@ export function shield(s: Sculpt, metal: number, trim: number, gem: number, size
           back = ring(-0.021 + j * 0.08, 0.95);
         for (let i = 0; i < front.length; i++) {
           const n = (i + 1) % front.length;
-          s.tri([0, 0.04, 0.16 + j * 0.016], front[n], front[i], j ? metal : trim, j ? Mat.Metal : Mat.Brass);
+          const center: V = [0, 0.04, 0.16 + j * 0.016];
+          if (j && s.detail) {
+            const a = lerp(center, front[n], 0.899);
+            const b = lerp(center, front[i], 0.899);
+            s.quad(a, front[n], front[i], b, blend(metal, ink, 0.521), Mat.Metal);
+            s.tri(center, a, b, metal, Mat.Metal);
+          } else s.tri(center, front[n], front[i], j ? metal : trim, j ? Mat.Metal : Mat.Brass);
           s.quad(front[i], front[n], back[n], back[i], j ? metal : trim, Mat.Brass);
           if (!j) s.tri([0, 0, -0.08], back[i], back[n], wood, Mat.Wood);
         }
       }
       for (const side of sides) {
-        s.rod([0, -0.26, 0.152], [side * 0.204, 0.18, 0.134], 0.022, trim, Mat.Brass, 0.033);
-        s.rod([0, 0.26, 0.152], [side * 0.204, -0.1, 0.134], 0.022, trim, Mat.Brass, 0.033);
+        // Three feathers follow the convex face, with a bright upper bevel.
+        for (let i = 0; i < 3; i++) {
+          const root: V = [0.076 * side, 0.045 - i * 0.051, 0.164];
+          const ridge: V = [(0.201 - i * 0.018) * side, 0.114 - i * 0.096, 0.129];
+          const tip: V = [(0.227 - i * 0.018) * side, 0.243 - i * 0.119, 0.114];
+          const quill: V = [0.105 * side, 0.089 - i * 0.061, 0.163];
+          s.tri(root, side > 0 ? ridge : tip, side > 0 ? tip : ridge, trim, Mat.Brass);
+          s.tri(root, side > 0 ? tip : quill, side > 0 ? quill : tip, blend(trim, cream, 0.46), Mat.Brass);
+        }
+        s.tri([0, 0.106, 0.182], [0.051 * side, 0.123, 0.183], [0, 0.305, 0.178], trim, Mat.Brass);
+        s.tri([0, -0.092, 0.181], [0.046 * side, -0.075, 0.181], [0, -0.352, 0.164], trim, Mat.Brass);
         for (const y of [-0.18, 0.06, 0.29]) bolt(s, [side * 0.27, y, 0.103], 0.021, edge);
       }
     }
@@ -136,6 +153,27 @@ export function shield(s: Sculpt, metal: number, trim: number, gem: number, size
       s.box([0, 0, 0.03], [0.138, 0.138, 0.047], gem, Mat.Crystal, 0.02);
     });
   });
+}
+/** Face of an elemental pressure gauge. Its depth includes the entire bezel. */
+function gauge(s: Sculpt, trim: number, gem: number) {
+  s.cylinder([0, -0.07, 0], 1, 0.11, trim, Mat.Brass, 12, 0.93);
+  s.cylinder(O, 0.794, 0.036, ink, Mat.Metal, 12);
+  s.cylinder([0, 0.028, 0], 0.392, 0.038, gem, Mat.Crystal, 8, 0.306);
+  if (!s.detail) return;
+  for (let i = 0; i < 8; i++) {
+    const a = (TAU * i) / 8;
+    s.ring(
+      [0, 0.022, 0],
+      0.718,
+      0.116,
+      i % 2 ? trim : gem,
+      i % 2 ? Mat.Brass : Mat.Light,
+      2,
+      a - 0.18,
+      a + 0.18,
+    );
+  }
+  s.cylinder([0, 0.046, 0], 0.143, 0.01, cream, Mat.Light, 6);
 }
 function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
   const rockets = id === 4,
@@ -148,7 +186,14 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
   const height = rockets ? 0.2 : 0.132;
   // Engine core and polished stock.
   s.group(T(0, 0.02, -0.018, 0, 0.21), () => s.box(O, [0.082, 0.27, 0.112], wood, Mat.Wood, 0.016));
-  s.box([0, 0.088, -0.21], [0.118, 0.148, 0.34], metal, Mat.Metal, 0.032);
+  s.box([0, 0.088, -0.21], [0.118, 0.148, 0.34], wood, Mat.Wood, 0.032);
+  s.group(T(0, 0.157, -0.244, 0, -0.058), () => s.box(O, [0.109, 0.054, 0.241], metal, Mat.Metal, 0.016));
+  for (const hand of sides) {
+    // Brass fillets under the cheek piece and an ivory inset down the wrist.
+    s.rod([hand * 0.058, 0.036, -0.351], [hand * 0.06, 0.105, -0.109], 0.006, trim, Mat.Brass, 0.014, 5);
+    if (s.detail)
+      s.rod([hand * 0.057, 0.132, -0.34], [hand * 0.057, 0.132, -0.207], 0.006, cream, Mat.Brass, 0.003, 5);
+  }
   s.box([0, 0.067, -0.38], [0.13, 0.207, 0.04], trim, Mat.Brass, 0.016);
   s.box([0, 0.136, 0.083], [0.173, 0.202, 0.392], metal, Mat.Metal, 0.026);
   s.box([0, 0.235, 0.075], [0.144, 0.046, 0.38], trim, Mat.Brass, 0.016);
@@ -156,15 +201,26 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
     s.group(T(0, -0.036, 0.19, 0, -0.15), () => {
       s.box(O, [0.097, 0.24, 0.14], iron, Mat.Metal, 0.015);
       s.box([0, -0.09, 0], [0.103, 0.035, 0.15], trim, Mat.Brass, 0.005);
+      if (s.detail)
+        for (const side of sides)
+          for (const z of [-0.037, 0, 0.037])
+            s.box([side * 0.049, 0, z], [0.005, 0.13, 0.013], ink, Mat.Metal);
     });
   }
   for (const side of sides) {
-    s.group(T(side * 0.091, 0.136, 0.079, 0, 0, PI * 0.5), () => {
-      s.cylinder(O, 0.071, 0.016, trim, Mat.Brass, 8);
-      s.cylinder(O, 0.048, 0.024, gem, Mat.Light, 8);
-    });
-    for (let i = 0; i < 4; i++)
-      s.box([side * 0.088, 0.155, 0.172 + i * 0.024], [0.009, 0.076, 0.013], trim, Mat.Brass);
+    // The launcher chamber sits over the receiver and carries the dial instead.
+    if (!rockets && !grenade) {
+      s.group(T(side * 0.097, 0.136, 0.056, 0, 0, -side * PI * 0.5, 0.081), () => gauge(s, trim, gem));
+      s.box([side * 0.086, 0.136, 0.198], [0.008, 0.119, 0.116], ink, Mat.Metal);
+      const n = shotgun ? 2 : 4;
+      for (let i = 0; i < n; i++)
+        s.group(T(side * 0.091, 0.136, 0.149 + (0.095 * (i + 0.5)) / n, 0, -0.197), () =>
+          s.box(O, [0.009, 0.087, 0.049 / n], i === 0 ? gem : trim, i === 0 ? Mat.Light : Mat.Brass),
+        );
+      if (s.detail)
+        for (const y of [0.087, 0.18])
+          s.rod([side * 0.084, y, -0.055], [side * 0.097, y, -0.055], 0.012, trim, Mat.Brass, 0.008, 6);
+    }
   }
   const tube = (x: number, y: number, a: number, b: number, r: number, c: number, n = 12) => {
     s.rod([x, y, a], [x, y, b], r, c, Mat.Metal, r, n, true);
@@ -180,8 +236,18 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
       for (const x of sides)
         s.group(T(0.16 * x, 0.128, 0.26, 0, 0, PI * 0.5), () => cog(s, O, 0.142, trim, 7));
     } else {
+      for (const d of sides) {
+        s.group(T(d * 0.17, height, 0.054, 0, 0, (-d * PI) / 2, 0.128), () => {
+          s.cylinder([0, -0.394, 0], 0.885, 0.571, metal, Mat.Metal, 10);
+          gauge(s, trim, gem);
+        });
+        for (const z of [-0.241, -0.203, 0.305, 0.347, 0.389])
+          s.box([d * 0.154, height, z], [0.013, 0.076, 0.018], ink, Mat.Metal);
+      }
       for (let i = 0; i < 3; i++)
         s.group(T(0, height, 0, 0, 0, (i * TAU) / 3), () => {
+          s.box([0, 0.15, 0.615], [0.057, 0.024, 0.252], trim, Mat.Brass, 0.006);
+          s.box([0, 0.163, 0.619], [0.024, 0.011, 0.178], gem, Mat.Crystal);
           s.box([0, 0.168, 0.03], [0.052, 0.065, 0.37], trim, Mat.Brass, 0.012);
           s.box([0, 0.201, 0.03], [0.023, 0.014, 0.28], gem, Mat.Light);
         });
@@ -200,9 +266,20 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
     for (const side of barrels) {
       const x = side * 0.067;
       tube(x, height, 0.21, l, radius, steel);
+      tube(x, height, 0.529, l - 0.155, radius * 1.091, ink, 8);
+      for (const sx of sides)
+        s.box([x + sx * radius * 1.07, height, (l + 0.374) / 2], [0.009, 0.019, l - 0.721], trim, Mat.Brass);
+      if (s.detail)
+        for (const z of [0.562, 0.605, 0.648])
+          tube(x, height, z - 0.008, z + 0.008, radius * 1.144, metal, 8);
+
       tube(x, height, 0.28, 0.52, radius * 1.22, metal);
       for (const z of [0.3, 0.36, 0.48, l - 0.14]) tube(x, height, z - 0.017, z + 0.017, radius * 1.31, trim);
       tube(x, height, l - 0.08, l, radius * 1.32, metal);
+      if (s.detail)
+        for (const sx of sides)
+          for (const z of [l - 0.061, l - 0.023])
+            s.box([x + sx * radius * 1.299, height, z], [0.007, 0.044, 0.021], ink, Mat.Metal);
       tube(x, height, l, l + 0.025, radius * 1.39, trim);
       tube(x, height, l + 0.025, l + 0.027, radius, ink);
       for (const sx of sides)
@@ -228,77 +305,255 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
 }
 function bow(s: Sculpt, metal: number, trim: number, gem: number, crossbow = false) {
   const l = crossbow ? 0.49 : 0.84;
+  s.cylinder(O, 0.032, l * 0.306, wood, Mat.Wood, 8);
   for (const side of sides) {
-    const chain: V[] = [
-      [0, 0, 0],
-      [0, l * side * 0.24, 0.046],
-      [0, l * side * 0.47, 0.021],
-      [0, l * side * 0.78, -0.108],
-      [0, l * side, -0.26],
-      [0, l * side * 0.97, -0.318],
+    // Leaf-shaped laminations narrow into a hooked nock, with a second
+    // brass limb under the tip and a glass channel on the outer face.
+    const cuts = [
+      [0.127, 0, 0.032, 0.031],
+      [0.248, 0.054, 0.04, 0.064],
+      [0.382, 0.082, 0.031, 0.051],
+      [0.564, 0.044, 0.026, 0.042],
+      [0.746, -0.079, 0.023, 0.039],
+      [0.896, -0.218, 0.021, 0.029],
+      [0.993, -0.271, 0.017, 0.019],
+      [0.97, -0.318, 0.011, 0.017],
     ];
-    for (let i = 1; i < chain.length; i++) {
-      const k = i === 1 || i === chain.length - 1;
-      s.rod(chain[i - 1], chain[i], k ? 0.042 : 0.036, k ? trim : metal, Mat.Brass, k ? 0.032 : 0.03, 7);
-      if (i > 1) {
-        const shift: V = [0, 0, 0.034];
-        s.rod(sum(chain[i - 1], shift), sum(chain[i], shift), 0.009, gem, Mat.Light, 0.008, 5);
-      }
-      bolt(s, chain[i], 0.039, trim);
+    const outer = cuts.map(([u, z, , d]) => [0, l * u * side, z + d] as V);
+    s.loft(
+      cuts.map(([u, z, w, d]) => [
+        [0, l * u * side, z + d],
+        [side * w, l * u * side, z + d * 0.33],
+        [side * w, l * u * side, z - d * 0.4],
+        [0, l * u * side, z - d],
+        [-side * w, l * u * side, z - d * 0.4],
+        [-side * w, l * u * side, z + d * 0.33],
+      ]),
+      metal,
+      Mat.Metal,
+      false,
+      true,
+      blend(metal, 0xacc7ce, 0.52),
+    );
+    for (let i = 1; i < cuts.length; i++) {
+      const cap = i < 2 || i >= 6;
+      s.rod(
+        outer[i - 1],
+        outer[i],
+        cap ? 0.014 : 0.008,
+        cap ? trim : gem,
+        cap ? Mat.Brass : Mat.Crystal,
+        cap ? 0.012 : 0.007,
+        5,
+      );
     }
-    s.bind(crossbow ? 0 : 1, () => s.rod(chain.at(-1)!, [0, 0, -0.49], 0.004, cream, Mat.Light, 0.004, 4));
-    s.crystal([0, side * l * 0.28, 0.076], 0.037, 0.152, gem);
+    const root: V = [0, l * 0.213 * side, 0.081];
+    const wing: V = [0, l * 0.458 * side, 0.198];
+    s.rod(root, wing, 0.03, trim, Mat.Brass, 0.003, 6);
+    s.rod(wing, [0, l * 0.551 * side, 0.076], 0.006, trim, Mat.Brass, 0.011, 5);
+    s.crystal([0, side * l * 0.264, 0.135], 0.032, 0.146, gem);
+    s.cylinder([0, l * 0.131 * side, 0], 0.04, 0.029, trim, Mat.Brass, 8);
+    if (s.detail) {
+      for (const d of sides) {
+        const trimPath = cuts.slice(1, 6).map(([u, z, w]): V => [d * (w - 0.0055), l * side * u, z]);
+        s.line(trimPath, 0.006, trim, Mat.Brass, 4);
+      }
+    }
+    const nock: V = [0, l * 0.97 * side, -0.318];
+    bolt(s, nock, 0.023, trim);
+    s.bind(crossbow ? 0 : 1, () => s.rod(nock, [0, 0, -0.49], 0.004, cream, Mat.Light, 0.004, 4));
   }
   s.bind(crossbow ? 0 : 2, () => {
     s.rod([0, 0, -0.52], [0, 0, 0.52], 0.011, cream, Mat.Wood);
-    s.rod([0, 0, 0.45], [0, 0, 0.61], 0.043, gem, Mat.Crystal, 0.002, 5);
+    for (const d of sides) {
+      s.quad(
+        [0, 0, -0.462],
+        [0, 0.042 * d, -0.461],
+        [0, 0.039 * d, -0.36],
+        [0, 0, -0.308],
+        0xc74e35,
+        Mat.Cloth,
+      );
+      s.tri([0, 0.049 * d, 0.424], [0, 0, 0.483], [0, 0, 0.61], trim, Mat.Brass);
+    }
+    s.rod([0, 0, 0.45], [0, 0, 0.61], 0.036, gem, Mat.Crystal, 0.002, 5);
   });
 }
+/** The fuller, ricasso, grinding bevel and edge share one continuous section.
+ * This keeps the inlay on the surface as the sword tapers in two axes. */
 function blade(s: Sculpt, metal: number, trim: number, gem: number, h: number, w: number) {
-  s.cylinder([0, -0.052, 0], w * 0.25, 0.41, wood, Mat.Wood, 9);
-  for (let i = 0; i < 5; i++) s.cylinder([0, 0.084 - i * 0.067, 0], w * 0.28, 0.018, trim, Mat.Brass, 8);
-  s.oval([0, -0.242, 0], [w * 0.47, 0.072, w * 0.47], trim, Mat.Brass, 8, 4);
-  s.box([0, 0.169, 0], [w * 3, 0.095, 0.12], metal, Mat.Metal, 0.025);
-  for (const side of sides) {
-    s.rod([w * 0.56 * side, 0.152, 0], [w * 1.9 * side, 0.302, 0], 0.068, trim, Mat.Brass, 0.014);
-    s.rod([w * side, 0.162, 0], [w * 1.45 * side, 0.09, 0], 0.041, trim, Mat.Brass, 0.002);
+  const scale = w / 0.154;
+  const leather = 0x592f2b;
+  s.cylinder([0, -0.052, 0], w * 0.25, 0.41, leather, Mat.Wood, 9);
+  for (const y of [0.102, -0.178]) s.cylinder([0, y, 0], w * 0.34, 0.031, trim, Mat.Brass, 8);
+  if (s.detail) {
+    for (let i = 0; i < 6; i++)
+      s.group(T(0, 0.071 - i * 0.042, 0, 0.19), () =>
+        s.cylinder(O, w * 0.265, 0.013, i % 3 ? wood : trim, Mat.Wood, 8),
+      );
   }
-  const profiles: [number, number][] = [
-    [0.18, 0.66],
-    [h * 0.26, 0.98],
-    [h * 0.34, 0.84],
-    [h * 0.76, 1.04],
-    [h, 0.008],
-  ];
   s.lathe(
-    O,
-    profiles.map(([y, k]) => [y, k * w, k * w * 0.295]),
-    0xb2c6e0,
-    Mat.Metal,
-    4,
-    false,
-    true,
-    0xeaf0ff,
+    [0, -0.243, 0],
+    [
+      [-0.071, w * 0.14],
+      [-0.022, w * 0.415],
+      [0.017, w * 0.415],
+      [0.06, w * 0.217],
+    ],
+    trim,
+    Mat.Brass,
+    8,
   );
+  s.cylinder([0, -0.246, 0], w * 0.43, 0.024, metal, Mat.Metal, 8);
+  s.cylinder([0, 0.169, 0], w * 0.31, 0.094, ink, Mat.Metal, 8);
+  const bladeStart = 0.187;
+  const y = (u: number) => bladeStart + (h - bladeStart) * u;
+  const dark = blend(ink, metal, 0.31);
+  const ridge = blend(metal, 0xa6c0dc, 0.27);
+  // Distance from the guard, width, thickness, width of the grooved inlay.
+  const cuts = [
+    [0, 0.605, 0.907, 0.304],
+    [0.107, 0.838, 1, 0.428],
+    [0.156, 0.864, 1, 0.403],
+    [0.211, 0.731, 0.967, 0.296],
+    [0.678, 0.637, 0.757, 0.219],
+    [0.799, 0.574, 0.654, 0.136],
+    [0.88, 0.387, 0.481, 0.017],
+  ];
+  const bands = [dark, trim, ridge, 0x8097b5, 0xd8e7ff];
+  const tip: V = [0, h, 0];
+  for (const face of sides) {
+    for (const hand of sides) {
+      let last: V[] = [];
+      const winding = face === hand;
+      for (const [u, width, thickness, channel] of cuts) {
+        const at = (x: number, z: number): V => [x * w * hand, y(u), z * w * face * thickness];
+        const row = [
+          at(0, 0.128),
+          at(channel * 0.78, 0.135),
+          at(channel, 0.231),
+          at(0.61 * width, 0.19),
+          at(0.78 * width, 0.124),
+          at(width, 0),
+        ];
+        for (let j = 0; j + 1 < last.length; j++) {
+          const mat = j === 1 ? Mat.Brass : Mat.Metal;
+          const pigment = u > 0.799 && j < 3 ? ridge : bands[j];
+          if (winding) s.quad(last[j], last[j + 1], row[j + 1], row[j], pigment, mat);
+          else s.quad(last[j + 1], last[j], row[j], row[j + 1], pigment, mat);
+        }
+        last = row;
+      }
+      for (let j = 0; j + 1 < last.length; j++) {
+        const a = last[j],
+          b = last[j + 1];
+        s.tri(winding ? a : b, winding ? b : a, tip, j < 4 ? 0x9ab5d7 : bands[j], Mat.Metal);
+      }
+    }
+    // A diamond and two separated rays. Keep the taper clear of the beveled lips.
+    const inset = (x: number, u: number, z: number): V => [face * x * w, y(u), face * w * z];
+    for (const side of sides) {
+      const a = inset(0, 0.071, 0.15);
+      const b = inset(0.241 * side, 0.141, 0.15);
+      const c = inset(0, 0.251, 0.147);
+      const d = inset(0, 0.141, 0.21);
+      s.tri(a, side > 0 ? b : d, side > 0 ? d : b, gem, Mat.Crystal);
+      s.tri(c, side > 0 ? d : b, side > 0 ? b : d, tint(gem, 0.86), Mat.Crystal);
+    }
+    s.tri(inset(-0.057, 0.271, 0.145), inset(0.057, 0.271, 0.145), inset(0, 0.633, 0.11), gem, Mat.Light);
+    s.tri(inset(-0.05, 0.657, 0.11), inset(0.05, 0.657, 0.11), inset(0, 0.749, 0.104), gem, Mat.Crystal);
+  }
+  // Twin swept quillons cradle the same diamond as the Vanguard's belt.
+  for (const hand of sides) {
+    const guard = (x: number, y: number, z: number): V => [x * w * hand, 0.167 + y * scale, z * scale * hand];
+    const sections = [
+      [0, -0.044, 0.055, 0.051],
+      [0.68, -0.053, 0.075, 0.049],
+      [1.32, -0.018, 0.086, 0.037],
+      [1.8, 0.079, 0.142, 0.012],
+    ];
+    let previous: V[] = [];
+    for (const [x, bottom, top, z] of sections) {
+      const ring: V[] = [
+        guard(x, bottom, 0),
+        guard(x, bottom * 0.76 + top * 0.24, z),
+        guard(x, bottom * 0.38 + top * 0.62, z * 1.05),
+        guard(x, top, 0),
+        guard(x, bottom * 0.38 + top * 0.62, -z * 1.05),
+        guard(x, bottom * 0.76 + top * 0.24, -z),
+      ];
+      for (let n = 0; n < previous.length; n++) {
+        const k = (n + 1) % ring.length;
+        const inset = n === 1 || n === 4;
+        s.quad(
+          previous[n],
+          ring[n],
+          ring[k],
+          previous[k],
+          inset ? metal : trim,
+          inset ? Mat.Metal : Mat.Brass,
+        );
+      }
+      previous = ring;
+    }
+    for (let i = 1; i < previous.length - 1; i++)
+      s.tri(previous[0], previous[i + 1], previous[i], trim, Mat.Brass);
+    s.group(T(0, 0.183, 0.047 * hand * scale, 0, 0, PI / 4, scale), () => {
+      s.box(O, [0.137, 0.137, 0.035], trim, Mat.Brass, 0.009);
+      s.box(O, [0.102, 0.102, 0.044], ink, Mat.Metal, 0.006);
+      s.box(O, [0.077, 0.077, 0.067], gem, Mat.Crystal, 0.018);
+    });
+  }
+}
+/** Follow both contours of the Reaper's crescent. Along the sweep each
+ * section crosses the cutting edge, a light guide, steel, a gilded fillet
+ * and a dark spine. The two sides of the blade meet at both points. */
+function crescent(s: Sculpt, h: number, metal: number, trim: number, gem: number) {
+  // edge Y/Z, spine Y/Z and half thickness.
+  const stations = [
+    [-0.077, 0.002, 0.143, -0.032, 0.039],
+    [-0.041, 0.106, 0.183, 0.133, 0.041],
+    [0.003, 0.308, 0.209, 0.341, 0.039],
+    [0.009, 0.455, 0.182, 0.557, 0.035],
+    [-0.04, 0.614, 0.119, 0.747, 0.031],
+    [-0.148, 0.762, 0.018, 0.888, 0.023],
+    [-0.263, 0.873, -0.154, 0.976, 0.017],
+  ];
+  const back: V = [0, h + 0.151, -0.36];
+  const tip: V = [0, h - 0.46, 1.02];
   for (const side of sides) {
-    s.tri(
-      [0, 0.185, w * 0.31 * side],
-      [w * 0.66, h * 0.32, w * 0.093 * side],
-      [0, h * 0.904, w * 0.088 * side],
-      metal,
-      Mat.Metal,
-    );
-    s.tri(
-      [0, 0.185, w * 0.31 * side],
-      [-w * 0.66, h * 0.32, w * 0.093 * side],
-      [0, h * 0.904, w * 0.088 * side],
-      metal,
-      Mat.Metal,
-    );
-    s.rod([0, 0.192, w * 0.32 * side], [0, h * 0.83, w * 0.207 * side], w * 0.061, gem, Mat.Light, 0.002, 5);
-    s.group(T(0, 0.191, 0.062 * side, 0, 0, PI / 4), () => {
-      s.box(O, [0.117, 0.117, 0.032], trim, Mat.Brass, 0.012);
-      s.box(O, [0.078, 0.078, 0.042], gem, Mat.Crystal, 0.012);
+    const bands = [0xe3f4ff, gem, 0x829cbe, blend(metal, 0x8097ad, 0.32), trim, metal, ink];
+    const sections = stations.map(([ey, ez, sy, sz, r]) => {
+      const at = (u: number, x: number): V => [x * side * r, h + mix(ey, sy, u), mix(ez, sz, u)];
+      return [
+        at(0, 0),
+        at(0.101, 0.211),
+        at(0.183, 0.294),
+        at(0.406, 0.696),
+        at(0.608, 0.727),
+        at(0.664, 0.945),
+        at(0.895, 1),
+        at(1, 0),
+      ];
+    });
+    for (const [i, pigment] of bands.entries()) {
+      const mat = i === 1 ? Mat.Crystal : i === 4 ? Mat.Brass : Mat.Metal;
+      const a = side > 0 ? i : i + 1,
+        b = side > 0 ? i + 1 : i;
+      const first = sections[0],
+        last = sections.at(-1)!;
+      s.tri(back, first[b], first[a], pigment, mat);
+      for (let j = 1; j < sections.length; j++) {
+        const prev = sections[j - 1],
+          next = sections[j];
+        s.quad(prev[a], prev[b], next[b], next[a], pigment, mat);
+      }
+      s.tri(last[a], last[b], tip, pigment, mat);
+    }
+    s.group(T(0.042 * side, h + 0.052, 0, 0, 0, (-side * PI) / 2), () => {
+      s.cylinder(O, 0.091, 0.023, trim, Mat.Brass, 10);
+      s.cylinder([0, 0.011, 0], 0.067, 0.006, ink, Mat.Metal, 10);
+      s.cylinder([0, 0.014, 0], 0.045, 0.006, gem, Mat.Crystal, 4);
     });
   }
 }
@@ -308,10 +563,22 @@ function staff(s: Sculpt, id: number, metal: number, trim: number, gem: number) 
     hammer = id === 12;
   const h = wand ? 0.44 : scythe ? 1.12 : hammer ? 0.84 : 0.99;
   const low = wand ? -0.114 : hammer ? -0.31 : -0.86;
-  s.rod([0, low, 0], [0, h, 0], wand ? 0.027 : 0.039, metal, Mat.Metal, wand ? 0.034 : 0.044, 10);
-  for (const y of [low, h * 0.59, h * 0.71, h * 0.86, h]) {
-    s.cylinder([0, y, 0], wand ? 0.043 : 0.063, wand ? 0.032 : 0.054, trim, Mat.Brass, 8);
+  const r = wand ? 0.028 : 0.039;
+  s.rod([0, low, 0], [0, h, 0], r * 0.85, metal, Mat.Metal, r * 1.094, 10);
+  s.cylinder(O, r * 1.048, wand ? 0.164 : 0.237, 0x6a372c, Mat.Wood, 9);
+  for (const y of [low, h * 0.631, h * 0.831, h, wand ? 0.071 : 0.128]) {
+    s.cylinder([0, y, 0], r * 1.47, wand ? 0.022 : 0.031, trim, Mat.Brass, 8);
   }
+  if (s.detail)
+    for (const hand of sides) {
+      const crest: V = [hand * r * 1.009, h * 0.631, 0];
+      const lip: V = [hand * r * 1.08, h * 0.811, 0];
+      s.rod(crest, lip, 0.009, gem, Mat.Light, 0.007, 5);
+      // Keep these tapered ferrules tight to the shaft, including its narrow heel.
+      s.rod([hand * r * 0.934, wand ? 0.086 : 0.146, 0], crest, 0.004, trim, Mat.Brass, 0.008, 5);
+      if (!wand && !hammer)
+        s.rod([r * 0.938 * hand, -0.117, 0], [r * 0.843 * hand, low, 0], 0.004, trim, Mat.Brass, 0.009, 5);
+    }
   s.crystal([0, low - 0.056, 0], 0.055, 0.186, gem);
   if (hammer) {
     s.box([0, h, 0], [0.37, 0.364, 0.55], metal, Mat.Metal, 0.065);
@@ -324,35 +591,66 @@ function staff(s: Sculpt, id: number, metal: number, trim: number, gem: number) 
       });
     }
   } else if (scythe) {
-    const near: V[] = [
-      [0, h - 0.073, 0],
-      [0, h, 0.28],
-      [0, h - 0.016, 0.53],
-      [0, h - 0.132, 0.78],
-      [0, h - 0.46, 1.02],
-    ];
-    const far: V[] = [
-      [0, h + 0.153, -0.36],
-      [0, h + 0.193, 0.31],
-      [0, h + 0.124, 0.64],
-      [0, h - 0.018, 0.87],
-      near[4],
-    ];
-    for (let i = 1; i < near.length; i++) {
-      s.quad(near[i - 1], near[i], far[i], far[i - 1], 0xcfddf1, Mat.Metal);
-      s.rod(far[i - 1], far[i], 0.058, metal, Mat.Metal, 0.013);
-      s.rod(near[i - 1], near[i], 0.018, gem, Mat.Light, 0.007);
-    }
-    s.group(T(0, h + 0.037, 0, 0, 0, PI * 0.5), () => cog(s, O, 0.132, trim));
+    crescent(s, h, metal, trim, gem);
   } else {
     s.group(T(0, h, 0, 0, 0, 0, wand ? 0.55 : 1), () => {
+      // Swept leaves cradle a detached gem at the casting socket.
       for (const side of sides) {
-        s.rod([0, -0.153, 0], [side * 0.184, 0.072, 0], 0.064, trim, Mat.Brass, 0.042);
-        s.rod([side * 0.184, 0.072, 0], [side * 0.123, 0.273, 0], 0.043, trim, Mat.Brass, 0.005);
-        s.crystal([side * 0.25, 0.114, 0], 0.042, 0.124, gem);
+        const path: V[] = [
+          [0, -0.147, 0],
+          [side * 0.116, -0.061, 0],
+          [side * 0.189, 0.058, 0],
+          [side * 0.192, 0.16, 0],
+          [side * 0.127, 0.269, 0],
+        ];
+        s.loft(
+          path.map(([x, y], i) => {
+            const w = [0.049, 0.052, 0.039, 0.026, 0.003][i];
+            return [
+              [x - w, y, 0],
+              [x - w * 0.36, y, w * 0.88],
+              [x + w * 0.613, y, w * 0.773],
+              [x + w, y, 0],
+              [x + w * 0.613, y, -w * 0.773],
+              [x - w * 0.36, y, -w * 0.88],
+            ];
+          }),
+          trim,
+          Mat.Brass,
+          false,
+          true,
+          blend(trim, cream, 0.611),
+        );
+        const vane: V = [side * 0.237, 0.016, 0];
+        s.rod(path[1], vane, 0.031, metal, Mat.Metal, 0.019, 6);
+        s.rod(vane, [side * 0.283, 0.145, 0], 0.021, trim, Mat.Brass, 0.003, 6);
+        s.crystal([side * 0.241, 0.127, 0], 0.037, 0.149, gem);
+        if (s.detail)
+          for (const face of sides) {
+            s.rod(
+              [side * 0.124, -0.067, face * 0.041],
+              [side * 0.178, 0.058, face * 0.033],
+              0.012,
+              metal,
+              Mat.Metal,
+              0.014,
+              6,
+            );
+            s.rod(
+              [side * 0.178, 0.058, face * 0.033],
+              [side * 0.164, 0.194, face * 0.019],
+              0.013,
+              metal,
+              Mat.Metal,
+              0.002,
+              5,
+            );
+          }
       }
-      s.crystal([0, 0.131, 0], 0.108, 0.344, gem);
-      s.group(T(0, 0.131, 0, 0.12, 0.87), () => s.hoop(O, 0.21, 0.012, gem, Mat.Light));
+      s.crystal([0, 0.131, 0], 0.093, 0.344, gem, Mat.Crystal, 6);
+      const facets = s.detail ? 20 : 10;
+      s.group(T(0, 0.131, 0, 0.12, 0.87), () => s.hoop(O, 0.205, 0.009, trim, Mat.Brass, facets, 4));
+      s.group(T(0, 0.131, 0, -0.09, -0.946), () => s.hoop(O, 0.192, 0.006, gem, Mat.Light, facets, 4));
     });
   }
 }
@@ -369,6 +667,16 @@ export function weaponModel(s: Sculpt, id: number, element = 0, skin = 0) {
     s.box([0, 0.162, 0.22], [0.147, 0.052, 0.538], metal, Mat.Metal, 0.014);
     s.box([0, 0.06, -0.21], [0.131, 0.18, 0.085], trim, Mat.Brass, 0.017);
     s.box(O, [0.071, 0.184, 0.076], metal, Mat.Metal, 0.012);
+    s.box([0, 0.047, 0.243], [0.118, 0.064, 0.681], metal, Mat.Metal, 0.014);
+    for (const d of sides) {
+      s.group(T(0.068 * d, 0.076, 0.105, 0, 0, (-d * PI) / 2, 0.064), () => gauge(s, trim, gem));
+      s.rod([0.053 * d, 0.046, -0.161], [0.053 * d, 0.104, 0.043], 0.005, trim, Mat.Brass, 0.012, 5);
+      s.rod([0.056 * d, 0.076, 0.169], [0.056 * d, 0.072, 0.576], 0.011, trim, Mat.Brass, 0.006, 5);
+      if (s.detail)
+        for (const z of [0.329, 0.397, 0.465])
+          s.box([0.06 * d, 0.045, z], [0.009, 0.021, 0.035], gem, Mat.Crystal);
+    }
+    s.box([0, 0.083, 0.589], [0.128, 0.132, 0.052], trim, Mat.Brass, 0.013);
   } else if ([7, 8, 11, 12].includes(id)) staff(s, id, metal, trim, gem);
   else if (id === 9) blade(s, metal, trim, gem, 1.395, 0.154);
   else if (id === 10) blade(s, metal, trim, gem, 0.63, 0.079);

@@ -21,7 +21,7 @@ import {
   O,
 } from './sculpt';
 import { cream, ink, iron, steel, wood, bolt, cog, arc, flask, shield } from './weapons';
-import { head, irisJoint } from './faces';
+import { head, irisJoint, pupilJoint } from './faces';
 import { type Cut, shape, flute, strand, curve, piping, tab, seam } from './tailor';
 
 export const J = {
@@ -46,6 +46,7 @@ export const J = {
   armourL: 18,
   armourR: 19,
   eyes: irisJoint,
+  pupils: pupilJoint,
 } as const;
 const costumeColors = [
   0, 0xdf472c, 0x68ba56, 0xae6842, 0xdf79f3, 0x76ceff, 0xfb7035, 0x61dace, 0x8e8bef, 0x65768d, 0xda73ff,

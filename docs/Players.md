@@ -10,11 +10,15 @@ The red gates are where enemies enter. The Heartstones are what you defend. Losi
 
 Open the game in a desktop browser with WebGPU and hardware acceleration. Open [the public game](https://relicdefenders.ykdbonte.dev) or use the HTTPS address your host gave you. If you're running the [local game](../README.md#local-game), open [localhost on port 4210](http://localhost:4210).
 
-1. Choose **Play as guest** or sign in. Pick a hero, customize them and select **Enter camp**. The Engineer starts with an assault rifle, a shotgun and a turret that can hit flying enemies. On a guest-only server, keep using the same browser profile. If the host offers account linking, [link your save](#keeping-your-save) before signing out or clearing browser data.
+The public game currently uses guest saves. Keep your browser profile and site data to keep access to that save.
+
+1. Choose **Play as guest** or sign in if offered. Compare the six starting classes. Use **Portrait** and **Full body** to check your hero's appearance, then select **Enter camp**. The Engineer starts with an assault rifle, a shotgun and a turret that can hit flying enemies. On a guest-only server, keep using the same browser profile. If the host offers account linking, [link your save](#keeping-your-save) before signing out or clearing browser data.
 2. Select **Play** and choose **Campaign**. Use **Find map** to pick **Emberfall Keep**. Set the difficulty to **Normal**, leave **Modifiers** empty and choose **Start mission**. The first preparation has no time limit.
 3. Press **Tab**. Follow the dotted routes from all three gates to the Heartstone. Select **Remote build**. As the Engineer, choose **1** for a **Bolt turret**. Place one beside a bend, then check **Range** to see how much of the approach it covers. Cover each route before doubling up.
 4. Close the map and press **Enter** when ready. Click in the world to aim. Hold the left mouse button to fire, try the right button for a different attack and use your abilities to break up groups. Watch for enemies slipping past the towers.
 5. After each wave, you have 45 seconds to repair, upgrade and reposition. Open the map and check **Kills**. A quiet turret may be more useful at the next junction. On wave five, flank the Cinder Marshal's shield and finish the remaining enemies to earn the victory chest.
+
+Check the mission summary before travelling. **Loot at risk** warns you when losing can cost unprotected gear. In battle the weapon panel shows the rounds remaining and the full magazine size. A reload prompt appears with about a fifth of a magazine left. While reloading, watch the countdown. Open the radial menu and check the center caption to see which action is selected.
 
 **Mana** pays for construction, upgrades and repairs. **Defense Units (DU)** limit how much you can have deployed. Only the builder can change a defense. You can manage it remotely during preparation. During combat, get within 10 metres. Choose a final evolution when upgrading to tier five. Selling returns 80% of the mana invested, rounded down.
 

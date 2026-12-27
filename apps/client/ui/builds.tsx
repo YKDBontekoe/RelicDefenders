@@ -717,7 +717,7 @@ export function Inventory() {
           </div>
         ) : g ? (
           <>
-            <div class="scroll stack grow">
+            <div class="scroll stack grow itemInspector" key={g.id}>
               <div class="row between">
                 <small>
                   {held

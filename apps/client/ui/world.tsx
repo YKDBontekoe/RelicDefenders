@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock,
   Compass,
+  Crown,
   DoorOpen,
   Flame,
   Heart,
@@ -15,7 +16,10 @@ import {
   Rabbit,
   Search,
   Shield,
+  ShieldCheck,
   Star,
+  Swords,
+  TriangleAlert,
   Users,
   Wind,
 } from 'lucide-preact';
@@ -78,6 +82,7 @@ export function World() {
   const best = p.bests[[map, d.mode, d.difficulty].join('-')];
   const fav = p.favorites.includes(map),
     actual = dailyRun ? daily().mode : d.mode;
+  const activity = modes[actual];
   const ids = maps
     .map((_, i) => i)
     .filter(
@@ -118,6 +123,7 @@ export function World() {
               <div class="kicker">{filter ? 'Destinations' : 'Activity'}</div>
               <IconButton title={filter ? 'Activities' : 'Find map'} onClick={() => setFilter(!filter)}>
                 {filter ? <ChevronLeft /> : <Search />}
+                {filter ? 'Activities' : 'Find map'}
               </IconButton>
             </div>
             {filter ? (
@@ -134,8 +140,14 @@ export function World() {
                 </Button>
                 <div class="scroll stack tight">
                   {ids.map((i) => (
-                    <button class="mode" aria-pressed={i === map} onClick={() => choose(i)}>
-                      {maps[i].name}
+                    <button
+                      class="mode"
+                      aria-label={maps[i].name}
+                      aria-pressed={i === map}
+                      onClick={() => choose(i)}
+                    >
+                      <span class="mapIndex">{String(i + 1).padStart(2, '0')}</span>
+                      <span>{maps[i].name}</span>
                       {p.favorites.includes(i) && <Star />}
                     </button>
                   ))}
@@ -156,7 +168,7 @@ export function World() {
                       aria-pressed={i === d.mode}
                     >
                       <Icon />
-                      {m.name}
+                      <span>{m.name}</span>
                     </button>
                   );
                 })}
@@ -195,10 +207,10 @@ export function World() {
         </div>
         <Panel class="details">
           <div class="sceneCard">
-            <Art sheet="lands" n={map} />
-            <div>
+            <Art sheet="lands" n={map} key={map} />
+            <div key={'region' + map}>
               <div class="kicker">
-                {zone.size} · {zone.weather}
+                Region {String(map + 1).padStart(2, '0')} · {zone.size} · {zone.weather}
               </div>
               <h2>{zone.name}</h2>
             </div>
@@ -211,18 +223,24 @@ export function World() {
             </IconButton>
           </div>
           <div class="facts row between">
-            <span>
-              <Users /> {mode.min}–{mode.max}
+            <span title="Party size">
+              <Users /> {activity.min}–{activity.max}
             </span>
-            <span>
-              <Clock /> {mode.duration}
+            <span title="Expected duration">
+              <Clock /> {activity.duration}
             </span>
             <span>
               <DoorOpen /> {zone.gates} gates
             </span>
-            <span>
-              <Heart /> {zone.objectives}
-            </span>
+            {actual === 1 ? (
+              <span title="No towers or abilities">
+                <Swords /> Weapons only
+              </span>
+            ) : (
+              <span title="Heartstones">
+                <Heart /> {zone.objectives} {zone.objectives === 1 ? 'stone' : 'stones'}
+              </span>
+            )}
           </div>
           <Tabs
             tabs={[
@@ -234,37 +252,54 @@ export function World() {
             value={tab}
             onChange={setTab}
           />
-          <div class="scroll stack grow missionCopy" key={tab}>
+          <div class="scroll stack grow missionCopy" key={map + '-' + d.mode + '-' + tab}>
             {tab === 0 ? (
               <>
                 <Head
                   extra={
-                    <small>
-                      {best
-                        ? 'Best ' + ([1, 6].includes(d.mode) ? 'wave ' + best : timer(best))
-                        : mode.risk
-                          ? 'At risk'
-                          : 'Keep pickups'}
+                    <small class={'missionRisk ' + (activity.risk ? 'warn' : 'aqua')}>
+                      {activity.risk ? (
+                        <>
+                          <TriangleAlert /> Loot at risk
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck /> Keep pickups
+                        </>
+                      )}
                     </small>
                   }
                 >
                   {dailyRun ? 'Today · ' : ''}
-                  {modes[actual].name}
+                  {activity.name}
                 </Head>
-                <p>{modes[actual].description}</p>
+                <p>{activity.description}</p>
                 <div class="missionMechanic">
-                  {actual === 0 && <strong>{zone.waves} waves</strong>}
+                  <strong>{actual === 0 ? zone.waves + ' waves' : 'Region tactic'}</strong>
                   <p>{zone.mechanic}</p>
                 </div>
                 <hr />
-                <Head extra={<small class="honey">{uniques[map].name}</small>}>{zone.boss}</Head>
+                <Head
+                  extra={
+                    <small class="honey" title="Signature item">
+                      {uniques[map].name}
+                    </small>
+                  }
+                >
+                  <Crown /> {zone.boss}
+                </Head>
                 <p>{zone.counter}</p>
                 <small class="rosterPreview">
                   {zone.roster.map((i) => (
                     <span title={enemies[i].counter}>{enemies[i].name}</span>
                   ))}
                 </small>
-                <small class="difficultyText">{difficulties[Math.min(6, d.difficulty)].description}</small>
+                <div class="difficultyText">
+                  <small>{difficulties[Math.min(6, d.difficulty)].description}</small>
+                  {best !== undefined && (
+                    <small>Best {[1, 6].includes(d.mode) ? 'wave ' + best : timer(best)}</small>
+                  )}
+                </div>
               </>
             ) : tab === 1 ? (
               <>

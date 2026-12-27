@@ -1,19 +1,8 @@
 import { type ComponentChildren, type JSX } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import { cancelKey } from '../settings';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Coins,
-  Diamond,
-  Flame,
-  Gem,
-  LockKeyhole,
-  Settings,
-  Star,
-  Users,
-  X,
-} from 'lucide-preact';
+import { ChevronLeft, ChevronRight, LockKeyhole, Settings, Star, Users, X } from 'lucide-preact';
+import { currencies, CurrencyMark } from './insignia';
 import { abilities, classes, defenses, elements, pets, weapons } from '../../../packages/content';
 import {
   affixText,
@@ -200,22 +189,19 @@ export function ItemArt({ gear: g, size }: { gear: Pick<Gear, 'weapon' | 'slot' 
     </span>
   );
 }
-const moneyIcons = { gold: Coins, essence: Flame, crystals: Gem, valor: Diamond };
 export function Purse({ balances }: { balances?: Partial<Money> }) {
   const money = balances ?? profile.value?.money;
   return money ? (
     <div class="money">
-      {(Object.keys(moneyIcons) as (keyof Money)[]).map((key) => {
-        const Icon = moneyIcons[key];
-        return (
+      {currencies.map(
+        (key) =>
           money[key] !== undefined && (
             <span title={currencyNames[key]} class={key}>
-              <Icon size={16} />
+              <CurrencyMark coin={key} />
               {fmt(money[key])}
             </span>
-          )
-        );
-      })}
+          ),
+      )}
     </div>
   ) : null;
 }
@@ -339,7 +325,7 @@ export function GearDetails({ g, p = me(), compact = false }: { g: Gear; p?: Pro
   const t = tiers[g.tier],
     e = elements[g.element];
   return (
-    <div class="gearDetails">
+    <div class="gearDetails" style={{ '--grade': t.color }}>
       <div class="row">
         <ItemArt gear={g} size={52} />
         <div>
@@ -368,12 +354,12 @@ export function GearDetails({ g, p = me(), compact = false }: { g: Gear; p?: Pro
       <p class="aqua">{formatStats(baseStats(g))}</p>
       {!compact &&
         g.affixes.map((a) => (
-          <div class="row between">
+          <div class="row between itemAffix" style={{ '--quality': quality(a) + '%' }}>
             <span>
               {a.locked && <LockKeyhole size={13} />} {affixText(a)}
               {a.masterwork > 0 ? ' ★' + a.masterwork : ''}
             </span>
-            <small>
+            <small title="Range · Roll quality">
               {a.min}–{a.max} · {quality(a)}%
             </small>
           </div>

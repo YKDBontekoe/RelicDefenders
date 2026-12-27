@@ -25,9 +25,54 @@
 .padBinding > b {
   flex: 1;
 }
-.pref input[type='checkbox'] {
-  width: 1.55em;
-  height: 1.55em;
+@media (forced-colors: none) {
+  .pref input[type='checkbox'] {
+    appearance: none;
+    display: grid;
+    place-items: center start;
+    width: 2.75em;
+    height: 1.48em;
+    padding: 0 0.36em;
+    background: #05111dc9;
+    border: 1px solid #aebed364;
+    border-radius: 2px;
+    transition:
+      background 0.2s,
+      border-color 0.2s;
+  }
+  .pref input[type='checkbox']::after {
+    content: '';
+    display: block;
+    width: 0.72em;
+    height: 0.72em;
+    background: #afbecd;
+    transition:
+      translate 0.24s var(--ease),
+      rotate 0.24s var(--ease);
+  }
+  .pref input[type='checkbox']:checked {
+    background: #30615e8c;
+    border-color: #9af9e8af;
+  }
+  .pref input[type='checkbox']:checked::after {
+    translate: 1.14em;
+    rotate: 45deg;
+    background: var(--arc);
+    box-shadow: 0 0 9px #57efde66;
+  }
+  .pref input[type='checkbox']:focus-visible {
+    outline-offset: 3px;
+  }
+}
+.settingsNav nav .btn {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.settingsNav nav .btn[aria-pressed='true'] {
+  background: linear-gradient(100deg, #f8c46c24, transparent);
+  box-shadow: inset 2px 0 var(--gold);
+  color: var(--gold);
 }
 .pref.slider input {
   width: 47%;

@@ -8,6 +8,7 @@ import {
   BookOpen,
   ChevronRight,
   Clock,
+  Crown,
   Heart,
   Plus,
   RotateCcw,
@@ -18,7 +19,7 @@ import {
   BookMarked,
   ShieldHalf,
 } from 'lucide-preact';
-import { classes, defenses, featured, maps, modes, weapons } from '../../../packages/content';
+import { abilities, classes, defenses, featured, maps, modes, weapons } from '../../../packages/content';
 import {
   armorSkins,
   bodyTypes,
@@ -34,6 +35,7 @@ import {
   voices,
   xpRequired,
   type Appearance,
+  type Hero,
 } from '../../../packages/progression';
 import {
   act,
@@ -51,7 +53,6 @@ import {
   selectedHero,
   user,
   working,
-  type Screen,
 } from '../store';
 import { join, headquarters } from '../net';
 import { key } from '../settings';
@@ -72,6 +73,7 @@ import {
   Tool,
   useScene,
 } from './common';
+import { Insignia, type Hall } from './insignia';
 import './camp.css';
 
 export const editId = signal('');
@@ -232,11 +234,14 @@ export function CreateHero() {
                     }}
                   >
                     <Art sheet="heroes" n={i} />
+                    <span>{h.name}</span>
                   </button>
                 ))}
               </div>
             )}
-            <h2 class="className">{hero.name}</h2>
+            <h2 class="className" key={c}>
+              {hero.name}
+            </h2>
             <div class="row classVitals">
               <span>
                 <Heart size={16} class="warn" /> {hero.hp} health
@@ -378,7 +383,7 @@ export function CreateHero() {
     </main>
   );
 }
-const hall: [Screen, string][] = [
+const hall: [Hall, string][] = [
   ['roster', 'Heroes'],
   ['inventory', 'Inventory'],
   ['skills', 'Skills'],
@@ -443,6 +448,7 @@ export function Camp() {
           <div class="journeyList">
             <button class="journey primary" onClick={() => go('world')}>
               <span>Play</span>
+              <ArrowRight />
             </button>
             <button class="journey" onClick={() => void headquarters()}>
               <span>Headquarters</span>
@@ -451,6 +457,7 @@ export function Camp() {
           <nav class="campnav" aria-label="Hero management">
             {hall.map(([k, label]) => (
               <button aria-label={label} onClick={() => go(k)}>
+                <Insignia name={k} />
                 <span>{label}</span>
                 {(k === 'inventory' || k === 'skills') && <kbd>{key(k)}</kbd>}
               </button>
@@ -484,7 +491,7 @@ export function Camp() {
               <div class="eventCopy">
                 <span class="kicker">
                   <Compass />
-                  Featured expedition
+                  Featured region
                 </span>
                 <h3>{maps[event].name}</h3>
                 <span class="row between">
@@ -502,7 +509,9 @@ export function Camp() {
                 <button class="challenge" title={c.name} onClick={() => go('challenges')}>
                   <div class="row between full">
                     <span>{c.description}</span>
-                    <b>{c.claimed ? 'Claimed' : c.progress + '/' + c.goal}</b>
+                    <b class={c.progress >= c.goal ? 'aqua' : ''}>
+                      {c.claimed ? 'Claimed' : c.progress >= c.goal ? 'Ready' : c.progress + ' / ' + c.goal}
+                    </b>
                   </div>
                   <Bar val={c.progress} max={c.goal} />
                 </button>
@@ -530,7 +539,9 @@ export function Camp() {
               go('roster');
             }}
           >
-            <span class="heroName">{hero.name}</span>
+            <span class="heroName" key={hero.id}>
+              {hero.name}
+            </span>
             <span class="degree">
               {classes[hero.classId].name} · Level {hero.level}
             </span>
@@ -544,11 +555,12 @@ export function Camp() {
                 <button
                   class="deckPortrait"
                   aria-label={'Choose ' + h.name}
-                  title={h.name}
+                  title={i === 0 ? h.name + ' · Deck leader' : h.name}
                   aria-pressed={hero.id === h.id}
                   onClick={() => chooseHero(i)}
                 >
                   <Art sheet="heroes" n={h.classId} />
+                  {i === 0 && <Crown aria-hidden="true" />}
                 </button>
               ))}
             {deck.length < 4 && (
@@ -584,6 +596,31 @@ export function Camp() {
     </main>
   );
 }
+function RosterKit({ hero }: { hero: Hero }) {
+  const specialty = classes[hero.classId];
+  return (
+    <div class="rosterKit stack" key={hero.id}>
+      <div class="kicker">{specialty.name}</div>
+      <p>{specialty.passive}</p>
+      <div class="row between">
+        <small>Abilities</small>
+        <div class="row tight">
+          {[...hero.abilities, hero.ultimate].map((id) => (
+            <Art sheet="abilities" n={id} title={abilities[id].name} />
+          ))}
+        </div>
+      </div>
+      <div class="row between">
+        <small>Defenses</small>
+        <div class="row tight">
+          {hero.defenses.map((id) => (
+            <Art sheet="defenses" n={id} title={defenses[id].name} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 export function Roster() {
   const p = me(),
     h = selectedHero(p),
@@ -594,7 +631,7 @@ export function Roster() {
     void act({ type: 'deck', deck: ids }, 'Deck updated');
   }
   return (
-    <Shell title="Hero roster">
+    <Shell title="Hero roster" class="rosterPage">
       <Panel class="rail" kicker={p.heroes.length + ' / 24 heroes'} title="Your company">
         <div class="scroll stack grow">
           {p.heroes.map((hero) => (
@@ -610,11 +647,16 @@ export function Roster() {
                   {classes[hero.classId].name} · Lv. {hero.level}
                 </small>
               </div>
-              {p.deck.includes(hero.id) && <kbd>{p.deck.indexOf(hero.id) + 1}</kbd>}
+              {hero.id === p.deck[0] ? (
+                <Crown class="honey" aria-label="Deck leader" />
+              ) : (
+                p.deck.includes(hero.id) && <kbd>{p.deck.indexOf(hero.id) + 1}</kbd>
+              )}
             </button>
           ))}
         </div>
-        <Button accent="gold" disabled={p.heroes.length >= 24} onClick={() => startHero()}>
+        <RosterKit hero={h} />
+        <Button class="cta" accent="gold" disabled={p.heroes.length >= 24} onClick={() => startHero()}>
           <Plus />
           Recruit a hero
         </Button>
@@ -632,10 +674,16 @@ export function Roster() {
           {p.deck.map((id, i) => {
             const entry = p.heroes.find((v) => v.id === id)!;
             return (
-              <div class="row">
+              <div class="row rosterMember">
                 <kbd>{i + 1}</kbd>
                 <Art sheet="heroes" n={entry.classId} />
-                <b class="truncate grow">{entry.name}</b>
+                <div class="grow">
+                  <b class="truncate">{entry.name}</b>
+                  <small>
+                    {classes[entry.classId].name} · Lv. {entry.level}
+                  </small>
+                </div>
+                {i === 0 && <Crown class="honey" aria-label="Deck leader" />}
                 {i === idx ? (
                   <IconButton
                     title="Remove from deck"
@@ -661,8 +709,8 @@ export function Roster() {
           })}
           {idx < 0 && available && <Button onClick={() => deck([...p.deck, h.id])}>Add to deck</Button>}
           <p>
-            The first hero leads each run. Switch freely during setup, then every 30 seconds. All four gain XP
-            together.
+            Your first hero leads. Switch freely in preparation or every 30 seconds in combat. The entire deck
+            earns XP.
           </p>
           <h3>Account mastery {p.mastery}</h3>
           <Bar val={p.masteryXp} max={masteryRequired} color="gold" />
@@ -673,7 +721,7 @@ export function Roster() {
           <Button onClick={() => go('skills')}>Skills</Button>
         </div>
         <Button accent="teal" onClick={() => startHero(h.id)}>
-          Customize
+          <ScanFace /> Customize
         </Button>
       </Panel>
     </Shell>

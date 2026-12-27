@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ArrowUpRight, CornerDownLeft, MessageCircle, MoveRight } from 'lucide-preact';
 import { npcs } from '../../../packages/content';
 import { rooms } from '../../../packages/progression';
@@ -12,7 +12,8 @@ export function Conversation({ index }: { index: number }) {
   const npc = npcs[index];
   const [topic, choose] = useState(-1);
   const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
+  // Set focus before the next gamepad frame can move it to a topic.
+  useLayoutEffect(() => {
     first.current?.focus({ preventScroll: true });
   }, [index]);
   useEffect(() => residentLine(index, topic), [index, topic]);

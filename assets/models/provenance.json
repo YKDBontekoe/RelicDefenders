@@ -43,7 +43,7 @@
   "sources": [
     {
       "path": "apps/client/render/actors.ts",
-      "sha256": "01798cad3774cdd092f567ace4433767d146f0ec184ae8b885021654e9940e60"
+      "sha256": "81258e94c78e0c15dbf47604325c297d11a31963f541c02003faa1c523451642"
     },
     {
       "path": "apps/client/render/ambient.ts",
@@ -119,15 +119,15 @@
     },
     {
       "path": "apps/client/render/camera.ts",
-      "sha256": "cf157063a1a050215aa93307dcf922df8dd598865d75f70af52632cc023b1bcb"
+      "sha256": "6a9fc70e5012f48eb7c9e9a8cc68180dadc4f4429144687ec42c1f8e2d9b2ab5"
     },
     {
       "path": "apps/client/render/companions.ts",
-      "sha256": "d41bd3c264d887d9b17bf57ff6c702f21468e5b9ef3fbe9b2c02f9d0695f7bba"
+      "sha256": "21fc3a51179fd96ae41c489679828c53d1d52078fc853e99161ff6d02385faea"
     },
     {
       "path": "apps/client/render/costumes.ts",
-      "sha256": "29ee8ce96cac4417dc234d7380370c6ca0f115943874cc2cc801115e237d3d94"
+      "sha256": "3fe052c3bd3ffeaf67d51021379ff55cc78ca64dcb3a95890f41638f89a27455"
     },
     {
       "path": "apps/client/render/crossings.ts",
@@ -163,7 +163,7 @@
     },
     {
       "path": "apps/client/render/faces.ts",
-      "sha256": "bd3ad53462d4029118be269840f82ceb72098c78f22ff9e61e801a2495677ed0"
+      "sha256": "c7dcc197b765af01978eeb6cc7df90832da5d45851361d43e2af082f758cf599"
     },
     {
       "path": "apps/client/render/fortifications.ts",
@@ -215,7 +215,7 @@
     },
     {
       "path": "apps/client/render/menus.ts",
-      "sha256": "bce63ea93845cfa78443acdaae32e4685a74868536d65f89773582e47b994ff4"
+      "sha256": "0b6b8e0efc3b924d9a57101606caf035273a185d94ab6ee983dd5ab198a02dd8"
     },
     {
       "path": "apps/client/render/mission.ts",
@@ -270,6 +270,10 @@
       "sha256": "cb0dec60b0cc6e1fa03d81a61fb968d168ed7fbe3aacc08ad88a1d002191e5bd"
     },
     {
+      "path": "apps/client/render/showcase.ts",
+      "sha256": "f04d3464dad922dfb5d536ee40fb28b1dba846e179b22d75ceb8bd3a3d90e8b4"
+    },
+    {
       "path": "apps/client/render/shrines.ts",
       "sha256": "6cd56785eab319d04662cd0665e9bcc93267044260b1db11991005c6c28148f6"
     },
@@ -303,7 +307,7 @@
     },
     {
       "path": "apps/client/render/weapons.ts",
-      "sha256": "70f9611d2ebe06d44d898d860659d3d94977061fda0e83ad7292ca8fd1660183"
+      "sha256": "975d1917a0d13844e5ded473773e68d924398db947ff2077a12702700d4d982e"
     },
     {
       "path": "apps/client/render/workdays.ts",

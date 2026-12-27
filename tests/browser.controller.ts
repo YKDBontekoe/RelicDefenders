@@ -186,11 +186,31 @@ await scenario('Controller', async (create, step) => {
   await meet.waitFor();
   assert.ok(sent.has('visit'));
   await text(meet, '△');
+  // The dialog must own focus as soon as its controls are mounted. A delayed
+  // autofocus could steal the first D-pad move after the dialog is visible.
+  await p.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const initial = document.querySelector('.conversation .serviceChoice');
+      if (!initial) return;
+      observer.disconnect();
+      document.documentElement.dataset.conversationFocused = String(document.activeElement === initial);
+    });
+    observer.observe(document.body, { subtree: true, childList: true });
+  });
   await tap(3);
   const conversation = p.getByRole('dialog', { name: npc.name });
   await conversation.waitFor();
   await text(conversation, npc.greeting);
+  assert.equal(
+    await p.locator('html').getAttribute('data-conversation-focused'),
+    'true',
+    'Delayed focus on the resident service',
+  );
   await tap(13);
+  assert.ok(
+    await focused(button(conversation, npc.topics[0].question)),
+    'D-pad move lost to a delayed focus',
+  );
   await tap(0);
   await text(conversation, npc.topics[0].reply);
   await tap(1);

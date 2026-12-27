@@ -39,6 +39,8 @@ Run a focused reproduction first. Add a regression for a bug fix. Use [the quali
 | Deployment                        | Follow [Deploy](docs/Deploy.md). Run actionlint, ShellCheck, release policy tests and the normal build and integration checks. Keep owner-only dispatch and server-side authorization intact.                                                                    |
 | Documentation                     | Check commands against source, use relative file links and run `npm run check:docs` and `npm run format:check`.                                                                                                                                                  |
 
+For menu and actor work, check the [showcase](tests/art-showcase.test.ts) and [weapon geometry](tests/art-weapons.test.ts) tests. Review the first and last animation frames and transitions at compact and wide aspect ratios. Inspect foreground weapons, pet silhouettes and the face in both framing modes. Verify that the first movement of focus after opening a resident conversation survives rendering. The [controller scenario](tests/browser.controller.ts) exercises that timing.
+
 Use disposable accounts and loopback databases for test tools. Never point fixtures, load tests or synthetic reward grants at a live game. Keep screenshots, logs and benchmark output in `.artifacts/` unless intentionally selecting sanitized documentation images. Record the revision, hardware, sample size and scope for measured results. A fixture, simulated controller or successful build establishes only what it exercised.
 
 ## Release and handoff

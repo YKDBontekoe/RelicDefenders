@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { classes, modes } from '../packages/content';
 import { base, out, browser, faults, createPage, button, shot, start } from './browser.driver';
 
 const p = await createPage('layout');
@@ -47,6 +48,16 @@ async function measure(label: string) {
 }
 try {
   await start(p, base, 'Vale');
+  await button(p, 'Add hero').click();
+  for (const hero of classes) {
+    const option = button(p, hero.name);
+    assert.equal(await option.innerText(), hero.name, 'Show each class name alongside its portrait.');
+    await option.click();
+    await p.getByRole('heading', { name: hero.name, exact: true }).waitFor();
+  }
+  await measure('Recruit a hero');
+  await button(p, 'Back').click();
+  await p.locator('.campnav').waitFor();
   const routes = [
     'Heroes',
     'Inventory',
@@ -69,6 +80,17 @@ try {
     await p.locator('header').waitFor();
     await measure(name);
     await shot(p, name.replace(/\W+/g, '-').toLowerCase(), 300);
+    if (name === 'Play') {
+      await p.getByText('Keep pickups', { exact: true }).waitFor();
+      await button(p, 'Survival').click();
+      assert.equal(await p.locator('.facts [title="Heartstones"]').count(), 0);
+      // This date rotates to Expedition. Test only the preview, without entering a live mission.
+      await p.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'));
+      await button(p, 'Daily challenge').click();
+      await p.getByRole('heading', { name: 'Today · Expedition' }).waitFor();
+      await p.getByText('Loot at risk', { exact: true }).waitFor();
+      await p.locator('.facts').getByText(modes[3].duration).waitFor();
+    }
     await button(p, 'Back').click();
     await p.locator('.campnav').waitFor();
   }

@@ -3,7 +3,7 @@ import {
   ArrowRight,
   ChevronLeft,
   ShieldCheck,
-  Globe2,
+  BookOpen,
   Settings,
   User,
   Volume2,
@@ -169,7 +169,7 @@ export function Login({
             </Button>
           </div>
         ) : !supported || !auth ? (
-          <div class="check">
+          <div class="check" role="status">
             {gpuMessage.value || 'Checking WebGPU…'}
             {gpuMessage.value && <Button onClick={() => location.reload()}>Retry</Button>}
           </div>
@@ -195,7 +195,9 @@ export function Login({
                 Sign in
               </Button>
             ) : (
-              <p class="guestNotice">Guest saves are tied to this browser. Keep your site data to return.</p>
+              <p class="guestNotice">
+                Guest saves are tied to this browser. Clearing site data removes access to your heroes.
+              </p>
             )}
           </div>
         ) : (
@@ -304,10 +306,11 @@ export function Login({
         )}
       </section>
       <footer>
-        <span>
-          <Globe2 size={15} />
-          {supported && auth ? 'Realm online' : gpu.value === 'checking' ? 'Connecting' : 'Offline'}
-        </span>
+        {supported && mode === 'start' && (
+          <button onClick={() => go('help')}>
+            <BookOpen /> Field guide
+          </button>
+        )}
         <span>V0.1</span>
       </footer>
     </main>

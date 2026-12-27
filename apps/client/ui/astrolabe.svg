@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <defs>
+    <linearGradient id="gold" x2=".28" y2="1">
+      <stop stop-color="#fff5c7"/>
+      <stop offset=".47" stop-color="#e6bb75"/>
+      <stop offset=".8" stop-color="#ffe4a8"/>
+      <stop offset="1" stop-color="#b27c3e"/>
+    </linearGradient>
+    <g id="quarter" stroke="#ffe0a2">
+      <path d="M120 2l-7 22 7 11 7-11-7-22Zm0 10v23M82 28l4 10m68 0 4-10M51 51l10 10m118 0 10-10"/>
+      <path d="M120 4v30l7-10Z" fill="#ffdf94"/>
+      <path d="M129 24a96 96 0 0 1 50 20l-5 5a89 89 0 0 0-48-18M111 24a96 96 0 0 0-50 20l5 5a89 89 0 0 1 48-18" opacity=".8"/>
+      <path d="M120 37 74 52 54 87M120 37l46 15 20 35" opacity=".56"/>
+      <circle cx="120" cy="21" r="2" fill="#fff2c8"/>
+    </g>
+  </defs>
+  <g stroke="url(#gold)">
+    <circle cx="120" cy="120" r="104" opacity=".57"/>
+    <circle cx="120" cy="120" r="99" stroke-width="4" stroke-dasharray=".8 3.088"/>
+    <circle cx="120" cy="120" r="83" stroke-width="1.5"/>
+    <circle cx="120" cy="120" r="79" opacity=".55"/>
+  </g>
+  <use href="#quarter"/>
+  <use href="#quarter" transform="rotate(90 120 120)"/>
+  <use href="#quarter" transform="rotate(180 120 120)"/>
+  <use href="#quarter" transform="rotate(270 120 120)"/>
+</svg>

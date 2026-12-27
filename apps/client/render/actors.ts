@@ -1,4 +1,5 @@
 import type { DisplayHero } from './api';
+import type { Gesture } from './showcase';
 import {
   type V,
   type M,
@@ -76,6 +77,8 @@ export interface ActionPose {
   opacity?: number;
   detail?: number;
   resident?: boolean;
+  /** Menu-only body language, separate from fixed-step combat actions. */
+  gesture?: Gesture;
   surface?: (x: number, z: number) => number;
 }
 /** Two-bone IK with a stable bend pole. Allow tiny stretch for extreme poses. */
@@ -105,7 +108,10 @@ function hold(
   lowered: number,
   kick: number,
   alt: boolean,
+  gesture?: Gesture,
 ): Pose {
+  const lift = gesture?.lift ?? 0;
+  const inset = gesture?.inset ?? 0;
   const gun = id < 5 || id === 6 || id === 14;
   const bow = id === 5;
   const magic = id === 7 || id === 8;
@@ -118,7 +124,7 @@ function hold(
     const yaw = battle ? mix(aim ? -0.296 : -0.172, -1.301, lowered) : -1.187;
     const resting = [0.39, -0.07, 0.221, 0.51][pose] ?? 0;
     const p =
-      (battle ? mix(-0.726 * pitch + (aim ? -0.039 : -0.164), 0.436, lowered) : resting) +
+      (battle ? mix(-0.726 * pitch + (aim ? -0.039 : -0.164), 0.436, lowered) : resting - 0.18 * lift) +
       moving * 0.016 +
       reloadSwing * 0.785 -
       kick * 0.09;
@@ -128,7 +134,7 @@ function hold(
           0.328 + pitch * 0.092 - (aim ? -0.015 : 0.149) + kick * 0.017,
           0.263 - 0.083 * kick,
         ]
-      : [0.176, 0.073, 0.261];
+      : [0.176 - 0.032 * lift, 0.073 + 0.086 * lift, 0.261 + 0.043 * lift];
     const size = id === 4 ? 0.802 : battle ? 0.898 : 0.807;
     weapon = T(...lerp(grip, [0.171, 0.119, 0.289], lowered), yaw, p, -0.11 * reloadSwing, size);
     offhand = at(weapon, [0, -0.009, 0.401]);
@@ -144,7 +150,7 @@ function hold(
           0.513 - 0.277 * Number(aim) + 0.693 * lowered,
           0.963,
         )
-      : T(0.343, 0.029, 0.226, -0.538, 0.126, -0.374, 0.883);
+      : T(0.343, 0.029 + 0.073 * lift, 0.226 + 0.03 * lift, -0.538 + 0.172 * lift, 0.126, -0.374, 0.883);
     offhand = battle ? at(weapon, [0, 0, -0.489]) : [-0.258, -0.146, 0.174];
   } else if (magic) {
     weapon = T(
@@ -163,7 +169,11 @@ function hold(
       0.843,
     );
     offhand = lerp(
-      [-0.392 + 0.21 * attacking, 0.204 + 0.217 * attacking + 0.026 * moving, 0.278 + 0.26 * attacking],
+      [
+        -0.392 + 0.21 * attacking,
+        0.204 + 0.217 * attacking + 0.026 * moving + 0.182 * lift,
+        0.278 + 0.26 * attacking,
+      ],
       [-0.319, -0.139 + 0.016 * moving, 0.095],
       lowered,
     );
@@ -206,8 +216,18 @@ function hold(
         );
         offhand = lerp(at(weapon, [0, -0.154, 0]), [-0.321, -0.131 + 0.013 * moving, 0.151], lowered);
       } else {
-        if (id === 9) weapon = T(0.282, 0.063, 0.323, -0.228, -0.258, PI + 0.148, 0.783);
-        if (id === 11) weapon = T(0.386, 0.046, 0.289, 0.925, 0.143, -0.279, 0.817);
+        if (id === 9)
+          weapon = T(0.282, 0.063 + 0.035 * lift, 0.323, -0.228 + 0.117 * lift, -0.258, PI + 0.148, 0.783);
+        if (id === 11)
+          weapon = T(
+            0.386 - 0.021 * lift,
+            0.046 + 0.041 * lift,
+            0.289,
+            0.925 - 0.476 * inset + 0.123 * lift,
+            0.143 - 0.066 * inset,
+            -0.279 + 0.235 * inset,
+            0.817,
+          );
         offhand = id === 9 ? [-0.236, -0.078, 0.124] : [-0.277, -0.14, 0.153];
       }
     } else if (id === 13) {
@@ -280,6 +300,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
   const aiming = !!action.aim || attack > 0 || drawing > 0;
   const handsDown = fall && !aiming && !action.block && !reload && (action.shotAge ?? 2) > 0.648;
   const lowered = !aiming && !action.block && !reload ? (action.lowered ?? 0) : 0;
+  const gesture = action.battle ? undefined : action.gesture;
   const pose = hold(
     weapon,
     t,
@@ -293,6 +314,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     lowered,
     kick,
     !!action.alt,
+    gesture,
   );
   const [spread, lead, hipTurn, spine, hipShift, bend] = stance[id];
   const stanceWeight = action.battle ? 0.574 * still : still;
@@ -309,6 +331,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
           0.276 * pitch * (1 - 0.84 * lowered) +
           bend * stanceWeight +
           poseShift * 0.47 +
+          (gesture?.nod ?? 0) * 0.041 +
           (action.battle ? 0.071 * (1 - lowered) : 0);
   const hipY = fall
     ? 0.469
@@ -321,7 +344,12 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
           (id === 4 ? 0.04 : 0) -
           (action.battle ? 0.061 * (1 - lowered) : 0) +
           0.006 * sin(t * 1.57);
-  const x = fall ? 0 : cos(gait) * speed * 0.038 + 0.017 * still * sin(1.76 * t) + hipShift * stanceWeight;
+  const x = fall
+    ? 0
+    : cos(gait) * speed * 0.038 +
+      0.017 * still * sin(1.76 * t) +
+      hipShift * stanceWeight +
+      (gesture?.lean ?? 0);
   const hips = T(x, hipY, 0, pivot - 0.123 * stride + hipTurn * stanceWeight, 0, hipShift * stanceWeight);
   const cheer = action.celebrate ? clamp(0.65 + 0.43 * sin(t * 4)) : 0;
   const sway = weapons[weapon]?.melee && attack > 0 ? sin((attack - 0.5) * PI * 2) * 0.34 : 0;
@@ -335,7 +363,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
           : weapon === 9
             ? 0.181
             : -0.014
-    : 0.037 * breath + poseShift;
+    : 0.037 * breath + poseShift + (gesture?.turn ?? 0);
   const yaw =
     (ranged && action.battle ? -hipTurn : spine) * stanceWeight +
     0.177 * stride +
@@ -358,9 +386,12 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
       0,
       0.626,
       0.04,
-      -yaw * 0.859 - hipTurn * stanceWeight + (aiming ? 0.023 : 0.098) * sin(t * 0.838 + id),
-      -0.43 * pitch - 0.018 * breath - 0.674 * lean,
-      fall ? 0.15 : -0.017 * sin(t * 1.84),
+      -yaw * 0.859 -
+        hipTurn * stanceWeight +
+        (aiming ? 0.023 : 0.098) * sin(t * 0.838 + id) +
+        (gesture?.look ?? 0),
+      -0.43 * pitch - 0.018 * breath - 0.674 * lean + (gesture?.dip ?? 0) + (gesture?.nod ?? 0) * 0.137,
+      fall ? 0.15 : -0.017 * sin(t * 1.84) + (gesture?.look ?? 0) * 0.15,
       headScale / width,
       headScale / (0.5 + 0.5 * height),
       headScale,
@@ -372,10 +403,24 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
   }
   set(J.torso, torso);
   set(J.head, head);
-  const blink = clamp(1 - abs(((t + id * 0.441) % 4.457) - 3.63) / 0.113);
-  set(J.eyes, multiply(head, T(0, 0.001 * blink, 0, 0, 0, 0, 1, 1 - 0.944 * blink, 1)));
+  const blink = gesture?.still ? 0 : clamp(1 - abs(((t + id * 0.441) % 4.457) - 3.63) / 0.113);
+  const eyelids = multiply(head, T(0, 0.001 * blink, 0, 0, 0, 0, 1, 1 - 0.944 * blink, 1));
+  set(J.eyes, eyelids);
+  if (action.detail === 2) {
+    const dx = 0.0028 * (gesture?.glance ?? 0);
+    const dy = -0.0023 * (gesture?.dip ?? 0);
+    set(J.pupils, multiply(eyelids, T(dx, dy, 0)));
+  }
   set(J.belt, hips);
-  set(J.device, multiply(torso, id === 2 ? T(0, 0.212, -0.302, 0, 0, -t * 0.96) : T(0, 0.461, 0, t * 1.09)));
+  // A shoulder-height orbit repeatedly occludes the face in the roster. Keep
+  // the stones below the collarbone in portraits, including the still pose.
+  const device =
+    id === 2
+      ? T(0, 0.212, -0.302, 0, 0, -t * 0.96)
+      : gesture
+        ? T(0, 0.146, -0.032, t * 1.09 + 0.723)
+        : T(0, 0.461, 0, t * 1.09);
+  set(J.device, multiply(torso, device));
   set(
     J.mantle,
     multiply(

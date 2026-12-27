@@ -52,6 +52,12 @@ node --import tsx --test tests/art-assets.test.ts
 
 [The level layout](../packages/content/layout.ts) supplies the roads, portals, bridge spans, approaches, canals, switch positions and NPC coordinates. Road and curb triangles share the same boundaries and world-space stone pattern. Crossing bridges remain solid in the tactical view, while upper walkways become translucent to reveal routes below. Selected coverage sectors and warning circles project onto upward-facing terrain and water. Range uses three-dimensional distance and the arc uses horizontal yaw. The sector is a range guide. Actual targeting also considers line of sight, enemy type, effects and equipment bonuses. A geometric warning remains available if all 16 projection slots are occupied.
 
+### Menu staging
+
+[Showcase timing](../apps/client/render/showcase.ts) coordinates the hero's breathing, weight shifts, glances and pet responses. [Menu staging](../apps/client/render/menus.ts) places the actual equipped weapons, paired items and companion. Portrait framing tracks the hero's head and reverses the camera move when switching back to full body. Reduced motion removes the transition, holds open eyes and keeps the model inspectable. The title, roster, camp and Codex render live geometry.
+
+[Showcase tests](../tests/art-showcase.test.ts) exercise pose timing, framing and clearance. [Weapon tests](../tests/art-weapons.test.ts) check rendered geometry including the sword inlays. Inspect real renders for all 15 weapon families, including both hands for dual wielding and the shield for sword and shield. Verify the hands, face and pet stay clear of overlays as the camera moves.
+
 ### Cameras and combat
 
 The [camera director](../apps/client/render/camera.ts) positions the active camp party according to deck size and screen aspect. The game projects the badges from the same world positions as the heroes. A boss entrance frames the opponent at its gate. Only during the full reveal does [mission rendering](../apps/client/render/mission.ts) omit foreground actors that cover the boss. The effect releases as the lens returns to play, and fixed camera, reduced motion, build and overhead modes bypass it. The simulation and target list stay unchanged.
@@ -82,7 +88,7 @@ The [focused tests](../tests/art-assets.test.ts) exercise the asset streams, fin
 
 The [combat rendering tests](../tests/art-combat.test.ts) check all 15 weapon releases, acknowledgement timing, pellet grouping, incoming direction, material cues, misses, sightline stability, kneeling fire, camera clipping and the lifetime of a defeated actor. The [firing fixture](../tests/art/firing.ts) supplies controlled events at normal play distance. In a scene name, `salvo` selects the weapon index, `mob` selects the target and `age` selects how many display frames after firing to expose the image. Optional flags include `weak`, `beam`, `kill`, `still` and `low`.
 
-The browser fixture launches an isolated headless Chrome profile with WebGPU enabled. It starts Vite on loopback port 5308 and uses a local simulation snapshot. It needs no game accounts or database. The default capture size is 1280 × 720. Images and measurement logs are written to `.artifacts/art`. Set `ART_METRICS_ONLY=1` to skip image files.
+The browser fixture uses native WebGPU in an isolated headless Chrome profile. Reserve `DEBUG_WEBGPU=1` for explicitly requested local cloud debugging. It starts Vite on loopback port 5308 and uses a local simulation snapshot. It needs no game accounts or database. The default capture size is 1280 × 720. Images and measurement logs are written to `.artifacts/art`. Set `ART_METRICS_ONLY=1` to skip image files.
 
 ```sh
 node --import tsx tests/art/capture.ts models arena0fallback arena0resize tour

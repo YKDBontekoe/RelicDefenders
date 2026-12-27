@@ -97,9 +97,10 @@
   border-radius: 0;
   border: 0;
   backdrop-filter: none;
-  background: none;
+  background: linear-gradient(90deg, #0514279e, #0714226e 68%, transparent);
+  border-block: 1px solid;
+  border-image: linear-gradient(90deg, #fde0a961, transparent) 1;
   box-shadow: none;
-  filter: drop-shadow(0 1px 3px #02070c);
 }
 .hud .quick .icon {
   min-width: 2.32em;
@@ -155,14 +156,32 @@
   border: 0;
   border-left: 1px solid #ffdfa87a;
   box-shadow: none;
-  background: linear-gradient(90deg, #061021bb, #10172277 78%, transparent);
+  background: linear-gradient(90deg, #061021d4, #08172ba3 81%, transparent);
   backdrop-filter: none;
   text-shadow: 0 1px 3px #070d18;
 }
 .context .kicker {
-  margin-bottom: 0.5em;
-  font: 640 1.02em var(--roman);
+  font: 600 1.02em var(--roman);
   color: var(--gold);
+}
+.context .row {
+  margin-bottom: 0.54em;
+}
+.context strong,
+.incomingBoss {
+  font: 625 1em var(--cond);
+  color: #ffce99;
+  white-space: nowrap;
+}
+.context svg {
+  vertical-align: -0.15em;
+  width: 1.12em;
+  height: 1.12em;
+}
+.incomingBoss {
+  display: block;
+  margin-top: 0.6em;
+  white-space: normal;
 }
 .context small {
   color: #f3f5f7;
@@ -208,7 +227,7 @@
   border: none;
   box-shadow: none;
   backdrop-filter: none;
-  background: linear-gradient(90deg, transparent, #040d1a42 22% 78%, transparent);
+  background: linear-gradient(90deg, transparent, #040d1a70 14% 86%, transparent);
   text-shadow:
     0 2px 6px #030b18,
     0 1px 2px #07101f;
@@ -304,6 +323,16 @@
 .objective.underAttack .bar i {
   background: #ff8a75;
 }
+.objective.underAttack svg {
+  color: #ffd3b1;
+  fill: #ef634a;
+  animation: hitStone 0.4s var(--ease);
+}
+@keyframes hitStone {
+  from {
+    scale: 1.5;
+  }
+}
 .wave small {
   margin-top: 0.45em;
   color: var(--gold);
@@ -316,24 +345,35 @@
   gap: 0.62em;
 }
 .ready {
-  font: 620 1.12em var(--serif);
+  font: 660 1.02em var(--cond);
   line-height: 1.1;
   min-height: 2.5em;
-  padding: 0.46em 1.27em;
+  padding: 0.57em 1.52em;
   gap: 0.76em;
   color: var(--gold);
   border: 0;
   border-block: 1px solid #f8d59c96;
-  background: linear-gradient(90deg, #0f1b2966, #182637d9 16% 84%, #0f1b2966);
+  background: linear-gradient(90deg, #0c1525a1, #101d2bea 16% 84%, #0c1525a1);
   text-shadow: 0 1px 3px #050910;
   clip-path: polygon(0 50%, 0.8em 0, calc(100% - 0.8em) 0, 100% 50%, calc(100% - 0.8em) 100%, 0.8em 100%);
 }
 .ready[aria-pressed='true'] {
   color: var(--arc);
   border-color: #7ef0e1aa;
+  background: linear-gradient(90deg, #083143c7, #0e3737ec, #083143c7);
 }
 .ready:hover {
   background-color: #643d20b0;
+}
+.raidInvite {
+  color: var(--paper);
+  font-size: 0.96em;
+  padding: 0.4em 0.72em;
+  background: #071323d6;
+  border-left: 1px solid var(--gold);
+}
+.raidInvite svg {
+  color: var(--gold);
 }
 .bossMeters {
   width: 100%;
@@ -342,12 +382,27 @@
   width: 100%;
   text-align: center;
   padding: 0.5em 1em;
+  animation: appear 0.4s var(--ease);
+  background: linear-gradient(135deg, #341924d9, #091323cb 78%);
+  border-block-color: #e7af815e;
+}
+.bossMeters b {
+  font: 530 1.28em var(--serif);
+  color: #ffedc3;
+}
+.bossMeters b svg {
+  width: 1.02em;
+  height: 1.02em;
+  margin-right: 0.32em;
+  color: var(--brass);
+  vertical-align: -0.1em;
 }
 .bossMeters .bar {
   height: 0.53em;
 }
 .bossMeters small {
   margin-top: 0.45em;
+  color: #f0e2d3;
 }
 .ready kbd {
   font-family: var(--cond);
@@ -435,18 +490,40 @@ body:has(.hud) .notices > div {
 .hud .notice {
   top: 31%;
   text-align: center;
-  font: 560 1.49em/1.26 var(--serif);
+  font: 530 1.57em/1.24 var(--serif);
   letter-spacing: 0.01em;
   max-width: 43%;
   padding: 0.36em 2.4em;
   color: #ffe8b7;
   border: none;
-  background: linear-gradient(90deg, transparent, #091220a6 18% 82%, transparent);
+  background: linear-gradient(90deg, transparent, #081524c2 18% 82%, transparent);
   text-shadow:
     0 1px 5px #061121,
     0 1px 2px #07111f;
   box-shadow: none;
   backdrop-filter: none;
+  animation: announce 0.32s var(--ease);
+}
+.hud .notice::before,
+.hud .notice::after {
+  content: '';
+  position: absolute;
+  height: 1px;
+  top: 0;
+  inset-inline: 8%;
+  background: linear-gradient(90deg, transparent, #ffdb9dcf, transparent);
+  animation: etch 0.52s var(--ease);
+}
+.hud .notice::after {
+  top: auto;
+  bottom: 0;
+}
+@keyframes announce {
+  from {
+    opacity: 0;
+    scale: 0.93;
+    translate: 0 0.33em;
+  }
 }
 .pickup {
   position: absolute;
@@ -594,7 +671,7 @@ body:has(.hud) .notices > div {
   box-shadow: 0 2px 6px #0308174d;
 }
 .deckMini button kbd {
-  right: -0.48em;
+  right: -0.28em;
   bottom: -0.2em;
   border-radius: 1em;
   font-size: 0.76em;
@@ -622,7 +699,7 @@ body:has(.hud) .notices > div {
   box-shadow: none;
   border-block: 1px solid;
   border-image: linear-gradient(90deg, transparent, #edcd9088 20% 65%, transparent) 1;
-  background: linear-gradient(90deg, transparent, #050e199c 12% 87%, transparent);
+  background: linear-gradient(90deg, #05122442, #050e19be 12% 87%, #05122442);
   text-shadow:
     0 1px 4px #030812,
     0 1px 1px #020810;
@@ -636,6 +713,7 @@ body:has(.hud) .notices > div {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  animation: appear 0.2s var(--ease);
 }
 .heroBar .dodges {
   display: flex;
@@ -678,7 +756,7 @@ body:has(.hud) .notices > div {
   display: flex;
   justify-content: center;
   gap: 0.85em;
-  margin-bottom: 0.75em;
+  padding-bottom: 0.75em;
 }
 .tray button {
   padding: 2px;
@@ -700,6 +778,8 @@ body:has(.hud) .notices > div {
   width: min(3.62em, 5.1vw);
   height: min(3.62em, 5.1vw);
   border: 0;
+  border-radius: 1px;
+  transition: filter 0.16s;
 }
 .survivalHint {
   font: 600 0.92em var(--cond);
@@ -715,6 +795,20 @@ body:has(.hud) .notices > div {
   margin-left: 0.5em;
   border-color: #ffc268;
   box-shadow: 0 0 14px #f3ba5c4a;
+}
+.tray .ultimate:not(.blocked) {
+  box-shadow:
+    0 0 0 1px #fff3bd,
+    0 0 18px #fcb048bd;
+  animation: charged 0.54s var(--ease);
+}
+@keyframes charged {
+  0% {
+    scale: 0.96;
+  }
+  36% {
+    scale: 1.12;
+  }
 }
 .tray .ultimate:before {
   content: '';
@@ -735,10 +829,11 @@ body:has(.hud) .notices > div {
   border-radius: 0.32em;
 }
 .tray button .cooling {
-  background: #04091675;
+  background: #041023a6;
   position: absolute;
   inset: auto 0 0;
   border-top: 1px solid #facc92;
+  transition: height 65ms linear;
 }
 .tray button > b {
   font: 650 1.46em var(--cond);
@@ -826,8 +921,9 @@ body:has(.hud) .notices > div {
 }
 .gun {
   text-align: left;
-  gap: 0.78em;
+  gap: 0.57em;
   padding-top: 0.12em;
+  container-type: inline-size;
 }
 .gun .art {
   width: 2.95em;
@@ -838,8 +934,30 @@ body:has(.hud) .notices > div {
   opacity: 0.82;
 }
 .gun > b {
-  font: 620 2.42em var(--compact);
+  font: 620 2.42em/1 var(--compact);
   color: var(--gold);
+}
+.magazine {
+  align-self: flex-end;
+  color: #dfd6c6;
+  margin: 0 0 0.27em -0.3em;
+  font: 560 0.92em var(--cond);
+  white-space: nowrap;
+}
+.gun.low small {
+  color: #ffbc9b;
+}
+.gun.low .art {
+  border-color: var(--ember);
+  box-shadow: 0 0 8px #f175585e;
+}
+@container (max-width: 17em) {
+  .magazine {
+    display: none;
+  }
+  .hud .gun h3 {
+    font-size: 1.29em;
+  }
 }
 .gun > b.warn {
   color: var(--ember);
@@ -919,20 +1037,94 @@ body:has(.hud) .notices > div {
 }
 .wheel {
   position: relative;
-  width: min(40vw, 58vh);
+  width: min(52vw, 63vh);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
-  border: 1px solid var(--brass);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #0b1021a6 0%, #101834dd 73%, #d1a25630);
+  background: radial-gradient(closest-side, #061322c9 0%, #102130ca 70%, transparent);
+  animation: appear 0.18s var(--ease);
 }
-.wheel .btn,
-.wheel .btn:active:not(:disabled) {
+.wheel::before {
+  content: '';
   position: absolute;
-  transform: translate(-50%, -50%);
+  inset: -10%;
+  opacity: 0.42;
+  background: url('./astrolabe.svg') center/contain no-repeat;
+  animation: alignDial 0.31s var(--ease);
+  pointer-events: none;
+}
+.wheelCaption {
+  position: absolute;
+  inset: auto 21% 60%;
+  display: grid;
+  justify-items: center;
+  gap: 0.23em;
+  text-align: center;
+  font-size: min(1.05em, 2.1vh);
+  color: #d3dae7;
+  pointer-events: none;
+}
+.wheelCaption strong {
+  color: #ffe5af;
+  font: 520 2.25em/1.05 var(--serif);
+}
+.wheelAction {
+  position: absolute;
+  translate: -50% -50%;
+  flex-direction: column;
+  color: #e4e6ed;
+  text-shadow:
+    0 1px 3px #030816,
+    0 0 5px #030816;
   white-space: nowrap;
-  min-width: 7rem;
+  font-size: min(1.02em, 2.22vh);
+  font-weight: 580;
+  min-width: 21%;
+  padding: 0.4em;
+  gap: 0.5em;
+}
+.wheelMark,
+.wheel .icon {
+  width: 3.28em;
+  height: 3.28em;
+  display: grid;
+  place-items: center;
+  border: 1px solid #deb9868c;
+  box-shadow:
+    0 0 0 3px #081122,
+    0 0 0 4px #daba8261;
+  border-radius: 50%;
+  background: linear-gradient(130deg, #1d3345, #0b182a);
+  color: var(--gold);
+  transition:
+    scale 0.21s var(--ease),
+    box-shadow 0.21s;
+}
+.wheel .icon {
+  width: 2.55em;
+  height: 2.55em;
+}
+.wheelMark svg {
+  width: 1.65em;
+  height: 1.65em;
+}
+.wheelMark .art {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 50%;
+}
+.wheelAction[aria-pressed='true'] {
+  color: #ffe4ab;
+}
+.wheelAction:is([aria-pressed='true'], :hover, :focus-visible) .wheelMark {
+  scale: 1.1;
+  background: linear-gradient(130deg, #fee8b4, #d8a765);
+  color: #332114;
+  box-shadow:
+    0 0 0 3px #091424,
+    0 0 0 4px #ffdf97,
+    0 0 24px #f4bc528c;
 }
 .pausePanel {
   width: min(80vw, 27rem);
@@ -1026,6 +1218,7 @@ body:has(.hud) .notices > div {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.67em;
+  padding-bottom: 0;
   margin: 0;
 }
 .mapTools .buildTray button .art {
@@ -1047,7 +1240,7 @@ body:has(.hud) .notices > div {
     gap: 3px;
   }
   .context {
-    font-size: 0.92em;
+    font-size: 0.98em;
   }
   .hud .mapPanel {
     padding: 1.05em;

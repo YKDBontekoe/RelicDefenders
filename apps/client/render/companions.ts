@@ -1303,6 +1303,8 @@ export interface PetPose {
   scale?: number;
   speed?: number;
   phase?: number;
+  /** Signed response to a nearby hero, in a menu tableau only. */
+  attention?: number;
   cast?: number;
   detail?: number;
   /** Fraction of life-size flight height. */
@@ -1359,7 +1361,8 @@ export function drawPet(
     width,
   );
   const joints: M[] = [];
-  const headAngle = 0.23 * f * sin(t * 0.97) * cos(t * 0.65);
+  const attention = (pose.attention ?? 0) * f;
+  const headAngle = 0.23 * f * sin(t * 0.97) * cos(t * 0.65) + attention * 0.51;
   const neck: V = id === 3 ? [0, 0.546, 0] : id === 7 ? [0, 0.447, -0.212] : id === 9 ? [0, 0.372, 0.171] : H;
   joints[B.head] = multiply(
     root,
@@ -1368,8 +1371,8 @@ export function drawPet(
       id === 7 ? 0 : headAngle,
       id === 7
         ? -0.247 - f * 0.109 * sin(t * 3.91) - pulse * 0.229
-        : 0.044 * f * sin(t * 2.35) - 0.24 * pulse,
-      id === 7 ? 0 : 0.095 * f * cos(t * 1.83),
+        : 0.044 * f * sin(t * 2.35) - 0.24 * pulse - 0.297 * Math.abs(attention),
+      id === 7 ? 0 : 0.095 * f * cos(t * 1.83) - 0.158 * attention,
     ),
   );
   const tail = id === 7 ? 0.108 : 0.277;

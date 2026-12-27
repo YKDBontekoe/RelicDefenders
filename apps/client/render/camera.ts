@@ -1,11 +1,12 @@
 import type { View, Projection, AimHit } from './api';
 import type { CameraFrame } from './pipeline';
 import { type Point, type Solid, type Layout, layout } from '../../../packages/content/layout';
-import { enemies, maps, weapons } from '../../../packages/content';
+import { classes, enemies, maps, weapons } from '../../../packages/content';
 import { defaultAppearance } from '../../../packages/progression/catalog';
 import { bodyScale } from './costumes';
 import { eyeHeight } from './portraits';
 import { Discharge } from './discharge';
+import { Showcase } from './showcase';
 import {
   type V,
   unit,
@@ -116,6 +117,12 @@ export const atlas: V[] = [
 ];
 
 export class Director implements CameraFrame {
+  readonly showcase = new Showcase();
+  private face?: V;
+  /** Keep a slowly moving portrait target independent of blinking and breathing. */
+  followFace(p: V, dt: number) {
+    this.face = this.face ? lerp(this.face, p, 1 - Math.exp(-dt * 5)) : p;
+  }
   campSlots = campSlots;
   solo = false;
   private titleTime = 0;
@@ -165,6 +172,8 @@ export class Director implements CameraFrame {
     this.height = max(h, 1);
     const aspect = this.width / this.height;
     const { mode } = view;
+    this.showcase.update(view, dt);
+    if (mode !== 'hero') this.face = undefined;
     if (mode !== 'mission') {
       this.dialogueBlend = 0;
       this.dialogueDepth = 0;
@@ -199,7 +208,7 @@ export class Director implements CameraFrame {
         [0, 1.012, -0.08],
         -0.279 + pan + shift,
         -0.107 + shift * 0.517,
-        max(4.843, 7.621 / aspect) + roll,
+        max(4.843, 7.621 / aspect) + roll + 0.165 * this.showcase.entrance,
         0.656,
         view.center ?? 0.731,
       );
@@ -222,33 +231,46 @@ export class Director implements CameraFrame {
         [0, this.solo ? 1.023 : 0.94, -0.05],
         0.032 * sin(yaw),
         -0.105,
-        this.solo ? max(6.368, 10.87 / aspect) : max(7.25, 12.6 / aspect),
+        this.solo ? max(6.14, 10.87 / aspect) : max(7.25, 12.6 / aspect),
         0.69,
         center,
       );
       this.shadowExtent = 9;
     } else if (view.mode === 'inspect' || view.mode === 'hero') {
-      if (view.mode === 'hero' && view.closeup) {
-        const hero = view.hero;
-        const spec = { ...defaultAppearance(hero.classId), ...hero.appearance };
-        const { height, head } = bodyScale(spec, hero.classId);
-        const focus: V = [0, height * (hero.classId === 4 ? 1.507 : 1.55), -0.021];
+      const close = this.showcase.portrait;
+      const staff =
+        view.mode === 'hero' && (view.hero.weapon ?? classes[view.hero.classId]?.weapons[0]) === 7;
+      const centerY = staff ? 1.132 : 1.07;
+      if (view.mode === 'hero' && close > 0) {
+        const { classId, appearance } = view.hero;
+        const spec = { ...defaultAppearance(classId), ...appearance };
+        const { height, head } = bodyScale(spec, classId);
+        const [x, y, z] = this.face ?? [0, height * (classId === 4 ? 1.598 : 1.64), -0.021];
+        const focus: V = lerp([0, centerY, 0], [x * 0.83, y - 0.079 * head, z], close);
+        // Equal ratios of magnification per step keep the last third of a
+        // close-up from accelerating abruptly towards the face.
+        const near = 1.565 * (0.71 + 0.29 * head);
+        const distance = 4.7 * (near / 4.7) ** close;
         this.orbit(
           focus,
           0,
-          clamp((view.pitch ?? 0) - 0.027, -0.921, 0.493),
-          1.694 * max(1, 1.52 / aspect) * (0.71 + 0.29 * head),
-          0.578,
+          clamp(
+            (view.pitch ?? 0) + mix(-0.076, -0.027, close),
+            mix(-1.2, -0.921, close),
+            mix(0.56, 0.493, close),
+          ),
+          distance * max(1, 1.52 / aspect),
+          mix(0.63, 0.578, close),
           center,
         );
-        this.shadowOrigin = focus;
-        this.shadowExtent = 2.264;
+        this.shadowOrigin = lerp([0, 0, 0], focus, close);
+        this.shadowExtent = mix(6, 2.264, close);
         return;
       }
       const isCharacter = view.mode === 'hero' || view.kind === 'hero' || view.kind === 'armor';
       const fov = 0.63;
       this.orbit(
-        [0, isCharacter ? 1.07 : 1.04, 0],
+        [0, isCharacter ? centerY : 1.04, 0],
         0,
         clamp((view.pitch ?? 0) + (isCharacter ? -0.076 : -0.208), -1.2, 0.56),
         (isCharacter ? 4.7 : 5.25) * max(1, 1.52 / aspect),
