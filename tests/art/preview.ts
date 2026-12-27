@@ -446,8 +446,8 @@ async function preview() {
     tour.map(async (sceneKey) => ({ ...(await scene(sceneKey)), lowEffects, reducedMotion })),
   );
   const walk = key.includes('walk');
-  if(key.includes('shoulder') && views[0].mode==='mission')
-    (await import('./shoulder')).shoulderFixture(views[0],key);
+  if (key.includes('shoulder') && views[0].mode === 'mission')
+    (await import('./shoulder')).shoulderFixture(views[0], key);
   const fire =
     key.includes('salvo') && views[0].mode === 'mission'
       ? (await import('./firing')).firingSequence(views[0], key)

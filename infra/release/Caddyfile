@@ -1,0 +1,39 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	respond "ok" 200
+}
+
+:8080 {
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+	}
+	route {
+		@internal path /metrics* /ready* /live* /_release*
+		respond @internal 404
+		@public path / /index.html /api/* /assets/* /audio/* /art/* /voices/* /models/* /textures/* /licenses/* /sigil.svg /crest.svg /flourish.svg /release-manifest.json
+		@mutable not path /api/* /assets/*
+		header @mutable Cache-Control "no-cache"
+		@socket header Upgrade websocket
+		encode zstd gzip
+		reverse_proxy @socket game:4210 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+			header_up -Forwarded
+		}
+		reverse_proxy @public game:4210 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+			header_up -Forwarded
+		}
+		respond 404
+	}
+}

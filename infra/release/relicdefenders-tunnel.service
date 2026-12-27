@@ -1,0 +1,14 @@
+[Unit]
+Description=Relic Defenders HTTPS and WebSocket tunnel
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate --config %h/.cloudflared/relicdefenders.yml run
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=default.target

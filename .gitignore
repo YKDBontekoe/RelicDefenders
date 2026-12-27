@@ -17,3 +17,9 @@ docs/design/
 *.wip
 playwright-report/
 test-results/
+
+__pycache__/
+*.py[cod]
+.production/
+.release-*
+.receiver/

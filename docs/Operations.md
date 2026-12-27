@@ -1,5 +1,7 @@
 # Operating Relic Defenders
 
+For **relicdefenders.ykdbonte.dev**, use [the owner deployment runbook](Deploy.md). That stack uses a dedicated tunnel and a single game image. Its volumes, credentials, ports and upgrade path are separate from this standalone installation.
+
 The self-hosted build runs one authoritative game process, a static file server, a TLS gateway, PostgreSQL and Redis on one Docker Compose host. The optional observability profile adds Prometheus and Grafana. No public deployment, cloud account or monitoring subscription is required to run it locally.
 
 ## Before first use
@@ -63,6 +65,12 @@ The game checks committed profile events every half second. It loads a newer pro
 
 If `relic_outbox_lag_ms` stays high or `relic_outbox_failures` increases, inspect PostgreSQL connectivity and lock contention. Use `SELECT count(*), min(created_at) FROM game_outbox WHERE published_at IS NULL` to check the backlog without reading private records. The dispatcher retries undelivered updates. Delivery retries never grant or charge currency again. A rise in `relic_maintenance_failures` means a sweep failed and the next scheduled pass will retry it.
 
+### Verify player saves before deployment
+
+After building the client, run `npm run test:collection` with local PostgreSQL, Redis and WebGPU-enabled Chrome. The runner serves the build on a private loopback port and discards its temporary database and browser profiles. Two guest saves use starter resources to exercise an auction and payout, a revised trade requiring fresh consent, and private headquarters visits. The scenario also checks egg purchases, pet gear, crafting, vault transfers, a decorated fortress after reload, and separation of Eternal and Seasonal inventories and markets.
+
+The final section submits one deterministic test checkpoint twice through the normal server-side reward path. It checks that the account receives one set of test drops and then uses the browser to equip all sixteen slots, activate a six-piece set, specialize a level-ten rune and complete the remaining blacksmith recipes. This section tests persistence and control flows with known rewards. It does not establish how long it takes to acquire those drops in play. Seasonal rollover and interrupted database recovery have separate database tests.
+
 ## Recovering pending rewards
 
 The additive `0001_pending_rewards` migration creates a private PostgreSQL journal. Every entry carries the original reward, player, realm, season, run and checkpoint. New entries also preserve the gameplay content revision in the stored roll, run configuration and player history. Existing records remain readable without that field. The server applies entries in order per player and realm. Removing the journal entry, crediting items and balances, and recording the receipt share one transaction. A restart automatically replays remaining entries. Existing account and item IDs stay unchanged.
@@ -72,6 +80,8 @@ The additive `0001_pending_rewards` migration creates a private PostgreSQL journ
 3. If an entry stays held, review the server's error code and the deployed schema and content revisions. Retain an encrypted backup. After restoring compatible code or fixing the underlying storage fault, restart the drained game to replay journaled entries and verify the gauges return to zero. Do not delete the journal, grant items manually or roll back to a game version that cannot replay the outstanding entries. Seasonal rollover refuses unresolved seasonal rewards.
 
 ## Backup and recovery
+
+The local PostgreSQL 17 recovery check used two disposable databases on one host. A 51,691-byte custom-format dump restored two synthetic accounts, one market listing, one direct trade, a completed seasonal transfer and one pending protected drop. The recovery worker ran twice and credited the drop once. This verifies database recovery at fixture scale. An off-host drill with a representative backup and measured recovery time is still required before public deployment. Validate the final HTTPS origin, provider callbacks and email delivery separately.
 
 Prepare an encryption key on a separate recovery machine and import only the public key on the game host. Verify its full fingerprint independently. Keep the protected private key available to the recovery operator. Store the generated environment file, image tags and release artifacts separately. An encrypted game archive contains PostgreSQL and the asset manifest, including private player and authentication data. It does not contain application secrets or copies of the game images.
 
@@ -93,7 +103,7 @@ Choose the schedule based on tolerated data loss, and retain multiple independen
 infra/ops.sh drill /mnt/relic-backups/relic-EXAMPLE.gpg
 ```
 
-The drill runs a new network-isolated PostgreSQL instance in temporary storage and discards it afterwards. Increase `RELIC_DRILL_SIZE` from its 512 MiB default to accommodate larger backups. The backup process uses one repeatable-read snapshot for both the audit and the custom-format dump. Recovery verifies balances against ledger entries, item ownership and sockets in both directions, companions, checkpoint receipts and drop claims. It compares row counts against the source and reports the release revision, manifest size and elapsed time. Record the measured recovery time and oldest tolerable snapshot with the operator.
+The drill runs a new network-isolated PostgreSQL instance in temporary storage and discards it afterwards. Increase `RELIC_DRILL_SIZE` from its 512 MiB default to accommodate larger backups. The backup process uses one repeatable-read snapshot for both the audit and the custom-format dump. Recovery verifies balances against ledger entries, item ownership and sockets in both directions, companions, market and direct-trade escrow, closed seasonal memberships, pending settlement identities and protected drops, checkpoint receipts and drop claims. It compares row counts against the source and reports the release revision, manifest size and elapsed time. Record the measured recovery time and oldest tolerable snapshot with the operator.
 
 To retain a recovery copy, run the following command only on a trusted backup. It verifies decryption, creates a randomly named project and a fresh persistent volume, refuses an existing database, checks the restored snapshot and stops the new PostgreSQL container. No game gateway starts.
 
@@ -124,3 +134,5 @@ Verify controlled-account login, item ownership and settlement history before an
 6. If a rollback is needed and the old release supports the new schema, select the previous tag for both services and repeat the drain and startup checks. For an incompatible schema, restore the pre-upgrade backup to a separate project as above. Reconcile any post-backup writes before switching projects. Never erase the source volume as part of rollback.
 
 To close an approved season, first drain the rooms and make a backup. Run `infra/ops.sh exec -T game node --import tsx packages/db/rollover.ts "First Light" "NEXT SEASON"` with the actual current and new names. Rollover closes escrow, transfers owned progress, records the transfer and resets the seasonal profile in one transaction. Repeating an already completed rollover transfers no additional items. Inspect balances and the Eternal season inbox before reopening admissions.
+
+Closed memberships keep their ledger history with a zero balance until the player enters Seasonal again. The saved-state marker `awaitingEntry` distinguishes those memberships from active saves. Ordinary inspection, a stale social poll or another player's trade invitation cannot activate a closed membership. Skipping a season earns no new starting allowance. Older saves without the marker continue as active profiles.

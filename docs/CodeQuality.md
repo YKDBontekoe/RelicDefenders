@@ -11,16 +11,18 @@ npm run check
 
 ## During development
 
-| Command                     | What it checks                                                                         |
-| --------------------------- | -------------------------------------------------------------------------------------- |
-| `npm run lint`              | ESLint for JavaScript, TypeScript and TSX. Warnings fail the run.                      |
-| `npm run format:check`      | Prettier across the source tree, configuration and documentation.                      |
-| `npm run architecture`      | Package direction, browser dependencies and runtime cycles.                            |
-| `npm run typecheck`         | The game's strict TypeScript configuration with no emitted files.                      |
-| `npm run quality`           | All four static checks.                                                                |
-| `npm test`                  | Gameplay, progression, rendering logic, architecture and enabled integration fixtures. |
-| `npm run test:architecture` | Small positive and negative module graphs in temporary directories.                    |
-| `npm run build`             | Typecheck and production Vite build.                                                   |
+| Command                     | What it checks                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `npm run lint`              | ESLint for JavaScript, TypeScript and TSX. Warnings fail the run.                        |
+| `npm run format:check`      | Prettier across the source tree, configuration and documentation.                        |
+| `npm run architecture`      | Package direction, browser dependencies and runtime cycles.                              |
+| `npm run typecheck`         | The game's strict TypeScript configuration with no emitted files.                        |
+| `npm run check:docs`        | Relative Markdown links, public guide index, section anchors and referenced npm scripts. |
+| `npm run check:audio`       | All music, ambience and speech assets, including duration, levels and cue boundaries.    |
+| `npm run quality`           | Lint, formatting, architecture, types, documentation and audio validation.               |
+| `npm test`                  | Gameplay, progression, rendering logic, architecture and enabled integration fixtures.   |
+| `npm run test:architecture` | Small positive and negative module graphs in temporary directories.                      |
+| `npm run build`             | Typecheck, produce the Vite build, emit dependency notices and hash all release files.   |
 
 Use `npm run lint:fix` and `npm run format` for repository-wide edits. Review the diff before committing, especially removal of unused imports. Use an explicit side-effect import for modules that must run at startup. For a smaller change, scope the tools directly.
 
@@ -32,7 +34,7 @@ node --import tsx --test tests/progress.test.ts
 
 The lint rules check unused values, unobserved promises, promise-returning callbacks, invalid `await`, hooks, and errors such as deleting an array element or using an implicit numeric sort. Handle rejected work at a boundary that can report failure. Use `void` for intentional fire-and-forget work with its own error handling or for top-level registration with the Node test runner. Prefix an intentionally unused callback parameter with an underscore. The rule flags a parameter that keeps this prefix after it becomes used.
 
-TypeScript 7 checks and builds the game. The ESLint parser and the architecture checker use TypeScript 6's JavaScript compiler API in `scripts/quality`. Keep the parser, its TypeScript peer and `ts-api-utils` together when upgrading. The root npm override keeps that dependency on the supported compiler API. Test dependency changes with a clean `npm ci` and both `npm run lint` and `npm run typecheck`.
+TypeScript 7 checks and builds the game. The ESLint parser and the architecture checker use TypeScript 6's JavaScript compiler API in `scripts/quality`. Keep the parser, its TypeScript peer and `ts-api-utils` together when upgrading. The root npm override keeps that dependency on the supported compiler API. A separate override aligns the legacy `@esbuild-kit/core-utils` loader with the esbuild version used by Drizzle Kit. Check `npm ls esbuild`, `npm audit` and `node_modules/.bin/drizzle-kit check --config packages/db/drizzle.config.ts` after upgrading the database tools. Test dependency changes with a clean `npm ci` and both `npm run lint` and `npm run typecheck`.
 
 Prettier follows `.prettierrc`. Generated output, dependency directories, Drizzle migration artifacts, the lockfile and supplied design documents are excluded from automated formatting.
 
@@ -76,13 +78,17 @@ For an existing local test game, `TEST_ORIGIN=http://127.0.0.1:4210 npm run test
 
 With the same local services, a current client build and WebGPU-enabled Chrome, run `npm run test:browser:accounts`. The command starts a temporary server on a free loopback port and creates its own database. It serves the production client with local test authentication, no outbound mail and no third-party sign-ins. It uses fresh headless profiles and removes the database on exit. The scenarios log named steps only. They never save screenshots, credentials, QR images, session tokens or message content.
 
-- `node scripts/quality/integration.mjs --account` checks guest conversion, session rotation, authenticator enrollment and recovery login, sign-out, realm isolation and settings saved across reloads.
-- `node scripts/quality/integration.mjs --party` checks friendship, inspection, a private invitation, direct and party chat, simultaneous resident conversations, unanimous travel and restoration after both a dropped socket and a page reload.
+- `node scripts/quality/integration.mjs --account` checks guest conversion, session rotation, authenticator enrollment, separate recovery-code and time-based authenticator logins, sign-out, realm isolation and settings saved across reloads.
+- `node scripts/quality/integration.mjs --party` checks friendship, inspection, a private invitation, direct and party chat, simultaneous resident conversations, all 12 map shortcuts and resident services, host-controlled scaling, declined and unanimous travel votes, and restoration after both a dropped socket and a page reload.
 
 Rebuild after a shared content change. The client and server compare revisions before accepting a new session. These browser journeys require WebGPU hardware and run separately from the standard CI checks.
+
+Run `npm run test:browser` for the combined account, party, controller, collection, headquarters, motion, combat and screen checks. The collection scenario uses two new accounts to buy, sell, trade, restore a room and check the Seasonal switch. A synthetic late-game checkpoint supplies high-tier materials for the crafting and equipment tests. The browser scenario does not need a developer account or changes to a saved player.
+
+`npm run test:journey` exercises a full real-time Boss Hunt with a fresh browser player and three SDK clients. Every reward comes from the live encounter. The scenario reloads, reopens history and checks the same run and equipment in the account. `npm run test:motion` isolates display cadence. `npm run test:latency` checks input acknowledgments and reconnection with loopback delay. Gameplay screenshots and benchmark logs stay under `.artifacts`.
 
 Run `npm run bench:browser` on the same setup to measure WebGPU, the HUD, Web Audio, room bandwidth and server step times with one, four and eight players. [Performance](Performance.md) describes the workloads, parameters and measurement limits.
 
 ## Continuous integration
 
-The Code quality workflow runs on pushes and pull requests with read-only repository access. It uses Node.js 24, locked npm dependencies and disposable PostgreSQL and Redis services. Each static check has a separate step. The workflow builds the client before executing the integration command. It does not publish artifacts or deploy the game. Run `actionlint .github/workflows/quality.yml` when editing the workflow if actionlint is installed.
+The Code quality workflow runs on pushes and pull requests with read-only repository access. It uses Node.js 24, locked npm dependencies and disposable PostgreSQL and Redis services. Each static check has a separate step. The workflow builds the client before executing the integration command. It does not publish artifacts or deploy the game. Production dispatch calls the same checks before requesting owner approval. Both paths validate the deployment policy with an offline test issuer and run ShellCheck. Use `actionlint .github/workflows/*.yml` and `shellcheck infra/release/*.sh` locally when editing them. The [deployment runbook](Deploy.md) covers the isolated Python dependency lock and local policy tests.

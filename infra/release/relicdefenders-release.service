@@ -1,0 +1,17 @@
+[Unit]
+Description=Relic Defenders owner-authorized release receiver
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/stacks/relicdefenders
+ExecStart=%h/stacks/relicdefenders/.receiver/bin/python -I -B %h/stacks/relicdefenders/infra/release/listener.py
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStopSec=150
+LimitCORE=0
+
+[Install]
+WantedBy=default.target

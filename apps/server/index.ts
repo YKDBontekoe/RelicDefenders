@@ -109,6 +109,7 @@ app.get('/metrics', async (_, res) => {
   );
 });
 app.get('/api/release', async () => ({
+  build: process.env.RELIC_BUILD || undefined,
   content,
   protocol,
   providers: Object.keys(providers),

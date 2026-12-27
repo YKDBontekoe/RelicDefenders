@@ -14,13 +14,15 @@
   "scripts": {
     "dev": "tsx apps/server/index.ts",
     "start": "tsx apps/server/index.ts --production",
-    "build": "npm run typecheck && vite build apps/client",
+    "build": "npm run typecheck && vite build apps/client && node --import tsx infra/manifest.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts scripts/quality/*.test.mjs",
     "db": "docker compose up -d --wait postgres redis",
     "migrate": "tsx packages/db/migrate.ts",
     "seed": "tsx packages/db/seed.ts",
-    "assets": "tsx scripts/assets.ts",
+    "assets": "node --import tsx scripts/assets.ts",
+    "check:docs": "node scripts/quality/docs.mjs",
+    "check:audio": "node --import tsx scripts/score.ts && node --import tsx scripts/voices.ts",
     "smoke": "tsx tests/browser.ts",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "npm run lint -- --fix",
@@ -30,9 +32,14 @@
     "test:architecture": "node --test scripts/quality/architecture.test.mjs",
     "test:integration": "node scripts/quality/integration.mjs",
     "test:browser:accounts": "node scripts/quality/integration.mjs --account --party",
+    "test:collection": "node scripts/quality/integration.mjs --collection",
     "bench:browser": "node scripts/quality/integration.mjs --bench",
+    "test:latency": "node scripts/quality/integration.mjs --latency",
+    "test:motion": "node scripts/quality/integration.mjs --motion",
+    "test:browser": "node scripts/quality/integration.mjs --account --party --controller --collection --headquarters --motion --play --screens",
+    "test:journey": "node scripts/quality/integration.mjs --journey",
     "test:network": "node --import tsx tests/network.ts && node --import tsx tests/server.services.ts",
-    "quality": "npm run lint && npm run format:check && npm run architecture && npm run typecheck",
+    "quality": "npm run lint && npm run format:check && npm run architecture && npm run typecheck && npm run check:docs && npm run check:audio",
     "check": "npm run quality && npm test"
   },
   "dependencies": {
@@ -87,6 +94,9 @@
     "vite": "8.4.6"
   },
   "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    },
     "ts-api-utils": {
       "typescript": "6.0.3"
     }

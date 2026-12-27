@@ -3,12 +3,13 @@ name: Code quality
 on:
   pull_request:
   push:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: quality-${{ github.workflow }}-${{ github.ref }}
+  group: quality-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -44,10 +45,18 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci --include=dev --ignore-scripts --no-audit --no-fund
+      - name: Check release authorization and shell scripts
+        run: |
+          python3 -m venv "$RUNNER_TEMP/receiver"
+          "$RUNNER_TEMP/receiver/bin/pip" install --only-binary=:all: --require-hashes -r infra/release/requirements.txt
+          "$RUNNER_TEMP/receiver/bin/python" -I -B infra/release/test_listener.py
+          shellcheck infra/release/*.sh
       - run: npm run lint
       - run: npm run format:check
       - run: npm run architecture
       - run: npm run typecheck
+      - run: npm run check:docs
+      - run: npm run check:audio
       - run: npm run build
       - name: Run npm test with PostgreSQL and Chrome, then verify multiplayer and reconnects
         env:

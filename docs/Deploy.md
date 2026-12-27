@@ -1,0 +1,111 @@
+# Deploy Relic Defenders
+
+The production game is served from [relicdefenders.ykdbonte.dev](https://relicdefenders.ykdbonte.dev). Players need an up-to-date desktop browser with WebGPU enabled. The site, game API, party links and secure WebSockets share that origin. See [Players](Players.md) for joining a party and [Operations](Operations.md) for a separate installation with its own TLS termination.
+
+## Publish from GitHub
+
+1. Sign in as **YKDBontekoe** and review the exact commit on [main](https://github.com/YKDBontekoe/RelicDefenders/commits/main). Check the latest CI result and any migration or host configuration changes.
+2. Open [Deploy Relic Defenders](https://github.com/YKDBontekoe/RelicDefenders/actions/workflows/deploy.yml), choose **Run workflow**, select **main** and run it. There are no host, image or shell inputs.
+3. After the quality job passes, open the run. Select **Review deployments**, check **production**, verify the commit again and select **Approve and deploy**. The account that launched the workflow can approve it.
+4. Wait for the public verification step. Launch a guest from the [game page](https://relicdefenders.ykdbonte.dev/), enter headquarters and start a private mission. New versions may require a browser reload.
+
+For a new attempt dispatch the workflow again from the current `main`. A GitHub rerun is deliberately ineligible. A pushed change after dispatch makes a queued older commit ineligible at the head checks. Cancelling a job after the server has accepted it can leave an installation running. Check server status before starting another run.
+
+## Who can deploy
+
+- [deploy.yml](../.github/workflows/deploy.yml) uses manual `workflow_dispatch`. Pushes and pull requests run [quality.yml](../.github/workflows/quality.yml) with read-only repository access. The dispatch checks the repository ID, owner ID, actor ID, login, initiating and triggering actors, main branch and first attempt. The [GitHub context reference](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts) describes the two actors.
+- In **Settings → Environments → production**, the only reviewer is `YKDBontekoe`. Allow the owner to approve their own run, disable administrator bypass, and allow only the named branch `main`. No tag pattern is allowed. Check the [environment settings](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) after a repository transfer or administrator change. GitHub may allow writers to request a run. Their jobs cannot pass the production gates.
+- Only the approved job gets package write and identity token permissions. It checks the current head of `main`, pushes a Linux AMD64 image to `ghcr.io/ykdbontekoe/relicdefenders` and sends its digest with a short-lived [GitHub Actions OIDC identity](https://docs.github.com/en/actions/reference/security/oidc). There is no SSH key, tunnel token, server password or long-lived deploy key in the workflow. The audience binds this request to a specific destination and digest.
+- The [loopback listener](../infra/release/listener.py) checks the token using [PyJWT](https://pyjwt.readthedocs.io/en/stable/usage.html) with the GitHub issuer and key set, fixed algorithm, expiration and freshness. It requires the main workflow, production environment, hosted runner, owner and repository identities. It independently checks the in-progress run, both actors and commit on GitHub. It refuses already accepted run numbers and serializes installations. Keep `.release-run` when restarting the host.
+- The server's registry account needs pull access to the package. Limit shell and Docker access on the host. A host administrator can directly change the installation. Protect the GitHub account, default branch, reviewer configuration, server and DNS separately. An owner-approved production workflow runs trusted code from the reviewed commit.
+
+## What changes during rollout
+
+Cloudflare terminates HTTPS. A dedicated outbound tunnel sends the exact `/_release` path to `127.0.0.1:18087` and normal traffic to Caddy at `127.0.0.1:18086`. The listener accepts a signed POST. A run-specific status request exposes only completion status. Plain GET requests to `/_release`, `/metrics`, `/ready` and `/live` return 404 from outside. PostgreSQL, Redis and the game server have no published ports. The public stack uses Compose project `relicdefenders` with [the production override](../infra/release/host.yaml).
+
+[apply.sh](../infra/release/apply.sh) pulls the exact digest and checks the image revision label. The first run initializes private database volumes. On later changes the server stops accepting new parties, keeps existing rooms and reconnects alive, and waits up to 45 minutes for players to leave and pending, held and unwritten rewards to reach zero. Players in headquarters count as active. A timeout keeps the previous build and resumes admissions.
+
+The installer takes a PostgreSQL custom-format dump and checks its contents list before replacing the game. It runs the new client and server from one image, waits for health, and verifies the commit, protocol, shared content and every served file against the manifest. Only after these checks is `.production/current` replaced. The prior successful image and commit are recorded in `.production/previous`. An identical image that is already healthy is a no-op.
+
+The workflow polls for the exact run's completion, then verifies [the API](https://relicdefenders.ykdbonte.dev/api/release), the [manifest](https://relicdefenders.ykdbonte.dev/release-manifest.json), HTML, entry bundle, audio and private route exclusions. Keep Cloudflare HTML modification and forced caching off for this host. Let immutable `/assets/` chunks cache. Revalidate unversioned assets and HTML. Never cache API or release responses.
+
+## Host preparation and maintenance
+
+These steps apply to initial provisioning or a reviewed change to the trusted host scripts. Routine game updates use GitHub. The workflow never installs new host scripts on its own.
+
+Use a Linux AMD64 Docker host with Compose supporting `!override` and `!reset`, systemd user services with lingering, `cloudflared`, Python 3.12 or newer with venv, Bash, curl, jq, OpenSSL and flock. The user needs Docker access. Verify the Cloudflare zone, GitHub Container Registry pull access, outbound HTTPS and the host clock. Keep existing application tunnels, ports and volumes separate.
+
+On the deployment host create a private directory at `~/stacks/relicdefenders`. Copy the following files from the reviewed checkout without copying private data or a development environment.
+
+```sh
+ssh game-host 'umask 077; mkdir -p "$HOME/stacks/relicdefenders"'
+COPYFILE_DISABLE=1 tar -cf - infra/compose.yaml infra/audit.sql infra/postgres-init.sql infra/release |
+  ssh game-host 'umask 077; cd "$HOME/stacks/relicdefenders" && tar -xf -'
+```
+
+Replace `game-host` with the operator's verified SSH alias. On the host, prepare the isolated Python environment. Run policy tests before installing the service.
+
+```sh
+cd "$HOME/stacks/relicdefenders"
+umask 077
+python3 -m venv .receiver
+.receiver/bin/pip install --only-binary=:all: --require-hashes -r infra/release/requirements.txt
+.receiver/bin/python -I -B infra/release/test_listener.py
+```
+
+On systems without pip bootstrap support, `python3 -m venv --without-pip .receiver` followed by `uv pip install --python .receiver/bin/python --only-binary=:all: --require-hashes -r infra/release/requirements.txt` installs the same wheels. An offline host can receive a verified set of wheels installed into that environment's matching Linux Python site-packages directory. Keep dependencies within the dedicated environment.
+
+Use `cloudflared tunnel login` only when the host lacks the authorized certificate. Create a dedicated [locally managed tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/configuration-file/) only once. Skip creation and routing when reusing the existing tunnel and record.
+
+```sh
+cloudflared tunnel create --credentials-file "$HOME/.cloudflared/relicdefenders.json" relicdefenders
+bash infra/release/bootstrap.sh
+tunnel=$(jq -er .TunnelID "$HOME/.cloudflared/relicdefenders.json")
+cloudflared tunnel --config "$HOME/.cloudflared/relicdefenders.yml" route dns "$tunnel" relicdefenders.ykdbonte.dev
+```
+
+Check the tunnel ID in the command output. Always specify the game configuration and tunnel ID to avoid using a host-wide default. If a record already exists, confirm ownership and destination before changing it. The bootstrap creates private, independent secrets if `.env` is absent. Back up that file securely and preserve the original credentials when restoring volumes. Regenerating a password in the environment does not rotate existing database roles.
+
+After a trusted host update, run the tests and bootstrap again. When no rollout is underway, restart `relicdefenders-release.service` if the receiver changed. Restart `relicdefenders-tunnel.service` only for a route or tunnel configuration change during an approved maintenance window. Restarting the tunnel interrupts live sockets.
+
+## Check health and recover
+
+Run the following on the host in `~/stacks/relicdefenders`. Run the final block only after the first successful release.
+
+```sh
+systemctl --user is-active relicdefenders-{release,tunnel}.service
+journalctl --user-unit=relicdefenders-release.service -n 40 --no-pager -o cat
+docker compose ls --filter name=relicdefenders
+curl -fsS http://127.0.0.1:18086/api/release
+```
+
+```sh
+read -r RELIC_IMAGE commit < .production/current
+export RELIC_IMAGE
+dc() {
+  docker compose --project-name relicdefenders --env-file .env \
+    -f infra/compose.yaml -f infra/release/host.yaml "$@"
+}
+dc ps
+dc exec -T game node --input-type=module < infra/release/check.mjs
+dc exec -T game node -e 'fetch("http://127.0.0.1:4210/metrics").then(r=>r.text()).then(console.log)'
+```
+
+From a clean checkout with Node.js, run `node infra/release/verify.mjs COMMIT_SHA` with the deployed 40-character commit. For an explicit player smoke test with installed Chrome use the command below. It creates one ordinary guest in production. Keep test output private. The full integration and load suites belong on disposable local servers.
+
+```sh
+GAME_URL=https://relicdefenders.ykdbonte.dev OUTPUT=.artifacts/public node --import tsx tests/browser.release.ts
+```
+
+| Symptom                | Check                                                                                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Job skipped or waiting | Use a fresh manual dispatch as the owner on main. Check the environment reviewer and branch.                                                                                    |
+| 403 or 409 on release  | Check the run, current main, clock, active installation, previous run number and server journal. Send no tokens to logs.                                                        |
+| Image pull failed      | Check package access for the server registry account, disk space and the digest from the approved run.                                                                          |
+| Tunnel error or 502    | Check the dedicated route, both services and gateway health. A new gateway has no game before the initial installation.                                                         |
+| Mismatched release     | Compare the local gateway and public manifest. Check stale caches and HTML transformations. Keep the affected commit and hashes for diagnosis.                                  |
+| Drain timeout          | Check active parties, reward counts and database health. Let active sessions finish. Resolve held rewards using [the recovery guide](Operations.md#recovering-pending-rewards). |
+
+A failed replacement attempts to restore the previous image and resume admissions. On the first installation there is no previous version. Public verification failures after the host has committed a release need operator review. For a known-bad game change, revert the affected source on main and publish a fresh approved release. Confirm compatibility with every applied migration and pending reward. Never restore an old database merely to revert application code.
+
+Host dumps under `.production/backup` contain private player data. They are local, access-restricted PostgreSQL dumps, without application secrets or a separately encrypted off-host copy. Plan independent encrypted backups, retention, disk alerts and a tested restore to an isolated database. Check restored balances, escrow, receipts and pending rewards before any deliberate cutover. Protect the session secret and registry access separately. Only enable SMTP, social providers or an ICE service after configuring them for the production origin and testing them.

@@ -18,7 +18,8 @@ COPY packages ./packages
 COPY scripts ./scripts
 COPY tests ./tests
 COPY infra/manifest.ts ./infra/
-RUN npm run build && node --import tsx infra/manifest.ts
+ARG RELIC_BUILD
+RUN RELIC_BUILD=${RELIC_BUILD} npm run build
 
 FROM builder AS production-deps
 RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund
@@ -34,7 +35,8 @@ CMD ["caddy","run","--config","/etc/caddy/Caddyfile","--adapter","caddyfile"]
 
 FROM ${NODE_IMAGE} AS game
 WORKDIR /app
-ENV NODE_ENV=production
+ARG RELIC_BUILD
+ENV NODE_ENV=production RELIC_BUILD=${RELIC_BUILD}
 COPY --from=production-deps /app/node_modules ./node_modules
 COPY --from=builder /app/package.json /app/tsconfig.json ./
 COPY --from=builder /app/apps/server ./apps/server

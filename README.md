@@ -1,10 +1,16 @@
 # Relic Defenders
 
-![A company of heroes looking out at their fortress](apps/client/public/art/watch.webp)
+![An Engineer and companion exploring the headquarters courtyard](docs/images/headquarters.jpg)
+
+[**Play Relic Defenders**](https://relicdefenders.ykdbonte.dev/) · [Player handbook](docs/Players.md) · [Owner deployment](docs/Deploy.md)
+
+Use a desktop browser with WebGPU and hardware acceleration. Choose **Play as guest** and create a hero. Keep the same browser profile and site data to return to a guest save. Party links use the same origin. A guest without a linked login may lose access if browser data is erased.
 
 An original cooperative action and tower defense game for desktop WebGPU browsers. Build defenses on branching roads, fire from the battlements, and switch between four heroes as you protect the Heartstones. Gather a party of up to four for ordinary missions or four to eight for raids.
 
-This is a work in progress. The server runs combat, evaluates placement, settles each player's rewards, and stores the save in PostgreSQL. The browser handles graphics, local movement prediction, aiming, sound, and controls.
+Missions bring enemies through ground portals and high gates, down staircases and across water. Place towers at intersections and keep a route open for the party. Look for an incoming attack marker, dodge a charge and use the tactical map to spot a flank.
+
+The server resolves hits, validates placement, settles individual rewards and saves progress in PostgreSQL. The browser renders the 3D world, predicts movement at display refresh, and mixes audio. This build requires WebGPU.
 
 ## Local game
 
@@ -17,33 +23,57 @@ npm run build
 npm start
 ```
 
-Open [localhost on port 4210](http://localhost:4210). Choose **Play as guest**, pick or customize a hero, enter camp, and select **Play**. The first preparation is untimed. You can also use **Headquarters** to practice.
+Open [localhost on port 4210](http://localhost:4210). Choose **Play as guest**, pick or customize a hero, enter camp, and select **Play**. The first preparation is untimed. Select **Headquarters** to explore the fortress or practice against training targets.
 
 The local server listens on loopback. PostgreSQL and Redis use ports 55473 and 56383. The server applies migrations at startup. Keep the database volume and the local session secret in `.data` between runs. The development defaults in `.env.example` are for a private local machine. Use separate secrets for hosting. SMTP and social providers require operator configuration.
 
 For development run `npm run dev` after the databases start. Restart after shared content or server changes. The client and server compare a build fingerprint before joining. Browser and server must come from the same origin.
 
+## Headquarters
+
+The forge and marketplace are run by **Brann Copperhand** and **Mira Goldleaf**. Approach either one and press **F**. For a shortcut, open **Residents & rooms** or press **Tab** and choose a resident. Each of the twelve residents offers a service and two conversation topics. Twenty other visitors patrol, shop, perform or run errands. You can greet them as they pass.
+
+<details>
+<summary>See the live 3D camp and the blacksmith</summary>
+
+![The Engineer and a companion at the campfire](docs/images/hearth.jpg)
+
+![Conversing with Brann Copperhand at his workshop](docs/images/workshop.jpg)
+
+</details>
+
 ## First defense
 
-| Control                 | Action                                     |
-| ----------------------- | ------------------------------------------ |
-| Click, mouse            | Capture the pointer, turn and aim          |
-| WASD, Shift, Space, Alt | Move, sprint, jump, dodge                  |
-| Left and right mouse    | Fire and alternate attack                  |
-| 1–2, Q E C V, Z, X      | Weapons, abilities, ultimate, companion    |
-| Tab, B, 1–4             | Tactical map, construction, defense choice |
-| Wheel, G, left click    | Rotate, snap, confirm                      |
-| U, T, R, M, Delete      | Upgrade, target, repair, move, sell        |
-| Enter, F, F1–F4         | Ready, interact, switch heroes             |
-| P, /, Escape            | Party, chat, release the pointer or cancel |
+![A four-player defense in the lower courtyard of Emberfall Keep](docs/images/emberfall.png)
+
+| Control                       | Action                                     |
+| ----------------------------- | ------------------------------------------ |
+| Click, mouse                  | Capture the pointer, turn and aim          |
+| WASD, Shift, Ctrl, Space, Alt | Move, sprint, slide, jump, dodge           |
+| Left and right mouse, R       | Fire, alternate attack, reload             |
+| Y, H, L                       | Aim, swap shoulders, lock target           |
+| 1–2, Q E C V, Z, X            | Weapons, abilities, ultimate, companion    |
+| Tab, B, 1–4                   | Tactical map, construction, defense choice |
+| Wheel, G, left click          | Rotate, snap, confirm                      |
+| U, T, R, M, Delete            | Upgrade, target, repair, move, sell        |
+| Enter, F, F1–F4               | Ready, interact, switch heroes             |
+| I, K, O                       | Inventory, skills, radial menu             |
+| Middle mouse, P, /, N         | Ping, party, chat, push to talk            |
+| Escape                        | Release the pointer or close a menu        |
+
+Remap controls in **Settings** for browser-reserved keys, mouse buttons and controllers. During combat the diamond count opens the tactical map. Track an uncollected item to see its direction and height. In reach, press **F** to pick it up. Each player sees their own drops.
 
 Select **Party & friends** to host at headquarters, find a public lobby, or share a room link. Private links grant entry to anyone who has the link. A localhost link works on the same machine. Open a separate browser profile to join as a second player. Menus leave the online simulation running.
 
 ## Verification
 
-- `npm run typecheck` checks all TypeScript projects.
+- `npm run quality` checks lint, formatting, import boundaries, TypeScript types, documentation and audio files.
 - `npm test` runs the deterministic gameplay and progression tests, including lane traversal, campaign, boss, raid and extraction scenarios. Database and browser fixtures require opt-in test settings.
-- `npm run smoke` uses installed Chrome through Playwright against the running game. Use a separate local test server and database because the browser test creates accounts, characters and missions.
+- `npm run test:integration` creates disposable local databases, runs the test suite with PostgreSQL and checks multiplayer room behavior. Start the databases and build first.
+- `npm run test:browser` uses installed Chrome with WebGPU for accounts, co-op, controller input, inventory, trading, headquarters, movement, combat and interface checks on a temporary local game.
+- `npm run test:motion` measures actual positions drawn between simulation ticks. `npm run test:latency` exercises two network clients with delayed delivery and reconnects.
+- `npm run test:journey` plays a complete four-player boss hunt in real time. One Chrome player fights beside three SDK clients. The browser checks the results and reloads the save.
+- `npm run bench:browser` measures the rendered game at 1920×1080 and 3840×1080. See [performance notes](docs/Performance.md) for what the samples represent.
 - `node --import tsx tests/sim.bench.ts 15` runs the server workload across 1, 4 and 8 defenders with 25 to 200 opponents. This measures simulation and replication work, excluding the network, database and rendering.
 
 ## Source
@@ -56,4 +86,18 @@ Select **Party & friends** to host at headquarters, find a public lobby, or shar
 | `packages/sim`                        | Fixed-step simulation, Rapier collision, AI, abilities and tower logic |
 | `packages/contracts`                  | Shared types, admission version and binary patch format                |
 | `packages/progression`, `packages/db` | Characters, loot, crafting, economy, seasons and storage               |
-| `assets`                              | Original art and soundtrack generation records                         |
+| `assets`                              | Art, models, soundtrack and voice generation records                   |
+
+## Documentation
+
+| I want to…                                          | Read                                                                                                          |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Learn the controls, bosses, classes and progression | [Player handbook](docs/Players.md) and [balance observations](docs/Balance.md)                                |
+| Contribute a change                                 | [Contributor instructions](AGENTS.md), [architecture](docs/Architecture.md) and [checks](docs/CodeQuality.md) |
+| Understand how the game runs                        | [Network protocol](docs/Replication.md), [3D rendering](docs/Rendering.md) and [sound](docs/Audio.md)         |
+| Reproduce the results                               | [Validation](docs/Validation.md) and [performance](docs/Performance.md)                                       |
+| Update the live game or run a separate host         | [Production deployment](docs/Deploy.md) or [standalone hosting and recovery](docs/Operations.md)              |
+
+Use the [manual workflow](https://github.com/YKDBontekoe/RelicDefenders/actions/workflows/deploy.yml) for production releases. Commits and pull requests run checks only.
+
+Each production build includes `/release-manifest.json` with content hashes, dependency notices at `/licenses/client.md` and font licenses under `/licenses/`.

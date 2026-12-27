@@ -17,4 +17,8 @@ const assets = readdirSync(path, { recursive: true, withFileTypes: true })
     return { file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
   });
 if (!assets.some((asset) => asset.file === 'index.html')) throw Error('Missing built game.');
-writeFileSync(join(path, name), JSON.stringify({ protocol, content: revision(), assets }) + '\n');
+writeFileSync(
+  join(path, name),
+  JSON.stringify({ build: process.env.RELIC_BUILD || undefined, protocol, content: revision(), assets }) +
+    '\n',
+);

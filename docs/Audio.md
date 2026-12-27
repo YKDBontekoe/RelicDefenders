@@ -1,0 +1,90 @@
+# Audio
+
+Relic Defenders mixes music, ambience, speech and effects in the browser. The game starts Web Audio on a key press or pointer press. To hear combat in isolation, open **Settings → Audio**, turn down **Music** and **Hero dialogue**, then visit the training targets at headquarters.
+
+## Player controls
+
+| Setting         | Default | What it changes                                                                                     |
+| --------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| Mute game audio | Off     | Silences the game mix and incoming party speech.                                                    |
+| Master          | 75      | Sets the overall playback level.                                                                    |
+| Music           | 36      | Adjusts themes, siege percussion and boss music.                                                    |
+| Sound effects   | 75      | Adjusts weapons, impacts, warnings, footsteps, interface sounds, fire and breeze.                   |
+| Hero dialogue   | 74      | Adjusts the hero voice preview, battle calls and resident conversations.                            |
+| Party voice     | 75      | Adjusts how loudly you hear other players.                                                          |
+| Push to talk    | On      | Transmits while you hold **N** after enabling voice.                                                |
+| Captions        | On      | Shows hero calls, nearby attack warnings and rare loot notices. Also available under **Interface**. |
+
+The browser saves these settings on the current device. In combat, use the left mouse button or right trigger to fire, the right mouse button or left trigger for the alternate action, and **R**, **X** on Xbox or **Square** on PlayStation to reload. Hold and release primary fire to draw the bow. Hold and release alternate fire to charge a rifle burst. Use **F** to talk to a resident. See the [control list](../README.md#first-defense) for remapping and other actions.
+
+### Party voice
+
+Voice starts off. Press **P**, open **Party & friends → Voice** and choose **Enable microphone**. The browser asks for access. Turning off push to talk leaves the microphone open while voice is enabled. **Mute game audio** affects playback. Use **Disconnect voice** to stop sharing your microphone.
+
+[voice.ts](../apps/client/play/voice.ts) uses the party room to exchange WebRTC connection details. Voice media travels between participants, which can expose network addresses to peers. Each incoming stream plays through a separate audio element. Volume follows Master and Party voice, stays at full relative level through 12 metres and falls to zero at 36 metres. Analysers drive the speaking indicators. Leaving the room stops the local tracks and closes the peer connections.
+
+## Game mix
+
+[sound.ts](../apps/client/play/sound.ts) owns the game audio context. Music, dialogue and effects have separate gain controls before the master gain and dynamics compressor. Speech and urgent warnings briefly lower the music and ordinary world effects. Urgent cues keep their own path to the effects control. Hiding the tab fades the game mix, stops speech and clears combat sources. Controls, aiming and local firing feedback continue to work with audio muted.
+
+| Game state            | Active layers                                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Camp and headquarters | Hearth or the selected regional theme, with fire and breeze.                                                                         |
+| Preparation           | The map theme and breeze.                                                                                                            |
+| Combat                | The map theme, breeze and siege percussion. The percussion grows when an objective takes damage or more than 19 enemies are present. |
+| Boss encounter        | The boss layer enters on introduction and grows with the boss phase as the regional theme recedes.                                   |
+| Victory or defeat     | Hearth and breeze.                                                                                                                   |
+
+[soundtrack.ts](../apps/client/play/soundtrack.ts) selects the layers. The music shares a 40-second clock. Fire and breeze run on 25-second loops. The client fetches layers on demand, seeks late arrivals to the current position and fades them in. A failed layer retries after 30 seconds if still needed.
+
+[lines.ts](../apps/client/play/lines.ts) lists reviewed recordings. Hero calls cover wave start, objective danger, revival, boss introduction, victory and defeat. A new line supersedes the old one, including a pending download. The [resident conversation](../apps/client/ui/residents.tsx) starts with the greeting, switches to the selected reply and stops speech on exit. The text remains available if a clip fails to load.
+
+[audioEffects.ts](../apps/client/play/audioEffects.ts) synthesizes general effects, pans sources relative to the listener and adds a stronger room reflection inside headquarters. Footfalls follow distance and ground material. [courtyardSound.ts](../apps/client/play/courtyardSound.ts) places hammer strikes, ripples, wingbeats, applause and footsteps at their sources. Conversations and reduced motion suppress those courtyard events.
+
+## From trigger to impact
+
+1. [controls.ts](../apps/client/play/controls.ts) submits an input with a sequence number. [trigger.ts](../apps/client/play/trigger.ts) replays pending commands against a temporary copy of the confirmed weapon state. Cooldown, reload, ammunition and draw time determine when a shot occurs. Drawing a bow, raising a shield and signalling a remote grenade each have a separate cue.
+2. One local discharge starts its sound, reticle recoil and weapon animation. The server reports the latest discharge in `Player.lastShot`. The client matches the sequence, weapon and mode, allowing a small timing difference for held input. A matched shot plays once. New remote discharges use distance and stereo position.
+3. [impact.ts](../packages/content/impact.ts) decodes contact details supplied by the simulation. [combatMix.ts](../apps/client/play/combatMix.ts) selects flesh, wood, armour or shield sounds, then adds accents for weak points, critical hits, interrupts and breaks. A confirmed death gets a separate fall or boss collapse. A miss produces no damage cue.
+4. Per snapshot, the mixer selects one personal hit, one nearby world hit, one death, one cast and one explosion. This keeps pellets and chains from stacking dozens of copies. Personal weapon and spell hits remain audible at range. Pet, tower and allied impacts stay spatial. The listener tracks effect IDs and establishes a fresh baseline on rejoin.
+
+[weaponBank.worker.ts](../apps/client/play/weaponBank.worker.ts) prepares two variants of 52 original effects at 32 kHz mono. The client transfers each waveform into an audio buffer. If a clip is needed early, the playback code can synthesize it directly. [weaponAudio.ts](../apps/client/play/weaponAudio.ts) varies pitch slightly and schedules each source with gain, stereo pan and a room send. New distant sounds stop entering the mix at seven active combat sources, textures at 14, contacts at 20 and trigger sounds at 24. General effects have a separate budget.
+
+## Sources and exports
+
+| Material                               | Source record                                                                                                                                                                                                                  | Published files                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| 13 music layers and two ambience loops | [score.json](../assets/score.json) stores the Sound generation prompts and source filenames.                                                                                                                                   | [public/audio](../apps/client/public/audio)   |
+| 24 hero calls and 36 resident lines    | [voices.json](../assets/voices.json) records speakers, text and cue boundaries for the original dry Sound recordings.                                                                                                          | [public/voices](../apps/client/public/voices) |
+| Combat and world effects               | Original procedural synthesis in [transient.ts](../apps/client/play/transient.ts), [weaponTimbres.ts](../apps/client/play/weaponTimbres.ts), [contactTimbres.ts](../apps/client/play/contactTimbres.ts) and `audioEffects.ts`. | Included in the client and worker bundles.    |
+
+The public MP3s are sufficient to build and validate the game. Keep source WAVs and companion files in the ignored `.data/audio` and `.data/voices` directories. Only run an export when replacing published assets. The score exporter rewrites every loop. The voice exporter accepts speaker IDs to limit the scope.
+
+```sh
+node --import tsx scripts/score.ts --export
+node --import tsx scripts/voices.ts --export hero0 resident1
+```
+
+[score.ts](../scripts/score.ts) uses FFmpeg to normalize, stretch and crossfade each loop at 48 kHz. [voices.ts](../scripts/voices.ts) cuts a mono clip at each cue, applies short fades and targets −20 dB RMS with peak headroom. It expects one WAV per speaker, such as `hero0.wav`. A cue with `separate` enabled uses its own file, such as `resident2-0.wav`.
+
+## Extending the system
+
+- **Weapons.** Add a recipe in `weaponTimbres.ts` and map its weapon ID in both `primary` and `alternate`. Check `reloadCue`, `weaponCue`, trigger timing and `shotMix`. Match the authoritative rules in [weapons.ts](../packages/sim/weapons.ts). Keep each recipe under two seconds and leave room for other simultaneous sounds.
+- **Contacts.** Add a recipe in `contactTimbres.ts`, select it from confirmed data in `combatMix.ts` and cover it in the weapon sound tests. Keep simulation, HUD, rendering and audio aligned through the shared impact decoder.
+- **Dialogue.** Update the hero lines or resident content, cue text and timing, reviewed basenames and public clips together. A new speaker also needs a matching catalog entry and an update to the speaker ID check in `scripts/voices.ts`.
+- **Music and ambience.** Add the source record and published clip. Update `Layer`, `soundtrack`, `period` and `isAtmosphere` as needed, then check the layer list in the audio tests.
+
+## Verification
+
+Run the focused checks from the repository root.
+
+```sh
+npm run check:audio
+node --import tsx --test tests/client.audio.test.ts tests/client.weaponsound.test.ts
+```
+
+The asset checks decode the published audio, measure duration and levels, check quiet runs in loops and compare dialogue cues with the scripts. The tests cover the published file lists, score transitions, panning, surface sounds, all 15 weapon families, delayed acknowledgements, impact grouping and waveform limits. See [Code quality](CodeQuality.md) for the full suite and browser prerequisites.
+
+`npm run test:browser` includes [browser.play.ts](../tests/browser.play.ts), which measures the final game mix before, during and after mute, checks loaded layers, and exercises captions, firing and reloading. The [browser benchmark](Performance.md) tracks audio clock progress and node activity.
+
+For a listening check, fire past a training target, then hit it. Listen for a single launch on each discharge and a wooden impact only on contact. Compare short and full bow draws, a sustained staff beam and a charged rifle burst. In a mission, compare a shield block with an armour break, listen for a boss collapse and check whether warnings remain clear under automatic fire. Repeat with sound effects at zero, restore the level, then switch tabs and return. Confirm that old shots stay silent.

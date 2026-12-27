@@ -1,0 +1,27 @@
+# These overrides only apply to the dedicated, loopback-only Cloudflare origin.
+# The same game image contains its exact WebGPU client and server.
+services:
+  game:
+    image: ${RELIC_IMAGE:?Specify the approved immutable digest}
+    build: !reset null
+    mem_limit: 1800m
+    pids_limit: 200
+    healthcheck:
+      interval: 3s
+      timeout: 3s
+      retries: 12
+  web:
+    profiles: [separate-web]
+  gateway:
+    ports: !override ['127.0.0.1:18086:8080/tcp']
+    volumes: !override ['./release/Caddyfile:/etc/caddy/Caddyfile:ro']
+    depends_on: !override
+      game: { condition: service_healthy }
+    tmpfs: ['/config:size=4m', '/data:size=4m']
+    mem_limit: 160m
+    healthcheck:
+      interval: 3s
+  postgres:
+    mem_limit: 768m
+  redis:
+    mem_limit: 224m

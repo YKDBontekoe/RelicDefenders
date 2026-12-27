@@ -1,0 +1,160 @@
+# Rendering and model sources
+
+Relic Defenders draws the title, camp, customization preview, atlas, missions, tactical view and headquarters on one Babylon Lite WebGPU surface. The title and camp share a live mountain valley with a moving sky, rigged party, companions, tents and a fire. Interface artwork, music and voice cues have separate generation records in [illustrations.json](../assets/illustrations.json), [score.json](../assets/score.json) and [voices.json](../assets/voices.json).
+
+## Authorship and licenses
+
+The Relic Defenders project created the 3D assets with OpenAI Codex from the supplied design. The mesh curves, skeletons, poses, equipment, landscapes, materials, texture fields and effects are original TypeScript and WGSL sources under [apps/client/render](../apps/client/render). The 3D exports use no third-party meshes, photos, motion clips or external texture libraries. The project has not assigned a separate redistribution license to these models.
+
+The [asset record](../assets/models/provenance.json) lists the generator, source paths and SHA-256 digests, conversion steps and file sizes. The following table identifies the editable sources for each group of project-authored models.
+
+| Models                         | Primary sources                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Heartstone and sigils          | [Reliquary](../apps/client/render/reliquary.ts), [shrines](../apps/client/render/shrines.ts) and [living relic](../apps/client/render/livingRelic.ts)                                                                                                                                                                                                  |
+| Heroes, weapons and companions | [Faces](../apps/client/render/faces.ts), [costumes](../apps/client/render/costumes.ts), [weapons](../apps/client/render/weapons.ts), [companions](../apps/client/render/companions.ts) and [actor poses](../apps/client/render/actors.ts)                                                                                                              |
+| Service staff and visitors     | [Portraits](../apps/client/render/portraits.ts), [uniforms](../apps/client/render/uniforms.ts), [tools](../apps/client/render/instruments.ts), [trades](../apps/client/render/trades.ts) and [errands](../apps/client/render/errands.ts)                                                                                                               |
+| Enemies, bosses and defenses   | [Bestiary](../apps/client/render/bestiary.ts) and its creature families, [motion](../apps/client/render/bestiary-motion.ts) and [fortifications](../apps/client/render/fortifications.ts)                                                                                                                                                              |
+| Terrain and structures         | [Valley](../apps/client/render/valley.ts), [landscape](../apps/client/render/landscape.ts), [architecture](../apps/client/render/architecture.ts), [crossings](../apps/client/render/crossings.ts), [machinery](../apps/client/render/machinery.ts), [gardens](../apps/client/render/gardens.ts) and [guildhalls](../apps/client/render/guildhalls.ts) |
+
+The [lockfile](../package-lock.json) records the package versions. The following licenses apply to the software used to render and package models.
+
+| Dependency                                                    | Role                                           | License    |
+| ------------------------------------------------------------- | ---------------------------------------------- | ---------- |
+| `@babylonjs/lite` 1.48.0                                      | WebGPU engine, render tasks and glTF animation | Apache-2.0 |
+| `@gltf-transform/core` and `@gltf-transform/extensions` 4.5.1 | GLB serialization and compression extension    | MIT        |
+| `meshoptimizer` 1.3.0                                         | Local mesh stream encoder and decoder          | MIT        |
+| `ktx-parse` 2.0.0                                             | KTX2 reader and writer                         | MIT        |
+
+## Regeneration
+
+From the repository root, after installing the locked dependencies, run the following.
+
+```sh
+npm run assets
+node --import tsx --test tests/art-assets.test.ts
+```
+
+[The exporter](../scripts/assets.ts) hashes the renderer source files. Regenerate after changing model or renderer code, even when the binary assets are unchanged. Keep the uncompressed reference, provenance file, [catalog](../apps/client/public/models/catalog.json) and catalogued files together in a revision.
+
+- [reliquary.ts](../apps/client/render/reliquary.ts) defines the Heartstone in metres. The pivot sits at the center of the floating lens. The GLB contains the Lens, Inner, Outer and Wakes meshes, two effect sockets and the 36-second Ascendant clip. Four rotations and four translations are keyed at 20 Hz. The Wakes material uses alpha blending.
+- The exporter validates normals and positions, removes zero-area faces, welds matching vertices and writes [Heartstone.reference.glb](../assets/models/Heartstone.reference.glb). The runtime copy uses `EXT_meshopt_compression`. Standard vertex colors support inspection in ordinary glTF viewers.
+- The two KTX2 textures contain linear RGBA8 data compressed with ZLIB. A 32 × 32 palette stores pigments and material IDs, addressed by texel-centered UVs. A 256 × 256 repeating texture stores brush, grain and surface detail. Both decode locally.
+- [model-bank.ts](../apps/client/render/model-bank.ts) checks catalog fields, byte counts and digests before loading. Babylon Lite reads the GLB and evaluates the animation. Instances share one set of mesh streams and animation transforms. Missing or incompatible files fall back to the same shape and texture generators used by the exporter. WebGPU remains a requirement for 3D gameplay.
+- Characters, pets, structures and terrain are generated from their editable recipes at runtime. Their body dimensions, armor, gestures, colors, room levels, routes and surfaces can change independently. No DCC application or remote asset service is needed to edit them.
+
+## Scene behavior
+
+[The public interface](../apps/client/render/api.ts) takes positions in metres. Positive Y is up, positive Z is forward and positive X is right. Yaw turns toward positive X and pitch aims up. Camera angles are radians except for vertical field of view, which is in degrees. Projected labels and input rays use CSS pixels, independent of resolution scale.
+
+[The renderer](../apps/client/render/pipeline.ts) groups repeated geometry by model, detail and render pass. A model key must include every option that changes its mesh or baked color. Joint matrices supply the complete transform for each rigid segment. The pipeline uses a reverse-depth directional shadow map, opaque HDR rendering, transparent and additive passes, screen-space water reflections, bloom and a final contrast and edge pass. Low effects reduces model detail, particles and screen-space shading. Reduced motion keeps gameplay cues while stopping ambient motion.
+
+[Foot placement](../apps/client/render/locomotion.ts) advances by the horizontal distance traveled. The support leg moves back at the same rate as the body moves forward. Toe and heel samples follow stair treads, ramps and the deck below the actor. Two-bone inverse kinematics reconnects hips and ankles. The simulation owns the continuous movement envelope, even on a visibly stepped approach. Vented mantles, loose hair and tail tips use the same deformation in both the shadow and color passes.
+
+[The level layout](../packages/content/layout.ts) supplies the roads, portals, bridge spans, approaches, canals, switch positions and NPC coordinates. Road and curb triangles share the same boundaries and world-space stone pattern. Crossing bridges remain solid in the tactical view, while upper walkways become translucent to reveal routes below. Selected coverage sectors and warning circles project onto upward-facing terrain and water. Range uses three-dimensional distance and the arc uses horizontal yaw. The sector is a range guide. Actual targeting also considers line of sight, enemy type, effects and equipment bonuses. A geometric warning remains available if all 16 projection slots are occupied.
+
+### Cameras and combat
+
+The [camera director](../apps/client/render/camera.ts) positions the active camp party according to deck size and screen aspect. The game projects the badges from the same world positions as the heroes. A boss entrance frames the opponent at its gate. Only during the full reveal does [mission rendering](../apps/client/render/mission.ts) omit foreground actors that cover the boss. The effect releases as the lens returns to play, and fixed camera, reduced motion, build and overhead modes bypass it. The simulation and target list stay unchanged.
+
+[Tracer ribbons](../apps/client/render/effects.ts) clip at the near plane and use separate widths at their ends. This keeps crossfire narrow even when one endpoint passes directly beside the shoulder camera. The [shader](../apps/client/render/shaders.ts) softens the edges and dims the portion near the reticle. Sustained beams have a wider core. A hit still occurs at the point and time reported by the simulation. The same camera projection limits the size of lever diamonds at short range.
+
+The [release animation](../apps/client/render/discharge.ts) follows one shot per input sequence. Local input immediately drives the grip, recoil and [weapon effects](../apps/client/render/arms.ts). A matching server confirmation updates the firing interval without a second muzzle flash. Remote characters use the confirmed shot. The barrel socket emits a brief crown of powder, staff casts project an expanding glyph and melee strokes trace a tapered arc from the moving blade. Kneeling heroes can still fire. The lens impulse follows the sightline so recoil preserves the centre ray. Steady, fixed and reduced motion modes disable camera kick. The melee camera can pass through the defensive crystal at spawn. Its animated mesh disappears when the lens overlaps the crystal, retaining the light and floor markings.
+
+[Confirmed contacts](../apps/client/render/impacts.ts) use the simulation's [impact data](../packages/content/impact.ts) for the hit point, direction, material and outcome. Shield deflections, armor chips, wood splinters and warm sparks use different shapes or colors. Pellets striking the same target on one tick share a single burst. Local weapon hits, weak points and interrupted attacks receive priority. At most 32 visible contacts receive particles per frame, including at most 11 with extra detail. Low effects limits the total to 12 and omits brass, smoke and chips. Reduced motion retains a small stationary flash. An open-air miss never generates a hit response.
+
+The [defeat animation](../apps/client/render/bestiary-reactions.ts) reuses the last visible enemy pose. Its limbs fold and the body falls along the incoming strike direction. Bind-space noise dissolves the original opaque mesh and lights the broken edges, while fragments fall and small motes rise. This keeps the original mesh batch and avoids compiling a second body for every hit or defeat. Both reduced motion and low effects simplify the sequence.
+
+### Headquarters
+
+The [fortress](../apps/client/render/fortress.ts) stages twelve open workshops around a central plaza. Four wisteria trees, planted banks and lily channels surround the Heartstone. The four paths cross the water on small bridges. The plaza shader filters narrow stone joints according to their screen footprint. At full effects, sunlight scatters along the view ray using the directional shadow map, including the moving branches, flags and residents. The home theme, time of day and weather remain independently selectable.
+
+[Resident poses](../apps/client/render/people.ts) tie the worker's hands to the tools. The smith raises his hammer, strikes and rebounds as hot metal throws sparks. The librarian tracks and turns a page, and the market vendor handles coins beside a steaming dye bath. The [workshop props](../apps/client/render/workdays.ts) include a hanging textile, a quench bath and a moving balance. Each worker is present from the first visit. The workshop walls, posts and tree trunks share locations with simulation colliders. Individual tools, shelves, petals and other small dressing are visual details.
+
+Town resident and visitor meshes use two detail levels. A [same-origin worker](../apps/client/render/details.worker.ts) builds nearby costumes while the current mesh continues to follow the same joint matrices. Vertices and indices transfer to the renderer when ready. If a browser cannot start a worker the original synchronous recipe remains available. The [mesh cache](../apps/client/render/details.ts) retains models during quick camera turns, removing the oldest inactive entries first. Its normal targets are 104 MB at full quality and 64 MB with low effects. Active geometry can exceed those targets.
+
+[Townsfolk](../apps/client/render/townsfolk.ts) and service staff share a clock interpolated from the server tick. The [square](../apps/client/render/square.ts) schedules twenty named visitors and holds the selected visitor for a greeting. Heroes in town rest their weapons, even with practice dummies nearby. Aim, lock-on, combat actions and live opponents take precedence. Approaching a worker opens the view over the selected shoulder. Conversation frames the worker's eyes near the top third of the screen and keeps the right side clear for dialogue. The character remains animated in the workshop.
+
+## Verification
+
+The [focused tests](../tests/art-assets.test.ts) exercise the asset streams, finite rig vertices, steward joints, the smith's hammer strike, both planted soles of every hero at four headings and three speeds, the stair and bridge heights of all ten regions and the four plaza crossings. They check projection and ray intersections, camp slot spacing, boss reveals and occluders, close views of all twelve workers on both shoulders, weapon readiness, tracer widths and lever markers. The [square tests](../tests/client.square.test.ts) additionally cover visitor routes and gestures.
+
+The [combat rendering tests](../tests/art-combat.test.ts) check all 15 weapon releases, acknowledgement timing, pellet grouping, incoming direction, material cues, misses, sightline stability, kneeling fire, camera clipping and the lifetime of a defeated actor. The [firing fixture](../tests/art/firing.ts) supplies controlled events at normal play distance. In a scene name, `salvo` selects the weapon index, `mob` selects the target and `age` selects how many display frames after firing to expose the image. Optional flags include `weak`, `beam`, `kill`, `still` and `low`.
+
+The browser fixture launches an isolated headless Chrome profile with WebGPU enabled. It starts Vite on loopback port 5308 and uses a local simulation snapshot. It needs no game accounts or database. The default capture size is 1280 × 720. Images and measurement logs are written to `.artifacts/art`. Set `ART_METRICS_ONLY=1` to skip image files.
+
+```sh
+node --import tsx tests/art/capture.ts models arena0fallback arena0resize tour
+node --import tsx tests/art/capture.ts row rowrun rowrunside rowrunstrafe rowbeastback portrait2
+node --import tsx tests/art/capture.ts build0 build0bad build0bridge build0stairs arena0western arena0water top0
+node --import tsx tests/art/capture.ts arena0intro arena6intro arena0crossfire arena0crossfirebeam
+ART_JPEG=1 node --import tsx tests/art/capture.ts arena0salvo0age1 aim0salvo0age2 arena0salvo1weak arena0salvo0mob8 arena0salvo0kill
+ART_JPEG=1 node --import tsx tests/art/capture.ts arena0salvo7beamclass1 arena0salvo9class0 arena0salvo12class0age5
+ART_METRICS_ONLY=1 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena0stressclashmeasure arena0stressclashsalvo0killmeasure arena0stressclashsalvo0killmeasurelow
+node --import tsx tests/art/capture.ts arena10greeting arena10hall1 arena10hall9class3 arena10hall2talk
+ART_METRICS_ONLY=1 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena0stressbossmeasure arena0stressbossmeasurelow build0measure arena0stressclashmeasure
+ART_METRICS_ONLY=1 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena10fullmeasure arena10fullmeasurelow arena10hall1measure arena10hall9talkmeasure
+ART_METRICS_ONLY=1 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts titlemeasure camp0petmeasure portrait2measure world0measure boss0measure arena0intromeasure top0stressbossmeasure
+ART_METRICS_ONLY=1 ART_SIZE=1920x540 node --import tsx tests/art/capture.ts arena0stressbossmeasurewide build0measurewide arena10fullmeasurewide
+ART_METRICS_ONLY=1 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena0walkmeasure arena10fullwalkmeasure
+ART_METRICS_ONLY=1 ART_SIZE=1920x540 node --import tsx tests/art/capture.ts arena{0..9}measurewide
+```
+
+The `models` fixture loads both GLBs through Babylon Lite. It compares all vertex data and triangle winding, accepting cyclic rotations of each triangle's indices. Across 361 samples from 0 to 36 seconds including the loop boundary, the maximum absolute difference between the reference, compressed and generated pose matrices was 0.000000152. Both textures decoded successfully. The exported mesh has 8,753 vertices and 5,260 triangles. The GLB shrank from 516,824 to 224,356 bytes. An intentionally incompatible catalog activated both procedural fallbacks.
+
+The `tour` fixture changes modes repeatedly on a single canvas. It covers the title, camp, hero preview, inspection, atlas, waves, tactical view, furnished headquarters, two NPC conversations, construction, a crowded battle and the return to camp. The resize fixture changes the surface dimensions and camera mode and checks that the original dimensions return.
+
+## Performance measurements
+
+The renderer ran in headless Chrome on Apple Metal (`apple metal-3`) at a 60 Hz presentation cadence. Each sample set skips the first 47 frames and measures the following 180. Frame time is the interval between consecutive animation callbacks. Submission time covers the renderer's JavaScript work in a frame. Both are in milliseconds. These measurements exclude the first model builds, server, transport and DOM interface. See [performance](Performance.md) for connected-client workloads.
+
+A 1440 × 900 viewport renders at native size for missions. Menus and conversations automatically increase the internal size to 1968 × 1230 at the default quality setting. The separate 1920 × 540 viewport exercises a 32:9 aspect ratio. The table shows the actual render target and the draw count on the final sampled frame.
+
+The crowded scene uses a synthetic snapshot with 120 ordinary enemies drawn from 20 species, a boss, 24 defenses, four heroes and four companions. The close formation moves the ranks toward the camera and uses only Grunts and Brutes, including all three variations of each. It omits the boss. The furnished headquarters includes 12 decorations, 16 resident heroes, 15 pets, 12 service staff and 20 visitors. The fixture advances the local town clock by a simulation tick every two frames. Camera culling still applies. These fixtures measure rendering load independently of game balance and the defense budget.
+
+| Scene                               | Render target | Median frame | p95 frame | p95 submission | Draws |
+| ----------------------------------- | ------------- | -----------: | --------: | -------------: | ----: |
+| Crowded battle                      | 1440 × 900    |         16.7 |      17.2 |            1.7 |   216 |
+| Crowded battle, low effects         | 1440 × 900    |         16.7 |      17.2 |            1.5 |   171 |
+| Close formation                     | 1440 × 900    |         16.7 |      17.5 |            1.7 |   146 |
+| Crowded tactical view               | 1440 × 900    |         16.7 |      17.5 |            1.4 |   160 |
+| Boss reveal                         | 1440 × 900    |         16.7 |      17.5 |            0.9 |    57 |
+| Construction                        | 1440 × 900    |         16.7 |      17.3 |            0.9 |    54 |
+| Furnished headquarters              | 1440 × 900    |         16.7 |      17.5 |            2.0 |   373 |
+| Furnished headquarters, low effects | 1440 × 900    |         16.7 |      17.5 |            1.6 |   347 |
+| Approaching the smith               | 1440 × 900    |         16.7 |      17.3 |            1.1 |   118 |
+| Market conversation                 | 1968 × 1230   |         16.7 |      17.5 |            1.1 |   117 |
+| Title                               | 1968 × 1230   |         16.7 |      17.5 |            0.7 |    35 |
+| Camp with four heroes and pets      | 1968 × 1230   |         16.7 |      17.4 |            0.7 |    48 |
+| Engineer portrait                   | 1968 × 1230   |         16.7 |      17.2 |            0.5 |    13 |
+| Atlas                               | 1968 × 1230   |         16.7 |      17.3 |            0.5 |    34 |
+| Boss inspection                     | 1968 × 1230   |         16.6 |      17.5 |            0.5 |    11 |
+| Crowded battle                      | 1920 × 540    |         16.7 |      17.5 |            1.6 |   216 |
+| Construction                        | 1920 × 540    |         16.7 |      17.4 |            1.0 |    54 |
+| Furnished headquarters              | 1920 × 540    |         16.7 |      17.5 |            2.0 |   401 |
+
+The 1440 × 900 crowded battle used 46.58 MB of cached vertex and index buffers, up from 42.56 MB before the enemy art pass. The p95 frame interval changed from 17.5 to 17.2 ms. The more populated 1920 × 540 headquarters increased from 205 to 401 draws, and p95 submission time increased from 1.3 to 2.0 ms. Its p95 frame interval changed from 17.4 to 17.5 ms. At 1440 × 900, low effects reduced cached geometry to 19.39 MB in battle and 41.38 MB in furnished headquarters, down from 63.49 MB there at full detail. Buffer counts exclude render targets, textures, transforms and browser overhead.
+
+An additional 32:9 pass used each region's default spawn and preparation state at 1920 × 540. Across the ten independent samples, the 95th percentile frame interval ranged from 17.1 to 17.6 ms. Submission time at the same percentile ranged from 0.8 to 1.4 ms. Every region loaded the packed model and textures and ran without reported browser or GPU errors. The last command uses Bash or Zsh brace expansion for scenes 0 through 9.
+
+These 28 runs each averaged 60 frames per second when rounded to the nearest whole frame. Small differences near the refresh interval can come from browser scheduling. Results describe one Apple GPU. They cannot establish smooth movement or frame rates on other devices or a busy connected client.
+
+### Combat feedback
+
+The WebGPU firing captures at 1280 × 720 showed the muzzle and impact separately, a gold weak-point flash, a cyan shield deflection, a staff beam from the animated head, distinct sword and hammer arcs and a falling enemy with glowing edges. The melee capture exposed an overlap between the camera and the Heartstone at spawn. The repeated capture after culling showed the hero, enemy and swing clearly.
+
+A separate set of three 1440 × 900 runs used the close formation above. The firing fixture supplied 66 synthetic contacts per volley, including 16 or 17 defeats, rotating through victims every eight ticks. The renderer applied its normal visibility and particle limits. The timing excludes event generation. Each run averaged 60 fps over 180 measured frames.
+
+| Close formation                 | Median frame | p95 frame | p95 submission | Draws | Cached geometry |
+| ------------------------------- | -----------: | --------: | -------------: | ----: | --------------: |
+| Resting                         |         16.8 |      18.2 |            2.3 |   146 |        40.48 MB |
+| Firing and defeats              |         16.8 |      18.2 |            2.7 |   151 |        40.50 MB |
+| Firing and defeats, low effects |         16.7 |      18.0 |            2.4 |   145 |        20.37 MB |
+
+### Walking and turning
+
+The table above and the following two walks were measured after the enemy and headquarters art changes, before the cache and worker optimizations. Both walks covered 227 frames at 1440 × 900. The fixture moves the hero at 5.5 m/s and pans the camera at the same time. It records intervals above 22 ms or submissions above 7 ms from the third frame, including the warm-up.
+
+- In Emberfall the p95 and p99 intervals were 17.2 and 17.3 ms. Submission times were 1.1 and 1.4 ms. No interval exceeded 22 ms.
+- In the furnished headquarters the p95 and p99 intervals were 17.5 and 17.7 ms. Submission times were 5.7 and 8.0 ms. Two early intervals reached 25.8 and 42.4 ms as new meshes came into view.
+
+A separate CPU-only replay of 460 frames moving out and back across the plaza produced 211 repeat builds with the previous three-frame eviction rule under memory pressure. The new cache retained the 250 unique batches across the traversal, eliminating repeat builds. Peak geometry storage rose from 68.3 to 94.8 MB. In the replay the frames with more than 4 ms of main-thread mesh construction fell from 31 to 13 with caching alone, then to zero when close costume construction was assigned to background work. That last count models the costs of transferring finished geometry separately from frame submission. The production worker bundle produced byte-identical vertex and index streams for a visitor, the smith and a hero in a CPU worker thread. These CPU checks exclude GPU upload, browser scheduling and movement prediction. A post-change display timing comparison is still pending.
