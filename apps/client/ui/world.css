@@ -1,0 +1,25 @@
+.worldRail{width:clamp(222px,17vw,315px);max-height:100%}
+.modes{padding:.95rem;flex-shrink:1}
+.modes .mode{justify-content:flex-start;text-align:left;gap:.78em;border:1px solid transparent;min-height:clamp(36px,5.75vh,70px);border-bottom-color:var(--line);font:600 1.18rem var(--cond);padding:.55em .75em;letter-spacing:.02em}
+.mode svg{color:var(--brass)}
+.mode[aria-pressed=true]{background:linear-gradient(90deg,#c9964540,#ac87331a);border:1px solid #deb570a3;color:var(--gold);box-shadow:inset 3px 0 #f7c97c}
+.mode:hover{background:#253551}
+.details{width:clamp(365px,31vw,615px);padding:1.28rem}
+.sceneCard{position:relative;margin:-.98rem -.98rem 0;flex:none}
+.sceneCard:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0d162c 3%,#0d162c4d 46%,transparent 80%)}
+.sceneCard>div{position:absolute;bottom:.6rem;left:1rem;right:.4rem;text-shadow:0 2px 6px #000;z-index:1}
+.sceneCard .kicker{color:#ffde9e}
+.sceneCard>.icon{position:absolute;right:.65rem;top:.65rem;z-index:1}
+.sceneCard .lands{border:0;display:block}
+.facts{font:600 1.03rem var(--cond)}
+.facts svg{width:1rem;color:#dbb97d}
+.level{border-top:1px solid var(--line);padding-top:.75rem}
+.level select{text-align:center;background:none;border:none;color:var(--gold);font:700 1.15rem var(--serif)}
+.level input{width:5.7em}
+.worldPins .pin{border:0;background:none;box-shadow:none;padding:0;width:2.55rem;transform:translate(-50%,-50%);flex-direction:column;justify-content:center;aspect-ratio:1;text-shadow:0 1px 3px black}
+.worldPins .pin span{background:linear-gradient(145deg,#33486a,#131c33);color:#fff3d4;border:2px solid #f3cb85;width:100%;height:100%;border-radius:50%;box-shadow:inset 0 0 0 2px #12172d,0 3px 8px #081632;display:grid;place-items:center}
+.worldPins .pin[aria-pressed=true] span{background:#ffcf77;color:#1c2338;text-shadow:none;box-shadow:0 0 0 3px #442108,0 0 0 5px #ffe2aa,0 0 20px 6px #f7bd4b90}
+.worldPins .pin b{position:absolute;top:125%;border:1px solid var(--brass);padding:.35rem .7rem;background:#121b2fed;border-radius:4px;max-width:none;pointer-events:none}
+.mapControls{display:flex;align-items:center;gap:1rem;padding:.45rem;background:#0b1124c7;border-radius:4rem;border:1px solid var(--line)}
+.mapControls span{font:600 1.05rem var(--cond)}
+@media(max-height:760px){.details{padding:14px}.sceneCard{margin:-10px -10px 0}.sceneCard .lands{aspect-ratio:3.25;background-size:200% 650%!important}.sceneCard h2{font-size:1.5rem}}

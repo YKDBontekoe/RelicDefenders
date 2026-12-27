@@ -1,0 +1,375 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { Pool } from 'pg';
+import { GameStore } from '../packages/db';
+import type { Action, Realm, SocialAction } from '../packages/progression';
+import { marketFee, previewLoot } from '../packages/progression';
+import { reward } from './progress.fixture';
+
+/** Real PostgreSQL, separate from both production and the caller's fixture DB.
+ * Only the random database created by this invocation can be dropped. */
+test(
+  'PostgreSQL progression, escrow, friend boundaries and season transfer',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const url = new URL(process.env.TEST_DATABASE_URL!);
+    assert.ok(url.pathname.endsWith('_test'), 'Refuse to run on a non-test database');
+    const admin = new Pool({ connectionString: url.href });
+    const name = 'rd_' + randomUUID().replaceAll('-', '') + '_test';
+    await admin.query('CREATE DATABASE ' + name);
+    url.pathname = '/' + name;
+    const factory = () => new Pool({ connectionString: url.href, max: 14 });
+    let pool = factory();
+    t.after(async () => {
+      await pool.end();
+      try {
+        await admin.query('DROP DATABASE ' + name);
+      } finally {
+        await admin.end();
+      }
+    });
+    let s = new GameStore(pool);
+    await Promise.all([s.migrate(), s.migrate()]);
+    const one = 'guest-' + randomUUID(),
+      auth = 'email-' + randomUUID();
+    const a = await s.identify(one, 'Mira'),
+      b = await s.identify('guest-' + randomUUID(), 'Bram'),
+      c = await s.identify('guest-' + randomUUID(), 'Iris');
+    const act = (id: string, action: Action, realm: Realm = 'eternal') =>
+      s.act(id, realm, randomUUID(), action);
+    const interact = (id: string, action: SocialAction, realm: Realm = 'eternal') =>
+      s.interact(id, realm, randomUUID(), action);
+    const self = (id = a, realm: Realm = 'eternal') => s.profile(id, realm);
+    await t.test('simultaneous profile creation, account linking and conflict rollback', async () => {
+      assert.deepEqual(
+        new Set(await Promise.all(Array.from({ length: 16 }, () => s.identify(one)))),
+        new Set([a]),
+      );
+      const profiles = await Promise.all(Array.from({ length: 8 }, () => self()));
+      assert.equal(new Set(profiles.map((p) => p.revision)).size, 1);
+      const request = randomUUID();
+      await Promise.all(
+        Array.from({ length: 8 }, () =>
+          s.act(a, 'eternal', request, { type: 'create', classId: 2, name: 'Mira' }),
+        ),
+      );
+      const p = await self();
+      assert.equal(p.heroes.length, 1);
+      assert.equal(p.items.length, 2);
+      assert.equal(await s.link(one, auth), a);
+      assert.equal(await s.link(one, auth), a);
+      assert.equal(await s.identify(auth), a);
+      await assert.rejects(s.identify(one), /Guest upgraded/);
+      const other = 'other-' + randomUUID();
+      const old = await s.identify(other);
+      await assert.rejects(s.link(other, auth), /already has progress/);
+      assert.equal(await s.identify(other), old);
+      assert.deepEqual((await self()).heroes, p.heroes);
+      await act(b, { type: 'create', classId: 3, name: 'Bram' });
+      await act(c, { type: 'create', classId: 4, name: 'Iris' });
+      const inspected = await s.inspect(b, 'eternal', a);
+      assert.equal(inspected.name, 'Mira');
+      assert.ok(!JSON.stringify(inspected).includes(p.items[0].id));
+      assert.ok(!('money' in inspected) && !('runes' in inspected) && !('items' in inspected));
+    });
+    await t.test('replayed victory, duplicate drop key, owner checks and server restart', async () => {
+      const initial = await self();
+      const run = reward(initial);
+      const results = await Promise.all(Array.from({ length: 10 }, () => s.settle(a, 'eternal', run)));
+      assert.equal(new Set(results.map((p) => p.revision)).size, 1);
+      const p = results[0];
+      assert.equal(p.items.length, initial.items.length + 1);
+      assert.equal(p.money.gold, initial.money.gold + 100);
+      assert.equal(p.items.at(-1)?.name, previewLoot(initial, run.loot[0], run.config.difficulty).name);
+      assert.equal(p.items.at(-1)?.sourceDrop, run.loot[0].id);
+      assert.deepEqual(p.records[0].modifiers, run.config.modifiers);
+      assert.equal(p.records[0].scaling, run.config.scaling ?? 'open');
+      await assert.rejects(s.settle(b, 'eternal', run), /owner/);
+      const duplicate = reward(p, {
+        key: 'bonus',
+        result: 'pickup',
+        gold: 0,
+        xp: 0,
+        valor: 0,
+        crystals: 0,
+        essence: 0,
+        bosses: [],
+        secrets: [],
+        kills: {},
+        weapons: {},
+        defenses: {},
+      });
+      assert.equal((await s.settle(a, 'eternal', duplicate)).items.length, p.items.length);
+      await pool.end();
+      pool = factory();
+      s = new GameStore(pool);
+      await s.migrate();
+      const replay = await s.settle(a, 'eternal', run);
+      assert.deepEqual(replay.items, p.items);
+      assert.equal(replay.money.gold, p.money.gold);
+      assert.equal((await pool.query('select * from drop_claims where owner=$1', [a])).rowCount, 1);
+      assert.equal(
+        (await pool.query('select * from checkpoints where owner=$1 and checkpoint=$2', [a, run.key]))
+          .rowCount,
+        1,
+      );
+      await assert.rejects(act(b, { type: 'favorite', item: p.items.at(-1)!.id }), /Unknown/);
+      await assert.rejects(s.settle(a, 'seasonal', run), /another realm/);
+    });
+    await t.test(
+      'simultaneous spending, duplicate claims, gear slots and transactional failure',
+      async () => {
+        const p = await self();
+        const tries = Math.floor(p.money.gold / 90);
+        const attempts = await Promise.allSettled(
+          Array.from({ length: tries + 4 }, () => act(a, { type: 'buy', kind: 'egg', id: 7 })),
+        );
+        assert.equal(attempts.filter((x) => x.status === 'fulfilled').length, tries);
+        assert.equal((await self()).money.gold, p.money.gold - 90 * tries);
+        const r = reward(p, { key: 'fund', gold: 2000, loot: [], result: 'checkpoint' });
+        const q = await s.settle(a, 'eternal', r);
+        const v = await act(a, { type: 'buy', kind: 'armor', id: 3 });
+        const id = v.items.at(-1)!.id;
+        const saved = await act(a, { type: 'equip', hero: q.heroes[0].id, slot: 3, item: id });
+        const socket = await act(a, { type: 'socket', item: id, slot: 0, rune: saved.runes[1].id });
+        assert.equal(socket.items.at(-1)!.sockets[0], saved.runes[1].id);
+        const row = (
+          await pool.query('select location,parent,slot from item_instances where id=$1', [saved.runes[1].id])
+        ).rows[0];
+        assert.deepEqual(row, { location: 'socket', parent: id, slot: 0 });
+        const before = await self();
+        await assert.rejects(act(a, { type: 'craft', item: id, op: 'salvage' }), /Unequip/);
+        assert.deepEqual(await self(), before);
+        const ready = before.challenges.find((x) => x.metric === 'heroes')!;
+        const claims = await Promise.allSettled([
+          act(a, { type: 'challenge', op: 'claim', id: ready.id }),
+          act(a, { type: 'challenge', op: 'claim', id: ready.id }),
+        ]);
+        assert.equal(claims.filter((x) => x.status === 'fulfilled').length, 1);
+      },
+    );
+    await t.test('friends, message privacy, blocking and invitations', async () => {
+      const p = await self(),
+        q = await self(b);
+      await assert.rejects(interact(a, { type: 'message', player: b, body: 'hello' }), /friends/);
+      await interact(a, { type: 'request', code: q.code.toLowerCase() });
+      assert.equal((await s.social(b, 'eternal')).incoming[0].code, p.code);
+      await interact(b, { type: 'accept', player: a });
+      assert.equal((await s.social(a, 'eternal')).friends[0].id, b);
+      await interact(a, { type: 'message', player: b, body: 'https://example.test/?room=example' });
+      assert.equal((await s.social(b, 'eternal')).messages[0].from.id, a);
+      assert.equal((await s.social(c, 'eternal')).messages.length, 0);
+      await pool.query("update messages set created_at=now()-interval '31 days' where owner=$1", [a]);
+      assert.equal((await s.social(b, 'eternal')).messages.length, 0);
+      await interact(a, { type: 'message', player: b, body: 'Again' });
+      await interact(b, { type: 'block', player: a });
+      assert.equal((await s.social(a, 'eternal')).friends.length, 0);
+      assert.equal((await s.social(a, 'eternal')).messages.length, 0);
+      await assert.rejects(s.inspect(a, 'eternal', b), /unavailable/);
+      await assert.rejects(interact(a, { type: 'trade', player: b }), /unavailable/);
+      await interact(b, { type: 'unblock', player: a });
+    });
+    await t.test(
+      'two-sided revisions invalidate stale confirmations, settle once and preserve ownership',
+      async () => {
+        const p = await act(a, { type: 'buy', kind: 'weapon', id: 3 });
+        const item = p.items.at(-1)!.id;
+        const before = await self(b);
+        const opened = (await interact(a, { type: 'trade', player: b })).trades[0];
+        let trade = (
+          await interact(a, {
+            type: 'offer',
+            trade: opened.id,
+            revision: 0,
+            offer: { item, material: 0, quantity: 1 },
+          })
+        ).trades[0];
+        assert.equal(trade.preview[0].length, 2);
+        assert.equal((await self()).items.at(-1)?.location, 'escrow');
+        await assert.rejects(act(a, { type: 'craft', item, op: 'salvage' }), /Withdraw/);
+        await interact(a, { type: 'confirm', trade: opened.id, revision: trade.revision });
+        trade = (
+          await interact(b, {
+            type: 'offer',
+            trade: opened.id,
+            revision: trade.revision,
+            offer: { gold: 45 },
+          })
+        ).trades[0];
+        assert.deepEqual(trade.confirmed, [false, false]);
+        await assert.rejects(
+          interact(a, { type: 'confirm', trade: opened.id, revision: 1 }),
+          /Offer changed/,
+        );
+        await interact(b, { type: 'confirm', trade: opened.id, revision: trade.revision });
+        const key = randomUUID();
+        const confirm = () =>
+          s.interact(a, 'eternal', key, { type: 'confirm', trade: opened.id, revision: trade.revision });
+        await Promise.all([confirm(), confirm(), confirm()]);
+        assert.equal((await self()).money.gold, p.money.gold + 45);
+        assert.equal((await self(b)).money.gold, before.money.gold - 45);
+        assert.equal((await self(b)).items.at(-1)!.id, item);
+        assert.equal((await self(b)).materials[0], before.materials[0] + 1);
+        assert.equal(
+          (await self()).items.some((i) => i.id === item),
+          false,
+        );
+        assert.equal((await pool.query('select * from transfers where id=$1', [trade.id])).rowCount, 1);
+      },
+    );
+    await t.test(
+      'sale versus salvage, competing buyers, buy orders, fees, expiration, shops and realm boundary',
+      async () => {
+        const v = await act(a, { type: 'buy', kind: 'weapon', id: 11 }),
+          id = v.items.at(-1)!.id;
+        const contested = await Promise.allSettled([
+          interact(a, { type: 'list', offer: { item: id }, price: 95 }),
+          act(a, { type: 'craft', item: id, op: 'salvage' }),
+        ]);
+        assert.equal(contested.filter((x) => x.status === 'fulfilled').length, 1);
+        for (const listing of (await s.social(a, 'eternal')).listings)
+          await interact(a, { type: 'withdraw', listing: listing.id });
+        await act(a, { type: 'shop', name: 'Forge twenty' });
+        const p = await act(a, { type: 'buy', kind: 'weapon', id: 4 });
+        const loot = p.items.at(-1)!.id;
+        const listing = (await interact(a, { type: 'list', offer: { item: loot }, price: 100 })).listings[0];
+        assert.equal(listing.shop, 'Forge twenty');
+        await act(a, { type: 'shop', name: 'Satellite Forge' });
+        assert.equal((await s.social(b, 'eternal')).listings[0].shop, 'Satellite Forge');
+        assert.equal((await s.social(a, 'seasonal')).listings.length, 0);
+        const attempts = await Promise.allSettled([
+          interact(b, { type: 'purchase', listing: listing.id }),
+          interact(c, { type: 'purchase', listing: listing.id }),
+        ]);
+        assert.equal(attempts.filter((r) => r.status === 'fulfilled').length, 1);
+        assert.equal((await self()).money.gold, p.money.gold + 100 - marketFee(p, 100));
+        assert.equal((await pool.query('select * from item_instances where id=$1', [loot])).rowCount, 1);
+        assert.equal((await s.social(a, 'eternal')).history.length, 1);
+        const order = (await interact(a, { type: 'order', order: { kind: 'rune', id: 5 }, price: 22 }))
+          .listings[0];
+        const seller = await self(b);
+        await assert.rejects(
+          interact(b, { type: 'purchase', listing: order.id, offer: { rune: seller.runes[0].id } }),
+          /match/,
+        );
+        await interact(b, { type: 'purchase', listing: order.id, offer: { rune: seller.runes[1].id } });
+        assert.ok((await self()).runes.find((r) => r.id === seller.runes[1].id));
+        const before = await self();
+        const expires = (
+          await interact(a, { type: 'order', order: { kind: 'material', id: 0, quantity: 3 }, price: 115 })
+        ).listings[0];
+        await pool.query("update market_listings set expires=now()-interval '1 second' where id=$1", [
+          expires.id,
+        ]);
+        assert.equal((await s.social(b, 'eternal')).listings.length, 0);
+        assert.equal((await self()).money.gold, before.money.gold);
+      },
+    );
+    await t.test('timed auction reserves and refunds bids, blocks cancellation and closes once', async () => {
+      const p = await act(a, { type: 'buy', kind: 'weapon', id: 10 });
+      const item = p.items.at(-1)!.id;
+      const bob = await self(b),
+        chris = await self(c);
+      const listing = (
+        await interact(a, { type: 'list', offer: { item }, price: 180, reserve: 75, hours: 6 })
+      ).listings[0].id;
+      await assert.rejects(interact(a, { type: 'bid', listing, amount: 80 }), /another player/);
+      await assert.rejects(interact(b, { type: 'bid', listing, amount: 72 }), /higher bid/);
+      await interact(b, { type: 'bid', listing, amount: 81 });
+      assert.equal((await self(b)).money.gold, bob.money.gold - 81);
+      await interact(c, { type: 'bid', listing, amount: 94 });
+      assert.equal((await self(b)).money.gold, bob.money.gold);
+      assert.equal((await self(c)).money.gold, chris.money.gold - 94);
+      await assert.rejects(interact(a, { type: 'withdraw', listing }), /completion/);
+      await assert.rejects(interact(c, { type: 'bid', listing, amount: 99 }), /lead/);
+      await pool.query("update market_listings set expires=now()-interval '1 second' where id=$1", [listing]);
+      await Promise.all([s.social(a, 'eternal'), s.social(c, 'eternal')]);
+      assert.equal((await self(c)).items.at(-1)!.id, item);
+      assert.equal((await self()).money.gold, p.money.gold + 94 - marketFee(p, 94));
+      const v = await act(a, { type: 'buy', kind: 'weapon', id: 4 });
+      const second = (
+        await interact(a, {
+          type: 'list',
+          offer: { item: v.items.at(-1)!.id },
+          price: 70,
+          reserve: 20,
+          hours: 1,
+        })
+      ).listings[0].id;
+      await interact(b, { type: 'bid', listing: second, amount: 55 });
+      await interact(b, { type: 'purchase', listing: second });
+      assert.equal((await self(b)).money.gold, bob.money.gold - 70);
+    });
+    await t.test('fortress save, hidden room and multiple guest inspections', async () => {
+      await act(a, { type: 'home', theme: 2, weather: 3, music: 10 });
+      await act(a, { type: 'room', room: 0 });
+      await act(a, { type: 'decorate', decor: { kind: 1, x: 4, z: 0, y: 0, yaw: 1.75, variant: 1 } });
+      await assert.rejects(
+        act(a, { type: 'decorate', decor: { kind: 0, x: 0, z: -9, y: 0, yaw: 0, variant: 0 } }),
+        /clear/,
+      );
+      const p = await self();
+      const r = reward(p, {
+        config: { runId: randomUUID(), seed: 0, map: 10, difficulty: 1, mode: 7, modifiers: [] },
+        result: 'pickup',
+        secrets: [1],
+      });
+      const hq = await s.settle(a, 'eternal', r);
+      assert.equal(hq.money.gold, p.money.gold);
+      assert.deepEqual(hq.home.secrets, [1]);
+      const ids = await Promise.all(Array.from({ length: 7 }, () => s.identify(randomUUID())));
+      for (const home of await Promise.all(
+        [a, ...ids].map(async (id) => (await s.inspect(id, 'eternal', a)).home),
+      ))
+        assert.deepEqual(home, hq.home);
+    });
+    await t.test(
+      'seasonal rollover refunds escrow, migrates roster and inbox once, and audits all balances',
+      async () => {
+        const initial = await self();
+        const season = await s.season();
+        const temp = await act(a, { type: 'create', name: 'Rill', classId: 4 }, 'seasonal');
+        assert.equal(temp.heroes.length, 1);
+        assert.equal(
+          temp.items.some((i) => initial.items.some((v) => v.id === i.id)),
+          false,
+        );
+        assert.ok(temp.cosmetics.includes(1));
+        assert.ok(temp.collection?.includes('Bosses-0'));
+        assert.ok(!temp.discovered.includes('Bosses-0'));
+        assert.equal(temp.stats.bossesSeen, 0);
+        const v = await act(a, { type: 'buy', kind: 'armor', id: 8 }, 'seasonal');
+        const item = v.items.at(-1)!;
+        await interact(a, { type: 'list', offer: { item: item.id }, price: 100 }, 'seasonal');
+        await assert.rejects(interact(a, { type: 'trade', player: b }, 'seasonal'), /not entered/);
+        await self(b, 'seasonal');
+        const trade = (await interact(a, { type: 'trade', player: b }, 'seasonal')).trades[0];
+        await interact(
+          a,
+          { type: 'offer', trade: trade.id, revision: 0, offer: { gold: 75, rune: v.runes[0].id } },
+          'seasonal',
+        );
+        assert.ok((await s.rollover(season, 'Storm tide')) >= 1);
+        assert.equal(await s.rollover(season, 'Storm tide'), 0);
+        const after = await self();
+        assert.equal(after.money.gold, initial.money.gold + v.money.gold);
+        assert.equal(after.items.find((i) => i.id === item.id)!.location, 'season');
+        assert.equal(after.heroes.length, initial.heroes.length + 1);
+        assert.equal(after.runes.find((r) => r.id === v.runes[0].id)!.escrow, false);
+        const reset = await self(a, 'seasonal');
+        assert.equal(reset.items.length, 0);
+        assert.equal(reset.heroes.length, 0);
+        assert.equal(reset.season, 'Storm tide');
+        assert.ok(reset.cosmetics.includes(1));
+        assert.equal((await s.social(a, 'seasonal')).trades.length, 0);
+        assert.equal((await s.social(a, 'seasonal')).listings.length, 0);
+        const mismatch = await pool.query(
+          'select owner,realm,currency,sum(change) as net,amount from ledger_entries join balances using(owner,realm,currency) group by owner,realm,currency,amount having sum(change)<>amount',
+        );
+        assert.equal(mismatch.rowCount, 0);
+        assert.equal((await pool.query('select * from season_transfers where owner=$1', [a])).rowCount, 1);
+      },
+    );
+  },
+);

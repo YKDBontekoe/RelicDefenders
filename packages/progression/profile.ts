@@ -1,0 +1,591 @@
+import { classes, defenses, pets, weapons } from '../content';
+import { beneath, floorAt, layout } from '../content/layout';
+import { random } from '../content/random';
+import type { Loot, Reward } from '../sim/types';
+import {
+  accessoryCost,
+  assignPet,
+  masteryRequired,
+  petGearCost,
+  petPoints,
+  petStage,
+  proficiencyXP,
+  restoreLoadout,
+  runeXP,
+  saveLoadout,
+  setEquipment,
+  xpRequired,
+} from './build';
+import {
+  buyCost,
+  canonicalSlots,
+  currencies,
+  decorationLimit,
+  defaultAppearance,
+  effects,
+  petSkills,
+  regions,
+  roomCost,
+  rooms,
+  runeCost,
+  runeTypes,
+} from './catalog';
+import {
+  advance,
+  challengeAction,
+  codex,
+  discover,
+  recipes,
+  refreshChallenges,
+  unlockSkin,
+  updateCollection,
+} from './collection';
+import {
+  bagSpace,
+  craft,
+  findById,
+  gainSalvage,
+  pay,
+  previewLoot,
+  receive,
+  requireRule,
+  rollItem,
+  socketOf,
+} from './loot';
+import { resetUnavailable, skillPreview, unlocked } from './skills';
+import type { Action, Appearance, Decoration, Hero, Pet, Profile, Realm, Rune } from './types';
+
+export interface Source {
+  now: number;
+  uuid: () => string;
+  rand: () => number;
+}
+const zeros = (count: number): number[] => Array(count).fill(0);
+const heroTools = (kind: number) => [0, 1, 2, 3].map((i) => kind * 4 + i);
+export const starterPets = [3, 2, 1, 0, 10, 5];
+export function freshProfile(
+  id: string,
+  code: string,
+  name: string,
+  realm: Realm,
+  season: string,
+  now: number,
+): Profile {
+  const p: Profile = {
+    id,
+    name,
+    code,
+    realm,
+    season,
+    revision: 0,
+    heroes: [],
+    deck: [],
+    items: [],
+    runes: [],
+    pets: [],
+    eggs: zeros(pets.length),
+    materials: zeros(regions.length),
+    effects: zeros(effects.length),
+    money: { gold: 400, essence: 60, crystals: 2, valor: 8 },
+    home: { theme: 0, light: 1, weather: 0, music: 0, decor: [], rooms: zeros(rooms.length), secrets: [] },
+    mastery: 0,
+    masteryXp: 0,
+    weapons: zeros(weapons.length),
+    defenses: zeros(defenses.length),
+    pity: zeros(regions.length),
+    cosmetics: [0],
+    favorites: [],
+    challenges: [],
+    pinned: [],
+    rerolls: 1,
+    discovered: [],
+    tracked: [],
+    achievements: [],
+    stats: {},
+    records: [],
+    bests: {},
+    salvage: -1,
+    pickup: 0,
+    target: -1,
+    shop: '',
+  };
+  refreshChallenges(p, now);
+  return p;
+}
+export function newRune(id: string, kind: number): Rune {
+  return { id, kind, level: 1, xp: 0, spec: -1, favorite: false, escrow: false };
+}
+function newPet(id: string, kind: number, rare: boolean): Pet {
+  return { id, kind, stage: 0, xp: 0, skills: [], gear: 0, accessory: 0, rare };
+}
+function addHero(p: Profile, a: Extract<Action, { type: 'create' }>, ctx: Source) {
+  requireRule(p.heroes.length < 24, 'Hero roster full.');
+  const c = a.classId;
+  const hero: Hero = {
+    id: ctx.uuid(),
+    classId: c,
+    name: a.name,
+    appearance: { ...defaultAppearance(c), ...a.appearance },
+    level: 1,
+    xp: 0,
+    prestige: 0,
+    gear: Array(16).fill(null),
+    pet: null,
+    skills: [],
+    abilities: heroTools(c),
+    defenses: heroTools(c),
+    ultimate: 24 + c,
+    loadouts: [],
+  };
+  checkAppearance(p, hero.appearance);
+  const first = !p.heroes.length;
+  p.heroes.push(hero);
+  if (p.deck.length < 4) p.deck.push(hero.id);
+  // Repeated creation never yields sellable goods or salvage materials.
+  for (const [slot, weapon] of classes[c].weapons.entries()) {
+    const item = rollItem(ctx.uuid(), random(weapon + 372), 0, weapon, first && slot === 0 ? 2 : 0, 1, 0);
+    item.name = 'Recruit’s ' + weapons[weapon].name;
+    item.set = -1;
+    item.element = 0;
+    item.starter = item.bound = true;
+    item.location = 'equipped';
+    item.skin = 0;
+    p.items.push(item);
+    hero.gear[slot] = item.id;
+  }
+  if (first) {
+    const pet = newPet(ctx.uuid(), starterPets[c], false);
+    p.pets.push(pet);
+    hero.pet = pet.id;
+    p.runes.push(newRune(ctx.uuid(), c % 4), newRune(ctx.uuid(), 5));
+    p.eggs[(pet.kind + 1) % pets.length]++;
+    p.materials[0] += 3;
+  }
+}
+function checkAppearance(p: Profile, appearance: Appearance) {
+  requireRule(p.cosmetics.includes(appearance.armor), 'That armor style is locked.');
+}
+function changeSkills(h: Hero, skills: number[]) {
+  const issue = skillPreview(h, skills);
+  requireRule(!issue, issue);
+  h.skills = [...skills];
+  resetUnavailable(h);
+}
+function wearTool(p: Profile, h: Hero, a: Extract<Action, { type: 'tool' }>) {
+  requireRule(unlocked(h, a.kind, a.id), 'Learn this tool in the skill tree first.');
+  if (a.kind === 'ultimate') h.ultimate = a.id;
+  else {
+    const list = a.kind === 'defense' ? h.defenses : h.abilities;
+    const old = list.indexOf(a.id);
+    if (old !== -1) list[old] = list[a.slot];
+    list[a.slot] = a.id;
+  }
+  if ((a.kind === 'ultimate' ? a.id - 24 : Math.floor(a.id / 4)) !== h.classId) advance(p, 'hybrid');
+}
+function addRuneXP(r: Rune, xp: number) {
+  r.xp += xp;
+  while (r.level < 10 && r.xp >= runeXP(r.level)) {
+    r.xp -= runeXP(r.level);
+    r.level++;
+  }
+  if (r.level === 10) r.xp = 0;
+}
+function fuse(p: Profile, rune: string, consume: string) {
+  const keep = findById(p.runes, rune, 'rune'),
+    use = findById(p.runes, consume, 'duplicate rune');
+  requireRule(keep.id !== use.id && keep.kind === use.kind, 'Choose a duplicate rune.');
+  requireRule(
+    !use.favorite && !use.escrow && !keep.escrow && !socketOf(p, use.id),
+    'Unsocket, withdraw and unlock the duplicate first.',
+  );
+  requireRule(keep.level < 10, 'Rune is already at maximum level.');
+  addRuneXP(keep, runeXP(keep.level) + use.xp + Math.max(0, use.level - 1) * 100);
+  p.runes.splice(p.runes.indexOf(use), 1);
+  advance(p, 'fusions');
+}
+function socket(p: Profile, a: Extract<Action, { type: 'socket' }>) {
+  const item = findById(p.items, a.item, 'item');
+  requireRule(item.location !== 'escrow', 'Withdraw this item first.');
+  requireRule(a.slot < item.sockets.length, 'Unlock this socket first.');
+  if (a.rune) {
+    const rune = findById(p.runes, a.rune, 'rune');
+    requireRule(!rune.escrow, 'Withdraw this rune first.');
+    // Elemental and attack runes only affect weapons and defense relics.
+    requireRule(
+      item.slot === 0 || item.slot === 12 || !runeTypes[rune.kind].element,
+      'Elemental runes need a weapon or relic.',
+    );
+    const old = socketOf(p, rune.id);
+    if (old) old.sockets[old.sockets.indexOf(rune.id)] = null;
+  }
+  item.sockets[a.slot] = a.rune;
+}
+function toggle<T>(values: T[], value: T, max = Infinity) {
+  if (values.includes(value)) values.splice(values.indexOf(value), 1);
+  else {
+    requireRule(values.length < max, 'Tracking list full.');
+    values.push(value);
+  }
+}
+function petTalent(pet: Pet, skills: number[]) {
+  requireRule(
+    new Set(skills).size === skills.length && skills.length <= petPoints(pet),
+    'Insufficient companion points.',
+  );
+  requireRule(
+    skills.every((id) => petSkills[id].parent < 0 || skills.includes(petSkills[id].parent)),
+    'Connect each companion skill to its parent.',
+  );
+  pet.skills = [...skills];
+}
+function purchase(p: Profile, a: Extract<Action, { type: 'buy' }>, ctx: Source) {
+  const { kind, id } = a;
+  if (kind === 'egg') requireRule(pets[id], 'Unknown egg.');
+  if (kind === 'weapon') requireRule(weapons[id], 'Unknown weapon.');
+  if (kind === 'armor') requireRule(id !== 0 && canonicalSlots.includes(id), 'Unknown armor.');
+  if (kind === 'cosmetic')
+    requireRule(id >= 12 && id <= 14 && !p.cosmetics.includes(id), 'That appearance is unavailable.');
+  pay(p, buyCost(p, kind, id));
+  if (kind === 'egg') p.eggs[id]++;
+  else if (kind === 'cosmetic') unlockSkin(p, id);
+  else {
+    const level = Math.min(100, Math.max(1, ...p.heroes.map((h) => h.level)));
+    const item = rollItem(
+      ctx.uuid(),
+      ctx.rand,
+      kind === 'weapon' ? 0 : id,
+      kind === 'weapon' ? id : -1,
+      2,
+      level,
+      id % 10,
+    );
+    // Vendors cannot convert unlimited gold to rare crafting materials.
+    item.region = 0;
+    receive(p, item);
+  }
+}
+const fortress = layout(10);
+export function decorationIssue(p: Profile, d: Omit<Decoration, 'id'> & { id?: string }): string {
+  const near = (q: { x: number; z: number; y: number }, radius: number) =>
+    Math.hypot(d.x - q.x, d.z - q.z, d.y - q.y) < radius;
+  if (d.id && !p.home.decor.some((v) => v.id === d.id)) return 'Unknown decoration.';
+  if (!d.id && p.home.decor.length >= decorationLimit(p)) return 'Upgrade the Great Hall for more space.';
+  if (Math.abs(d.x) > fortress.bounds - 1 || Math.abs(d.z) > fortress.bounds - 1)
+    return 'Choose a location inside the fortress.';
+  if (
+    [...fortress.facilities, ...fortress.targets, ...fortress.pads, fortress.spawn, ...fortress.secrets].some(
+      (q) => near(q, 2),
+    )
+  )
+    return 'Leave this area clear.';
+  if (p.home.decor.some((q) => d.id !== q.id && near(q, 1.3))) return 'Another decoration is too close.';
+  const solids = fortress.solids.filter((s) => beneath(s, d.x, d.z, 0.15));
+  if (solids.some((s) => s.y < d.y + 1 && floorAt(s, d.z) > d.y + 0.01)) return 'Clear the wall.';
+  if (Math.abs(d.y) > 0.01 && !solids.some((s) => Math.abs(floorAt(s, d.z) - d.y) < 0.01))
+    return 'Place on a floor or roof.';
+  if (d.kind === 8 && !p.discovered.includes('Bosses-' + d.variant))
+    return 'Defeat this boss to display its trophy.';
+  if (d.kind === 9 && !p.discovered.includes('Weapons-' + d.variant)) return 'Collect this weapon first.';
+  if (d.kind === 10 && !p.achievements.includes('collection-50')) return 'Complete half the codex first.';
+  if (d.kind !== 8 && d.kind !== 9 && d.variant > 3) return 'Unknown decoration color.';
+  return '';
+}
+
+export function applyAction(p: Profile, a: Action, ctx: Source) {
+  refreshChallenges(p, ctx.now);
+  const hero = (id: string) => findById(p.heroes, id, 'hero');
+  switch (a.type) {
+    case 'name':
+      p.name = a.name;
+      break;
+    case 'create':
+      addHero(p, a, ctx);
+      break;
+    case 'appearance': {
+      const h = hero(a.hero);
+      const next = { ...h.appearance, ...a.appearance };
+      checkAppearance(p, next);
+      h.appearance = next;
+      if (a.name) h.name = a.name;
+      break;
+    }
+    case 'deck':
+      requireRule(
+        a.deck.length > 0 && a.deck.length <= 4 && new Set(a.deck).size === a.deck.length,
+        'Choose one to four different heroes.',
+      );
+      a.deck.forEach(hero);
+      p.deck = [...a.deck];
+      break;
+    case 'equip':
+      setEquipment(p, hero(a.hero), a.slot, a.item);
+      break;
+    case 'loadout': {
+      const h = hero(a.hero);
+      if (a.op === 'save') saveLoadout(h, a.index, a.name);
+      else {
+        const selected = h.loadouts[a.index];
+        requireRule(selected, 'Unknown loadout.');
+        if (a.op === 'delete') h.loadouts.splice(a.index, 1);
+        else restoreLoadout(p, h, selected);
+      }
+      break;
+    }
+    case 'skills':
+      changeSkills(hero(a.hero), a.skills);
+      break;
+    case 'tool':
+      wearTool(p, hero(a.hero), a);
+      break;
+    case 'prestige': {
+      const h = hero(a.hero);
+      requireRule(a.confirm && h.level === 100, 'Only a level 100 hero can prestige.');
+      h.level = 1;
+      h.xp = 0;
+      h.prestige++;
+      h.abilities = heroTools(h.classId);
+      h.defenses = heroTools(h.classId);
+      h.ultimate = 24 + h.classId;
+      changeSkills(h, []);
+      unlockSkin(p, 12);
+      break;
+    }
+    case 'favorite': {
+      const entry = findById([...p.items, ...p.runes], a.item, 'item');
+      requireRule(
+        'location' in entry ? entry.location !== 'escrow' : !entry.escrow,
+        'Withdraw this item first.',
+      );
+      entry.favorite = !entry.favorite;
+      break;
+    }
+    case 'store': {
+      const item = findById(p.items, a.item, 'item');
+      requireRule(
+        item.location !== 'equipped' && item.location !== 'escrow',
+        'Unequip or withdraw this item first.',
+      );
+      if (a.location === 'bag' && item.location !== 'bag') requireRule(bagSpace(p) > 0, 'Bag full.');
+      item.location = a.location;
+      break;
+    }
+    case 'lock': {
+      const gear = findById(p.items, a.item, 'item');
+      requireRule(gear.location !== 'escrow' && gear.affixes[a.affix], 'Unknown or unavailable affix.');
+      gear.affixes[a.affix].locked = !gear.affixes[a.affix].locked;
+      break;
+    }
+    case 'craft':
+      craft(p, a, ctx.rand);
+      advance(p, 'craft');
+      advance(p, 'craft-' + a.op);
+      discover(
+        p,
+        'Recipes',
+        recipes.findIndex((r) => r.op === a.op),
+      );
+      break;
+    case 'socket':
+      socket(p, a);
+      break;
+    case 'rune':
+      requireRule(runeTypes[a.kind], 'Unknown rune.');
+      pay(p, runeCost(p));
+      p.runes.push(newRune(ctx.uuid(), a.kind));
+      advance(p, 'createdRunes');
+      break;
+    case 'fuse':
+      fuse(p, a.rune, a.consume);
+      break;
+    case 'specialize': {
+      const r = findById(p.runes, a.rune, 'rune');
+      requireRule(!r.escrow && r.level === 10, 'Choose an available level 10 rune.');
+      r.spec = a.spec;
+      break;
+    }
+    case 'hatch': {
+      requireRule(p.eggs[a.kind] > 0, 'Find or buy this egg first.');
+      p.eggs[a.kind]--;
+      p.pets.push(newPet(ctx.uuid(), a.kind, ctx.rand() < 0.08));
+      break;
+    }
+    case 'pet':
+      assignPet(p, hero(a.hero), a.pet);
+      break;
+    case 'petSkill':
+      petTalent(findById(p.pets, a.pet, 'companion'), a.skills);
+      break;
+    case 'petGear': {
+      const pet = findById(p.pets, a.pet, 'companion');
+      if (a.gear !== undefined && a.gear !== pet.gear) {
+        if (a.gear) pay(p, petGearCost);
+        pet.gear = a.gear;
+      }
+      if (a.accessory !== undefined && a.accessory !== pet.accessory) {
+        if (a.accessory) pay(p, accessoryCost);
+        pet.accessory = a.accessory;
+      }
+      break;
+    }
+    case 'buy':
+      purchase(p, a, ctx);
+      break;
+    case 'home':
+      for (const field of ['theme', 'light', 'weather', 'music'] as const)
+        if (a[field] !== undefined) p.home[field] = a[field];
+      break;
+    case 'room':
+      requireRule(p.home.rooms[a.room] < 3, 'Already fully restored.');
+      pay(p, roomCost(p, a.room));
+      p.home.rooms[a.room]++;
+      break;
+    case 'decorate': {
+      const issue = decorationIssue(p, a.decor);
+      requireRule(!issue, issue);
+      const item = { ...a.decor, id: a.decor.id ?? ctx.uuid() };
+      if (a.decor.id) p.home.decor[p.home.decor.findIndex((d) => d.id === a.decor.id)] = item;
+      else p.home.decor.push(item);
+      break;
+    }
+    case 'remove':
+      findById(p.home.decor, a.id, 'decoration');
+      p.home.decor = p.home.decor.filter((d) => d.id !== a.id);
+      break;
+    case 'map':
+      toggle(p.favorites, a.map);
+      break;
+    case 'track':
+      requireRule(
+        codex.some((c) => c.id === a.id),
+        'Unknown collection entry.',
+      );
+      toggle(p.tracked, a.id, 12);
+      break;
+    case 'challenge':
+      challengeAction(p, a, ctx.now);
+      break;
+    case 'options':
+      for (const field of ['salvage', 'pickup', 'target'] as const)
+        if (a[field] !== undefined) p[field] = a[field];
+      break;
+    case 'shop':
+      p.shop = a.name;
+      break;
+  }
+  updateCollection(p);
+}
+
+/** A level cap converts excess hero XP to account mastery once per award. */
+function progressDeck(p: Profile, r: Reward) {
+  const heroes = p.heroes.filter((h) => r.heroes.includes(h.id));
+  let overflow = 0;
+  for (const h of heroes) {
+    h.xp += r.xp;
+    while (h.level < 100 && h.xp >= xpRequired(h.level)) {
+      h.xp -= xpRequired(h.level);
+      h.level++;
+    }
+    if (h.level === 100) {
+      overflow = Math.max(overflow, h.xp);
+      h.xp = 0;
+    }
+    const pet = p.pets.find((item) => item.id === h.pet);
+    if (pet) {
+      pet.xp += r.xp;
+      pet.stage = petStage(pet.xp);
+    }
+    const ids = new Set(p.items.filter((i) => h.gear.includes(i.id)).flatMap((i) => i.sockets));
+    for (const rune of p.runes) if (ids.has(rune.id)) addRuneXP(rune, Math.ceil(r.xp * 0.25));
+  }
+  p.masteryXp += overflow;
+  p.mastery += Math.floor(p.masteryXp / masteryRequired);
+  p.masteryXp %= masteryRequired;
+}
+function grantLoot(p: Profile, loot: Loot, difficulty: number, ctx: Source) {
+  const gear = previewLoot(p, loot, difficulty);
+  const rand = random(loot.seed ^ 0xda9);
+  gear.id = ctx.uuid();
+  gear.sourceDrop = loot.id;
+  if (loot.boss >= 0) p.pity[loot.boss] = gear.unique >= 0 ? 0 : p.pity[loot.boss] + 1;
+  if (gear.weapon >= 0) discover(p, 'Weapons', gear.weapon);
+  else discover(p, 'Armor', gear.slot);
+  if (gear.tier <= p.salvage && gear.unique === -1 && gear.tier < 4) gainSalvage(p, gear);
+  else receive(p, gear);
+  p.materials[loot.map] += loot.boss >= 0 ? 3 : 1;
+  const index = (n: number) => (rand() < 0.5 ? loot.map % n : Math.floor(rand() * n));
+  if (loot.boss >= 0 || rand() < 0.17) p.runes.push(newRune(ctx.uuid(), index(runeTypes.length)));
+  if (rand() < (loot.boss >= 0 ? 0.4 : 0.06)) p.eggs[index(pets.length)]++;
+  advance(p, 'drops');
+}
+export function applyReward(p: Profile, r: Reward, ctx: Source) {
+  refreshChallenges(p, ctx.now);
+  requireRule(r.playerId === p.id, 'Wrong reward owner.');
+  if (r.config.map === 10 || r.config.mode === 7) {
+    for (const index of r.secrets) if (!p.home.secrets.includes(index)) p.home.secrets.push(index);
+    updateCollection(p);
+    return;
+  }
+  discover(p, 'Maps', r.config.map);
+  for (const key of currencies) p.money[key] += r[key];
+  p.money.gold += Math.floor(r.gold * p.home.rooms[8] * 0.03);
+  advance(p, 'gold', r.gold);
+  for (const loot of r.loot) grantLoot(p, loot, r.config.difficulty, ctx);
+  if (r.xp > 0) progressDeck(p, r);
+  for (const field of ['weapons', 'defenses'] as const) {
+    for (const [index, value] of Object.entries(r[field])) {
+      const id = Number(index);
+      if (!Number.isFinite(p[field][id]) || !(value > 0)) continue;
+      p[field][id] = Math.min(proficiencyXP(50), p[field][id] + value);
+      discover(p, field === 'weapons' ? 'Weapons' : 'Defenses', id);
+    }
+  }
+  for (const [index, value] of Object.entries(r.kills))
+    if (value > 0) {
+      discover(p, 'Bestiary', +index);
+      advance(p, 'kills', value);
+    }
+  for (const boss of r.bosses) {
+    discover(p, 'Bosses', boss);
+    discover(p, 'Maps', boss);
+    unlockSkin(p, boss + 1);
+    advance(p, 'bosses');
+  }
+  for (const region of r.secrets) advance(p, 'secrets-' + region);
+  advance(p, 'secrets', r.secrets.length);
+  if (['extract', 'victory', 'defeat', 'leave'].includes(r.result)) {
+    const { map, mode, difficulty, runId, modifiers } = r.config;
+    const key = [map, mode, difficulty].join('-');
+    const record = {
+      runId,
+      map,
+      mode,
+      difficulty,
+      modifiers,
+      scaling: r.config.scaling ?? 'open',
+      wave: r.wave,
+      seconds: r.seconds,
+      result: r.result,
+      date: new Date(ctx.now).toISOString(),
+      stats: r.stats,
+    };
+    p.records.unshift(record);
+    p.records.length = Math.min(30, p.records.length);
+    for (const stat of ['revives', 'repairs', 'crits'] as const) advance(p, stat, r.stats[stat]);
+    if (mode === 1 || mode === 6) {
+      p.bests[key] = Math.max(p.bests[key] ?? 0, r.wave);
+      p.stats.endless = Math.max(p.stats.endless ?? 0, r.wave);
+    }
+    if (r.result === 'victory') {
+      p.bests[key] = Math.min(p.bests[key] ?? Infinity, r.seconds);
+      advance(p, 'wins');
+      if (r.partySize > 1) advance(p, 'partyWins');
+      if (modifiers.includes(4)) {
+        advance(p, 'hardcore');
+        if (!r.stats.deaths) advance(p, 'flawless');
+      }
+      if (modifiers.length >= 3) advance(p, 'modded');
+      if (mode === 4) advance(p, 'raids');
+    }
+  }
+  updateCollection(p);
+}

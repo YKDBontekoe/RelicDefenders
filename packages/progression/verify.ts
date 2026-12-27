@@ -1,0 +1,80 @@
+import { abilities, classes, defenses, maps, weapons } from '../content';
+import { countStats, effects, runeTypes, sets, statNames, tiers, uniqueOffset, uniques } from './catalog';
+import { codex } from './collection';
+import { requireRule } from './loot';
+import { skillTree } from './skills';
+import type { Stats } from '../sim/types';
+
+export function validateProgression() {
+  requireRule(
+    tiers.length === 8 && Math.abs(tiers.reduce((sum, t) => sum + t.chance, 0) - 100) < 1e-6,
+    'Invalid reward distribution.',
+  );
+  requireRule(
+    tiers.every(
+      (t, i) =>
+        t.affixes === i + 1 &&
+        t.sockets === Math.max(0, i - 1) &&
+        t.effects === (i >= 6 ? 2 : i >= 4 ? 1 : 0),
+    ),
+    'Invalid tier capacity.',
+  );
+  requireRule(
+    uniques.length === maps.length && effects.length === uniqueOffset + maps.length,
+    'Missing boss equipment.',
+  );
+  requireRule(
+    uniques.every((i) => (i.slot === 0 ? !!weapons[i.weapon] : i.weapon === -1)),
+    'Invalid unique category.',
+  );
+  requireRule(new Set(codex.map((v) => v.id)).size === codex.length, 'Duplicate codex IDs.');
+  requireRule(
+    codex.every((v) => v.map < 0 || !!maps[v.map]),
+    'Invalid codex source.',
+  );
+  const check = (stats: Stats) => {
+    requireRule(Object.entries(stats).length > 0, 'An effect must change gameplay.');
+    for (const [key, n] of Object.entries(stats)) {
+      requireRule(key in statNames && Number.isFinite(n) && n !== 0, 'Invalid effect ' + key);
+      if (countStats.has(key as keyof Stats))
+        requireRule(Number.isInteger(n), 'Proc counts must be integral.');
+    }
+  };
+  for (const set of sets) for (const bonus of set.bonuses) check(bonus);
+  for (const e of effects) check(e.stats);
+  for (const r of runeTypes) {
+    requireRule(r.specs.length === 4, 'Missing rune specialization.');
+    for (const spec of r.specs) check(spec.stats);
+  }
+  requireRule(skillTree.filter((n) => n.tree === 'shared').length >= 300, 'Shared paths missing.');
+  for (const [tree, entries] of [
+    ['class', classes],
+    ['defense', defenses],
+    ['ability', abilities],
+  ] as const) {
+    entries.forEach((v, i) => {
+      const nodes = skillTree.filter((n) => n.tree === tree && n.subject === i);
+      requireRule(
+        tree === 'class' ? nodes.length === 50 : nodes.length >= 10 && nodes.length <= 15,
+        'Invalid path length for ' + v.name,
+      );
+      if (tree !== 'class')
+        requireRule(
+          nodes.some((n) => n.unlock && !n.parents.length),
+          'No unlock for ' + v.name,
+        );
+    });
+  }
+  skillTree.forEach((node, i) => {
+    requireRule(node.id === i && node.cost > 0, 'Invalid skill id or cost.');
+    check(node.stats);
+    requireRule(
+      node.parents.every((id) => id < i && skillTree[id]?.branch === node.branch),
+      'Broken skill link ' + node.name,
+    );
+    requireRule(
+      node.excludes?.every((id) => skillTree[id]?.excludes?.includes(i)) ?? true,
+      'Asymmetric choices in ' + node.branch,
+    );
+  });
+}

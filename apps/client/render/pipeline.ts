@@ -1,0 +1,300 @@
+import {
+ addRenderDraw, addTask, addToScene, computeSamplerBinding, computeStorageBufferBinding,
+ computeTextureBinding, computeUniformBufferBinding, createComputeSampler, createComputeTextureResource,
+ createEngine, createFreeCamera, createRenderBindingSet, createRenderDraw, createRenderDrawTask,
+ createRenderShader, createRenderTargetTexture, createSceneContext, createStorageBuffer,
+ createSurfaceRenderTargetTexture, createTexture2DFromPixels, createUniformBuffer, disposeEngine,
+ disposeRenderBindingSet, disposeRenderShader, disposeRenderTargetTexture, disposeScene,
+ disposeStorageBuffer, getEngineAdapterInfo, getViewProjectionMatrix, invalidateComputeTextureResource,
+ isGpuTimingSupported, onEngineDeviceLost, onEngineGpuError, onRenderTargetTextureResize,
+ prepareRenderShader, registerScene, removeRenderDraw, renderFrame, setEngineSize, setGpuTimingEnabled,
+ setRenderDrawCount, unregisterScene, updateStorageBuffer, updateUniformBuffer, withSampledDepthTexture,
+ type ComputeBindingDecl, type ComputeBindingResources, type EngineContext, type FreeCamera,
+ type RenderDraw, type RenderDrawTask, type RenderShaderOptions, type StorageBuffer,
+} from '@babylonjs/lite';
+import { build, clamp, cross, dot, ID, max, min, O, rgb, scale, sub, sum, unit, UP,
+ type Geometry, type M, type Recipe, type V } from './sculpt';
+import { bloomSource, postSource, sceneSource, shadowSource, skySource } from './shaders';
+import { brushPixels, TILE_SIZE } from './texture';
+
+const MAX_JOINTS=32768, MAX_BATCHES=640;
+const vertices:GPUVertexBufferLayout[]=[{
+ arrayStride:32,
+ attributes:[
+  {shaderLocation:0,offset:0,format:'float32x3'},
+  {shaderLocation:1,offset:12,format:'float32x3'},
+  {shaderLocation:2,offset:24,format:'unorm8x4'},
+  {shaderLocation:3,offset:28,format:'float32'},
+ ]
+}];
+export type Layer = 'opaque' | 'backdrop' | 'translucent' | 'add';
+export interface Light {
+ p:V; energy:V; radius:number;
+}
+export interface Mood {
+ /** Direction from a surface to the sun. */
+ sun:V; strength:number;
+ ambient:V; key:V; horizon:V; zenith:V; fog:V;
+ exposure:number; near:number; density:number; stars:number; clouds:number;
+}
+export const DAY:Mood={
+ sun:[-.51,.8,-.4],strength:1.04,ambient:[.39,.45,.57],key:[1.13,.91,.63],
+ horizon:[.84,.84,.83],zenith:[.043,.31,.59],fog:[.42,.58,.78],
+ exposure:1,near:12,density:.018,stars:0,clouds:.95
+};
+export interface CameraFrame {
+ eye:V; forward:V; up:V; right:V; fov:number;
+ width:number;height:number; shadowOrigin:V; shadowExtent:number;
+}
+export interface Environment {
+ camera:CameraFrame;
+ time:number; dt:number; low:boolean;
+ mood:Mood; resolution:number; focus?:number;
+}
+interface Batch {
+ index:number;
+ stream:Float32Array;
+ length:number;
+ joints:number;
+ count:number;
+ buffers:StorageBuffer[];
+ layer:Layer;
+ draw:RenderDraw;
+ caster?:RenderDraw;
+ lastFrame:number;
+}
+export type Model = Recipe | Geometry;
+export interface Stage {
+ /** A unique key is both geometry identity and an instancing group. */
+ draw(key:string,model:Model,world?:M,tint?:number,opacity?:number,layer?:Layer,joints?:(M|undefined)[],detail?:number):void;
+ light(p:V,c:number,radius:number,brightness?:number):void;
+}
+
+const blend = (additive:boolean):GPUBlendState=>({
+ color:{srcFactor:'src-alpha',dstFactor:additive?'one':'one-minus-src-alpha',operation:'add'},
+ alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'},
+});
+const sample=(name:string,binding:number,depth=false)=>computeTextureBinding(name,{group:0,binding,sampleType:depth?'depth':'float'});
+const sampler=(name:string,binding:number,compare=false)=>computeSamplerBinding(name,{group:0,binding,type:compare?'comparison':'filtering'});
+const storage=(name:string,binding:number)=>computeStorageBufferBinding(name,{group:0,binding,access:'read'});
+
+/**
+ * One Lite scene and permanent frame graph. Every model uses the same streams,
+ * including its shadow caster. firstInstance indexes a page, then the instance
+ * ID selects a run of joints inside that page. Unused models expire so changing
+ * armour, regions or deck slots cannot retain the whole play history on GPU.
+ */
+export async function makePipeline(canvas:HTMLCanvasElement,onLost?:(reason:string)=>void){
+ const engine=await createEngine(canvas,{msaaSamples:1,maxDevicePixelRatio:1});
+ try {return await configure(engine,canvas,onLost)}catch(err){disposeEngine(engine);throw err}
+}
+async function configure(engine:EngineContext,canvas:HTMLCanvasElement,onLost?:(reason:string)=>void){
+ let dead=false;
+ onEngineDeviceLost(engine,info=>{if(!dead)onLost?.(info.message||'Graphics device lost')});
+ onEngineGpuError(engine,error=>console.error('Relic Defenders GPU error',error.message));
+ if(isGpuTimingSupported(engine))setGpuTimingEnabled(engine,true);
+ const info=getEngineAdapterInfo(engine);
+ const adapter=[info.vendor,info.architecture,info.device,info.description].filter(Boolean).join(' ');
+ const scene=createSceneContext(engine,{defaultRenderTask:false});
+ const camera:FreeCamera=createFreeCamera({x:0,y:2,z:-4},{x:0,y:1,z:0});
+ camera.nearPlane=.045;camera.farPlane=480;
+ addToScene(scene,camera);
+ const uniforms=new Float32Array(16+4*13+8*8);
+ const bones=new Float32Array(16*MAX_JOINTS),pages=new Uint32Array(2*MAX_BATCHES);
+ const globals=createUniformBuffer(engine,uniforms);
+ const jointBuffer=createStorageBuffer(engine,bones,'Joint transforms');
+ const pageBuffer=createStorageBuffer(engine,pages,'Model roots');
+ const shadow=createRenderTargetTexture(engine,{
+  lbl:'Sun depth',dFormat:'depth32float',samples:1,size:{width:2048,height:2048},
+ },withSampledDepthTexture);
+ const hdr=createSurfaceRenderTargetTexture(engine,{
+  lbl:'Relic HDR',format:'rgba16float',dFormat:'depth24plus',samples:1,size:engine,
+ });
+ const bloom=createSurfaceRenderTargetTexture(engine,{
+  lbl:'Crystal light',format:'rgba16float',samples:1,size:{surface:engine,scale:.2},
+ });
+ const linear=createComputeSampler(engine,{magFilter:'linear',minFilter:'linear'});
+ const wrap=createComputeSampler(engine,{magFilter:'linear', minFilter:'linear',addressModeU:'repeat',addressModeV:'repeat'});
+ const checker=createComputeSampler(engine,{compare:'greater-equal',minFilter:'linear',magFilter:'linear'});
+ const texture=createTexture2DFromPixels(engine,brushPixels(),TILE_SIZE,TILE_SIZE);
+ const [brush,shadows,screen,glow]=await Promise.all([
+  createComputeTextureResource(engine,texture),
+  createComputeTextureResource(engine,shadow.texture,{sampleType:'depth'}),
+  createComputeTextureResource(engine,hdr.texture),
+  createComputeTextureResource(engine,bloom.texture),
+ ]);
+ onRenderTargetTextureResize(hdr,()=>invalidateComputeTextureResource(screen));
+ onRenderTargetTextureResize(bloom,()=>invalidateComputeTextureResource(glow));
+ const task=(name:string,target:RenderDrawTask['target'],clear=true)=>{
+  const t=createRenderDrawTask(engine,{name,target,clear});addTask(scene,t);return t;
+ };
+ const sun=task('Sunlight',shadow.rt), main=task('Arena',hdr.rt), sky=task('Sky',hdr.rt,false);
+ const glass=task('Overlays',hdr.rt,false),fire=task('Light motes',hdr.rt,false);
+ const down=task('Highlights',bloom.rt),post=task('Tone mapping',engine.scRT);
+ const release:(()=>void)[]=[];
+ const compiles:Promise<void>[]=[];
+ function program(task:RenderDrawTask,name:string,src:string,layout:ComputeBindingDecl[],inputs:ComputeBindingResources,options:Partial<RenderShaderOptions>={}){
+  const shader=createRenderShader(engine,{name,renderSource:src,...options,bindings:[computeUniformBufferBinding('globals',{group:0,binding:0}),...layout]});
+  const set=createRenderBindingSet(shader,{globals,...inputs});
+  compiles.push(prepareRenderShader(shader,task.target));
+  release.push(()=>{disposeRenderBindingSet(set);disposeRenderShader(shader)});
+  return {shader,set,task};
+ }
+ const bindings=[storage('bones',1),storage('pages',2)];
+ const streams={bones:jointBuffer,pages:pageBuffer};
+ const depth=program(sun,'Shadow casters',shadowSource,bindings,streams,{vertexBuffers:vertices,depth:{depthWriteEnabled:true}});
+ const lit=(target:RenderDrawTask,additive?:boolean)=>program(target,'Enamel',sceneSource,
+  [...bindings,sample('shadows',3,true),sampler('checker',4,true),sample('brush',5),sampler('wrap',6)],
+  {...streams,shadows,checker,brush,wrap},{vertexBuffers:vertices,depth:{depthWriteEnabled:additive===undefined},
+  target:additive===undefined?undefined:{blend:blend(additive)}});
+ const solid=lit(main),alpha=lit(glass,false),spark=lit(fire,true);
+ const material={opaque:solid,backdrop:solid,translucent:alpha,add:spark};
+ function fill(t:RenderDrawTask,name:string,source:string,d:ComputeBindingDecl[],b:ComputeBindingResources){
+  const {shader,set}=program(t,name,source,d,b);
+  addRenderDraw(t,createRenderDraw(shader,set,{vertexCount:3}));
+ }
+ fill(sky,'Atmosphere',skySource,[sample('brush',1),sampler('wrap',2)],{brush,wrap});
+ fill(down,'Bright pass',bloomSource,[sample('screen',1),sampler('filterScreen',2)],{screen,filterScreen:linear});
+ fill(post,'Illustration finish',postSource,[sample('screen',1),sampler('filterScreen',2),sample('bloom',3)],{screen,filterScreen:linear,bloom:glow});
+ await Promise.all(compiles);
+ await registerScene(scene);
+ let clock=0,rows=0,lights=0,environment:Environment;
+ let bytes=0;
+ const cache=new Map<string,Batch>();
+ const slots=Array.from({length:MAX_BATCHES},(_,i)=>MAX_BATCHES-1-i);
+ const active:Batch[]=[];
+ function free(key:string,b:Batch){
+  removeRenderDraw(material[b.layer].task,b.draw);
+  if(b.caster)removeRenderDraw(sun,b.caster);
+  for(const a of b.buffers){bytes-=a.byteLength;disposeStorageBuffer(a)}
+  cache.delete(key);slots.push(b.index);
+ }
+ function compile(key:string,model:Model,layer:Layer,detail:number):Batch{
+  if(!slots.length)for(const [k,b] of cache)if(!b.length&&b.lastFrame!==clock)free(k,b);
+  const index=slots.pop();
+  if(index===undefined)throw new Error('Renderer instance page budget exceeded');
+  const g=typeof model==='function'?build(model,detail):model;
+  if(!g.vertices.length||!g.indices.length)throw new Error('Empty model: '+key);
+  const v=createStorageBuffer(engine,g.vertices,{vertex:true,label:key});
+  const i=createStorageBuffer(engine,g.indices,{index:true,label:key});
+  bytes+=v.byteLength+i.byteLength;
+  const make=({task,shader,set}:typeof depth)=>{
+   const draw=createRenderDraw(shader,set,{
+    firstInstance:index*65536,vertexCount:g.indices.length,instanceCount:0,enabled:false,
+    vertexBuffers:[v],indexBuffer:i,indexFormat:'uint32',
+   });
+   addRenderDraw(task,draw);
+   return draw;
+  };
+  const b:Batch={index,stream:new Float32Array(16*g.joints),length:0,joints:g.joints,count:g.indices.length,buffers:[v,i],layer,
+   draw:make(material[layer]),caster:layer==='opaque'?make(depth):undefined,lastFrame:clock};
+  cache.set(key,b);
+  return b;
+ }
+ function draw(key:string,model:Model,world=ID,tint=0xffffff,opacity=1,layer:Layer='opaque',joints?:(M|undefined)[],detail=1){
+  const uid=layer+detail+key;
+  const b=cache.get(uid)??compile(uid,model,layer,detail);
+  if(rows+b.joints>MAX_JOINTS)return;
+  if(!b.length){active.push(b);b.lastFrame=clock}
+  const inc=b.joints*16;
+  if(b.length+inc>b.stream.length){
+   const next=new Float32Array(b.stream.length*2);
+   next.set(b.stream);b.stream=next;
+  }
+  const s=b.stream,red=((tint>>>16)&255)/255, green=((tint>>>8)&255)/255,blue=(tint&255)/255;
+  for(let j=0;j<b.joints;j++){
+   const k=b.length+j*16;
+   s.set(joints?.[j]??world,k);
+   s[k+12]=red;s[k+13]=green;s[k+14]=blue;s[k+15]=opacity;
+  }
+  rows+=b.joints;b.length+=inc;
+ }
+ function light(p:V,c:number,radius:number,brightness=1){
+  if(lights>=8)return;
+  const s=68+lights*8;
+  uniforms.set(p,s);uniforms[s+3]=1/(radius*radius);
+  const energy=rgb(c);
+  uniforms.set(energy.map(e=>e*e*brightness),s+4);lights++;
+ }
+ function reset(e:Environment){
+  if(dead)return;
+  environment=e;
+  const lens=e.camera;
+  const w=Math.min(8192,max(1,Math.round(lens.width*e.resolution)));
+  const h=Math.min(8192,max(1,Math.round(lens.height*e.resolution)));
+  if(canvas.width!==w||canvas.height!==h)setEngineSize(engine,w,h);
+  clock++;rows=0;lights=0;active.length=0;
+  if(clock%60===0||bytes>64_000_000){
+   const lifetime=bytes>64_000_000?3:210;
+   for(const [key,b]of cache)if(clock-b.lastFrame>lifetime)free(key,b);
+  }
+  for(const b of cache.values()){
+   b.draw.enabled=false;
+   if(b.caster)b.caster.enabled=false;
+   b.length=0;
+  }
+ }
+ function submit(){
+  if(dead)return;
+  const e=environment,lens=e.camera,m=e.mood;
+  const sunDir=unit(m.sun),tangent=unit(cross(UP,sunDir)),binormal=unit(cross(sunDir,tangent));
+  const extent=lens.shadowExtent, texel=extent/1024;
+  // Stabilize shadows by following the player in light-space texel increments.
+  let center=lens.shadowOrigin;
+  for(const axis of [tangent,binormal]){
+   const d=dot(axis,center);
+   center=sum(center,scale(axis,Math.round(d/texel)*texel-d));
+  }
+  const aspect=lens.width/lens.height;
+  const half=Math.tan(lens.fov*.5);
+  camera.position.set(...lens.eye);
+  camera.target.set(...sum(lens.eye,lens.forward));
+  camera.fov=lens.fov;
+  uniforms.set(getViewProjectionMatrix(camera,aspect),0);
+  function put(start:number,v:V,w:number){uniforms.set(v,start);uniforms[start+3]=w}
+  put(16,lens.eye,e.time);
+  put(20,lens.right,aspect*half);
+  put(24,lens.up,half);
+  put(28,lens.forward,lights);
+  put(32,sunDir,m.strength);
+  put(36,center,1/extent);
+  put(40,tangent,1/(extent*3+80));
+  put(44,binormal,e.low?1:-(e.focus??0));
+  put(48,m.ambient,m.exposure);
+  put(52,m.key,m.near);
+  put(56,m.horizon,m.density);
+  put(60,m.zenith,m.stars);
+  put(64,m.fog,m.clouds);
+  updateUniformBuffer(engine,globals,uniforms);
+  let p=0;
+  for(const b of active){
+   pages[b.index*2]=p/16; pages[b.index*2+1]=b.joints;
+   bones.set(b.stream.subarray(0,b.length),p);
+   p+=b.length;
+   const instances=b.length/(16*b.joints);
+   b.draw.enabled=true;
+   setRenderDrawCount(b.draw,b.count,instances);
+   if(b.caster){
+    b.caster.enabled=true;
+    setRenderDrawCount(b.caster,b.count,instances);
+   }
+  }
+  updateStorageBuffer(engine,pageBuffer,pages);
+  if(p)updateStorageBuffer(engine,jointBuffer,bones.subarray(0,p));
+  renderFrame(engine,clamp(e.dt*1000,.1,80));
+ }
+ function stats(){return {width:canvas.width,height:canvas.height,draws:engine.drawCallCount,gpuMs:engine.gpuFrameTimeMs,adapter}}
+ function dispose(){
+  if(dead)return;
+  dead=true;
+  unregisterScene(scene);
+  for(const [key,b]of cache)free(key,b);
+  disposeScene(scene);
+  for(const clean of release)clean();
+  for(const rt of [shadow,hdr,bloom])disposeRenderTargetTexture(rt);
+  disposeEngine(engine);
+ }
+ return {reset,draw,light,submit,stats,dispose,engine,scene};
+}
+export type Pipeline=Awaited<ReturnType<typeof makePipeline>>;
+

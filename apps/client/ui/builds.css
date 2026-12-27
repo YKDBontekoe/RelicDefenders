@@ -1,0 +1,422 @@
+.buildScreen .stage {
+  max-width: 122rem;
+  width: 100%;
+  margin: auto;
+}
+.buildColumns {
+  width: min(100%, 108rem);
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(18.5rem, 0.92fr) minmax(22rem, 1.3fr) minmax(20rem, 1fr);
+  margin: 0 auto;
+  gap: var(--gap);
+}
+.buildScreen .buildRail,
+.buildScreen .buildSide {
+  width: clamp(20rem, 28vw, 28rem);
+  flex: none;
+}
+.buildScreen .buildSide {
+  width: clamp(21rem, 29.3vw, 30rem);
+}
+.buildScreen .tabs {
+  scrollbar-width: thin;
+}
+.buildScreen .tabs button {
+  padding: 0.76rem 0.6rem;
+}
+.buildScreen .inputStack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  color: var(--soft);
+}
+.buildScreen .inputStack select {
+  color: var(--paper);
+}
+.buildScreen .buildBand {
+  padding: 0.72rem 0.8rem;
+  border: 1px solid #6f83975c;
+  background: #0a102280;
+  border-radius: 4px;
+}
+.buildScreen details {
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+  flex: none;
+  pointer-events: auto;
+}
+.buildScreen summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-weight: 600;
+}
+.buildScreen details[open] summary {
+  margin-bottom: 0.55rem;
+}
+.buildScreen details .stack {
+  font-size: 0.94rem;
+}
+.buildScreen summary:focus-visible {
+  outline: 1px solid var(--arc);
+}
+.buildSearch {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+.stack > .buildSearch,
+.panel > .buildSearch {
+  flex: none;
+}
+.buildSearch svg {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--soft);
+  pointer-events: none;
+}
+.buildSearch input {
+  width: 100%;
+  padding-left: 2.45rem;
+}
+.buildEmpty {
+  max-width: 21rem;
+  text-align: center;
+  align-items: center;
+  margin: auto;
+  justify-content: center;
+  overflow: auto;
+  pointer-events: auto;
+}
+.buildEmpty .rule {
+  width: min(100%, 11rem);
+}
+.buildEmpty h3 {
+  color: var(--gold);
+}
+.buildItem {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.62rem 0.72rem;
+  border-radius: 4px;
+  min-height: 2.84rem;
+  border: 1px solid #6d82a345;
+  background: linear-gradient(100deg, #2335559c, #101a2d70);
+  line-height: 1.26;
+  overflow-wrap: anywhere;
+}
+.buildItem small {
+  margin-top: 0.18rem;
+}
+.buildItem:hover:not(:disabled) {
+  border-color: var(--brass);
+}
+.buildItem[aria-pressed='true'] {
+  border-color: var(--brass);
+  box-shadow: inset 3px 0 var(--gold);
+  background: linear-gradient(105deg, #61493980, #292848);
+}
+.buildItem[aria-pressed='true']:disabled {
+  opacity: 1;
+}
+.buildItem > svg {
+  color: var(--brass);
+  flex: none;
+}
+.buildItem .itemart,
+.buildItem .art {
+  width: 2.75rem;
+}
+.buildScreen .runeGlyph {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  flex: none;
+  color: var(--gold);
+  border: 1px solid currentColor;
+  background: linear-gradient(155deg, #51446b, #091224);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  border-radius: 4px;
+  font-size: 1.24rem;
+}
+.runeGlyph svg {
+  filter: drop-shadow(0 1px 5px currentColor);
+}
+.buildScreen .bagGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.9rem, 1fr));
+  align-content: start;
+  gap: 0.48rem;
+  padding: 4px;
+  margin: -4px;
+  min-height: 6rem;
+}
+.bagSlot,
+.rackSlot {
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 4px;
+}
+.bagSlot {
+  width: 100%;
+  aspect-ratio: 1;
+}
+.bagSlot .itemart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bagSlot:hover,
+.rackSlot:hover {
+  filter: brightness(1.25);
+}
+.bagSlot[aria-pressed='true'],
+.rackSlot[aria-pressed='true'] .itemart {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+  box-shadow: 0 0 10px #ffc56562;
+}
+.bagSlot > svg,
+.gearLevel {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  background: #080d1edc;
+  border-radius: 2px;
+  padding: 2px;
+  color: var(--arc);
+}
+.bagSlot > svg.lucide-lock-keyhole {
+  color: var(--gold);
+}
+.gearLevel {
+  top: auto;
+  bottom: 1px;
+  left: 1px;
+  right: auto;
+  min-width: 1.25rem;
+  padding: 1px 0.2rem;
+  color: var(--paper);
+  font: 600 0.94rem var(--cond);
+}
+.heroFit {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.heroBuildTitle,
+.rotateBuild {
+  position: absolute;
+  text-align: center;
+  text-shadow: 0 2px 6px #050810;
+  color: var(--paper);
+}
+.heroBuildTitle {
+  top: 2%;
+  left: 18%;
+  right: 18%;
+  overflow-wrap: anywhere;
+}
+.rotateBuild {
+  bottom: 0.45rem;
+  background: #0a1027a6;
+  padding: 0.34rem 0.9rem;
+  border-radius: 2rem;
+}
+.gearRack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.rackColumn {
+  display: grid;
+  grid-template-rows: repeat(8, 1fr);
+  height: 100%;
+  max-height: 52rem;
+  gap: 0.5rem;
+}
+.rackSlot {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.21rem;
+  color: var(--paper);
+  background: linear-gradient(#1b2943e6, #111931ed);
+  border: 1px solid var(--line);
+  min-height: 0;
+  width: clamp(4.5rem, 5vw, 7rem);
+  overflow: hidden;
+}
+.rackSlot > .art,
+.rackSlot > .itemart {
+  width: min(5.7vh, 3.8rem);
+}
+.rackSlot > .art {
+  opacity: 0.38;
+  filter: grayscale(0.4);
+}
+.rackSlot > svg {
+  position: absolute;
+  top: 31%;
+  color: #ffdc95;
+  filter: drop-shadow(0 1px 3px #000);
+}
+.rackSlot > span:last-child {
+  font: 600 0.9rem/1.1 var(--cond);
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.buildScreen .forgeMenu {
+  gap: 0.4rem;
+}
+.forgeMenu .btn {
+  padding: 0.48rem;
+}
+.buildScreen .forgeAction {
+  border-top: 0;
+  gap: 0.85rem;
+}
+.buildScreen .socketList {
+  max-height: 36%;
+  min-height: 5rem;
+  flex: none;
+}
+.skillScroll {
+  position: relative;
+}
+.skillTree {
+  position: relative;
+  height: 100%;
+  background:
+    radial-gradient(ellipse at 50% 48%, #23767023, transparent 58%), linear-gradient(#0a11230a, #0a112383);
+  border-radius: 5px;
+}
+.skillTree > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.skillTree line {
+  stroke: #877559;
+  stroke-width: 1.5px;
+}
+.skillTree line.lit {
+  stroke: var(--arc);
+  stroke-width: 2px;
+}
+.skillNode {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.54rem 0.6rem;
+  width: 46%;
+  max-width: 15rem;
+  height: 3.1rem;
+  border: 1px solid #66799f;
+  border-radius: 4px;
+  color: var(--paper);
+  background: linear-gradient(165deg, #213454, #111e36);
+  box-shadow:
+    inset 0 0 0 2px #0e162a,
+    0 1px 6px #0007;
+  font: 600 1.05rem/1 var(--cond);
+}
+.skillNode[type='button']:active {
+  transform: translate(-50%, calc(-50% + 1px));
+}
+.skillNode b {
+  font-weight: 600;
+  color: var(--gold);
+  font-size: 1.1rem;
+  flex: none;
+}
+.skillNode .skillGem {
+  color: var(--soft);
+}
+.skillNode.keystone {
+  background: linear-gradient(165deg, #473858, #211e3e);
+  border-color: #b993d5;
+  color: #ffdd94;
+}
+.skillNode.active {
+  border-color: #52d7c6;
+  background: linear-gradient(165deg, #1f6c6d, #123139);
+  color: #abfff2;
+}
+.skillNode[aria-pressed='true'] {
+  border-color: var(--gold);
+  outline: 1px solid var(--gold);
+  outline-offset: 2px;
+  box-shadow:
+    inset 0 0 0 2px #0e162a,
+    0 0 12px #ecb26655;
+}
+.skillNode:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -4px;
+}
+@media (min-aspect-ratio: 23/9) {
+  .buildScreen .buildRail,
+  .buildScreen .buildSide {
+    width: 29rem;
+  }
+}
+@media (max-height: 760px) {
+  .buildScreen .panel {
+    gap: 0.62rem;
+  }
+  .buildScreen .buildItem {
+    padding: 0.46rem 0.58rem;
+  }
+  .buildScreen .tabs button {
+    padding: 0.6rem 0.45rem;
+  }
+  .skillNode {
+    font-size: 1rem;
+    height: 2.88rem;
+  }
+  .buildScreen .forgeAction {
+    gap: 0.6rem;
+  }
+}
+@media (max-width: 940px) {
+  .buildColumns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .buildScreen .buildRail,
+  .buildScreen .buildSide {
+    width: 31vw;
+  }
+  .buildScreen .stack .grid {
+    grid-template-columns: 1fr;
+  }
+  .skillNode {
+    font-size: 0.94rem;
+    gap: 0.27rem;
+    padding: 0.5rem 0.3rem;
+  }
+  .rackSlot {
+    width: 4rem;
+  }
+}

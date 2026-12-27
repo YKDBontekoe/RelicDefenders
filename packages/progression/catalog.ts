@@ -1,0 +1,591 @@
+import type { Appearance, Cost, Money, Profile, Gear } from './types';
+import type { Stat, Stats } from '../sim/types';
+
+export const tiers = [
+  { name: 'Common', color: '#e4e6ed', icon: '◇', chance: 10, affixes: 1, sockets: 0, effects: 0 },
+  { name: 'Uncommon', color: '#97dc86', icon: '◈', chance: 25, affixes: 2, sockets: 0, effects: 0 },
+  { name: 'Rare', color: '#76baff', icon: '✦', chance: 35, affixes: 3, sockets: 1, effects: 0 },
+  { name: 'Epic', color: '#d89aff', icon: '✧', chance: 20, affixes: 4, sockets: 2, effects: 0 },
+  { name: 'Legendary', color: '#ffb159', icon: '✶', chance: 8, affixes: 5, sockets: 3, effects: 1 },
+  { name: 'Mythic', color: '#ff687c', icon: '✹', chance: 1.8, affixes: 6, sockets: 4, effects: 1 },
+  { name: 'Ascendant', color: '#66f6f7', icon: '❖', chance: 0.19, affixes: 7, sockets: 5, effects: 2 },
+  { name: 'Divine', color: '#ffe288', icon: '✵', chance: 0.01, affixes: 8, sockets: 6, effects: 2 },
+];
+export const slots = [
+  'Main hand',
+  'Off hand',
+  'Helm',
+  'Chest',
+  'Legs',
+  'Gloves',
+  'Boots',
+  'Necklace',
+  'Left ring',
+  'Right ring',
+  'Belt',
+  'Cape',
+  'Relic I',
+  'Relic II',
+  'Relic III',
+  'Relic IV',
+];
+export const canonicalSlots = [0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12];
+export const slotNames = [
+  'Weapon',
+  'Weapon',
+  'Helm',
+  'Cuirass',
+  'Greaves',
+  'Gauntlets',
+  'Boots',
+  'Pendant',
+  'Ring',
+  'Ring',
+  'Girdle',
+  'Mantle',
+  'Relic',
+  'Relic',
+  'Relic',
+  'Relic',
+];
+export function canonical(slot: number): number {
+  return slot === 1 ? 0 : slot === 9 ? 8 : slot >= 12 ? 12 : slot;
+}
+export function fits(item: Gear, slot: number): boolean {
+  return item.slot === canonical(slot);
+}
+export const species = ['Human', 'Elf', 'Dwarf', 'Beastfolk', 'Construct'];
+export const bodyTypes = ['Balanced', 'Slender', 'Broad'];
+export const hairStyles = [
+  'Windswept',
+  'Tied',
+  'Spiked',
+  'Long',
+  'Twin tails',
+  'Swept fringe',
+  'Bangs',
+  'Bun',
+];
+export const markings = ['None', 'Pigment', 'Scar', 'Gold streak', 'Glowing'];
+export const capes = ['None', 'Costume dye', 'Red', 'Midnight', 'Green', 'Purple'];
+export const voices = ['Resolute', 'Radiant', 'Rugged', 'Quiet'];
+export const poses = ['Ready', 'Watchful', 'Proud', 'Resting'];
+export const celebrations = ['Salute', 'Cheer', 'Bow', 'Triumph'];
+export const rooms = [
+  'Great Hall',
+  'Blacksmith',
+  'Arcane Library',
+  'Rune Laboratory',
+  'Training Grounds',
+  'Pet Sanctuary',
+  'Trophy Hall',
+  'Armory',
+  'Portal Chamber',
+  'Marketplace',
+  'Vault',
+  'Defense Workshop',
+];
+export const decorations = [
+  'Brazier',
+  'Banner',
+  'Oak',
+  'Spire',
+  'Statue',
+  'Bench',
+  'Chest',
+  'Crystal',
+  'Trophy',
+  'Weapon stand',
+  'Rune circle',
+  'Archway',
+];
+export const themes = ['Highland', 'Frost', 'Coral', 'Eclipse'];
+export const lighting = ['Noon', 'Dusk', 'Night', 'Dawn'];
+export const weather = ['Clear', 'Rain', 'Snow', 'Fireflies'];
+export const regions = [
+  'Embersteel',
+  'Heartwood',
+  'River copper',
+  'Rose quartz',
+  'Rimeglass',
+  'Cinderslag',
+  'Storm silk',
+  'Star dust',
+  'Black iron',
+  'Riftstone',
+];
+export const armorSkins = [
+  'Class regalia',
+  'Cinder Marshal',
+  'Thorn Regent',
+  'Millbreaker',
+  'Quartz Maw',
+  'Rime Matron',
+  'Molten Colossus',
+  'Tempest Roc',
+  'Pale Astronomer',
+  'Chain Sovereign',
+  'Rift Architect',
+  'Astral regalia',
+  'Sunfire',
+  'Moonsteel',
+  'Crown guard',
+  'Runebound',
+];
+export const weaponSkins = ['Plain', 'Ivory', 'Copper', 'Verdant', 'Obsidian', 'Runic'];
+export const armorPrices = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 40, 60];
+// Starter palettes mirror the six illustrated portrait cells. No species or body changes combat stats.
+export const hues = ['#4062a8', '#325eb9', '#c27338', '#587233', '#513173', '#268a79'];
+const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
+  {
+    species: 0,
+    body: 2,
+    face: 14,
+    hair: 0,
+    skin: '#c8845c',
+    hairColor: '#251d26',
+    eyes: '#6a3629',
+    trim: '#f1ba6d',
+    mark: 2,
+    voice: 0,
+    idle: 2,
+    celebration: 0,
+    cape: 2,
+  },
+  {
+    species: 1,
+    body: 1,
+    face: 0,
+    hair: 3,
+    skin: '#edb093',
+    hairColor: '#ede6fa',
+    eyes: '#539ffa',
+    trim: '#efbf69',
+    mark: 0,
+    voice: 1,
+    idle: 1,
+    celebration: 2,
+    cape: 1,
+  },
+  {
+    species: 0,
+    body: 1,
+    face: 1,
+    hair: 7,
+    skin: '#de9364',
+    hairColor: '#bd441e',
+    eyes: '#5f3924',
+    trim: '#f1b852',
+    mark: 1,
+    voice: 1,
+    idle: 0,
+    celebration: 1,
+    cape: 0,
+  },
+  {
+    species: 0,
+    body: 1,
+    face: 5,
+    hair: 5,
+    skin: '#925037',
+    hairColor: '#241c23',
+    eyes: '#a3682c',
+    trim: '#f0ca89',
+    mark: 3,
+    voice: 0,
+    idle: 1,
+    celebration: 0,
+    cape: 1,
+  },
+  {
+    species: 0,
+    body: 0,
+    face: 15,
+    hair: 6,
+    skin: '#654b62',
+    hairColor: '#24182e',
+    eyes: '#b963fc',
+    trim: '#bcaccf',
+    mark: 0,
+    voice: 3,
+    idle: 3,
+    celebration: 3,
+    cape: 5,
+  },
+  {
+    species: 2,
+    body: 2,
+    face: 9,
+    hair: 2,
+    skin: '#da885f',
+    hairColor: '#f6e1ba',
+    eyes: '#b8e63e',
+    trim: '#e2a04b',
+    mark: 0,
+    voice: 2,
+    idle: 2,
+    celebration: 1,
+    cape: 0,
+  },
+];
+export function defaultAppearance(classId: number): Appearance {
+  return {
+    ...(defaults[classId] ?? defaults[0]),
+    dye: hues[classId] ?? hues[0],
+    armor: 0,
+    trail: 0,
+    aura: 0,
+  };
+}
+export const statNames: Record<Stat, string> = {
+  damage: 'Weapon damage',
+  speed: 'Attack speed',
+  range: 'Reach',
+  health: 'Health',
+  armor: 'Armor',
+  move: 'Move speed',
+  jump: 'Jump height',
+  crit: 'Crit chance',
+  critDamage: 'Crit damage',
+  weakpoint: 'Precision damage',
+  reload: 'Reload speed',
+  magazine: 'Magazine size',
+  dodge: 'Dodge recovery',
+  towerDamage: 'Defense power',
+  towerSpeed: 'Defense speed',
+  towerRange: 'Defense range',
+  towerHealth: 'Defense health',
+  towerCost: 'Build discount',
+  repair: 'Repair efficiency',
+  mana: 'Mana gain',
+  abilityDamage: 'Ability power',
+  cooldown: 'Cooldown recovery',
+  resource: 'Resource gain',
+  ultimate: 'Ultimate charge',
+  petDamage: 'Pet power',
+  petCooldown: 'Pet cooldown recovery',
+  healing: 'Healing',
+  splash: 'Area size',
+  elemental: 'Elemental power',
+  duration: 'Duration',
+  bossDamage: 'Boss damage',
+  eliteDamage: 'Elite damage',
+  lifesteal: 'Lifesteal',
+  execute: 'Execution',
+  knockback: 'Knockback',
+  regen: 'Regeneration',
+  multishot: 'Extra shots',
+  ricochet: 'Bounces',
+  pierce: 'Piercing',
+  homing: 'Seeking',
+  split: 'Fragments',
+  critBlast: 'Critical explosions',
+  echoes: 'Elemental echoes',
+  chainOnCrit: 'Chain on crit',
+  summonOnCrit: 'Conjure turret on crit',
+};
+export const countStats = new Set<Stat>([
+  'multishot',
+  'ricochet',
+  'pierce',
+  'homing',
+  'split',
+  'critBlast',
+  'echoes',
+  'chainOnCrit',
+  'summonOnCrit',
+]);
+export function formatStats(stats: Stats): string {
+  return (Object.keys(stats) as Stat[])
+    .filter((key) => stats[key])
+    .map((key) => {
+      const v = Math.round((stats[key] ?? 0) * 100) / 100;
+      return (v >= 0 ? '+' : '') + v + (countStats.has(key) ? '' : '%') + ' ' + statNames[key];
+    })
+    .join(' · ');
+}
+export function addStats(target: Stats, ...sources: (Stats | undefined)[]): Stats {
+  for (const source of sources)
+    if (source)
+      for (const key of Object.keys(source) as Stat[]) {
+        target[key] = Math.round(((target[key] ?? 0) + (source[key] ?? 0)) * 1000) / 1000;
+      }
+  return target;
+}
+export type Effect = {
+  name: string;
+  stats: Stats;
+  description: string;
+  group: 'all' | 'weapon' | 'relic' | 'armor';
+};
+export const sets: { name: string; bonuses: [Stats, Stats, Stats] }[] = [
+  { name: 'Stormcall', bonuses: [{ damage: 8, towerDamage: 8 }, { chainOnCrit: 1 }, { summonOnCrit: 1 }] },
+  {
+    name: 'Rampart',
+    bonuses: [
+      { armor: 6, health: 10 },
+      { repair: 20, towerHealth: 20 },
+      { towerCost: 10, towerDamage: 15 },
+    ],
+  },
+  {
+    name: 'Sunstrider',
+    bonuses: [
+      { move: 6, dodge: 10 },
+      { crit: 8, weakpoint: 12 },
+      { multishot: 1, execute: 8 },
+    ],
+  },
+  {
+    name: 'Starweave',
+    bonuses: [
+      { resource: 10, abilityDamage: 10 },
+      { cooldown: 12, duration: 12 },
+      { echoes: 1, ultimate: 25 },
+    ],
+  },
+  {
+    name: 'Wildheart',
+    bonuses: [
+      { petDamage: 12, healing: 10 },
+      { petCooldown: 18, regen: 6 },
+      { lifesteal: 5, bossDamage: 20 },
+    ],
+  },
+];
+function effect(name: string, stats: Stats, group: Effect['group'] = 'all'): Effect {
+  return { name, stats, description: formatStats(stats), group };
+}
+export const effects: Effect[] = [
+  effect('Scatter barrel', { multishot: 1, damage: -6 }, 'weapon'),
+  effect('Seeking sigil', { homing: 1, weakpoint: 6 }, 'weapon'),
+  effect('Long fuse', { splash: 12, elemental: 8 }),
+  effect('Mercy', { lifesteal: 3, healing: 8 }),
+  effect('Resonance', { echoes: 1, duration: 12 }),
+  effect('False sunrise', { critBlast: 1, crit: 4 }),
+  effect('Counterweight', { towerSpeed: 16, towerRange: -4 }, 'relic'),
+  effect('Far sight', { towerRange: 12, pierce: 1 }, 'relic'),
+  effect('Adrenaline', { dodge: 12, ultimate: 12 }, 'armor'),
+  effect('Second skin', { health: 16, armor: 4 }, 'armor'),
+  effect('Clockwork heart', { reload: 10, cooldown: 10 }),
+  effect('Carrion', { eliteDamage: 20, execute: 6 }),
+  // Unique signatures are non-extractable. Each is tied to one encounter.
+  effect('Marshal’s vengeance', { critBlast: 1, bossDamage: 18 }),
+  effect('Briar covenant', { regen: 12, lifesteal: 5 }),
+  effect('Gale wheel', { towerSpeed: 18, ricochet: 1 }),
+  effect('Refracted beam', { split: 1, crit: 8 }),
+  effect('Endless winter', { duration: 22, towerHealth: 22 }),
+  effect('Magma heart', { splash: 18, critBlast: 1 }),
+  effect('Windborne', { jump: 12, move: 12, homing: 1 }),
+  effect('Twin stars', { echoes: 1, ultimate: 25 }),
+  effect('Severance', { chainOnCrit: 1, execute: 10 }),
+  effect('Open rift', { summonOnCrit: 1, crit: 6 }),
+];
+export const uniqueOffset = 12;
+export const uniques = [
+  { name: 'Ashen Oath', slot: 0, weapon: 13, element: 1 },
+  { name: 'Briar Crown', slot: 2, weapon: -1, element: 4 },
+  { name: 'Waterwheel', slot: 12, weapon: -1, element: 3 },
+  { name: 'Shardspitter', slot: 0, weapon: 2, element: 3 },
+  { name: 'Mantle of White', slot: 11, weapon: -1, element: 2 },
+  { name: 'Vulcan', slot: 0, weapon: 12, element: 1 },
+  { name: 'Skyrunner', slot: 6, weapon: -1, element: 3 },
+  { name: 'Equinox', slot: 7, weapon: -1, element: 2 },
+  { name: 'Crown Breaker', slot: 0, weapon: 11, element: 4 },
+  { name: 'Event Horizon', slot: 12, weapon: -1, element: 3 },
+];
+export function acceptsEffect(item: Gear, index: number): boolean {
+  const group = effects[index]?.group;
+  return group === 'all' || group === (item.slot === 0 ? 'weapon' : item.slot === 12 ? 'relic' : 'armor');
+}
+export const reactions = [
+  { pair: [1, 4], name: 'Gas', description: 'Ignite the cloud for a burst.' },
+  { pair: [3, 4], name: 'Corrosion', description: 'Strip enemy armor.' },
+  { pair: [1, 2], name: 'Blast', description: 'Release an area burst.' },
+  { pair: [2, 3], name: 'Magnetic', description: 'Break shields.' },
+  { pair: [1, 3], name: 'Plasma', description: 'Chain explosions.' },
+  { pair: [2, 4], name: 'Viral', description: 'Increase damage taken.' },
+];
+export type Specialization = { name: string; stats: Stats };
+export type RuneKind = {
+  name: string;
+  element: number;
+  stat: Stat;
+  scale: Stat;
+  specs: Specialization[];
+  description: string;
+};
+function rune(name: string, stat: Stat, scale: Stat, specs: [string, Stats][], element = 0): RuneKind {
+  return {
+    name,
+    stat,
+    element,
+    scale,
+    specs: specs.map(([name, stats]) => ({ name, stats })),
+    description: statNames[stat] + ' · ' + statNames[scale],
+  };
+}
+export const runeTypes: RuneKind[] = [
+  rune(
+    'Cinder',
+    'elemental',
+    'critDamage',
+    [
+      ['Wildfire', { critBlast: 1 }],
+      ['Smolder', { duration: 14 }],
+      ['Incinerate', { execute: 6 }],
+      ['Inferno', { splash: 12 }],
+    ],
+    1,
+  ),
+  rune(
+    'Rime',
+    'duration',
+    'elemental',
+    [
+      ['Shatter', { weakpoint: 16 }],
+      ['Avalanche', { splash: 12 }],
+      ['Absolute zero', { duration: 14 }],
+      ['Tundra', { towerRange: 12 }],
+    ],
+    2,
+  ),
+  rune(
+    'Spark',
+    'crit',
+    'elemental',
+    [
+      ['Discharge', { chainOnCrit: 1 }],
+      ['Surge', { crit: 6 }],
+      ['Magnet', { homing: 1 }],
+      ['Thunderhead', { critBlast: 1 }],
+    ],
+    3,
+  ),
+  rune(
+    'Venom',
+    'elemental',
+    'execute',
+    [
+      ['Miasma', { splash: 14 }],
+      ['Blight', { duration: 16 }],
+      ['Antidote', { healing: 14 }],
+      ['Necrosis', { eliteDamage: 20 }],
+    ],
+    4,
+  ),
+  rune('Volley', 'multishot', 'crit', [
+    ['Wide fan', { multishot: 1 }],
+    ['Needle storm', { pierce: 1 }],
+    ['Lock on', { homing: 1 }],
+    ['Precision', { weakpoint: 18 }],
+  ]),
+  rune('Ricochet', 'ricochet', 'critDamage', [
+    ['Extra bounces', { ricochet: 2 }],
+    ['Accelerating force', { damage: 12, towerDamage: 12 }],
+    ['Fragmentation', { split: 1 }],
+    ['Elemental echoes', { echoes: 1 }],
+  ]),
+  rune('Compass', 'homing', 'weakpoint', [
+    ['Deadeye', { crit: 7 }],
+    ['Follow through', { pierce: 1 }],
+    ['Chaser', { ricochet: 1 }],
+    ['Hunt', { eliteDamage: 18 }],
+  ]),
+  rune('Lance', 'pierce', 'bossDamage', [
+    ['Drill', { pierce: 2 }],
+    ['Sundering', { critDamage: 18 }],
+    ['Galvanize', { chainOnCrit: 1 }],
+    ['Concussive', { knockback: 14 }],
+  ]),
+  rune('Leech', 'lifesteal', 'healing', [
+    ['Sacrifice', { damage: 15, health: -5 }],
+    ['Feast', { lifesteal: 3 }],
+    ['Transfusion', { healing: 20 }],
+    ['Resilience', { health: 16 }],
+  ]),
+  rune('Fork', 'split', 'critDamage', [
+    ['Shards', { split: 1 }],
+    ['Arc', { chainOnCrit: 1 }],
+    ['Rebound', { ricochet: 1 }],
+    ['Momentum', { speed: 10, towerSpeed: 10 }],
+  ]),
+  rune('Nova', 'critBlast', 'crit', [
+    ['Supernova', { splash: 16 }],
+    ['Annihilate', { critDamage: 20 }],
+    ['Conjunction', { crit: 6 }],
+    ['Constellation', { echoes: 1 }],
+  ]),
+];
+export const petSkills = [
+  { name: 'Bond', description: 'Grow together', parent: -1, stats: { petDamage: 8 } },
+  { name: 'Vigil', description: 'Command more often', parent: 0, stats: { petCooldown: 8 } },
+  { name: 'Pack leader', description: 'Hunt elites', parent: 0, stats: { eliteDamage: 8 } },
+  { name: 'Second wind', description: 'Improve healing', parent: 1, stats: { healing: 12 } },
+  { name: 'Sentinel', description: 'Fortify defenses', parent: 1, stats: { towerHealth: 14 } },
+  { name: 'Apex predator', description: 'Command stronger attacks', parent: 2, stats: { petDamage: 14 } },
+  { name: 'Thrill', description: 'Improve critical rate', parent: 2, stats: { crit: 4 } },
+] as const;
+export const petGear: { name: string; stats: Stats }[] = [
+  { name: 'Plain collar', stats: {} },
+  { name: 'Steel collar', stats: { armor: 4, petDamage: 6 } },
+  { name: 'Silk harness', stats: { move: 4, petCooldown: 6 } },
+  { name: 'Spirit bell', stats: { resource: 8, healing: 6 } },
+];
+export const petAccessories = ['None', 'Scarf', 'Circlet', 'Goggles'];
+export const buyPrices = { egg: 90, weapon: 55, armor: 45 };
+export const roomBenefits = [
+  'Decoration space',
+  'Upgrade savings',
+  'Reforge savings',
+  'Rune savings',
+  'Weapon savings',
+  'Egg savings',
+  'Additional display space',
+  'Armor savings',
+  'Travel reward gold',
+  'Trade fee reduction',
+  'Bag capacity',
+  'Defense relic savings',
+];
+export const currencies: (keyof Money)[] = ['gold', 'essence', 'crystals', 'valor'];
+export const currencyNames: Record<keyof Money, string> = {
+  gold: 'Gold',
+  essence: 'Essence',
+  crystals: 'Rift Crystals',
+  valor: 'Valor Tokens',
+};
+export function canPay(p: Profile, cost: Cost): boolean {
+  return (
+    currencies.every((c) => p.money[c] >= (cost[c] ?? 0)) &&
+    (cost.material === undefined || p.materials[cost.material] >= (cost.quantity ?? 1)) &&
+    (cost.effect === undefined || p.effects[cost.effect] > 0)
+  );
+}
+export function formatCost(cost: Cost): string {
+  const bits = currencies.filter((c) => cost[c]).map((c) => cost[c] + ' ' + currencyNames[c]);
+  if (cost.material !== undefined) bits.push((cost.quantity ?? 1) + ' ' + regions[cost.material]);
+  if (cost.effect !== undefined) bits.push(effects[cost.effect].name);
+  return bits.join(' · ') || 'Free';
+}
+export function capacity(p: Profile): number {
+  return 80 + p.home.rooms[10] * 20;
+}
+export function decorationLimit(p: Profile): number {
+  return 24 + p.home.rooms[0] * 12 + p.home.rooms[6] * 4;
+}
+export function marketFee(p: Profile, price: number): number {
+  return Math.ceil((price * (5 - p.home.rooms[9])) / 100);
+}
+export function buyCost(p: Profile, kind: 'egg' | 'weapon' | 'cosmetic' | 'armor', id: number): Cost {
+  if (kind === 'cosmetic') return { valor: armorPrices[id] };
+  const room = kind === 'egg' ? 5 : kind === 'weapon' ? 4 : 7;
+  return { gold: Math.round(buyPrices[kind] * (1 - 0.1 * p.home.rooms[room])) };
+}
+export function roomCost(p: Profile, index: number): Cost {
+  const level = p.home.rooms[index] + 1;
+  return { gold: level * 80, essence: (level - 1) * 15 };
+}
+export function runeCost(p: Profile): Cost {
+  return { essence: 20 - p.home.rooms[3] * 3 };
+}

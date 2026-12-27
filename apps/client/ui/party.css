@@ -1,0 +1,11 @@
+.partyScreen .stage{align-self:center;width:min(100%,102rem)}
+.partyMain{width:44%;flex-shrink:0}
+.partyMain .btn.cta{font-size:1.12rem}
+.partyLog{padding:.86rem;background:#0b1223;border-radius:4px;overflow-wrap:anywhere;user-select:text}
+.partyLog>div{line-height:1.6}
+.playerCard{background:#111c32;border:1px solid var(--line);border-radius:4px;padding:.64rem .87rem}
+.partyMain .playerCard>svg{width:2.1rem;height:2.1rem}
+.partyEmpty{padding:1.4rem;display:flex;flex-direction:column;align-items:center;text-align:center;gap:.68rem}
+.partyEmpty>svg{width:3.4rem;height:3.4rem;color:var(--brass)}
+@media(max-width:1100px){.partyMain .btn.cta{font-size:1rem}.partyScreen .panel{padding:12px}.partyMain h2{font-size:1.4rem}}
+

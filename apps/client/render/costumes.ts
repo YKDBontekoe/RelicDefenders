@@ -1,0 +1,588 @@
+import type {Appearance} from '../../../packages/progression/types';
+import {type V,type Sculpt,type Material,Mat,T,PI,sin,cos,sides,tint,blend,color,TAU,sum,scale,lerp,sub,abs,sqrt,random,clamp,mix,max,min,O} from './sculpt';
+import {brass,edge,cream,ink,iron,steel,wood,bolt,cog,arc,flask,shield} from './weapons';
+import {head} from './faces';
+import {type Cut,shape,flute,strand,curve,piping,tab,seam} from './tailor';
+
+export const J={
+ torso:0, head:1, left:2, right:3, foreL:4,foreR:5,handL:6,handR:7,
+ thighL:8,thighR:9,shinL:10,shinR:11,footL:12,footR:13,
+ mantle:14,device:15,belt:16,tail:17,armourL:18,armourR:19,
+} as const;
+const costumeColors=[0,0xdf472c,0x68ba56,0xae6842,0xdf79f3,0x76ceff,0xfb7035,0x61dace,0x8e8bef,0x65768d,0xda73ff,0x66ecf9,0xf57b32,0xc3b7ff,0xffcb61,0x87ceeb];
+const classLights=[0x76dce7,0x71b5ff,0x53ece8,0x90f4bf,0xc462fc,0xabfe58];
+const blue=0x203150,leather=0x42232a,hide=0x7f4530,tan=0xb07950;
+const legs=0x272338;
+export function bodyScale(a:Appearance,id=0){
+ const h=[1.046,1.017,.97,1.001,1.045,.957][id]??1;
+ const w=[1.08,.936,.971,.976,1.011,1.146][id]??1;
+ return {height:(a.species===2?.822:a.species===1?1.029:1)*h,
+         width:(a.species===2?1.077:a.species===1?.966:1)*(a.body===2?1.067:a.body===1?.948:1)*w,
+         head:a.species===2?1.137:a.body===2?1.036:1};
+}
+interface Palette {
+ id:number; dye:number; trim:number; rim:number; glow:number; shade:number; main:number; accent:number; dark:number;
+ metal:number; pants:number; cloth:number; skin:number; hair:number; boot:number;
+ strong:boolean; mage:boolean; scout:boolean; shadow:boolean; maker:boolean; dwarf:boolean; slim:boolean; light:boolean;
+}
+function palette(a:Appearance,id:number):Palette{
+ const dye=color(a.dye),trim=color(a.trim),secondary=costumeColors[a.armor]||dye;
+ const accent=blend(dye,secondary,.64);
+ const main=blend(dye,accent,.72),shade=blend(ink,main,.48);
+ const strong=id===0,mage=id===1,maker=id===2,scout=id===3,shadow=id===4,dwarf=id===5;
+ return {id,dye,trim,rim:tint(trim,1.26),glow:costumeColors[a.armor]||classLights[id],shade,main,accent,
+  dark:blend(ink,main,.22),metal:blend(steel,dye,.47),pants:blend(legs,main,.14),
+  cloth:blend(main,shade,.35),skin:color(a.skin),hair:color(a.hairColor),boot:scout?0x59382b:maker||dwarf?hide:blend(ink,dye,.3),
+  strong,mage,scout,shadow,maker,dwarf,slim:a.body===1,light:maker||scout||dwarf};
+}
+/** Riveted leather with a turned-over flap, on a belt or bandolier. */
+function pouch(s:Sculpt,p:V,c:number,size=1,angle=0){
+ s.group(T(...p,angle,0,0,size),()=>{
+  s.box([0,-.013,0],[.12,.154,.07],leather,Mat.Cloth,.018);
+  s.box([0,.021,.006],[.132,.074,.081],hide,Mat.Cloth,.01);
+  s.box([0,.003,.043],[.028,.073,.017],tan,Mat.Wood,.005);
+  bolt(s,[0,-.013,.051],.011,c);
+  if(s.detail)for(const side of sides)s.rod([side*.052,.022,.045],[side*.051,-.052,.038],.0025,tan,Mat.Cloth);
+ });
+}
+function buckle(s:Sculpt,p:V,w:number,h:number,c:number,gem=0){
+ s.group(T(...p),()=>{
+  s.box(O,[w,h,.019],c,Mat.Brass,.006);
+  s.box([0,0,.009],[w*.73,h*.62,.016],gem||leather,gem?Mat.Crystal:Mat.Wood,.005);
+  if(!gem)s.box([0,0,.018],[w*.66,h*.116,.008],c,Mat.Brass,.002);
+ });
+}
+function cabochon(s:Sculpt,p:V,r:number,c:number,gem:number){
+ s.group(T(...p,0,0,PI*.25),()=>{
+  s.box(O,[r,r,r*.23],c,Mat.Brass,r*.09);
+  s.box([0,0,r*.122],[r*.75,r*.75,r*.19],ink,Mat.Metal,r*.056);
+  s.box([0,0,r*.216],[r*.54,r*.54,r*.19],gem,Mat.Crystal,r*.054);
+ });
+}
+function cape(s:Sculpt,a:Appearance,p:Palette){
+ if(!a.cape)return;
+ const {strong,mage,maker,scout,shadow,trim,dye,rim}=p;
+ const c=[0,dye,0xb12c28,0x232e48,0x42886b,0x8054bd][a.cape]??dye;
+ const drape=(u:number,v:number):V=>{
+  const k=u*2-1;
+  const edge=abs(k);
+  const reach=strong?1.259:mage?1.352:scout?.965:shadow?1.197:.837;
+  const x=k*(.204+v*(strong?.244:shadow?.248:.127))+.103*v*v+.017*sin(PI*v);
+  const y=-v*(reach+v*(.068*sin(u*PI*3+.4)-edge*edge*.137)+(shadow?.127*abs(cos(u*28)):.012));
+  const folds=sin(23*u-.64*v)*(.016+.032*v)+cos(37*u+v)*(.011+.012*v)+sin(14*u+.48*v)*.014;
+  const z=-.115-.171*sin(v*1.72)-.129*v+folds+.078*k*k;
+  return [x,y,z];
+ };
+ const n=s.detail?46:20;
+ s.patch(n,s.detail?13:7,drape,(u,v)=>tint(c,.72+.18*cos(22*u-.64*v)+.095*cos(37*u)+.12*sin(PI*v)),Mat.Banner);
+ for(const side of [0,1]){
+  piping(s,13,t=>drape(side,t),.008,trim);
+  if(s.detail)piping(s,13,t=>drape(side?.972:.028,t),.003,trim);
+ }
+ piping(s,n,t=>drape(t,.987),.007,trim);
+ if(!s.detail)return;
+ if(shadow||mage||strong||scout){
+  const high=shadow?.96:.935;
+  piping(s,n,t=>drape(t,high),.0035,trim);
+  for(let i=1;i<13;i++){
+   const k=i/13;
+   const top=drape(k,high-.078);
+   const v=drape(k,high-.021);
+   const mid=lerp(top,v,.56);
+   const points=[sum(top,[0,0,-.009]),sum(mid,[0,.005,-.015]),sum(v,[0,0,-.013])];
+   strand(s,points,.014,trim,[0,0,1],.21,Mat.Brass);
+  }
+  for(const side of [-1,1]){
+   const w=side*.19;
+   const pts:V[]=[[.5,.356,0],[.5+w,.496,0],[.5+w*.61,.566,0],[.5,.788,0]];
+   const path=pts.map(([u,v])=>sum(drape(u,v),[0,0,-.017]));
+   flute(s,path,t=>.014*(.44+sin(PI*t)),trim,Mat.Brass,.43);
+   const line:V[]=[[.5,.399,0],[.5+w*.61,.5,0],[.5,.653,0]];
+   flute(s,line.map(([u,v])=>sum(drape(u,v),[0,0,-.021])),.006,rim,Mat.Brass,.7);
+  }
+ }
+}
+function boot(s:Sculpt,p:Palette,side:number){
+ const {strong,light,trim,shade,main,boot}=p;
+ const width=strong?.085:light?.069:.072;
+ // The heel, ball and toe each have a separate last.
+ const shoe=(u:number,v:number):V=>{
+  const a=u*TAU,t=cos(a),toe=max(t,0),x=sin(a)*width*(1-.18*max(-t,0));
+  const z=t*.141+.054;
+  const tip=.061-Math.pow(toe,2)*.083;
+  return [x*(1+.056*sin(PI*v))-side*.014*toe,mix(-.074+toe**6*.013,tip,v),z];
+ };
+ s.patch(24,7,shoe,(u,v)=>tint(boot,.72+.28*v),light?Mat.Wood:Mat.Metal,true);
+ s.patch(24,3,(u,v)=>lerp(shoe(u,1),[0,.045,.02],v*.998),boot,Mat.Cloth,true);
+ s.patch(24,2,(u,v)=>sum(shoe(u,0),[0,-v*.016,0]),ink,Mat.Wood,true);
+ s.patch(24,3,(u,v)=>lerp(sum(shoe(u,0),[0,-.016,0]),[0,-.089,.039],v*.997),ink,Mat.Wood,true);
+ s.oval([0,.014,.017],[width,.102,.107],tint(boot,.87),Mat.Cloth,14,7);
+ const toePlate=(u:number,v:number):V=>{
+  const a=(u-.5)*PI;
+  const tip=sin(v*PI*.52);
+  return [sin(a)*width*(1.025-.44*tip**4)-side*.011*tip,-.061+cos(a)*(.112-.066*tip)+.011*tip,.067+tip*.129];
+ };
+ s.patch(14,8,toePlate,(u,v)=>tint(light?hide:main,.85+.24*v),light?Mat.Wood:Mat.Metal);
+ s.patch(14,4,(u,v)=>lerp(toePlate(u,1),[width*(u-.5)-side*.011,-.065,.194+sin(PI*v)*.007],v),
+  (u,v)=>tint(light?hide:main,.865-.34*v),light?Mat.Wood:Mat.Metal);
+ s.oval([-side*.009,-.038,.148],[width*.876,.041,.046],light?hide:main,light?Mat.Wood:Mat.Metal,14,7);
+ piping(s,13,t=>toePlate(t,.19),.0047,trim);
+ if(s.detail)piping(s,22,t=>shoe(t,.084),.0025,light?tan:trim);
+ if(s.detail&&strong)for(const x of [.25,.5,.75])piping(s,6,t=>toePlate(x,t*.74+.1),.003,trim);
+}
+function greave(s:Sculpt,p:Palette,side:number){
+ const {strong,mage,scout,dwarf,shadow,maker,trim,boot,shade,main,dark,metal,glow,light}=p;
+ const h=mage?.227:strong?.213:scout?.364:.263;
+ const profile:Cut[]=[[-.049,.068,.071],[.041,.079,.078],[.198,.083,.087,-.009],[.35,.085,.092,-.008],[.478,.081,.087,-.019],[.747,.061,.071,-.015],[.894,.054,.064],[1.04,.061,.058]];
+ shape(s,profile,(u,v)=>tint(boot,.73+.22*v+.071*sin(u*TAU*6)),Mat.Cloth,16,([x,y,z],a,v)=>{
+  const crease=1.+.037*sin(a*3+v*39)*v;
+  return [x*crease,y,z*crease];
+ });
+ const knee=strong||shadow||maker||dwarf;
+ if(knee){
+  const plate=(u:number,v:number):V=>{
+   const a=(u-.5)*PI*1.04;
+   const w=.103-.016*(1.-sin(v*PI))-.054*v**4;
+   return [sin(a)*w,-.112+.414*v-.061*cos(a)*(1.-v)+.103*cos(a)*v,(w+.024)*cos(a)+.002];
+  };
+  s.patch(18,9,plate,(u,v)=>tint(shadow?metal:main,.84+.23*sin(PI*u)),Mat.Metal);
+  piping(s,14,t=>plate(t,0),.009,trim);
+  piping(s,10,t=>plate(.5,t),.007,trim);
+  s.oval([0,.076,.068],[.073,.164,.043],dark,Mat.Metal,12,7);
+  for(const k of [.1,.9])bolt(s,plate(k,.193),.011,trim);
+ }
+ const w=light?.84:.99;
+ const front=(u:number,v:number):V=>{
+  const a=(u-.5)*PI*w;
+  const r=mix(.096,.057,v)+.008*sin(v*PI);
+  return [sin(a)*r,h+v*(.924-h)+.071*abs(sin(a))*(1-v)+.053*cos(a)*v,(r+.015)*cos(a)-.003];
+ };
+ s.patch(14,7,front,(u,v)=>tint(light?boot:shade,.73+.21*sin(PI*u)+.122*cos(v*5)),light?Mat.Wood:Mat.Metal);
+ piping(s,14,t=>front(t,.031),.008,trim);
+ piping(s,14,t=>front(t,.916),.0045,trim);
+ if(mage||strong||shadow){
+  for(const a of [-1,1]){
+   const path:V[]=[front(.5,.71),front(.5+a*.21,.34),front(.5+a*.39,.063)];
+   flute(s,path,t=>.001+.005*sin(PI*t),trim,Mat.Brass);
+  }
+ }else{
+  for(const y of [.5,.712,.807]){
+   const r=.092-(y-.5)*.064;
+   s.lathe([0,y,0],[[0,r,r+.007],[.055,r-.001,r+.005]],leather,Mat.Wood,14,true,false);
+   s.group(T(.079*side,y+.024,.036,side*1.1,0,0,1,2.1,1),()=>buckle(s,O,.052,.026,trim));
+  }
+ }
+}
+function thigh(s:Sculpt,p:Palette,side:number){
+ const {light,slim,shade,trim,metal,main,pants,boot,scout,shadow,maker}=p;
+ const profile:Cut[]=[[-.245,.093,.119,-.017],[-.103,.104,.131,-.011],[.136,.104,.121,.005],[.397,.093,.108,.013],[.528,.089,.092,.01],[.812,.073,.081],[.932,.071,.074],[1.039,.068,.069]];
+ shape(s,profile,(u,v)=>tint(pants,.85+.18*sin(u*TAU*4+.155)+.085*cos(v*35)),Mat.Cloth,18,([x,y,z],a,v)=>{
+  const q=.0045*cos(31*v+3.1*a);
+  return [x+sin(a)*q,y,z+cos(a)*q];
+ });
+ if(light){
+  const start=scout?.02:.21;
+  for(let i=0;i<2;i++){
+   const y=start+.19+i*.134,r=.11-.01*i;
+   s.lathe([0,y,0],[[0,r,r+.021],[.075,r-.003,r+.016]],i?leather:hide,Mat.Wood,14,true,false);
+   if(s.detail)s.group(T(.063*side,y+.038,.104,side*.56,0,0,1,2.1,1),()=>buckle(s,O,.051,.035,trim));
+  }
+  if(maker&&side===1)s.group(T(.096,.319,.048,1.124,0,0,.79,1.55,.84),()=>pouch(s,O,trim));
+ }else{
+  const sideGuard=(u:number,v:number):V=>{
+   const a=(u-.5)*PI+.617*side,r=.129-.041*v;
+   return [r*sin(a),.126+.45*v+.108*v*cos(a),.011+(r+.013)*cos(a)];
+  };
+  s.patch(16,6,sideGuard,(u,v)=>tint(shade,.74+.21*cos(u*TAU*3)),Mat.Metal);
+  for(const v of [.042,.356,.69,.965])piping(s,15,t=>sideGuard(t,v),v>.8?.009:.004,trim);
+ }
+}
+function fingers(s:Sculpt,p:Palette,side:number){
+ const {skin,light,dark,trim,main}=p;
+ const glove=p.mage||p.scout?dark:leather;
+ s.oval([0,0,-.013],[.052,.066,.048],glove,Mat.Cloth,12,7);
+ s.oval([.016*side,-.004,-.027],[.038,.052,.027],main,Mat.Metal,10,6);
+ for(let i=0;i<4;i++){
+  const y=.035-i*.024;
+  flute(s,[[.035*side,y,-.031],[.044*side,y,.021],[.039*side,y,.047],[-.003*side,y,.055],[-.028*side,y,.033]],
+   t=>.0119-.0035*t,(u,v)=>v>.73&&light?skin:tint(glove,1.23),Mat.Cloth,.94,[0,1,0],7,2);
+  if(s.detail)bolt(s,[.042*side,y,.002],.008,trim);
+ }
+ flute(s,[[0,.047,-.034],[-.037*side,.036,-.007],[-.036*side,.013,.024],[-.023*side,.022,.041]],v=>.016-.005*v,glove,Mat.Cloth);
+}
+function arms(s:Sculpt,p:Palette,side:number){
+ const {strong,mage,scout,dwarf,shadow,maker,trim,main,shade,light,dark,metal,boot,skin,slim}=p;
+ const left=side<0;
+ s.bind(left?J.left:J.right,()=>{
+  const bare=maker&&side===1;
+  const cloth=dwarf?0xeed3b2:bare?skin:shade;
+  const radius=(dwarf?1.22:strong?1.09:maker?.837:slim?.88:1);
+  shape(s,[[-.081,.078,.073],[.091,.102,.089],[.257,.092,.084],[.46,.081,.078],[.631,.078,.074],[.826,.058,.068],[1.089,.056,.06]],
+   (u,v)=>tint(cloth,.83+.14*sin(PI*v)+.072*sin(5*u*TAU)),bare?Mat.Skin:Mat.Cloth,12,([x,y,z],a,v)=>{
+    const r=radius*(1+(bare?0:.052*sin(v*39+a*3)));
+    return [x*r,y,z*r];});
+  if(!mage){
+   for(const y of [.58,.691]){
+    const r=radius*(.094-(y-.58)*.07);
+    s.cylinder([0,y,0],r,.079,y<.68?leather:trim,y<.68?Mat.Cloth:Mat.Brass,14,r*.977,true);
+   }
+  }else{
+   shape(s,[[.04,.09,.089],[.235,.133,.125],[.44,.125,.129],[.756,.073,.091],[.992,.067,.068]],(u,v)=>tint(main,.81+.208*cos(6*u*TAU-v)),Mat.Cloth,20);
+   s.cylinder([0,.691,0],.106,.084,trim,Mat.Brass,14,.096);
+  }
+ });
+ s.bind(left?J.foreL:J.foreR,()=>{
+  s.oval(O,[.065,.201,.068],leather,Mat.Cloth,12,6);
+  shape(s,[[-.08,.061,.065],[.081,.085,.087],[.203,.082,.084],[.462,.068,.076],[.733,.054,.058],[.976,.053,.054],[1.087,.044,.048]],
+   (u,v)=>tint(light?boot:dark,.9+.14*abs(cos(u*TAU*6))),Mat.Cloth,15);
+  for(let i=0;i<3;i++){
+   const y=.096+i*.205,r=.095-.01*i;
+   s.lathe([0,y,0],[[0,r,r],[.042,r+.004,r+.004],[.241,r-.009,r-.008]],
+    light&&i%2?hide:i?shade:main,light&&i%2?Mat.Wood:Mat.Metal,12,false,false);
+   s.cylinder([0,y+.021,0],r+.006,.04,i===0||!light?trim:tan,Mat.Brass,12);
+  }
+  const channel=(t:number):V=>[side*(.096-.037*t),.125+.627*t,0];
+  const a=maker&&left;
+  flute(s,[channel(0),channel(.4),channel(1)],v=>.034-.014*v,a?trim:main,Mat.Metal,.69,[side,0,0]);
+  if(a){
+   s.group(T(-.099,.382,0,0,0,PI/2,2.5,1,1),()=>cog(s,O,.066,trim,7));
+   s.oval([-.121,.382,0],[.01,.108,.034],arc,Mat.Crystal,10,6);
+  }
+  s.cylinder([0,.767,0],.067,.084,trim,Mat.Brass,12,.061);
+  s.cylinder([0,.862,0],.063,.043,main,Mat.Metal,12,.059);
+  s.oval([0,.952,0],[.052,.176,.052],leather,Mat.Cloth,11,6);
+ });
+ s.bind(left?J.handL:J.handR,()=>fingers(s,p,side));
+}
+
+function tassets(s:Sculpt,p:Palette){
+ const {strong,mage,maker,shadow,scout,dwarf,trim,shade,dark,main,pants,glow,slim}=p;
+ const w=slim?.178:.185;
+ // Breeches, angled flaps and strapped waist plates.
+ shape(s,[[-.155,.109,.114],[-.115,w,.127],[-.037,w+.013,.142],[.045,w-.031,.133],[.124,w-.048,.092]],pants,Mat.Cloth);
+ if(mage||shadow||dwarf||scout){
+  const reach=mage?.847:shadow?.652:scout?.398:.417;
+  for(const side of sides){
+   const f=(t:number,v:number):V=>{
+    const a=side*mix(.042+.68*v,PI*.998,t)+.038*sin(v*4+t*19);
+    const wr=.17+.138*v+.044*sin(t*TAU*4)*v+.044*sin(PI*v);
+    const y=.018-reach*v*(.64+.198*t+.19*cos(11*t))-.036*sin(PI*t);
+    const z=(.16+.198*v+.038*sin(5*t*TAU+v)*v)*cos(a)-.119*v;
+    return [sin(a)*wr,y,z];
+   };
+   s.patch(24,12,f,(u,v)=>tint(dwarf?hide:main,.82+.155*cos(u*TAU*4)+.034*sin(6*v)),Mat.Cloth);
+   piping(s,22,t=>f(t,.99),.006,trim);
+   piping(s,12,t=>f(0,t),.008,trim);
+   if(s.detail)piping(s,22,t=>f(t,.924),.003,trim);
+  }
+  if(mage||shadow){
+   const center=(u:number,v:number):V=>[(u-.5)*(.188-.061*v),-.01-.525*v+.132*abs(u-.5)*2*v,.162+.023*sin(PI*v)+.065*v];
+   s.patch(9,8,center,(u,v)=>tint(shade,.82+.174*cos(TAU*2*u)),Mat.Cloth);
+   for(const u of [0,1])piping(s,9,t=>center(u,t),.006,trim);
+   piping(s,10,t=>center(t,1),.008,trim);
+   cabochon(s,center(.5,.768),.061,trim,glow);
+  }
+ }else if(strong){
+  for(const side of sides){
+   const panel=(t:number,v:number):V=>{
+    const a=side*(.356+2.271*t);
+    return [(.184+.05*v)*sin(a),-.021-v*(.193+.036*sin(PI*t)),(.156+.041*v)*cos(a)];
+   };
+   s.patch(14,8,panel,(u,v)=>tint(main,.81+.106*cos(v*PI*6)),Mat.Metal);
+   for(const q of [.22,.59,.94])piping(s,14,t=>panel(t,q),.008,q>.9?trim:dark);
+  }
+ }
+ const belt=(u:number,v:number):V=>{
+  const a=u*TAU,fall=maker?.041:scout?.032:.015;
+  return [(.194-.018*v)*sin(a),-.06+.107*v+fall*sin(a),(.159-.014*v)*cos(a)];
+ };
+ s.patch(28,6,belt,(u,v)=>tint(leather,.8+.41*sin(PI*v)),Mat.Wood,true);
+ for(const v of [.036,.91])piping(s,30,t=>belt(t,v),.0043,trim);
+ if(scout||maker||dwarf){
+  pouch(s,belt(.164,.46),trim,.794,1.043);
+  pouch(s,belt(.286,.53),trim,.69,1.736);
+  pouch(s,belt(.738,.61),trim,.739,-1.45);
+ }
+ if(dwarf||maker||scout){
+  for(let i=0;i<3;i++){
+   const k=.801+.043*i;
+   const a=belt(k,.457);
+   s.group(T(...a,k*TAU,0,-.076+i*.18),()=>flask(s,[0,-.059,.024],.065,[0x39cfff,0xf85b34,0x93f567][i]));
+  }
+ }
+ if(mage||strong||shadow)cabochon(s,[0,0,.165],.083,trim,glow);
+ else buckle(s,[0,0,.159],.11,.075,trim);
+}
+function pauldron(s:Sculpt,p:Palette,side:number,a:Appearance){
+ const {strong,mage,maker,scout,shadow,dwarf,dark,trim,rim,main,accent,shade,metal,glow}=p;
+ if(maker&&side===1){
+  const pad=(u:number,v:number):V=>{
+   const t=(u-.5)*PI;
+   return [sin(t)*.115,-.044+.117*cos(t),mix(-.058,.036,v)];
+  };
+  s.patch(16,3,pad,hide,Mat.Wood);
+  piping(s,12,t=>pad(t,1),.004,tan);
+  return;
+ }
+ const gilded=strong||mage;
+ const weight=strong?1.12:mage?.846:dwarf?.921:scout?.851:1;
+ const size=weight* (side===1?.919:1.034);
+ const plate=(u:number,v:number,layer:number):V=>{
+  const a=(u-.5)*PI*1.812;
+  const front=cos(a);
+  const lip=strong?.073:.042;
+  const q=(1-v)*1.59;
+  const r=size*(.142+layer*.009);
+  const x=r*sin(q)*front, z=r*sin(q)*sin(a);
+  const y=.11*size*cos(q)-.036+layer*.032+front*lip*(v-.5)+.028*cos(a*3)*(1.-v);
+  return [side*(x-.033*v+.016),y,z];
+ };
+ const plates=strong||shadow?3:2;
+ for(let layer=0;layer<plates;layer++){
+  const base=layer===plates-1?main:layer?metal:shade;
+  const c=scout?layer?main:hide:dwarf?layer?hide:leather:base;
+  s.patch(24,8,(u,v)=>plate(u,v,layer),(u,v)=>tint(c,.73+.27*sin(PI*v)+.16*v),scout||dwarf?Mat.Wood:Mat.Metal);
+  piping(s,24,t=>plate(t,.015,layer),layer===plates-1?.009:.006,layer===plates-1?trim:gilded?rim:tan);
+  if(s.detail&&layer===plates-1){
+   piping(s,24,t=>plate(t,.102,layer),.0025,trim);
+   for(const j of [.22,.367,.49,.632,.778])bolt(s,plate(j,.128,layer),.008,trim);
+  }
+ }
+ if(strong||shadow||mage){
+  const color=shadow?metal:trim;
+  const center=plate(.5,.488,plates-1);
+  for(const q of sides){
+   const tip=plate(.5+q*.196,.394,plates-1);
+   const p2=sum(lerp(center,tip,.45),[side*.025,.032,0]);
+   flute(s,[tip,p2,center],t=>.003+.009*sin(PI*t),color,Mat.Brass,.61,[side,0,0]);
+  }
+  const pos=plate(.5,.192,plates-1);
+  s.group(T(...pos,side*1.5,.02),()=>cabochon(s,O,.061,trim,glow));
+  if(shadow||mage||a.armor){
+   const crown=a.armor?1+(a.armor%3):3;
+   for(let j=0;j<crown;j++){
+    const z=(j-1)*.056;
+    const ring:V[]=[[side*.038,.061,z],[side*.113,.129,z-.034],[side*(.145+.028*j),.173+.038*j,z-.099]];
+    flute(s,ring,t=>.032*(1.-t)+.001,j===1?glow:color,j===1?Mat.Crystal:Mat.Metal,.56);
+   }
+  }
+ }else if(scout){
+  for(let j=0;j<4;j++)strand(s,[[.036*side,.088,.038],[.084*side,.064,.03-.023*j],[.17*side,.096-.026*j,-.124]],.027,j===0?rim:main,[0,1,0],.26,Mat.Cloth);
+ }else if(dwarf){
+  s.group(T(.014,.089,-.011,0,0,-side*.191),()=>flask(s,O,.081,glow));
+ }else if(maker){
+  s.group(T(-.138,.042,-.007,0,0,1.241),()=>cog(s,O,.072,trim,11));
+ }
+}
+function coat(s:Sculpt,p:Palette,a:Appearance){
+ const {id,strong,mage,slim,light,shadow,dwarf,maker,scout,dark,main,trim,rim,metal,skin,shade,accent,glow}=p;
+ const w=strong?.232:mage?.179:slim?.184:dwarf?.221:.206;
+ const waist=slim?.132:dwarf?.18:.157;
+ const chest=strong?.161:slim?.151:.148;
+ const torso:Cut[]=[
+  [-.099,.159,.124],[-.038,.171,.129],[.029,waist+.011,.113],[.114,waist,.108],
+  [.193,waist+.028,.123],[.241,w*.9,chest*.953,.012],[.306,w,chest,.011],
+  [.365,w*.978,chest*.886,.002],[.408,w*.934,.115,-.006],[.461,.079,.086],
+ ];
+ shape(s,torso,(u,v)=>tint(light?leather:dark,.87+.11*abs(cos(u*TAU*9))-.12*cos(v*32+u*5)),Mat.Cloth,24);
+ shape(s,[[.383,.091,.083],[.484,.072,.062,.007],[.561,.065,.058,.018],[.632,.071,.061,.023]],tint(skin,.873),Mat.Skin,14);
+ // Layered breastplate or a fitted sleeveless doublet.
+ const cuirass=(u:number,v:number):V=>{
+  const a=u*TAU;
+  const center=max(0,cos(a));
+  const [y,rx,rz,z]=seam(torso,mix(.35,.983,v));
+  const seamLine=sin(v*PI)**1.39;
+  const centerDip=(strong?.072:mage?.087:.043)*center**3;
+  const chestSeam=slim?.021*seamLine*center*.5*(1-cos(a*7)):0;
+  const detail=light?.005*sin(a*12-.261*v):.006*cos(a*6);
+  return [(rx+.018+detail)*sin(a),y-centerDip*(1.-v)**2-.032*center**9*v,
+   z+cos(a)*(rz+.011+detail)+chestSeam+.024*center**7];
+ };
+ const polished=strong||mage||shadow;
+ const cloth=maker?hide:scout?blend(dark,hide,.58):dwarf?blend(main,leather,.4):main;
+ s.patch(40,14,cuirass,(u,v)=>tint(cloth,.823+.157*sin(v*PI)+.061*cos(TAU*u*8)),polished?Mat.Metal:Mat.Cloth,true);
+ if(polished){
+  const plate=(u:number,v:number,j:number):V=>{
+   const a=u*TAU;
+   const front=max(0,cos(a));
+   return [(.169+.013*j)*sin(a),.018+.046*j+.054*v+.068*abs(sin(a)),(.142+.019*j)*cos(a)+.012*front**6];
+  };
+  for(let j=0;j<3;j++){
+   s.patch(24,4,(u,v)=>plate(u,v,j),(u,v)=>tint(j===2?main:shade,.6+.42*sin(PI*v)),Mat.Metal,true);
+   piping(s,20,t=>plate(t,.074,j),.0045,j===2?trim:metal);
+  }
+ }
+ for(const v of [.026,.91])piping(s,30,t=>cuirass(t,v),.0076,polished?trim:tan);
+ for(const side of sides){
+  const line=(u:number,t:number):V=>{
+   const v=.097+.76*t;
+   const k=.011+.144*t+.031*(u-.5);
+   const pos=cuirass(side*k,v);
+   return sum(pos,[(side*.015),.012,.013]);
+  };
+  if(polished){
+   const meander:V[]=[];
+   for(let i=0;i<7;i++)meander.push(line(.5,i/6));
+   flute(s,meander,t=>.011+.013*sin(PI*t),trim,Mat.Brass,.62);
+   const knot:V[]=[line(.5,.241),sum(line(.5,.517),[-side*.044,.006,.031]),line(.5,.657)];
+   flute(s,knot,t=>.004+.008*sin(PI*t),rim,Mat.Brass,.62);
+   const featherCount=strong?3:mage?5:2;
+   for(let i=0;i<featherCount;i++){
+    const t=.468+i*.103;
+    const v=line(.5,t);
+    strand(s,[v,sum(v,[side*.03,.047,-.006]),sum(v,[side*.043,.084,-.01])],.011,
+      i===1?trim:metal,[0,0,1],.43,Mat.Brass);
+   }
+  }else if(!scout||side===1){
+   const line:V[]=[[side*.102,-.019,.121],[side*.154,.115,.086],[side*.158,.247,.158],[side*.152,.385,.121],[side*.138,.423,.04]];
+   tab(s,line,dwarf?.081:.059,hide,tan);
+   s.group(T(...line[2],side*.617),()=>buckle(s,[0,.034,.014],.077,.047,trim));
+   if(s.detail)for(let j=0;j<4;j++)bolt(s,curve(line,.185+.143*j),.0047,trim);
+  }
+ }
+ if(strong||mage||shadow){
+  cabochon(s,cuirass(0,.697),.087,trim,glow);
+  const sash=shadow?dark:strong?0xb62b32:main;
+  const collar=(u:number,v:number):V=>{
+   const a=u*TAU,t=sin(a);
+   const r=.127+.043*(1-v)+.014*cos(a*3+v*1.24);
+   const pleat=.012*sin(PI*3*v+cos(a)*2.);
+   return [(r+pleat)*t,.38+.139*v-.083*max(0,cos(a))**2.5+.017*sin(a*4+v),
+      (r+.047+pleat)*cos(a)+.022];
+  };
+  s.patch(35,12,collar,(u,v)=>tint(sash,.902+.167*sin(PI*3*v+cos(u*TAU)*2)),Mat.Cloth,true);
+  piping(s,32,t=>collar(t,.965),.0047,trim);
+  if(strong){
+   for(let i=0;i<2;i++){
+    const path:V[]=[[-.091,.405,-.11],[-.196,.361,-.177],[-.273-i*.073,.31,-.282],[-.34-i*.07,.106,-.26],[-.461,-.035,-.299-i*.09]];
+    strand(s,path,.061,sash,[0,0,-1],.21,Mat.Banner);
+   }
+  }
+ }else{
+  const c=maker?0x88442b:scout?main:hide;
+  shape(s,[[.334,.159,.137],[.423,.15,.136],[.456,.133,.119],[.496,.158,.138]],
+    (u,v)=>tint(c,.762+.226*cos(v*PI*3)),Mat.Cloth,24,
+    ([x,y,z],a,v)=>[x,y-.071*max(0,cos(a))**2+sin(a*3+v)*.011,z]);
+  if(maker||scout){
+   const path:V[]=[[.133,.054,.107],[.071,.175,.174],[-.036,.268,.209],[-.147,.387,.124],[-.162,.45,.013]];
+   tab(s,path,.063,scout?hide:leather,tan);
+   s.group(T(...path[2],0,0,.75),()=>buckle(s,[0,0,.011],.068,.052,trim));
+   for(let i=0;i<4;i++){
+    const w=curve(path,.211+.059*i);
+    s.group(T(...w,.26,.23,.811),()=>{
+     s.cylinder([0,0,.022],.012,.068,trim,Mat.Brass,7);
+     s.cylinder([0,.041,.022],.012,.018,maker?0x6ad2dc:rim,Mat.Crystal,7,.003);
+    });
+   }
+  }
+ }
+}
+
+function kit(s:Sculpt,p:Palette){
+ const {id,strong,mage,scout,dwarf,shadow,maker,main,dark,trim,rim,glow,metal,shade}=p;
+ if(strong){
+  s.group(T(0,.141,-.239,PI,0,-.165,.86),()=>{
+   shield(s,blend(main,iron,.42),trim,glow);
+   for(const side of sides){
+    const path:V[]=[[side*.123,-.27,.14],[side*.213,-.181,.097],[side*.246,.089,.118],[side*.173,.253,.131],[0,.331,.156]];
+    flute(s,path,.008,trim);
+    for(let i=0;i<4;i++){
+     const v=curve(path,.19+.134*i);
+     strand(s,[v,sum(v,[-side*.011,.024,.016]),sum(v,[-side*.026,.057,.032])],.011,rim,[0,0,1],.41,Mat.Brass);
+    }
+   }
+  });
+ }
+ if(mage){
+  s.group(T(0,.244,-.208,0,PI/2),()=>{
+   s.hoop(O,.122,.009,trim);
+   s.hoop(O,.09,.005,glow,Mat.Light);
+   s.cylinder(O,.06,.02,shade,Mat.Metal,6);
+  });
+ }
+ if(maker){
+  s.box([0,.222,-.163],[.331,.342,.17],leather,Mat.Wood,.047);
+  s.box([0,.214,-.228],[.273,.302,.113],main,Mat.Metal,.036);
+  s.box([0,.358,-.19],[.371,.077,.19],hide,Mat.Wood,.032);
+  s.box([0,.071,-.208],[.34,.039,.175],trim,Mat.Brass,.013);
+  for(const side of sides){
+   const x=.169*side;
+   s.lathe([x,.253,-.219],[[-.214,.032],[-.184,.054],[.121,.054],[.16,.038],[.19,.032]],iron,Mat.Metal,9);
+   for(const y of [.123,.324,.406])s.cylinder([x,y,-.219],.06,.018,trim,Mat.Brass,10);
+   s.cylinder([x,.246,-.219],.055,.084,glow,Mat.Light,9);
+   for(let j=0;j<4;j++)s.rod([x-.042+j*.029,.204,-.272],[x-.042+j*.029,.292,-.272],.004,trim,Mat.Brass);
+   const tube:V[]=[[x,.421,-.192],[side*.124,.448,-.084],[side*.183,.407,.031],[side*.202,.327,.105]];
+   flute(s,tube,.013,trim,Mat.Brass,.94);
+   if(s.detail)for(let k=0;k<4;k++)s.box([side*.122,.148+.034*k,-.284],[.032,.013,.008],ink,Mat.Metal);
+  }
+  s.rod([-.162,.441,-.201],[-.159,.641,-.301],.009,trim,Mat.Brass,.006);
+  bolt(s,[-.159,.643,-.301],.017,glow);
+  s.group(T(.127,.151,-.272,0,PI*.5),()=>cog(s,O,.069,rim,9));
+  s.group(T(-.11,.316,-.26,0,0,-.47),()=>pouch(s,O,trim,.696,PI));
+ }
+ if(scout){
+  s.group(T(.034,.183,-.192,0,.026,-.588),()=>{
+   s.cylinder(O,.078,.515,leather,Mat.Wood,12,.101,true);
+   for(const y of [-.241,.062,.201,.253])s.cylinder([0,y,0],.106,.02,trim,Mat.Brass,14);
+   for(let i=0;i<9;i++){
+    const x=.058*cos(i*TAU/9),z=.058*sin(i*TAU/9);
+    const top=.598+.074*sin(i*2.7);
+    s.rod([x,.231,z],[x,top,z],.005,cream,Mat.Wood);
+    for(const side of sides)strand(s,[[x,top-.134,z],[x+side*.014,top-.073,z],[x+side*.022,top-.019,z]],.012,i%2?cream:0xb54b38,[0,0,1],.171,Mat.Cloth);
+    s.cylinder([x,top-.002,z],.006,.032,trim,Mat.Brass,6);
+   }
+  });
+ }
+ if(shadow){
+  for(const side of sides){
+   const curve:V[]=[[side*.125,.089,-.178],[side*.197,.201,-.232],[side*.218,.363,-.182],[side*.158,.526,-.144]];
+   flute(s,curve,t=>.047*max(.025,1-t*t),metal,Mat.Metal,.669);
+   flute(s,curve.map(q=>sum(q,[0,0,-.018])),t=>.006*max(.05,1-t*t),glow,Mat.Light);
+  }
+ }
+ if(dwarf){
+  s.oval([0,.212,-.232],[.194,.231,.184],0x367967,Mat.Metal,15,9);
+  s.oval([0,.206,-.299],[.157,.19,.127],glow,Mat.Crystal,15,9);
+  s.cylinder([0,.43,-.271],.091,.066,trim,Mat.Brass,10);
+  s.cylinder([0,.481,-.271],.069,.046,wood,Mat.Wood,8);
+  for(const y of [.068,.218,.348])s.hoop([0,y,-.27],y>.12?.173:.154,.017,trim);
+  for(const side of sides){
+   const x=side*.205;
+   flask(s,[x,.157,-.232],.137,side===1?0xf66b45:0x63e9fb);
+   flute(s,[[x,.229,-.262],[x,.367,-.211],[x*.683,.422,-.192]],.014,trim,Mat.Brass);
+  }
+ }
+}
+export function heroModel(s:Sculpt,a:Appearance,id:number){
+ const p=palette(a,id);
+ s.bind(J.head,()=>head(s,a,id));
+ s.bind(J.torso,()=>{coat(s,p,a);kit(s,p)});
+ s.bind(J.mantle,()=>cape(s,a,p));
+ s.bind(J.belt,()=>tassets(s,p));
+ s.bind(J.device,()=>{
+  if(p.maker){
+   s.group(T(0,0,0,0,PI*.5),()=>{
+    cog(s,O,.113,p.trim,12);
+    s.cylinder(O,.033,.036,p.glow,Mat.Light,8);
+   });
+  }else if(p.mage||a.armor===11||a.armor===15){
+   for(let i=0;i<4;i++){
+    const k=TAU*i/4;
+    s.crystal([sin(k)*.447,.066*cos(k),cos(k)*.447],.031,.126,p.glow);
+   }
+  }
+ });
+ for(const side of sides){
+  const left=side<0;
+  s.bind(left?J.armourL:J.armourR,()=>pauldron(s,p,side,a));
+  arms(s,p,side);
+  s.bind(left?J.thighL:J.thighR,()=>thigh(s,p,side));
+  s.bind(left?J.shinL:J.shinR,()=>greave(s,p,side));
+  s.bind(left?J.footL:J.footR,()=>boot(s,p,side));
+ }
+ if(a.species===3)s.bind(J.tail,()=>{
+  const path:V[]=[[0,0,-.1],[0,-.18,-.341],[.174,-.235,-.529],[.34,-.14,-.738],[.389,.03,-.795]];
+  flute(s,path,t=>.078*(1-t*t*.93),(u,v)=>blend(p.hair,cream,clamp((v-.62)*3)),Mat.Fur,.87,[0,1,0],12,4,.09);
+ });
+}
+

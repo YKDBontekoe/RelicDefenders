@@ -1,0 +1,88 @@
+import {useState} from 'preact/hooks'
+import {BookOpen,Castle,ChevronRight,Copy,Crosshair,DoorOpen,Gem,Hammer,Move,PawPrint,Shield,ShoppingBag,Trash2,Trophy,Users,Vault,Wrench} from 'lucide-preact'
+import {facilities,maps,weapons} from '../../../packages/content'
+import {canPay,decorationLimit,decorations,formatCost,lighting,roomBenefits,roomCost,rooms,themes,weather} from '../../../packages/progression'
+import {act,ask,back,copy,escapeToPlay,go,link,me,party,working} from '../store'
+import {facility,placeDecoration} from '../play/controls'
+import {Art,Bar,Button,Head,IconButton,Panel,Rule,Shell,Tabs,useScene} from './common'
+import './fortress.css'
+const icons=[Users,Hammer,BookOpen,Gem,Crosshair,PawPrint,Trophy,Shield,DoorOpen,ShoppingBag,Vault,Wrench]
+const gains=['12 more decoration slots','6% discount','6% discount','3 less essence per rune','10% discount','10% discount','4 more decoration slots','10% discount','3% more gold','1% lower fee','20 more bag slots','4% discount']
+const styles=['Amber','Azure','Jade','Amethyst']
+const tracks=['Hearthside',...maps.map(m=>m.name)]
+function Personalize(){
+ const p=me()
+ const field=(id:'theme'|'light'|'weather'|'music',name:string,values:string[])=><label class="stack tight">
+  <span>{name}</span><select value={p.home[id]} onChange={e=>void act({type:'home',[id]:+e.currentTarget.value})}>{values.map((label,i)=><option value={i}>{label}</option>)}</select>
+ </label>
+ return <div class="scroll stack grow">
+    {field('theme','Architecture',themes)}{field('light','Time of day',lighting)}
+    {field('weather','Weather',weather)}{field('music','Music',tracks)}
+    <p>Changes are saved immediately. Everyone in this fortress shares its weather, lighting and soundtrack.</p>
+    <Rule/>
+    <div class="row between"><span>Roaming companions</span><b>{party.value?.home?.pets.length}</b></div>
+    <div class="row between"><span>Heroes on display</span><b>{party.value?.home?.display.length}</b></div>
+    <div class="row between"><span>Hidden rooms found</span><b>{p.home.secrets.length}</b></div>
+ </div>
+}
+function Decorate(){
+ const p=me(),[kind,choose]=useState(0),[variant,setVariant]=useState(0)
+ const options=kind===8?maps.map(m=>m.boss):kind===9?weapons.map(w=>w.name):styles
+ const permitted=(n:number)=>kind===8?p.discovered.includes('Bosses-'+n):kind===9?p.discovered.includes('Weapons-'+n):kind!==10||p.achievements.includes('collection-50')
+ const available=p.home.decor.length<decorationLimit(p)
+ const locked=kind===8?'Defeat this boss to display a trophy.':kind===9?'Collect this weapon first.':'Complete half the Codex to unlock this decoration.'
+ useScene({mode:'inspect',kind:'decor',id:kind,variant})
+ return <div class="scroll stack grow">
+  <div class="row between"><h3>Decorations</h3><span>{p.home.decor.length} / {decorationLimit(p)}</span></div>
+  <div class="grid">{decorations.map((name,i)=><Button aria-pressed={kind===i} onClick={()=>{choose(i);setVariant(0)}}>{name}</Button>)}</div>
+  <label class="stack tight">{kind===8?'Trophy':kind===9?'Weapon':'Color'}<select value={variant} onChange={e=>setVariant(+e.currentTarget.value)}>{options.map((name,i)=><option value={i}>{name}{!permitted(i)?' · Locked':''}</option>)}</select></label>
+  {!permitted(variant)&&<small class="warn">{locked}</small>}
+  {!available&&<small>Restore the Great Hall or Trophy Hall for more space.</small>}
+  <Button accent="teal" disabled={!permitted(variant)||!available} onClick={()=>placeDecoration(kind,variant)}>Place {decorations[kind]}</Button>
+  <p>Point to a floor on the map. Rotate with the mouse wheel and click to place.</p>
+  {!!p.home.decor.length&&<Head>Placed objects</Head>}
+  {p.home.decor.map(d=><div class="row" key={d.id}>
+    <div class="grow"><b>{decorations[d.kind]}</b><small>{d.kind===8?maps[d.variant].boss:d.kind===9?weapons[d.variant].name:styles[d.variant]} · {d.x.toFixed(1)}, {d.z.toFixed(1)}</small></div>
+    <IconButton title={'Move '+decorations[d.kind]} onClick={()=>placeDecoration(d.kind,d.variant,d.id)}><Move/></IconButton>
+    <IconButton title={'Remove '+decorations[d.kind]} onClick={()=>ask('Remove decoration?','You can place it again for free.','Remove',()=>void act({type:'remove',id:d.id}))}><Trash2/></IconButton>
+  </div>)}
+ </div>
+}
+export function Fortress(){
+ const [tab,set]=useState(0),[room,choose]=useState(0)
+ const p=me(),g=party.value,own=p.id===g?.leader
+ const levels=g?.home?.home.rooms??p.home.rooms,n=levels[room],cost=roomCost(p,room)
+ const Icon=icons[room]
+ return <Shell title="Fortress services" class={'fortressView '+(tab===2?'exhibitDecor':'')} tools={<Button accent="bare" onClick={()=>copy(link())}><Copy/>Invite link</Button>}>
+   <Panel class="rail" title={g?.home?.name??p.name} kicker={own?'Your headquarters':'Visiting headquarters'}>
+    <div class="scroll stack grow roomsList">
+     {rooms.map((name,i)=>{
+       const Glyph=icons[i]
+       return <button class="listrow" aria-pressed={room===i} onClick={()=>{choose(i);set(0)}}>
+         <Glyph/><div class="grow"><h3>{name}</h3><small>{facilities[i].description}</small></div>
+         <span class="honey">{'◆'.repeat(levels[i])}{'◇'.repeat(3-levels[i])}</span>
+       </button>
+     })}
+    </div>
+   </Panel>
+   <div class="centerTrack"><Button onClick={escapeToPlay}>Explore fortress</Button></div>
+   <Panel class="wide">
+     <Tabs tabs={own?['Restore','Atmosphere','Decorate']:['Services']} value={tab} onChange={set}/>
+     {tab===0?<div class="scroll stack grow">
+       <div class="roomTitle"><Icon/><h2>{rooms[room]}</h2></div>
+       <Button class="cta" accent="gold" onClick={()=>facility(room)}>{facilities[room].description}<ChevronRight/></Button>
+       <Rule/>
+       <Head extra={<span>Level {n} / 3</span>}>{roomBenefits[room]}</Head>
+       <Bar val={n} max={3} color="gold"/>
+       <p>Each level grants {gains[room]}.</p>
+       {own?n===3?<b class="leaf">Fully restored</b>:<Button disabled={working.value||!canPay(p,cost)} onClick={()=>ask('Restore '+rooms[room]+'?',gains[room]+' at the next level.\n\nSpend '+formatCost(cost)+'.','Restore',()=>void act({type:'room',room},'Room restored'))}><Hammer/>Restore · {formatCost(cost)}</Button>
+       :<p>Only the host can restore rooms and decorate. You can use every service with your own heroes and gear.</p>}
+       <Head>Fortress restoration</Head>
+       <Bar val={levels.reduce((a,b)=>a+b,0)} max={levels.length*3}/>
+       <small>{levels.reduce((a,b)=>a+b,0)} of {levels.length*3} improvements</small>
+       <Button onClick={()=>go('roster')}>Manage hero displays</Button>
+       <small>Heroes outside your deck appear in the fortress. Unassigned companions roam the grounds.</small>
+     </div>:tab===1?<Personalize/>:<Decorate/>}
+   </Panel>
+ </Shell>
+}

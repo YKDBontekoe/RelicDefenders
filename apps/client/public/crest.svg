@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 102" fill="none">
+<defs>
+<linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fffdd5"/><stop offset=".35" stop-color="#fac374"/><stop offset=".6" stop-color="#b46535"/><stop offset=".87" stop-color="#ffe4a3"/><stop offset="1" stop-color="#b37335"/></linearGradient>
+<linearGradient id="gem" x2=".15" y2="1"><stop stop-color="#dfffff"/><stop offset=".36" stop-color="#32ffeb"/><stop offset=".85" stop-color="#1289bb"/><stop offset="1" stop-color="#0b537f"/></linearGradient>
+<g id="wing" fill="url(#gold)" stroke="#4f2c1f" stroke-width=".6">
+<path d="M37 38 1 24l9 15 28 8 4 14-7-8-22-9 10 14 18 5 4 8-18-8 9 10 17 6z"/><path d="M37 40 4 27l9 8z" fill="#fff3cd" stroke="none"/>
+<path d="M32 13 47 28l-6 10-5-3z"/><path d="M18 18 22 5l3 13 12 3-12 3-3 10-3-10-10-3z"/>
+</g></defs>
+<use href="#wing"/><use href="#wing" transform="translate(120) scale(-1 1)"/>
+<path d="M60 1 33 41l7 27 20 31 20-31 7-27z" stroke="#542f25" stroke-width="2" fill="url(#gold)"/>
+<path d="M60 11 39 42l21 46 21-46z" fill="#091e42" stroke="#fff4c4"/>
+<path d="M60 18 43 43l17 37 17-37z" fill="url(#gem)" stroke="#93fff4" stroke-width="1.5"/>
+<path d="m60 18-7 25 7 37-17-37z" fill="#72fff9"/><path d="m60 18 7 25-7 37 17-37z" fill="#126c92"/>
+<path d="M43 43h34L60 18l7 25-7-7-7 7 7-25z" fill="#effffb" opacity=".8"/>
+<path d="m60 28 2.5 12 9 3-9 2L60 64l-2.5-19-9-2 9-3z" fill="#fff"/>
+</svg>

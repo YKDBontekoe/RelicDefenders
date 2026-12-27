@@ -1,0 +1,9 @@
+.roomsList{gap:.42rem}
+.roomsList .listrow{padding:.51rem .82rem}
+.roomsList svg{color:var(--brass);margin-right:.45rem}
+.roomsList .honey{font:600 .85rem var(--cond);letter-spacing:.12rem}
+.roomTitle{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1rem;padding:1.75rem 0}
+.roomTitle svg{width:3.4rem;height:3.4rem;color:var(--brass)}
+.fortressView .centerTrack button{box-shadow:0 6px 26px #050810a3;padding:.84rem 1.65rem}
+@media(max-height:760px){.roomTitle{padding:1rem 0}.roomTitle svg{width:2.52rem;height:2.52rem}.roomsList .listrow{padding:.5rem}}
+

@@ -1,0 +1,162 @@
+import type { Body, Input, Mobility, Stats } from './types'
+import { waterAt, beneath, floorAt, type Layout, type Point } from '../content/layout'
+
+export const HZ=30
+export const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
+export const distance2=(a:Pick<Point,'x'|'z'>,b:Pick<Point,'x'|'z'>)=>(a.x-b.x)**2+(a.z-b.z)**2
+export const dist2=(a:Point,b:Point)=>distance2(a,b)+(a.y-b.y)**2
+export function direction(yaw:number,pitch=0) {
+  return {x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:Math.cos(yaw)*Math.cos(pitch)}
+}
+export function plus(p:Point,v:Point,s=1):Point {
+  return {x:p.x+v.x*s,y:p.y+v.y*s,z:p.z+v.z*s}
+}
+export function bodyAt(p:Point):Body {
+  return {x:p.x,y:p.y,z:p.z,yaw:0,pitch:0,vx:0,vy:0,vz:0,grounded:true,jumps:0,dodges:2,dodgeTicks:0,slideTicks:0,skillTicks:0,recharge:0,held:0}
+}
+const radius=.41
+const height=1.77
+/** Resolve each horizontal axis separately so that glancing at a wall slides along it. */
+function translate(b:Body,scene:Layout,axis:'x'|'z',amount:number,standing:number,mantle:boolean) {
+  const start=b[axis], max=scene.bounds-radius
+  b[axis]=clamp(start+amount,-max,max)
+  for(const s of scene.solids) {
+    if(!beneath(s,b.x,b.z,radius)||s.y>=b.y+standing) continue
+    const top=floorAt(s,b.z)
+    if(b.y+.01>=top||b.grounded&&top<=b.y+.48) continue
+    const rise=top-b.y
+    if(mantle && rise<=1.05 && b.vy>-5 && b.y+standing>s.y+1) {
+      b.y=top; b.vy=0; b.grounded=true; b.jumps=0
+      continue
+    }
+    if(s.kind==='ramp'&&rise<.6 && b.grounded) continue
+    // A lift or newly raised barrier can overlap a hero. Only push to the *nearest* side.
+    const delta=start-s[axis]
+    const edge=(axis==='x'?s.w:s.d)/2+radius
+    if(Math.abs(delta)<edge-.001) {
+      if(Math.abs(b[axis]-s[axis])<Math.abs(delta)) b[axis]=start
+    } else b[axis]=s[axis]+Math.sign(delta)*(edge+.0001)
+  }
+}
+export function slideBody(b:Body,scene:Layout,dx:number,dz:number,mantle=false) {
+  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.36))
+  for(let i=0;i<steps;i++){
+    translate(b,scene,'x',dx/steps,b.slideTicks?.94:height,mantle)
+    translate(b,scene,'z',dz/steps,b.slideTicks?.94:height,mantle)
+  }
+}
+function vertical(b:Body,scene:Layout) {
+  const prev=b.y
+  let next=prev+b.vy/HZ
+  let floor=0
+  for(const s of scene.solids) {
+    if(!beneath(s,b.x,b.z,radius-.001)) continue
+    const top=floorAt(s,b.z)
+    if(top<=prev+.025 || (b.grounded&&top<=prev+(s.kind==='ramp'?.6:.48))) floor=Math.max(floor,top)
+    else if(b.vy>0&&prev+height<=s.y+.001&&next+height>s.y) {
+      next=s.y-height
+      b.vy=0
+    }
+  }
+  if(next<=floor+.01 || (b.grounded&&b.vy<=0&&prev-floor<.55)) {
+    b.y=floor
+    b.vy=0
+    b.grounded=true
+    b.jumps=0
+    for(const pad of scene.pads) if(distance2(pad,b)<1.12*1.12&&Math.abs(b.y-pad.y)<.2) {
+      b.vy=19.5; b.grounded=false; b.jumps=1
+    }
+  } else {
+    b.y=next
+    b.grounded=false
+  }
+}
+
+/**
+ * Shared fixed step, exactly 1/30 second. No world tick, render delta or random input.
+ * The server computes identical motion and checks weapons against the Rapier proxies.
+ */
+export function move(b:Body,frame:Input,scene:Layout,stats:Stats={},mobility:Mobility[]=[]) {
+  b.yaw=frame.yaw
+  b.pitch=frame.pitch
+  const forward=direction(b.yaw)
+  const scale=1/Math.max(1,Math.hypot(frame.x,frame.z))
+  const dx=(forward.z*frame.x+forward.x*frame.z)*scale
+  const dz=(forward.z*frame.z-forward.x*frame.x)*scale
+  const active=frame.moveSkill && mobility.includes(frame.moveSkill)?frame.moveSkill:undefined
+  const held=+(!!frame.jump)|+(!!frame.dodge)<<1|+(!!frame.slide)<<2|+(!!active)<<3|+(!!frame.interact)<<4|+(!!frame.alt)<<5|+(!!frame.fire)<<6
+  const pressed=held&~b.held
+  b.held=held
+  if(b.dodgeTicks>0) b.dodgeTicks--
+  if(b.slideTicks>0) b.slideTicks--
+  if(b.skillTicks>0) b.skillTicks--
+  if(b.dodges<2 && --b.recharge<=0) {
+    b.dodges++
+    b.recharge=b.dodges===2?0:Math.ceil(82/clamp(1+(stats.dodge||0)/100,.45,3))
+  }
+  if(pressed&1 && (b.grounded||b.jumps<2)) {
+    b.vy=10.4*Math.sqrt(clamp(1+(stats.jump||0)/100,.45,2))
+    b.grounded=false
+    b.jumps++
+    b.slideTicks=0
+  }
+  const wading=b.grounded&&b.y<.23&&waterAt(scene,b.x,b.z)
+  const speed=(wading?.62:1)*(frame.sprint?9.8:frame.aim?4.6:6.7)*clamp(1+(stats.move||0)/100,.2,2.4)
+  if(pressed&2&&b.dodges>0&&b.dodgeTicks===0){
+    b.dodges--
+    if(!b.recharge)b.recharge=Math.ceil(82/clamp(1+(stats.dodge||0)/100,.45,3))
+    b.dodgeTicks=8
+    b.slideTicks=0
+    b.vx=(dx||dz?dx:forward.x)*18.5
+    b.vz=(dx||dz?dz:forward.z)*18.5
+    if(!b.grounded)b.vy=Math.max(0,b.vy)
+  } else if(pressed&4&&b.grounded&&!b.dodgeTicks&&!b.slideTicks) {
+    b.slideTicks=17
+    b.vx=(dx||dz?dx:forward.x)*14
+    b.vz=(dx||dz?dz:forward.z)*14
+  }
+  if(!b.dodgeTicks && b.slideTicks) {
+    b.vx*=.956;b.vz*=.956
+  } else if(!b.dodgeTicks) {
+    const response=b.grounded?.68:.27
+    b.vx+=(dx*speed-b.vx)*response
+    b.vz+=(dz*speed-b.vz)*response
+  }
+
+  if(pressed&8&&b.skillTicks===0) {
+    if(active==='airDash'&&!b.grounded) {
+      b.vx=forward.x*24; b.vz=forward.z*24; b.vy=Math.max(1,b.vy)
+      b.dodgeTicks=9; b.skillTicks=46
+    }
+    if(active==='grapple') {
+      // Hook an elevated lip along the view ray; a miss spends no cooldown.
+      const aim=direction(b.yaw,Math.max(.15,b.pitch))
+      for(let d=1;d<=23;d+=.3) {
+        const p=plus(b,aim,d)
+        const surface=scene.solids.find(s=>beneath(s,p.x,p.z,.12)&&p.y+1.35>=s.y&&p.y+1.35<floorAt(s,p.z)+1)
+        if(!surface) continue
+        const rise=floorAt(surface,p.z)-b.y
+        b.vx=forward.x*23;b.vz=forward.z*23;b.vy=clamp(12+rise*.85,10,20)
+        b.dodgeTicks=Math.ceil(d/23*HZ)+2
+        b.skillTicks=90
+        b.grounded=false
+        break
+      }
+    }
+    if(active==='teleport') {
+      slideBody(b,scene,forward.x*9,forward.z*9)
+      b.skillTicks=100
+    }
+    if(active==='slam'&&!b.grounded) {
+      b.vy=-28; b.skillTicks=52
+    }
+  }
+  b.vy=Math.max(-36,b.vy-24/HZ)
+  if(active==='glide'&&!b.grounded)b.vy=Math.max(-1.9,b.vy)
+  if(active==='wallRun'&&!b.grounded&&scene.solids.some(s=>beneath(s,b.x,b.z,.65)&&s.y<b.y+height&&floorAt(s,b.z)>b.y)) {
+    b.vy=Math.max(-.1,b.vy)
+    b.vx=dx*speed*1.45;b.vz=dz*speed*1.45
+  }
+  slideBody(b,scene,b.vx/HZ,b.vz/HZ,!!frame.jump)
+  vertical(b,scene)
+}

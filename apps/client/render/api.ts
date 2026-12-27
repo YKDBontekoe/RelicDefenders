@@ -1,0 +1,74 @@
+import type { Snapshot, Drop } from "../../../packages/sim/types";
+import type { Point } from "../../../packages/content/layout";
+import type { Appearance, Home, Decoration } from "../../../packages/progression/index";
+
+/** Numeric IDs in content order. Extra hero and pet metadata is ignored by rendering. */
+export interface DisplayHero {
+  classId: number;
+  appearance?: Partial<Appearance>;
+  weapon?: number;
+  element?: number;
+  skin?: number;
+  pet?: {kind:number; stage?:number; rare?:boolean; accessory?:number};
+}
+export interface Quality {
+  /** Resolution relative to the CSS canvas, clamped to 0.5..2. */
+  scale?: number;
+  reducedMotion?: boolean;
+  lowEffects?: boolean;
+  /** Disable minor combat camera recoil. */
+  steady?: boolean;
+}
+export interface Lens {
+  /** Radians. yaw 0 = +Z forward. Positive pitch looks up. */
+  yaw?: number;
+  /** Offset from the default pitch in menu views. */
+  pitch?: number;
+  /** Horizontal screen fraction for the subject (default .5, world .415). */
+  center?: number;
+}
+export type InspectKind = "enemy"|"boss"|"pet"|"weapon"|"defense"|"armor"|"rune"|"hero"|"decor"|"map";
+export interface Ghost extends Point {
+  /** Defense content ID */
+  kind:number; yaw:number; valid:boolean; range:number;
+  /** Attack arc in radians. Full circle by default. */
+  arc?:number;
+  surface?:string;
+}
+export type View = Quality & Lens & (
+  | {mode:"camp"; heroes:(DisplayHero|null)[]; selected?:number}
+  | {mode:"hero"; hero:DisplayHero; celebrate?:boolean}
+  | {mode:"inspect"; kind:InspectKind; id:number; hero?:DisplayHero; stage?:number; rare?:boolean; tier?:number; element?:number; variant?:number}
+  | {mode:"world"; selected:number}
+  | {mode:"mission"; snapshot:Snapshot; me:string;
+     /** 60..120 degrees vertical. Camera distance in meters. */
+     fov?:number; distance?:number; shoulder?:1|0|-1;
+     /** Transition smoothing 0..1. 0 snaps. */
+     smoothing?:number; fixed?:boolean; aiming?:boolean; overhead?:boolean;
+     building?:boolean; ghost?:Ghost; selectedTower?:string|number; showCoverage?:boolean;
+     /** Supply as one-frame local fire pulse for immediate predicted muzzle flash and recoil. */
+     firing?:boolean;
+     drops?: (Drop & {rarity?:number})[]; home?:Home; decorPreview?:Decoration; residents?:DisplayHero[]; pets?:DisplayHero["pet"][];
+    }
+);
+export interface Projection {
+  /** CSS pixels from canvas top-left. depth is forward distance in meters. */
+  x:number; y:number; depth:number; visible:boolean;
+}
+export interface AimHit extends Point { surface:"ground"|"wall"|"ceiling"; }
+export interface Renderer {
+  /** Render one frame from the current view. Call in requestAnimationFrame. */
+  frame(view:View):void;
+  project(x:number,y:number,z:number):Projection;
+  /** Screen positions of world map nodes in index order. */
+  worldPins(): Projection[];
+  /** Screen positions of camp slots in deck order. */
+  campPins(): Projection[];
+  /** Omit coordinates for crosshair. */
+  ray(x?:number,y?:number):{origin:Point;direction:Point};
+  /** First structural surface intersection in the mission, or null if aiming at sky. */
+  aim(x?:number,y?:number):AimHit|null;
+  fireAim():{yaw:number;pitch:number};
+  stats(): {width:number;height:number;draws:number;gpuMs:number;adapter:string};
+  dispose():void;
+}

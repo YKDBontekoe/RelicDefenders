@@ -1,0 +1,253 @@
+import { abilities, pets } from '../content'
+import type { Point } from '../content/layout'
+import { type Arena, type Member, type Attack, type Structure, type EnemyState, at, active, alive, buildOf, bonus, close, inPlay } from './arena'
+import { area, chain, hit, ignite, originAttack } from './damage'
+import { charge, grantResource, heal, mend, revive } from './party'
+import { direction, HZ, plus, slideBody } from './move'
+import { aimPoint, shoot } from './weapons'
+
+export function attract(a:Arena,e:EnemyState,dest:Point,fraction=.6) {
+  if(e.view.boss>=0||e.view.flying||e.view.kind===20)return
+  const to={x:e.view.x+(dest.x-e.view.x)*fraction,y:e.view.y,z:e.view.z+(dest.z-e.view.z)*fraction}
+  if(!a.physics.clear(at(e.view,.7),at(to,.7)))return
+  a.nav.displace(e.view,to.x,to.z)
+  e.pulls=25
+}
+export function provoke(enemy:EnemyState,lure:Member|Structure,ticks:number) {
+  enemy.lure=lure
+  enemy.taunt=ticks
+}
+export function reveal(e:EnemyState,ticks:number) {
+  e.reveal=ticks;e.view.hidden=false
+}
+function line(a:Arena,attack:Attack,range:number,width:number,damage:number) {
+  const p=attack.owner.view,dir=direction(p.yaw)
+  const length=a.physics.trace(at(p,1),dir,range)?.t??range
+  a.fx('beam',at(p,1),.3,12,{owner:p.id,to:plus(at(p,1),dir,length),element:attack.element})
+  for(const e of a.foes) {
+    const x=e.view.x-p.x,z=e.view.z-p.z,forward=x*dir.x+z*dir.z
+    if(forward>=-1&&forward<=length+1&&Math.abs(x*dir.z-z*dir.x)<width)hit(a,attack,e,damage)
+  }
+}
+function barrage(a:Arena,attack:Attack,p:Point,count:number,radius:number,damage:number) {
+  a.fx('mark',p,radius,count*4+10,{owner:attack.owner.view.id,element:attack.element})
+  for(let n=0;n<count;n++) {
+    const dest=n===0?at(p):plus(p,direction(n*2.398),radius*(.21+.53*a.roll()))
+    a.after(10+n*4,()=>{
+      a.fx('beam',at(dest,14),.3,7,{to:dest,element:attack.element,owner:attack.owner.view.id})
+      a.fx('explosion',dest,radius*.57,12,{element:attack.element})
+      area(a,attack,dest,radius*.57,damage)
+    })
+  }
+}
+function pet(a:Arena,m:Member) {
+  const tool=buildOf(m).pet
+  if(!tool)return 'Equip a companion first.'
+  const p=m.view,h=active(m)
+  const spec=pets[tool.id]
+  if(!spec)return 'Unknown companion.'
+  const attack=originAttack(m,'pet',tool,spec.element,at(p,1.3))
+  const stats=attack.stats
+  const power=bonus(stats,'petDamage')
+  const target=aimPoint(a,m,24)
+  const pack=a.foes.filter(e=>e.view.hp>0&&close(target,e.view,8))
+  const time=Math.round(150*bonus(stats,'duration'))
+  h.cooldowns[5]=Math.ceil(spec.cooldown*HZ/bonus(stats,'petCooldown'))
+  a.fx('summon',at(p,1.8),1.2,18,{element:attack.element,text:spec.ability,owner:p.id})
+  switch(tool.id) {
+    case 0:line(a,attack,19,3.8,145*power);break
+    case 1:
+      for(const e of pack){e.marked=time;reveal(e,time)}
+      area(a,attack,target,8,46*power)
+      break
+    case 2:if(a.inBattle)p.mana+=Math.round(42*power);grantResource(m,35*power);break
+    case 3:for(const e of a.foes)if(close(p,e.view,15))provoke(e,m,time)
+      m.guard=time;area(a,attack,p,9,65*power);break
+    case 4:{
+      const fallen=[...a.members.values()].find(c=>c.view.state==='down')
+      if(fallen)revive(a,fallen,m,true)
+      else for(const friend of a.members.values())if(inPlay(friend))heal(a,m,friend,95*power)
+      break
+    }
+    case 5:m.ward=Math.ceil(time*power);break
+    case 6:
+      if(pack[0]){hit(a,attack,pack[0],176*power);chain(a,attack,pack[0],128*power,6,9,0)}
+      break
+    case 7:
+      // No scenery or preparation loop can create economic progress.
+      if(a.inBattle&&m.earned&&a.foes.some(e=>e.view.hp>0))m.earn.essence+=Math.ceil(power*2)
+      p.mana+=a.inBattle?25:0
+      break
+    case 8:for(const c of a.members.values())if(close(p,c.view,18))heal(a,m,c,100*power*bonus(stats,'healing'));break
+    case 9:for(const t of a.structures)if(close(p,t.view,18))mend(a,m,t,164*power*bonus(stats,'repair'));break
+    case 10:
+      for(const e of a.foes){reveal(e,time*2);e.marked=time}
+      break
+    case 11:
+      for(const e of pack)e.wet=time
+      a.fx('soak',target,8,time,{owner:p.id,element:2})
+      area(a,attack,target,8,55*power)
+      break
+    case 12:
+      ignite(a,attack,target)
+      for(const z of a.zones)if(z.kind==='gas')ignite(a,attack,z.effect)
+      area(a,attack,target,6,132*power)
+      break
+    case 13:attack.freeze=54;area(a,attack,target,6,72*power);break
+    case 14:for(const e of pack)attract(a,e,target,.86)
+      area(a,attack,target,6,108*power);break
+  }
+  return null
+}
+export function cast(a:Arena,m:Member,slot:number):string|null {
+  if(a.mode===1)return 'Survival is weapons only.'
+  const p=m.view,h=active(m)
+  if(!a.inBattle&&!a.training)return 'Abilities are available during combat.'
+  if(!alive(m)&&!(slot===5&&h.pet===4&&m.view.state==='down'))return 'Recover before casting.'
+  if(h.cooldowns[slot]>0)return 'Recharging.'
+  if(slot===5)return pet(a,m)
+  const ult=slot===4,build=buildOf(m),tool=ult?build.ultimate:build.abilities[slot]
+  const skill=abilities[tool.id]
+  if(!skill)return 'No skill equipped.'
+  const attack=originAttack(m,'spell',tool,skill.element,at(p,1.32))
+  const stats=attack.stats
+  const cost=ult?100:Math.max(1,Math.ceil(skill.cost/bonus(tool.stats??{},'resource')))
+  if((ult?h.charge:h.resource)<cost)return ult?'Ultimate needs full charge.':'Insufficient resource.'
+  h.cooldowns[slot]=Math.ceil(skill.cooldown*HZ/bonus(stats,'cooldown'))
+  if(ult)h.charge=0
+  else {
+    h.resource-=cost
+    charge(a,m,2,1.4*bonus(tool.stats??{},'ultimate'))
+    if(h.classId===1)grantResource(m,7)
+  }
+  const r=skill.radius*bonus(stats,'range',.5,2)
+  const power=skill.power*bonus(stats,'abilityDamage')*(m.power?1.32:1)
+  const support=power*bonus(stats,'elemental')
+  const duration=Math.ceil(160*bonus(stats,'duration'))
+  const dest=aimPoint(a,m,30*bonus(stats,'range'))
+  const atTarget=a.foes.filter(e=>e.view.hp>0&&close(e.view,dest,r))
+  const near=(friend:Member)=>inPlay(friend)&&close(friend.view,p,r)
+  const dir=direction(p.yaw)
+  const friends=[...a.members.values()].filter(near)
+  const id=tool.id
+  a.fx('summon',at(p,.6),1,15,{owner:p.id,element:attack.element,text:skill.name})
+  function impact(where:Point,damage=power,kind:'explosion'|'freeze'|'shock'|'burn'|'ring'|'mark'='explosion') {
+    a.fx(kind,where,r,18,{element:attack.element,owner:p.id})
+    area(a,attack,where,r,damage)
+  }
+  switch(id) {
+    case 0:
+    case 17:
+      slideBody(p,a.scene,dir.x*7,dir.z*7)
+      a.fx('dash',attack.origin,1,13,{to:p,owner:p.id})
+      p.dodgeTicks=7
+      attack.knockback=id===0?2.7:0
+      attack.stun=id===0?20:9
+      attack.drain=id===17?15:0
+      impact(p,power,'shock')
+      break
+    case 1:
+      m.guard=duration
+      for(const e of a.foes)if(close(p,e.view,r))provoke(e,m,duration)
+      impact(p,support,'ring')
+      break
+    case 2:
+    case 23:
+      for(const ally of friends) {
+        heal(a,m,ally,support*bonus(stats,'healing'))
+        if(id===2)ally.power=duration
+        else ally.guard=duration
+      }
+      a.fx('ring',p,r,18,{owner:p.id,element:attack.element||2})
+      if(attack.element)impact(p,power*.3,'ring')
+      break
+    case 3:attack.heavy=true;attack.stun=32;line(a,attack,23,r,power);break
+    case 4:attack.freeze=78;impact(dest,power,'freeze');break
+    case 5:
+      if(atTarget[0]) {
+        hit(a,attack,atTarget[0],power)
+        chain(a,attack,atTarget[0],power,7,r,0)
+      } else impact(dest,power,'shock')
+      break
+    case 6:line(a,attack,36,r,power);break
+    case 7:for(const e of atTarget)attract(a,e,dest,.92)
+      attack.root=48
+      a.fx('pull',dest,r,40,{owner:p.id,element:3})
+      impact(dest,power,'shock')
+      break
+    case 8:impact(dest);break
+    case 9:
+      for(const t of a.structures)if(close(p,t.view,r)) {
+        mend(a,m,t,support*bonus(stats,'repair'))
+        t.view.disabled=0
+      }
+      for(const friend of friends)heal(a,m,friend,support*.45*bonus(stats,'healing'))
+      a.fx('ring',p,r,18,{owner:p.id,element:2})
+      if(attack.element)impact(p,power*.25,'ring')
+      break
+    case 10:
+      for(const t of a.structures)if(close(p,t.view,r))t.boost=Math.ceil(duration*support/50)
+      for(const friend of friends)friend.boost=Math.ceil(duration*support/50)
+      a.fx('ring',p,r,20,{owner:p.id,element:3})
+      impact(p,power,'shock')
+      break
+    case 11:barrage(a,attack,dest,5,r,power);break
+    case 12:for(let i=-3;i<=3;i++)shoot(a,attack,direction(p.yaw+i*.1*r/4,p.pitch),27,power*.74,1);break
+    case 13:attack.root=105;impact(dest,power,'mark');break
+    case 14:
+      for(const e of atTarget){e.marked=duration;reveal(e,duration)}
+      impact(dest,power,'mark')
+      break
+    case 15:
+      p.vy=9;p.grounded=false
+      slideBody(p,a.scene,-dir.x*4,-dir.z*4)
+      attack.slow=90
+      impact(dest,power,'freeze')
+      break
+    case 16:attack.drain=16;impact(p,power,'ring');break
+    case 18:attack.mark=duration;attack.slow=duration;impact(dest,power,'freeze');break
+    case 19:attack.execute=35;impact(p,power,'shock');break
+    case 20:impact(dest,power,'ring');break
+    case 21:ignite(a,attack,dest);impact(dest,power,'burn');break
+    case 22:
+      for(const e of atTarget)e.wet=duration
+      a.fx('soak',dest,r,30,{element:2,owner:p.id})
+      impact(dest,power,'shock')
+      break
+    case 24:
+      for(const friend of friends)friend.guard=duration*2
+      for(const e of a.foes)if(close(p,e.view,r))provoke(e,m,duration)
+      attack.heavy=true;attack.strip=duration;attack.stun=45
+      impact(p,power,'shock')
+      break
+    case 25:
+      area(a,{...attack,element:2,freeze:48},dest,r,power*.29)
+      a.fx('mark',dest,r,23,{element:1})
+      a.after(22,()=>{
+        a.fx('beam',at(dest,18),1.3,9,{to:dest,owner:p.id,element:attack.element})
+        attack.heavy=true
+        impact(dest)
+      })
+      break
+    case 26:barrage(a,attack,dest,12,r,power);break
+    case 27:
+      attack.mark=duration
+      for(const e of a.foes)if(close(p,e.view,r)) {
+        a.fx('shot',at(e.view,10),.12,9,{to:e.view,owner:p.id})
+        hit(a,attack,e,power)
+      }
+      break
+    case 28:
+      for(const friend of friends)if(friend.view.state==='down')revive(a,friend,m)
+      attack.drain=18;impact(p,power,'ring')
+      break
+    case 29:
+      for(let i=0;i<4;i++)a.after(1+i*6,()=>{
+        const element=(i+attack.element+3)%4+1
+        area(a,{...attack,element},dest,r,power)
+        a.fx('explosion',dest,r,10,{element,owner:p.id})
+      })
+      break
+  }
+  return null
+}

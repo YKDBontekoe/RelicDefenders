@@ -1,0 +1,483 @@
+import { randomUUID } from 'node:crypto';
+import { and, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm';
+import { marketFee } from '../progression/catalog';
+import { requireRule } from '../progression/loot';
+import { describeGoods, matchesOrder, release, reserve, saleOffer, validOrder } from '../progression/trade';
+import type { Listing, Person, Profile, Realm, Social, SocialAction, Trade } from '../progression/types';
+import * as db from './schema';
+import { activeSeason, journal, openProfiles, person, scope, writeProfiles, type Tx } from './storage';
+
+const between = (a: string, b: string) =>
+  or(
+    and(eq(db.relations.owner, a), eq(db.relations.target, b)),
+    and(eq(db.relations.owner, b), eq(db.relations.target, a)),
+  );
+const addressed = (id: string) => or(eq(db.relations.owner, id), eq(db.relations.target, id));
+export async function blocked(tx: Tx, id: string, target: string) {
+  if (id === target) return false;
+  const rows = await tx
+    .select()
+    .from(db.relations)
+    .where(and(between(id, target), eq(db.relations.state, 'blocked')));
+  return rows.length > 0;
+}
+export async function getSocial(tx: Tx, id: string, realm: Realm): Promise<Social> {
+  const links = await tx.select().from(db.relations).where(addressed(id));
+  const omit = new Set(
+    links.filter((e) => e.state === 'blocked').map((e) => (e.target === id ? e.owner : e.target)),
+  );
+  const messages = await tx
+    .select()
+    .from(db.messages)
+    .where(
+      and(
+        gte(db.messages.created, new Date(Date.now() - 30 * 86400000)),
+        or(eq(db.messages.owner, id), eq(db.messages.target, id)),
+      ),
+    )
+    .orderBy(desc(db.messages.created))
+    .limit(100);
+  const ids = new Set<string>([id]);
+  for (const row of [...messages, ...links]) {
+    ids.add(row.owner);
+    ids.add(row.target);
+  }
+  const players = await tx
+    .select()
+    .from(db.players)
+    .where(inArray(db.players.id, [...ids]));
+  const contacts = new Map(players.map((p) => [p.id, person(p)]));
+  requireRule(contacts.has(id), 'Unknown player.');
+  const party = (uid: string): Person => contacts.get(uid)!;
+  const parties = (state: string, inbound = false) =>
+    links
+      .filter((l) => l.state === state && (inbound ? l.target : l.owner) === id)
+      .map((l) => party(inbound ? l.owner : l.target));
+  const trades = await tx
+    .select()
+    .from(db.trades)
+    .where(and(eq(db.trades.realm, realm), or(eq(db.trades.owner, id), eq(db.trades.target, id))));
+  const listings = await tx
+    .select({
+      data: db.listings.data,
+      owner: db.listings.owner,
+      shop: sql<string>`${db.realms.state}->>'shop'`,
+      name: db.players.name,
+    })
+    .from(db.listings)
+    .innerJoin(db.players, eq(db.players.id, db.listings.owner))
+    .innerJoin(db.realms, and(eq(db.realms.owner, db.listings.owner), eq(db.realms.realm, db.listings.realm)))
+    .where(eq(db.listings.realm, realm))
+    .orderBy(desc(db.listings.expires));
+  const season = realm === 'eternal' ? 'eternal' : await activeSeason(tx);
+  const history = await tx
+    .select({ name: db.transfers.name, price: db.transfers.price, created: db.transfers.created })
+    .from(db.transfers)
+    .where(
+      and(eq(db.transfers.kind, 'market'), eq(db.transfers.realm, realm), eq(db.transfers.season, season)),
+    )
+    .orderBy(desc(db.transfers.created))
+    .limit(100);
+  return {
+    friends: parties('accepted'),
+    incoming: parties('requested', true),
+    outgoing: parties('requested'),
+    blocked: parties('blocked'),
+    trades: trades.map((t) => t.data),
+    listings: listings
+      .filter((l) => !omit.has(l.owner))
+      .map((l) => ({ ...l.data, shop: l.shop, owner: { ...l.data.owner, name: l.name } })),
+    history: history.map((row) => ({ name: row.name, price: row.price, time: row.created.getTime() })),
+    messages: messages
+      .reverse()
+      .filter((m) => !omit.has(m.owner) && !omit.has(m.target))
+      .map((m) => ({ from: party(m.owner), to: party(m.target), body: m.body, time: m.created.getTime() })),
+  };
+}
+
+function cancelListing(p: Profile, listing: Listing) {
+  if (listing.sale) release(p, saleOffer(listing.sale));
+  else p.money.gold += listing.price;
+}
+async function removeTrade(tx: Tx, trade: Trade) {
+  await tx.delete(db.trades).where(eq(db.trades.id, trade.id));
+}
+async function refundTrade(tx: Tx, realm: Realm, trade: Trade, now: number) {
+  const people = await openProfiles(
+    tx,
+    trade.parties.map((p) => p.id),
+    realm,
+    now,
+  );
+  const changes = people.map((p, i) => {
+    const before = structuredClone(p);
+    release(p, trade.offers[i]);
+    return { before, after: p };
+  });
+  await removeTrade(tx, trade);
+  await writeProfiles(tx, changes, 'refund:' + trade.id, 'trade-refund', { trade: trade.id });
+}
+export async function reclaimExpired(tx: Tx, realm: Realm, now: number, all = false) {
+  const time = new Date(now);
+  for (const l of await tx
+    .select()
+    .from(db.listings)
+    .where(and(eq(db.listings.realm, realm), all ? undefined : lte(db.listings.expires, time)))) {
+    const auction = l.data.auction;
+    const [p, winner] = await openProfiles(
+      tx,
+      auction?.bidder ? [l.owner, auction.bidder.id] : [l.owner],
+      realm,
+      now,
+    );
+    const changes = [{ before: structuredClone(p), after: p }];
+    if (auction?.bidder && l.data.sale) {
+      changes.push({ before: structuredClone(winner), after: winner });
+      release(p, saleOffer(l.data.sale), winner);
+      const fee = marketFee(p, auction.bid);
+      p.money.gold += auction.bid - fee;
+      await tx
+        .insert(db.transfers)
+        .values({
+          id: l.id,
+          owner: p.id,
+          target: winner.id,
+          realm,
+          season: p.season,
+          kind: 'market',
+          name: describeGoods(l.data.sale),
+          price: auction.bid,
+          fee,
+          details: l.data,
+        });
+    } else cancelListing(p, l.data);
+    await tx.delete(db.listings).where(eq(db.listings.id, l.id));
+    await writeProfiles(
+      tx,
+      changes,
+      'close:' + l.id,
+      auction?.bidder ? 'auction-complete' : 'listing-refund',
+      { listing: l.id },
+    );
+  }
+  for (const t of await tx
+    .select()
+    .from(db.trades)
+    .where(and(eq(db.trades.realm, realm), all ? undefined : lte(db.trades.expires, time)))) {
+    await refundTrade(tx, realm, t.data, now);
+  }
+}
+export async function exchange(
+  tx: Tx,
+  id: string,
+  realm: Realm,
+  operation: string,
+  a: SocialAction,
+  now: number,
+) {
+  const tradeRow =
+    'trade' in a
+      ? (
+          await tx
+            .select()
+            .from(db.trades)
+            .where(and(eq(db.trades.id, a.trade), eq(db.trades.realm, realm)))
+        )[0]
+      : undefined;
+  const listing =
+    'listing' in a
+      ? (
+          await tx
+            .select()
+            .from(db.listings)
+            .where(and(eq(db.listings.id, a.listing), eq(db.listings.realm, realm)))
+        )[0]
+      : undefined;
+  let target = 'player' in a ? a.player : undefined;
+  if ('trade' in a) {
+    requireRule(tradeRow && (tradeRow.owner === id || tradeRow.target === id), 'Trade unavailable.');
+    requireRule(tradeRow.data.revision === a.revision, 'Offer changed. Review it again.');
+    target = tradeRow.owner === id ? tradeRow.target : tradeRow.owner;
+  }
+  if ('listing' in a) {
+    requireRule(listing, 'Listing already closed.');
+    if (a.type === 'withdraw') requireRule(listing.owner === id, 'Only the owner can withdraw.');
+    else target = listing.owner;
+  }
+  if (a.type === 'request') {
+    const [row] = await tx.select({ id: db.players.id }).from(db.players).where(eq(db.players.code, a.code));
+    requireRule(row, 'Friend code not found.');
+    target = row.id;
+  }
+  requireRule(id !== target, 'Choose another player.');
+  if (target && !['block', 'unblock', 'cancel'].includes(a.type))
+    requireRule(!(await blocked(tx, id, target)), 'Player unavailable.');
+  if (a.type === 'block') {
+    const shared = await tx
+      .select()
+      .from(db.trades)
+      .where(
+        or(
+          and(eq(db.trades.owner, id), eq(db.trades.target, a.player)),
+          and(eq(db.trades.owner, a.player), eq(db.trades.target, id)),
+        ),
+      );
+    for (const t of shared) await refundTrade(tx, t.realm as Realm, t.data, now);
+  }
+  const changed = [
+    'trade',
+    'offer',
+    'confirm',
+    'cancel',
+    'list',
+    'order',
+    'purchase',
+    'bid',
+    'withdraw',
+  ].includes(a.type);
+  // Friendship is account-wide. Never opt someone into a season by inviting them.
+  if (a.type === 'trade') {
+    const [active] = await tx
+      .select({ owner: db.realms.owner })
+      .from(db.realms)
+      .where(scope(db.realms, a.player, realm));
+    requireRule(active, 'This player has not entered this realm.');
+  }
+  const owners = target && changed ? [id, target] : [id];
+  const bidder = listing?.data.auction?.bidder;
+  if (bidder && bidder.id !== id) owners.push(bidder.id);
+  const [self, other, outbid] = await openProfiles(tx, owners, realm, now);
+  const ownBefore = structuredClone(self);
+  const peerBefore = other && structuredClone(other);
+  const outbidBefore = outbid && structuredClone(outbid);
+  const relation = async (owner: string, target: string, state: string) => {
+    await tx
+      .insert(db.relations)
+      .values({ owner, target, state })
+      .onConflictDoUpdate({ target: [db.relations.owner, db.relations.target], set: { state } });
+  };
+  const links = target ? await tx.select().from(db.relations).where(between(id, target)) : [];
+  const friends = links.some((l) => l.state === 'accepted');
+  let peerWrite = false;
+  switch (a.type) {
+    case 'request':
+      requireRule(!links.length, 'Invitation or friendship already exists.');
+      await relation(id, target!, 'requested');
+      break;
+    case 'accept':
+      requireRule(
+        links.some((l) => l.target === id && l.state === 'requested'),
+        'No invitation to accept.',
+      );
+      await relation(id, a.player, 'accepted');
+      await relation(a.player, id, 'accepted');
+      break;
+    case 'remove':
+      await tx.delete(db.relations).where(between(id, a.player));
+      break;
+    case 'block':
+      await tx
+        .delete(db.relations)
+        .where(
+          and(
+            between(id, a.player),
+            or(eq(db.relations.state, 'accepted'), eq(db.relations.state, 'requested')),
+          ),
+        );
+      await relation(id, a.player, 'blocked');
+      break;
+    case 'unblock':
+      await tx
+        .delete(db.relations)
+        .where(
+          and(
+            eq(db.relations.owner, id),
+            eq(db.relations.target, a.player),
+            eq(db.relations.state, 'blocked'),
+          ),
+        );
+      break;
+    case 'message':
+      requireRule(friends, 'Only friends can exchange messages.');
+      await tx.delete(db.messages).where(lt(db.messages.created, new Date(now - 30 * 86400000)));
+      await tx.insert(db.messages).values({ id: randomUUID(), owner: id, target: a.player, body: a.body });
+      break;
+    case 'trade': {
+      const current = await tx
+        .select()
+        .from(db.trades)
+        .where(and(eq(db.trades.realm, realm), or(eq(db.trades.owner, id), eq(db.trades.target, id))));
+      requireRule(current.length < 8, 'Close an existing trade first.');
+      requireRule(
+        !current.some((t) => t.target === target || t.owner === target),
+        'A trade is already open.',
+      );
+      const peerTrades = await tx
+        .select({ id: db.trades.id })
+        .from(db.trades)
+        .where(
+          and(eq(db.trades.realm, realm), or(eq(db.trades.owner, a.player), eq(db.trades.target, a.player))),
+        );
+      requireRule(peerTrades.length < 8, 'This player has too many open trades.');
+      const data: Trade = {
+        id: randomUUID(),
+        revision: 0,
+        parties: [person(self), person(other)],
+        offers: [{}, {}],
+        preview: [[], []],
+        confirmed: [false, false],
+        expires: now + 15 * 60_000,
+      };
+      await tx
+        .insert(db.trades)
+        .values({ id: data.id, realm, owner: id, target: a.player, data, expires: new Date(data.expires) });
+      break;
+    }
+    case 'offer':
+    case 'confirm':
+    case 'cancel': {
+      const trade = tradeRow!.data;
+      const me = trade.parties[0].id === id ? 0 : 1,
+        them = me === 0 ? 1 : 0;
+      if (a.type === 'offer') {
+        release(self, trade.offers[me]);
+        trade.preview[me] = reserve(self, a.offer, other.id);
+        trade.offers[me] = a.offer;
+        trade.revision++;
+        trade.confirmed = [false, false];
+      }
+      if (a.type === 'confirm') {
+        requireRule(
+          trade.offers.some((o, i) => o.gold || trade.preview[i].length),
+          'At least one party must offer something.',
+        );
+        trade.confirmed[me] = true;
+      }
+      if (a.type === 'cancel' || trade.confirmed.every(Boolean)) {
+        peerWrite = true;
+        const complete = a.type === 'confirm';
+        release(self, trade.offers[me], complete ? other : undefined);
+        release(other, trade.offers[them], complete ? self : undefined);
+        await removeTrade(tx, trade);
+        if (complete)
+          await tx
+            .insert(db.transfers)
+            .values({
+              id: trade.id,
+              owner: id,
+              target: other.id,
+              realm,
+              season: self.season,
+              kind: 'direct',
+              name: 'Direct trade',
+              price: (trade.offers[me].gold ?? 0) + (trade.offers[them].gold ?? 0),
+              fee: 0,
+              details: trade,
+            });
+      } else await tx.update(db.trades).set({ data: trade }).where(eq(db.trades.id, trade.id));
+      break;
+    }
+    case 'list':
+    case 'order': {
+      const mine = await tx
+        .select({ id: db.listings.id })
+        .from(db.listings)
+        .where(scope(db.listings, id, realm));
+      requireRule(mine.length < 30, 'Your market stalls are full.');
+      const data: Listing = {
+        id: randomUUID(),
+        owner: person(self),
+        price: a.price,
+        shop: self.shop,
+        expires: now + 7 * 86400000,
+      };
+      if (a.type === 'list') {
+        const preview = reserve(self, a.offer);
+        requireRule(preview.length === 1 && !a.offer.gold, 'List one item, rune or material stack.');
+        data.sale = preview[0];
+        if (a.reserve !== undefined) {
+          requireRule(a.reserve < a.price, 'The opening bid must be below the buyout.');
+          data.auction = { reserve: a.reserve, bid: 0 };
+        }
+        data.expires = now + (a.hours ?? 168) * 3600000;
+      } else {
+        requireRule(validOrder(a.order), 'Invalid order.');
+        requireRule(self.money.gold >= a.price, 'Insufficient gold.');
+        self.money.gold -= a.price;
+        data.order = a.order;
+      }
+      await tx
+        .insert(db.listings)
+        .values({ id: data.id, owner: id, realm, data, expires: new Date(data.expires) });
+      break;
+    }
+    case 'bid': {
+      const data = listing!.data;
+      const auction = data.auction;
+      requireRule(auction && data.sale, 'This listing is not accepting bids.');
+      requireRule(
+        a.amount >= auction.reserve && a.amount > auction.bid && a.amount < data.price,
+        'Choose a higher bid below the buyout.',
+      );
+      requireRule(auction.bidder?.id !== id, 'You already lead this auction.');
+      requireRule(self.money.gold >= a.amount, 'Insufficient gold.');
+      if (outbid) outbid.money.gold += auction.bid;
+      self.money.gold -= a.amount;
+      auction.bid = a.amount;
+      auction.bidder = person(self);
+      await tx.update(db.listings).set({ data }).where(eq(db.listings.id, data.id));
+      break;
+    }
+    case 'purchase': {
+      const data = listing!.data;
+      if (data.auction?.bidder) (outbid ?? self).money.gold += data.auction.bid;
+      const seller = data.sale ? other : self,
+        buyer = data.sale ? self : other;
+      let goods = data.sale;
+      if (goods) {
+        requireRule(buyer.money.gold >= data.price, 'Insufficient gold.');
+        buyer.money.gold -= data.price;
+        release(seller, saleOffer(goods), buyer);
+      } else {
+        requireRule(a.offer && data.order && !a.offer.gold, 'Choose matching goods to fill this order.');
+        const preview = reserve(seller, a.offer);
+        requireRule(
+          preview.length === 1 && matchesOrder(preview[0], data.order),
+          'That offer does not match the order.',
+        );
+        goods = preview[0];
+        release(seller, a.offer, buyer);
+      }
+      const fee = marketFee(seller, data.price);
+      seller.money.gold += data.price - fee;
+      await tx.delete(db.listings).where(eq(db.listings.id, data.id));
+      await tx
+        .insert(db.transfers)
+        .values({
+          id: data.id,
+          owner: seller.id,
+          target: buyer.id,
+          realm,
+          season: self.season,
+          kind: 'market',
+          name: describeGoods(goods),
+          price: data.price,
+          fee,
+          details: { ...data, sale: goods },
+        });
+      peerWrite = true;
+      break;
+    }
+    case 'withdraw':
+      requireRule(!listing!.data.auction?.bidder, 'Auctions with bids must run to completion.');
+      cancelListing(self, listing!.data);
+      await tx.delete(db.listings).where(eq(db.listings.id, a.listing));
+      break;
+  }
+  if (changed) {
+    const changes = [{ before: ownBefore, after: self }];
+    if (peerWrite) changes.push({ before: peerBefore, after: other });
+    if (outbid) changes.push({ before: outbidBefore, after: outbid });
+    await writeProfiles(tx, changes, operation, a.type, { target });
+  } else await journal(tx, self, operation, a.type, { target });
+}

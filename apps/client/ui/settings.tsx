@@ -1,0 +1,115 @@
+import {useState} from 'preact/hooks'
+import {BookOpen, Eye, Gamepad2, Keyboard, Monitor, RotateCcw, SlidersHorizontal, Volume2, Maximize, Check, X} from 'lucide-preact'
+import {adjust,defaults,defaultSettings as initial,gamepad,key,listening,names,padDefaults,settings,type Binding} from '../settings'
+import {ask,back,fail,go,graphics,profile,release,snap,user} from '../store'
+import {Button,Head,IconButton,Panel,Rule,Shell,Tabs} from './common'
+import './settings.css'
+const binds=Object.keys(defaults) as Binding[]
+const pretty=(n:Binding)=>names[n]??n.slice(0,1).toUpperCase()+n.slice(1).replace(/([A-Z0-9])/g,' $1')
+type Select<T>={[K in keyof typeof initial]:(typeof initial)[K] extends T?K:never}[keyof typeof initial]
+function Toggle({name,id}:{name:string,id:Select<boolean>}){
+ return <label class="pref"><span>{name}</span><input type="checkbox" checked={settings.value[id]} onChange={e=>adjust({[id]:e.currentTarget.checked})}/></label>
+}
+function Range({name,id,from=0,to=100,step=1,suffix='%',factor=1}:{name:string,id:Select<number>,from?:number,to?:number,step?:number,suffix?:string,factor?:number}){
+ const value=settings.value[id]
+ return <label class="pref slider"><span>{name}</span><input aria-label={name} type="range" min={from} max={to} step={step} value={value} onInput={e=>adjust({[id]:e.currentTarget.valueAsNumber})}/><b>{(Math.round(value*factor*100)/100).toLocaleString('en-US')}{suffix}</b></label>
+}
+const groups=['Graphics','Camera & controls','Interface','Audio','Keyboard & mouse','Controller']
+const icons=[Monitor,SlidersHorizontal,Eye,Volume2,Keyboard,Gamepad2]
+export function Settings(){
+ const [tab,set]=useState(0),[filter,search]=useState('')
+ const p=settings.value,s=graphics.value?.stats()
+ const ps=p.layout==='PlayStation'||(p.layout==='Auto'&&/dualsense|dualshock|playstation|054c/i.test(gamepad.value))
+ const buttons=[...(ps?['Cross','Circle','Square','Triangle','L1','R1','L2','R2','Share','Options','L3','R3']:['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS']),'D-pad up','D-pad down','D-pad left','D-pad right']
+ function changePad(i:number,v:Binding){
+   const pad=p.pad.slice(),old=pad.indexOf(v)
+   if(old!==-1)pad[old]=pad[i]
+   pad[i]=v
+   adjust({pad})
+ }
+ const reset=()=>{
+   if(tab===4)adjust({bindings:{...defaults}})
+   else if(tab===5)adjust({pad:padDefaults.slice(),layout:'Auto',deadzone:.15})
+   else ask('Reset settings?','Restore the default camera, audio, graphics, interface and controls on this device.','Reset all',()=>adjust({...initial}))
+ }
+ return <Shell title="Settings" class="dark systemScreen">
+  <Panel class="settingsNav">
+   <nav class="stack scroll grow">{groups.map((label,i)=>{
+     const Icon=icons[i]
+     return <Button onClick={()=>{listening.value=undefined;set(i)}} aria-pressed={i===tab}><Icon/>{label}</Button>
+   })}</nav>
+   <Button onClick={()=>go('help')}><BookOpen/>Field guide</Button>
+   {user.value&&!snap.value&&<Button onClick={()=>go('account')}>Account</Button>}
+   <Button onClick={back} accent="gold" class="cta"><Check/>Done</Button>
+  </Panel>
+  <Panel class="grow">
+   <Head extra={<Button accent="bare" onClick={reset}><RotateCcw/>{tab>=4?'Reset bindings':'Reset all'}</Button>}>{groups[tab]}</Head>
+   <Rule/>
+   <div class="scroll stack grow" key={tab}>
+    {tab===0?<><div class="row between"><div><h3>WebGPU</h3><small>{s?s.adapter+' · '+s.width+' × '+s.height:'Hardware acceleration required'}</small></div>
+      {document.fullscreenEnabled&&<Button onClick={()=>void (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(fail)}><Maximize/>Fullscreen</Button>}</div>
+     <Range name="Render resolution" id="scale" from={.5} to={2} step={.05} factor={100}/>
+     <Toggle name="Reduced effects" id="lowEffects"/><Toggle name="Reduced motion" id="reducedMotion"/><Toggle name="Disable recoil shake" id="steady"/>
+     <Toggle name="Show performance" id="showStats"/>
+     <p>Lower render resolution to improve frame rate. The interface stays sharp. Menus at the default setting use extra resolution when available.</p>
+    </>:tab===1?<><Range name="Vertical field of view" id="fov" from={60} to={120} suffix="°"/>
+     <Range name="Camera distance" id="distance" from={1.8} to={9.5} step={.1} suffix=" m"/>
+     <label class="pref">Shoulder<select value={p.shoulder} onChange={e=>adjust({shoulder:Number(e.currentTarget.value) as -1|0|1})}><option value={-1}>Left</option><option value={0}>Centered</option><option value={1}>Right</option></select></label>
+     <Range name="Camera smoothing" id="smoothing" from={0} to={1} step={.05} factor={100}/>
+     <Range name="Horizontal sensitivity" id="sensitivity" from={.05} to={3} step={.05} factor={100}/>
+     <Range name="Vertical sensitivity" id="vertical" from={.05} to={3} step={.05} factor={100}/>
+     <Toggle name="Invert vertical axis" id="invert"/><Toggle name="Fixed camera" id="fixed"/>
+     <Toggle name="Auto-lock melee attacks" id="autoLock"/><Toggle name="Toggle sprint" id="toggleSprint"/><Toggle name="Toggle aim" id="toggleAim"/>
+    </>:tab===2?<><Range name="HUD size" id="hud" from={.8} to={1.25} step={.05} factor={100}/>
+     <Range name="HUD maximum width" id="safeWidth" from={1200} to={5120} step={40} suffix=" px"/>
+     <Toggle name="Minimap on left" id="minimapLeft"/><Toggle name="Contextual hints" id="hints"/>
+     <Toggle name="Damage numbers" id="motionNumbers"/><Toggle name="Captions" id="captions"/>
+     <p>The minimap and party status move together. On ultrawide displays you can keep both inside your central field of view.</p>
+    </>:tab===3?<><Toggle name="Mute game audio" id="mute"/>
+     <Range name="Master" id="master"/><Range name="Music" id="music"/><Range name="Sound effects" id="effects"/><Range name="Hero dialogue" id="dialogue"/><Range name="Party voice" id="voice"/>
+     <Toggle name="Push to talk" id="push"/><Toggle name="Captions" id="captions"/>
+     <p>Voice is off when you join a party. Enable your microphone from Party & friends. {p.push?'Hold '+key('pushVoice')+' to speak while playing.':'Your microphone stays open while voice is enabled.'}</p>
+    </>:tab===4?<><input type="search" aria-label="Find action" placeholder="Find an action…" value={filter} onInput={e=>search(e.currentTarget.value)}/>
+      <p>Choose an action and press a key or mouse button. Conflicting bindings swap places. Escape cancels. Numpad 1–4 can also switch heroes. Side buttons dodge and aim.</p>
+      <div class="grid bindingList">{binds.filter(k=>pretty(k).toLowerCase().includes(filter.toLowerCase())).map(k=><Button aria-pressed={listening.value===k} onClick={()=>listening.value=k}><span>{pretty(k)}</span><kbd>{listening.value===k?'Press key':key(k)}</kbd></Button>)}</div>
+    </>:<><Head>{gamepad.value||'No controller connected'}</Head><small>Move with the left stick and look with the right. Use the D-pad to focus menu controls. Confirm with {buttons[0]} or cancel with {buttons[1]}.</small>
+      <label class="pref">Button layout<select value={p.layout} onChange={e=>adjust({layout:e.currentTarget.value})}>{['Auto','Xbox','PlayStation'].map(s=><option>{s}</option>)}</select></label>
+      <Range name="Stick dead zone" id="deadzone" from={.02} to={.4} step={.01} factor={100}/>
+      <p>During placement, {buttons[4]}, {buttons[5]}, D-pad Down and Left pick a defense. {buttons[1]} cancels placement.</p>
+      <div class="grid">{buttons.map((name,i)=><label class="padBinding"><b>{name}</b><select aria-label={name} value={p.pad[i]} onChange={e=>changePad(i,e.currentTarget.value as Binding)}>{binds.map(k=><option value={k}>{pretty(k)}</option>)}</select></label>)}</div>
+    </>}
+   </div>
+   <small>Saved automatically on this device.</small>
+  </Panel>
+ </Shell>
+}
+const tips=[
+ ['Protect the Heartstone','Enemies enter at red gates. Track the dotted routes on your tactical map. Losing a Heartstone ends the defense. The first preparation has no time limit.'],
+ ['Build a kill zone','Open the tactical map before the wave and select Remote build. Pick a defense, point at the ground, then place it. Try a bolt turret near the first bend. Build a wall with a damaging defense behind it to hold a lane.'],
+ ['Stretch your budget','Mana pays for construction, upgrades and repairs. Defense Units limit your deployed defenses. Stand near the tower during combat, or select it remotely during preparation. Offer spare units to an ally from the map.'],
+ ['Take the field','Ready up to start. Click the world to aim. Weapons can fire continuously. Try alternate fire, dodge through attacks and switch weapons while you reload. Hold Interact near a fallen ally to revive them.'],
+ ['Coordinate a defense','Ping a lane with the middle mouse button, or draw a route on the map. Stand near a map control and press Interact to change the battlefield. The field guide and inventory leave the fight running.'],
+ ['Keep your loot','Each player receives personal drops. Check your map to protect a high-risk item. During preparation you can extract from risky runs. Checkpoint rewards are safe. In campaign and boss hunts you keep collected loot.'],
+ ['Mix your deck','Recruit up to four active heroes. Switch in preparation or every 30 seconds in combat. Each gets XP and recovers while off the field. A tower keeps the stats of the hero who built it.'],
+ ['Grow your fortress','Train with any enemy in headquarters. Restore rooms to unlock discounts and space. Find gear in the world map’s Loot tab and search the Codex for its source.']
+]
+export function Help(){
+ const [tab,set]=useState(0)
+ return <Shell title="Field guide" class="dark systemScreen">
+  <Panel class="grow">
+   <Tabs tabs={['First defense','Controls','Team play']} value={tab} onChange={set}/>
+   <div class="scroll stack" key={tab}>
+    {tab===1?<div class="grid keyHelp">{binds.map(k=><div class="row between"><span>{pretty(k)}</span><kbd>{key(k)}</kbd></div>)}</div>
+    :tips.slice(tab===2?4:0,tab===2?undefined:4).map(([name,text],i)=><article class="tip"><b>{i+1}</b><div><h3>{name}</h3><p>{text}</p></div></article>)}
+   </div>
+   <div class="grow"/>
+   <div class="row end">{profile.value?.heroes.length&&<Button onClick={()=>go('codex')}>Open Codex</Button>}<Button onClick={back} accent="gold">Return</Button></div>
+  </Panel>
+  <Panel class="settingsNav quickGuide">
+   <h2>Quick keys</h2>
+   <div class="scroll stack grow">{(['fire','alt','aim','use','build','map','ready','dodge','ping','inventory','party','help'] as Binding[]).map(k=><div class="row between"><span>{pretty(k)}</span><kbd>{key(k)}</kbd></div>)}</div>
+   <p>Press Esc to close the top menu or release your pointer.</p>
+   <Button onClick={()=>go('settings')}><Keyboard/>Remap controls</Button>
+  </Panel>
+ </Shell>
+}

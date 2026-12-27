@@ -1,0 +1,118 @@
+import {batch} from '@preact/signals'
+import {useState} from 'preact/hooks'
+import {Clock,Copy,Globe2,LogOut,ShieldCheck,Trophy,UserRound,Link2,Mail} from 'lucide-preact'
+import {startChoice} from '../../../packages/contracts'
+import type {Realm} from '../../../packages/progression'
+import {act,ask,back,copy,destination,go,graphics,inspected,invitation,previousRoom,profile,realm,refresh,release,request,run,selected,snap,social,toast,updateSession,updateSocial,user,view,working,fail} from '../store'
+import {editId} from './camp'
+import {Button,Crest,Head,Panel,Rule,Shell} from './common'
+import {Login} from './login'
+type Factor={totpURI:string,backupCodes:string[]}
+function FactorSetup({close}:{close:()=>void}){
+ const enabled=user.value?.twoFactorEnabled
+ const [secret,setSecret]=useState(''),[code,setCode]=useState(''),[setup,setSetup]=useState<Factor>(),[qr,setQr]=useState('')
+ function submit(){
+   void run('Updating authentication',async()=>{
+     if(!enabled&&!setup){
+        const info=await request<Factor>('auth/two-factor/enable',{password:secret})
+        setSecret('')
+        setQr(await (await import('qrcode')).toDataURL(info.totpURI,{width:384,margin:2}))
+        setSetup(info)
+        return
+     }
+     if(enabled)await request('auth/two-factor/disable',{password:secret})
+     else await request('auth/two-factor/verify-totp',{code})
+     await updateSession()
+     toast(enabled?'Authenticator removed':'Authenticator enabled')
+     close()
+   })
+ }
+ return <div class="scrim"><Panel class="modal" title={enabled?'Remove authenticator':'Protect your account'}>
+   <form class="stack" onSubmit={e=>{e.preventDefault();submit()}}>
+    {setup?<><p>Scan the QR code in your authenticator app. Store these single-use recovery codes somewhere safe before continuing.</p>
+     <img class="authQr" src={qr} alt="Authenticator QR code"/>
+     <code class="safetyCodes">{setup.backupCodes.map(v=><span>{v}</span>)}</code>
+     <Button onClick={()=>copy(setup.backupCodes.join('\n'))}><Copy/>Copy recovery codes</Button>
+     <input aria-label="Authenticator code" placeholder="Six-digit code" inputMode="numeric" required autoComplete="one-time-code" onInput={e=>setCode(e.currentTarget.value)} value={code}/>
+    </>:<><p>Confirm your password to {enabled?'turn off two-step verification.':'set up two-step verification with an authenticator app.'}</p>
+    <input type="password" placeholder="Current password" required autoComplete="current-password" onInput={e=>setSecret(e.currentTarget.value)} value={secret}/></>}
+    <div class="row end"><Button onClick={close}>Cancel</Button><Button type="submit" accent="gold">{enabled?'Disable':setup?'Verify':'Continue'}</Button></div>
+   </form>
+ </Panel></div>
+}
+async function changeRealm(next:Realm){
+ const prior=realm.peek()
+ if(prior===next||snap.peek())return
+ await run('Opening realm',async()=>{
+   realm.value=next
+   try{
+    const p=await refresh()
+    localStorage.setItem('rd.realm',next)
+    batch(()=>{
+      social.value=null;inspected.value=null;selected.value=p.deck[0]||''
+      editId.value='';destination.value=startChoice()
+      go(p.heroes.length?'camp':'create',true)
+    })
+    void updateSocial().catch(fail)
+   }catch(e){realm.value=prior;throw e}
+ })
+}
+function signOut(){
+ ask('Sign out of this account?',user.peek()?.isAnonymous?'This guest save is tied to this browser. You will lose access when you sign out. Link it to an account first to keep it.':'Your characters and equipment will be here when you return.','Sign out',()=>void run('Signing out',async()=>{
+    await request('auth/sign-out',{})
+    location.replace(location.origin+'/')
+ }))
+}
+export function Account(){
+ const u=user.value,p=profile.value
+ const [name,rename]=useState(p?.name||''),[link,showLink]=useState(false),[totp,showTotp]=useState(false)
+ if(!u)return <Login enter={async()=>back()}/>
+ if(link)return <Login account enter={async()=>{}} close={()=>{showLink(false);if(profile.peek())void refresh().catch(fail)}}/>
+ return <Shell title="Account" class="dark systemScreen">
+  <Panel class="grow">
+   <div class="scroll stack grow">
+    <div class="accountMain"><Crest/><div class="stack tight grow"><div class="kicker">{u.isAnonymous?'Guest save':'Linked account'}</div><h2>{p?.name||u.name}</h2><p>{u.isAnonymous?'Saved in this browser session':u.email}</p>
+     {p?.achievements.includes('collection-25')&&<span class="honey"><Trophy/> Wayfinder</span>}
+    </div></div>
+    {p&&<><Head>Public profile</Head>
+    <form class="row" onSubmit={e=>{e.preventDefault();void act({type:'name',name:name.trim()},'Display name saved')}}>
+     <input aria-label="Display name" class="grow" maxLength={24} value={name} onInput={e=>rename(e.currentTarget.value)} required/>
+     <Button type="submit" disabled={p.name===name.trim()||working.value}>Save name</Button>
+    </form>
+    <div class="row between"><span>Friend code</span><Button onClick={()=>copy(p.code)}><Copy/>{p.code}</Button></div><Rule/></>}
+    <Head>Account security</Head>
+    {u.isAnonymous?<><p>Link your profile before clearing browser data or switching devices. Your heroes, gear and friend code stay with you.</p>
+    <Button accent="gold" disabled={!!snap.value} onClick={()=>showLink(true)}><Link2/>Link guest account</Button></>:<>
+    {release.value?.email&&<Button onClick={()=>showTotp(true)}><ShieldCheck/>{u.twoFactorEnabled?'Remove authenticator':'Set up authenticator'}</Button>}
+    {release.value?.mail&&<Button onClick={()=>run('Requesting email',async()=>{
+      await request('auth/request-password-reset',{email:u.email,redirectTo:location.origin})
+      toast('Check your email for a password reset link.')
+    })}><Mail/>Reset password by email</Button>}
+    </>}
+    {snap.value&&<p>Leave your party to change this account.</p>}
+   </div>
+   <Button onClick={signOut} disabled={!!snap.value}><LogOut/>Sign out</Button>
+  </Panel>
+  <Panel class="grow" kicker="Progression" title="Realms">
+   <div class="scroll stack grow">
+    <p>Heroes, resources and trading stay separate. Both realms share your collection and cosmetic unlocks.</p>
+    {(['eternal','seasonal'] as Realm[]).map(r=>{
+      const active=r===realm.value,seasonal=r==='seasonal'
+      return <button class="listrow realmChoice" disabled={!p||active||!!snap.value||!!previousRoom.value} aria-pressed={active} onClick={()=>changeRealm(r)}>
+       {seasonal?<Clock/>:<Globe2/>}
+       <div><h3>{seasonal?'Seasonal':'Eternal'} {active?' · Current':''}</h3>
+       <p>{seasonal?'Start fresh each season. At season end your heroes and owned items move to Eternal. Excess gear goes into storage.':'A permanent home for your heroes and gear. Progress continues across seasons.'}</p></div>
+      </button>
+    })}
+    {previousRoom.value&&<small>Rejoin and leave your current party before changing realms.</small>}
+    {p?<><Rule/><Head>{p.realm==='eternal'?'Eternal':p.season}</Head><div class="row between"><span>Heroes</span><b>{p.heroes.length} / 24</b></div>
+      <div class="row between"><span>Account mastery</span><b>{p.mastery}</b></div>
+      <div class="row between"><span>Achievements</span><b>{p.achievements.length}</b></div>
+      <div class="row between"><span>Companions</span><b>{p.pets.length}</b></div>
+      </>:<p>Continue into the game to change realms and update your profile.</p>}
+   </div>
+   <Button onClick={back}>Return</Button>
+  </Panel>
+  {totp&&<FactorSetup close={()=>showTotp(false)}/>}
+ </Shell>
+}

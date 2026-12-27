@@ -1,0 +1,325 @@
+import { classes, weapons } from '../content'
+import type { Point } from '../content/layout'
+import { type Arena, type Member, type Attack, type EnemyState, type Zone, type Shell, active, alive, at, bonus, buildOf, centerOf, close, combine, deltaAngle, equipped, geometryOf, toward, within } from './arena'
+import { area, control, damageZone, hit, hostileArea, originAttack } from './damage'
+import { clamp, direction, dist2, HZ, plus, slideBody } from './move'
+import type { Input, Projectile } from './types'
+
+interface Contact { t:number, weak:boolean, foe?:EnemyState, zone?:Zone }
+/** Ray against the vertical extent and circular profile of a character. */
+function contact(origin:Point,d:Point,p:Point,r:number,h:number) {
+  const x=p.x-origin.x,z=p.z-origin.z
+  const k=d.x*d.x+d.z*d.z
+  const b=x*d.x+z*d.z
+  const disc=b*b-k*(x*x+z*z-r*r)
+  if(disc<0||k<1e-8)return
+  const near=(b-Math.sqrt(disc))/k
+  const far=(b+Math.sqrt(disc))/k
+  if(far<0)return
+  const lower=p.y-origin.y
+  let t=Math.max(0,near)
+  if(Math.abs(d.y)<.00001) {
+    if(lower>0||lower+h<0)return
+  } else {
+    const y0=lower/d.y,y1=(lower+h)/d.y
+    t=Math.max(t,Math.min(y0,y1))
+    if(t>Math.min(far,Math.max(y0,y1)))return
+  }
+  return {t,weak:origin.y+t*d.y>p.y+h*.77}
+}
+function contacts(a:Arena,from:Point,d:Point,range:number,padding=0) {
+  const hits:Contact[]=[]
+  for(const foe of a.foes) {
+    const e=foe.view
+    if(e.hp<=0)continue
+    const {height,radius}=geometryOf(e)
+    const result=contact(from,d,at(e,-padding*.5),radius+padding,height+padding)
+    if(result&&result.t<=range)hits.push({...result,foe})
+  }
+  for(const zone of a.zones) {
+    if(zone.effect.end<=a.tick||zone.hp<=0||zone.kind==='gas'||zone.kind==='rupture')continue
+    const result=contact(from,d,zone.effect,.85+padding,2.1)
+    if(result&&result.t<=range)hits.push({...result,zone})
+  }
+  return hits.sort((x,y)=>x.t-y.t)
+}
+export function normalize(from:Point,to:Point) {
+  const len=Math.max(.001,Math.sqrt(dist2(from,to)))
+  return {x:(to.x-from.x)/len,y:(to.y-from.y)/len,z:(to.z-from.z)/len}
+}
+export function seek(a:Arena,origin:Point,d:Point,range:number,angle=.12) {
+  let best=Math.cos(angle)
+  let result:EnemyState|undefined
+  for(const e of a.foes) {
+    if(e.view.hp<=0||e.view.hidden||!close(origin,e.view,range))continue
+    const p=centerOf(e.view)
+    const aim=normalize(origin,p)
+    const score=d.x*aim.x+d.y*aim.y+d.z*aim.z
+    if(score>=best&&a.physics.clear(origin,p)) {best=score;result=e}
+  }
+  return result
+}
+export function aimPoint(a:Arena,m:Member,range:number,ground=true) {
+  const p=m.view
+  const origin=at(p,1.35)
+  const d=direction(p.yaw,p.pitch)
+  const lock=seek(a,origin,d,range,.16)
+  const dest=lock?at(lock.view):a.physics.trace(origin,d,range)?.point??plus(origin,d,Math.min(range,14))
+  if(ground&&!lock&&Math.abs(dest.y-p.y-1.35)<2)dest.y=p.y
+  dest.x=clamp(dest.x,-a.scene.bounds,a.scene.bounds)
+  dest.z=clamp(dest.z,-a.scene.bounds,a.scene.bounds)
+  return dest
+}
+export function shoot(a:Arena,attack:Attack,d:Point,range:number,damage:number,pierce=0,radius=0,beam=false) {
+  const origin=attack.origin
+  if(attack.stats.homing&&attack.stats.homing>0) {
+    const target=seek(a,origin,d,range,.1+.045*Math.min(4,attack.stats.homing))
+    if(target)d=normalize(origin,centerOf(target.view))
+  }
+  const cover=a.physics.trace(origin,d,range)
+  range=cover?.t??range
+  let dest=plus(origin,d,range)
+  let remaining=pierce+Math.min(6,attack.stats.pierce??0)
+  const all=contacts(a,origin,d,range,beam?.14:.05)
+  for(const c of all) {
+    dest=plus(origin,d,c.t)
+    if(c.foe)hit(a,attack,c.foe,damage,0,c.weak)
+    if(c.zone)damageZone(a,attack,c.zone,damage)
+    if(remaining--<=0)break
+    damage*=.87
+    dest=plus(origin,d,range)
+  }
+  a.fx(beam?'beam':'shot',origin,beam?.14:.055,beam?6:4,{to:dest,owner:attack.owner.view.id,element:attack.element})
+  if(radius>0) {
+    a.fx('explosion',dest,radius,13,{owner:attack.owner.view.id,element:attack.element||1})
+    area(a,attack,dest,radius,damage*.7)
+  }
+}
+function launch(a:Arena,attack:Attack,d:Point,power:number,kind:Projectile['kind'],speed:number,radius:number,homing=false) {
+  const target=homing||attack.stats.homing?seek(a,attack.origin,d,65,.48):undefined
+  const view:Projectile={id:a.uid(),kind,...at(attack.origin),vx:d.x*speed,vy:d.y*speed+(kind==='grenade'?6:0),vz:d.z*speed,hostile:false,element:attack.element}
+  a.addShot({view,attack,target,damage:power,radius,age:0,duration:kind==='grenade'?83:72,bounces:0,remote:kind==='grenade'})
+}
+function detonate(a:Arena,s:Shell) {
+  if(s.attack&&s.radius>0) {
+    a.fx('explosion',s.view,s.radius,16,{element:s.view.element||1,owner:s.attack.owner.view.id})
+    area(a,s.attack,s.view,s.radius,s.damage)
+  } else if(s.view.hostile)hostileArea(a,s.view,s.radius,s.damage)
+  s.age=s.duration
+}
+/** Continuous collision sweeps prevent fast bolts crossing a target between ticks. */
+export function projectiles(a:Arena) {
+  for(const s of a.shells) {
+    const v=s.view
+    if(s.age>=s.duration)continue
+    if(v.kind==='grenade')v.vy-=17/HZ
+    if(s.target&&s.target.view.hp>0) {
+      const d=normalize(v,centerOf(s.target.view)),speed=Math.hypot(v.vx,v.vy,v.vz)
+      v.vx+=(d.x*speed-v.vx)*.28
+      v.vy+=(d.y*speed-v.vy)*.28
+      v.vz+=(d.z*speed-v.vz)*.28
+    }
+    const distance=Math.max(.0001,Math.hypot(v.vx,v.vy,v.vz)/HZ)
+    const d={x:v.vx/distance/HZ,y:v.vy/distance/HZ,z:v.vz/distance/HZ}
+    const terrain=a.physics.trace(v,d,distance)
+    const length=terrain?.t??distance
+    if(s.attack) {
+      const attack=s.attack
+      const contact=contacts(a,v,d,length,.12)[0]
+      if(contact) {
+        Object.assign(v,plus(v,d,contact.t))
+        if(s.radius<=0&&contact.foe)hit(a,attack,contact.foe,s.damage,0,contact.weak)
+        if(s.radius<=0&&contact.zone)damageZone(a,attack,contact.zone,s.damage)
+        detonate(a,s)
+        continue
+      }
+    } else {
+      const ward=[...a.members.values()].find(m=>alive(m)&&m.ward>0&&close(v,m.view,5))
+      if(ward) {
+        a.fx('shield',v,.8,10,{owner:ward.view.id})
+        ward.data.report.support+=Math.round(s.damage)
+        s.age=s.duration
+        continue
+      }
+      if([...a.members.values()].some(m=>alive(m)&&close(v,at(m.view,1),.85))||
+        a.structures.some(t=>t.view.hp>0&&close(v,t.view,1.2))||a.world.objectives.some(o=>close(v,o,1.5))) {
+        detonate(a,s)
+        continue
+      }
+    }
+    Object.assign(v,plus(v,d,length))
+    if(terrain) {
+      if(v.kind==='grenade'&&s.bounces<3) {
+        const n=terrain.normal,k=2*(v.vx*n.x+v.vy*n.y+v.vz*n.z)
+        v.vx=(v.vx-k*n.x)*.66;v.vy=(v.vy-k*n.y)*.66;v.vz=(v.vz-k*n.z)*.66
+        Object.assign(v,plus(v,n,.07))
+        s.bounces++
+      } else {
+        detonate(a,s)
+        continue
+      }
+    }
+    if(++s.age>=s.duration||Math.abs(v.x)>a.scene.bounds+2||Math.abs(v.z)>a.scene.bounds+2)detonate(a,s)
+  }
+}
+export function reload(m:Member) {
+  const h=active(m),tool=equipped(m)
+  if(h.reload||h.ammo[h.weapon]===h.capacity[h.weapon]||!weapons[tool.id].ammo)return
+  h.reload=Math.ceil(weapons[tool.id].reload/bonus(combine(buildOf(m).stats,tool.stats),'reload'))
+  h.draw=0
+}
+function melee(a:Arena,attack:Attack,power:number,range:number,alt:boolean) {
+  const m=attack.owner, p=m.view, id=attack.weapon
+  attack.heavy=[9,12].includes(id)
+  if(!alt) {
+    m.combo=m.comboEnd<a.tick?1:1+m.combo%3
+    m.comboEnd=a.tick+38
+    power*=1+(m.combo-1)*.14
+    if(m.combo===3&&attack.heavy)attack.stun=12
+  }
+  if(alt&&id===10) {
+    const d=direction(p.yaw)
+    slideBody(p,a.scene,d.x*6,d.z*6)
+    p.dodgeTicks=6
+    a.fx('dash',attack.origin,1,13,{owner:p.id,to:p})
+  }
+  if(alt&&id===11)attack.drain=25
+  const shock=alt&&id===12
+  if(alt) {
+    power*=1.33
+    if(id===9||shock) {
+      attack.knockback=shock?2.2:1.2
+      attack.stun=18
+      range*=shock?3.5:1.6
+    }
+  }
+  if(!alt)attack.knockback=attack.heavy?.34:0
+  range*=bonus(attack.stats,'splash',.4,1.8)
+  const theta=alt&&!shock?Math.PI:id===11?2.3:shock?.46:1.3
+  for(const e of a.foes) {
+    const v=e.view
+    if(!within(p,v,range+geometryOf(v).radius)||v.hp<=0||Math.abs(v.y-p.y)>4.4)continue
+    if(Math.abs(deltaAngle(toward(p,v),p.yaw))>theta)continue
+    if(!a.physics.clear(at(p,1.15),centerOf(v)))continue
+    hit(a,attack,e,power)
+  }
+  for(const z of a.zones)if(close(z.effect,p,range+1))damageZone(a,attack,z,power)
+  a.fx(alt&&attack.heavy?'shock':'strike',at(p,1),range,10,{owner:p.id,element:attack.element,to:plus(p,direction(p.yaw),range)})
+}
+
+export function fire(a:Arena,m:Member,frame:Input) {
+  if(!(a.inBattle||a.training)||m.view.state==='dead'||!inPlayState(m))return
+  const h=active(m),tool=equipped(m),p=m.view
+  const id=tool.id,w=weapons[id]
+  const alt=!!frame.alt
+  if(frame.reload)reload(m)
+  if(h.reload)return
+  if(id===13&&alt) {
+    if(!h.block) {
+      h.draw=0
+      a.fx('shield',at(p,1),1.35,12,{owner:p.id})
+      for(const e of a.foes)if(e.view.tell>0&&close(p,e.view,4)&&Math.abs(deltaAngle(toward(p,e.view),p.yaw))<1.6) {
+        const attack=originAttack(m,'weapon',tool,0,p)
+        control(a,attack,e,36)
+        hit(a,attack,e,130)
+      }
+    }
+    h.block=true
+    h.draw++
+    return
+  }
+  if(h.block){h.block=false;h.draw=0}
+  if(h.fire>0)return
+  if(id===14&&alt) {
+    for(const s of a.shells)if(s.remote&&s.attack?.owner===m&&s.age<s.duration)detonate(a,s)
+    h.fire=6
+    return
+  }
+  const drawMode=(id===5&&!alt)||(id===0&&(alt||h.draw>0))
+  const drawing=drawMode&&(id===5?frame.fire:alt)
+  if(drawing&&++h.draw<=(id===5?22:14))return
+  if(!frame.fire&&!alt&&!h.draw)return
+  const charge=h.draw
+  h.draw=0
+  const useAlt=alt||(id===0&&charge>0)
+  if(w.ammo&&h.ammo[h.weapon]<=0){reload(m);return}
+  if(w.ammo)h.ammo[h.weapon]--
+  const attack=originAttack(m,'weapon',tool,w.element,at(p,p.state==='down'?.65:1.35))
+  const stats=attack.stats
+  const aff=classes[h.classId].affinity.includes(id)?1.25:1
+  let power=w.damage*bonus(stats,'damage')*aff*(m.power>0?1.32:1)*(p.state==='down'?.52:1)
+  if(a.structures.some(t=>t.view.kind===3&&t.view.disabled<=0&&t.view.hp>0&&close(t.view,p,t.view.range)))power*=1.16
+  const range=w.range*bonus(stats,'range')
+  const rate=bonus(stats,'speed')*(m.boost>0?1.45:1)
+  let interval=w.interval
+  if(w.melee&&useAlt)interval*=1.8
+  if(id===3&&useAlt){interval=1.5;power*=1.08;h.ammo[h.weapon]=Math.max(0,h.ammo[h.weapon]-1)}
+  if(id===5&&!useAlt)interval=4
+  if(id===7&&useAlt)interval=3
+  if(id===0&&useAlt)interval=7
+  if(id===8&&useAlt)interval=32
+  if(id===3&&!useAlt) {
+    m.combo=m.comboEnd<a.tick?1:Math.min(20,m.combo+1)
+    m.comboEnd=a.tick+12
+    power*=1+m.combo*.014
+  }
+  h.fire=Math.max(1,Math.round(interval/rate))
+  if(w.melee) {
+    melee(a,attack,power,range,useAlt)
+    return
+  }
+  const extra=Math.min(4,stats.multishot??0)
+  for(let i=0;i<=extra;i++) {
+    const d=direction(p.yaw+(i===0?0:Math.ceil(i*.5)*.043*(i%2===1?1:-1)),p.pitch)
+    const damage=power*(i===0?1:.64)
+    switch(id) {
+      case 0:
+        if(useAlt) {
+          const hits=2+Math.min(4,Math.floor(charge/4))
+          for(let n=0;n<hits;n++)shoot(a,attack,d,range,damage*1.25)
+        } else shoot(a,attack,d,range,damage)
+        break
+      case 1:
+        if(useAlt)shoot(a,attack,d,range*1.3,damage*4,0,3.8)
+        else for(let j=0;j<8;j++) {
+          const pellet=j===0?d:direction(p.yaw+(a.roll()-.5)*.23,p.pitch+(a.roll()-.5)*.18)
+          shoot(a,attack,pellet,range,damage)
+        }
+        break
+      case 2:shoot(a,attack,d,range,damage*(useAlt?.78:1),useAlt?8:0,0,useAlt);break
+      case 3:shoot(a,attack,d,range,damage);break
+      case 4:
+        if(useAlt)for(const yaw of [-.25,0,.25])launch(a,attack,direction(p.yaw+yaw,p.pitch),damage*.48,'rocket',18,3.2,true)
+        else launch(a,attack,d,damage,'rocket',31,4.4)
+        break
+      case 5:
+        if(useAlt) {
+          const dest=aimPoint(a,m,range)
+          a.fx('mark',dest,4.6,14,{owner:p.id})
+          a.after(13,()=>{
+            for(let k=0;k<8;k++) {
+              const offset=plus(dest,direction(k*Math.PI/4),2)
+              a.fx('shot',at(offset,9),.09,8,{to:offset,owner:p.id})
+            }
+            area(a,attack,dest,4.6,damage*.72)
+          })
+        } else shoot(a,attack,d,range,damage*(.42+.83*charge/23),charge>=20?2:0)
+        break
+      case 6:shoot(a,attack,d,range,damage*(useAlt?.76:1),0,useAlt?2.7:0);break
+      case 7:
+        if(useAlt)shoot(a,attack,d,range,damage*.22,1,0,true)
+        else launch(a,attack,d,damage,'orb',32,2.2)
+        break
+      case 8:
+        if(useAlt) {
+          const dest=aimPoint(a,m,range)
+          a.fx('explosion',dest,5,16,{element:attack.element,owner:p.id})
+          area(a,attack,dest,5,damage*4.6)
+        } else shoot(a,attack,d,range,damage)
+        break
+      case 14:launch(a,attack,d,damage,'grenade',18,4.2);break
+    }
+  }
+}
+function inPlayState(m:Member){return m.view.state==='alive'||m.view.state==='down'}
+

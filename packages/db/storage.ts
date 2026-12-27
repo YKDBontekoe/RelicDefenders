@@ -1,0 +1,391 @@
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { and, asc, eq, inArray, sql, type AnyColumn } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import type { Pool, PoolClient } from 'pg';
+import { currencies, fits } from '../progression/catalog';
+import { freshProfile, type Source } from '../progression/profile';
+import { requireRule } from '../progression/loot';
+import { refreshChallenges, updateCollection } from '../progression/collection';
+import type { Gear, Profile, Realm, Rune } from '../progression/types';
+import * as db from './schema';
+import { parseId, parseRealm, displayName } from './validation';
+
+export const connect = (pool: Pool | PoolClient) => drizzle(pool);
+export type Database = ReturnType<typeof connect>;
+export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+export const context = (): Source => ({
+  now: Date.now(),
+  uuid: randomUUID,
+  rand: () => randomInt(0x100000000) / 0x100000000,
+});
+export const person = (p: Pick<Profile, 'id' | 'name' | 'code'>) => ({
+  id: p.id,
+  name: p.name,
+  code: p.code,
+});
+export const seasonLock = 530011;
+export const marketLock = 530012;
+export const authLock = 530013;
+export const schemaLock = 530014;
+export const newCode = () => randomBytes(5).toString('hex').toUpperCase();
+export async function activeSeason(tx: Tx) {
+  const [row] = await tx.select().from(db.seasons).where(eq(db.seasons.active, true));
+  requireRule(row, 'No active season.');
+  return row.name;
+}
+/** Operations take the season fence, then market lock when needed, then player
+ * rows in stable ID order. No transaction commits before every debit, transfer,
+ * receipt and outbox event has been written. */
+export async function fence(tx: Tx, market = false) {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(${seasonLock})`);
+  if (market) await tx.execute(sql`SELECT pg_advisory_xact_lock(${marketLock})`);
+}
+export async function lockPlayers(tx: Tx, ids: string[]) {
+  const keys = [...new Set(ids.map(parseId))];
+  const rows = await tx
+    .select()
+    .from(db.players)
+    .where(inArray(db.players.id, keys))
+    .orderBy(asc(db.players.id))
+    .for('update');
+  requireRule(rows.length === keys.length, 'Player not found.');
+  return rows;
+}
+export async function ensureIdentity(tx: Tx, authId: string, name?: string) {
+  requireRule(typeof authId === 'string' && authId.length > 0 && authId.length <= 256, 'Invalid identity.');
+  const [row] = await tx.select().from(db.identities).where(eq(db.identities.authId, authId));
+  if (row) {
+    requireRule(!row.convertedTo, 'Guest upgraded. Sign in with the linked account.');
+    return row.player;
+  }
+  const id = randomUUID();
+  await tx.insert(db.players).values({ id, code: newCode(), name: displayName(name), cosmetics: [0] });
+  await tx.insert(db.identities).values({ player: id, authId });
+  return id;
+}
+export const scope = (table: { owner: AnyColumn; realm: AnyColumn }, owner: string, realm: Realm) =>
+  and(eq(table.owner, owner), eq(table.realm, realm));
+export async function seen(tx: Tx, owner: string, realm: Realm, operation: string) {
+  const [row] = await tx
+    .select({ revision: db.receipts.revision })
+    .from(db.receipts)
+    .where(and(scope(db.receipts, owner, realm), eq(db.receipts.operation, operation)));
+  return !!row;
+}
+export async function journal(
+  tx: Tx,
+  p: Profile,
+  operation: string,
+  kind: string,
+  details: Record<string, unknown> = {},
+) {
+  const common = { owner: p.id, realm: p.realm, operation, kind };
+  await tx.insert(db.receipts).values({ ...common, revision: p.revision, details });
+  await tx.insert(db.outbox).values({ ...common, id: randomUUID() });
+}
+type Player = typeof db.players.$inferSelect;
+type Indexed = { id: string };
+const byOrder = <T extends Indexed>(values: T[], ids: string[]) => {
+  const lookup = new Map(values.map((v) => [v.id, v]));
+  requireRule(
+    values.length === ids.length && ids.every((id) => lookup.has(id)),
+    'Incomplete ownership records.',
+  );
+  return ids.map((id) => lookup.get(id)!);
+};
+function balances(p: Profile) {
+  const result: Record<string, number> = { ...p.money };
+  for (const field of ['eggs', 'materials', 'effects'] as const)
+    p[field].forEach((value, i) => (result[field + '-' + i] = value));
+  return result;
+}
+function snapshot(p: Profile) {
+  const {
+    id,
+    realm,
+    code,
+    name,
+    revision,
+    heroes,
+    deck,
+    items,
+    runes,
+    money,
+    cosmetics,
+    pets,
+    collection,
+    ...state
+  } = p;
+  return {
+    ...state,
+    order: {
+      heroes: heroes.map((v) => v.id),
+      items: items.map((v) => v.id),
+      runes: runes.map((v) => v.id),
+      pets: pets.map((v) => v.id),
+    },
+  };
+}
+export async function readProfile(
+  tx: Tx,
+  player: Player,
+  realm: Realm,
+  now: number,
+  init = true,
+): Promise<Profile> {
+  const { id, name, code, cosmetics } = player;
+  parseRealm(realm);
+  const rows = await tx.select().from(db.realms).where(eq(db.realms.owner, id));
+  const row = rows.find((r) => r.realm === realm);
+  const collection = rows.find((r) => r.realm !== realm)?.state.discovered ?? [];
+  if (!row) {
+    requireRule(init, 'This player has not entered this realm.');
+    const season = realm === 'eternal' ? 'eternal' : await activeSeason(tx);
+    const p = freshProfile(id, code, name, realm, season, now);
+    p.cosmetics = [...cosmetics];
+    p.collection = collection;
+    updateCollection(p);
+    const operation = 'create:' + season;
+    await writeProfiles(tx, [{ after: p }], operation, 'create');
+    return p;
+  }
+  const { order, ...state } = row.state;
+  const heroRows = await tx
+    .select()
+    .from(db.heroes)
+    .where(scope(db.heroes, id, realm));
+  const items = await tx
+    .select()
+    .from(db.inventory)
+    .where(scope(db.inventory, id, realm));
+  const pets = await tx
+    .select()
+    .from(db.companions)
+    .where(scope(db.companions, id, realm));
+  const money = await tx
+    .select()
+    .from(db.balances)
+    .where(scope(db.balances, id, realm));
+  const wallet = { gold: 0, essence: 0, crystals: 0, valor: 0 };
+  const index = new Map(money.map((v) => [v.currency, v.amount]));
+  for (const key of currencies) {
+    requireRule(index.has(key), 'Missing account balance.');
+    wallet[key] = index.get(key)!;
+  }
+  const p: Profile = {
+    ...state,
+    id,
+    realm,
+    name,
+    code,
+    cosmetics: [...cosmetics],
+    revision: row.revision,
+    collection,
+    heroes: byOrder(
+      heroRows.map((v) => v.data),
+      order.heroes,
+    ),
+    deck: heroRows
+      .filter((v) => v.slot !== null)
+      .sort((a, b) => a.slot! - b.slot!)
+      .map((v) => v.id),
+    items: byOrder(
+      items.filter((v) => v.kind === 'gear').map((v) => v.data as Gear),
+      order.items,
+    ),
+    runes: byOrder(
+      items.filter((v) => v.kind === 'rune').map((v) => v.data as Rune),
+      order.runes,
+    ),
+    pets: byOrder(
+      pets.map((v) => v.data),
+      order.pets,
+    ),
+    money: wallet,
+  };
+  for (const [key, value] of Object.entries(balances(p)))
+    requireRule((index.get(key) ?? 0) === value, 'Inventory and ledger disagree.');
+  refreshChallenges(p, now);
+  updateCollection(p);
+  return p;
+}
+export async function openProfiles(tx: Tx, ids: string[], realm: Realm, now: number) {
+  const players = await lockPlayers(tx, ids);
+  const profiles = new Map<string, Profile>();
+  for (const player of players) profiles.set(player.id, await readProfile(tx, player, realm, now));
+  return ids.map((id) => profiles.get(id)!);
+}
+export interface Change {
+  before?: Profile;
+  after: Profile;
+}
+type RowSet = {
+  heroes: (typeof db.heroes.$inferInsert)[];
+  inventory: (typeof db.inventory.$inferInsert)[];
+  companions: (typeof db.companions.$inferInsert)[];
+};
+function normalise(p: Profile): RowSet {
+  const key = { owner: p.id, realm: p.realm };
+  const ids = new Set<string>();
+  const parents = new Map<string, { parent: string; slot: number }>();
+  const petOwners = new Map<string, string>();
+  const register = (id: string) => {
+    requireRule(!ids.has(id), 'Duplicate instance.');
+    ids.add(id);
+  };
+  const attach = (id: string, parent: string, slot: number) => {
+    requireRule(!parents.has(id), 'Equipment is already in use.');
+    parents.set(id, { parent, slot });
+  };
+  const gear = new Map(p.items.map((i) => [i.id, i]));
+  const rune = new Map(p.runes.map((i) => [i.id, i]));
+  requireRule(
+    p.deck.length <= 4 &&
+      new Set(p.deck).size === p.deck.length &&
+      p.deck.every((id) => p.heroes.some((h) => h.id === id)),
+    'Invalid deck.',
+  );
+  const heroes = p.heroes.map((h) => {
+    register(h.id);
+    requireRule(h.gear.length === 16, 'Invalid equipment layout.');
+    h.gear.forEach((id, slot) => {
+      if (!id) return;
+      const g = gear.get(id);
+      requireRule(g && fits(g, slot) && g.location === 'equipped', 'Missing equipped item.');
+      attach(id, h.id, slot);
+    });
+    if (h.pet) {
+      requireRule(
+        p.pets.some((pet) => pet.id === h.pet) && !petOwners.has(h.pet),
+        'Missing or duplicate companion.',
+      );
+      petOwners.set(h.pet, h.id);
+    }
+    const slot = p.deck.indexOf(h.id);
+    return { ...key, id: h.id, slot: slot < 0 ? null : slot, data: h };
+  });
+  const inventory: RowSet['inventory'] = p.items.map((i) => {
+    register(i.id);
+    const location = parents.get(i.id);
+    requireRule(!!location === (i.location === 'equipped'), 'Equipped item has no owner.');
+    i.sockets.forEach((id, slot) => {
+      if (!id) return;
+      requireRule(rune.has(id) && !rune.get(id)!.escrow && i.location !== 'escrow', 'Missing socketed rune.');
+      attach(id, i.id, slot);
+    });
+    return { ...key, id: i.id, kind: 'gear', location: i.location, ...location, data: i };
+  });
+  for (const r of p.runes) {
+    register(r.id);
+    const link = parents.get(r.id);
+    inventory.push({
+      ...key,
+      id: r.id,
+      kind: 'rune',
+      location: r.escrow ? 'escrow' : link ? 'socket' : 'bag',
+      ...link,
+      data: r,
+    });
+  }
+  const companions = p.pets.map((pet) => {
+    register(pet.id);
+    return { ...key, id: pet.id, hero: petOwners.get(pet.id) ?? null, data: pet };
+  });
+  return { heroes, inventory, companions };
+}
+function diff<T extends Indexed>(previous: T[], next: T[]) {
+  const before = new Map(previous.map((v) => [v.id, JSON.stringify(v)]));
+  const insert = next.filter((v) => {
+    if (before.get(v.id) === JSON.stringify(v)) {
+      before.delete(v.id);
+      return false;
+    }
+    return true;
+  });
+  return { remove: [...before.keys()], insert };
+}
+/** Delete changed locations on both sides before inserting either side. Each
+ * row retains its UUID. Unchanged payloads stay in place, even on large saves. */
+export async function writeProfiles(
+  tx: Tx,
+  changes: Change[],
+  operation: string,
+  kind: string,
+  details: Record<string, unknown> = {},
+) {
+  const pending: RowSet = { heroes: [], inventory: [], companions: [] };
+  for (const { before, after: p } of changes) {
+    updateCollection(p);
+    const prev = before ? normalise(before) : { heroes: [], inventory: [], companions: [] };
+    const next = normalise(p);
+    const hero = diff(prev.heroes, next.heroes);
+    const inventory = diff(prev.inventory, next.inventory);
+    const pets = diff(prev.companions, next.companions);
+    const owner = p.id,
+      realm = p.realm;
+    if (hero.remove.length)
+      await tx
+        .delete(db.heroes)
+        .where(and(scope(db.heroes, owner, realm), inArray(db.heroes.id, hero.remove)));
+    if (inventory.remove.length)
+      await tx
+        .delete(db.inventory)
+        .where(and(scope(db.inventory, owner, realm), inArray(db.inventory.id, inventory.remove)));
+    if (pets.remove.length)
+      await tx
+        .delete(db.companions)
+        .where(and(scope(db.companions, owner, realm), inArray(db.companions.id, pets.remove)));
+    pending.heroes.push(...hero.insert);
+    pending.inventory.push(...inventory.insert);
+    pending.companions.push(...pets.insert);
+    p.revision = (before?.revision ?? 0) + 1;
+    const state = snapshot(p);
+    await tx
+      .insert(db.realms)
+      .values({ owner, realm, state, revision: p.revision })
+      .onConflictDoUpdate({
+        target: [db.realms.owner, db.realms.realm],
+        set: { state, revision: p.revision },
+      });
+    if (!before || p.name !== before.name || p.cosmetics.length !== before.cosmetics.length) {
+      await tx
+        .update(db.players)
+        .set({ name: p.name, cosmetics: p.cosmetics })
+        .where(eq(db.players.id, owner));
+    }
+    const old = before ? balances(before) : {};
+    const changed = Object.entries(balances(p)).filter(
+      ([currency, n]) =>
+        n !== (old[currency] ?? 0) || (!before && currencies.includes(currency as keyof Profile['money'])),
+    );
+    if (changed.length) {
+      const amounts = changed.map(([currency, amount]) => {
+        requireRule(Number.isSafeInteger(amount) && amount >= 0, 'Invalid permanent balance.');
+        return { owner, realm, currency, amount };
+      });
+      await tx
+        .insert(db.balances)
+        .values(amounts)
+        .onConflictDoUpdate({
+          target: [db.balances.owner, db.balances.realm, db.balances.currency],
+          set: { amount: sql`excluded.amount` },
+        });
+      await tx
+        .insert(db.ledger)
+        .values(
+          amounts.map(({ currency, amount }) => ({
+            owner,
+            realm,
+            currency,
+            operation,
+            change: amount - (old[currency] ?? 0),
+            balance: amount,
+          })),
+        );
+    }
+    await journal(tx, p, operation, kind, details);
+  }
+  if (pending.heroes.length) await tx.insert(db.heroes).values(pending.heroes);
+  if (pending.inventory.length) await tx.insert(db.inventory).values(pending.inventory);
+  if (pending.companions.length) await tx.insert(db.companions).values(pending.companions);
+}
