@@ -3,6 +3,8 @@ from email.message import Message
 import importlib.util
 from io import BytesIO
 import pathlib
+import shutil
+import subprocess
 import tempfile
 import time
 import unittest
@@ -152,6 +154,57 @@ class ReleasePolicy(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     listener.verify_identity("example", digest)
             keys.assert_not_called()
+
+
+class ImagePull(unittest.TestCase):
+    """Run the actual installer in a temporary stack up to its first pull."""
+
+    def attempt(self, has_login=False):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            release = root / "infra/release"
+            release.mkdir(parents=True)
+            installer = release / "apply.sh"
+            shutil.copyfile(pathlib.Path(__file__).with_name("apply.sh"), installer)
+            profile = root / ".production/public-pull"
+            if has_login:
+                profile.mkdir(parents=True)
+                (profile / "config.json").write_text("{}")
+            # Shadow both external services. Stop on the first pull, without
+            # touching a local Docker daemon even when a test fails.
+            for command, script in {
+                "flock": "exit 0",
+                "docker": """
+case "$1" in
+  compose) exit 0 ;;
+  --config) echo "$@" > request; exit 72 ;;
+  *) exit 99 ;;
+esac
+""",
+            }.items():
+                stub = root / command
+                stub.write_text("#!/bin/sh\n" + script + "\n")
+                stub.chmod(0o700)
+            digest = "sha256:" + "2" * 64
+            result = subprocess.run(
+                ["bash", str(installer), digest, SHA], capture_output=True,
+                env={"PATH": f"{root}:/usr/bin:/bin", "HOME": str(root)}, check=False)
+            request = root / "request"
+            if has_login:
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(b"empty Docker profile", result.stderr)
+                self.assertFalse(request.exists())
+            else:
+                self.assertEqual(result.returncode, 72, result.stderr)
+                self.assertTrue(profile.is_dir())
+                self.assertEqual(request.read_text().strip(),
+                                 f"--config .production/public-pull pull --quiet ghcr.io/ykdbontekoe/relicdefenders@{digest}")
+
+    def test_pulls_exact_image_with_a_dedicated_profile(self):
+        self.attempt()
+
+    def test_refuses_a_profile_with_registry_credentials(self):
+        self.attempt(has_login=True)
 
 
 if __name__ == "__main__":

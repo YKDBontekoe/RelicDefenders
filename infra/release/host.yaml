@@ -4,6 +4,7 @@ services:
   game:
     image: ${RELIC_IMAGE:?Specify the approved immutable digest}
     build: !reset null
+    pull_policy: never
     mem_limit: 1800m
     pids_limit: 200
     healthcheck:

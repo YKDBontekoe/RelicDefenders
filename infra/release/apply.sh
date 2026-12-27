@@ -54,7 +54,11 @@ fail_safe() {
 trap fail_safe EXIT
 trap 'exit 1' INT TERM
 dc config --quiet
-docker pull --quiet "$image"
+# The game package is public. Do not send credentials for other stacks to GHCR.
+# Compose reuses this local digest, including when restoring a prior release.
+mkdir -p "$state/public-pull"
+[[ ! -e "$state/public-pull/config.json" ]] || { echo "Expected an empty Docker profile." >&2; exit 1; }
+docker --config "$state/public-pull" pull --quiet "$image"
 [[ $(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image") == "$sha" ]]
 if [[ $old == "$image" ]] && release_ready "$sha"; then echo "$sha is already live."; exit 0; fi
 if [[ -n "$old" ]]; then
