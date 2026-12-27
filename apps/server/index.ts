@@ -13,7 +13,7 @@ import { protocol } from '../../packages/contracts';
 import { GameStore } from '../../packages/db';
 import { validateProgression, type Action, type Realm, type SocialAction } from '../../packages/progression';
 import { initPhysics } from '../../packages/sim';
-import { registerAuth, emailEnabled, mailEnabled } from './auth';
+import { registerAuth, passkeysEnabled } from './auth';
 import { port, origin, allowed, built, content, prod, providers, databaseUrl, redisUrl } from './config';
 import { metrics } from './metrics';
 import { registerGame, rooms, active, admit, requireStation } from './rooms';
@@ -113,8 +113,8 @@ app.get('/api/release', async () => ({
   content,
   protocol,
   providers: Object.keys(providers),
-  email: emailEnabled,
-  mail: mailEnabled,
+  username: true,
+  passkey: passkeysEnabled,
   ice: process.env.ICE_URL || '',
 }));
 console.log('Connecting to local services…');

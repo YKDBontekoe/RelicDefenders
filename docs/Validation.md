@@ -6,7 +6,7 @@ These results describe measured scenarios on 27 December 2026. The [quality guid
 
 ## Gameplay and saves
 
-The local game used protocol **5**. The browser, hunt, latency and integration checks used shared content **f4ae9887eed6214fe45f**. The earlier endurance sample used **0b6156bbcd56f7d16d7b**, before the 0.65 m adjustment to both Emberfall launch pads. This fingerprint covers shared rule code. It stays the same when only the browser renderer, audio, server wrapper or deployment changes. Use a release's Git commit and manifest for exact builds.
+The local game used protocol **5**. The account update uses shared content **feeabaee0e9c157a3083**. The earlier browser, Boss Hunt, latency and integration checks used **f4ae9887eed6214fe45f**. The earlier endurance sample used **0b6156bbcd56f7d16d7b**, before the 0.65 m adjustment to both Emberfall launch pads. This fingerprint covers shared rule code. It stays the same when only the browser renderer, audio, server wrapper or deployment changes. Use a release's Git commit and manifest for exact builds.
 
 | Scenario                      | Evidence                                                                                                                                                                                                                                                                                  | Reproduce                                          |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -19,6 +19,12 @@ The local game used protocol **5**. The browser, hunt, latency and integration c
 | Account inventory and economy | The browser completed all 16 equipment slots, pet and rune upgrades, the forge recipes, a purchase, payout, revised trade and fortress decoration across reload. A late-game fixture was delivered twice and granted once.                                                                | `npm run test:collection`                          |
 
 The collection fixture exercises interfaces and settlement rules. It does not measure time to earn a full equipment set. The hunt uses only live encounter rewards. Controller checks simulate the Gamepad API. Timings are local observations from this test machine. They vary with hardware, room load and the actual internet connection.
+
+## Guest upgrade and passkeys
+
+The account update passed all 270 integration tests, the network service checks and all ten Chrome scenarios. On the same desktop, walking and sprinting each covered 62 measured frame intervals without a duplicate. The p95 times were 16.7 and 16.8 ms respectively. [The migration test](../tests/auth.test.ts) started with a guest, session and inventory using the earlier authentication schema. It installed the new tables and linked the guest. The former cookie stopped working, while a new username sign-in reached the same hero, items, pet and balances. A missing guest cookie prevented registration from creating an empty replacement save.
+
+[The Chrome scenario](../tests/browser.account.ts) rejected an occupied username on an existing guest without losing progress. Retrying under a free name preserved that save. It tested a new account, a password change, sign-in with a different case, authenticator enrollment, time-based codes and a recovery code. A second clean browser profile used [a virtual passkey](../tests/browser.passkey.ts) to load the same player record. Renaming and removing the credential succeeded. Its next sign-in attempt was refused. An emulated phone also signed in by password with WebAuthn unavailable.
 
 ## Phone layout and graphics
 
@@ -50,6 +56,6 @@ To repeat on an **isolated disposable local game**, point `TEST_ORIGIN` at its l
 
 - Review captures as well as assertions. A successful victory test can still expose camera clipping, obscured prompts or a visible texture seam.
 - The GPU runs cover the tested desktop hardware. Check additional Windows and Linux GPU drivers, physical phones, tablets and gamepads, mixed input devices, different refresh rates and long sessions on lower-end hardware before making wider performance claims.
-- The browser suite uses disposable mail and login flows. Real SMTP delivery, Google and Discord callbacks, cross-network voice negotiation, password recovery by mail and a physical second device need their own configured tests.
+- Account scenarios use disposable logins and virtual authenticators. Check physical passkeys, device sync, Google and Discord callbacks and cross-network voice negotiation separately.
 - A local restore drill and retry tests exercise persistence. Separately test a protected off-host backup, restore timing and operational alerts for the production installation.
 - Neither a verified image nor a successful local run proves the public site is serving it. Compare the public release metadata and clients as described in [the release runbook](Deploy.md).

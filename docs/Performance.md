@@ -113,7 +113,7 @@ npm run build
 npm run bench:browser
 ```
 
-The benchmark uses a free loopback port, a disposable PostgreSQL database and a fresh Chrome profile. The server serves the production Vite assets with local test authentication and no external sign-in or mail providers. It creates private invitations for the additional players. The runner closes the room, shuts down the server and drops its database. It replaces `.artifacts/quality/bench.jsonl` on each run. The file contains machine and build metadata followed by one record per measured phase. It includes no packet contents, invite codes, audio recordings or account details.
+The benchmark uses a free loopback port, a disposable PostgreSQL database and a fresh Chrome profile. The server serves the production Vite assets with local test authentication and no external sign-in providers. It creates private invitations for the additional players. The runner closes the room, shuts down the server and drops its database. It replaces `.artifacts/quality/bench.jsonl` on each run. The file contains machine and build metadata followed by one record per measured phase. It includes no packet contents, invite codes, audio recordings or account details.
 
 The defaults are 1920 × 1080 (16∶9) and 3840 × 1080 (32∶9), with 1, 4 and 8 party members at each resolution. Override one or more dimensions for a short diagnostic run.
 

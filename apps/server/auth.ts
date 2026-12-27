@@ -1,17 +1,27 @@
 import { betterAuth } from 'better-auth';
 import { getMigrations } from 'better-auth/db/migration';
-import { anonymous, twoFactor } from 'better-auth/plugins';
+import { anonymous, twoFactor, username } from 'better-auth/plugins';
+import { passkey } from '@better-auth/passkey';
 import { fromNodeHeaders } from 'better-auth/node';
 import { randomInt } from 'node:crypto';
-import { createTransport } from 'nodemailer';
+import { isIP } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { origin, providers, secret, prod, port } from './config';
+import {
+  authRequest,
+  authResponse,
+  linkedOnly,
+  needsRecent,
+  permitted,
+  recentSeconds,
+  usernameFormat,
+} from './auth-routes';
 
-const smtp =
-  process.env.SMTP_URL && process.env.MAIL_FROM ? createTransport(process.env.SMTP_URL) : undefined;
-export const emailEnabled = !!smtp || !prod;
-export const mailEnabled = !!smtp;
+const site = new URL(origin);
+export const passkeysEnabled =
+  !isIP(site.hostname.replace(/^\[|\]$/g, '')) &&
+  (site.protocol === 'https:' || site.hostname === 'localhost');
 function randomName() {
   const noun = [
     'Ash',
@@ -42,6 +52,7 @@ function randomName() {
   ];
   return noun[randomInt(noun.length)] + title[randomInt(title.length)] + ' ' + randomInt(100, 999);
 }
+
 export async function registerAuth(
   app: FastifyInstance,
   pool: Pool,
@@ -54,43 +65,36 @@ export async function registerAuth(
     secret: secret(),
     database: pool,
     socialProviders: providers,
-    session: { expiresIn: 60 * 60 * 24 * 90, updateAge: 86400 },
+    session: { expiresIn: 60 * 60 * 24 * 90, updateAge: 86400, freshAge: recentSeconds },
     rateLimit: {
       enabled: true,
       window: 60,
       max: 240,
-      customRules: { '/sign-in/anonymous': { window: 60, max: 24 } },
+      customRules: {
+        '/sign-in/anonymous': { window: 60, max: 24 },
+        '/sign-up/email': { window: 60, max: 8 },
+        '/sign-in/username': { window: 60, max: 12 },
+        '/passkey/*': { window: 60, max: 36 },
+      },
     },
-    emailAndPassword: {
-      enabled: emailEnabled,
-      minPasswordLength: 10,
-      requireEmailVerification: mailEnabled,
-      sendResetPassword: smtp
-        ? async ({ user, url }) => {
-            await smtp.sendMail({
-              from: process.env.MAIL_FROM,
-              to: user.email,
-              subject: 'Reset your Relic Defenders password',
-              text: 'Choose a new password at ' + url + '\nIgnore this email if you did not request a reset.',
-            });
-          }
-        : undefined,
-    },
-    emailVerification: smtp
-      ? {
-          autoSignInAfterVerification: true,
-          sendOnSignUp: true,
-          sendVerificationEmail: async ({ user, url }) => {
-            await smtp.sendMail({
-              from: process.env.MAIL_FROM,
-              to: user.email,
-              subject: 'Verify your Relic Defenders account',
-              text: 'Open this link in the browser you used to play to verify your account.\n\n' + url,
-            });
-          },
-        }
-      : undefined,
+    emailAndPassword: { enabled: true, minPasswordLength: 10, maxPasswordLength: 128 },
     plugins: [
+      username({
+        minUsernameLength: 3,
+        maxUsernameLength: 24,
+        immutableUsername: true,
+        usernameValidator: (v) => usernameFormat.test(v),
+      }),
+      passkey({
+        rpID: site.hostname,
+        rpName: 'Relic Defenders',
+        origin,
+        authenticatorSelection: {
+          residentKey: 'required',
+          requireResidentKey: true,
+          userVerification: 'required',
+        },
+      }),
       anonymous({
         generateName: randomName,
         disableDeleteAnonymousUser: true,
@@ -106,28 +110,65 @@ export async function registerAuth(
   const migrations = await getMigrations(auth.options);
   if (migrations.toBeCreated.length || migrations.toBeAdded.length || migrations.toBeAddedIndexes.length)
     await migrations.runMigrations();
+  const session = (headers: Headers) => auth.api.getSession({ headers });
   app.route({
     method: ['POST', 'GET'],
     url: '/api/auth/*',
     handler: async (req, res) => {
+      const path = req.url.split('?')[0].slice('/api/auth/'.length);
+      if (!permitted(req.method, path) || (!passkeysEnabled && path.startsWith('passkey/')))
+        return res.code(404).send({ message: 'Account action unavailable.' });
+      if (req.method === 'POST' && req.headers['content-type']?.split(';')[0] !== 'application/json')
+        return res.code(415).send({ message: 'Send JSON.' });
       const headers = fromNodeHeaders(req.headers);
       headers.delete('content-length');
       headers.set('x-forwarded-for', req.ip);
       headers.set('x-real-ip', req.ip);
-      // Build the URL from a configured canonical origin, never an incoming Host value.
-      const body =
-        req.body === undefined
-          ? undefined
-          : headers.get('content-type')?.includes('application/x-www-form-urlencoded')
-            ? new URLSearchParams(req.body as Record<string, string>)
-            : JSON.stringify(req.body);
-      const result = await auth.handler(new Request(origin + req.url, { headers, method: req.method, body }));
+      const current =
+        linkedOnly(path) ||
+        path === 'sign-in/username' ||
+        path === 'passkey/verify-authentication' ||
+        path === 'sign-up/username'
+          ? await session(headers)
+          : null;
+      if (linkedOnly(path)) {
+        if (!current || current.user.isAnonymous)
+          return res.code(403).send({ message: 'Link your guest save to an account first.' });
+        if (needsRecent(path, current.session.createdAt))
+          return res.code(403).send({ message: 'Sign out and back in to manage your passkeys.' });
+      }
+      if (
+        current?.user.isAnonymous &&
+        (path === 'sign-in/username' || path === 'passkey/verify-authentication')
+      )
+        return res.code(409).send({ message: 'Link your guest to a new account before switching saves.' });
+      if (current && !current.user.isAnonymous && path === 'sign-up/username')
+        return res.code(409).send({ message: 'Sign out before creating another account.' });
+      const route = authRequest(path, req.body, randomName);
+      // Never create a blank account if a guest cookie expired while the form was open.
+      // Likewise, don't transfer a different tab's guest when starting from the title screen.
+      if (path === 'sign-up/username' && !!route.linkGuest !== !!current?.user.isAnonymous)
+        return res.code(409).send({
+          message: 'Your session changed. Reload the game and check your guest save before linking.',
+        });
+      const url = new URL('/api/auth/' + route.path, origin);
+      // Only social callbacks need URL parameters. The host always comes from configuration.
+      if (path.startsWith('callback/')) url.search = new URL(req.url, origin).search;
+      const body = route.data === undefined ? undefined : JSON.stringify(route.data);
+      const result = await auth.handler(new Request(url, { headers, method: req.method, body }));
       result.headers.forEach((v, k) => {
-        if (k !== 'set-cookie') res.header(k, v);
+        if (!['content-length', 'set-cookie', 'content-type'].includes(k)) res.header(k, v);
       });
       for (const cookie of result.headers.getSetCookie()) res.header('set-cookie', cookie);
-      return res.status(result.status).send(Buffer.from(await result.arrayBuffer()));
+      res.status(result.status);
+      if (result.headers.get('content-type')?.includes('application/json')) {
+        const data: unknown = await result.json();
+        if (result.ok) return res.send(authResponse(path, data, current?.user));
+        return res.send(data);
+      }
+      if (result.headers.has('content-type')) res.header('content-type', result.headers.get('content-type')!);
+      return res.send(Buffer.from(await result.arrayBuffer()));
     },
   });
-  return async (headers: Headers) => await auth.api.getSession({ headers });
+  return session;
 }

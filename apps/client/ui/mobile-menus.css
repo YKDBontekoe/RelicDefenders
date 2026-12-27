@@ -5,13 +5,13 @@
 /* Preserve the focused field when a keyboard occupies most of the screen.
    Some browsers resize the layout viewport, others only the visual one. */
 [data-keyboard] .login:has(.authForm),
-[data-touch-ui] .login:has(.authForm input:focus) {
+[data-touch-ui] .login:has(.authForm:focus-within) {
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: 'brand scene';
   padding-block: var(--safe-top) 0;
   gap: 0;
 }
-:is([data-keyboard], [data-touch-ui]) .login:has(.authForm input:focus) :is(.brand, footer) {
+:is([data-keyboard], [data-touch-ui]) .login:has(.authForm:focus-within) :is(.brand, footer) {
   display: none;
 }
 [data-keyboard] .shell:has(:is(input, textarea):focus) .paneSwitch {
@@ -23,14 +23,14 @@
   }
 }
 @media (orientation: portrait), (max-width: 519px) {
-  [data-touch-ui] .login:has(.authForm input:focus) {
+  [data-touch-ui] .login:has(.authForm:focus-within) {
     grid-template-areas: 'enter';
     grid-template-columns: minmax(0, 1fr);
   }
-  [data-touch-ui] .login:has(.authForm input:focus) :is(.sceneWindow, .corner) {
+  [data-touch-ui] .login:has(.authForm:focus-within) :is(.sceneWindow, .corner) {
     display: none;
   }
-  [data-touch-ui] .login .authForm:has(input:focus) {
+  [data-touch-ui] .login .authForm:focus-within {
     max-height: 100%;
   }
 }

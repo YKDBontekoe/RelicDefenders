@@ -68,6 +68,12 @@ Check the tunnel ID in the command output. Always specify the game configuration
 
 After a trusted host update, run the tests and bootstrap again. When no rollout is underway, restart `relicdefenders-release.service` if the receiver changed. Restart `relicdefenders-tunnel.service` only for a route or tunnel configuration change during an approved maintenance window. Restarting the tunnel interrupts live sockets.
 
+## Accounts across a release
+
+The username and passkey release adds Better Auth columns and a passkey table. The application migrates them on start. Preserve the PostgreSQL data, `AUTH_SECRET`, hostname, HTTPS origin and cookie settings to retain guest sessions. No SMTP credentials are required. The initial public installation had guest sign-in only. If upgrading a separate installation that previously issued email logins, arrange usernames for those credential accounts in a tested migration first. Existing anonymous guests can upgrade in the original browser.
+
+The public `/api/release` response should show `username: true` and `passkey: true` on the canonical HTTPS origin. Verify a controlled account through its device prompt. Keep recovery codes, QR images, cookies and login details out of operational logs. The repeatable [account tests](CodeQuality.md#browser-checks-for-accounts-and-parties) run in a disposable local installation.
+
 ## Check health and recover
 
 Run the following on the host in `~/stacks/relicdefenders`. Run the final block only after the first successful release.
@@ -108,4 +114,4 @@ GAME_URL=https://relicdefenders.ykdbonte.dev OUTPUT=.artifacts/public node --imp
 
 A failed replacement attempts to restore the previous image and resume admissions. On the first installation there is no previous version. Public verification failures after the host has committed a release need operator review. For a known-bad game change, revert the affected source on main and publish a fresh approved release. Confirm compatibility with every applied migration and pending reward. Never restore an old database merely to revert application code.
 
-Host dumps under `.production/backup` contain private player data. They are local, access-restricted PostgreSQL dumps, without application secrets or a separately encrypted off-host copy. Plan independent encrypted backups, retention, disk alerts and a tested restore to an isolated database. Check restored balances, escrow, receipts and pending rewards before any deliberate cutover. Protect the session secret and registry access separately. Only enable SMTP, social providers or an ICE service after configuring them for the production origin and testing them.
+Host dumps under `.production/backup` contain private player data. They are local, access-restricted PostgreSQL dumps, without application secrets or a separately encrypted off-host copy. Plan independent encrypted backups, retention, disk alerts and a tested restore to an isolated database. Check restored balances, escrow, receipts and pending rewards before any deliberate cutover. Protect the session secret and registry access separately. Only enable social providers or an ICE service after configuring them for the production origin and testing them.

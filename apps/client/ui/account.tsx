@@ -1,6 +1,6 @@
 import { batch } from '@preact/signals';
 import { useState } from 'preact/hooks';
-import { Clock, Copy, Globe2, LogOut, ShieldCheck, Trophy, Link2, Mail } from 'lucide-preact';
+import { Clock, Copy, Globe2, LogOut, ShieldCheck, Trophy, Link2, KeyRound } from 'lucide-preact';
 import { startChoice } from '../../../packages/contracts';
 import type { Realm } from '../../../packages/progression';
 import {
@@ -32,6 +32,9 @@ import {
 import { editId } from './camp';
 import { Button, Crest, Head, Panel, Rule, Shell } from './common';
 import { Login } from './login';
+import { Passkeys, PasskeyEditor, PasswordEditor, type PasskeyEdit } from './accountAccess';
+import './accountAccess.css';
+
 type Factor = { totpURI: string; backupCodes: string[] };
 function FactorSetup({ close }: { close: () => void }) {
   const enabled = user.value?.twoFactorEnabled;
@@ -164,7 +167,11 @@ export function Account() {
     p = profile.value;
   const [name, rename] = useState(p?.name || ''),
     [link, showLink] = useState(false),
-    [totp, showTotp] = useState(false);
+    [totp, showTotp] = useState(false),
+    [password, changePassword] = useState(false),
+    [passkey, editPasskey] = useState<PasskeyEdit>(),
+    [keyRevision, loadKeys] = useState(0);
+  const username = u?.displayUsername || u?.username;
   if (!u) return <Login enter={async () => back()} />;
   if (link)
     return (
@@ -186,7 +193,13 @@ export function Account() {
             <div class="stack tight grow">
               <div class="kicker">{u.isAnonymous ? 'Guest save' : 'Linked account'}</div>
               <h2>{p?.name || u.name}</h2>
-              <p>{u.isAnonymous ? 'Access tied to this browser session' : u.email}</p>
+              <p>
+                {u.isAnonymous
+                  ? 'Access tied to this browser session'
+                  : username
+                    ? 'Sign-in username · ' + username
+                    : 'Linked sign-in provider'}
+              </p>
               {p?.achievements.includes('collection-25') && (
                 <span class="honey">
                   <Trophy /> Wayfinder
@@ -247,27 +260,18 @@ export function Account() {
             )
           ) : (
             <>
-              {release.value?.email && (
-                <Button onClick={() => showTotp(true)}>
-                  <ShieldCheck />
-                  {u.twoFactorEnabled ? 'Remove authenticator' : 'Set up authenticator'}
-                </Button>
-              )}
-              {release.value?.mail && (
-                <Button
-                  onClick={() =>
-                    void run('Requesting email', async () => {
-                      await request('auth/request-password-reset', {
-                        email: u.email,
-                        redirectTo: location.origin,
-                      });
-                      toast('Check your email for a password reset link.');
-                    })
-                  }
-                >
-                  <Mail />
-                  Reset password by email
-                </Button>
+              {release.value?.passkey && <Passkeys key={keyRevision} edit={editPasskey} />}
+              {release.value?.username && username && (
+                <div class="accountActions">
+                  <Button disabled={!!snap.value} onClick={() => changePassword(true)}>
+                    <KeyRound />
+                    Change password
+                  </Button>
+                  <Button disabled={!!snap.value} onClick={() => showTotp(true)}>
+                    <ShieldCheck />
+                    {u.twoFactorEnabled ? 'Remove authenticator' : 'Set up authenticator'}
+                  </Button>
+                </div>
               )}
             </>
           )}
@@ -336,6 +340,16 @@ export function Account() {
         </div>
         <Button onClick={back}>Return</Button>
       </Panel>
+      {passkey && (
+        <PasskeyEditor
+          item={passkey}
+          close={(updated) => {
+            editPasskey(undefined);
+            if (updated) loadKeys((n) => n + 1);
+          }}
+        />
+      )}
+      {password && <PasswordEditor close={() => changePassword(false)} />}
       {totp && <FactorSetup close={() => showTotp(false)} />}
     </Shell>
   );

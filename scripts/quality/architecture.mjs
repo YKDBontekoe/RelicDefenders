@@ -29,6 +29,7 @@ const browserImports = new Set([
   '@colyseus/sdk',
   '@msgpack/msgpack',
   '@preact/signals',
+  '@simplewebauthn/browser',
   'lucide-preact',
   'preact',
   'qrcode',

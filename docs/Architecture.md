@@ -28,6 +28,14 @@ flowchart LR
 
 A dropped connection reserves its seat for `RECONNECT_GRACE_SECONDS` (75 by default). Rejoining through admission calls `Mission.reconnect`. Leaving voluntarily or letting the reservation expire calls `Mission.leave` and drains rewards. A unanimous travel vote keeps the sockets, reloads the roster and replaces the mission. Room disposal stops the timer, finalizes remaining seats, waits for outstanding settlements and frees physics resources. See [Operations](Operations.md) for admission draining, readiness and shutdown.
 
+## Account ownership
+
+[The account routes](../apps/server/auth-routes.ts) accept a username and password, keep the login separate from the public name and expose only the account endpoints used by the game. [Better Auth's username plugin](https://better-auth.com/docs/plugins/username) uses the credential account table. The server supplies a random, non-deliverable identifier in its required internal email field. Login, passkey prompts and authenticator labels use the selected username. The API omits internal identifiers, session tokens and private credential details from its sign-in responses. Session cookies remain HTTP-only.
+
+[Guest linking](../packages/db/index.ts) moves access to the same player record in a transaction. The old guest session is invalidated. A conflicting identity cannot overwrite that record. The form declares the player's intention to link. The server refuses to create a blank account if the guest cookie disappeared between opening the form and submitting it. [The migration test](../tests/auth.test.ts) starts with the original guest schema and saves inventory before installing the updated authentication tables.
+
+[The passkey plugin](https://better-auth.com/docs/plugins/passkey) uses the canonical host as the relying party ID and the configured origin for verification. The [browser client](../apps/client/passkeys.ts) invokes the device prompt via [SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/browser). The server requires discoverable credentials with user verification, a linked account for enrollment and a [recent session](https://better-auth.com/docs/concepts/session-management) for changing keys. Password sign-in still supports authenticator apps and single-use recovery codes. Passkey sign-in uses device verification.
+
 ## One frame of combat
 
 [Controls](../apps/client/play/controls.ts) send continuous input through `net.input` and discrete commands through `net.send`. Both go to the current seat. The room validates them with [the simulation schemas](../packages/sim/types.ts).

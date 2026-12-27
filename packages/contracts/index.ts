@@ -39,7 +39,14 @@ export interface Admission {
   invite?: string;
 }
 export type Session = {
-  user: { id: string; name: string; email: string; isAnonymous?: boolean; twoFactorEnabled?: boolean };
+  user: {
+    id: string;
+    name: string;
+    username?: string | null;
+    displayUsername?: string | null;
+    isAnonymous?: boolean;
+    twoFactorEnabled?: boolean;
+  };
 };
 export interface SocialPresence {
   online: string[];

@@ -74,7 +74,8 @@ async function run() {
     throw Error('Run npm run build before integration tests.');
   });
   const port = await gamePort();
-  const origin = 'http://127.0.0.1:' + port;
+  // WebAuthn requires a domain as the relying party ID. Use the loopback hostname for passkey scenarios.
+  const origin = (scenarios.includes('account') ? 'http://localhost:' : 'http://127.0.0.1:') + port;
   const admin = new Client({ connectionString: postgres.href, connectionTimeoutMillis: 5000 });
   const prefix = 'relic_ci_' + randomBytes(8).toString('hex');
   const created = [];
@@ -117,8 +118,6 @@ async function run() {
       COMMUNITY_BROWSER: '1',
       ASSET_DIR: assets,
       AUTH_SECRET: randomBytes(48).toString('base64url'),
-      SMTP_URL: '',
-      MAIL_FROM: '',
       GOOGLE_CLIENT_ID: '',
       DISCORD_CLIENT_ID: '',
     };

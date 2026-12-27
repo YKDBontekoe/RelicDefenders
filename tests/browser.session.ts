@@ -11,7 +11,7 @@ type Scenario = (
 // request bodies, room tokens, chat transcripts or browser state in artifacts.
 export const origin = process.env.TEST_ORIGIN ?? '';
 if (
-  !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin) ||
+  !/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin) ||
   !/^\/relic_ci_[a-f0-9]{16}_game$/.test(new URL(process.env.DATABASE_URL!).pathname)
 )
   throw Error('Use npm run test:browser:accounts to start a private test server.');
@@ -73,7 +73,7 @@ export async function scenario(label: string, run: Scenario) {
     const stack = error instanceof Error ? error.stack : '';
     const at =
       stack?.match(
-        /browser\.(?:party|account|bench|controller|collection|graphics|mobile)\.ts:\d+:\d+/,
+        /browser\.(?:party|account|passkey|bench|controller|collection|graphics|mobile)\.ts:\d+:\d+/,
       )?.[0] ?? stack?.match(/browser\.session\.ts:\d+:\d+/)?.[0];
     const name =
       error instanceof Error && ['TimeoutError', 'AssertionError'].includes(error.name)

@@ -4,7 +4,7 @@
 
 [**Play Relic Defenders**](https://relicdefenders.ykdbonte.dev/) · [Player handbook](docs/Players.md) · [Owner deployment](docs/Deploy.md)
 
-Use a browser with WebGPU and hardware acceleration. Choose **Play as guest** and create a hero. Keep the same browser profile and site data to return to a guest save. Party links use the same origin. A guest without a linked login may lose access if browser data is erased.
+Use a browser with WebGPU and hardware acceleration. **Play as guest** lets you start immediately. To keep the same save across devices, open **Account → Link guest account** in the original browser and choose a username and password. You can also create an account before playing and add a passkey later. See [keeping your save](docs/Players.md#keeping-your-save). If the host still shows only guest play, preserve your site data until that server is updated.
 
 An original cooperative action and tower defense game for WebGPU browsers on desktop, phones and tablets. Build defenses on branching roads, fire from the battlements, and switch between four heroes as you protect the Heartstones. Gather a party of up to four for ordinary missions or four to eight for raids.
 
@@ -25,7 +25,7 @@ npm start
 
 Open [localhost on port 4210](http://localhost:4210). Choose **Play as guest**, pick or customize a hero, enter camp, and select **Play**. The first preparation is untimed. Select **Headquarters** to explore the fortress or practice against training targets.
 
-The local server listens on loopback. PostgreSQL and Redis use ports 55473 and 56383. The server applies migrations at startup. Keep the database volume and the local session secret in `.data` between runs. The development defaults in `.env.example` are for a private local machine. Use separate secrets for hosting. SMTP and social providers require operator configuration.
+The local server listens on loopback. PostgreSQL and Redis use ports 55473 and 56383. The server applies migrations at startup. Keep the database volume and the local session secret in `.data` between runs. The development defaults in `.env.example` are for a private local machine. Use separate secrets for hosting. Username registration works without a mail service. For local passkeys, use `localhost` in the browser. The public game uses its configured HTTPS origin. Social sign-in providers are optional.
 
 For development run `npm run dev` after the databases start. Restart after shared content or server changes. The client and server compare a build fingerprint before joining. Browser and server must come from the same origin.
 

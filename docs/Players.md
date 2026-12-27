@@ -10,7 +10,7 @@ The red gates are where enemies enter. The Heartstones are what you defend. Losi
 
 Open [the public game](https://relicdefenders.ykdbonte.dev) or your host's HTTPS address in a browser with WebGPU and hardware acceleration. On a phone or tablet, see [touch controls](#touch-controls). If you're running the [local game](../README.md#local-game), open [localhost on port 4210](http://localhost:4210) on the same computer.
 
-The public game currently uses guest saves. Keep your browser profile and site data to keep access to that save.
+Start immediately as a guest or choose **Create account**. You can [keep your guest progress](#keeping-your-save) if you decide to register later. Keep the original browser profile and site data until your save is linked.
 
 1. Choose **Play as guest** or sign in if offered. Compare the six starting classes. Use **Portrait** and **Full body** to check your hero's appearance, then select **Enter camp**. The Engineer starts with an assault rifle, a shotgun and a turret that can hit flying enemies. On a guest-only server, keep using the same browser profile. If the host offers account linking, [link your save](#keeping-your-save) before signing out or clearing browser data.
 2. Select **Play** and choose **Campaign**. Use **Find map** to pick **Emberfall Keep**. Set the difficulty to **Normal**, leave **Modifiers** empty and choose **Start mission**. The first preparation has no time limit.
@@ -251,8 +251,26 @@ Trade within your realm. Gold pays for purchases and improvements, Essence helps
 
 The server stores progress. A guest needs the original browser session to reach it. **Signing out, clearing site data or closing a private browsing session can cost you access to a guest save.**
 
-- **Link a guest.** Leave the party, open **Account → Link guest account** and create a new account if offered. Existing accounts keep their own progress. Check that **Linked account** appears before changing devices. Sign-in providers, email verification and password reset depend on the host's configuration. Some servers support guests only.
-- **Protect a linked account.** Where offered, choose **Set up authenticator**, scan the QR code, store the single-use recovery codes somewhere private and verify a six-digit code. If you lose the authenticator, choose **Use a recovery code** at sign-in. For a forgotten password, use **Forgot password?** if available.
+### Move a guest save to another device
+
+1. On the device and browser where you played, open the same game address. Select **Continue**, leave the party and open **Account → Link guest account**. If the host shows **Guest save** with no link option, keep using that browser until registration is available.
+2. Choose a username and password and select **Create account**. Use **3–24** letters, numbers or underscores and start with an English letter. Uppercase and lowercase are equivalent when signing in. The username is separate from the public name your friends see. Your password must have **10–128** characters. You do not need an email address.
+3. Check that **Linked account** appears and that your hero, gear and friend code are the same. If a username is taken, choose another while still signed in as the guest.
+4. Open the **same server** on the other device and choose **Sign in**. Choose the same realm. Your progress lives on that server. A local development game and the public game have separate saves.
+
+You can also select **Create account** on the title screen to start a new save. Existing accounts keep their own progress. Two saves cannot be combined.
+
+### Add a passkey
+
+Open **Account → Add passkey**. Give the key a recognizable name, select **Create passkey** and follow your device's prompt. You can sign in next time with **Sign in with passkey** wherever that passkey is available. You can add another passkey, rename one or remove a lost device's key under **Account**. If asked, sign out of the **linked account** and back in to manage keys.
+
+![Guest, account and passkey sign-in options on a phone](images/sign-in.jpg)
+
+Keep your password in a safe place. **Change password** requires the current password and signs out other sessions. There is no email reset. If you have lost a device, keep another working sign-in method before removing its key.
+
+### Protect your account
+
+- **Set up an authenticator.** Choose **Set up authenticator**, scan the QR code, store the single-use recovery codes somewhere private and verify a six-digit code. When signing in by password, select **Use a recovery code** if you cannot access your authenticator. These codes replace the second step only. Passkey sign-in uses your device's verification prompt.
 - **Choose a realm.** Open **Account → Realms**. **Eternal** keeps ongoing progress. **Seasonal** starts fresh each season. Heroes, balances and trade stay separate. Both share collection and cosmetic unlocks. At season rollover, heroes and owned items move to Eternal. Check **Overflow & season** for excess gear. If switching is disabled, rejoin and leave your current party first.
 - **Share carefully.** Other players can inspect your build. Direct messages are stored on the server and normally cleared after 30 days. Keep passwords, sign-in links, session cookies, authenticator QR codes and recovery codes out of chat and screenshots. **Block** removes the friendship, hides messages, closes trades and prevents new invites.
 
