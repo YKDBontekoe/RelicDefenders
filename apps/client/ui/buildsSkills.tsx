@@ -239,6 +239,7 @@ function Tree({
           return (
             <button
               type="button"
+              data-open-pane="2"
               class={'skillNode ' + (active ? 'active ' : '') + (n.excludes?.length ? 'keystone' : '')}
               aria-label={
                 n.name +
@@ -425,6 +426,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
               <button
                 type="button"
                 class="buildItem"
+                data-open-pane="1"
                 aria-pressed={branch === b}
                 onClick={() => pick(branch.nodes[0].id)}
               >
@@ -557,6 +559,7 @@ export function Skills() {
   return (
     <Shell
       title="Skills"
+      panes={['Paths', 'Skill tree', 'Plan']}
       class="dark buildScreen"
       tools={
         <>

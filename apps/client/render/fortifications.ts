@@ -1,3 +1,45 @@
+import {
+  crown,
+  gravityRings,
+  hangar,
+  interceptor,
+  watchGlass,
+  iris,
+  sleeve,
+  jaws,
+  conduit,
+  alembic,
+  strikers,
+} from './defense-machinery';
+import {
+  rampart,
+  pennants,
+  windlass,
+  limbTrim,
+  harvest,
+  graveKnight,
+  soulGlass,
+  gateWings,
+  reliquary,
+} from './defense-ornaments';
+import { footing, mountBase } from './defense-site';
+import { ringBase } from './foundations';
+import {
+  animateTower,
+  bowTip,
+  bowstring,
+  rows,
+  Arm,
+  Barrel,
+  Aim,
+  Cloth,
+  Drone,
+  Gear,
+  Orb,
+  Rotary,
+  Trigger,
+} from './defense-motion';
+import { borePoint, drawBarrels, mantlet, type Chassis as Model } from './turret-forge';
 import type { Tower } from '../../../packages/sim/types';
 import { defenses } from '../../../packages/content';
 import type { Environment, Stage } from './pipeline';
@@ -14,14 +56,11 @@ import {
   sides,
   point,
   multiply,
-  pivot,
   at,
   sin,
   cos,
   abs,
   hypot,
-  tint,
-  clamp,
 } from './sculpt';
 import { contact, halo, mote } from './ambient';
 import { brass, edge, cream, arc, ember, steel, iron, ink, wood, cog, bolt, elements } from './weapons';
@@ -33,30 +72,6 @@ export type TowerOptions = {
   valid?: boolean;
   attack?: number;
 };
-type Cycle = { damage: number; when: number; last: number };
-const cycles = new WeakMap<Director, Map<number, Cycle>>();
-function stageProgress(t: Tower, e: Environment, camera: Director, options: TowerOptions) {
-  if (options.inspect || options.ghost || t.disabled) return 0;
-  if (options.attack !== undefined) return options.attack;
-  if (e.still) return 0;
-  let table = cycles.get(camera);
-  if (!table) {
-    table = new Map();
-    cycles.set(camera, table);
-  }
-  const progress = table.get(t.id);
-  const now = e.time;
-  if (!progress || now - progress.last > 1) {
-    if (table.size > 220) for (const [id, p] of table) if (now - p.last > 1) table.delete(id);
-    table.set(t.id, { last: now, when: -2, damage: t.damage });
-    return 0;
-  }
-  progress.last = now;
-  if (t.damage > progress.damage) progress.when = now;
-  progress.damage = t.damage;
-  const age = now - progress.when;
-  return age < 0.344 ? age / 0.344 : 0;
-}
 
 /** Chassis and turret aim are separate. One bounded recipe per tier and
  * specialization, with evolution tokens instanced across all families. */
@@ -80,8 +95,9 @@ export function drawTower(
   const wall = tower.surface === 'wall';
   const hanging = inspect && id === 14;
   const flip = tower.surface === 'ceiling' || hanging;
-  const visible = ghost ? 0.635 : tower.temporary ? 0.79 : 1;
-  const layer = visible === 1 ? 'opaque' : 'translucent';
+  // Values over 1.9 select the depth-writing preview material in sceneSource.
+  const visible = ghost ? 2 : tower.temporary ? 0.79 : 1;
+  const layer = visible >= 1 ? 'opaque' : 'translucent';
   const hue = ghost
     ? valid
       ? 0x73ffe1
@@ -91,14 +107,19 @@ export function drawTower(
       : tower.temporary
         ? 0xb395f9
         : 0xffffff;
+  const fit = inspect ? undefined : footing(camera.layout, tower);
+  if (fit) {
+    mountBase(stage, p, fit, hue, visible, detail);
+    p[1] += fit.lift;
+  }
   const base = T(...p, tower.yaw, 0, 0, size);
   const root = wall
     ? multiply(base, T(0, -0.565, 0.532, 0, 0, 0, 0.752))
     : flip
-      ? multiply(base, T(0, hanging ? 1.677 : 0, 0, 0, 0, PI, hanging ? 1 : 0.797))
+      ? multiply(base, T(0, hanging ? rackHeight : 0, 0, 0, 0, PI, hanging ? 1 : 0.797))
       : base;
-  const fired = stageProgress(tower, e, camera, options);
-  const joints = animateTower(tower, e, options, root, fired);
+  const fired = ghost || disabled || e.still ? 0 : (options.attack ?? 0);
+  const joints = animateTower(tower, root, fired, e.time, inspect, ghost || !!e.still);
   if (hanging) stage.draw('tower/stand', hangingStand, base, hue, visible, layer);
   if (wall) stage.draw('tower/bracket', bracket, base, hue, visible, layer, undefined, detail);
   const key = 'tower/' + id + '/' + tier + '/' + (tier >= 3 ? branch : 0);
@@ -129,7 +150,16 @@ export function drawTower(
   }
   if (!inspect && !ghost && !wall && !flip)
     contact(stage, [p[0], p[1] + 0.037, p[2]], spec.radius * 1.14, 0.702);
-  if (inspect || ghost) return;
+  if (ghost) return;
+  if (inspect) {
+    if (fired > 0 && fired < 0.39 && [2, 8, 10, 21].includes(id)) {
+      const muzzles = shotSockets(tower, joints, root);
+      if (muzzles)
+        for (const tip of muzzles.exits)
+          halo(stage, camera, tip, 0.322, colors[id], sin((fired / 0.39) * PI) * 0.722);
+    }
+    return;
+  }
   const activeColor = disabled ? ember : tower.element ? elements[tower.element] : colors[id];
   const token = at(root, [0, glowHeights[id], 0]);
   if (disabled) {
@@ -153,7 +183,8 @@ export function drawTower(
       'translucent',
     );
   }
-  if (!detail) return;
+  const socketsNow = options.attack === undefined ? undefined : shotSockets(tower, joints, root);
+  if (!detail) return socketsNow;
   if (k > 0 || [4, 5, 6, 7, 9, 11, 17, 18, 19, 20, 22].includes(id)) {
     halo(stage, camera, token, 0.286 + 0.429 * k, activeColor, 0.25 + 0.26 * k);
     if (!e.low)
@@ -171,15 +202,10 @@ export function drawTower(
         );
       }
   }
-  if (k && [2, 8, 10, 21].includes(id)) {
-    const { height, angle, length } = gunSettings({ id, tier, branch });
-    const barrel = at(joints[Barrel] ?? root, [
-      0,
-      height + sin(angle) * length,
-      -0.134 + cos(angle) * length,
-    ]);
-    halo(stage, camera, barrel, 0.417, activeColor, k * 0.854);
+  if (k && socketsNow && [2, 8, 10, 21].includes(id)) {
+    for (const barrel of socketsNow.exits) halo(stage, camera, barrel, 0.417, activeColor, k * 0.854);
   }
+  return socketsNow;
 }
 
 const basalt = 0x5c5365,
@@ -199,20 +225,8 @@ const basalt = 0x5c5365,
   straw = 0xedb34f,
   bone = 0xefd8aa;
 
-// The base stays in placement orientation. Other joints aim, recoil, engage
-// triggers and rotate independently. Joints are in bind-pose coordinates.
-const Aim = 1,
-  Barrel = 2,
-  Rotary = 3,
-  Arm = 4,
-  Trigger = 6,
-  Orb = 7,
-  Drone = 8,
-  Gear = 12,
-  Cloth = 13;
 const flat = new Set([1, 4, 13, 14, 20, 22, 23]);
-const aimable = new Set([2, 5, 6, 8, 10, 12, 16, 19, 21]);
-type Model = { id: number; tier: number; branch: number };
+
 const twin = (m: Model) => m.tier >= 3 && m.branch === 1;
 const long = (m: Model) => m.tier >= 3 && m.branch === 0;
 function radial(s: Sculpt, num: number, f: (n: number) => void, start = 0) {
@@ -238,82 +252,7 @@ function gem(s: Sculpt, p: V, r: number, c: number, trim = brass) {
     s.crystal([0, 0.28 * r, 0], r * 0.566, r * 0.533, c, Mat.Light, 4);
   });
 }
-function ringBase(s: Sculpt, m: Model, r: number, c = basalt, accent = brass) {
-  const l = m.tier;
-  if (!s.detail) {
-    s.lathe(
-      O,
-      [
-        [0.025, r],
-        [0.231, r * 0.934],
-        [0.333, r * 0.66],
-      ],
-      tint(c, 0.87),
-      Mat.Stone,
-      11,
-      false,
-      true,
-      ash,
-    );
-    if (l >= 2) s.cylinder([0, 0.271, 0], r * 0.844, 0.088, accent, Mat.Brass, 10);
-    if (l >= 4) radial(s, 4, () => s.crystal([0, 0.417, r * 0.722], 0.092, 0.358, arc));
-    return;
-  }
-  s.lathe(
-    O,
-    [
-      [0.025, r * 0.91],
-      [0.097, r],
-      [0.23, r * 0.914],
-      [0.294, r * 0.738],
-    ],
-    tint(c, 0.6),
-    Mat.Stone,
-    8,
-    false,
-    true,
-    ash,
-  );
-  s.cylinder([0, 0.304, 0], r * 0.729, 0.102, iron, Mat.Metal, 8, r * 0.683);
-  if (s.detail) {
-    radial(
-      s,
-      8,
-      (n) => {
-        s.group(T(0, 0.122, r * 0.803, 0, -0.076), () => {
-          s.box(O, [r * 0.614, 0.213, r * 0.283], n % 2 ? c : tint(c, 1.14), Mat.Stone, 0.025);
-          if (n % 2 === 0)
-            s.box([0, 0.026, r * 0.155], [r * 0.24, 0.167, 0.056], tint(accent, 0.84), Mat.Brass, 0.015);
-        });
-      },
-      PI / 8,
-    );
-    s.cylinder([0, 0.345, 0], r * 0.703, 0.035, accent, Mat.Brass, 8);
-  }
-  if (l >= 2) {
-    radial(
-      s,
-      4,
-      () => {
-        s.group(T(0, 0.219, r * 0.815, 0, -0.55), () => {
-          s.box(O, [r * 0.355, 0.431, 0.123], iron, Mat.Metal, 0.021);
-          s.box([0, 0.143, 0.021], [r * 0.386, 0.134, 0.161], accent, Mat.Brass, 0.019);
-          if (s.detail) bolt(s, [0, -0.086, 0.072], 0.042, steel);
-        });
-      },
-      PI / 4,
-    );
-  }
-  if (l >= 4) {
-    s.ring([0, 0.311, 0], r * 0.852, 0.037, arc, Mat.Light, 24);
-    radial(s, 4, () => {
-      s.group(T(0, 0.272, r * 0.76), () => {
-        s.cylinder(O, 0.103, 0.297, tint(accent, 0.758), Mat.Brass, 6, 0.086);
-        s.crystal([0, 0.243, 0], 0.087, 0.251, l >= 5 ? edge : arc, Mat.Crystal);
-      });
-    });
-  }
-}
+
 function squarePlate(s: Sculpt, m: Model, w: number, d: number) {
   s.box([0, 0.103, 0], [w, 0.197, d], iron, Mat.Metal, 0.045);
   s.box([0, 0.203, 0], [w * 0.881, 0.036, d * 0.875], deep, Mat.Metal);
@@ -336,6 +275,7 @@ function squarePlate(s: Sculpt, m: Model, w: number, d: number) {
     }
 }
 function battlement(s: Sculpt, m: Model) {
+  for (const [i, d] of sides.entries()) s.bind(Arm + i, () => rampart(s, m.tier, d));
   const n = m.tier >= 4 ? 7 : 5;
   for (let i = 0; i < n; i++) {
     const x = (i - (n - 1) * 0.5) * (2.021 / (n - 1));
@@ -349,7 +289,10 @@ function battlement(s: Sculpt, m: Model) {
       Mat.Metal,
       0.034,
     );
-    s.rod([x, top, 0], [x, top + (long(m) ? 0.53 : 0.282), 0.014], w * 0.37, steel, Mat.Metal, 0, 4);
+    s.bind(Barrel, () => {
+      s.cylinder([x, top - 0.073, 0], w * 0.26, 0.297, iron, Mat.Metal, 4);
+      s.rod([x, top, 0], [x, top + (long(m) ? 0.53 : 0.282), 0.014], w * 0.37, steel, Mat.Metal, 0, 4);
+    });
     if (s.detail) {
       for (const z of sides) {
         bolt(s, [x, top - 0.072, z * 0.219], 0.041);
@@ -372,24 +315,50 @@ function battlement(s: Sculpt, m: Model) {
       for (const y of [0.523, 0.897])
         s.rod([d * 0.628, y, 0.191], [d * 0.628, y + 0.116, 0.563], 0.106, edge, Mat.Metal, 0, 4);
   }
-  for (const d of sides)
-    s.group(T(0, 0.816, d * 0.244, d < 0 ? PI : 0), () =>
-      gem(s, O, m.tier >= 3 ? 0.351 : 0.185, m.tier >= 3 ? arc : steel),
+  for (const [i, d] of sides.entries())
+    s.bind(Arm + i, () =>
+      s.group(T(0, 0.816, d * 0.378, d < 0 ? PI : 0), () =>
+        gem(s, O, m.tier >= 3 ? 0.257 : 0.142, m.tier >= 3 ? arc : steel),
+      ),
     );
 }
 function spikes(s: Sculpt, m: Model) {
   squarePlate(s, m, 1.34, 1.06);
-  const nx = twin(m) ? 4 : 3;
-  s.bind(Trigger, () => {
-    for (let i = 0; i < nx; i++)
-      for (let j = 0; j < 3; j++) {
-        const x = (i - (nx - 1) * 0.5) * (0.756 / (nx - 1)),
-          z = (j - 1) * 0.315;
-        if (s.detail) s.cylinder([x, 0.234, z], 0.154, 0.075, brass, Mat.Brass, 4);
-        s.rod([x, 0.254, z], [x, 0.631 + (long(m) ? 0.249 : 0), z + 0.036], 0.132, steel, Mat.Metal, 0, 4);
-      }
-  });
+  channels(s, m, false);
 }
+const arrowPoint = 0.191;
+function arrowSeat(m: Model, i: number, j: number): V {
+  return [
+    (i / (twin(m) ? 3 : 2) - 0.5) * 0.823,
+    (long(m) ? 1.187 : 0.901) - ((i + j) % 2) * 0.131,
+    (j - 1) * 0.39,
+  ];
+}
+function channels(s: Sculpt, m: Model, hanging: boolean) {
+  const count = twin(m) ? 4 : 3;
+
+  for (let i = 0; i < count; i++)
+    for (let j = 0; j < 3; j++) {
+      const [x, h, z]: V = hanging
+        ? arrowSeat(m, i, j)
+        : [(i / (count - 1) - 0.5) * 0.756, 0, (j - 1) * 0.315];
+      const radius = hanging ? 0.119 : twin(m) ? 0.122 : 0.146;
+      sleeve(s, x, z, radius, hanging);
+      if (hanging) {
+        s.bind(rows[j], () => boltHead(s, [x, h, z], h - 0.192, m.tier >= 4));
+      } else
+        s.bind(rows[j], () => {
+          const top = 0.631 + (long(m) ? 0.249 : 0) + ((i + j) % 2) * 0.074;
+          if (s.detail) {
+            s.cylinder([x, 0.334, z], radius * 0.84, 0.069, brass, Mat.Brass, 6);
+            s.rod([x, 0.389, z], [x, top - 0.073, z + 0.03], 0.067, steel, Mat.Metal, 0.021, 5);
+          }
+          s.bind(Drone + j, () => s.cylinder([x, 0.5, z], radius * 0.549, 1, iron, Mat.Metal, 6));
+          s.rod([x, 0.329, z], [x, top, z + 0.036], radius * 0.878, steel, Mat.Metal, 0, 4);
+        });
+    }
+}
+
 function supportPost(s: Sculpt, m: Model, c: number) {
   s.lathe(
     O,
@@ -421,6 +390,7 @@ function flag(s: Sculpt, m: Model) {
     s.rod([d * 0.284, 1.751, 0], [d * 0.386, 1.751, 0], 0.079, brass, Mat.Brass);
   }
   s.bind(Cloth, () => {
+    pennants(s);
     for (const d of sides) {
       const z = 0.097 * d;
       s.group(T(0, 0, z, d < 0 ? PI : 0), () => {
@@ -455,83 +425,18 @@ function flag(s: Sculpt, m: Model) {
       }
   });
 }
-function gunSettings(m: Model) {
-  const cannon = m.id === 2,
-    bolt = m.id === 8,
-    mortar = m.id === 10;
-  const height = cannon ? 0.889 : mortar ? 0.622 : bolt ? 1.013 : 0.948;
-  const angle = cannon ? 0.154 : mortar ? 1.047 : 0.013;
-  const radius = (cannon ? 0.259 : mortar ? 0.31 : bolt ? 0.112 : 0.181) * (twin(m) ? 0.779 : 1);
-  const length = (cannon ? 1.148 : mortar ? 0.948 : bolt ? 0.934 : 0.82) + (long(m) ? 0.254 : 0);
-  return { height, angle, radius, length };
-}
 function breech(s: Sculpt, m: Model) {
-  const { height, angle, radius: r, length: l } = gunSettings(m);
-  const mortar = m.id === 10,
-    bolt = m.id === 8,
-    fire = m.id === 21;
-  const hue = fire ? scarlet : bolt ? cyan : ember;
-  const mount = bolt ? 0x725336 : ink;
-  s.bind(Barrel, () => {
-    for (const d of twin(m) ? sides : [0]) {
-      const x = d * r * 1.04;
-      s.group(T(x, height, -0.134, 0, PI / 2 - angle), () => {
-        const x1 = bolt ? 0.179 : 0.032;
-        s.lathe(
-          O,
-          [
-            [-0.297, r * 0.771],
-            [-0.186, r * 1.233],
-            [x1, r * 1.208],
-            [l * 0.716, r * 0.746],
-            [l - 0.027, r * 0.947],
-          ],
-          mount,
-          Mat.Metal,
-          10,
-          false,
-          true,
-          iron,
-        );
-        s.cylinder([0, l - 0.045, 0], r * 1.113, 0.162, brass, Mat.Brass, 10);
-        s.cylinder([0, l + 0.034, 0], r * 0.791, 0.023, deep, Mat.Metal, 10);
-        s.cylinder([0, l + 0.048, 0], r * 0.473, 0.012, hue, Mat.Light, 10);
-        if (!s.detail) return;
-        s.cylinder([0, 0.076, 0], r * 1.337, 0.105, brass, Mat.Brass, 10);
-        if (s.detail) {
-          s.cylinder([0, l - 0.159, 0], r * 0.997, 0.047, steel, Mat.Metal, 10);
-          s.cylinder([0, -0.139, 0], r * 1.222, 0.063, copper, Mat.Brass, 10);
-          if (!mortar) s.oval([0, -0.259, 0], [r * 0.881, 0.132, r * 0.878], steel, Mat.Metal, 9, 5);
-          if (fire)
-            radial(s, 6, () =>
-              s.box([0, l * 0.476, r * 0.966], [0.052, l * 0.42, 0.056], copper, Mat.Brass, 0.01),
-            );
-          if (bolt) s.cylinder([0, l * 0.594, 0], r * 0.958, 0.031, edge, Mat.Brass, 8);
-        }
-        if (m.tier >= 2) s.cylinder([0, l * 0.511, 0], r * 1.109, 0.089, copper, Mat.Brass, 10);
-        if (long(m))
-          for (const h of [0.694, 0.813]) s.cylinder([0, l * h, 0], r * 1.143, 0.047, edge, Mat.Brass, 10);
-        if (m.tier >= 4) {
-          s.cylinder([0, l * 0.266, 0], r * 1.203, 0.049, hue, Mat.Light, 10);
-          if (s.detail)
-            radial(
-              s,
-              4,
-              () => s.box([0, l * 0.782, r * 1.038], [r * 0.313, l * 0.299, 0.042], brass, Mat.Brass, 0.011),
-              PI / 4,
-            );
-        }
-      });
-    }
-    if (bolt) {
-      s.box([0, 1.108, -0.123], [0.277, 0.212, 0.459], iron, Mat.Metal, 0.033);
-      s.group(T(0, 1.296, -0.083, 0, PI / 2), () => {
-        s.cylinder(O, 0.103, 0.515, ink, Mat.Metal, 10);
-        for (const d of sides) s.cylinder([0, d * 0.224, 0], 0.133, 0.096, brass, Mat.Brass, 10);
-        s.oval([0, 0.275, 0], [0.103, 0.026, 0.103], cyan, Mat.Light, 9, 4);
-      });
-    }
-  });
+  s.bind(Barrel, () => drawBarrels(s, m));
+  if (m.id === 8 && s.detail) {
+    // The brass collar indexes on the sight axis, independent of recoil.
+    s.bind(Gear, () =>
+      s.group(T(0, 1.304, 0.142, 0, PI / 2), () => {
+        s.cylinder(O, 0.144, 0.052, brass, Mat.Brass, 10);
+        radial(s, 5, () => s.box([0, 0, 0.145], [0.047, 0.068, 0.039], steel, Mat.Metal));
+        s.box([0, 0.009, 0.173], [0.032, 0.061, 0.019], arc, Mat.Light);
+      }),
+    );
+  }
 }
 function cannon(s: Sculpt, m: Model) {
   s.box([0, 0.301, 0], [1.065, 0.279, 1.234], wood, Mat.Wood, 0.041);
@@ -550,6 +455,7 @@ function cannon(s: Sculpt, m: Model) {
       });
     }
   s.bind(Aim, () => {
+    mantlet(s, m);
     s.cylinder([0, 0.586, 0], 0.459, 0.137, brass, Mat.Brass, 10);
     for (const d of sides) {
       const x = d * (twin(m) ? 0.512 : 0.379);
@@ -573,6 +479,7 @@ function turret(s: Sculpt, m: Model) {
   ringBase(s, m, mortar ? 0.811 : 0.654);
   if (!mortar) supportPost(s, m, flame ? wine : iron);
   s.bind(Aim, () => {
+    mantlet(s, m);
     s.cylinder(
       [0, mortar ? 0.441 : 0.874, 0],
       mortar ? 0.443 : 0.317,
@@ -595,6 +502,7 @@ function turret(s: Sculpt, m: Model) {
       }
       if (flame) {
         const offset = d * 0.422;
+        s.bind(Trigger, () => s.cylinder([offset, 0.555, -0.27], 0.168, 0.054, ember, Mat.Light, 9));
         s.cylinder([offset, 0.729, -0.27], 0.147, 0.559, wine, Mat.Metal, 9);
         for (const y of [0.496, 0.968]) s.cylinder([offset, y, -0.27], 0.164, 0.067, brass, Mat.Brass, 9);
         s.line(
@@ -619,6 +527,7 @@ function turret(s: Sculpt, m: Model) {
   breech(s, m);
 }
 function nest(s: Sculpt, m: Model) {
+  hangar(s);
   ringBase(s, m, 0.788);
   s.lathe(
     O,
@@ -657,40 +566,37 @@ function nest(s: Sculpt, m: Model) {
       s.rod([0.191, 0.752, 0.361], [0.101, 0.926, 0.194], 0.031, brass, Mat.Brass);
     }
   });
-  s.cylinder([0, 0.937, 0], 0.212, 0.079, brass, Mat.Brass, 12);
-  s.cylinder([0, 0.973, 0], 0.151, 0.027, cyan, Mat.Light, 10);
+  s.bind(Trigger, () => {
+    s.cylinder([0, 0.937, 0], 0.212, 0.079, brass, Mat.Brass, 12);
+    s.cylinder([0, 0.973, 0], 0.151, 0.027, cyan, Mat.Light, 10);
+  });
   const number = twin(m) ? 4 : m.tier >= 3 ? 3 : 2;
   for (let j = 0; j < number; j++)
     s.bind(Drone + j, () => {
-      s.oval(O, [0.119, 0.101, 0.161], brass, Mat.Brass, 8, 5, false);
-      s.rod([0, 0, 0.107], [0, 0, 0.173], 0.093, ink, Mat.Metal, 0.078);
-      s.oval([0, 0, 0.176], [0.054, 0.051, 0.041], cyan, Mat.Light, 6, 4);
-      for (const d of sides) {
-        s.group(T(d * 0.167, 0.066, -0.025, d * 0.271, 0, d * 0.311), () => {
-          s.oval(O, [0.127, 0.018, 0.052], edge, Mat.Metal, 6, 4);
-        });
-      }
-      if (m.tier >= 4) s.crystal([0, 0.074, -0.159], 0.047, 0.149, arc);
+      interceptor(s, m.tier >= 4);
     });
 }
 function repair(s: Sculpt, m: Model) {
+  watchGlass(s);
   ringBase(s, m, 0.671);
   s.cylinder([0, 0.869, 0], 0.298, 0.908, 0x246963, Mat.Crystal, 12);
   for (const y of [0.519, 1.208]) s.cylinder([0, y, 0], 0.35, 0.122, brass, Mat.Brass, 12);
-  s.lathe(
-    O,
-    [
-      [1.266, 0.327],
-      [1.391, 0.248],
-      [1.453, 0.066],
-    ],
-    iron,
-    Mat.Metal,
-    10,
-    false,
-    true,
-    steel,
-  );
+  s.bind(Orb, () => {
+    s.lathe(
+      O,
+      [
+        [1.266, 0.327],
+        [1.391, 0.248],
+        [1.453, 0.066],
+      ],
+      iron,
+      Mat.Metal,
+      10,
+      false,
+      true,
+      steel,
+    );
+  });
   for (const d of sides)
     s.group(T(0, 0.866, d * 0.302, d < 0 ? PI : 0), () => {
       s.box(O, [0.318, 0.077, 0.036], aura, Mat.Light);
@@ -698,7 +604,10 @@ function repair(s: Sculpt, m: Model) {
     });
   for (const d of sides) {
     const x = d * 0.407;
-    s.cylinder([x, 0.721, 0], 0.113, 0.426, aura, Mat.Crystal, 9);
+    s.bind(Arm + (d > 0 ? 1 : 0), () => {
+      s.cylinder([x, 0.721, 0], 0.113, 0.426, aura, Mat.Crystal, 9);
+      s.cylinder([x, 0.693, 0], 0.122, 0.042, brass, Mat.Brass, 8);
+    });
     for (const y of [0.553, 0.902]) s.cylinder([x, y, 0], 0.128, 0.074, copper, Mat.Brass, 9);
     s.line(
       [
@@ -751,28 +660,33 @@ function snowflake(s: Sculpt, p: V, r: number) {
   });
 }
 function glacier(s: Sculpt, m: Model) {
-  ringBase(s, m, 0.788, 0x4c7091, 0xafdcff);
+  reliquary(s, true);
+  ringBase(s, m, 0.788);
   const l = long(m);
-  s.lathe(
-    O,
-    [
-      [0.287, 0.293, 0.251],
-      [0.681, 0.278, 0.171],
-      [1.03, 0.187, 0.134],
-      [l ? 1.513 : 1.291, 0.06, 0.053],
-    ],
-    0x235289,
-    Mat.Crystal,
-    7,
-    false,
-    true,
-    0x79cfff,
-  );
-  for (const d of sides) {
-    s.group(T(0, 0.691, d * 0.204, d < 0 ? PI : 0, -0.196), () => snowflake(s, O, 0.232));
-    if (twin(m))
-      s.group(T(d * 0.237, 0, -0.134, 0, 0, -d * 0.133), () => s.crystal([0, 0.868, 0], 0.166, 1.203, blue));
-  }
+  s.bind(Trigger, () => {
+    s.lathe(
+      O,
+      [
+        [0.287, 0.293, 0.251],
+        [0.681, 0.278, 0.171],
+        [1.03, 0.187, 0.134],
+        [l ? 1.513 : 1.291, 0.06, 0.053],
+      ],
+      0x235289,
+      Mat.Crystal,
+      7,
+      false,
+      true,
+      0x79cfff,
+    );
+    for (const d of sides) {
+      s.group(T(0, 0.691, d * 0.204, d < 0 ? PI : 0, -0.196), () => snowflake(s, O, 0.232));
+      if (twin(m))
+        s.group(T(d * 0.237, 0, -0.134, 0, 0, -d * 0.133), () =>
+          s.crystal([0, 0.868, 0], 0.166, 1.203, blue),
+        );
+    }
+  });
   radial(
     s,
     m.tier >= 3 ? 7 : 4,
@@ -792,6 +706,7 @@ function glacier(s: Sculpt, m: Model) {
 }
 const OrbitJoint = Rotary;
 function spire(s: Sculpt, m: Model) {
+  crown(s);
   ringBase(s, m, 0.711);
   s.lathe(
     O,
@@ -885,7 +800,7 @@ function prism(s: Sculpt, m: Model) {
       const x = d * 0.159;
       s.group(T(x, 1.037, 0.309, 0, PI / 2), () => {
         s.cylinder(O, 0.15, long(m) ? 0.298 : 0.142, brass, Mat.Brass, 6);
-        s.cylinder([0, long(m) ? 0.149 : 0.07, 0], 0.109, 0.054, cream, Mat.Light, 6);
+        iris(s, long(m));
       });
     }
   });
@@ -909,6 +824,7 @@ function singularity(s: Sculpt, m: Model) {
     }),
   );
   s.bind(Orb, () => {
+    gravityRings(s);
     s.oval([0, 1.021, 0], [0.306, 0.306, 0.306], 0x21172e, Mat.Crystal, 10, 7);
     s.group(T(0, 1.021, 0, 0, PI / 2), () => {
       s.hoop(O, 0.285, 0.029, purple, Mat.Light, 18, 4);
@@ -925,7 +841,15 @@ function boltHead(s: Sculpt, p: V, shaft: number, flame = false) {
   s.group(T(...p), () => {
     s.cylinder([0, -shaft * 0.5, 0], 0.028, shaft, wood, Mat.Wood, 6);
     s.cylinder([0, -0.071, 0], 0.043, 0.051, brass, Mat.Brass, 6);
-    s.rod([0, -0.045, 0], [0, 0.191, 0], 0.094, flame ? arc : steel, flame ? Mat.Crystal : Mat.Metal, 0, 4);
+    s.rod(
+      [0, -0.045, 0],
+      [0, arrowPoint, 0],
+      0.094,
+      flame ? arc : steel,
+      flame ? Mat.Crystal : Mat.Metal,
+      0,
+      4,
+    );
     for (const d of sides) {
       s.quad(
         [0, -shaft, 0],
@@ -942,6 +866,7 @@ function arbalest(s: Sculpt, m: Model) {
   ringBase(s, m, 0.744);
   supportPost(s, m, wood);
   s.bind(Aim, () => {
+    windlass(s);
     s.box([0, 1.016, 0.031], [twin(m) ? 0.439 : 0.25, 0.174, 1.347], wood, Mat.Wood, 0.029);
     for (const z of [-0.478, 0.41]) {
       s.box([0, 1.013, z], [twin(m) ? 0.476 : 0.301, 0.222, 0.123], brass, Mat.Brass, 0.028);
@@ -967,12 +892,13 @@ function arbalest(s: Sculpt, m: Model) {
         [d * 0.287, 1.05, 0.482],
         [d * length * 0.672, 1.061, 0.355],
         [d * length * 0.919, 1.09, 0.176],
-        [d * length, 1.164, -0.113],
+        bowTip(m.tier, d),
       ];
+      limbTrim(s, p, d);
       for (let n = 1; n < p.length; n++)
         s.rod(p[n - 1], p[n], 0.096 - 0.007 * n, wood, Mat.Wood, 0.088 - 0.007 * n, 6);
       for (const n of [1, 3, 4]) s.box(p[n], [0.132, 0.158, 0.147], brass, Mat.Brass, 0.023);
-      s.rod(p[4], [0, 1.168, -0.379], 0.013, cream, Mat.Cloth, 0.013, 4);
+      s.bind(bowstring + i, () => s.rod(O, [0, 1, 0], 0.014, cream, Mat.Cloth, 0.014, 4));
       if (m.tier >= 2) {
         s.rod([0, 0.963, 0.503], [d * 0.419, 0.966, 0.401], 0.045, iron, Mat.Metal);
         s.rod([d * 0.419, 0.966, 0.401], p[3], 0.043, iron, Mat.Metal);
@@ -988,6 +914,7 @@ function arbalest(s: Sculpt, m: Model) {
   });
 }
 function snare(s: Sculpt, m: Model) {
+  jaws(s);
   s.cylinder([0, 0.081, 0], 0.642, 0.111, iron, Mat.Metal, 16);
   s.cylinder([0, 0.151, 0], 0.57, 0.083, deep, Mat.Metal, 16);
   s.rod([-0.714, 0.202, 0], [0.714, 0.202, 0], 0.074, copper, Mat.Brass, 0.074, 8);
@@ -1014,21 +941,13 @@ function snare(s: Sculpt, m: Model) {
 }
 function rain(s: Sculpt, m: Model) {
   squarePlate(s, m, 1.303, 1.161);
-  const count = twin(m) ? 4 : 3;
-  s.bind(Barrel, () => {
-    for (let j = 0; j < count; j++)
-      for (let n = 0; n < 3; n++) {
-        const x = ((j - (count - 1) * 0.5) * 0.823) / (count - 1),
-          z = (n - 1) * 0.39;
-        const h = (long(m) ? 1.187 : 0.901) - ((n + j) % 2) * 0.131;
-        boltHead(s, [x, h, z], h - 0.192, m.tier >= 4);
-      }
-  });
+  channels(s, m, true);
 }
 function decoy(s: Sculpt, m: Model) {
   ringBase(s, m, 0.536);
   s.cylinder([0, 0.763, 0], 0.071, 1.336, wood, Mat.Wood, 8);
   s.bind(Aim, () => {
+    harvest(s);
     s.rod([-0.718, 1.191, 0], [0.718, 1.191, 0], 0.062, wood, Mat.Wood);
     s.lathe(
       O,
@@ -1137,6 +1056,7 @@ function sabre(s: Sculpt, c: number) {
 function sentinel(s: Sculpt, m: Model) {
   ringBase(s, m, 0.767);
   s.bind(Aim, () => {
+    graveKnight(s);
     for (const d of sides) {
       const shift = d * 0.273;
       s.line(
@@ -1241,7 +1161,7 @@ function lantern(s: Sculpt, m: Model) {
       Mat.Brass,
       7,
     );
-    s.bind(Orb, () =>
+    s.bind(Arm + (d > 0 ? 1 : 0), () =>
       s.group(T(z * d, 1.149, 0, 0, 0, 0, twin(m) ? 0.754 : 1), () => {
         s.lathe(
           O,
@@ -1262,6 +1182,10 @@ function lantern(s: Sculpt, m: Model) {
           s.cylinder([0, y, 0], y > 0 ? 0.307 : 0.248, 0.064, brass, Mat.Brass, 8);
         s.cylinder([0, 0.301, 0], 0.306, 0.174, iron, Mat.Metal, 8, 0.112);
         s.crystal([0, -0.36, 0], 0.098, 0.246, purple);
+        const hook = (1.599 - 1.149) / (twin(m) ? 0.754 : 1);
+        s.rod([0, 0.353, 0], [0, hook, 0], 0.033, brass, Mat.Brass, 0.031, 6);
+        if (s.detail) s.group(T(0, hook, 0, 0, PI / 2), () => s.hoop(O, 0.053, 0.014, edge, Mat.Brass, 8, 4));
+        soulGlass(s);
         skull(s, [0, -0.026, 0.256], 0.629, 0xffbbff, 0xd18aff);
         for (const d of sides)
           s.rod([d * 0.201, -0.25, 0.134], [d * 0.224, 0.208, 0.176], 0.024, brass, Mat.Brass);
@@ -1273,6 +1197,7 @@ function lantern(s: Sculpt, m: Model) {
   }
 }
 function gate(s: Sculpt, m: Model) {
+  gateWings(s);
   s.box([0, 0.11, 0], [1.779, 0.206, 0.774], basalt, Mat.Stone, 0.048);
   for (const d of sides) {
     const x = d * 0.674;
@@ -1301,22 +1226,26 @@ function gate(s: Sculpt, m: Model) {
   s.bind(Orb, () => s.crystal([0, 0.896, 0.093], 0.123, 0.443, purple, Mat.Light));
 }
 function blades(s: Sculpt, m: Model) {
+  reliquary(s, false);
   ringBase(s, m, 0.581);
-  s.crystal([0, 0.648, 0], 0.183, 0.693, purple);
-  s.bind(Rotary, () => {
-    const n = twin(m) ? 6 : long(m) ? 4 : 3;
-    for (let j = 0; j < n; j++)
+  s.bind(Orb, () => s.crystal([0, 0.648, 0], 0.183, 0.693, purple));
+  const n = twin(m) ? 6 : long(m) ? 4 : 3;
+  for (let j = 0; j < n; j++)
+    s.bind(Drone + j, () =>
       s.group(T(0, 0.761, 0, (TAU * j) / n), () => {
         s.group(T(0, (j % 2) * 0.289, 0.48, PI / 2, -1.099, 0.107, 1.066), () => sabre(s, cyan));
         if (m.tier >= 4) s.crystal([0, 0.557, 0.501], 0.065, 0.194, purple);
-      });
-  });
+      }),
+    );
 }
 function vent(s: Sculpt, m: Model) {
+  conduit(s);
   squarePlate(s, m, 1.238, 1.113);
   s.box([0, 0.216, 0], [1.071, 0.024, 0.888], 0x36702a, Mat.Light);
   for (let i = -3; i <= 3; i++)
-    s.box([i * 0.147, 0.273, 0], [0.076, 0.091, 0.873], i % 2 ? steel : brass, Mat.Metal, 0.012);
+    s.bind(i + 4, () =>
+      s.box([i * 0.147, 0.273, 0], [0.122, 0.064, 0.873], i % 2 ? steel : brass, Mat.Metal, 0.012),
+    );
   if (m.tier >= 3) {
     for (const d of sides) {
       s.cylinder([d * 0.482, 0.389, 0], 0.097, twin(m) ? 0.417 : 0.308, iron, Mat.Metal, 7);
@@ -1324,7 +1253,7 @@ function vent(s: Sculpt, m: Model) {
       s.cylinder([d * 0.482, twin(m) ? 0.604 : 0.546, 0], 0.076, 0.013, acid, Mat.Light, 7);
     }
   }
-  s.bind(Orb, () => {
+  s.bind(Drone, () => {
     for (let n = 0; n < 3; n++)
       s.oval(
         [n * 0.213 - 0.187, 0.447 + (n % 2) * 0.173, n * 0.149 - 0.109],
@@ -1337,6 +1266,7 @@ function vent(s: Sculpt, m: Model) {
   });
 }
 function cauldron(s: Sculpt, m: Model) {
+  alembic(s);
   const n = 12;
   radial(s, n, (i) => {
     s.box([0, 0.234, 0.623], [0.336, 0.435, 0.169], i % 3 ? basalt : ash, Mat.Stone, 0.024);
@@ -1347,8 +1277,10 @@ function cauldron(s: Sculpt, m: Model) {
       if (m.tier >= 4) gem(s, [0, 0.237, 0.774], 0.088, acid);
     }
   });
-  s.cylinder([0, 0.281, 0], 0.573, 0.221, acid, Mat.Crystal, 14);
-  s.cylinder([0, 0.393, 0], 0.556, 0.029, 0x71dd19, Mat.Light, 14);
+  s.bind(Trigger, () => {
+    s.cylinder([0, 0.281, 0], 0.573, 0.221, acid, Mat.Crystal, 14);
+    s.cylinder([0, 0.393, 0], 0.556, 0.029, 0x71dd19, Mat.Light, 14);
+  });
   for (const d of twin(m) ? sides : [1]) {
     const x = 0.097 * d;
     s.line(
@@ -1371,6 +1303,7 @@ function cauldron(s: Sculpt, m: Model) {
   );
 }
 function mine(s: Sculpt, m: Model) {
+  strikers(s);
   ringBase(s, m, 0.578);
   s.lathe(
     O,
@@ -1386,10 +1319,12 @@ function mine(s: Sculpt, m: Model) {
     true,
     scarlet,
   );
-  radial(s, twin(m) ? 10 : 6, () => {
-    s.group(T(0, 0.413, 0.493, 0, 0.619), () => {
-      s.box(O, [0.103, 0.089, 0.403], iron, Mat.Metal, 0.012);
-      s.rod([0, 0, 0.086], [0, 0, long(m) ? 0.411 : 0.26], 0.088, brass, Mat.Brass, 0, 5);
+  s.bind(Rotary, () => {
+    radial(s, twin(m) ? 10 : 6, () => {
+      s.group(T(0, 0.413, 0.493, 0, 0.619), () => {
+        s.box(O, [0.103, 0.089, 0.403], iron, Mat.Metal, 0.012);
+        s.rod([0, 0, 0.086], [0, 0, long(m) ? 0.411 : 0.26], 0.088, brass, Mat.Brass, 0, 5);
+      });
     });
   });
   s.bind(Trigger, () => {
@@ -1550,13 +1485,16 @@ function evolution(s: Sculpt, id: number) {
       s.cylinder([0, 0.126 + i * 0.069, 0], 0.128 + i * 0.008, 0.028, color, Mat.Light, 6);
   }
 }
+// At maximum extension a long bolt reaches 1.872 units below its mount.
+const rackHeight = 1.94;
 function hangingStand(s: Sculpt) {
   for (const d of sides) {
-    s.box([d * 0.742, 0.876, 0], [0.083, 1.756, 0.142], wood, Mat.Wood, 0.017);
-    for (const y of [0.123, 1.557]) s.box([d * 0.741, y, 0], [0.153, 0.143, 0.172], brass, Mat.Brass, 0.022);
+    s.box([d * 0.742, rackHeight / 2, 0], [0.083, rackHeight + 0.12, 0.142], wood, Mat.Wood, 0.017);
+    for (const y of [0.123, rackHeight - 0.12])
+      s.box([d * 0.741, y, 0], [0.153, 0.143, 0.172], brass, Mat.Brass, 0.022);
     s.box([d * 0.74, 0.068, 0], [0.233, 0.131, 0.483], iron, Mat.Metal, 0.029);
   }
-  s.box([0, 1.764, 0], [1.618, 0.122, 0.412], wood, Mat.Wood, 0.014);
+  s.box([0, rackHeight + 0.06, 0], [1.618, 0.122, 0.412], wood, Mat.Wood, 0.014);
 }
 function bracket(s: Sculpt) {
   s.group(T(0, 0, 0, 0, PI / 2), () => {
@@ -1567,68 +1505,44 @@ function bracket(s: Sculpt) {
     s.rod([d * 0.257, -0.343, 0.02], [d * 0.291, -0.593, 0.769], 0.077, steel, Mat.Metal, 0.037, 6);
   s.box([0, -0.619, 0.477], [0.712, 0.084, 0.886], iron, Mat.Metal, 0.011);
 }
-function animateTower(tower: Tower, e: Environment, options: TowerOptions, root: M, fired: number) {
-  const k = tower.kind,
-    active = !options.inspect && !options.ghost && !tower.disabled;
-  const diff = aimable.has(k) ? tower.aim - tower.yaw : 0;
-  const yaw = tower.surface === 'ceiling' ? -diff : diff;
-  const wind = active ? clamp(fired) : 0;
-  const recoil = wind > 0.001 ? sin(PI * Math.sqrt(wind)) : 0;
-  const time = active && !e.still ? e.time + tower.id * 0.193 : 0;
-  const pulse = sin(time * 2.347);
-  const joints: (M | undefined)[] = [];
-  const aim = multiply(root, T(0, 0, 0, yaw));
-  joints[Aim] = aim;
-  if ([2, 8, 10, 21].includes(k)) {
-    const { angle, height } = gunSettings({ id: k, tier: tower.tier, branch: tower.branch });
-    const kick = (k === 8 ? 0.101 : 0.223) * recoil;
-    joints[Barrel] = multiply(
-      aim,
-      multiply(T(0, -kick * sin(angle), -kick * cos(angle)), pivot([0, height, 0], 0, -recoil * 0.103)),
+/** Current world-space sockets for direct, confirmed tower attacks. Composed
+ * with the same mount, scale and recoil poses as the mesh, even at low LOD. */
+export interface TowerSockets {
+  kind: number;
+  exits: V[];
+  next: number;
+  owner: string;
+}
+function shotSockets(tower: Tower, joints: (M | undefined)[], root: M): TowerSockets | undefined {
+  const { kind: id, tier, branch, owner } = tower;
+  const model = { id, tier, branch };
+  const muzzle = joints[Barrel] ?? root;
+  const barrels = twin(model) ? sides : [0];
+  let exits: V[];
+  if ([2, 8, 10, 21].includes(id)) exits = barrels.map((side) => at(muzzle, borePoint(model, side)));
+  else if (id === 6)
+    exits = barrels.map((side) => at(muzzle, [side * 0.159, 1.037, long(model) ? 0.564 : 0.485]));
+  else if (id === 12)
+    exits = barrels.map((side) => at(muzzle, [side * 0.113, 1.167, long(model) ? 1.114 : 0.867]));
+  else if (id === 14) {
+    exits = [];
+    // Match the server's maximum of six arrows to the actual launcher rows.
+    for (const j of [1, 0, 2])
+      for (const i of [0, twin(model) ? 3 : 2]) {
+        const head = arrowSeat(model, i, j);
+        head[1] += arrowPoint;
+        exits.push(at(joints[rows[j]] ?? root, head));
+      }
+  } else if (id === 17) {
+    const pair = twin(model);
+    exits = (pair ? sides : [1]).map((d) =>
+      at(joints[Arm + (d > 0 ? 1 : 0)] ?? root, [pair ? d * 0.337 : 0.18, 1.149, 0.256 * (pair ? 0.754 : 1)]),
     );
-  } else if (k === 12) {
-    joints[Barrel] = multiply(aim, T(0, 0, 0.347 * recoil));
-    for (const [i, d] of sides.entries())
-      joints[Arm + i] = multiply(aim, pivot([0, 1, 0.48], d * 0.28 * recoil));
-  } else if (k === 14) joints[Barrel] = multiply(root, T(0, 0.471 * recoil, 0));
-  else if (k === 6) {
-    joints[Barrel] = multiply(aim, pivot([0, 0.98, 0], 0, -recoil * 0.171));
-  } else if (k === 13) {
-    joints[Trigger] = multiply(root, T(0, -0.094 * recoil, 0));
-    for (const [i, d] of sides.entries())
-      joints[Arm + i] = multiply(root, pivot([0, 0.229, 0], 0, -d * 1.21 * recoil));
-  } else if (k === 16) {
-    for (const [i, d] of sides.entries())
-      joints[Arm + i] = multiply(
-        aim,
-        pivot([d * 0.34, 1.326, 0], -0.411 * d * recoil, (i ? -0.911 : -0.154) * recoil),
-      );
-  } else if (k === 15) {
-    joints[Aim] = multiply(root, pivot([0, 0.506, 0], 0, 0.141 * recoil, 0.088 * pulse));
-  }
-  if (k === 1 || k === 18 || k === 23)
-    joints[Trigger] = multiply(root, T(0, recoil * (k === 1 ? 0.451 : k === 18 ? 0.386 : -0.095), 0));
-  if (k === 3) joints[Cloth] = multiply(root, pivot([0, 1.77, 0], 0.044 * pulse, -0.11 + 0.086 * pulse));
-  if (k === 7) {
-    joints[Rotary] = multiply(root, pivot([0, 1.021, 0], 0, 0, time * 0.742));
-    joints[Orb] = multiply(root, pivot([0, 1.021, 0], -0.296, 0.217, -time * 2.267));
-  } else {
-    joints[Rotary] = multiply(root, T(0, 0, 0, time * (k === 19 ? 5.34 : 0.873)));
-    if (k === 17) joints[Orb] = multiply(root, pivot([0.137, 1.594, 0], 0.391 * pulse, 0, 0.101 * pulse));
-    else joints[Orb] = multiply(root, T(0, 0.053 * pulse + 0.146 * recoil, 0, time * 0.87));
-  }
-  if (k === 11) joints[Gear] = multiply(root, pivot([0, 0.464, 0.42], 0, 0, time * 0.894));
-  if (k === 9) {
-    const count = twin(tower) ? 4 : tower.tier >= 3 ? 3 : 2;
-    for (let j = 0; j < count; j++) {
-      const a = (j * TAU) / count + time * 1.529 + 0.42,
-        r = active ? 1.54 : 0.633;
-      const y = active ? 2.16 + 0.193 * sin(a * 2.3) : 1.394 + 0.174 * sin(a);
-      joints[Drone + j] = multiply(
-        root,
-        T(sin(a) * r, y, cos(a) * r, a + 0.966, -0.137, 0.143 * sin(time * 9.39 + j)),
-      );
-    }
-  }
-  return joints;
+  } else if (id === 5) exits = [at(joints[Orb] ?? root, [0, 1.49, 0])];
+  else if (id === 9)
+    exits = Array.from({ length: twin(model) ? 4 : tier >= 3 ? 3 : 2 }, (_, i) =>
+      at(joints[Drone + i] ?? root, [0, 0, 0.19]),
+    );
+  else return;
+  return { kind: id, exits, next: 0, owner };
 }

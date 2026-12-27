@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { abilities, defenses, pets, reactions, weapons } from '../packages/content';
+import { abilities, defenses, mortarDeadZone, pets, reactions, weapons } from '../packages/content';
 import { impactOf } from '../packages/content/impact';
 import { groundAt, point, waterAt, type Point } from '../packages/content/layout';
 import { initPhysics, type Config, type HeroBuild, type Input } from '../packages/sim';
@@ -562,6 +562,11 @@ void test('all 192 defense upgrade paths pay for five tiers and resolve a full a
             v.hp -= 100;
             a.world.tick = 10;
             runDefenses(a);
+            assert.equal(v.activated, a.tick, label + ' server activation');
+            assert.ok(
+              a.world.effects.some((f) => f.tower === v.id && f.owner === v.owner && f.start === a.tick),
+              label + ' source',
+            );
             if (id === 3) pull(a, m);
             advance(a, 28);
             const report = m.data.report.deployments?.[0];
@@ -871,5 +876,68 @@ void test('finding a hidden room cannot bank practice proficiency and unopened c
     settle(a, m, 'defeat');
     assert.deepEqual(a.rewards[0].secrets, []);
     assert.equal(a.rewards[0].essence, 0);
+  });
+});
+
+void test('The active deck preview follows reach and guidance runes and the moved tower retains both upgrades', () => {
+  const hero = basicHero(1);
+  hero.stats = { towerRange: 9, homing: 1 };
+  hero.defenses[0] = { id: 6, stats: { towerRange: 16, homing: 8 }, element: 2 };
+  scenario(
+    hero,
+    (a, m) => {
+      const preview = m.data.placement![0];
+      const t = place(a, m, 0, point(0, -6)).view;
+      assert.equal(t.range, defenses[6].range * 1.25);
+      assert.equal(t.arc, (defenses[6].arc * Math.PI) / 180 + 1.2);
+      assert.equal(t.element, 2);
+      assert.deepEqual(preview, { kind: t.kind, range: t.range, arc: t.arc, element: t.element });
+      for (let tier = 1; tier < 5; tier++)
+        assert.equal(
+          build(a, m, {
+            type: 'upgrade',
+            requestId: 'tier' + tier,
+            id: t.id,
+            tier,
+            branch: tier === 2 ? 1 : tier === 4 ? 2 : undefined,
+          }),
+          null,
+        );
+      const pos = point(2, -6);
+      t.activated = 9;
+      assert.equal(
+        build(a, m, { type: 'move', requestId: 'move', id: t.id, ...pos, surface: 'ground', yaw: 1.6 }),
+        null,
+      );
+      assert.equal(t.range, preview.range * 1.22);
+      assert.equal(t.arc, preview.arc);
+      assert.equal(t.tier, 5);
+      assert.equal(t.branch, 1);
+      assert.equal(t.evolution, 2);
+      assert.equal(t.element, 3);
+      assert.equal(t.activated, undefined);
+      assert.equal(t.aim, 1.6);
+    },
+    { map: 10, mode: 7 },
+  );
+});
+
+void test('Mortars hold fire inside the blind zone and shells converge on the marked floor', () => {
+  const hero = basicHero();
+  scenario(hero, (a, m) => {
+    const { view: t } = place(a, m, 2, point(0, -6));
+    const foe = target(a, point(0, t.z + mortarDeadZone - 0.01, 1));
+    a.world.tick = 10;
+    runDefenses(a);
+    assert.equal(t.activated, undefined);
+    foe.view.z += 0.02;
+    a.world.tick = 15;
+    runDefenses(a);
+    assert.equal(t.activated, 15);
+    const shot = a.world.effects.find((f) => f.tower === t.id && f.kind === 'shot')!;
+    const mark = a.world.effects.find((f) => f.kind === 'mark')!;
+    assert.ok(shot && mark);
+    assert.deepEqual(shot.to, at(mark));
+    assert.equal(shot.end, mark.end);
   });
 });

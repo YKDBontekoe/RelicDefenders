@@ -1,5 +1,6 @@
 import { approachHeight, beneath, waterAt } from '../../../packages/content/layout';
 import { paving } from './paving';
+import { inMillChannel } from './mill';
 import type { Director } from './camera';
 import type { Region } from './regions';
 import type { Stage, Environment } from './pipeline';
@@ -24,17 +25,26 @@ import {
 import { tuft, boulder, clearOfDevices } from './landscape';
 import { rosette } from './sanctuary';
 
+function foliageFits(layout: Layout, map: number, x: number, z: number, reach: number) {
+  return (
+    clearOfDevices(layout, x, z, reach) &&
+    !waterAt(layout, x, z, reach) &&
+    (map !== 2 || !inMillChannel(x, z, reach + 0.19))
+  );
+}
+
 function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: number, z: number) => boolean) {
-  const rng = random(0xe912 + map),
-    b = layout.bounds;
+  const b = layout.bounds;
   const count = Math.floor(b * b * (s.detail ? 0.532 : 0.235));
   const spring = map === 1 || map === 2;
+  // Each candidate gets its own sequence. A switch may pave over one
+  // patch without moving the flowers in the rest of the courtyard.
   for (let i = 0; i < count; i++) {
+    const rng = random((i << 16) + 0xe912 + map);
     const x = (rng() - 0.5) * (2 * b - 2.117),
       z = (rng() - 0.5) * (2 * b - 2.117);
     if (map === 10 && (Math.abs(z) > 17.7 || Math.abs(x) > 17.7 || hypot(x, z) < 8.71)) continue;
-    if (waterAt(layout, x, z, 0.169) || road(x, z)) continue;
-    if (!clearOfDevices(layout, x, z, 0.521)) continue;
+    if (road(x, z) || !foliageFits(layout, map, x, z, 0.521)) continue;
     if (layout.solids.some((q) => q.y === 0 && beneath(q, x, z, 0.036))) continue;
     if (layout.objectives.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 19.33)) continue;
     const light = blend(r.turf, 0xeccf6d, rng() * 0.457);
@@ -45,9 +55,9 @@ function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: num
       const reach = 0.354 * rng();
       const tx = x + sin(dir) * reach,
         tz = z + cos(dir) * reach;
-      if (road(tx, tz)) continue;
       const tip: V = [tx + sin(dir) * 0.086, h * (0.578 + rng() * 0.699), tz + cos(dir) * 0.086];
       const w = 0.026 + rng() * 0.021;
+      if (road(tx, tz)) continue;
       s.tri(
         [tx - w * cos(dir), 0.006, tz + w * sin(dir)],
         [tx + w * cos(dir), 0.006, tz - w * sin(dir)],
@@ -95,7 +105,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
     map === 4 ? Mat.Snow : organic ? Mat.Floor : Mat.Ground,
     0.147,
   );
-  const rng = random(827 + map);
+  const ground = random(827 + map);
   // Broad patches of hand-painted ground colour. The floor stays flat for
   // ground-targeting, including in the rotating and changing lane variants.
   s.patch(
@@ -108,7 +118,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
         0.184 * cos(u * 18 + v * 39) +
         0.177 * sin(u * 37 + v * 21) +
         0.073 * cos(v * 67 + u * 30) +
-        0.075 * rng();
+        0.075 * ground();
       return blend(tint(c, 0.704), tint(c, 1.176), k);
     },
     map === 4 ? Mat.Snow : organic ? Mat.Floor : Mat.Ground,
@@ -143,12 +153,15 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
       const k = (i * PI) / 2;
       s.group(T(0, 0, 0, k), () => {
         for (let j = 0; j < 2 * b; j++) {
+          const rng = random((j << 16) + 0x25fc + 4 * map + i);
           const x = j - b + rng(),
             z = -b + 0.254 + rng() * 0.517;
-          const nearGate = layout.lanes.some(
-            ([p]) => hypot(p.x - (x * cos(k) + z * sin(k)), p.z - (z * cos(k) - x * sin(k))) < 2.8,
-          );
-          if (nearGate) continue;
+          const wx = x * cos(k) + z * sin(k),
+            wz = z * cos(k) - x * sin(k);
+          // The second cluster can spread an extra metre along the wall.
+          const reach = s.detail ? 1.83 : 0.81;
+          if (!foliageFits(layout, map, wx, wz, reach)) continue;
+          if (layout.lanes.some(([p]) => hypot(p.x - wx, p.z - wz) < 2.18 + reach)) continue;
           const color = blend(r.tree, r.turf, rng());
           if (j % 3 === 0) boulder(s, [x, -0.154, z], 0.291 + 0.157 * rng(), r.stone, i * 9 + j);
           tuft(s, [x, -0.051, z], color, 0.271 + 0.448 * rng(), i * 10 + j);
@@ -159,34 +172,47 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
       });
     }
   }
-  for (const obj of layout.solids) {
+  for (const [index, obj] of layout.solids.entries()) {
     if (obj.approach || obj.alcove || obj.y || obj.kind === 'ice' || obj.kind === 'ramp') continue;
     const { w, x, d, z } = obj;
     const count = Math.floor(w + d);
+    const rng = random((index << 16) + 0x3784 + map);
     for (let i = 0; i < count; i++) {
       const dx = i % 2 ? w * 0.51 : (rng() - 0.5) * w;
       const dz = i % 2 ? (rng() - 0.5) * d : d * 0.51;
       const pos: V = [x + dx * (rng() > 0.5 ? 1 : -1), -0.031, z + dz * (rng() > 0.5 ? 1 : -1)];
-      if (inside(pos[0], pos[2])) continue;
-      if (i % 3) boulder(s, pos, 0.074 + 0.107 * rng(), r.stone, i + 24);
-      if (organic || map === 4) tuft(s, pos, r.tree, 0.228 + 0.25 * rng(), i + 151);
+      const stone = 0.074 + 0.107 * rng(),
+        grass = 0.228 + 0.25 * rng();
+      if (inside(pos[0], pos[2]) || !foliageFits(layout, map, pos[0], pos[2], 0.573)) continue;
+      if (i % 3) boulder(s, pos, stone, r.stone, i + 24);
+      if (organic || map === 4) tuft(s, pos, r.tree, grass, i + 151);
     }
   }
   if (!organic) return;
   for (let i = 0; i < (s.detail ? 348 : 139); i++) {
+    const rng = random((i << 16) + 0xf417 + map);
     const x = b * (rng() * 2 - 1),
       z = b * (rng() * 2 - 1);
-    if (inside(x, z) || waterAt(layout, x, z, 0.13) || approachHeight(layout, x, z) > 0) continue;
+    if (inside(x, z) || approachHeight(layout, x, z) > 0) continue;
+    if (!foliageFits(layout, map, x, z, 0.367)) continue;
     if (map === 10 && (Math.abs(z) > 17.81 || Math.abs(x) > 17.81)) continue;
-    const c = tint(i % 17 ? blend(r.leaves, r.turf, 0.619) : 0xffc15b, rng() * 0.67 + 0.611);
-    const size = 0.134 + rng() * 0.172;
-    s.tri(
-      [x - size, 0.005, z],
-      [x + 0.014, 0.008, z + size * 0.22],
-      [x, 0.026, z - size * 0.22],
-      c,
-      Mat.Cloth,
+    // A folded leaf rests on its spine. Vary the bearing so these never
+    // read as a second set of directional markers beside the road.
+    const c = tint(
+      blend(r.turf, i % 17 ? r.leaves : 0xe7a448, i % 17 ? 0.491 : 0.738),
+      rng() * 0.437 + 0.733,
     );
+    const size = 0.062 + rng() * 0.071;
+    s.group(T(x, 0, z, TAU * rng()), () => {
+      const heel: V = [0, 0.005, -size * 0.78],
+        tip: V = [0, 0.011, size];
+      for (const d of sides) {
+        const side: V = [d * size * 0.39, 0.016, -size * 0.21];
+        const shade = d < 0 ? tint(c, 0.879) : c;
+        if (s.detail) s.quad(heel, side, [d * size * 0.292, 0.021, size * 0.274], tip, shade, Mat.Cloth);
+        else s.tri(heel, side, tip, shade, Mat.Cloth);
+      }
+    });
     if (i % 3 === 0) tuft(s, [x, -0.052, z], c, 0.126 + 0.075 * rng(), i * 32);
   }
 }

@@ -1,0 +1,36 @@
+@import './mobile-layout.css';
+@import './mobile-camp.css';
+@import './mobile-gallery.css';
+
+/* Preserve the focused field when a keyboard occupies most of the screen.
+   Some browsers resize the layout viewport, others only the visual one. */
+[data-keyboard] .login:has(.authForm),
+[data-touch-ui] .login:has(.authForm input:focus) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'brand scene';
+  padding-block: var(--safe-top) 0;
+  gap: 0;
+}
+:is([data-keyboard], [data-touch-ui]) .login:has(.authForm input:focus) :is(.brand, footer) {
+  display: none;
+}
+[data-keyboard] .shell:has(:is(input, textarea):focus) .paneSwitch {
+  display: none;
+}
+@media (max-height: 240px) {
+  .shell:has(:is(input, textarea):focus) .paneSwitch {
+    display: none;
+  }
+}
+@media (orientation: portrait), (max-width: 519px) {
+  [data-touch-ui] .login:has(.authForm input:focus) {
+    grid-template-areas: 'enter';
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-touch-ui] .login:has(.authForm input:focus) :is(.sceneWindow, .corner) {
+    display: none;
+  }
+  [data-touch-ui] .login .authForm:has(input:focus) {
+    max-height: 100%;
+  }
+}

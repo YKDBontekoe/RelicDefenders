@@ -231,6 +231,8 @@ export function Fortress() {
   return (
     <Shell
       title="Headquarters"
+      gallery
+      panes={['Residents', 'Room']}
       class={'fortressView ' + (tab === 2 ? 'exhibitDecor' : '')}
       tools={
         <Button accent="bare" onClick={() => void copy(link())}>
@@ -249,6 +251,7 @@ export function Fortress() {
             return (
               <button
                 class="listrow"
+                data-open-pane="1"
                 aria-pressed={room === i}
                 onClick={() => {
                   choose(i);

@@ -47,6 +47,7 @@ import { act, destination, go, me, party, privacy, toast } from '../store';
 import { join } from '../net';
 import { Art, Button, Head, Header, IconButton, Panel, Tabs, timer, useScene } from './common';
 import { Pins } from './camp';
+import { Preview } from './preview';
 import './world.css';
 const symbols = [Castle, Rabbit, Axe, Compass, Shield, CalendarDays, Loop];
 const levels = difficulties.map((x) => x.name);
@@ -77,6 +78,7 @@ export function World() {
     mode = modes[d.mode];
   const [tab, setTab] = useState(0),
     [filter, setFilter] = useState(false),
+    [choosing, browse] = useState(false),
     [search, setSearch] = useState(''),
     [star, setStar] = useState(false);
   const best = p.bests[[map, d.mode, d.difficulty].join('-')];
@@ -101,6 +103,7 @@ export function World() {
       toast('The daily challenge has a fixed destination.');
       return;
     }
+    browse(false);
     patch({ map: n });
     setTab(0);
   }
@@ -116,7 +119,41 @@ export function World() {
           Find party
         </Button>
       </Header>
-      <div class="stage">
+      <div class="stage galleryStage" data-choosing={choosing}>
+        <Preview />
+        <nav class="worldSwitch" aria-label="Mission selector">
+          {choosing ? (
+            <button type="button" onClick={() => browse(false)}>
+              <ChevronLeft />
+              Mission setup
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-label="Choose activity"
+                onClick={() => {
+                  setFilter(false);
+                  browse(true);
+                }}
+              >
+                <Compass />
+                {mode.name}
+                <ChevronRight />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter(true);
+                  browse(true);
+                }}
+              >
+                <Search />
+                Find map
+              </button>
+            </>
+          )}
+        </nav>
         <nav aria-label="Activity" class="stack worldRail">
           <Panel class="modes">
             <div class="row between">
@@ -162,6 +199,7 @@ export function World() {
                     <button
                       class="mode"
                       onClick={() => {
+                        browse(false);
                         patch({ mode: i });
                         setTab(0);
                       }}
@@ -178,6 +216,7 @@ export function World() {
           <Button
             accent="bare"
             onClick={() => {
+              browse(false);
               patch({ map: featured(), mode: 0 });
               setTab(0);
             }}

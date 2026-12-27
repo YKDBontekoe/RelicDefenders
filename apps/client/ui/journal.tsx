@@ -20,6 +20,7 @@ import {
   MapPinned,
   PawPrint,
   Pin,
+  Play,
   RefreshCw,
   Shield,
   ShieldCheck,
@@ -60,6 +61,8 @@ import {
   type Profile,
 } from '../../../packages/progression';
 import type { View } from '../render/api';
+import { defenseModels, reachText } from '../play/defensePlacement';
+import { settings } from '../settings';
 import {
   act,
   ask,
@@ -153,7 +156,7 @@ function JournalIcon({ entry: d, hidden }: { entry: Discovery; hidden: boolean }
     </span>
   );
 }
-function model(p: Profile, entry: Discovery, step: number): View {
+function model(p: Profile, entry: Discovery, step: number, replay: number): View {
   const { kind: id, category } = entry;
   const hero = display(p, selectedHero(p));
   const base = { mode: 'inspect', center: 0.497 } as const;
@@ -172,8 +175,10 @@ function model(p: Profile, entry: Discovery, step: number): View {
       return { ...base, kind: 'boss', id };
     case 'Maps':
       return { ...base, kind: 'map', id };
-    case 'Defenses':
-      return { ...base, kind: 'defense', id, tier: (step % 5) + 1 };
+    case 'Defenses': {
+      const { tier, variant } = defenseModels[id][step];
+      return { ...base, kind: 'defense', id, tier, variant, replay };
+    }
     case 'Cosmetics':
       return { ...base, kind: 'armor', id, hero };
     case 'Achievements':
@@ -349,7 +354,7 @@ function EntryInfo({ entry: d, p }: { entry: Discovery; p: Profile }) {
           {field('Class', classes[Math.floor(n / 4)].name)}
           {field('Build cost', tower.cost + ' mana · ' + tower.du + ' DU')}
           {field('Surface', title(tower.surface))}
-          {field('Range', tower.range + ' m')}
+          {field('Base coverage', reachText({ kind: n, range: tower.range }))}
           {element(tower.element)}
           {field('Proficiency', proficiency(p.defenses[n]) + ' / 50')}
         </>
@@ -474,27 +479,47 @@ function CodexPreview({
   const known = isKnown(p, d),
     hidden = secret(p, d);
   const [reveal, show] = useState(false),
-    [step, change] = useState(0);
+    [step, change] = useState(0),
+    [replay, restart] = useState(0);
+  const motion = d.category === 'Defenses' && !settings.value.reducedMotion;
   const options =
     d.category === 'Pets'
       ? ['Hatchling', 'Young', 'Mature', 'Rare hatchling', 'Rare young', 'Rare mature']
       : d.category === 'Defenses'
-        ? ['Tier I', 'Tier II', 'Tier III', 'Tier IV', 'Tier V']
+        ? defenseModels[d.kind].map((v) => v.name)
         : [];
   const tracked = p.tracked.includes(d.id);
   const Icon = icons[d.category];
-  useScene(model(p, d, step));
+  useScene(model(p, d, step, replay));
   return (
     <>
-      <div class={'centerTrack journalPreview ' + (!reveal && !known ? 'silhouette' : '')}>
+      <div
+        class={
+          'centerTrack journalPreview ' +
+          (d.category === 'Defenses' ? 'defensePreview ' : '') +
+          (!reveal && !known ? 'silhouette' : '')
+        }
+      >
         {!reveal && !known && (
-          <Button onClick={() => show(true)}>
+          <Button
+            onClick={() => {
+              show(true);
+              if (motion) restart((r) => r + 1);
+            }}
+          >
             <Eye />
             Preview model
           </Button>
         )}
         {options.length > 0 && (reveal || known) && (
-          <select aria-label="Model variant" value={step} onChange={(e) => change(+e.currentTarget.value)}>
+          <select
+            aria-label="Model variant"
+            value={step}
+            onChange={(e) => {
+              change(+e.currentTarget.value);
+              if (motion) restart((r) => r + 1);
+            }}
+          >
             {options.map((name, i) => (
               <option value={i}>{name}</option>
             ))}
@@ -504,7 +529,19 @@ function CodexPreview({
           <IconButton title="Previous entry" disabled={amount < 2} onClick={() => select(-1)}>
             <ChevronLeft />
           </IconButton>
-          <span>Drag to rotate</span>
+          {motion && (known || reveal) ? (
+            <button
+              type="button"
+              class="replayDefense"
+              aria-label="Replay activation"
+              title="Replay activation · Drag the model to rotate"
+              onClick={() => restart((r) => r + 1)}
+            >
+              <Play aria-hidden="true" size={16} /> <span>Replay</span>
+            </button>
+          ) : (
+            <span>Drag to rotate</span>
+          )}
           <IconButton title="Next entry" disabled={amount < 2} onClick={() => select(1)}>
             <ChevronRight />
           </IconButton>
@@ -601,6 +638,8 @@ export function Codex() {
   return (
     <Shell
       title="Codex"
+      panes={d ? ['Collection', 'Details'] : ['Collection']}
+      gallery={!!d}
       class={'buildScreen journal ' + (!d ? 'dark' : '')}
       tools={
         <Button accent="bare" onClick={() => go('challenges')}>
@@ -642,6 +681,7 @@ export function Codex() {
                 class="buildItem"
                 key={entry.id}
                 aria-pressed={entry === d}
+                data-open-pane="1"
                 onClick={() => pick(entry)}
               >
                 <JournalIcon entry={entry} hidden={!isKnown(p, entry)} />
@@ -742,6 +782,7 @@ function ChallengeCard({
   return (
     <button
       type="button"
+      data-open-pane="2"
       class={'buildItem journalChallenge ' + (ready(c) ? 'complete' : '')}
       aria-pressed={selected}
       onClick={click}
@@ -869,6 +910,8 @@ export function Challenges() {
   return (
     <Shell
       title="Challenges"
+      panes={['Categories', 'Challenges', 'Rewards']}
+      initialPane={1}
       class="dark buildScreen journal"
       tools={
         <Button accent="bare" onClick={() => go('codex')}>
@@ -881,7 +924,13 @@ export function Challenges() {
         <Panel>
           <Head extra={<small>{p.realm === 'eternal' ? 'Eternal' : p.season}</small>}>Challenge log</Head>
           <div class="grow scroll stack tight">
-            <button type="button" class="buildItem" aria-pressed={!group} onClick={() => jump('')}>
+            <button
+              type="button"
+              class="buildItem"
+              data-open-pane="1"
+              aria-pressed={!group}
+              onClick={() => jump('')}
+            >
               <Award />
               <b class="grow">All challenges</b>
               <span>
@@ -895,6 +944,7 @@ export function Challenges() {
                 <button
                   type="button"
                   class="buildItem"
+                  data-open-pane="1"
                   aria-pressed={section === group}
                   onClick={() => jump(section)}
                 >

@@ -37,6 +37,9 @@ const direction = (yaw: number, pitch: number): V => [
 ];
 type Hit = { time: number; surface: AimHit['surface'] };
 const EPS = 1e-6;
+// Horizontal reach in body heights from the reveal angle. These include the
+// moving shield, weapon, antlers and wings outside the collision radius.
+const revealHalfSpan = [0.734, 0.61, 0.728, 0.896, 0.45, 0.679, 1.79, 0.47, 0.858, 0.665];
 /** Clip a ray against the same six half-spaces used to draw each solid.
  * For a ramp the upper face slopes in +Z. Positive pad sweeps the camera. */
 export function castSolid(o: V, d: V, s: Solid, pad = 0): Hit | null {
@@ -147,6 +150,7 @@ export class Director implements CameraFrame {
   localOpacity = 1;
   private mode = '';
   private view?: View;
+  private dialogueBounds?: View['preview'];
   release = new Discharge();
   private follow = 3.35;
   private lens = 0;
@@ -165,6 +169,38 @@ export class Director implements CameraFrame {
     this.fov = fov;
     const w = ((0.5 - center) * 2 * Math.tan(fov * 0.5) * distance * this.width) / this.height;
     this.eye = sum(sum(focus, scale(this.forward, -distance)), scale(this.right, w));
+  }
+  /** Fit the same pose into a compact menu's open area. Tilt the lens instead
+   * of sliding the camera below the ground to put a hero above a bottom sheet. */
+  private frameMenu(
+    focus: V,
+    yaw: number,
+    pitch: number,
+    distance: number,
+    fov: number,
+    center: number,
+    widthRatio: number,
+    box = this.view?.preview,
+  ) {
+    if (!box || box.width < 1 || box.height < 1) {
+      this.orbit(focus, yaw, pitch, distance, fov, center);
+      return;
+    }
+    const fit = this.height / Math.min(box.height, box.width / widthRatio);
+    const half = Math.min(0.65, Math.tan(fov / 2) * Math.sqrt(fit));
+    const x = ((2 * box.x + box.width - this.width) / this.height) * half;
+    const y = ((this.height - 2 * box.y - box.height) / this.height) * half;
+    const radius = Math.sqrt(1 + x * x + y * y);
+    const depth = (distance * Math.tan(fov / 2) * fit) / half;
+    const tilt = clamp(
+      Math.asin(clamp((sin(pitch) * radius) / Math.sqrt(1 + y * y), -1, 1)) - Math.atan(y),
+      -1.52,
+      1.52,
+    );
+    this.direction(yaw - atan2(x, cos(tilt) - y * sin(tilt)), tilt);
+    const ray = sum(this.forward, sum(scale(this.right, x), scale(this.up, y)));
+    this.eye = sub(focus, scale(ray, depth));
+    this.fov = 2 * Math.atan(half);
   }
   update(view: View, w: number, h: number, dt: number) {
     this.view = view;
@@ -195,8 +231,16 @@ export class Director implements CameraFrame {
     const center = clamp(view.center ?? (mode === 'world' ? 0.415 : 0.5), 0.05, 0.95);
     if (view.mode === 'world') {
       const fov = 0.61;
-      const distance = 24 * max(1.0, 2.1 / aspect) + 3;
-      this.orbit([0, 0.52, 0], yaw, clamp(-1.0 + (view.pitch ?? 0), -1.34, -0.67), distance, fov, center);
+      const distance = view.preview ? 23.8 : 24 * max(1.0, 2.1 / aspect) + 3;
+      this.frameMenu(
+        [0, 0.52, 0],
+        yaw,
+        clamp(-1.0 + (view.pitch ?? 0), -1.34, -0.67),
+        distance,
+        fov,
+        center,
+        1.15,
+      );
       this.shadowExtent = 11;
     } else if (view.mode === 'title') {
       if (!view.reducedMotion) this.titleTime += dt;
@@ -204,13 +248,14 @@ export class Director implements CameraFrame {
       const roll = view.reducedMotion ? 0 : 0.037 * cos(this.titleTime * 0.338);
       this.solo = false;
       const pan = clamp((1.6 - aspect) * 0.184, -0.237, 0.132);
-      this.orbit(
+      this.frameMenu(
         [0, 1.012, -0.08],
         -0.279 + pan + shift,
         -0.107 + shift * 0.517,
-        max(4.843, 7.621 / aspect) + roll + 0.165 * this.showcase.entrance,
+        (view.preview ? 4.65 : max(4.843, 7.621 / aspect)) + roll + 0.165 * this.showcase.entrance,
         0.656,
         view.center ?? 0.731,
+        1.09,
       );
       this.shadowOrigin = [0, 1.01, 0];
       this.shadowExtent = 6.9;
@@ -227,16 +272,38 @@ export class Director implements CameraFrame {
           : view.heroes.slice(0, count).every(Boolean) && count === 3
             ? trioSlots
             : campSlots;
-      this.orbit(
-        [0, this.solo ? 1.023 : 0.94, -0.05],
+      this.frameMenu(
+        [view.preview && this.solo ? -0.23 : 0, this.solo ? 1.023 : 0.94, -0.05],
         0.032 * sin(yaw),
         -0.105,
-        this.solo ? max(6.14, 10.87 / aspect) : max(7.25, 12.6 / aspect),
+        view.preview ? 4.16 : this.solo ? max(6.14, 10.87 / aspect) : max(7.25, 12.6 / aspect),
         0.69,
         center,
+        [1.0, 0.94, 1.05, 1.37, 1.65][count] ?? 1.65,
       );
       this.shadowExtent = 9;
     } else if (view.mode === 'inspect' || view.mode === 'hero') {
+      if (view.mode === 'inspect' && view.kind === 'defense' && view.preview) {
+        // Keep the entire firing envelope above the selectors. Look down at
+        // ground traps so all rows can be seen as they rise or close.
+        const trap = [1, 13, 20, 22, 23].includes(view.id);
+        const arbalest = view.id === 12;
+        const tall = view.id === 3 || view.id === 5;
+        // An extended bolt can point sideways on a phone with an offset lens.
+        const sideView = abs(view.preview.x + view.preview.width / 2 - w / 2) > w * 0.12;
+        const span = arbalest ? (sideView ? 1.82 : 1.46) : trap ? 0.98 : 0.93;
+        this.frameMenu(
+          [0, trap ? 0.625 : arbalest ? 0.89 : tall ? 1.178 : 1.084, 0],
+          0,
+          clamp((view.pitch ?? 0) + (trap ? -0.547 : -0.212), -1.2, 0.56),
+          trap ? 4.38 : 4.985,
+          0.63,
+          center,
+          span,
+        );
+        this.shadowExtent = 6;
+        return;
+      }
       const close = this.showcase.portrait;
       const staff =
         view.mode === 'hero' && (view.hero.weapon ?? classes[view.hero.classId]?.weapons[0]) === 7;
@@ -251,7 +318,7 @@ export class Director implements CameraFrame {
         // close-up from accelerating abruptly towards the face.
         const near = 1.565 * (0.71 + 0.29 * head);
         const distance = 4.7 * (near / 4.7) ** close;
-        this.orbit(
+        this.frameMenu(
           focus,
           0,
           clamp(
@@ -259,9 +326,10 @@ export class Director implements CameraFrame {
             mix(-1.2, -0.921, close),
             mix(0.56, 0.493, close),
           ),
-          distance * max(1, 1.52 / aspect),
+          distance * (view.preview ? 0.94 : max(1, 1.52 / aspect)),
           mix(0.63, 0.578, close),
           center,
+          0.85,
         );
         this.shadowOrigin = lerp([0, 0, 0], focus, close);
         this.shadowExtent = mix(6, 2.264, close);
@@ -269,13 +337,14 @@ export class Director implements CameraFrame {
       }
       const isCharacter = view.mode === 'hero' || view.kind === 'hero' || view.kind === 'armor';
       const fov = 0.63;
-      this.orbit(
+      this.frameMenu(
         [0, isCharacter ? centerY : 1.04, 0],
         0,
         clamp((view.pitch ?? 0) + (isCharacter ? -0.076 : -0.208), -1.2, 0.56),
-        (isCharacter ? 4.7 : 5.25) * max(1, 1.52 / aspect),
+        (isCharacter ? 4.7 : 5.25) * (view.preview ? 0.94 : max(1, 1.52 / aspect)),
         fov,
         center,
+        isCharacter ? 0.85 : 1.0,
       );
       this.shadowExtent = 6;
     } else {
@@ -297,7 +366,16 @@ export class Director implements CameraFrame {
         this.dialogueBlend = 0;
         this.dialogueDepth = 0;
         this.speaker = -1;
-        this.orbit([0, 0, 0], 0, -PI * 0.5 + 0.0001, b * 3.1 * max(1, 1.08 / aspect), 0.81, 0.5);
+        const frame = view.mapFrame;
+        if (frame) {
+          // Keep the high gate and both flanks accessible outside the map
+          // controls. Projection, placement and drawing share this camera.
+          const fit = max(1, min(frame.height, frame.width / 1.08));
+          const distance = (b * 3.1 * this.height) / fit;
+          const center = (frame.x + frame.width / 2) / this.width;
+          const z = ((2 * frame.y + frame.height - this.height) / this.height) * Math.tan(0.405) * distance;
+          this.orbit([0, 0, z], 0, -PI * 0.5 + 0.0001, distance, 0.81, center);
+        } else this.orbit([0, 0, 0], 0, -PI * 0.5 + 0.0001, b * 3.1 * max(1, 1.08 / aspect), 0.81, 0.5);
         this.shadowExtent = b * 1.35;
         return;
       }
@@ -363,7 +441,11 @@ export class Director implements CameraFrame {
           : 0;
       this.follow = mix(this.follow, mix(max(dist, framing), visitDistance, visiting), k);
       this.rise = mix(this.rise, rise, k);
-      this.offset = mix(this.offset, mix(shoulder, (view.shoulder ?? 1) * visitOffset, visiting), k);
+      // Portrait screens narrow the horizontal field of view. Leave room
+      // for the hero on either shoulder without changing the aiming ray.
+      const shoulderLimit = dist * Math.tan(lens / 2) * aspect * (aim ? 0.55 : 0.36);
+      const framed = aspect < 1 ? clamp(shoulder, -shoulderLimit, shoulderLimit) : shoulder;
+      this.offset = mix(this.offset, mix(framed, (view.shoulder ?? 1) * visitOffset, visiting), k);
       this.pitchAdjust = mix(this.pitchAdjust, build && !view.fixed ? -0.24 : 0, k);
       this.lens = mix(this.lens, lens, k);
       const kick = motion && !view.steady && !build ? this.release.cameraKick : 0;
@@ -434,7 +516,6 @@ export class Director implements CameraFrame {
         }
         this.shotTime = max(this.shotTime + dt, (90 - snap.bossIntro) / 30);
         const movement = clamp(this.shotTime / 2.67);
-        const action = 1 - (1 - clamp(snap.bossIntro / 11)) ** 2;
         const yaw = boss.yaw + this.shotOffset * (1.112 - movement * 0.303);
         const tilt = -0.016 + movement * 0.075;
         const side = direction(yaw, -tilt);
@@ -447,25 +528,22 @@ export class Director implements CameraFrame {
             boundary(focus, side, b - 0.37),
           ),
         );
-        const start = sum(focus, scale(side, distance));
-        this.eye = lerp(this.eye, start, action);
-        const initial = atan2(this.forward[0], this.forward[2]);
-        const turn = yaw + PI - initial;
-        this.direction(
-          initial + action * atan2(sin(turn), cos(turn)),
-          mix(Math.asin(this.forward[1]), tilt, action),
-        );
-        this.fov = mix(
-          this.fov,
-          2 * Math.atan((height * 0.945 + (1 - movement) * 0.064 * height) / distance),
-          action,
-        );
-        this.shadowOrigin = lerp(this.shadowOrigin, focus, action);
-        this.shadowExtent = mix(this.shadowExtent, height * 1.94, action);
-        if (action > 0.94) this.entrance = { id: boss.id, distance, radius, height };
+        // The hero boom still follows input behind the cut. Keep the final
+        // close-up until the title disappears, then expose that live camera.
+        // Interpolating between these two positions can cross a wall or gate.
+        this.eye = sum(focus, scale(side, distance));
+        this.direction(yaw + PI, tilt);
+        const halfFrame = max(0.945 + (1 - movement) * 0.064, (revealHalfSpan[boss.boss] ?? 0.9) / aspect);
+        this.fov = 2 * Math.atan((height * halfFrame) / distance);
+        this.shadowOrigin = focus;
+        this.shadowExtent = height * 1.94;
+        this.entrance = { id: boss.id, distance, radius, height };
       }
       const talking = view.talkingTo ?? -1;
-      if (this.layout.npcs[talking]) this.speaker = talking;
+      if (this.layout.npcs[talking]) {
+        this.speaker = talking;
+        this.dialogueBounds = view.preview;
+      }
       const speaker = this.layout.npcs[this.speaker];
       if (!speaker) {
         this.dialogueBlend = 0;
@@ -484,7 +562,7 @@ export class Director implements CameraFrame {
         this.speaker = -1;
       } else {
         const k = this.dialogueBlend ** 2 * (3 - 2 * this.dialogueBlend);
-        const distance = 1.858 * max(1, 1.516 / aspect),
+        const distance = 1.858 * (this.dialogueBounds ? 1 : max(1, 1.516 / aspect)),
           fov = 0.629;
         const focus: V = [
           speaker.x,
@@ -494,15 +572,28 @@ export class Director implements CameraFrame {
         const eye = this.eye,
           forward = this.forward,
           glass = this.fov;
-        this.orbit(focus, speaker.yaw + PI + 0.169, -0.078, distance, fov, 0.368);
+        this.frameMenu(
+          focus,
+          speaker.yaw + PI + 0.169,
+          -0.078,
+          distance,
+          fov,
+          0.368,
+          0.86,
+          this.dialogueBounds,
+        );
+        const depth = dot(this.forward, sub(focus, this.eye));
         this.eye = lerp(eye, this.eye, k);
         const angle = atan2(forward[0], forward[2]);
-        const turn = speaker.yaw + PI + 0.169 - angle;
-        this.direction(angle + k * atan2(sin(turn), cos(turn)), mix(Math.asin(forward[1]), -0.078, k));
-        this.fov = mix(glass, fov, k);
+        const turn = atan2(this.forward[0], this.forward[2]) - angle;
+        this.direction(
+          angle + k * atan2(sin(turn), cos(turn)),
+          mix(Math.asin(forward[1]), Math.asin(this.forward[1]), k),
+        );
+        this.fov = mix(glass, this.fov, k);
         this.shadowOrigin = lerp(this.shadowOrigin, focus, k);
         this.shadowExtent = mix(this.shadowExtent, 3.124, k);
-        this.dialogueDepth = mix(13, distance, k);
+        this.dialogueDepth = mix(13, depth, k);
       }
     }
   }

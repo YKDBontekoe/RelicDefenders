@@ -233,7 +233,7 @@ export function GearBrowser({
           <Button onClick={() => visitService('market')}>Marketplace</Button>
         </NoItems>
       ) : forge ? (
-        <div class="scroll stack tight grow">
+        <div class="scroll stack tight grow" data-open-pane="1">
           {values.map((g) => (
             <GearRow key={g.id} g={g} selected={selected?.id === g.id} onClick={() => change(g.id)} />
           ))}
@@ -245,6 +245,7 @@ export function GearBrowser({
               key={g.id}
               type="button"
               class="bagSlot"
+              data-open-pane="1"
               aria-label={g.name + ' · Lv. ' + g.level}
               title={g.name + ' · ' + g.location}
               aria-pressed={selected?.id === g.id}
@@ -572,6 +573,13 @@ function Comparison({ p, h, g, slot }: { p: Profile; h: Hero; g: Gear; slot: num
     </div>
   );
 }
+const compactSlot: Record<string, string> = {
+  'Main hand': 'Main',
+  'Off hand': 'Off',
+  Necklace: 'Neck',
+  'Left ring': 'Ring L',
+  'Right ring': 'Ring R',
+};
 function Equipped({ h, p, pick }: { h: Hero; p: Profile; pick: (id: string, slot?: number) => void }) {
   return (
     <div class="gearRack">
@@ -587,15 +595,19 @@ function Equipped({ h, p, pick }: { h: Hero; p: Profile; pick: (id: string, slot
                 aria-label={label + (g ? ' · ' + g.name : ' · Empty')}
                 title={label + (g ? ' · ' + g.name : ' · Find gear')}
                 class="rackSlot"
+                data-open-pane="1"
                 aria-pressed={!!g && inventoryItem.value === g.id}
-                onClick={() => {
+                onClick={(event) => {
                   if (g) pick(g.id);
                   else {
                     const candidate = p.items.find(
                       (i) => fits(i, slot) && i.location !== 'escrow' && i.location !== 'equipped',
                     );
                     if (candidate) pick(candidate.id, slot);
-                    else toast(label + ' is empty. Choose a loot target or visit the Marketplace.');
+                    else {
+                      event.stopPropagation();
+                      toast(label + ' is empty. Choose a loot target or visit the Marketplace.');
+                    }
                   }
                 }}
               >
@@ -613,7 +625,7 @@ function Equipped({ h, p, pick }: { h: Hero; p: Profile; pick: (id: string, slot
                     />
                   </>
                 )}
-                <span>{name}</span>
+                <span data-short={compactSlot[name]}>{name}</span>
               </button>
             );
           })}
@@ -675,6 +687,8 @@ export function Inventory() {
   return (
     <Shell
       title="Inventory"
+      panes={['Storage', 'Inspect gear']}
+      gallery
       class="buildScreen"
       tools={
         <>
@@ -976,6 +990,7 @@ export function Forge() {
   return (
     <Shell
       title="Blacksmith"
+      panes={g ? ['Gear', 'Affixes', 'Services'] : ['Gear']}
       class="dark buildScreen"
       tools={
         <>

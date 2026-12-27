@@ -1,6 +1,6 @@
 # Deploy Relic Defenders
 
-The production game is served from [relicdefenders.ykdbonte.dev](https://relicdefenders.ykdbonte.dev). Players need an up-to-date desktop browser with WebGPU enabled. The site, game API, party links and secure WebSockets share that origin. See [Players](Players.md) for joining a party and [Operations](Operations.md) for a separate installation with its own TLS termination.
+The production game is served from [relicdefenders.ykdbonte.dev](https://relicdefenders.ykdbonte.dev). Players need an up-to-date browser with WebGPU and hardware acceleration. Test touch support on the target mobile hardware before advertising device compatibility. The site, game API, party links and secure WebSockets share that origin. See [Players](Players.md) for joining a party and [Operations](Operations.md) for a separate installation with its own TLS termination.
 
 ## Publish from GitHub
 

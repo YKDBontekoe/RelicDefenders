@@ -75,6 +75,7 @@ export function hurtTower(a: Arena, t: Structure, damage: number, attacker?: Ene
   const v = t.view;
   if (v.hp <= 0 || v.temporary || a.training) return;
   if (v.kind === 0 && attacker && v.disabled <= 0) {
+    v.activated = a.tick;
     const attack: Attack = {
       owner: t.owner,
       source: 'defense',

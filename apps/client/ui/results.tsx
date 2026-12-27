@@ -78,12 +78,14 @@ import {
   Purse,
   Rule,
   Shell,
+  Stage,
   Tabs,
   fmt,
   timer,
   useScene,
 } from './common';
 import './results.css';
+import { Preview } from './preview';
 
 const resultText: Record<string, string> = {
   victory: 'Victory',
@@ -196,6 +198,7 @@ function Celebration({ skip }: { skip: () => void }) {
   }, [skip]);
   return (
     <div class="rdCelebrate events" onClick={skip}>
+      <Preview />
       <Title result="victory" />
       <div class="rdCelebrateFoot">
         <div class="kicker">
@@ -670,6 +673,7 @@ function PlayerList({
             <button
               key={p.id}
               class="listrow rdHero"
+              data-open-pane="1"
               aria-pressed={p.id === selected}
               onClick={() => change(p.id)}
             >
@@ -1054,7 +1058,18 @@ function RunResults({ s }: { s: Snapshot }) {
           <span>Run history</span>
         </Button>
       </Header>
-      <div class={'stage rdStage ' + (!tab ? 'rdSummary' : '')} key={tab}>
+      <Stage
+        class={'rdStage ' + (!tab ? 'rdSummary' : '')}
+        panes={
+          [
+            ['Report', 'Loot'],
+            ['Party', 'Statistics'],
+            ['Map', 'Defenses'],
+          ][tab]
+        }
+        gallery={!tab}
+        key={tab}
+      >
         {tab === 0 ? (
           <>
             <Debrief s={s} p={p} prior={baseline} entry={entry} />
@@ -1079,7 +1094,7 @@ function RunResults({ s }: { s: Snapshot }) {
         ) : (
           <FieldReport s={s} player={person} change={change} />
         )}
-      </div>
+      </Stage>
       <footer class="rdActions row">
         <Button onClick={() => void leave()}>
           <Castle />
@@ -1189,7 +1204,12 @@ export function History() {
   const chosen = entries.find((r) => r.runId === selected) ?? entries[0];
   useScene({ mode: 'hero', hero: display(p, selectedHero(p)) });
   return (
-    <Shell title="Run history" class="dark rdHistory">
+    <Shell
+      title="Run history"
+      class="dark rdHistory"
+      panes={['Missions', 'Report']}
+      initialPane={p.records.length ? 0 : 1}
+    >
       <Panel class="rdArchive" kicker={p.records.length + ' / 30 saved runs'} title="Recent missions">
         <div class="grid">
           <select value={mode} aria-label="Activity" onChange={(e) => setMode(+e.currentTarget.value)}>
@@ -1214,6 +1234,7 @@ export function History() {
             <button
               key={r.runId}
               class="listrow rdRecord"
+              data-open-pane="1"
               aria-pressed={chosen?.runId === r.runId}
               onClick={() => pick(r.runId)}
             >

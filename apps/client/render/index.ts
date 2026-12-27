@@ -4,15 +4,18 @@ import { makePipeline, DAY, type Environment } from './pipeline';
 import { CAMP, NIGHT, regionStyle } from './regions';
 import { showCamp, showWorld, showHero, showTitle } from './menus';
 import { MissionScene } from './mission';
-import { clamp, max, min } from './sculpt';
+import { clamp } from './sculpt';
+import { surfaceScale } from './resolution';
 export type * from './api';
 
 /** One WebGPU surface shared by the lobby, inspection turntable and live arena. */
 export async function createRenderer(
   canvas: HTMLCanvasElement,
   onLost?: (reason: string) => void,
+  multisample = true,
 ): Promise<Renderer> {
-  const stage = await makePipeline(canvas, onLost);
+  const stage = await makePipeline(canvas, onLost, multisample);
+  const touch = matchMedia('(any-pointer: coarse)');
   const camera = new Director();
   const game = new MissionScene();
   let last = performance.now(),
@@ -31,11 +34,16 @@ export async function createRenderer(
     const low = !!view.lowEffects;
     const menu = view.mode !== 'mission';
     const portrait = menu || camera.dialogueBlend > 0.019;
-    const scale =
-      portrait && !low && (view.scale ?? 1) >= 1
-        ? max(view.scale ?? 1, min(1.6, max(1, Math.sqrt(2420000 / (w * h)))))
-        : (view.scale ?? 1);
-    const res = max(0.5, min(2, scale));
+    const res = surfaceScale(
+      w,
+      h,
+      view.scale ?? 1,
+      devicePixelRatio,
+      touch.matches,
+      portrait,
+      low,
+      multisample,
+    );
     const style = view.mode === 'mission' ? regionStyle(view.snapshot.map, view.home) : undefined;
     const mood =
       view.mode === 'mission' && view.overhead
@@ -77,6 +85,7 @@ export async function createRenderer(
     stage.submit();
   };
   return {
+    multisample,
     frame,
     project: (x, y, z) => camera.project(x, y, z),
     worldPins: () => atlas.map(([x, y, z]) => camera.project(x, y + 0.31, z)),

@@ -107,6 +107,8 @@ try {
   let wave = 0,
     steps = 0,
     seenBoss = false,
+    lateReveal = false,
+    resumed = false,
     seenDrop = false,
     seenCombat = false;
   const startTime = Date.now();
@@ -130,7 +132,19 @@ try {
         await shot(page, 'hunt-boss', 650);
         seenBoss = true;
       }
-      if (!seenCombat && s.enemies.length >= 6) {
+      // Keep late cinematic frames separate from actual shoulder combat.
+      // Capture the final camera position even when no crowd has spawned.
+      if (seenBoss && !lateReveal && s.bossIntro > 0 && s.bossIntro <= 10) {
+        await shot(page, 'hunt-last-reveal', 0);
+        lateReveal = true;
+      }
+      if (seenBoss && !resumed && s.bossIntro === 0) {
+        await page.locator('.entrance').waitFor({ state: 'hidden' });
+        await page.locator('.weaponHud').waitFor();
+        await shot(page, 'hunt-return', 60);
+        resumed = true;
+      }
+      if (!seenCombat && s.bossIntro === 0 && s.enemies.length >= 6) {
         await shot(page, 'hunt-combat', 100);
         seenCombat = true;
       }
@@ -196,6 +210,7 @@ try {
   assert.ok(profile.records[0].stats.damage > 0);
   assert.ok(profile.items.length >= 3);
   assert.ok(seenBoss);
+  assert.ok(resumed, 'The live combat camera returned after the reveal');
   assert.ok(confirmed, 'A server-confirmed strike should be drawn over the battlefield');
   assert.deepEqual(faults, []);
   console.log('Chrome verified combat, boss, reports, persisted loot and history after reloading.', {

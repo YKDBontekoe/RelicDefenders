@@ -175,17 +175,116 @@ function gauge(s: Sculpt, trim: number, gem: number) {
   }
   s.cylinder([0, 0.046, 0], 0.143, 0.01, cream, Mat.Light, 6);
 }
+function firearmGrip(s: Sculpt, trim: number) {
+  s.group(T(0, 0.02, -0.018, 0, 0.21), () => s.box(O, [0.082, 0.27, 0.112], wood, Mat.Wood, 0.016));
+  s.box([0, 0.03, 0.37], [0.086, 0.1, 0.197], wood, Mat.Wood, 0.013);
+  s.group(T(0, -0.013, 0.401, 0, -0.073), () => {
+    s.cylinder(O, 0.043, 0.202, wood, Mat.Wood, 10, 0.046);
+    for (const y of [-0.097, -0.059, 0.024]) s.cylinder([0, y, 0], 0.05, 0.012, trim, Mat.Brass, 10);
+  });
+  s.rod([0, -0.072, 0.022], [0, -0.072, 0.108], 0.009, trim, Mat.Brass);
+  s.rod([0, -0.072, 0.108], [0, 0.071, 0.129], 0.011, trim, Mat.Brass);
+}
+/** A short walnut stock and flared, paired muzzles mark the scattergun
+ * even in profile. The grip and barrel centre line match the firing pose. */
+function scattergun(s: Sculpt, metal: number, gem: number, trim: number) {
+  const walnut = 0x843328;
+  const n = s.detail ? 12 : 8;
+  s.group(T(0, 0, 0, 0, PI / 2), () =>
+    s.lathe(
+      O,
+      [
+        [-0.299, 0.062, 0.108, 0, -0.018],
+        [-0.261, 0.071, 0.103, 0, -0.028],
+        [-0.17, 0.057, 0.071, 0, -0.056],
+        [-0.121, 0.043, 0.043, 0, -0.092],
+        [0.041, 0.067, 0.09, 0, -0.116],
+      ],
+      walnut,
+      Mat.Wood,
+      n,
+      false,
+      true,
+      wood,
+    ),
+  );
+  s.group(T(0, 0.018, -0.292, 0, -0.104), () => s.box(O, [0.146, 0.226, 0.047], trim, Mat.Brass, 0.012));
+  s.box([0, 0.118, 0.112], [0.221, 0.175, 0.357], metal, Mat.Metal, 0.027);
+  // Rounded loading gate above the free hand's reload target.
+  s.group(T(0, -0.024, 0.192, 0, 0, PI / 2), () => {
+    s.cylinder(O, 0.099, 0.173, walnut, Mat.Wood, 9);
+    s.cylinder(O, 0.093, 0.185, trim, Mat.Brass, 8);
+    s.cylinder(O, 0.074, 0.189, metal, Mat.Metal, 8);
+    s.cylinder(O, 0.043, 0.194, trim, Mat.Brass, 6);
+    if (s.detail) s.cylinder(O, 0.022, 0.199, ink, Mat.Metal, 6);
+  });
+  s.box([0, 0.043, 0.362], [0.264, 0.111, 0.388], walnut, Mat.Wood, 0.022);
+  for (const z of [0.26, 0.528]) s.box([0, 0.049, z], [0.275, 0.123, 0.032], trim, Mat.Brass, 0.012);
+  for (const d of sides) {
+    // Brass hinge plates, twin hammers and a row of enamelled shells.
+    s.group(T(d * 0.114, 0.119, 0.036, 0, 0, (-d * PI) / 2), () => {
+      s.cylinder(O, 0.085, 0.024, trim, Mat.Brass, n);
+      s.cylinder([0, 0.013, 0], 0.062, 0.015, ink, Mat.Metal, n);
+      s.cylinder([0, 0.026, 0], 0.041, 0.024, gem, Mat.Crystal, 6, 0.023);
+      if (s.detail) s.cylinder([0, 0.039, 0], 0.021, 0.004, gem, Mat.Light, 6);
+    });
+    s.rod([d * 0.066, 0.173, 0.054], [d * 0.066, 0.286, -0.046], 0.026, trim, Mat.Brass, 0.019, 6);
+    if (s.detail) {
+      s.box([d * 0.066, 0.282, -0.046], [0.046, 0.033, 0.067], trim, Mat.Brass, 0.007);
+      s.rod([d * 0.069, 0.016, -0.281], [d * 0.049, 0.102, -0.107], 0.013, edge, Mat.Brass, 0.004, 5);
+      for (let j = 0; j < 3; j++) {
+        const x = d * 0.117;
+        const z = 0.127 + 0.046 * j;
+        s.cylinder([x, 0.151, z], 0.021, 0.118, 0xcb4027, Mat.Paint, 6);
+        s.cylinder([x, 0.205, z], 0.022, 0.037, trim, Mat.Brass, 6);
+      }
+      for (let j = 0; j < 5; j++) {
+        const z = 0.308 + j * 0.044;
+        s.rod([d * 0.13, 0.024, z], [d * 0.13, 0.076, z + 0.026], 0.008, ink, Mat.Wood, 0.008, 4);
+      }
+    }
+    const x = d * 0.098;
+    s.group(T(x, 0.132, 0, 0, PI / 2), () => {
+      s.lathe(
+        O,
+        [
+          [0.185, 0.078],
+          [0.33, 0.072],
+          [0.597, 0.059],
+          [0.747, 0.067],
+          [0.865, 0.09],
+        ],
+        ink,
+        Mat.Metal,
+        n,
+        false,
+        false,
+        metal,
+      );
+      for (const z of [0.276, 0.537, 0.78]) s.cylinder([0, z, 0], 0.081, 0.033, trim, Mat.Brass, n);
+      s.cylinder([0, 0.86, 0], 0.093, 0.049, trim, Mat.Brass, n, 0.098);
+      s.cylinder([0, 0.884, 0], 0.073, 0.006, ink, Mat.Metal, n);
+      if (s.detail) {
+        s.hoop([0, 0.888, 0], 0.058, 0.004, gem, Mat.Light, 12, 3);
+        s.box([d * 0.065, 0.655, 0], [0.008, 0.18, 0.012], trim, Mat.Brass);
+      }
+    });
+  }
+  s.box([0, 0.153, 0.527], [0.092, 0.063, 0.611], metal, Mat.Metal);
+  s.box([0, 0.19, 0.524], [0.036, 0.037, 0.62], trim, Mat.Brass, 0.006);
+  s.crystal([0, 0.218, 0.786], 0.022, 0.063, gem, Mat.Light, 4);
+}
 function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
   const rockets = id === 4,
     grenade = id === 14,
     snipe = id === 2,
-    shotgun = id === 1,
     mini = id === 3;
   const l = rockets ? 0.89 : grenade ? 0.66 : snipe ? 1.17 : 0.86;
-  const radius = rockets ? 0.155 : grenade ? 0.112 : mini ? 0.136 : shotgun ? 0.071 : 0.057;
+  const radius = rockets ? 0.155 : grenade ? 0.112 : mini ? 0.136 : 0.057;
   const height = rockets ? 0.2 : 0.132;
   // Engine core and polished stock.
-  s.group(T(0, 0.02, -0.018, 0, 0.21), () => s.box(O, [0.082, 0.27, 0.112], wood, Mat.Wood, 0.016));
+  firearmGrip(s, trim);
+  if (id === 1) return scattergun(s, metal, gem, trim);
   s.box([0, 0.088, -0.21], [0.118, 0.148, 0.34], wood, Mat.Wood, 0.032);
   s.group(T(0, 0.157, -0.244, 0, -0.058), () => s.box(O, [0.109, 0.054, 0.241], metal, Mat.Metal, 0.016));
   for (const hand of sides) {
@@ -212,7 +311,7 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
     if (!rockets && !grenade) {
       s.group(T(side * 0.097, 0.136, 0.056, 0, 0, -side * PI * 0.5, 0.081), () => gauge(s, trim, gem));
       s.box([side * 0.086, 0.136, 0.198], [0.008, 0.119, 0.116], ink, Mat.Metal);
-      const n = shotgun ? 2 : 4;
+      const n = 4;
       for (let i = 0; i < n; i++)
         s.group(T(side * 0.091, 0.136, 0.149 + (0.095 * (i + 0.5)) / n, 0, -0.197), () =>
           s.box(O, [0.009, 0.087, 0.049 / n], i === 0 ? gem : trim, i === 0 ? Mat.Light : Mat.Brass),
@@ -262,29 +361,25 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
     s.rod([-0.17, -0.015, 0.198], [0.17, -0.015, 0.198], 0.152, metal, Mat.Metal, 0.152, 12);
     s.rod([-0.18, -0.015, 0.198], [0.18, -0.015, 0.198], 0.106, trim, Mat.Brass, 0.106, 10);
   } else {
-    const barrels = shotgun ? sides : [0];
-    for (const side of barrels) {
-      const x = side * 0.067;
-      tube(x, height, 0.21, l, radius, steel);
-      tube(x, height, 0.529, l - 0.155, radius * 1.091, ink, 8);
-      for (const sx of sides)
-        s.box([x + sx * radius * 1.07, height, (l + 0.374) / 2], [0.009, 0.019, l - 0.721], trim, Mat.Brass);
-      if (s.detail)
-        for (const z of [0.562, 0.605, 0.648])
-          tube(x, height, z - 0.008, z + 0.008, radius * 1.144, metal, 8);
+    const x = 0;
+    tube(x, height, 0.21, l, radius, steel);
+    tube(x, height, 0.529, l - 0.155, radius * 1.091, ink, 8);
+    for (const sx of sides)
+      s.box([x + sx * radius * 1.07, height, (l + 0.374) / 2], [0.009, 0.019, l - 0.721], trim, Mat.Brass);
+    if (s.detail)
+      for (const z of [0.562, 0.605, 0.648]) tube(x, height, z - 0.008, z + 0.008, radius * 1.144, metal, 8);
 
-      tube(x, height, 0.28, 0.52, radius * 1.22, metal);
-      for (const z of [0.3, 0.36, 0.48, l - 0.14]) tube(x, height, z - 0.017, z + 0.017, radius * 1.31, trim);
-      tube(x, height, l - 0.08, l, radius * 1.32, metal);
-      if (s.detail)
-        for (const sx of sides)
-          for (const z of [l - 0.061, l - 0.023])
-            s.box([x + sx * radius * 1.299, height, z], [0.007, 0.044, 0.021], ink, Mat.Metal);
-      tube(x, height, l, l + 0.025, radius * 1.39, trim);
-      tube(x, height, l + 0.025, l + 0.027, radius, ink);
+    tube(x, height, 0.28, 0.52, radius * 1.22, metal);
+    for (const z of [0.3, 0.36, 0.48, l - 0.14]) tube(x, height, z - 0.017, z + 0.017, radius * 1.31, trim);
+    tube(x, height, l - 0.08, l, radius * 1.32, metal);
+    if (s.detail)
       for (const sx of sides)
-        s.box([x + sx * radius * 1.24, height, 0.419], [0.01, 0.021, 0.086], gem, Mat.Light);
-    }
+        for (const z of [l - 0.061, l - 0.023])
+          s.box([x + sx * radius * 1.299, height, z], [0.007, 0.044, 0.021], ink, Mat.Metal);
+    tube(x, height, l, l + 0.025, radius * 1.39, trim);
+    tube(x, height, l + 0.025, l + 0.027, radius, ink);
+    for (const sx of sides)
+      s.box([x + sx * radius * 1.24, height, 0.419], [0.01, 0.021, 0.086], gem, Mat.Light);
     if (snipe) {
       s.box([0, 0.258, 0.085], [0.06, 0.095, 0.15], metal, Mat.Metal, 0.01);
       tube(0, 0.323, -0.155, 0.347, 0.051, metal);
@@ -295,13 +390,6 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
       s.box([0, 0.268, 0.086], [0.022, 0.03, 0.004], gem, Mat.Light);
     }
   }
-  s.box([0, 0.03, 0.37], [0.086, 0.1, 0.197], wood, Mat.Wood, 0.013);
-  s.group(T(0, -0.013, 0.401, 0, -0.073), () => {
-    s.cylinder(O, 0.043, 0.202, wood, Mat.Wood, 10, 0.046);
-    for (const y of [-0.097, -0.059, 0.024]) s.cylinder([0, y, 0], 0.05, 0.012, trim, Mat.Brass, 10);
-  });
-  s.rod([0, -0.072, 0.022], [0, -0.072, 0.108], 0.009, trim, Mat.Brass);
-  s.rod([0, -0.072, 0.108], [0, 0.071, 0.129], 0.011, trim, Mat.Brass);
 }
 function bow(s: Sculpt, metal: number, trim: number, gem: number, crossbow = false) {
   const l = crossbow ? 0.49 : 0.84;

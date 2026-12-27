@@ -1,6 +1,6 @@
 # Relic Defenders contributor instructions
 
-These instructions apply throughout the repository. Keep the desktop game playable from a single HTTPS origin. Read [the player guide](docs/Players.md) for user-facing behavior and [the architecture guide](docs/Architecture.md) for ownership and data flow. Check the existing tree and `git status --short` before editing. Preserve unrelated work, staged files, live rooms, saves and generated source material.
+These instructions apply throughout the repository. Keep the desktop, phone and tablet game playable from one HTTPS origin. Read [the player guide](docs/Players.md) for user-facing behavior and [the architecture guide](docs/Architecture.md) for ownership and data flow. Check the existing tree and `git status --short` before editing. Preserve unrelated work, staged files, live rooms, saves and generated source material.
 
 ## Get oriented
 
@@ -42,6 +42,13 @@ Run a focused reproduction first. Add a regression for a bug fix. Use [the quali
 For menu and actor work, check the [showcase](tests/art-showcase.test.ts) and [weapon geometry](tests/art-weapons.test.ts) tests. Review the first and last animation frames and transitions at compact and wide aspect ratios. Inspect foreground weapons, pet silhouettes and the face in both framing modes. Verify that the first movement of focus after opening a resident conversation survives rendering. The [controller scenario](tests/browser.controller.ts) exercises that timing.
 
 Use disposable accounts and loopback databases for test tools. Never point fixtures, load tests or synthetic reward grants at a live game. Keep screenshots, logs and benchmark output in `.artifacts/` unless intentionally selecting sanitized documentation images. Record the revision, hardware, sample size and scope for measured results. A fixture, simulated controller or successful build establishes only what it exercised.
+
+### Touch, rendering and placement
+
+- Keep movement, aiming, casting and overlays on the shared action path. Use pointer IDs for simultaneous touches. On rotation, pointer cancellation, input switch, focus loss or an overlay opening, release held actions. Preserve keyboard, mouse and controller navigation. Keep interactive regions inside the safe area in portrait and landscape, including when a software keyboard shrinks the visual viewport.
+- Run `npm run test:mobile` for changes to controls or responsive layouts. Check the smallest supported fixtures, tablets, notches and a return to mouse input. Separate emulated evidence from physical device measurements. The combined `npm run test:browser` includes the mobile and graphics scenarios.
+- Use `npm run test:graphics` for graphics or renderer settings. Keep color and depth sample counts paired and resolve once. Compare 1× and 4× visuals, mip levels, device limits and camera cutaways. Isolate other GPU-heavy jobs during performance comparisons.
+- Check every altered defense with the [pose tests](tests/art-fortifications.test.ts) and [model budget tests](tests/sim.render.test.ts). Keep moving parts attached through the entire cycle. Use authoritative activation ticks and sockets shared by geometry and effects. Exercise an equipped slot, a hero switch and relocation at max tier. Verify the wedge, minimum range and cardinal directions on the tactical map and in 3D. A label must never alter placement validity.
 
 ## Release and handoff
 

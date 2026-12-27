@@ -178,7 +178,7 @@ export function Account() {
       />
     );
   return (
-    <Shell title="Account" class="dark systemScreen">
+    <Shell title="Account" class="dark systemScreen" panes={['Account', 'Realms']}>
       <Panel class="grow">
         <div class="scroll stack grow">
           <div class="accountMain">

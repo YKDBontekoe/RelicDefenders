@@ -33,6 +33,10 @@ export class Showcase {
   private subject = -1;
   private choice = -1;
   private elapsed = 0;
+  private replay = 0;
+  get replayAge() {
+    return this.replay && !this.still ? this.elapsed : undefined;
+  }
   private close = 0;
   private still = false;
   private weights = [0, 0, 0, 0];
@@ -56,6 +60,9 @@ export class Showcase {
     this.still = !!view.reducedMotion;
     if (!same || this.still) this.close = target;
     else this.close += clamp(target - this.close, -dt / 0.4, dt / 0.4);
+    const replay = view.mode === 'inspect' && view.kind === 'defense' ? (view.replay ?? 0) : 0;
+    if (this.replay !== replay) this.elapsed = 0;
+    this.replay = replay;
     if (view.mode === 'mission' || view.mode === 'world') return;
     const slot = view.mode === 'camp' ? (view.selected ?? -1) : -1;
     const actor =

@@ -33,42 +33,55 @@ export function burrower(s: Sculpt) {
     11,
     chitin,
   );
-  for (let j = 0; j < (s.detail ? 7 : 4); j++) {
-    const t = j / (s.detail ? 7 : 4),
-      y = 0.097 + t * 1.103,
-      w = 0.647 - 0.239 * t,
-      z = -0.122 + 0.154 * t;
+  // Back plates sweep down toward the sternum, leaving a warmer, flexible
+  // belly between the digging claws. The shoulder flares break up the profile.
+  const plates = s.detail ? 5 : 4;
+  for (let j = 0; j < plates; j++) {
+    const t = j / (plates - 1);
+    const y = 0.175 + 0.951 * t;
+    const w = 0.605 - 0.213 * t + 0.079 * sin(t * PI);
+    const z = -0.15 + 0.198 * t;
+    const length = w + 0.103 - 0.147 * t;
+    const hue = j === plates - 1 ? 0xb55532 : 0x91332c;
     form(
       s,
       [
-        [y - 0.044, w * 0.882, w, 0, z],
-        [y + 0.021, w, w * 1.082, 0, z],
-        [y + 0.086, w * 0.985, w, 0, z],
-        [y + 0.13, w * 0.91, w * 0.933, 0, z],
+        [y - 0.115, w * 0.77, length * 0.852, 0, z],
+        [y - 0.083, w, length, 0, z],
+        [y - 0.039, w * 1.048, length * 1.011, 0, z],
+        [y + 0.077, w * 0.967, length * 0.936, 0, z],
+        [y + 0.173, w * 0.738, length * 0.835, 0, z],
       ],
-      (u, v) => tint(j % 2 ? chitin : carapace, 0.642 + 0.647 * v + 0.081 * cos(u * TAU * 7)),
-      Mat.Skin,
-      14,
+      (u, v) => {
+        const throat = cos(u * TAU) > 0.91;
+        const shade = v === 0.25 ? (throat ? bone : 0xf08046) : throat ? ochre : hue;
+        return tint(shade, 0.451 + 0.583 * sin(v * PI) + 0.093 * cos(u * TAU * 8));
+      },
+      Mat.Stone,
+      24,
       undefined,
-      ([x, y, z], a) => [x, y - 0.091 * abs(cos(a)), z],
+      ([x, h, z], a) => [x, h + (0.098 + 0.109 * t) * abs(sin(a)) - (0.054 + 0.118 * t) * cos(a), z],
     );
-    if (s.detail)
-      for (const d of sides) {
-        const x = d * (w - 0.027),
-          h = y + 0.054;
-        sweep(
-          s,
-          [
-            [x, h, z, 0.089],
-            [x * 1.136, h + 0.011, z - 0.121, 0.079],
-            [x * 1.218, h - 0.061, z - 0.293, 0],
-          ],
-          carapace,
-          Mat.Stone,
-          8,
-          ochre,
-        );
-      }
+    for (const d of sides) {
+      sweep(
+        s,
+        [
+          [d * w * 0.786, y + 0.099, z, 0.123],
+          [d * w * 1.057, y + 0.136, z - 0.173, 0.107],
+          [d * (w + 0.112), y + 0.134 + 0.061 * t, z - 0.309, 0.063],
+          [d * (w + 0.135), y + 0.084 + 0.185 * t, z - 0.459, 0],
+        ],
+        hue,
+        Mat.Stone,
+        7,
+        ochre,
+      );
+      if (s.detail)
+        s.group(T(d * w * 0.779, y + 0.034 - 0.015 * t, z + length * 0.669, d * 0.855, 0, d * 0.485), () => {
+          s.oval([0, 0, 0], [0.062, 0.036, 0.029], black, Mat.Stone, 8, 4);
+          s.oval([0, 0, 0.019], [0.046, 0.017, 0.014], fire, Mat.Light, 6, 3);
+        });
+    }
   }
   s.bind(J.head, () => {
     form(
@@ -88,10 +101,10 @@ export function burrower(s: Sculpt) {
     );
     for (const d of sides) {
       for (let i = 0; i < 3; i++) {
-        const x = 0.119 + 0.103 * i,
-          y = 1.469 + 0.04 * i,
-          z = 0.601 - 0.022 * i - 0.022 * i * i;
-        fieryEye(s, [d * x, y, z], 0.081 - 0.017 * i, 0.038 - 0.006 * i, d, fire, 0.326, 0.682);
+        const x = 0.102 + 0.113 * i,
+          y = 1.438 + 0.038 * i,
+          z = 0.614 - 0.018 * i - 0.032 * i * i;
+        fieryEye(s, [d * x, y, z], 0.062 - 0.011 * i, 0.045 - 0.009 * i, d, fire, 0.271, 0.247 + i * 0.322);
       }
       sweep(
         s,
@@ -169,6 +182,19 @@ export function burrower(s: Sculpt) {
         Mat.Skin,
         9,
         carapace,
+      );
+      sweep(
+        s,
+        [
+          [d * 0.677, 0.893, 0.134, 0.082],
+          [d * 0.792, 0.965, 0.283, 0.162],
+          [d * 0.797, 0.981, 0.487, 0.128],
+          [d * 0.814, 0.912, 0.651, 0.038],
+        ],
+        carapace,
+        Mat.Stone,
+        8,
+        ochre,
       );
       for (const k of sides) {
         sweep(

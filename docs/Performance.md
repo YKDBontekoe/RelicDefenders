@@ -1,6 +1,34 @@
 # Browser and room performance
 
-## Local results on 27 December 2026
+## WebGPU anti-aliasing and mobile update, 27 December 2026
+
+The public release at `95c6d9c` and the new game client (`index-QEO5yPw5.js`, content `f4ae9887eed6214fe45f`) each averaged **60.00 fps in every measured phase** on the development Mac. Both used the same default [browser workload](#workload) on loopback. The new build enabled 4× MSAA, mipmapped material masks and anisotropic filtering. This measures a 60 Hz desktop browser. Touch emulation tests layout and input separately.
+
+| Local build                            | Intervals | Lowest phase average | Largest phase p95 / p99 | Late steps | Rejected commands |
+| -------------------------------------- | --------: | -------------------: | ----------------------: | ---------: | ----------------: |
+| Public release `95c6d9c`               |    10,100 |            60.00 fps |          16.8 / 16.8 ms |          0 |                 1 |
+| Desktop UI update                      |    10,078 |            58.01 fps |          16.8 / 33.3 ms |          1 |                 0 |
+| First 4× MSAA pass                     |     9,917 |            48.70 fps |          33.4 / 33.4 ms |          1 |                 7 |
+| Updated renderer and animated defenses |    10,100 |            60.00 fps |          16.8 / 16.8 ms |          0 |                 3 |
+
+Each row covers 20 samples at 1920 × 1080 and 3840 × 1080 with a single Chrome client and up to seven SDK peers. No run recorded a resync or a dropped server step. The final three rejected commands occurred during four-player combat at both sizes and eight-player combat at 3840 × 1080. Those counts describe simulation commands. The eight-player browser received 29.54 and 31.17 KiB/s in combat. Each of the final six combat windows measured 841 frame intervals with a p99 of 16.8 ms.
+
+Other captures overlapped the intermediate UI run. In the first multisampled run the ultrawide headquarters windows averaged 57.01, 48.70 and 49.37 fps with one, four and eight players. Machine activity varied across builds, so the comparison below isolates the shader change. All four browser runs used headless Chrome 158.0.8127.107, WebGPU `apple metal-3`, Node.js v26.7.0 and protocol 5 on an Apple M3 Pro with 18 GiB RAM.
+
+### Isolating the multisampled shader cost
+
+In a separate 3840 × 1080 WebGPU scene test, both versions used four samples per pixel. The new path reserves fragment discard for dissolving actors and camera cutaways. Other opaque batches can use an unrestricted depth test. The mesh buffers, poses and draw order stayed the same.
+
+| Scene                                  | Original GPU median / p95 | Revised GPU median / p95 |
+| -------------------------------------- | ------------------------: | -----------------------: |
+| Furnished headquarters                 |        15.335 / 15.466 ms |         8.323 / 8.585 ms |
+| Walking through headquarters           |        11.534 / 13.107 ms |         6.226 / 7.078 ms |
+| Boss and crowded gate                  |        10.289 / 10.551 ms |         5.702 / 5.964 ms |
+| Allies and towers in the shoulder view |          9.699 / 9.765 ms |         6.554 / 6.619 ms |
+
+Each scene warmed up for 60 animation frames and ran for another 240. The instrumented fixture recorded Babylon Lite's latest GPU task span (`totalDurationMs`) from the first task to the last. The numbers exclude the HTML interface and networking. They use a separate counter from the in-game overlay. Both runs held 60 fps. All four revised scenes had a 16.7 ms p95 animation frame interval with no intervals above 25 ms.
+
+## Earlier local results on 27 December 2026
 
 The default 20 samples covered **10,100 frame intervals over about 168 seconds**. Every phase averaged 60.00 fps in this headless Chrome run. The slowest phase p99 was 16.8 ms. The eight-player combat samples delivered 28.16–30.07 KiB/s to the rendered player. The server's highest observed rolling p99 was 2.947 ms per step. Only three to seven enemies were simultaneously visible to the sampler in these opening waves. A separate dense-wave test is essential before drawing any capacity conclusions.
 

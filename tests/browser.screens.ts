@@ -80,6 +80,26 @@ try {
     await p.locator('header').waitFor();
     await measure(name);
     await shot(p, name.replace(/\W+/g, '-').toLowerCase(), 300);
+    if (name === 'Codex') {
+      await p.getByLabel('Codex category').selectOption('Defenses');
+      const search = p.getByLabel('Search names, sources or maps');
+      for (const [item, choice] of [
+        ['Iron wall', 'V · Extend · Rapid pulse'],
+        ['Ceiling volley', 'V · Multishot · Lightning'],
+        ['Spike trench', 'V · Piercing · Boss hunter'],
+      ]) {
+        await search.fill(item);
+        await p.locator('.journal .buildItem').filter({ hasText: item }).first().click();
+        const reveal = button(p, 'Preview model');
+        if (await reveal.isVisible()) await reveal.click();
+        const selector = p.getByLabel('Model variant');
+        await selector.selectOption({ label: choice });
+        assert.equal(await selector.locator('option').count(), 14);
+        await measure(item);
+        await button(p, 'Replay activation').click();
+        await shot(p, 'codex-' + item.split(' ')[0].toLowerCase(), 135);
+      }
+    }
     if (name === 'Play') {
       await p.getByText('Keep pickups', { exact: true }).waitFor();
       await button(p, 'Survival').click();

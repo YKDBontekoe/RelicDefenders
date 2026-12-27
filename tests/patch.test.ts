@@ -432,3 +432,30 @@ void test('live raid patches reconstruct every public frame and each active priv
   assert.ok(afterBytes < beforeBytes / 2, 'Public updates should save at least half the full-frame bytes');
   assert.ok(privateSent < privateBytes / 3, 'Private updates should avoid repeated receipts');
 });
+
+void test('Changing heroes updates only the builder’s private defense profiles and reconnect restores them', () => {
+  const { game, members, send } = testRoom(true, 2);
+  const [player, peer] = members;
+  try {
+    const original = game.privateState(player.id);
+    const other = game.privateState(peer.id);
+    assert.deepEqual(
+      original.placement?.map((item) => item.kind),
+      player.deck[0].defenses.map((item) => item.id),
+    );
+    assert.equal(send(player.id, { type: 'switch', slot: 1 }), null);
+    const changed = privateStep(original, game.privateState(player.id));
+    assert.deepEqual(
+      changed.placement?.map((item) => item.kind),
+      player.deck[1].defenses.map((item) => item.id),
+    );
+    assert.notDeepEqual(changed.placement, original.placement);
+    assert.equal(privateDelta(other, game.privateState(peer.id)), null);
+    assert.ok(!JSON.stringify(game.snapshot()).includes('"placement"'));
+    game.disconnect(player.id);
+    game.reconnect(player.id);
+    assert.deepEqual(wire(game.privateState(player.id)).placement, changed.placement);
+  } finally {
+    game.dispose();
+  }
+});

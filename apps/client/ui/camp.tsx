@@ -65,7 +65,8 @@ import {
   Header,
   IconButton,
   Panel,
-  Purse,
+  HeaderPurse,
+  Stage,
   Rule,
   Shell,
   Step,
@@ -75,6 +76,7 @@ import {
 } from './common';
 import { Insignia, type Hall } from './insignia';
 import './camp.css';
+import { Preview } from './preview';
 
 export const editId = signal('');
 const palette = [
@@ -194,6 +196,11 @@ export function CreateHero() {
     },
     celebrate: step === 2,
   });
+  const submit = (
+    <Button class="cta" accent="gold" disabled={working.value} onClick={() => void confirm()}>
+      {original ? 'Save appearance' : p.heroes.length ? 'Recruit hero' : 'Enter camp'} <ArrowRight />
+    </Button>
+  );
   async function confirm() {
     const value = name.trim() || hero.name;
     const after = await act(
@@ -217,7 +224,7 @@ export function CreateHero() {
         title={original ? 'Customize hero' : p.heroes.length ? 'Recruit a hero' : 'Choose your hero'}
         exit={p.heroes.length ? back : null}
       />
-      <div class="stage">
+      <Stage gallery panes={['Class', 'Customize']} initialPane={original ? 1 : 0}>
         <Panel class="rail originClass" kicker={original ? 'Current class' : 'Starting class'}>
           <div class="scroll stack">
             {!original && (
@@ -275,6 +282,7 @@ export function CreateHero() {
             )}
             <small>Any class can use any weapon. Learn other classes’ tools in Skills.</small>
           </div>
+          <div class="quickEnter">{submit}</div>
         </Panel>
         <div class="centerTrack">
           <div class="modelTools">
@@ -375,11 +383,9 @@ export function CreateHero() {
             <RotateCcw />
             Reset look
           </Button>
-          <Button class="cta" accent="gold" disabled={working.value} onClick={() => void confirm()}>
-            {original ? 'Save appearance' : p.heroes.length ? 'Recruit hero' : 'Enter camp'} <ArrowRight />
-          </Button>
+          {submit}
         </Panel>
-      </div>
+      </Stage>
     </main>
   );
 }
@@ -401,7 +407,7 @@ function CampHeader() {
         </div>
       </div>
       <div class="row rightActions">
-        <Purse />
+        <HeaderPurse />
         <button class="accountBadge" aria-label="Account" title="Account" onClick={() => go('account')}>
           <span class="truncate">
             {p.name}
@@ -444,6 +450,7 @@ export function Camp() {
     <main class="shell camp">
       <CampHeader />
       <div class="stage campStage">
+        <Preview />
         <div class="campl">
           <div class="journeyList">
             <button class="journey primary" onClick={() => go('world')}>
@@ -631,7 +638,7 @@ export function Roster() {
     void act({ type: 'deck', deck: ids }, 'Deck updated');
   }
   return (
-    <Shell title="Hero roster" class="rosterPage">
+    <Shell title="Hero roster" class="rosterPage" gallery panes={['Heroes', 'Deck & style']}>
       <Panel class="rail" kicker={p.heroes.length + ' / 24 heroes'} title="Your company">
         <div class="scroll stack grow">
           {p.heroes.map((hero) => (

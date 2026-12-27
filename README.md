@@ -4,9 +4,9 @@
 
 [**Play Relic Defenders**](https://relicdefenders.ykdbonte.dev/) · [Player handbook](docs/Players.md) · [Owner deployment](docs/Deploy.md)
 
-Use a desktop browser with WebGPU and hardware acceleration. Choose **Play as guest** and create a hero. Keep the same browser profile and site data to return to a guest save. Party links use the same origin. A guest without a linked login may lose access if browser data is erased.
+Use a browser with WebGPU and hardware acceleration. Choose **Play as guest** and create a hero. Keep the same browser profile and site data to return to a guest save. Party links use the same origin. A guest without a linked login may lose access if browser data is erased.
 
-An original cooperative action and tower defense game for desktop WebGPU browsers. Build defenses on branching roads, fire from the battlements, and switch between four heroes as you protect the Heartstones. Gather a party of up to four for ordinary missions or four to eight for raids.
+An original cooperative action and tower defense game for WebGPU browsers on desktop, phones and tablets. Build defenses on branching roads, fire from the battlements, and switch between four heroes as you protect the Heartstones. Gather a party of up to four for ordinary missions or four to eight for raids.
 
 Missions bring enemies through ground portals and high gates, down staircases and across water. Place towers at intersections and keep a route open for the party. Look for an incoming attack marker, dodge a charge and use the tactical map to spot a flank.
 
@@ -14,7 +14,7 @@ The server resolves hits, validates placement, settles individual rewards and sa
 
 ## Local game
 
-Use Node.js 24 or later, npm and Docker Compose. Use a desktop browser with WebGPU and hardware acceleration. Localhost is a secure browser context. Other hosts require HTTPS.
+Use Node.js 24 or later, npm and Docker Compose. Use a browser with WebGPU and hardware acceleration. Localhost is a secure browser context. Other hosts require HTTPS.
 
 ```sh
 npm ci
@@ -61,6 +61,10 @@ The forge and marketplace are run by **Brann Copperhand** and **Mira Goldleaf**.
 | Middle mouse, P, /, N         | Ping, party, chat, push to talk            |
 | Escape                        | Release the pointer or close a menu        |
 
+**See how all 24 defenses work.** Open [Codex → Defenses](docs/Players.md#watch-a-defense-in-action), pick a model and use **Replay** to watch it fire or activate. Use **Preview model** to inspect an undiscovered defense.
+
+**Playing on a phone or tablet?** Turn the device sideways for extra space or stay in portrait. Drag the left stick to walk and drag the right side to look. Press and drag **Fire** to track a target. Tap the minimap and choose **Build** during preparation. See [touch controls](docs/Players.md#touch-controls) for the full layout.
+
 Remap controls in **Settings** for browser-reserved keys, mouse buttons and controllers. During combat the diamond count opens the tactical map. Track an uncollected item to see its direction and height. In reach, press **F** to pick it up. Each player sees their own drops.
 
 Select **Party & friends** to host at headquarters, find a public lobby, or share a room link. Private links grant entry to anyone who has the link. A localhost link works on the same machine. Open a separate browser profile to join as a second player. Menus leave the online simulation running.
@@ -83,7 +87,8 @@ These captures use the live WebGPU renderer in the mission viewer with the HUD h
 - `npm run quality` checks lint, formatting, import boundaries, TypeScript types, documentation and audio files.
 - `npm test` runs the deterministic gameplay and progression tests, including lane traversal, campaign, boss, raid and extraction scenarios. Database and browser fixtures require opt-in test settings.
 - `npm run test:integration` creates disposable local databases, runs the test suite with PostgreSQL and checks multiplayer room behavior. Start the databases and build first.
-- `npm run test:browser` uses installed Chrome with WebGPU for accounts, co-op, controller input, inventory, trading, headquarters, movement, combat and interface checks on a temporary local game.
+- `npm run test:browser` uses installed Chrome with WebGPU for accounts, co-op, controller input, inventory, trading, headquarters, movement, graphics, combat, screen layouts and multitouch input on a temporary local game.
+- `npm run test:mobile` exercises Chrome phone and tablet emulation. `npm run test:graphics` checks the 4× and single-sample rendering paths and texture filtering in a running room.
 - `npm run test:motion` measures actual positions drawn between simulation ticks. `npm run test:latency` exercises two network clients with delayed delivery and reconnects.
 - `npm run test:journey` plays a complete four-player boss hunt in real time. One Chrome player fights beside three SDK clients. The browser checks the results and reloads the save.
 - `npm run bench:browser` measures the rendered game at 1920×1080 and 3840×1080. See [performance notes](docs/Performance.md) for what the samples represent.
@@ -103,13 +108,13 @@ These captures use the live WebGPU renderer in the mission viewer with the HUD h
 
 ## Documentation
 
-| I want to…                                          | Read                                                                                                                                               |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Learn the controls, bosses, classes and progression | [Player handbook](docs/Players.md) and [balance observations](docs/Balance.md)                                                                     |
-| Contribute a change                                 | [Contributor instructions](AGENTS.md), [architecture](docs/Architecture.md) and [checks](docs/CodeQuality.md)                                      |
-| Understand how the game runs                        | [Network protocol](docs/Replication.md), [3D rendering](docs/Rendering.md), [mission environments](docs/Environment.md) and [sound](docs/Audio.md) |
-| Reproduce the results                               | [Validation](docs/Validation.md) and [performance](docs/Performance.md)                                                                            |
-| Update the live game or run a separate host         | [Production deployment](docs/Deploy.md) or [standalone hosting and recovery](docs/Operations.md)                                                   |
+| I want to…                                          | Read                                                                                                                                                                               |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Learn the controls, bosses, classes and progression | [Player handbook](docs/Players.md) and [balance observations](docs/Balance.md)                                                                                                     |
+| Contribute a change                                 | [Contributor instructions](AGENTS.md), [architecture](docs/Architecture.md) and [checks](docs/CodeQuality.md)                                                                      |
+| Understand how the game runs                        | [Network protocol](docs/Replication.md), [3D rendering](docs/Rendering.md), [model review](docs/Models.md), [mission environments](docs/Environment.md) and [sound](docs/Audio.md) |
+| Reproduce the results                               | [Validation](docs/Validation.md) and [performance](docs/Performance.md)                                                                                                            |
+| Update the live game or run a separate host         | [Production deployment](docs/Deploy.md) or [standalone hosting and recovery](docs/Operations.md)                                                                                   |
 
 Use the [manual workflow](https://github.com/YKDBontekoe/RelicDefenders/actions/workflows/deploy.yml) for production releases. Commits and pull requests run checks only.
 

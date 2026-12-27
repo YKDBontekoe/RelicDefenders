@@ -29,6 +29,7 @@ import { arc, brass, edge, wood, steel, iron, cog, bolt, ember } from './weapons
 import { halo, mote, lantern } from './ambient';
 import { turret, parapet, pine, oak, boulder, rockSpire } from './landscape';
 import { ogee } from './architecture';
+import { millChannels } from './mill';
 
 export function wheel(s: Sculpt, c = wood, metal = brass, detail = true) {
   for (const d of sides) {
@@ -372,12 +373,16 @@ export function machines(
             for (const d of sides) {
               const x = 1.612 * d;
               s.group(T(x, -4.49, -11.65), () => turret(s, r, 8.861, 1.063, false, false));
-              s.rod([x, 0, 0], [x, -1.653, -11.663], 0.337, r.stone, Mat.Stone, 0.42);
-              chain(s, [x, 0.051, 0], [x, 2.816, -11.65], 0.061, iron);
-              s.rod([x, -0.242, -0.662], [x, -1.724, -10.324], 0.138, r.metal, Mat.Brass, 0.152, 6);
-              for (let i = 0; i < 4; i++) {
-                const h = 1.97 + i * 2.137;
-                s.rod([x, -0.151 * h, -h], [x, 0.236 * h, -h], 0.061, iron, Mat.Metal, 0.071);
+              // The old descending strut pierced the western portal's
+              // turret. Rise above its crown before crossing the wall.
+              const arm = (depth: number): V => [x, depth * 0.259, -depth];
+              const line = (depth: number): V => [x, 0.458 + depth * 0.307, -depth];
+              s.rod(arm(0), arm(11.65), 0.337, r.stone, Mat.Stone, 0.42);
+              s.rod([x, 0.282, 0], [x, 0.542, 0], 0.109, r.metal, Mat.Metal, 0.102, 6);
+              chain(s, line(0), line(11.65), 0.061, iron);
+              for (let i = 0; i < 5; i++) {
+                const depth = 1.97 + i * 2.137;
+                s.rod(arm(depth), line(depth), 0.061, iron, Mat.Metal, 0.071);
               }
             }
           });
@@ -441,22 +446,12 @@ export function machines(
     });
     return;
   }
+  // Coverage and warnings project through the channels, sleepers and vent
+  // plates. Mark only floor geometry. Cart bodies and moving parts stay clear.
+  const floorMechanism = (model: (s: Sculpt) => void) =>
+    stage.draw(key, (s) => s.terrain(() => model(s)), undefined, 0xffffff, 1, 'opaque', undefined, low);
   if (map === 2) {
-    stage.draw(key, (s) => {
-      const active = state & 1;
-      const tint = active ? 0x4951c3 : 0x2091a5;
-      for (const dir of sides) {
-        const x = dir * 7;
-        s.box([x, 0.039, 0], [5.364, 0.002, 2 * b], tint, Mat.Channel);
-        for (const k of sides) {
-          const u = x + k * 2.726;
-          s.box([u, 0.021, 0], [0.205, 0.076, b * 2], wood, Mat.Wood, 0.012);
-          s.box([u, 0.062, 0], [0.047, 0.024, b * 2], active ? 0xa38bff : r.light, Mat.Light);
-        }
-      }
-      s.box([0, 0.042, -2], [2 * b, 0.002, 5.364], tint, Mat.Channel);
-      for (const k of sides) s.box([0, 0.031, -2 + k * 2.736], [2 * b, 0.078, 0.157], wood, Mat.Wood, 0.018);
-    });
+    floorMechanism((s) => millChannels(s, b, Boolean(state & 1), r));
     if (!overhead)
       for (const d of sides) {
         const z = b + 1.732;
@@ -490,20 +485,30 @@ export function machines(
         );
         stage.draw(
           'watermill',
-          (s) => wheel(s, wood, r.metal, !e.low),
+          (s) => wheel(s, wood, r.metal, Boolean(s.detail)),
           T(d * 7, 3.481, b + 0.847, 0, 0, t * (state ? 0.886 : 0.412) * d),
+          0xffffff,
+          1,
+          'opaque',
+          undefined,
+          low,
         );
         const a: V = [d * 3.008, 3.054, 5.439];
         stage.draw(
           'watermill',
-          (s) => wheel(s, wood, r.metal, !e.low),
+          (s) => wheel(s, wood, r.metal, Boolean(s.detail)),
           T(...a, PI, 0, t * (state ? 0.966 : 0.743) * d, 0.394),
+          0xffffff,
+          1,
+          'opaque',
+          undefined,
+          low,
         );
       }
     return;
   }
   if (map === 3) {
-    stage.draw(key, (s) => {
+    floorMechanism((s) => {
       for (const d of sides) {
         const x = d * 10;
         for (let j = 0; j < 43; j++)
@@ -565,7 +570,7 @@ export function machines(
     return;
   }
   if (map === 4) {
-    stage.draw(key, (s) => {
+    floorMechanism((s) => {
       for (const d of sides) {
         const p: V = [10 * d, 0.008, 6];
         s.group(T(...p), () => {
@@ -598,7 +603,7 @@ export function machines(
   }
 
   if (map === 5) {
-    stage.draw(key, (s) => {
+    floorMechanism((s) => {
       for (const d of sides) {
         const cooled = d === side;
         const c = cooled ? 0x368ea8 : 0xff491a;
@@ -692,7 +697,7 @@ export function machines(
             T(p[0], p[1] + scale * 0.817, p[2] - scale * 0.297, PI - 0.582, 0, t * 0.918, scale * 0.124),
           );
       }
-    stage.draw(key, (s) => {
+    floorMechanism((s) => {
       for (const d of sides) {
         s.group(T(d * 14, 0.03, 4), () => {
           for (const q of [4, 5.216]) {
@@ -745,30 +750,30 @@ export function machines(
         );
       }
     }
-    stage.draw(key, (s) => {
-      for (const [x, z, radius] of [
-        [0, 0, 18.442],
-        [-14, -10, 11.337],
-        [14, -10, 11.337],
-        [0, 8, 11.337],
-      ]) {
+    floorMechanism((s) => {
+      // Stagger the inlaid dials at the intersections, between the
+      // highest paving curb and the animated lane arrows.
+      const dials = [[0, 0, 18.442], ...layout.objectives.map(({ x, z }) => [x, z, 11.337])];
+      for (const [index, [x, z, radius]] of dials.entries()) {
         const hot = Math.sign(x) === side;
-        const p: V = [x, 0.023, z];
+        const y = 0.03 + index * 0.004;
+        const p: V = [x, y, z];
         for (const q of [0, 0.522])
           s.ring(p, radius + q, 0.091, hot ? 0x8e92ff : r.metal, hot ? Mat.Light : Mat.Brass, 72);
         for (let i = 0; i < 48; i++) {
           const k = (TAU * i) / 48;
           const q = radius + 0.197;
-          s.group(T(x + q * sin(k), 0.027, z + q * cos(k), k), () =>
-            s.box(O, [0.081, 0.015, i % 6 ? 0.417 : 1.153], r.metal, Mat.Brass),
+          s.group(T(x + q * sin(k), y + 0.003, z + q * cos(k), k), () =>
+            s.box(O, [0.081, 0.006, i % 6 ? 0.417 : 1.153], r.metal, Mat.Brass),
           );
         }
       }
     });
+    const focus = layout.switches[0];
     stage.draw(
       'focus lens',
       (s) => armillary(s, false),
-      T(side * 0.731, 1.537, -11.541, t * 0.7, 0.34, 0, 0.112),
+      T(focus.x + side * 0.731, focus.y + 1.537, focus.z - 0.041, t * 0.7, 0.34, 0, 0.112),
     );
     return;
   }
@@ -877,21 +882,19 @@ export function machines(
         );
       }
     }
-    stage.draw(key, (s) => {
-      for (const d of sides) {
-        const c = state & (d < 0 ? 1 : 2) ? 0xab5ffa : 0xff864a;
-        for (const q of [1.315, 1.871, 2.673]) s.ring([d * 6, 0.028, 0], q, 0.062, c, Mat.Light, 36);
-        s.box([d * 3, 0.031, 0], [5.789, 0.015, 0.075], c, Mat.Light);
-        for (const sign of sides) {
-          const x = d * 16,
-            z = sign * 13;
-          s.ring([x, 0.027, z], 6.324, 0.08, energy, Mat.Crystal, 32);
-          for (let i = 0; i < 8; i++) {
-            const a = (i * TAU) / 8;
-            s.group(T(x + 6.315 * sin(a), 0.035, z + 6.315 * cos(a), a), () =>
-              s.box(O, [0.456, 0.067, 0.623], r.metal, Mat.Brass, 0.031),
-            );
-          }
+    floorMechanism((s) => {
+      for (const [index, { x, y, z }] of layout.switches.entries()) {
+        const c = state & (1 << index) ? 0xab5ffa : 0xff864a;
+        for (const q of [1.315, 1.871, 2.673]) s.ring([x, y + 0.032, z], q, 0.062, c, Mat.Light, 36);
+        s.box([x * 0.5, y + 0.031, z], [abs(x) - 0.211, 0.015, 0.075], c, Mat.Light);
+      }
+      for (const { x, y, z } of layout.objectives) {
+        s.ring([x, y + 0.033, z], 6.324, 0.08, energy, Mat.Crystal, 32);
+        for (let i = 0; i < 8; i++) {
+          const a = (i * TAU) / 8;
+          s.group(T(x + 6.315 * sin(a), y + 0.024, z + 6.315 * cos(a), a), () =>
+            s.box(O, [0.456, 0.048, 0.623], r.metal, Mat.Brass, 0.02),
+          );
         }
       }
     });

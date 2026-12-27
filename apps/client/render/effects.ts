@@ -1,7 +1,8 @@
+import type { TowerSockets } from './fortifications';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
 import type { View, DisplayHero } from './api';
-import type { Effect, Snapshot, Projectile } from '../../../packages/sim/types';
+import type { Effect, Projectile } from '../../../packages/sim/types';
 import { confirmedContacts, surfaceDust } from './impacts';
 import { type Anchor, shotTone, haze } from './arms';
 import { tiers } from '../../../packages/progression/catalog';
@@ -452,28 +453,11 @@ function wave(stage: Stage, q: V, r: number, c: number, k: number, opacity: numb
 export function eventTime(f: Effect, tick: number) {
   return clamp((tick - f.start) / max(1, f.end - f.start));
 }
-export function impactTimes(snapshot: Snapshot, tick: number) {
-  const out = new Map<number, number>();
-  const towers = snapshot.towers;
-  if (!towers.length) return out;
-  for (const f of snapshot.effects) {
-    if (
-      !f.owner ||
-      f.hostile ||
-      !['shot', 'beam', 'bolt', 'strike', 'gas', 'burn', 'pull', 'ring', 'freeze'].includes(f.kind)
-    )
-      continue;
-    for (const tower of towers) {
-      if (tower.owner !== f.owner || abs(tower.x - f.x) > 0.152 || abs(tower.z - f.z) > 0.152) continue;
-      if (
-        distance(f, tower, tower.surface === 'ground' ? 1 : tower.surface === 'ceiling' ? -0.25 : 0) > 0.19 &&
-        distance(f, tower) > 0.18
-      )
-        continue;
-      out.set(tower.id, eventTime(f, tick));
-    }
-  }
-  return out;
+
+/** A ballistic arc through the replicated impact point. The visual
+ * trajectory never moves the target or controls impact timing. */
+export function shellPosition(from: V, to: V, t: number, lift: number): V {
+  return sum(lerp(from, to, t), [0, 4 * t * (1 - t) * lift, 0]);
 }
 /** Effects consume replicated lifetimes. Predicted feedback is restricted to the
  * local muzzle, recoil and pose. Damage, explosions and hits always originate
@@ -485,6 +469,7 @@ export function effects(
   e: Environment,
   tick: number,
   anchors: Map<string, Anchor>,
+  mounts: Map<number, TowerSockets>,
 ) {
   const snap = view.snapshot;
   const low = !!view.overhead || e.low;
@@ -497,6 +482,9 @@ export function effects(
   for (const f of snap.effects) {
     const k = eventTime(f, tick);
     if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
+    const emitter = f.tower == null ? undefined : mounts.get(f.tower);
+    const mount =
+      emitter && f.owner === emitter.owner && f.weapon == null && !f.hostile ? emitter : undefined;
     const pulse = 0.686 + 0.228 * sin(time * 6.112 + f.id * 0.412);
     const a = point(f),
       b = f.to ? point(f.to) : undefined;
@@ -573,11 +561,12 @@ export function effects(
         distance(f, player, 1.35) < 1.76
           ? anchors.get(player.id)
           : undefined;
-      const p = actor?.muzzle ?? (f.kind === 'tether' ? sum(a, [0, 0.819, 0]) : a);
+      const socket = mount?.exits[mount.next++ % mount.exits.length];
+      const p = actor?.muzzle ?? socket ?? (f.kind === 'tether' ? sum(a, [0, 0.819, 0]) : a);
       const v = f.kind === 'tether' ? sum(b, [0, 0.672, 0]) : b;
       if (f.kind === 'shot') {
         const shell = f.radius > 0.141;
-        const bow = f.weapon === 5 || f.weapon === 6;
+        const bow = f.weapon === 5 || f.weapon === 6 || mount?.kind === 12 || mount?.kind === 14;
         const wand = f.weapon === 8;
         let strength = 1;
         if (f.weapon != null && f.owner) {
@@ -592,9 +581,10 @@ export function effects(
         // Hitscan impacts still appear immediately. Limit the visible trail
         // to the last few metres of its flight, including for crossfire.
         const head = min(1, (bow ? 0.181 : 0.294) + (bow ? 1.39 : 2.527) * k);
-        const dest = shell ? sum(lerp(p, v, k), [0, 2.58 * sin(k * PI), 0]) : lerp(p, v, head);
+        const loft = mount?.kind === 10 ? 10 : 2.58;
+        const dest = shell ? shellPosition(p, v, k, loft) : lerp(p, v, head);
         const tail = max(k * 0.872, head - 6.718 / max(0.01, distanceToHit));
-        const source = shell ? lerp(p, dest, 0.796) : lerp(p, v, tail);
+        const source = shell ? shellPosition(p, v, max(0, k - 0.083), loft) : lerp(p, v, tail);
         const tone = f.hostile ? c : shotTone(f.weapon ?? 0, f.element);
         if (bow && head < 1 && !low && !e.still) {
           const delta = unit(sub(v, p));
@@ -758,6 +748,24 @@ export function effects(
             : f.kind === 'soak' || f.kind === 'freeze'
               ? 0x65c8ff
               : c;
+      if (f.kind === 'burn' && mount?.kind === 21 && b) {
+        const target = sum(b, [0, 0.64, 0]);
+        for (const tip of mount.exits) {
+          const forward = unit(sub(target, tip));
+          const axis = unit(cross(forward, abs(forward[1]) > 0.98 ? [1, 0, 0] : UP));
+          const width = min(1.2, hypot(...sub(target, tip)) * 0.21);
+          const n = detail ? 13 : 5;
+          for (let j = 0; j < n; j++) {
+            const t = (k * 2 + j / n) % 1;
+            const fire = sum(lerp(tip, target, t), scale(axis, width * t * sin(j * 4.74 + f.id)));
+            fire[1] += 0.13 * t + 0.241 * t * sin(j * 13.39 + k * 7);
+            const flame = t < 0.21 ? 0xffdb82 : t < 0.53 ? 0xff8832 : 0xff4222;
+            halo(stage, lens, fire, 0.291 + 0.516 * t, flame, 0.514 * fade * (1 - 0.65 * t));
+            if (detail) mote(stage, fire, 0.063 + 0.087 * t, flame, fade * (1 - t), 1.9);
+          }
+        }
+        continue;
+      }
       const pull = f.kind === 'pull';
       const power = clamp(fade * 5);
       band(stage, q, r, shade, pulse * power, true, f.hostile);

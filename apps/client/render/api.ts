@@ -12,7 +12,7 @@ export interface DisplayHero {
   pet?: { kind: number; stage?: number; rare?: boolean; accessory?: number };
 }
 export interface Quality {
-  /** Resolution relative to the CSS canvas, clamped to 0.5..2. */
+  /** Resolution relative to the CSS canvas. 1 uses the default pixel budget. */
   scale?: number;
   reducedMotion?: boolean;
   lowEffects?: boolean;
@@ -20,6 +20,8 @@ export interface Quality {
   steady?: boolean;
 }
 export interface Lens {
+  /** Unobstructed menu area in canvas CSS pixels on compact screens. */
+  preview?: { x: number; y: number; width: number; height: number };
   /** Radians. yaw 0 = +Z forward. Positive pitch looks up. */
   yaw?: number;
   /** Offset from the default pitch in menu views. */
@@ -35,7 +37,11 @@ export interface Ghost extends Point {
   yaw: number;
   valid: boolean;
   range: number;
-  /** Attack arc in radians. Full circle by default. */
+  tier?: number;
+  branch?: number;
+  evolution?: number;
+  element?: number;
+  /** Attack arc in radians. Defaults to the defense catalog. */
   arc?: number;
   surface?: string;
 }
@@ -55,6 +61,8 @@ export type View = Quality &
         tier?: number;
         element?: number;
         variant?: number;
+        /** Increment to replay a turntable action without resetting the camera. */
+        replay?: number;
       }
     | { mode: 'world'; selected: number }
     | {
@@ -76,6 +84,8 @@ export type View = Quality &
         /** Track the rendered opponent from the offset shoulder camera. */
         focusEnemy?: number;
         overhead?: boolean;
+        /** Uncovered portion of the tactical map, in canvas CSS coordinates. */
+        mapFrame?: { x: number; y: number; width: number; height: number };
         building?: boolean;
         ghost?: Ghost;
         selectedTower?: string | number;
@@ -104,6 +114,7 @@ export interface AimHit extends Point {
   surface: 'ground' | 'wall' | 'ceiling';
 }
 export interface Renderer {
+  readonly multisample: boolean;
   /** Render one frame from the current view. Call in requestAnimationFrame. */
   frame(view: View): void;
   project(x: number, y: number, z: number): Projection;
@@ -120,6 +131,8 @@ export interface Renderer {
   stats(): {
     width: number;
     height: number;
+    samples: number;
+    mipLevels?: number;
     draws: number;
     gpuMs: number;
     adapter: string;

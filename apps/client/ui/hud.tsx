@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { upgrades } from '../play/defensePlacement';
 import {
   Castle,
   Check,
@@ -58,6 +59,7 @@ import {
   choices,
   decor,
   heroKeys,
+  locked,
   pickWheel,
   ready,
   reason,
@@ -69,7 +71,6 @@ import {
   practicingUntil,
   trainingStart,
   upgradeId,
-  upgrades,
   wheelChoice,
 } from '../play/controls';
 import { speaking, voiceActive } from '../play/voice';
@@ -80,6 +81,9 @@ import { Tactical, AbilityTray, BuildCard, Supplies } from './tactical';
 import { Conversation, VisitFade, MeetPrompt } from './residents';
 import { openDirectory, visit } from '../play/visits';
 import { Pickup } from './pickup';
+import { touchUI } from '../play/touchViewport';
+import { touchAim } from '../play/touchControls';
+import { TouchControls, TouchReload } from './touch';
 import './hud.css';
 function Training({ s, p }: { s: Snapshot; p: Player }) {
   const [kind, pick] = useState(20);
@@ -370,6 +374,7 @@ function Courtyard({ s, p }: PlayerView) {
         </button>
       </div>
       {nearby &&
+        !pocket.value?.prompt &&
         (nearby.speaking ? (
           <div class="interact streetReply" role="status">
             <b>{nearby.visitor.name}</b> {nearby.visitor.line}
@@ -377,6 +382,7 @@ function Courtyard({ s, p }: PlayerView) {
         ) : (
           <button
             class="interact meet streetPrompt"
+            data-touch={touchUI.value ? 'use' : undefined}
             onClick={() => greetPasserby(s)}
             aria-label={'Greet ' + nearby.visitor.name}
           >
@@ -484,6 +490,7 @@ function EquipmentHud({ s, p }: PlayerView) {
         {!weaponsOnly && <Supplies p={p} />}
         <button
           class={'gun' + (low ? ' low' : '')}
+          aria-label={touchUI.value ? 'Switch weapon · ' + gun.name : undefined}
           title={gun.alternate}
           disabled={b}
           onClick={() => slot(h.weapon ? 0 : 1)}
@@ -514,6 +521,7 @@ function EquipmentHud({ s, p }: PlayerView) {
             </span>
           )}
         </button>
+        {touchUI.value && !b && !!capacity && <TouchReload />}
       </div>
     </>
   );
@@ -597,6 +605,8 @@ export function Hud() {
     !b &&
     !decor.value &&
     !training.value &&
+    !touchAim.value &&
+    locked.value == null &&
     p.state === 'alive' &&
     practicingUntil.value < s.tick;
   const opts = settings.value,
@@ -639,7 +649,7 @@ export function Hud() {
         (b ? 'placement ' : '') +
         (miniLeft ? 'flip' : '')
       }
-      style={{ maxWidth: opts.safeWidth + 'px' }}
+      style={{ maxWidth: touchUI.value ? undefined : opts.safeWidth + 'px' }}
     >
       {map ? (
         <Tactical s={s} p={p}>
@@ -700,8 +710,13 @@ export function Hud() {
       {!map && alive && !b && !decor.value && info && info.drops.length > 0 && (
         <Pickup p={p} info={info} difficulty={s.config.difficulty} />
       )}
-      {!map && info?.prompt && (info.prompt !== 'Collect loot' || b || !info.drops.length) && (
-        <MeetPrompt prompt={info.prompt} />
+      {touchUI.value && !map && <TouchControls p={p} exploring={exploring} />}
+      {!touchUI.value &&
+        !map &&
+        info?.prompt &&
+        (info.prompt !== 'Collect loot' || b || !info.drops.length) && <MeetPrompt prompt={info.prompt} />}
+      {touchUI.value && chatOpen.value && (
+        <button class="touchChatDismiss" aria-label="Close chat" onClick={cancel} />
       )}
       {chatOpen.value ? (
         <form
@@ -726,6 +741,7 @@ export function Hud() {
             }}
           />
           <Button type="submit">Send</Button>
+          {touchUI.value && <Button onClick={cancel}>Cancel</Button>}
         </form>
       ) : null}
       {target && (

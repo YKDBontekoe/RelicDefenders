@@ -7,6 +7,7 @@ import { dismiss, visit } from '../play/visits';
 import { cancelKey, key, padActive, padKey } from '../settings';
 import { residentLine } from '../play/sound';
 import './residents.css';
+import { Preview } from './preview';
 
 export function Conversation({ index }: { index: number }) {
   const npc = npcs[index];
@@ -20,6 +21,7 @@ export function Conversation({ index }: { index: number }) {
   const line = topic === -1 ? npc.greeting : npc.topics[topic].reply;
   return (
     <div class="conversation" role="dialog" aria-modal="true" aria-label={npc.name}>
+      <Preview />
       <div class="speech">
         <div class="speakerTitle">
           <span>{rooms[index]}</span>

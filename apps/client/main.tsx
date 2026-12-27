@@ -52,11 +52,14 @@ import { join } from './net';
 import { camera, setBuild, controlsFrame, consumeView, setupControls } from './play/controls';
 import { clearLabels, drawLabels, ratedDrops } from './play/labels';
 import { corrections, renderState } from './play/prediction';
-import { settings } from './settings';
+import { adjust, settings } from './settings';
 import { setupAudio, caption } from './play/sound';
 import type { DisplayHero, Renderer, View } from './render/api';
 import type { HeroBuild } from '../../packages/sim/types';
 import { protocol, startChoice } from '../../packages/contracts';
+import { previewBounds } from './ui/preview';
+import './ui/mobile-menus.css';
+import './ui/touch.css';
 declare const __CONTENT__: string;
 
 const pages: Record<Exclude<Screen, 'login'>, ComponentType> = {
@@ -121,6 +124,8 @@ function Stats() {
   const sample = r && {
     draws: r.draws,
     gpuMs: r.gpuMs,
+    samples: r.samples,
+    mipLevels: r.mipLevels,
     width: r.width,
     height: r.height,
     scale: settings.peek().scale,
@@ -192,19 +197,29 @@ async function boot() {
 let restoring = false;
 async function surface() {
   const { createRenderer } = await import('./render/index');
-  graphics.value = await createRenderer(canvas, (reason) => void restore(reason));
+  const useMsaa = settings.peek().multisample;
+  const lost = (reason: string) => void restore(reason);
+  try {
+    graphics.value = await createRenderer(canvas, lost, useMsaa);
+  } catch (error) {
+    if (!useMsaa) throw error;
+    // Keep the game playable on WebGPU adapters with a small memory budget.
+    graphics.value = await createRenderer(canvas, lost, false);
+    adjust({ multisample: false });
+    toast('4× anti-aliasing unavailable on this device');
+  }
 }
-async function restore(reason: string) {
+async function restore(reason: string, changingSamples = false) {
   if (restoring) return;
   restoring = true;
   document.exitPointerLock?.();
-  status.value = 'Restoring WebGPU…';
+  status.value = changingSamples ? 'Applying anti-aliasing…' : 'Restoring WebGPU…';
   try {
     const prior = graphics.peek();
     graphics.value = undefined;
     prior?.dispose();
     await surface();
-    toast('Graphics restored');
+    if (!changingSamples) toast('Graphics restored');
   } catch (e) {
     console.error(reason, e);
     gpuMessage.value =
@@ -272,7 +287,13 @@ function draw(dt: number, time: number) {
     clearLabels();
     return;
   }
+  if (opt.multisample !== r.multisample) {
+    clearLabels();
+    void restore('Changing sample count', true);
+    return;
+  }
   const opts = {
+    preview: previewBounds.peek(),
     scale: !opt.lowEffects && opt.scale === 1 ? undefined : opt.scale,
     reducedMotion: opt.reducedMotion,
     lowEffects: opt.lowEffects,

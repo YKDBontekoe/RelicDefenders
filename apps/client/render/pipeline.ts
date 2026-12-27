@@ -8,6 +8,7 @@ import {
   computeUniformBufferBinding,
   createComputeSampler,
   createComputeTextureResource,
+  createCopyToTextureTask,
   createEngine,
   createFreeCamera,
   createRenderBindingSet,
@@ -18,7 +19,7 @@ import {
   createSceneContext,
   createStorageBuffer,
   createSurfaceRenderTargetTexture,
-  createTexture2DFromPixels,
+  createTexture2DFromExternalImage,
   createUniformBuffer,
   disposeEngine,
   disposeRenderBindingSet,
@@ -27,6 +28,7 @@ import {
   disposeScene,
   disposeStorageBuffer,
   getEngineAdapterInfo,
+  getTextureMetadata,
   getViewProjectionMatrix,
   invalidateComputeTextureResource,
   isGpuTimingSupported,
@@ -159,6 +161,8 @@ interface Batch {
   buffers: StorageBuffer[];
   layer: Layer;
   draw: RenderDraw;
+  masked?: RenderDraw;
+  needsMask: boolean;
   caster?: RenderDraw;
   lastFrame: number;
 }
@@ -189,6 +193,7 @@ export interface Stage {
     c: number,
     strength: number,
     progress?: number,
+    innerRadius?: number,
   ): boolean;
 }
 
@@ -209,10 +214,16 @@ const storage = (name: string, binding: number) =>
  * ID selects a run of joints inside that page. Unused models expire so changing
  * armour, regions or deck slots cannot retain the whole play history on GPU.
  */
-export async function makePipeline(canvas: HTMLCanvasElement, onLost?: (reason: string) => void) {
+export async function makePipeline(
+  canvas: HTMLCanvasElement,
+  onLost?: (reason: string) => void,
+  multisample = true,
+) {
+  // The swapchain only receives a full-screen triangle. Geometry targets
+  // below own the sample count and feed a single resolved picture to it.
   const engine = await createEngine(canvas, { msaaSamples: 1, maxDevicePixelRatio: 1 });
   try {
-    return await configure(engine, canvas, onLost);
+    return await configure(engine, canvas, multisample, onLost);
   } catch (err) {
     disposeEngine(engine);
     throw err;
@@ -221,6 +232,7 @@ export async function makePipeline(canvas: HTMLCanvasElement, onLost?: (reason: 
 async function configure(
   engine: EngineContext,
   canvas: HTMLCanvasElement,
+  multisample: boolean,
   onLost?: (reason: string) => void,
 ) {
   let dead = false;
@@ -253,13 +265,24 @@ async function configure(
     },
     withSampledDepthTexture,
   );
+  // Multisample the world, not the full-screen lighting passes. Resolve once
+  // after transparent props and spell effects have used the same depth buffer.
   const hdr = createSurfaceRenderTargetTexture(engine, {
     lbl: 'Relic HDR',
     format: 'rgba16float',
-    dFormat: 'depth24plus',
+    dFormat: multisample ? undefined : 'depth24plus',
     samples: 1,
     size: engine,
   });
+  const geometry = multisample
+    ? createSurfaceRenderTargetTexture(engine, {
+        lbl: 'Relic geometry',
+        format: 'rgba16float',
+        dFormat: 'depth24plus',
+        samples: 4,
+        size: engine,
+      })
+    : hdr;
   const bloom = createSurfaceRenderTargetTexture(engine, {
     lbl: 'Crystal light',
     format: 'rgba16float',
@@ -270,6 +293,8 @@ async function configure(
   const wrap = createComputeSampler(engine, {
     magFilter: 'linear',
     minFilter: 'linear',
+    mipmapFilter: 'linear',
+    maxAnisotropy: 4,
     addressModeU: 'repeat',
     addressModeV: 'repeat',
   });
@@ -279,7 +304,13 @@ async function configure(
     magFilter: 'linear',
   });
   const { catalog, pixels, source } = await maps;
-  const texture = createTexture2DFromPixels(engine, pixels, TILE_SIZE, TILE_SIZE);
+  // Four independent linear masks. Premultiplication would darken the
+  // stone, foliage and grain channels anywhere the fourth mask is faint.
+  const texture = await createTexture2DFromExternalImage(
+    engine,
+    new ImageData(new Uint8ClampedArray(pixels), TILE_SIZE, TILE_SIZE),
+    { invertY: false, srgb: false, premultiplyAlpha: false, mipMaps: true },
+  );
   let heartstone: AnimatedStone | undefined;
   let model = catalog ? 'loading' : 'generated';
   if (catalog) {
@@ -302,16 +333,22 @@ async function configure(
   ]);
   onRenderTargetTextureResize(hdr, () => invalidateComputeTextureResource(screen));
   onRenderTargetTextureResize(bloom, () => invalidateComputeTextureResource(glow));
-  const task = (name: string, target: RenderDrawTask['target'], clear = true) => {
-    const t = createRenderDrawTask(engine, { name, target, clear });
+  const task = (name: string, target: RenderDrawTask['target']) => {
+    const t = createRenderDrawTask(engine, { name, target, clear: true });
     addTask(scene, t);
     return t;
   };
   const sun = task('Sunlight', shadow.rt),
-    main = task('Arena', hdr.rt),
-    sky = task('Sky', hdr.rt, false);
-  const glass = task('Overlays', hdr.rt, false),
-    fire = task('Light motes', hdr.rt, false);
+    main = task('Arena', geometry.rt);
+  if (multisample)
+    addTask(
+      scene,
+      createCopyToTextureTask(
+        { name: 'Resolve geometry', sourceTexture: geometry.rt, resolveTexture: hdr.rt },
+        engine,
+        scene,
+      ),
+    );
   const down = task('Highlights', bloom.rt),
     post = task('Tone mapping', engine.scRT);
   const release: (() => void)[] = [];
@@ -344,11 +381,11 @@ async function configure(
     vertexBuffers: vertices,
     depth: { depthWriteEnabled: true },
   });
-  const lit = (target: RenderDrawTask, additive?: boolean) =>
+  const lit = (target: RenderDrawTask, additive?: boolean, masked = true) =>
     program(
       target,
-      'Enamel',
-      sceneSource,
+      masked ? 'Masked enamel' : 'Enamel',
+      sceneSource(masked),
       [
         ...bindings,
         sample('shadows', 3, true),
@@ -363,9 +400,10 @@ async function configure(
         target: additive === undefined ? undefined : { blend: blend(additive) },
       },
     );
-  const solid = lit(main),
-    alpha = lit(glass, false),
-    spark = lit(fire, true);
+  const solid = lit(main, undefined, false),
+    masked = lit(main),
+    alpha = lit(main, false),
+    spark = lit(main, true);
   const material = { opaque: solid, backdrop: solid, translucent: alpha, add: spark };
   function fill(
     t: RenderDrawTask,
@@ -375,9 +413,11 @@ async function configure(
     b: ComputeBindingResources,
   ) {
     const { shader, set } = program(t, name, source, d, b);
-    addRenderDraw(t, createRenderDraw(shader, set, { vertexCount: 3 }));
+    const draw = createRenderDraw(shader, set, { vertexCount: 3 });
+    addRenderDraw(t, draw);
+    return draw;
   }
-  fill(sky, 'Atmosphere', skySource, [sample('brush', 1), sampler('wrap', 2)], { brush, wrap });
+  const sky = fill(main, 'Atmosphere', skySource, [sample('brush', 1), sampler('wrap', 2)], { brush, wrap });
   fill(
     down,
     'Bright pass',
@@ -414,8 +454,26 @@ async function configure(
   const upgrades = new DetailQueue();
   const slots = Array.from({ length: MAX_BATCHES }, (_, i) => MAX_BATCHES - 1 - i);
   const active: Batch[] = [];
+  // Keep the entire world in one render pass. Flushing a multisampled
+  // color/depth pair between layers forces costly tile stores and reloads.
+  // Compiled draws are appended. Restore layer order only on compilation.
+  let layerOrderChanged = false;
+  function orderLayers() {
+    if (!layerOrderChanged) return;
+    layerOrderChanged = false;
+    removeRenderDraw(main, sky);
+    addRenderDraw(main, sky);
+    for (const layer of ['translucent', 'add']) {
+      for (const batch of cache.values()) {
+        if (batch.layer !== layer) continue;
+        removeRenderDraw(main, batch.draw);
+        addRenderDraw(main, batch.draw);
+      }
+    }
+  }
   function free(key: string, b: Batch) {
     removeRenderDraw(material[b.layer].task, b.draw);
+    if (b.masked) removeRenderDraw(main, b.masked);
     if (b.caster) removeRenderDraw(sun, b.caster);
     for (const a of b.buffers) {
       bytes -= a.byteLength;
@@ -455,11 +513,17 @@ async function configure(
       count: g.indices.length,
       buffers: [v, i],
       layer,
+      // Keep the ordinary opaque shader free of fragment discard, so hidden
+      // fragments can be rejected before expensive shading. Both draw records
+      // share the mesh and pose streams. Exactly one is enabled per batch.
       draw: make(material[layer]),
+      masked: material[layer] === solid ? make(masked) : undefined,
+      needsMask: false,
       caster: layer === 'opaque' ? make(depth) : undefined,
       lastFrame: clock,
     };
     cache.set(key, b);
+    layerOrderChanged = true;
     return b;
   }
   function draw(
@@ -487,8 +551,11 @@ async function configure(
     if (rows + b.joints > MAX_JOINTS) return;
     if (!b.length) {
       active.push(b);
+      b.needsMask = false;
       b.lastFrame = clock;
     }
+    // A single dissolving or cutaway instance opts this batch into clipping.
+    b.needsMask ||= coverage < 1 || opacity < 0;
     const inc = b.joints * 16;
     if (b.length + inc > b.stream.length) {
       const next = new Float32Array(b.stream.length * 2);
@@ -526,12 +593,23 @@ async function configure(
     );
     lights++;
   }
-  function field(p: V, radius: number, yaw: number, arc: number, c: number, strength: number, progress = -1) {
+  function field(
+    p: V,
+    radius: number,
+    yaw: number,
+    arc: number,
+    c: number,
+    strength: number,
+    progress = -1,
+    innerRadius = 0,
+  ) {
     if (fields >= MAX_FIELDS) return false;
     const k = 140 + 12 * fields++;
     uniforms.set(p, k);
     uniforms[k + 3] = radius;
-    uniforms.set([Math.sin(yaw), Math.cos(yaw), Math.cos(arc * 0.5), progress], k + 4);
+    // W is warning progress [0,1] or -1 minus the horizontal blind radius.
+    const sectorW = progress < 0 ? -1 - innerRadius : progress;
+    uniforms.set([Math.sin(yaw), Math.cos(yaw), Math.cos(arc * 0.5), sectorW], k + 4);
     uniforms.set(
       rgb(c).map((x) => x * x),
       k + 8,
@@ -554,6 +632,7 @@ async function configure(
     trimModels(cache, clock, bytes, e.low, free);
     for (const b of cache.values()) {
       b.draw.enabled = false;
+      if (b.masked) b.masked.enabled = false;
       if (b.caster) b.caster.enabled = false;
       b.length = 0;
     }
@@ -610,8 +689,9 @@ async function configure(
       bones.set(b.stream.subarray(0, b.length), p);
       p += b.length;
       const instances = b.length / (16 * b.joints);
-      b.draw.enabled = true;
-      setRenderDrawCount(b.draw, b.count, instances);
+      const draw = b.needsMask && b.masked ? b.masked : b.draw;
+      draw.enabled = true;
+      setRenderDrawCount(draw, b.count, instances);
       if (b.caster) {
         b.caster.enabled = true;
         setRenderDrawCount(b.caster, b.count, instances);
@@ -619,12 +699,15 @@ async function configure(
     }
     updateStorageBuffer(engine, pageBuffer, pages);
     if (p) updateStorageBuffer(engine, jointBuffer, bones.subarray(0, p));
+    orderLayers();
     renderFrame(engine, clamp(e.dt * 1000, 0.1, 80));
   }
   function stats() {
     return {
       width: canvas.width,
       height: canvas.height,
+      samples: multisample ? 4 : 1,
+      mipLevels: getTextureMetadata(texture)?.mipLevelCount,
       draws: engine.drawCallCount,
       gpuMs: engine.gpuFrameTimeMs,
       adapter,
@@ -643,6 +726,7 @@ async function configure(
     for (const [key, b] of cache) free(key, b);
     disposeScene(scene);
     for (const clean of release) clean();
+    if (geometry !== hdr) disposeRenderTargetTexture(geometry);
     for (const rt of [shadow, hdr, bloom]) disposeRenderTargetTexture(rt);
     disposeEngine(engine);
   }

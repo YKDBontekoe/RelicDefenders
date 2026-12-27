@@ -512,10 +512,14 @@ function coat(s: Sculpt, p: Livery) {
   }
 }
 
+function fullRobe(id: number) {
+  return id === 2 || id === 3 || id === 6 || id === 8;
+}
+
 function tails(s: Sculpt, p: Livery) {
   const { id, trim, stocky, metal } = p;
   const chest = id === 1;
-  const long = id === 2 || id === 3 || id === 6 || id === 8;
+  const long = fullRobe(id);
   const length = [0.472, 0.522, 0.836, 0.718, 0.336, 0.284, 0.786, 0.32, 0.852, 0.576, 0.373, 0.296][id];
   const w = stocky ? 0.208 : p.slim ? 0.172 : 0.189;
   const c = chest ? hide : p.mantle;
@@ -525,7 +529,7 @@ function tails(s: Sculpt, p: Livery) {
       z = cos(a);
     const t = abs(2 * u - 1);
     const folds = 0.019 * v * sin(a * 13 + 1.821 * v) + 0.014 * (0.66 + 0.471 * v) * sin(a * 5 - v);
-    const r = (0.029 + 0.058 * Number(long)) * v + 0.021 * sin(v * PI) + folds;
+    const r = (long ? 0.153 : 0.029) * v + (long ? 0.037 : 0.021) * sin(v * PI) + folds;
     return [
       x * (w + r),
       0.098 - v * (length + 0.02 * sin(a * 4) + 0.083 * (1 - t * t)),
@@ -536,10 +540,10 @@ function tails(s: Sculpt, p: Livery) {
     shape(
       s,
       [
-        [-0.766, 0.273, 0.212, -0.053],
-        [-0.554, 0.261, 0.203, -0.025],
-        [-0.371, 0.227, 0.189, -0.011],
-        [-0.143, 0.211, 0.152],
+        [-0.783, w + 0.096, 0.218, -0.031],
+        [-0.554, w + 0.068, 0.195, -0.025],
+        [-0.371, w + 0.037, 0.178, -0.011],
+        [-0.143, w + 0.018, 0.152],
         [0.059, w - 0.014, 0.132],
       ],
       (u, v) => tint(p.seam, 0.838 + 0.17 * sin(TAU * 11 * u + v)),
@@ -615,7 +619,7 @@ function tails(s: Sculpt, p: Livery) {
     }
   }
 }
-function legs(s: Sculpt, p: Livery, d: number) {
+function breeches(s: Sculpt, p: Livery, d: number) {
   const left = d < 0;
   s.bind(left ? J.thighL : J.thighR, () => {
     shape(
@@ -699,7 +703,14 @@ function legs(s: Sculpt, p: Livery, d: number) {
         );
       }
   });
-  s.bind(left ? J.footL : J.footR, () => {
+}
+function legs(s: Sculpt, p: Livery, d: number) {
+  // The full robe is closed from the belt to the ankles. Rigging knees and
+  // cuffs underneath it pushed them through the cloth during the idle sway.
+  const covered = fullRobe(p.id);
+  if (!covered) breeches(s, p, d);
+  s.bind(d < 0 ? J.footL : J.footR, () => {
+    if (covered) s.cylinder([0, 0.075, 0], 0.049, 0.129, cordovan, Mat.Wood, 9);
     s.lathe(
       [0, -0.09, 0.041],
       [

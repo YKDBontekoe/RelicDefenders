@@ -46,11 +46,36 @@ node --import tsx --test tests/art-assets.test.ts
 
 [The public interface](../apps/client/render/api.ts) takes positions in metres. Positive Y is up, positive Z is forward and positive X is right. Yaw turns toward positive X and pitch aims up. Camera angles are radians except for vertical field of view, which is in degrees. Projected labels and input rays use CSS pixels, independent of resolution scale.
 
-[The renderer](../apps/client/render/pipeline.ts) groups repeated geometry by model, detail and render pass. A model key must include every option that changes its mesh or baked color. Joint matrices supply the complete transform for each rigid segment. The pipeline uses a reverse-depth directional shadow map, opaque HDR rendering, transparent and additive passes, screen-space water reflections, bloom and a final contrast and edge pass. Low effects reduces model detail, particles and screen-space shading. Reduced motion keeps gameplay cues while stopping ambient motion.
+[The renderer](../apps/client/render/pipeline.ts) groups repeated geometry by model, detail and render pass. A model key must include every option that changes its mesh or baked color. Joint matrices supply the complete transform for each rigid segment. The pipeline uses a reverse-depth directional shadow map, a single HDR world pass, screen-space water reflections, bloom and final color grading. Low effects reduces model detail, particles and screen-space shading. Reduced motion keeps gameplay cues while stopping ambient motion.
 
 [Foot placement](../apps/client/render/locomotion.ts) advances by the horizontal distance traveled. The support leg moves back at the same rate as the body moves forward. Toe and heel samples follow stair treads, ramps and the deck below the actor. Two-bone inverse kinematics reconnects hips and ankles. The simulation owns the continuous movement envelope, even on a visibly stepped approach. Vented mantles, loose hair and tail tips use the same deformation in both the shadow and color passes.
 
 [The level layout](../packages/content/layout.ts) supplies the roads, portals, bridge spans, approaches, canals, switch positions and NPC coordinates. Road and curb triangles share the same boundaries and world-space stone pattern. Crossing bridges remain solid in the tactical view, while upper walkways become translucent to reveal routes below. Selected coverage sectors and warning circles project onto upward-facing terrain and water. Range uses three-dimensional distance and the arc uses horizontal yaw. The sector is a range guide. Actual targeting also considers line of sight, enemy type, effects and equipment bonuses. A geometric warning remains available if all 16 projection slots are occupied.
+
+### Edge quality and frame cost
+
+**4× anti-aliasing** is on by default. WebGPU renders matching multisampled `rgba16float` color and `depth24plus` depth. Opaque geometry, the sky, transparent layers and light motes share that pass in order. One resolve feeds the single-sample post-processing chain. Turning off the setting rebuilds the surface at one sample in the same game session. [The graphics scenario](../tests/browser.graphics.ts) observes the actual attachments, filters and settings transitions.
+
+The [surface scale](../apps/client/render/resolution.ts) follows pixel density within a budget. A touch screen can use up to 2× density, subject to a 2.1 million pixel ceiling with multisampling. Desktop allows 8.3 million pixels at four samples. Both axes stay below or at 8,192 pixels. Keep controls, projected labels, map markers and hit tests in CSS pixels through a resize.
+
+The 256 × 256 repeating texture has nine mip levels with trilinear filtering and up to 4× anisotropy. Upload the four independent linear masks with no alpha premultiplication. [The shader](../apps/client/render/shaders.ts) takes gradients before branching by material so distant paving, wood and sloped surfaces use consistent detail. In the opaque path only batches with a foreground cutaway or dissolving actor need fragment discard. They use the masked shader with the same geometry and pose buffers. The preview rim uses depth writes to avoid interior edges showing through the model.
+
+### Defense models and animation
+
+[Fortifications](../apps/client/render/fortifications.ts) selects a chassis, class foundation, tier, branch and evolution. [The motion code](../apps/client/render/defense-motion.ts) derives a normalized cycle for each of the 24 kinds from the server activation tick. It never advances combat timers. The Codex demonstrates the same poses at regular intervals. Selecting a variant or pressing **Replay** resets the local preview clock. The preview camera fits the moving model into the visible window between the menu panels. Reduced motion hides Replay and holds the mechanism at rest while the server continues resolving attacks.
+
+- [Gun bores](../apps/client/render/turret-forge.ts) share their coordinates with the flash and projectile effects. Recoil follows the moving aim joint. Each ballista string joins a moving limb to the same sliding nock.
+- The trench raises three rows in sequence. The overhead rack drops its middle row first and can emit from six distinct arrow tips. The snare closes its jaws and the poison vent opens each slat.
+- The banner unfurls, the repair station pumps its cylinders and the two lanterns swing from independent pivots. A direct tether follows its own lantern. The bone guard lifts its shield as it swings and the grave gate raises its bars ahead of its seal.
+
+[Sloping foundations](../apps/client/render/defense-site.ts) fit the rise of the stair below the footprint. A level cap supports the chassis independently of its yaw. Placement, route checks and attack range still use the server anchor. [The tactical map](../apps/client/play/tacticalMarkers.ts) uses the equipped firing profile, tier and mount, including the inner mortar exclusion. See [replication](Replication.md) for private slot data, ownership and firing events.
+
+Run `node --import tsx --test tests/art-fortifications.test.ts tests/sim.render.test.ts tests/sim.combat.test.ts` to check model budgets, live activations, moving joints, contact points and reloads. These fixtures use the same WebGPU geometry as the Codex and missions.
+
+```sh
+node --import tsx tests/art/capture.ts fortificationssize1088x1632 fortifications-grown-size1088x1632 fortifications-time12-size1088x1632
+node --import tsx tests/art/capture.ts build0stairsmidturret10tier5size1280x720 build1bridgeturret16 build2millwidealtstill
+```
 
 ### Menu staging
 
@@ -60,7 +85,7 @@ node --import tsx --test tests/art-assets.test.ts
 
 ### Cameras and combat
 
-The [camera director](../apps/client/render/camera.ts) positions the active camp party according to deck size and screen aspect. The game projects the badges from the same world positions as the heroes. A boss entrance frames the opponent at its gate. Only during the full reveal does [mission rendering](../apps/client/render/mission.ts) omit foreground actors that cover the boss. The effect releases as the lens returns to play, and fixed camera, reduced motion, build and overhead modes bypass it. The simulation and target list stay unchanged.
+The [camera director](../apps/client/render/camera.ts) positions the active camp party according to deck size and screen aspect. The game projects the badges from the same world positions as the heroes. The boss entrance frames the opponent at its gate, allowing for the widest part of its pose on narrow screens. During that shot [mission rendering](../apps/client/render/mission.ts) omits foreground actors that cover the boss. The shoulder camera keeps tracking the hero in the background. When the introduction closes, the view cuts directly to the live camera so the lens never travels through intervening walls. Fixed camera, reduced motion, build and overhead modes bypass the entrance. The simulation and target list stay unchanged.
 
 During target lock, the shoulder camera rises as the target approaches. It aims at the live target from that position, keeping the camera clear of the ground when the hero looks nearly straight up. A close boss also gets room in a zoomed view, subject to wall clearance. Character and tower meshes between the eye and the hero fade with a common screen-space pattern across their limbs and equipment. Repeated surfaces cannot stack into an opaque obstruction. The shader keeps each object's original geometry and shadow. The cutaway leaves terrain, sight checks, attack warnings and the tactical view unchanged.
 
@@ -84,7 +109,9 @@ Town resident and visitor meshes use two detail levels. A [same-origin worker](.
 
 ## Verification
 
-The [focused tests](../tests/art-assets.test.ts) exercise the asset streams, finite rig vertices, steward joints, the smith's hammer strike, both planted soles of every hero at four headings and three speeds, the stair and bridge heights of all ten regions and the four plaza crossings. They check projection and ray intersections, camp slot spacing, boss reveals and occluders, close views of all twelve workers on both shoulders, weapon readiness, tracer widths and lever markers. The [square tests](../tests/client.square.test.ts) additionally cover visitor routes and gestures.
+The [focused tests](../tests/art-assets.test.ts) exercise the asset streams, finite rig vertices, steward joints, the smith's hammer strike, both planted soles of every hero at four headings and three speeds, the stair and bridge heights of all ten regions and the four plaza crossings. They check projection and ray intersections, camp slot spacing, boss reveals and occluders, close views of all twelve workers on both shoulders, weapon readiness, tracer widths and lever markers. The boss checks cover the last ticks of each entrance in landscape, ultrawide and portrait and test the projected tips of weapons and wings on phones. To inspect the end of the shot, return to play and a portrait entrance, run `ART_JPEG=1 node --import tsx tests/art/capture.ts arena0intro6lane0 arena0intro0lane0 arena6intro2lane0size390x844`.
+
+The [square tests](../tests/client.square.test.ts) additionally cover visitor routes and gestures.
 
 The [combat rendering tests](../tests/art-combat.test.ts) check all 15 weapon releases, acknowledgement timing, pellet grouping, incoming direction, material cues, misses, sightline stability, kneeling fire, camera clipping and the lifetime of a defeated actor. The [firing fixture](../tests/art/firing.ts) supplies controlled events at normal play distance. In a scene name, `salvo` selects the weapon index, `mob` selects the target and `age` selects how many display frames after firing to expose the image. Optional flags include `weak`, `beam`, `kill`, `still` and `low`.
 

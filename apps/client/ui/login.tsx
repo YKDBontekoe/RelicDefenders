@@ -2,6 +2,8 @@ import { useState } from 'preact/hooks';
 import {
   ArrowRight,
   ChevronLeft,
+  Maximize,
+  Minimize,
   ShieldCheck,
   BookOpen,
   Settings,
@@ -10,6 +12,7 @@ import {
   VolumeX,
 } from 'lucide-preact';
 import { adjust, settings } from '../settings';
+import { canFullscreen, fullscreen, toggleFullscreen, touchUI } from '../play/touchViewport';
 import {
   busy,
   canLinkAccount,
@@ -25,6 +28,7 @@ import {
   invitation,
 } from '../store';
 import { Button, Crest, IconButton, Rule } from './common';
+import { Preview } from './preview';
 export function Embers() {
   return (
     <div class="embers" aria-hidden>
@@ -138,7 +142,16 @@ export function Login({
   return (
     <main class={'login ' + (account ? 'account' : '')}>
       <Embers />
+      <Preview />
       <div class="corner">
+        {touchUI.value && canFullscreen.value && (
+          <IconButton
+            title={fullscreen.value ? 'Exit fullscreen' : 'Fullscreen'}
+            onClick={() => void toggleFullscreen()}
+          >
+            {fullscreen.value ? <Minimize /> : <Maximize />}
+          </IconButton>
+        )}
         <IconButton
           title={settings.value.mute ? 'Unmute' : 'Mute'}
           onClick={() => adjust({ mute: !settings.value.mute })}

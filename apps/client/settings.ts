@@ -100,6 +100,7 @@ export const padDefaults = [
 export const defaultSettings = {
   scale: 1,
   lowEffects: false,
+  multisample: true,
   steady: false,
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   distance: 4.7,

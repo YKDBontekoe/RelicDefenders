@@ -30,10 +30,17 @@ import { send } from '../net';
 import { FloorLoot } from './pickup';
 import { approachResident, openDirectory } from '../play/visits';
 import { Art, Bar, Button, Head, ItemArt, Panel, Purse, fmt } from './common';
+import { placementProfile, reachText } from '../play/defensePlacement';
+import { touchUI } from '../play/touchViewport';
+import { TouchMap } from './touch';
 
 export function Supplies({ p }: { p: Player }) {
   return (
-    <button class="supply" onClick={() => setBuild(!building.value)}>
+    <button
+      class="supply"
+      data-touch={touchUI.value && !building.value ? 'build' : undefined}
+      onClick={() => setBuild(!building.value)}
+    >
       <span>
         <kbd>{key('build')}</kbd> {building.value ? 'Cancel' : 'Build'}
       </span>
@@ -113,7 +120,7 @@ export function AbilityTray({ player: p }: { player: Player }) {
 
 function TowerActions({ t, p }: { t: Tower; p: Player }) {
   return (
-    <div class="buildInfo glass">
+    <div class="buildInfo glass towerActions">
       <div class="row">
         <Art sheet="defenses" n={t.kind} />
         <div class="grow">
@@ -121,7 +128,7 @@ function TowerActions({ t, p }: { t: Tower; p: Player }) {
             {defenses[t.kind].name} · {t.tier}/5
           </h3>
           <small>
-            {fmt(t.damage)} damage · {t.kills} kills · {t.range.toFixed(1)} m
+            {fmt(t.damage)} damage · {t.kills} kills · {reachText(t)}
           </small>
           <Bar val={t.hp} max={t.maxHp} />
         </div>
@@ -156,15 +163,16 @@ export function BuildCard({ s, p }: { s: Snapshot; p: Player }) {
   const t = s.towers.find((x) => x.id === selectTower.value);
   if (t) return <TowerActions p={p} t={t} />;
   const m = s.towers.find((x) => x.id === moveTower.value);
-  const def = defenses[m?.kind ?? p.deck[p.active].defenses[buildSlot.value]];
+  const kind = m?.kind ?? p.deck[p.active].defenses[buildSlot.value];
+  const def = defenses[kind];
   const d = decor.value;
   return (
     <div class="buildInfo glass">
       <div class="row between">
-        <h3>{d ? decorations[d.kind] : (m ? 'Move ' : '') + def.name}</h3>
+        <h3>{d ? decorations[d.kind] : (m ? 'Move T' + m.tier + ' ' : '') + def.name}</h3>
         {!d && (
           <span class="aqua">
-            {def.range} m · {def.arc}°
+            {reachText(placementProfile(kind, pocket.value?.placement?.[buildSlot.value], m))}
           </span>
         )}
       </div>
@@ -235,6 +243,7 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
   const allies = s.players.filter((m) => m.id !== p.id && m.connected && m.state !== 'extracted');
   return (
     <>
+      {touchUI.value && <TouchMap s={s} />}
       {browsing && (
         <div class="residentPins">
           {npcs.map((person, i) => (
@@ -253,16 +262,18 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
       <Panel class="mapPanel mapLeft" title="Tactical map" kicker={zone?.name || 'Headquarters'}>
         {!hq && children}
         <div class="scroll stack">
-          <Button onClick={toggleMap}>
-            <kbd>{padActive.value ? padKey(8) : key('map')}</kbd>Return to hero
-          </Button>
+          {!touchUI.value && (
+            <Button onClick={toggleMap}>
+              <kbd>{padActive.value ? padKey(8) : key('map')}</kbd>Return to hero
+            </Button>
+          )}
           {hq && (
             <>
               <Button onClick={() => openDirectory()}>Residents & rooms</Button>
               {browsing && <p>Select a portrait on the map to visit a resident.</p>}
             </>
           )}
-          {s.phase !== 'combat' && (s.activity ?? s.config.mode) !== 1 && (
+          {!touchUI.value && s.phase !== 'combat' && (s.activity ?? s.config.mode) !== 1 && (
             <Button aria-pressed={b} onClick={() => setBuild(!b)}>
               <kbd>{padActive.value ? padKey(2) : key('build')}</kbd>Remote build
             </Button>
@@ -277,16 +288,20 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
               Kills
             </Button>
           </div>
-          <Button aria-pressed={drawing.value} onClick={() => (drawing.value = !drawing.value)}>
-            <Pencil />
-            {drawing.value ? 'Stop drawing' : 'Draw route'}
-          </Button>
+          {!touchUI.value && (
+            <Button aria-pressed={drawing.value} onClick={() => (drawing.value = !drawing.value)}>
+              <Pencil />
+              {drawing.value ? 'Stop drawing' : 'Draw route'}
+            </Button>
+          )}
           <p>
             {drawing.value
               ? padActive.value
                 ? `Hold ${padKey(7)} and draw with the right stick. Allies see the line for five seconds.`
                 : 'Drag to draw. Allies see the line for five seconds.'
-              : `Use ${padActive.value ? padKey(7) : key('ping')} to ping. Select a defense to manage it.`}
+              : touchUI.value
+                ? 'Tap to ping. In Build, tap a spot to preview or a defense to manage it.'
+                : `Use ${padActive.value ? padKey(7) : key('ping')} to ping. Select a defense to manage it.`}
           </p>
           {zone && (
             <>

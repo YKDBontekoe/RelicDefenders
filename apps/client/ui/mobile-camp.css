@@ -1,0 +1,543 @@
+@media (pointer: coarse), (max-width: 899px), (max-height: 640px) {
+  .login {
+    position: absolute;
+    padding-inline: var(--left-pad) var(--right-pad);
+    display: grid;
+    grid-template-columns: clamp(258px, 42vw, 390px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 40px;
+    grid-template-areas:
+      'brand scene'
+      'foot foot';
+    column-gap: var(--gap);
+  }
+  .login .sceneWindow {
+    display: block;
+    grid-area: scene;
+    align-self: stretch;
+    margin-top: 40px;
+    pointer-events: none;
+  }
+  .login .corner {
+    position: absolute;
+    top: max(4px, var(--safe-top));
+    right: var(--right-pad);
+    z-index: 3;
+    gap: 5px;
+  }
+  .login .corner button {
+    min-width: 40px;
+    height: 40px;
+    background: #05111ea1;
+  }
+  .login .sign {
+    width: 100%;
+    margin: 0;
+    grid-area: brand;
+    gap: 2dvh;
+    max-height: 100%;
+  }
+  .login .brand .crest {
+    width: min(20%, 14dvh);
+  }
+  .login .brand h1 {
+    font-size: min(9vw, 14dvh);
+  }
+  .login .brand.short h1 {
+    font-size: min(7vw, 10dvh);
+  }
+  .login .brand .rule {
+    height: 1.15rem;
+  }
+  .login :is(.loginActions, .authForm, .check, .callout) {
+    width: 95%;
+    gap: 6px;
+  }
+  .login :is(.authForm, .check, .callout) {
+    overflow: auto;
+    padding: 0.75rem;
+    max-height: none;
+  }
+  .login :is(.loginActions, .authForm, .check, .callout) > * {
+    flex-shrink: 0;
+  }
+  .login .loginActions {
+    overflow: auto;
+  }
+  .login .btn.enter {
+    font-size: 15px;
+    min-height: 44px;
+  }
+  .login .btn.enter.secondary {
+    font-size: 14px;
+    min-height: 40px;
+  }
+  .login .guestNotice {
+    font-size: 12px;
+    line-height: 1.36;
+  }
+  .login .authForm .row {
+    flex-wrap: wrap;
+  }
+  .login footer {
+    position: relative;
+    inset: auto;
+    grid-area: foot;
+    align-self: stretch;
+  }
+  .login footer button {
+    min-height: 40px;
+  }
+  .camp {
+    --margin: var(--edge);
+    background:
+      linear-gradient(90deg, #041022dc, transparent 40% 67%, #08101b65),
+      linear-gradient(#030a17d1, transparent 30% 54%, #030916ec);
+  }
+  .camp > .campChrome {
+    height: var(--header);
+    gap: 8px;
+  }
+  .camp .wordmark {
+    font-size: 1.47rem;
+    gap: 6px;
+  }
+  .camp .rightActions {
+    gap: 6px;
+  }
+  .camp .accountBadge {
+    padding-left: 4px;
+    gap: 7px;
+    min-height: 40px;
+  }
+  .camp .accountBadge > span:first-child {
+    max-width: 24vw;
+  }
+  .camp .accountBadge svg {
+    width: 27px;
+    height: 27px;
+  }
+  .camp .campStage {
+    display: grid;
+    grid-template-areas:
+      'nav scene journal'
+      'nav deck journal';
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.48fr) minmax(0, 1fr);
+    padding: 0 var(--right-pad) 0 var(--left-pad);
+    align-items: stretch;
+    gap: 4px;
+  }
+  .campStage .sceneWindow {
+    grid-area: scene;
+    display: block;
+    min-height: 0;
+    min-width: 0;
+  }
+  .campStage .campr {
+    grid-area: journal;
+    width: 100%;
+    gap: 6px;
+    align-self: center;
+  }
+  .campStage .campl {
+    display: flex;
+    grid-area: nav;
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+    align-self: center;
+    overflow-y: auto;
+    scrollbar-width: none;
+    pointer-events: auto;
+  }
+  .campStage .journey {
+    min-height: 40px;
+    font-size: clamp(21px, 3.2vw, 30px);
+  }
+  .campStage .journey.primary {
+    min-height: 44px;
+    font-size: clamp(33px, 5vw, 48px);
+    padding: 0;
+    margin-bottom: 0;
+    gap: 10px;
+  }
+  .campStage .campl button::after,
+  .campStage .campl kbd {
+    display: none;
+  }
+  .campStage .campl button:hover span {
+    transform: none;
+  }
+  .campStage .campnav {
+    overflow-y: visible;
+    flex: none;
+    margin: 4px 0;
+    padding: 2px 0;
+  }
+  .campStage .campnav button {
+    font-size: 18px;
+    gap: 0.55em;
+    min-height: 37px;
+  }
+  .campStage .campnav button svg {
+    width: 19px;
+    height: 19px;
+  }
+  .campStage .friendsButton {
+    min-height: 38px;
+    gap: 0.5rem;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  .campJournal .eventCopy {
+    padding: 0.6rem 0.78rem;
+    background: linear-gradient(0deg, #060e1ced, #060e1c91 54%, transparent);
+  }
+  .campJournal .eventCopy h3 {
+    font-size: 1.56rem;
+    line-height: 1;
+    margin: 0.25rem 0;
+  }
+  .campJournal .eventCopy .kicker {
+    font-size: 0.7rem;
+    letter-spacing: 0.09em;
+  }
+  .campJournal .eventCopy .row {
+    font-size: 0.88rem;
+  }
+  .campJournal .campTasks {
+    padding: 0.75rem;
+    gap: 0.58rem;
+  }
+  .campTasks .taskTitle {
+    letter-spacing: 0.065em;
+    min-height: 35px;
+  }
+  .campTasks .challenge {
+    gap: 0.45rem;
+    min-height: 37px;
+    font-size: 0.9rem;
+  }
+  .campStage .deckStrip {
+    position: relative;
+    inset: auto;
+    transform: none;
+    grid-area: deck;
+    max-width: 100%;
+    min-width: 0;
+    gap: 3px;
+  }
+  .campStage .deckStrip::before {
+    inset: 0;
+  }
+  .campStage .deckStrip .row {
+    gap: 9px;
+    min-width: 0;
+  }
+  .campStage .deckStrip .deckRule {
+    display: none;
+  }
+  .campStage .heroName {
+    font-size: 1.9rem;
+    line-height: 1.05;
+  }
+  .campStage .degree {
+    letter-spacing: 0.08em;
+  }
+  .campStage .deckPortrait {
+    width: clamp(32px, 5.2vw, 42px);
+  }
+  .campStage .addHero {
+    min-height: 36px;
+    padding: 0 0.55rem;
+  }
+  .campStage .deckPortrait + .addHero {
+    padding: 0;
+    font-size: 0;
+    width: 32px;
+  }
+  .camp .campFooter {
+    padding: 0 var(--right-pad) 0 var(--left-pad);
+    min-height: 40px;
+    justify-content: space-between;
+    gap: clamp(6px, 1.5vw, 14px);
+  }
+  .campFooter button {
+    min-height: 40px;
+    gap: 5px;
+    font-size: 0.94rem;
+  }
+}
+
+@media (max-width: 519px),
+  (max-width: 899px) and (max-aspect-ratio: 11/10),
+  (pointer: coarse) and (orientation: portrait) {
+  .login {
+    grid-template-areas:
+      'brand'
+      'scene'
+      'enter'
+      'foot';
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr) auto 48px;
+    background: linear-gradient(#050912dc, transparent 36% 59%, #061120e6 82%, #030912);
+    padding-top: max(46px, calc(var(--safe-top) + 35px));
+    gap: 1dvh;
+  }
+  .login .corner {
+    gap: 0;
+  }
+  .login .sign {
+    display: contents;
+  }
+  .login .brand {
+    grid-area: brand;
+    width: min(80vw, 46dvh);
+    justify-self: center;
+  }
+  .login .brand .crest {
+    width: min(26%, 9.5dvh);
+  }
+  .login .brand h1 {
+    font-size: min(17vw, 9dvh);
+  }
+  .login .brand .rule {
+    height: 2rem;
+  }
+  .login .brand.short h1 {
+    font-size: min(13vw, 7dvh);
+  }
+  .login .sceneWindow {
+    margin-top: 0;
+  }
+  .login :is(.loginActions, .authForm, .check, .callout) {
+    grid-area: enter;
+    justify-self: center;
+    width: min(95%, 400px);
+    max-height: calc(var(--viewport-height) - 190px - var(--safe-top) - var(--safe-bottom));
+    gap: 10px;
+  }
+  .login .btn.enter {
+    min-height: 52px;
+    font-size: 1.26rem;
+  }
+  .login .btn.enter.secondary {
+    min-height: 46px;
+  }
+  .login .guestNotice {
+    font-size: 13px;
+  }
+  .camp {
+    background: linear-gradient(#050b17bc, transparent 21% 34%, #06101da3 55%, #060e1eed 79%, #030816);
+  }
+  .camp .wordmark {
+    font-size: 1.31rem;
+  }
+  .camp .rightActions {
+    gap: 2px;
+  }
+  .camp .accountBadge > span:first-child {
+    max-width: 22vw;
+  }
+  .camp .campStage {
+    grid-template-areas: 'scene scene' 'deck deck' 'journey journey' 'hall hall' 'invite invite' 'event journal' 'event social';
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr) repeat(6, auto);
+    row-gap: 6px;
+    column-gap: 8px;
+  }
+  .campStage .campl,
+  .campStage .campr,
+  .campStage .campJournal,
+  .campStage .campTasks {
+    display: contents;
+    pointer-events: none;
+  }
+  .camp .campl .journeyList {
+    grid-area: journey;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding-inline: 5px;
+    gap: 8px;
+    background: linear-gradient(90deg, transparent, #06111ebd 15% 85%, transparent);
+  }
+  .campStage .journey {
+    justify-content: center;
+    white-space: nowrap;
+    font-size: clamp(20px, 5.5vw, 29px);
+    min-height: clamp(46px, 7dvh, 68px);
+  }
+  .campStage .journey.primary {
+    height: 100%;
+    font-size: clamp(32px, 9.8vw, 50px);
+  }
+  .camp .campStage .campnav {
+    grid-area: hall;
+    display: grid;
+    grid-template-columns: 0.98fr 1.17fr 0.87fr 0.91fr 1.42fr;
+    gap: 1px;
+    margin: 0;
+    padding-block: 4px;
+  }
+  .campStage .campnav button {
+    font: 520 clamp(10px, 2.98vw, 15px)/1.2 var(--cond);
+    min-height: clamp(50px, 7dvh, 76px);
+    letter-spacing: 0;
+    flex-direction: column;
+    gap: 5px;
+    justify-content: center;
+    min-width: 0;
+  }
+  .campStage .campnav button svg {
+    width: clamp(20px, 6vw, 32px);
+    height: clamp(20px, 6vw, 32px);
+  }
+  .campStage .campnav::before,
+  .campStage .campnav::after {
+    right: 0;
+    background: linear-gradient(90deg, transparent, #d7bc808f 20% 80%, transparent);
+  }
+  .campStage .campr > .btn {
+    grid-area: invite;
+  }
+  .campStage .friendsButton,
+  .campStage .taskTitle {
+    justify-content: center;
+    min-height: 41px;
+    border: 1px solid #e8c9913d;
+    border-radius: 2px;
+    background: linear-gradient(130deg, #8ec6e623, #94b8d407);
+  }
+  .campStage .friendsButton {
+    grid-area: social;
+  }
+  .campStage .campJournal .taskTitle {
+    grid-area: journal;
+    font-size: clamp(11px, 3vw, 16px);
+    line-height: 1.25;
+    text-transform: none;
+    gap: 5px;
+    letter-spacing: 0;
+  }
+  .campStage .taskTitle svg {
+    width: 14px;
+  }
+  .campStage .eventTile {
+    grid-area: event;
+    border: 1px solid #f4d29354;
+  }
+  .campStage .eventTile .art {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  .campJournal:before,
+  .campJournal:after,
+  .campTasks:before,
+  .campStage .challenge {
+    display: none;
+  }
+  .campStage .eventCopy h3 {
+    font-size: clamp(17px, 4.7vw, 23px);
+  }
+  .campStage .eventCopy .kicker {
+    letter-spacing: 0.065em;
+  }
+  .campStage .deckStrip {
+    justify-self: center;
+    max-width: 96%;
+    flex-direction: row;
+    gap: 14px;
+    margin-bottom: 3px;
+  }
+  .campStage .deckStrip .row {
+    flex: none;
+  }
+  .campStage .deckStrip .campName {
+    min-width: 0;
+    align-items: flex-start;
+  }
+  .campStage .deckStrip .heroName {
+    font-size: clamp(22px, 6.6vw, 34px);
+  }
+  .campStage .deckStrip .degree {
+    letter-spacing: 0.032em;
+    font-size: 10px;
+  }
+  .campStage .deckStrip .addHero {
+    min-height: 40px;
+    padding-inline: 10px;
+    border-left: 1px solid #dcbe7847;
+  }
+  .campStage .deckStrip .deckPortrait {
+    width: clamp(32px, 9vw, 43px);
+  }
+  .camp .campFooter {
+    justify-content: space-between;
+    gap: 3px;
+    margin-top: 4px;
+  }
+  .camp .campFooter .grow {
+    display: none;
+  }
+  .campFooter button {
+    padding: 3px;
+    font-size: clamp(10px, 3vw, 14px);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 440px) {
+  .camp .accountBadge > span:first-child,
+  .campFooter svg {
+    display: none;
+  }
+}
+
+@media (max-height: 415px) {
+  .login:has(.authForm, .callout) .brand {
+    display: none;
+  }
+  .camp .campStage .campnav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: visible;
+    gap: 1px;
+  }
+  .campStage .campnav button {
+    font: 530 clamp(10px, 1.8vw, 12px)/1.1 var(--cond);
+    gap: 4px;
+    min-height: 38px;
+  }
+  .campStage .campnav button svg {
+    width: 16px;
+    height: 16px;
+  }
+  .campStage .campnav button:last-child {
+    grid-column: span 2;
+  }
+  .campStage .campTasks {
+    padding-top: 0.5rem;
+  }
+  .campTasks .challenge {
+    font-size: 0.81rem;
+  }
+  .campStage .heroName {
+    font-size: 1.46rem;
+  }
+}
+@media (max-height: 350px) and (min-width: 520px) {
+  .campStage .journey,
+  .campStage .journey.primary,
+  .campStage .campnav button,
+  .campStage .friendsButton {
+    min-height: 34px;
+  }
+  .campStage .journey.primary {
+    font-size: 30px;
+  }
+  .campStage .campnav {
+    margin: 0;
+  }
+}

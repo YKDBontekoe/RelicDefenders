@@ -26,6 +26,7 @@ import {
   sum,
   scale,
 } from '../apps/client/render/sculpt';
+import { drawEnemy } from '../apps/client/render/bestiary';
 import { Director, castSolid } from '../apps/client/render/camera';
 import { layout, approachHeight } from '../packages/content/layout';
 import { bodyAt, move } from '../packages/sim/move';
@@ -661,4 +662,106 @@ await test('Detailed costumes transfer once per key and unavailable workers leav
     throw Error('disabled');
   });
   assert.equal(offline.request('smith', recipe), undefined);
+});
+
+await test('The last eleven boss ticks keep the reveal clear of the courtyard walls and return to the exact live shoulder', () => {
+  const snapshot = combatState();
+  const view = { mode: 'mission' as const, snapshot, me: 'a', yaw: 0.1, pitch: -0.07 };
+  const encounter = new Director();
+  const field = new Director();
+  for (const [id, spec] of maps.entries()) {
+    snapshot.map = id;
+    for (const [gate, next] of layout(id, snapshot.config.seed).lanes) {
+      const boss = target({
+        ...gate,
+        y: gate.y + (id === 6 ? 3.2 : 0),
+        kind: -1,
+        boss: id,
+        yaw: Math.atan2(next.x - gate.x, next.z - gate.z),
+      });
+      snapshot.enemies = [boss];
+      for (const [w, h] of [
+        [1280, 720],
+        [390, 844],
+        [2560, 720],
+      ]) {
+        for (const count of [90, 64, 24, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]) {
+          snapshot.bossIntro = 0;
+          field.update(view, w, h, 1 / 60);
+          snapshot.bossIntro = count;
+          encounter.update(view, w, h, 1 / 60);
+          if (count) {
+            const center = encounter.project(boss.x, boss.y + spec.height * 0.417, boss.z);
+            assert.ok(
+              center.visible && Math.abs(center.x - w / 2) < 0.01 && Math.abs(center.y - h / 2) < 0.01,
+              spec.boss + ' at ' + count + ' ticks left the frame ' + JSON.stringify(center),
+            );
+          } else {
+            assert.equal(encounter.entrance, undefined);
+            assert.deepEqual(encounter.eye, field.eye);
+            assert.deepEqual(encounter.forward, field.forward);
+            assert.equal(encounter.fov, field.fov);
+          }
+        }
+      }
+    }
+  }
+});
+
+await test('Portrait entrances fit the moving weapons and wings outside each boss collision volume', () => {
+  const snapshot = combatState();
+  const view = { mode: 'mission' as const, snapshot, me: 'a' };
+  const w = 390,
+    h = 844;
+  for (const [id, spec] of maps.entries()) {
+    snapshot.map = id;
+    let left = Infinity,
+      top = Infinity,
+      bottom = -Infinity,
+      right = -Infinity;
+    let mesh: Float32Array | undefined;
+    const mood = regionStyle(id).mood;
+    for (const [gate, next] of layout(id, snapshot.config.seed).lanes) {
+      const camera = new Director();
+      const boss = target({
+        ...gate,
+        y: gate.y + (id === 6 ? 3.2 : 0),
+        kind: -1,
+        boss: id,
+        flying: id === 6,
+        yaw: Math.atan2(next.x - gate.x, next.z - gate.z),
+      });
+      snapshot.enemies = [boss];
+      const stage: Stage = {
+        light() {},
+        draw(key, model, root, _, _opacity, _layer, joints) {
+          if (!key.startsWith('foe/boss')) return;
+          mesh ??= (typeof model === 'function' ? build(model, 1) : model).vertices;
+          for (let i = 0; i < mesh.length; i += 8) {
+            const p = camera.project(
+              ...at(joints?.[mesh[i + 7]] ?? root!, [mesh[i], mesh[i + 1], mesh[i + 2]]),
+            );
+            left = Math.min(left, p.x);
+            right = Math.max(right, p.x);
+            top = Math.min(top, p.y);
+            bottom = Math.max(bottom, p.y);
+          }
+        },
+      };
+      for (const count of [90, 64, 40, 22, 10, 1]) {
+        snapshot.bossIntro = count;
+        camera.update(view, w, h, 1 / 60);
+        drawEnemy(
+          stage,
+          boss,
+          { camera, time: (90 - count) / 30, dt: 1 / 60, low: false, mood, resolution: 1 },
+          camera,
+        );
+      }
+    }
+    assert.ok(
+      left > 5 && right < w - 5 && top > h * 0.07 && bottom < h * 0.76 && right - left > w * 0.55,
+      spec.boss + ' bounds ' + [left, top, right, bottom].map(Math.round).join(' '),
+    );
+  }
 });

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
-import { chromium, type Locator, type Page } from 'playwright-core';
+import { chromium, type BrowserContextOptions, type Locator, type Page } from 'playwright-core';
 
-type Scenario = (create: () => Promise<Page>, step: (label: string) => void) => Promise<void>;
+type Scenario = (
+  create: (options?: BrowserContextOptions) => Promise<Page>,
+  step: (label: string) => void,
+) => Promise<void>;
 
 // Only operate on the temporary server created by the integration runner.
 // Never load an existing Chrome profile or record credentials, QR images,
@@ -27,8 +30,12 @@ export async function scenario(label: string, run: Scenario) {
   let checkpoint = 'starting browser';
   let faults = 0;
   const statuses: number[] = [];
-  const create = async () => {
-    const p = await browser.newPage({ viewport: { width: 1280, height: 720 }, acceptDownloads: false });
+  const create = async (options?: BrowserContextOptions) => {
+    const p = await browser.newPage({
+      viewport: { width: 1280, height: 720 },
+      ...options,
+      acceptDownloads: false,
+    });
     p.setDefaultTimeout(15500);
     p.on('pageerror', (error) => {
       faults++;
@@ -42,7 +49,9 @@ export async function scenario(label: string, run: Scenario) {
     p.on('console', (message) => {
       if (
         message.type() === 'error' &&
-        /Content Security Policy|WebAssembly\.instantiate/i.test(message.text())
+        /Content Security Policy|WebAssembly\.instantiate|Relic Defenders GPU error|uncaptured WebGPU/i.test(
+          message.text(),
+        )
       )
         faults++;
     });
@@ -63,8 +72,9 @@ export async function scenario(label: string, run: Scenario) {
     // Playwright exceptions can include the filled value and the page URL.
     const stack = error instanceof Error ? error.stack : '';
     const at =
-      stack?.match(/browser\.(?:party|account|bench|controller|collection)\.ts:\d+:\d+/)?.[0] ??
-      stack?.match(/browser\.session\.ts:\d+:\d+/)?.[0];
+      stack?.match(
+        /browser\.(?:party|account|bench|controller|collection|graphics|mobile)\.ts:\d+:\d+/,
+      )?.[0] ?? stack?.match(/browser\.session\.ts:\d+:\d+/)?.[0];
     const name =
       error instanceof Error && ['TimeoutError', 'AssertionError'].includes(error.name)
         ? error.name

@@ -57,6 +57,8 @@ async function run() {
     'headquarters',
     'motion',
     'play',
+    'graphics',
+    'mobile',
     'controller',
     'collection',
     'journey',

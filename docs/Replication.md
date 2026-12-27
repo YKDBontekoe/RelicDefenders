@@ -15,6 +15,12 @@ The server sends both baselines to new and reconnected clients, on resynchroniza
 
 An edit can replace or delete a field, update a subtree, resize a list, or map new entity positions to old positions. Loot on the ground uses the nested roll ID. Other keyed lists use each entry's ID. Retained objects keep their identity for interpolation. Changed objects are copied. MessagePack carries an explicit `undefined` as `null`, while a field deletion removes the key.
 
+## Defense placement and firing
+
+`PrivateState.placement` mirrors the active hero's equipped slots and travels with the private costs. Each entry contains a kind, effective range in metres, full firing angle in radians and element. A hero switch refreshes both lists. A slot from a previous hero is ignored if the kind changed. A placed defense publishes its own range, angle, specialization and evolution for everyone to see. Moving preserves these values. The client never supplies them to the server.
+
+`Tower.activated` records the start tick of a confirmed attack, reflection or service. `Effect.tower` identifies direct effects that start on an animated mount. Piercing hits and secondary explosions keep their own origins. The [animation controller](../apps/client/render/defense-motion.ts) can finish a reload after the tracer has expired. Damage totals and local frame counts do not start a fresh attack. A relocation clears the old activation. All three new fields are optional for snapshot decoding. Rebuild both sides for the changed content revision.
+
 ## Confirming attacks
 
 The local trigger can start a firing animation immediately. The simulation confirms a discharge in `Player.lastShot`, which records the input sequence, simulation tick, weapon ID, alternate mode, charge ticks and the final cooldown interval in ticks. Pellets and multishot projectiles share one discharge. Drawing a bow, raising a shield and sending a remote detonation command leave the previous shot unchanged. Reconnecting clears it.

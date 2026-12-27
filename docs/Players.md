@@ -2,13 +2,13 @@
 
 The red gates are where enemies enter. The Heartstones are what you defend. Losing even one ends the defense, so check the other lanes when a boss arrives.
 
-[First defense](#your-first-defense) · [Controls](#controls) · [Missions](#choosing-a-mission) · [Loot](#keeping-your-loot) · [Bosses](#regions-and-bosses) · [Co-op](#playing-together) · [Headquarters](#headquarters) · [Progression](#building-a-roster) · [Trading](#trading-and-the-marketplace) · [Accounts](#keeping-your-save) · [Troubleshooting](#settings-and-troubleshooting)
+[First defense](#your-first-defense) · [Controls](#controls) · [Phone and tablet](#touch-controls) · [Missions](#choosing-a-mission) · [Loot](#keeping-your-loot) · [Bosses](#regions-and-bosses) · [Co-op](#playing-together) · [Headquarters](#headquarters) · [Progression](#building-a-roster) · [Trading](#trading-and-the-marketplace) · [Accounts](#keeping-your-save) · [Troubleshooting](#settings-and-troubleshooting)
 
 ![An Engineer and companion by the campfire](images/hearth.jpg)
 
 ## Your first defense
 
-Open the game in a desktop browser with WebGPU and hardware acceleration. Open [the public game](https://relicdefenders.ykdbonte.dev) or use the HTTPS address your host gave you. If you're running the [local game](../README.md#local-game), open [localhost on port 4210](http://localhost:4210).
+Open [the public game](https://relicdefenders.ykdbonte.dev) or your host's HTTPS address in a browser with WebGPU and hardware acceleration. On a phone or tablet, see [touch controls](#touch-controls). If you're running the [local game](../README.md#local-game), open [localhost on port 4210](http://localhost:4210) on the same computer.
 
 The public game currently uses guest saves. Keep your browser profile and site data to keep access to that save.
 
@@ -21,6 +21,18 @@ The public game currently uses guest saves. Keep your browser profile and site d
 Check the mission summary before travelling. **Loot at risk** warns you when losing can cost unprotected gear. In battle the weapon panel shows the rounds remaining and the full magazine size. A reload prompt appears with about a fifth of a magazine left. While reloading, watch the countdown. Open the radial menu and check the center caption to see which action is selected.
 
 **Mana** pays for construction, upgrades and repairs. **Defense Units (DU)** limit how much you can have deployed. Only the builder can change a defense. You can manage it remotely during preparation. During combat, get within 10 metres. Choose a final evolution when upgrading to tier five. Selling returns 80% of the mana invested, rounded down.
+
+**Read the placement markers.** The number shows the tier. A circle marks a ground defense, a square marks a wall mount and a downward point marks a ceiling mount. Follow the small chevrons from each gate to see where enemies are heading. Rotate a directional weapon so its wedge covers the road. Metal braces keep a tower level on stairs. On bridges, leave enough room for the entire base.
+
+The card includes bonuses from equipped gear. A mortar cannot fire within 3.8 metres, inside its inner ring. The outer line on the map shows reach at the tower's height. The highlighted terrain accounts for elevation. Walls can still block shots. A **Move** preview keeps your old tower's level, evolution, reach and firing angle after you switch heroes.
+
+### Watch a defense in action
+
+Open **Codex**, filter by **Defenses** and choose a defense. If you haven't discovered it yet, select **Preview model**. Drag to rotate and use the selector below the model to try any of its 14 upgrade variants. A preview costs no mana and leaves your collection unchanged.
+
+The ballista draws and releases, trench spikes rise a row at a time and the ceiling rack fires its centre arrows first. Select **Replay** (the play triangle on a phone) to watch the movement again. During a wave the same motion follows actual attacks, repairs or blocks. **Reduced motion** holds the mechanism still and hides Replay.
+
+![Previewing a tier-five Ceiling volley in the Codex with the Replay button below the model](images/codex-launcher.jpg)
 
 To try things without a wave timer, enter **Headquarters** and visit Kael or Tamsin Bolt. For in-game reminders, open the **Field guide** with the backtick key.
 
@@ -52,6 +64,28 @@ Movement skills have their own keys once unlocked. Use **5** for air dash, **Rig
 
 In **Settings → Keyboard & mouse**, select an action and press the new key or mouse button. Assigning a control already in use swaps the two bindings. **Esc** cancels the change. If a browser shortcut takes priority, assign that action to another key.
 
+### Touch controls
+
+Play in either orientation. Landscape gives your thumbs more room around the action. Turn the device at any time, then lift and replace your fingers. Rotating, switching apps or opening a menu releases movement and held actions. **Fullscreen** is available where your browser supports it.
+
+![The left thumb controls movement while the right aims and fires](images/mobile-combat.jpg)
+
+| Action                          | Touch control                                                                                                                                                                                                                                         |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Move and sprint                 | Drag the left stick. Push it to the outer ring to sprint.                                                                                                                                                                                             |
+| Look, fire and alternate attack | Swipe the world to look. Hold the large crosshair or swords to attack and drag it to aim while firing. Hold the shield for your weapon's alternate action.                                                                                            |
+| Precision aim and target lock   | Tap the four corners to toggle precision aim. Tap the target beside the fire button to lock an enemy. Drag to look away and release the lock.                                                                                                         |
+| Jump, dodge and slide           | Tap the up arrow to jump, then tap it again in the air. Use the double arrow to dodge and the down arrow near the stick to slide. Unlocked movement skills appear beside it.                                                                          |
+| Weapons and abilities           | Tap the weapon picture to swap and the circular arrow to reload. Tap the ability, ultimate or pet icon along the bottom, even while moving.                                                                                                           |
+| Interact                        | Approach and tap the named prompt to talk, collect or operate a device. Hold the revive prompt beside a downed ally.                                                                                                                                  |
+| Menus and party                 | Tap the three lines for **Menu**, the circle for **Quick actions** or the backpack for **Inventory**. Use **…** for chat, party, ping, shoulder swap and individual heroes. When push to talk is enabled and voice is connected, hold the microphone. |
+
+**Build your first defense.** In preparation, tap the minimap, tap **Build**, select a defense and tap the terrain to preview it. Drag to refine the position. Use the circular arrow to rotate and the grid to toggle snapping. Check for **Valid placement**, then tap **Place**. Tap an existing defense in build mode to manage it. Use **×** to cancel placement and **Return** to resume control of your hero. During a wave, use **Build** beside your weapon and aim at a nearby surface.
+
+![Moving a tier-five Bolt turret on a phone, showing the new footprint and range](images/mobile-relocation.jpg)
+
+**Coordinate on the map.** With build mode off, tap to ping or choose **Draw** and drag to mark a route. Open **Intel** for routes, range, kills and the wave forecast. **Party & loot** holds your drops and run rewards. In headquarters, tap a portrait to visit a resident, then tap their prompt to talk.
+
 ### Controller
 
 Press a button with the game in focus. Choose **Auto**, **Xbox** or **PlayStation** labels in **Settings → Controller**. The first label in each pair below is Xbox.
@@ -71,6 +105,8 @@ Press a button with the game in focus. Choose **Auto**, **Xbox** or **PlayStatio
 - **In menus**, navigate with the left stick, D-pad or bumpers. Left and right adjust sliders and lists. Confirm with **A / Cross** or go back with **B / Circle**. In **Controller**, preview a new button assignment, then confirm or cancel. Conflicting actions swap. These assignments affect gameplay. Menu navigation keeps its own controls.
 
 ## Choosing a mission
+
+![World map showing the ten regions and the mission details for Emberfall Keep](images/world-map.jpg)
 
 On the world map, **Mission** shows the region's special mechanism, enemy roster and boss counter. **Loot** shows drop chances. Use **Party** to check player limits and scaling before you start.
 
@@ -224,15 +260,15 @@ The server stores progress. A guest needs the original browser session to reach 
 
 Settings and bindings are saved in this browser. Check them again when changing devices or profiles.
 
-| Problem                                 | What to try                                                                                                                                                                                                                                      |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Lost connection                         | Let the game reconnect. If you're back at camp, open **Party & friends → Rejoin** with the same account and realm. The default reservation lasts 75 seconds. Hosts can change it. Voluntarily leaving releases the seat.                         |
-| Can't join a friend                     | Check the server address, realm, party size and visibility. Ask for a fresh invitation. If the game reports a build mismatch, reload the page to get the host's current client.                                                                  |
-| Can't place a defense                   | Check mana and DU. Leave space around gates, Heartstones, other defenses and controls. Choose a permanent surface and check whether your defense needs a floor or ceiling.                                                                       |
-| Can't find a reward                     | Look in **Run history**, check **Inventory → Storage → Overflow & season** and review **Loot rules → Salvage automatically**. Lower rarities may have become materials. Check **Trades** and **My shop** for reserved goods.                     |
-| Game won't start                        | Check that the host is online. Use an up-to-date desktop browser with WebGPU, hardware acceleration and HTTPS or localhost.                                                                                                                      |
-| Low frame rate                          | In **Settings → Graphics**, enable **Show performance**. Lower **Render resolution** and turn on **Reduced effects**. The interface stays sharp. See [performance measurements](Performance.md) for the machines and scenarios tested.           |
-| Camera or interface feels uncomfortable | Try **Reduced motion**, **Disable recoil shake**, a centered shoulder or **Camera smoothing**. Under **Interface**, adjust **HUD size** and **HUD maximum width** or enable **Captions**. Toggle sprint and aim are under **Camera & controls**. |
-| Voice isn't working                     | Check browser microphone permission, voice participation, **Audio → Party voice** and push to talk. Some networks prevent a direct connection. Party chat and map pings are available without voice.                                             |
+| Problem                                 | What to try                                                                                                                                                                                                                                                                                        |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lost connection                         | Let the game reconnect. If you're back at camp, open **Party & friends → Rejoin** with the same account and realm. The default reservation lasts 75 seconds. Hosts can change it. Voluntarily leaving releases the seat.                                                                           |
+| Can't join a friend                     | Check the server address, realm, party size and visibility. Ask for a fresh invitation. If the game reports a build mismatch, reload the page to get the host's current client.                                                                                                                    |
+| Can't place a defense                   | Check mana and DU. Leave space around gates, Heartstones, other defenses and controls. Choose a permanent surface and check whether your defense needs a floor or ceiling.                                                                                                                         |
+| Can't find a reward                     | Look in **Run history**, check **Inventory → Storage → Overflow & season** and review **Loot rules → Salvage automatically**. Lower rarities may have become materials. Check **Trades** and **My shop** for reserved goods.                                                                       |
+| Game won't start                        | Check that the host is online. Use an up-to-date browser and device with WebGPU, hardware acceleration and HTTPS or localhost.                                                                                                                                                                     |
+| Low frame rate                          | In **Settings → Graphics**, enable **Show performance**. Try **Reduced effects** first. **4× anti-aliasing** smooths edges. Turn it off or lower **Render resolution** if needed. The interface stays sharp. See [performance measurements](Performance.md) for the machines and scenarios tested. |
+| Camera or interface feels uncomfortable | Try **Reduced motion**, **Disable recoil shake**, a centered shoulder or **Camera smoothing**. Under **Interface**, adjust **HUD size** and **HUD maximum width** or enable **Captions**. Toggle sprint and aim are under **Camera & controls**.                                                   |
+| Voice isn't working                     | Check browser microphone permission, voice participation, **Audio → Party voice** and push to talk. Some networks prevent a direct connection. Party chat and map pings are available without voice.                                                                                               |
 
 If a reward is still missing after reconnecting, tell the host which realm, map and time to check. Leave private links and account secrets out of the report. Hosts can follow the [reward recovery guide](Operations.md#recovering-pending-rewards).

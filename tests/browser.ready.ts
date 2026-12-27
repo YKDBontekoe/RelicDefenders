@@ -7,11 +7,28 @@ try {
   const release = await p.request.get(base + '/api/release');
   assert.equal(release.status(), 200);
   const { content, protocol } = await release.json();
-  await p.goto(base);
+  const [session, clientRelease] = await Promise.all([
+    p.waitForResponse((response) => new URL(response.url()).pathname === '/api/auth/get-session'),
+    p.waitForResponse((response) => new URL(response.url()).pathname === '/api/release'),
+    p.goto(base),
+  ]);
+  assert.equal(session.status(), 200);
+  assert.equal(clientRelease.status(), 200);
+  const loaded = await clientRelease.json();
+  assert.equal(loaded.content, content);
+  assert.equal(loaded.protocol, protocol);
   const play = button(p, /Play as guest/);
   await play.waitFor();
   assert.ok(await play.isEnabled());
-  assert.equal(await p.getByText('Realm online').count(), 1);
+  await p.waitForFunction(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#world');
+    return (
+      canvas &&
+      canvas.width >= canvas.clientWidth &&
+      canvas.height >= canvas.clientHeight &&
+      canvas.getContext('webgpu')?.getConfiguration()?.device != null
+    );
+  });
   assert.deepEqual(faults, []);
   console.log(base, content, protocol, 'WebGPU, session, and realm ready');
 } finally {

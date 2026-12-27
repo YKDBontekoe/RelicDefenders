@@ -25,7 +25,7 @@ import {
 } from './sculpt';
 import { brass, edge, wood, steel, bolt, ember } from './weapons';
 import { halo, mote, lantern } from './ambient';
-import { turret, oak, boulder, rockSpire, castle } from './landscape';
+import { turret, oak, pine, boulder, rockSpire, castle } from './landscape';
 import { isle, furnace, armillary, chain, dais, wheel } from './machinery';
 import { ogee } from './architecture';
 const sizes = [2.476, 2.284, 2.857, 2.445, 2.613, 2.288, 1.869, 2.177, 2.579, 2.388];
@@ -207,6 +207,29 @@ function relief(s: Sculpt) {
     }
   }
 }
+function snowPeak(s: Sculpt, x: number, z: number, w: number, h: number, seed: number) {
+  const rand = random(seed);
+  const tilt = (rand() - 0.5) * w;
+  const ring = (t: number, spread: number, roughness: number): V[] =>
+    Array.from({ length: 9 }, (_, i) => {
+      const a = (i * TAU) / 9;
+      const r = w * spread * (0.826 + 0.336 * rand());
+      return [x + t * tilt + r * sin(a), h * (t + (rand() - 0.5) * roughness), z + r * cos(a)];
+    });
+  const base = ring(-0.095, 1.16, 0.08);
+  const flank = ring(0.318, 0.811, 0.18);
+  const snow = ring(0.628, 0.49, 0.263);
+  s.loft([base, flank, snow], 0x27558b, Mat.Stone, false, false, 0x719fc9);
+  s.loft(
+    [snow, ring(0.795, 0.324, 0.131), ring(1, 0.064, 0.021)],
+    0xb5deff,
+    Mat.Stone,
+    false,
+    true,
+    0xf6ffff,
+  );
+}
+
 export function landmark(s: Sculpt, id: number) {
   const r = regions[id];
   const rng = random(id * 17);
@@ -273,19 +296,45 @@ export function landmark(s: Sculpt, id: number) {
     }
     s.group(T(-0.628, 0.769, 0.476, 0, 0, 0, 1.225), () => lantern(s, O));
   } else if (id === 4) {
-    for (let i = 0; i < 7; i++) {
-      const a = (TAU * i) / 7;
-      rockSpire(
-        s,
-        [0.63 * sin(a), -0.09, 0.613 * cos(a)],
-        0.354 + rng() * 0.254,
-        0.868 + rng() * 0.944,
-        r.stone,
-        true,
-        i,
-      );
+    // Frame the pass with an asymmetric ridgeline. Keep the centre clear so
+    // both the atlas camera and the rotating miniature can see the beacon.
+    for (const d of sides) {
+      snowPeak(s, 0.61 * d, 0.418, 0.372, d > 0 ? 1.457 : 1.619, d + 2);
+      snowPeak(s, 0.763 * d, -0.035, 0.324, d > 0 ? 0.985 : 0.736, d + 4);
+      snowPeak(s, 0.69 * d, -0.386, 0.262, d > 0 ? 0.535 : 0.384, d + 6);
+      s.group(T(0.448 * d, 0, -0.586), () => pine(s, d > 0 ? 0.414 : 0.582, 0x245272, true, d + 5, true));
     }
-    s.group(T(0.08, 0.38, 0.237, 0, 0, 0, 0.132), () => turret(s, r, 7.287, 1.682, false));
+    s.lathe(
+      O,
+      [
+        [-0.058, 0.569],
+        [0.24, 0.431],
+        [0.28, 0.451],
+      ],
+      0x4a6582,
+      Mat.Stone,
+      10,
+      true,
+      true,
+      0xdaf6ff,
+    );
+    for (let j = 0; j < 5; j++) {
+      const h = 0.056 * (5 - j);
+      s.box([0, h * 0.5, -0.479 - j * 0.098], [0.348, h, 0.133], 0xc3ebff, Mat.Stone, 0.008);
+    }
+    s.group(T(0, 0.269, 0, 0, 0, 0, 0.15), () => turret(s, r, 7.287, 1.774, false));
+    // The amber entry repeats the beacon windows at a warmer temperature.
+    s.box([0, 0.418, -0.254], [0.194, 0.293, 0.079], 0x2c3956, Mat.Stone, 0.019);
+    s.box([0, 0.413, -0.296], [0.128, 0.25, 0.021], 0x643343, Mat.Wood, 0.009);
+    for (const d of sides) {
+      s.box([0.03 * d, 0.453, -0.308], [0.045, 0.117, 0.015], 0xffad48, Mat.Light);
+      s.group(T(0.074 * d, 0.572, -0.253, 0, 0, -0.48 * d), () =>
+        s.box(O, [0.196, 0.042, 0.176], 0xb9e8ff, Mat.Stone, 0.009),
+      );
+      s.box([0.096 * d, 0.414, -0.269], [0.041, 0.257, 0.103], r.trim, Mat.Stone, 0.008);
+    }
+    s.crystal([0, 0.815, -0.252], 0.063, 0.219, 0x2b4978, Mat.Stone, 4);
+    s.crystal([0, 0.815, -0.282], 0.041, 0.151, r.light, Mat.Light, 4);
   } else if (id === 5) {
     s.lathe(
       O,

@@ -332,7 +332,7 @@ function Lobby() {
 }
 export function PartyScreen() {
   return (
-    <Shell title="Party & friends" class="dark partyScreen">
+    <Shell title="Party & friends" class="dark partyScreen" panes={['Party', 'Friends & trades']}>
       <Panel class="partyMain">{party.value ? <ActiveParty /> : <Lobby />}</Panel>
       <Panel class="grow friendsPanel">
         <Friends />
@@ -368,7 +368,7 @@ export function Inspect() {
       : { mode: 'camp', heroes: [] },
   );
   return (
-    <Shell title="Inspect player">
+    <Shell title="Inspect player" gallery={!!hero} panes={hero ? ['Heroes', 'Loadout'] : ['Heroes']}>
       <Panel class="rail" title={data.name} kicker={data.realm + ' · ' + data.code}>
         <div class="scroll stack grow">
           {data.deck.map((h, i) => (

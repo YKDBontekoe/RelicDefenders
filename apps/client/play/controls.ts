@@ -1,14 +1,5 @@
-import { signal, effect } from '@preact/signals';
-import {
-  branches,
-  defenses,
-  evolutions,
-  priorities,
-  supportBranches,
-  supportDefenses,
-  supportEvolutions,
-  weapons,
-} from '../../../packages/content';
+import { signal, effect, computed } from '@preact/signals';
+import { defenses, priorities, weapons } from '../../../packages/content';
 import { decorationIssue, type Decoration } from '../../../packages/progression';
 import { HZ, clamp, distance2 } from '../../../packages/sim/move';
 import {
@@ -19,6 +10,7 @@ import {
   sellValue,
 } from '../../../packages/sim/build';
 import type { Input, Player, Snapshot, Tower } from '../../../packages/sim/types';
+import { placementProfile, upgrades } from './defensePlacement';
 import type { Ghost } from '../render/api';
 import {
   act,
@@ -49,6 +41,9 @@ import {
 } from '../store';
 import { settings, adjust, bind, padActive, placementButtons, listening, type Binding } from '../settings';
 import { gateHeld, navigatePad, readPad, resetNavigation, stopPad } from './pad';
+import { resetTouch, setupTouch, touch, touchAim } from './touchControls';
+import { safeInsets, touchUI } from './touchViewport';
+import { holdAction, touchMapFrame } from './touch';
 import './pad.css';
 import { input, send } from '../net';
 import { scene, type MotionFrame } from './prediction';
@@ -113,8 +108,8 @@ const allow = () =>
   !dialog.peek() &&
   upgradeId.peek() === undefined &&
   !wheelOpen.peek();
-const active = (k: Binding) => holds.has(k) || pressed.has(k);
-export const aiming = () => (settings.peek().toggleAim ? aimLatch : active('aim'));
+const active = (k: Binding) => holds.has(k) || pressed.has(k) || touch.active(k);
+export const aiming = () => touchAim.peek() || (settings.peek().toggleAim ? aimLatch : active('aim'));
 const pointerFree = () => mapView.peek() || !allow();
 export const choices = [
   'Ready',
@@ -135,6 +130,8 @@ export function pickWheel(i: number) {
   else down((['ready', 'build', 'map', 'hero1', 'ultimate', 'pet', 'party'] as Binding[])[i]);
 }
 function reset() {
+  resetTouch();
+  stroke = [];
   holds.clear();
   pressed.clear();
   padHeld.clear();
@@ -157,7 +154,7 @@ function release() {
   reset();
 }
 export async function capture() {
-  if (padActive.peek() || document.pointerLockElement === canvas || pointerFree()) return;
+  if (touchUI.peek() || padActive.peek() || document.pointerLockElement === canvas || pointerFree()) return;
   try {
     await canvas.requestPointerLock();
   } catch {
@@ -170,6 +167,11 @@ export function setBuild(on: boolean) {
   if (on && (s?.activity ?? s?.config.mode) === 1) {
     toast('Survival is weapons only.', true);
     return;
+  }
+  if (building.peek() !== on && touchUI.peek()) {
+    resetTouch();
+    stroke = [];
+    drawing.value = false;
   }
   building.value = on;
   ghost = spot = undefined;
@@ -240,10 +242,6 @@ export function operation(key: Binding) {
       upgradeId.value = id;
     } else send({ type: 'upgrade', id, tier: t.tier });
   }
-}
-export function upgrades(t: Tower) {
-  const support = supportDefenses.includes(t.kind);
-  return t.tier === 2 ? (support ? supportBranches : branches) : support ? supportEvolutions : evolutions;
 }
 export function cancel() {
   if (dialog.peek() || listening.peek() != null) {
@@ -476,6 +474,17 @@ function down(key: Binding) {
 export function interactOnce() {
   if (allow()) pressed.add('use');
 }
+export function touchAction(key: Binding) {
+  if (!allow()) return;
+  if (key === 'aim') {
+    touchAim.value = !touchAim.peek();
+    return;
+  }
+  const locking = key === 'lock' && locked.peek() === undefined;
+  if (holdAction(key) && !building.peek() && !decor.peek() && !mapView.peek()) pressed.add(key);
+  down(key);
+  if (locking && locked.peek() === undefined) toast('No enemy in sight.');
+}
 function press(k: Binding) {
   if (holds.has(k)) return;
   holds.add(k);
@@ -539,6 +548,41 @@ function pointer(e: MouseEvent) {
   cursor.y = e.clientY;
 }
 export function setupControls() {
+  setupTouch(canvas, {
+    activate() {
+      keyboardOrMouse();
+      if (document.pointerLockElement) release();
+    },
+    surface() {
+      if (dialog.peek() || status.peek() || party.peek()?.proposal) return;
+      if (page.peek() !== 'play') return 'orbit';
+      if (!allow()) return;
+      return mapView.peek() ? (drawing.peek() ? 'draw' : 'map') : 'look';
+    },
+    press: down,
+    look,
+    orbit(dx, dy) {
+      orbit.yaw += dx * 0.008;
+      orbit.pitch = clamp(orbit.pitch + dy * 0.004, -0.55, 0.47);
+    },
+    point(x, y) {
+      cursor.x = x;
+      cursor.y = y;
+    },
+    draw(step) {
+      if (step === 'start') startStroke();
+      if (step === 'move') extendStroke();
+      if (step === 'end') finishStroke();
+      if (step === 'cancel') stroke = [];
+    },
+    ping() {
+      if (allow() && mapView.peek() && !building.peek() && !decor.peek()) ping();
+    },
+    resize() {
+      cursor.x = innerWidth / 2;
+      cursor.y = innerHeight / 2;
+    },
+  });
   window.addEventListener('rd-run', () => {
     release();
     setBuild(false);
@@ -555,7 +599,7 @@ export function setupControls() {
   });
   document.addEventListener('pointerlockchange', () => {
     captured.value = document.pointerLockElement === canvas;
-    if (!captured.value && !padActive.peek()) reset();
+    if (!captured.value && !padActive.peek() && !touchUI.peek()) reset();
   });
   window.addEventListener('blur', () => {
     keyboardOrMouse();
@@ -611,6 +655,7 @@ export function setupControls() {
   window.addEventListener(
     'mousedown',
     (e) => {
+      if (touchUI.peek()) return;
       keyboardOrMouse();
       const code = 'Mouse' + e.button;
       boundMouse = listen(code);
@@ -655,12 +700,14 @@ export function setupControls() {
     true,
   );
   window.addEventListener('mouseup', (e) => {
+    if (touchUI.peek()) return;
     dragging = false;
     const b = keyFor('Mouse' + e.button);
     if (b) holds.delete(b);
     finishStroke();
   });
   window.addEventListener('mousemove', (e) => {
+    if (touchUI.peek()) return;
     if (e.movementX || e.movementY) keyboardOrMouse();
     if (padActive.peek()) return;
     pointer(e);
@@ -706,6 +753,12 @@ export function setupControls() {
       training.value = false;
       mapView.value = false;
     }
+  });
+  const obscured = computed(
+    () => !!(status.value || party.value?.proposal || snap.value?.bossIntro || training.value),
+  );
+  effect(() => {
+    if (obscured.value) resetTouch();
   });
 }
 function transitionMenu(key: Binding) {
@@ -871,6 +924,7 @@ function gamepadFrame(dt: number) {
     }
   }
 }
+export const placementPreview = () => ghost;
 function preview(s: Snapshot, p: Player) {
   const r = graphics.peek()!;
   ghost = undefined;
@@ -882,7 +936,7 @@ function preview(s: Snapshot, p: Player) {
   const x = map ? cursor.x : innerWidth / 2,
     y = map ? cursor.y : innerHeight / 2;
   let selected: Tower | undefined;
-  let best = map ? 18 : 38;
+  let best = map ? (touchUI.peek() ? 12 : 18) : touchUI.peek() ? 24 : 38;
   if (!decor.peek() && moveTower.peek() == null)
     for (const t of s.towers) {
       const q = r.project(t.x, t.y + (map ? 0 : 0.85), t.z);
@@ -910,17 +964,16 @@ function preview(s: Snapshot, p: Player) {
   }
   const slot = buildSlot.peek();
   const move = moveTower.peek();
-  const kind = s.towers.find((t) => t.id === move)?.kind ?? p.deck[p.active].defenses[slot];
+  const moving = move == null ? undefined : s.towers.find((t) => t.id === move);
+  const kind = moving?.kind ?? p.deck[p.active].defenses[slot];
   spot = { ...placement, slot, surface: hit.surface, id: move };
   reason.value = validatePlacement(scene(s), s, p, spot, pocket.peek()?.costs) || '';
   const def = defenses[kind];
   if (def)
     ghost = {
       ...placement,
-      kind,
+      ...placementProfile(kind, pocket.peek()?.placement?.[slot], moving),
       valid: !reason.peek(),
-      range: def.range,
-      arc: (def.arc * Math.PI) / 180,
       surface: hit.surface,
     };
 }
@@ -935,11 +988,11 @@ function frameInput(live: boolean): Omit<Input, 'seq'> {
   const frame: Omit<Input, 'seq'> = {
     yaw: aim?.yaw ?? yaw,
     pitch: clamp(aim?.pitch ?? pitch, -1.56, 1.56),
-    x: clamp(+active('right') - +active('left') + xAxis, -1, 1),
-    z: clamp(+active('forward') - +active('back') + zAxis, -1, 1),
+    x: clamp(+active('right') - +active('left') + xAxis + touch.stick.x, -1, 1),
+    z: clamp(+active('forward') - +active('back') + zAxis + touch.stick.z, -1, 1),
     fire,
     alt,
-    sprint: options.toggleSprint ? sprintLatch : active('sprint'),
+    sprint: touch.stick.sprint || (options.toggleSprint ? sprintLatch : active('sprint')),
     aim: aiming(),
     slide: active('slide'),
     jump: active('jump'),
@@ -956,7 +1009,7 @@ export function controlsFrame(s: Snapshot | undefined, dt: number): MotionFrame 
   focusEnemy = undefined;
   approachFrame(s, camera);
   gamepadFrame(dt);
-  voiceFrame(holds.has('pushVoice') && document.hasFocus());
+  voiceFrame((holds.has('pushVoice') || touch.held('pushVoice')) && document.hasFocus());
   if (!s || s.phase === 'victory' || s.phase === 'defeat') {
     delay = 0;
     return;
@@ -994,6 +1047,7 @@ export function controlsFrame(s: Snapshot | undefined, dt: number): MotionFrame 
       if (s.phase === 'fortress') practicingUntil.value = s.tick + 114;
     }
     pressed.clear();
+    touch.advance();
     delay -= tickMs;
   }
   // Sample the unsent part of this display frame without queuing a command
@@ -1009,6 +1063,10 @@ export function consumeView(frame: Snapshot) {
     yaw: pose.yaw,
     pitch: pose.pitch,
     overhead: mapView.peek(),
+    mapFrame:
+      mapView.peek() && touchUI.peek()
+        ? touchMapFrame(innerWidth, innerHeight, safeInsets, building.peek() || !!decor.peek())
+        : undefined,
     building: building.peek(),
     ghost,
     selectedTower: selectTower.peek(),

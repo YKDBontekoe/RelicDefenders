@@ -2,7 +2,7 @@ import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
 import type { Ghost, View } from './api';
 import type { Effect, Tower } from '../../../packages/sim/types';
-import { defenses } from '../../../packages/content';
+import { defenses, mortarDeadZone } from '../../../packages/content';
 import { type Point, type Layout, waterAt, groundAt, approachHeight } from '../../../packages/content/layout';
 import {
   type V,
@@ -24,6 +24,7 @@ import {
   atan2,
 } from './sculpt';
 import { arc, edge } from './weapons';
+import { footing, registration } from './defense-site';
 import { band, line } from './ambient';
 
 type Mission = Extract<View, { mode: 'mission' }>;
@@ -51,20 +52,22 @@ export function coverage(stage: Stage, camera: Director, q: Tower | Ghost, focus
   const spec = defenses[q.kind];
   if (!spec) return;
   const valid = 'valid' in q ? q.valid : q.disabled <= 0;
-  const arcRadians = 'arc' in q ? (q.arc ?? TAU) : (spec.arc * PI) / 180;
+  const arcRadians = q.arc ?? (spec.arc * PI) / 180;
   const c = !valid ? warning : focus ? arc : 0x63acd3;
   const center = ground(camera.layout, q, 0.078);
   const origin: V = [q.x, q.y + 0.057, q.z];
   const radius = max(0.07, q.range);
   const angle = clamp(arcRadians, 0.043, TAU);
   const m = T(...center, q.yaw, 0, 0, radius);
-  const key = Math.round(angle * 1000);
+  const blind = q.kind === 10 ? mortarDeadZone : 0;
+  const inner = Math.min(1, blind / radius);
+  const key = Math.round(angle * 1000) + '/' + Math.round(inner * 1000);
   // A translucent footprint and projected arc use the exact range of the tower.
-  const projected = focus && stage.field?.([q.x, q.y, q.z], radius, q.yaw, angle, c, 0.96);
+  const projected = focus && stage.field?.([q.x, q.y, q.z], radius, q.yaw, angle, c, 0.96, -1, blind);
   if (!projected) {
     stage.draw(
       'coverage-disk/' + key,
-      (s) => s.ring(O, 1, 1, white, Mat.Mark, 66, -angle * 0.5, angle * 0.5),
+      (s) => s.ring(O, 1, 1 - inner, white, Mat.Mark, 66, -angle * 0.5, angle * 0.5),
       m,
       c,
       focus ? 0.063 : 0.014,
@@ -74,6 +77,7 @@ export function coverage(stage: Stage, camera: Director, q: Tower | Ghost, focus
       'coverage-band/' + key,
       (s) => {
         s.ring(O, 1, 0.009, white, Mat.Mark, 66, -angle * 0.5, angle * 0.5);
+        if (inner > 0) s.ring(O, inner, 0.009, white, Mat.Mark, 44);
         if (angle < TAU - 0.001) {
           for (const side of sides) {
             const a = angle * side * 0.5;
@@ -99,17 +103,27 @@ export function coverage(stage: Stage, camera: Director, q: Tower | Ghost, focus
     );
   }
   if (!focus) return;
+  const fit = footing(camera.layout, q);
+  if (fit) center[1] = q.y + fit.lift + 0.05;
   band(stage, center, spec.radius, c, 0.986, true, !valid);
+  registration(stage, center, q.yaw, spec.radius, c);
   const x = sin(q.yaw),
     z = cos(q.yaw);
   const end = sum(center, [x * (spec.radius + 0.755), 0.011, z * (spec.radius + 0.755)]);
   const start = sum(center, [x * (spec.radius - 0.052), 0.01, z * (spec.radius - 0.052)]);
-  line(stage, start, end, 0.031, c);
+  if (fit) {
+    const uphill = q.y + (z * (spec.radius + 0.755) * fit.rise) / fit.r;
+    end[1] = max(end[1], uphill + 0.183);
+  }
+  line(stage, start, end, 0.044, c);
   for (const d of sides)
     line(stage, sum(end, [-x * 0.25 + d * z * 0.17, 0, -z * 0.25 - d * x * 0.17]), end, 0.028, c);
   if (q.surface && q.surface !== 'ground') {
     line(stage, center, origin, 0.023, c, 0.73);
-    band(stage, [q.x, q.y - 0.022, q.z], spec.radius, c, 0.948, true, !valid);
+    const wall = q.surface === 'wall';
+    const lock: V = wall ? [q.x + x * 0.084, q.y, q.z + z * 0.084] : [q.x, q.y - 0.022, q.z];
+    registration(stage, lock, q.yaw, spec.radius, c, wall);
+    if (!wall) band(stage, lock, spec.radius, c, 0.948, true, !valid);
   }
   if (!valid && ghost) {
     for (const d of sides)

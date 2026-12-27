@@ -10,7 +10,7 @@ async function scene(key: string): Promise<View> {
   const hero: DisplayHero = { classId: id % 6 };
   if (key.startsWith('arena') || key.startsWith('top') || key.startsWith('build') || key.startsWith('aim')) {
     const { initPhysics, Mission } = await import('../../packages/sim');
-    const { classes } = await import('../../packages/content');
+    const { classes, defenses } = await import('../../packages/content');
     await initPhysics();
     const map = id,
       classId = Number(key.match(/class(\d+)/)?.[1] ?? (key.includes('melee') ? 0 : 2));
@@ -346,12 +346,26 @@ async function scene(key: string): Promise<View> {
       look = 1.583;
       pitch = -0.153;
     }
+    const weapon = Number(key.match(/turret(\d+)/)?.[1] ?? 2);
+    const tier = Number(key.match(/tier(\d+)/)?.[1] ?? 1);
     const ghost = key.startsWith('build')
-      ? { x: -1.1, y: 0, z: -4.38, kind: 2, yaw: 0.227, range: 7.8, arc: 2.29, valid: !key.includes('bad') }
+      ? {
+          x: -1.1,
+          y: 0,
+          z: -4.38,
+          kind: weapon,
+          tier,
+          branch: 1,
+          evolution: 3,
+          yaw: 0.227,
+          range: defenses[weapon].range,
+          arc: (defenses[weapon].arc * Math.PI) / 180,
+          valid: !key.includes('bad'),
+        }
       : undefined;
     if (ghost && key.includes('stairs')) {
       ghost.x = me.x;
-      ghost.z = me.z + 1.452;
+      ghost.z = me.z + 4.452;
       ghost.y = approachHeight(arena, ghost.x, ghost.z);
     }
     if (ghost && key.includes('bridge')) {
@@ -410,6 +424,7 @@ async function scene(key: string): Promise<View> {
         id,
         yaw,
         hero,
+        tier: Number(key.match(/tier(\d+)/)?.[1] ?? 1),
         variant: Number(key.match(/variant(\d+)/)?.[1] ?? 0),
         stage: key.includes('grown') ? 2 : 0,
         rare: key.includes('rare'),
@@ -420,7 +435,7 @@ async function scene(key: string): Promise<View> {
 }
 async function preview() {
   const started = performance.now();
-  const p = await createRenderer(canvas);
+  const p = await createRenderer(canvas, undefined, !key.includes('single'));
   const bootMs = performance.now() - started;
   let n = 0;
   const tour = key.includes('tour')
@@ -541,5 +556,6 @@ async function preview() {
 if (key.startsWith('row') || key.startsWith('close')) await import('./actors');
 else if (key.startsWith('zoo')) await import('./gallery');
 else if (key.startsWith('models')) await import('./models');
+else if (key.startsWith('fortifications')) await import('./defenses');
 else if (key.startsWith('bestiary')) await import('../sim.gallery');
 else await preview();

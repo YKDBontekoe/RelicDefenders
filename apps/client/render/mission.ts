@@ -1,5 +1,6 @@
 import { coverage, ground, markers } from './indicators';
-import { effects, enchantment, impactTimes } from './effects';
+import { activationPhase } from './defense-motion';
+import { effects, enchantment } from './effects';
 import { weaponCue, Ejections, type Anchor } from './arms';
 import { Discharge } from './discharge';
 import { weapons, enemies, defenses, maps } from '../../../packages/content';
@@ -7,7 +8,7 @@ import { machines } from './machinery';
 import { fortress } from './fortress';
 import { canals } from './crossings';
 import { drawEnemy, prepareBestiary, drawFallen } from './bestiary';
-import { drawTower } from './fortifications';
+import { drawTower, type TowerSockets } from './fortifications';
 import { exhibitTower } from './exhibits';
 import { structures, boundary, suspenders } from './architecture';
 import { courtyard, routeMarkers } from './roads';
@@ -318,7 +319,7 @@ export class MissionScene {
       drawEnemy(cutaway(stage, visible), mob, e, camera);
     }
     drawFallen(stage, snap, e, camera);
-    const recentShots = impactTimes(snap, tick);
+    const mounts = new Map<number, TowerSockets>();
     for (const tower of snap.towers) {
       if (camera.entrance && camera.coversEntrance(point(tower), defenses[tower.kind]?.radius ?? 0.77, 2.69))
         continue;
@@ -326,15 +327,20 @@ export class MissionScene {
       if (tower.surface === 'ceiling') anchor[1] -= 1.79;
       else if (tower.surface === 'wall') anchor[1] -= 0.87;
       const visible = camera.foreground(anchor, defenses[tower.kind]?.radius ?? 0.77, 1.96, 'tower');
-      drawTower(cutaway(stage, visible), tower, e, camera, { attack: recentShots.get(tower.id) });
+      const sockets = drawTower(cutaway(stage, visible), tower, e, camera, {
+        attack:
+          tower.activated == null || tick - tower.activated > 32 ? undefined : activationPhase(tower, tick),
+      });
+      if (sockets) mounts.set(tower.id, sockets);
       const focus = String(view.selectedTower) === String(tower.id);
-      if (focus || view.showCoverage) coverage(stage, camera, tower, focus);
+      if (focus || (view.showCoverage && !overhead)) coverage(stage, camera, tower, focus);
     }
     markers(stage, camera, view, e);
-    effects(stage, camera, view, e, tick, anchors);
+    effects(stage, camera, view, e, tick, anchors, mounts);
     if (view.ghost) {
       const g = view.ghost;
-      const tower = exhibitTower(g.kind, g.yaw);
+      const variant = Math.max(0, g.branch ?? 0) + 2 * Math.max(0, g.evolution ?? 0);
+      const tower = exhibitTower(g.kind, g.yaw, g.tier, variant, g.element);
       tower.x = g.x;
       tower.y = g.y;
       tower.z = g.z;

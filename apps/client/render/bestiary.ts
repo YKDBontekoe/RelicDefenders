@@ -818,6 +818,118 @@ function drummer(s: Sculpt) {
     s.oval([d * 0.188, 1.224, 0.563], [0.056, 0.067, 0.054], lilac, Mat.Light, 6, 4);
   });
 }
+/** The Saboteur's insulated spanner and coil sit above opposite shoulders.
+ * Both remain on the torso so the broken hand tool can swing independently. */
+function toolRack(s: Sculpt) {
+  const coil = 0x55e6ef;
+  s.box([0, 1.179, -0.286], [0.573, 0.515, 0.267], leather, Mat.Cloth, 0.049);
+  for (const d of sides) {
+    s.rod([d * 0.098, 0.976, -0.326], [d * 0.398, 1.561, -0.353], 0.067, iron, Mat.Metal, 0.092, 7);
+    s.cylinder([d * 0.187, 1.319, -0.4], 0.13, 0.613, 0x2a6478, Mat.Metal, 8, 0.127, true);
+    if (s.detail) {
+      for (const y of [1.046, 1.553]) s.cylinder([d * 0.187, y, -0.4], 0.143, 0.059, bronze, Mat.Brass, 8);
+      s.cylinder([d * 0.187, 1.602, -0.4], 0.085, 0.126, steel, Mat.Metal, 8, 0.052);
+      s.cylinder([d * 0.187, 1.432, -0.4], 0.135, 0.029, coil, Mat.Light, 8);
+      sweep(
+        s,
+        [
+          [d * 0.187, 1.655, -0.4, 0.032],
+          [d * 0.259, 1.736, -0.374, 0.029],
+          [d * 0.397, 1.58, -0.364, 0.023],
+        ],
+        iron,
+        Mat.Metal,
+        6,
+        bronze,
+      );
+      s.box([d * 0.21, 0.919, 0.11], [0.134, 0.143, 0.095], leather, Mat.Wood, 0.019);
+      stud(s, [d * 0.21, 0.943, 0.163], 0.021, bronze);
+    }
+  }
+  // An open fork on the left and a luminous coil on the right read at lane distance.
+  s.group(T(-0.381, 1.524, -0.351, 0, 0.078, 0.494), () => {
+    s.cylinder([0, 0.113, 0], 0.06, 0.331, bronze, Mat.Brass, 7);
+    s.box([0, 0.285, 0], [0.243, 0.115, 0.125], iron, Mat.Metal, 0.026);
+    for (const d of sides)
+      s.rod([d * 0.083, 0.29, 0], [d * 0.103, 0.461, 0], 0.066, steel, Mat.Metal, 0.041, 5, true);
+    if (s.detail) s.crystal([0, 0.296, 0], 0.087, 0.132, coil, Mat.Light, 4);
+  });
+  s.group(T(0.362, 1.493, -0.345, 0, 0.078, -0.367), () => {
+    s.cylinder([0, 0.183, 0], 0.066, 0.449, coil, Mat.Light, 8);
+    for (const y of s.detail ? [0.086, 0.204, 0.32] : [0.12, 0.32])
+      s.cylinder([0, y, 0], 0.117, 0.058, bronze, Mat.Brass, 8, 0.094);
+    if (s.detail) s.crystal([0, 0.424, 0], 0.071, 0.176, steel, Mat.Metal, 5);
+  });
+  if (!s.detail) return;
+  flasks(s);
+  s.group(T(0, 1.205, -0.531, PI, PI / 2), () => {
+    cog(s, O, 0.154, bronze, 8, 0.061);
+    s.cylinder([0, 0.042, 0], 0.049, 0.027, coil, Mat.Light, 7);
+  });
+}
+
+/** Raise the powder pack and lead its fuse clear of the ears. Bright side
+ * charges stay visible from the front when the throwing arm is lowered. */
+function fusePack(s: Sculpt) {
+  s.oval([0, 1.316, -0.516], [0.478, 0.482, 0.369], black, Mat.Metal, 14, 9, true, steel);
+  s.cylinder([0, 1.768, -0.516], 0.136, 0.151, brass, Mat.Brass, 8, 0.104);
+  sweep(
+    s,
+    [
+      [0, 1.831, -0.516, 0.039],
+      [0.119, 1.993, -0.484, 0.034],
+      [0.344, 2.084, -0.361, 0.029],
+      [0.492, 2.042, -0.302, 0.022],
+    ],
+    ochre,
+    Mat.Cloth,
+    8,
+    black,
+  );
+  s.crystal([0.497, 2.032, -0.288], 0.071, 0.167, sun, Mat.Light, 5);
+  for (const d of sides) {
+    s.group(T(d * 0.381, 1.448, -0.418, 0, 0.167, -d * 0.423), () => {
+      s.cylinder(O, 0.143, 0.614, red, Mat.Paint, 8, 0.137);
+      for (const y of s.detail ? [-0.191, 0.223] : [0.223])
+        s.cylinder([0, y, 0], 0.151, 0.072, bronze, Mat.Brass, 8);
+      s.cylinder([0, 0.311, 0], 0.112, 0.066, flare, Mat.Light, 8, 0.093);
+      if (s.detail) {
+        s.cylinder([0, 0.363, 0], 0.077, 0.052, coal, Mat.Metal, 7);
+        s.cylinder([0, -0.029, 0], 0.152, 0.114, leather, Mat.Cloth, 8);
+      }
+    });
+    if (!s.detail) continue;
+    belt(s, [0, 1.316 + d * 0.134, -0.516], 0.469, 0.363, 0.059, bronze, Mat.Brass);
+    s.rod(
+      [0.491 + d * 0.031, 2.055, -0.282],
+      [0.491 + d * 0.104, 2.133, -0.278],
+      0.023,
+      flare,
+      Mat.Light,
+      0,
+      5,
+    );
+    sweep(
+      s,
+      [
+        [d * 0.236, 1.518, -0.484, 0.063],
+        [d * 0.178, 1.448, -0.061, 0.059],
+        [d * 0.203, 1.327, 0.228, 0.061],
+        [d * 0.121, 1.166, 0.27, 0.056],
+        [d * 0.162, 0.986, 0.132, 0.053],
+        [d * 0.258, 0.958, -0.335, 0.053],
+      ],
+      leather,
+      Mat.Cloth,
+      8,
+      wood,
+    );
+  }
+  s.group(T(0, 1.194, 0.241, 0, 0, PI / 4), () => s.box(O, [0.192, 0.192, 0.123], iron, Mat.Metal, 0.013));
+  crest(s, [0, 1.194, 0.307], 0.122, flare, bronze);
+  if (s.detail) s.group(T(0, 1.316, -0.889, PI), () => crest(s, O, 0.186, flare));
+}
+
 function infantry(s: Sculpt, id: number, style: number) {
   if (armored(id, -1)) return knight(s, id === 8 ? 'guard' : id === 13 ? 'frost' : 'standard');
   if (ashClan(id)) raider(s, id, style);
@@ -838,85 +950,11 @@ function infantry(s: Sculpt, id: number, style: number) {
       );
       break;
     case 3:
-      s.bind(Torso, () => {
-        s.box([0, 1.126, -0.296], [0.541, 0.417, 0.263], leather, Mat.Cloth, 0.063);
-        for (const d of sides) {
-          s.cylinder([d * 0.199, 1.327, -0.366], 0.13, 0.625, red, Mat.Metal, 9, 0.127, true);
-          if (s.detail) {
-            for (const y of [1.052, 1.228, 1.436, 1.591])
-              s.cylinder([d * 0.199, y, -0.366], 0.138, 0.044, y === 1.591 ? bronze : iron, Mat.Metal, 9);
-            s.cylinder([d * 0.199, 1.652, -0.366], 0.094, 0.064, brass, Mat.Brass, 9, 0.052);
-            sweep(
-              s,
-              [
-                [d * 0.199, 1.676, -0.366, 0.029],
-                [d * 0.283, 1.796, -0.356, 0.023],
-                [d * 0.382, 1.622, -0.339, 0.022],
-                [d * 0.31, 1.362, -0.336, 0.028],
-              ],
-              iron,
-              Mat.Metal,
-              7,
-              bronze,
-            );
-          }
-        }
-        if (s.detail) {
-          flasks(s);
-          s.group(T(0, 1.197, -0.464, PI, PI / 2), () => cog(s, O, 0.163, bronze, 9, 0.053));
-        }
-      });
+      s.bind(Torso, () => toolRack(s));
       s.bind(Palm + 1, () => s.group(T(...limb(id, 1).hand, 0, 0.041, -0.35), () => brokenSpanner(s)));
       break;
     case 14:
-      s.bind(Torso, () => {
-        s.oval([0, 1.12, -0.543], [0.493, 0.497, 0.377], black, Mat.Metal, 14, 9, true, steel);
-        s.cylinder([0, 1.559, -0.543], 0.143, 0.19, brass, Mat.Brass, 8, 0.119);
-        sweep(
-          s,
-          [
-            [0, 1.61, -0.543, 0.034],
-            [0.124, 1.834, -0.471, 0.026],
-            [0.351, 1.97, -0.326, 0.021],
-            [0.424, 1.954, -0.281, 0.016],
-          ],
-          ochre,
-          Mat.Cloth,
-          8,
-          black,
-        );
-        s.crystal([0.427, 1.958, -0.271], 0.047, 0.107, sun, Mat.Light);
-        if (s.detail) {
-          for (const d of sides) {
-            belt(s, [0, 1.12 + d * 0.141, -0.543], 0.481, 0.369, 0.064, bronze, Mat.Brass);
-            s.rod(
-              [0.432 + d * 0.033, 1.993, -0.264],
-              [0.432 + d * 0.094, 2.067, -0.208],
-              0.018,
-              flare,
-              Mat.Light,
-              0,
-              5,
-            );
-            sweep(
-              s,
-              [
-                [d * 0.213, 1.36, -0.689, 0.051],
-                [d * 0.178, 1.448, -0.061, 0.059],
-                [d * 0.203, 1.327, 0.228, 0.051],
-                [d * 0.162, 1.143, 0.271, 0.047],
-                [d * 0.193, 0.986, 0.131, 0.039],
-                [d * 0.244, 0.882, -0.311, 0.053],
-              ],
-              leather,
-              Mat.Cloth,
-              9,
-              wood,
-            );
-          }
-          s.group(T(0, 1.123, -0.926, PI), () => crest(s, O, 0.186, flare));
-        }
-      });
+      s.bind(Torso, () => fusePack(s));
       s.bind(Palm + 1, () => s.group(T(...limb(id, 1).hand, 0, 0.051, -0.411), () => powderCharge(s)));
       break;
     case 19:

@@ -13,6 +13,16 @@ The [shared layout](../packages/content/layout.ts) defines playable bounds, lane
 
 ![The final Emberfall bridge approach, with an unobstructed launch plate to the right](images/emberfall-crossing.jpg)
 
+## Gates, switches and construction
+
+[Portal gateways](../apps/client/render/portals.ts) face their outgoing lane. The arch, recessed vortex, spinning details and motes share the gate transform, including on an elevated start. Check the view from the landing as well as from below the stairs. The local positive Z direction always points down the lane.
+
+![A portal on the upper landing with routes down the stairs and across the bridge](images/portal.jpg)
+
+[Launch plates, levers and caches](../apps/client/render/devices.ts) use the layout positions and replicated map state. Keep route changes local. Grass and flowers away from the changed path should remain still when a lever switches. In [Brasswater Mill](../apps/client/render/mill.ts), the west hoist must clear the gate. Use the same channel surface for wet-floor shading and range projections so players can see a placement across the water.
+
+[The construction preview](../apps/client/render/defense-site.ts) fits the base to the incline. Test both sides of each ramp and check that a moved tower keeps its tier, range and firing arc. [Landmark checks](../tests/art-landmarks.test.ts) cover state changes and clearances. [Defense checks](../tests/art-fortifications.test.ts) cover the surface and firing coordinates.
+
 ## Water and banks
 
 The canal surface sits at the layout's water height. Two drifting currents break up repeated highlights. The normal quality setting adds screen-space reflections. Objects outside the view may disappear from the reflection. The low setting keeps the animated surface and skips that reflection pass.
@@ -35,6 +45,7 @@ Run these commands from the repository root with Node 24 and installed Chrome. T
 node --import tsx --test tests/art-environment.test.ts tests/art-assets.test.ts tests/lanes.test.ts tests/paths.test.ts
 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena0ground arena0stairs arena0stairsmid arena0upper arena0bridge arena0bridgemid arena0water
 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena1bridge arena2bridge arena3bridge arena4bridge arena4bridgelow arena5bridge arena6bridge arena7bridge arena8bridge arena9bridge top5 top5alt
+ART_JPEG=1 node --import tsx tests/art/capture.ts arena0gatewayitem1still arena0devicestill arena0deviceleverflankthrow arena0devicestashstill build2millwidealtstill
 ART_SIZE=2560x1080 node --import tsx tests/art/capture.ts build0bridge build0stairs top0 top9
 ```
 

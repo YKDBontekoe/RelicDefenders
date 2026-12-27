@@ -133,12 +133,14 @@ export const shadowSource =
   // Rippling water receives shadows from the banks and actors. Writing it
   // into the sun depth pass also projects its own moving grid back onto it.
   let channel=(u32(round(v.surface.w*255.)) & 127u)==31u;
-  if(bone.tint.a < -.548 || channel){return vec4f(0.,0.,-1.,1.);}
+  if(bone.tint.a < -.548 || bone.tint.a>1.9 || channel){return vec4f(0.,0.,-1.,1.);}
   return vec4f(shadowPosition(deform(v,bone)),1.);
 }
 @fragment fn fragmentMain() {}
 `;
-export const sceneSource =
+// Emit no discard instructions in the ordinary opaque program. Even a discard
+// guarded by a constant can prevent early depth rejection on Metal.
+export const sceneSource = (masked: boolean) =>
   globals +
   mesh +
   /* wgsl */ `
@@ -191,15 +193,32 @@ fn projection(p:vec3f,n:vec3f)->vec2f {
   if(a.y>=max(a.x,a.z)){return p.xz;}
   return select(p.xy,p.zy,a.x>=a.z);
 }
-fn paint(p:vec3f,n:vec3f)->vec4f {
-  // Local triplanar projection is independent of actor motion and avoids a
-  // diagonal stretch on sleeves, shoulders and perpendicular wall faces.
+// Derivatives are taken before material branches and cutouts. Project the
+// derivatives in the same plane as the centre, even across a UV seam.
+struct Mapping {
+  p:vec2f,
+  dx:vec2f,
+  dy:vec2f,
+}
+fn swapAxes(m:Mapping)->Mapping {
+  return Mapping(m.p.yx,m.dx.yx,m.dy.yx);
+}
+fn mask(m:Mapping,rate:vec2f,offset:vec2f)->vec4f {
+  // Offsets animate a ripple or warp a fibre. Do not feed noisy warped
+  // neighbours back into the gradients and blur the stroke they describe.
+  return textureSampleGrad(brush,wrap,m.p*rate+offset,m.dx*rate,m.dy*rate);
+}
+fn paint(p:vec3f,n:vec3f,dx:vec3f,dy:vec3f,rate:f32)->vec4f {
+  // Triplanar paint stays in bind space as the actor moves.
   let f=n*n;
   let a=f*f*f;
   let k=a/max(.00001,a.x+a.y+a.z);
-  return textureSampleLevel(brush,wrap,p.xy,0.)*k.z+
-    textureSampleLevel(brush,wrap,p.xz,0.)*k.y+
-    textureSampleLevel(brush,wrap,p.zy,0.)*k.x;
+  let u=p*rate;
+  let x=dx*rate;
+  let y=dy*rate;
+  return textureSampleGrad(brush,wrap,u.xy,x.xy,y.xy)*k.z+
+    textureSampleGrad(brush,wrap,u.xz,x.xz,y.xz)*k.y+
+    textureSampleGrad(brush,wrap,u.zy,x.zy,y.zy)*k.x;
 }
 fn luminance(c:vec3f)->f32 {return dot(c,vec3f(.24,.68,.08));}
 fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
@@ -238,6 +257,13 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
     let isWarning=f.sector.w>=0.;
     var coverage=1.-smoothstep(-aa,aa,d);
     var edge=1.-smoothstep(width-aa,width+aa,abs(d));
+    if(f.sector.w < -1.){
+      // Mortars reject targets within a horizontal cylinder even on a slope.
+      let inside=radial+f.sector.w+1.;
+      if(inside < -aa){continue;}
+      edge=max(edge,1.-smoothstep(width-aa,width+aa,abs(inside)));
+      coverage*=smoothstep(-aa,aa,inside);
+    }
     if(f.sector.z>-.9999){
       let horizontal=dot(delta.xz,f.sector.xy);
       let gap=(horizontal-radial*f.sector.z)/max(.21,sqrt(max(0.,1.-f.sector.z*f.sector.z)));
@@ -271,12 +297,17 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   let terrain=packed>=128u;
   let fabric=select(1u,12u,material==36u||material==37u);
   let id=select(select(material,fabric,material>=35u&&material<=39u),8u,material==40u);
-  let footprint=max(abs(dpdx(f.p.xz)),abs(dpdy(f.p.xz)));
+  let dx=dpdx(f.p);
+  let dy=dpdy(f.p);
+  let bindX=dpdx(f.original);
+  let bindY=dpdy(f.original);
+  let floorUV=Mapping(f.p.xz,dx.xz,dy.xz);
+  let footprint=max(abs(dx.xz),abs(dy.xz));
   if(f.coverage<1.){
     // One threshold per screen pixel across every limb and material.
     // Layering translucent joints would make their overlap opaque again.
     let threshold=fract(52.982*fract(dot(floor(f.clip.xy),vec2f(.06711056,.00583715))));
-    if(threshold>=f.coverage){discard;}
+    ${masked ? 'if(threshold>=f.coverage){discard;}' : ''}
   }
   let eye=normalize(u.eye.xyz-f.p);
   let dist=length(u.eye.xyz-f.p);
@@ -286,7 +317,10 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   let ndv=max(.0,dot(n,eye));
   let rim=(1.-ndv)*(1.-ndv);
   let t=u.eye.w;
-  let base=f.surface.rgb*f.tint.rgb;
+  // A build preview keeps the original albedo. Tint the silhouette after
+  // lighting so the overlapping parts of a complicated model stay legible.
+  let preview=f.tint.a>1.9;
+  let base=select(f.surface.rgb*f.tint.rgb,f.surface.rgb,preview);
   var albedo=base*base;
   // A defeated actor still occupies its ordinary instanced mesh. Consume
   // its silhouette in bind space so glowing fragments follow falling limbs.
@@ -296,11 +330,13 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   if(dissolving){
     let p=f.original;
     let uv=p.xy*vec2f(.65,.39)+p.z*vec2f(.27,-.23);
-    let grit=textureSampleLevel(brush,wrap,uv,0.);
+    let grit=textureSampleGrad(brush,wrap,uv,
+      bindX.xy*vec2f(.65,.39)+bindX.z*vec2f(.27,-.23),
+      bindY.xy*vec2f(.65,.39)+bindY.z*vec2f(.27,-.23));
     let noise=clamp(.5+(grit.r-.5)*1.84+(grit.a-.5)*.51,.0,1.);
     let rise=smoothstep(-.044,1.947,p.y+.193*sin(p.x*8.371+p.z*6.574));
     let margin=.018+rise*.588+noise*.374-clamp(-f.tint.a,0.,1.);
-    if(margin<0.){discard;}
+    ${masked ? 'if(margin<0.){discard;}' : ''}
     let glow=1.-smoothstep(.0,.083,margin);
     fringe=glow*mix(vec3f(1.59,.196,.059),vec3f(2.78,1.423,.461),glow);
   }
@@ -333,7 +369,7 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   if(id==18u){return vec4f(albedo,dep);}
   if(id==32u){
     let y=clamp(f.original.y,0.,1.);
-    let plume=textureSampleLevel(brush,wrap,f.p.xy*vec2f(2.2,1.17)-vec2f(.153,.922)*t,0.);
+    let plume=mask(Mapping(f.p.xy,dx.xy,dy.xy),vec2f(2.2,1.17),-vec2f(.153,.922)*t);
     let h=clamp(y*.98+.38*(plume.x-.5)+.28*(plume.y-.5)+.19*(1.-ndv),0.,1.);
     let orange=mix(vec3f(3.393,2.104,.219),vec3f(2.882,.412,.016),smoothstep(.064,.634,h));
     let color=mix(orange,vec3f(.887,.023,.011),smoothstep(.576,.97,h));
@@ -342,7 +378,8 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   }
   if(id==33u){
     let r=length(f.original.xz);
-    let mist=textureSampleLevel(brush,wrap,f.original.xz*.281+f.p.xz*.413-vec2f(.019,.087)*t,0.);
+    let mist=textureSampleGrad(brush,wrap,f.original.xz*.281+f.p.xz*.413-vec2f(.019,.087)*t,
+      bindX.xz*.281+dx.xz*.413,bindY.xz*.281+dy.xz*.413);
     let density=smoothstep(.329,.682,.563*mist.x+.437*mist.y);
     return vec4f(albedo,f.tint.a*density*(1.-smoothstep(.17,1.,r)));
   }
@@ -361,8 +398,8 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   }
   let world=f.p;
   if(id==28u){
-    let brushA=textureSampleLevel(brush,wrap,world.xz*.08+vec2f(.012,.017)*t,0.);
-    let wave=textureSampleLevel(brush,wrap,world.xz*vec2f(.145,.26)+brushA.yy*.103-vec2f(.011,.026)*t,0.);
+    let brushA=mask(floorUV,vec2f(.08),vec2f(.012,.017)*t);
+    let wave=mask(floorUV,vec2f(.145,.26),brushA.yy*.103-vec2f(.011,.026)*t);
     let coast=1.-smoothstep(5.4,11.,length(world.xz));
     let foam=smoothstep(.625,.69,.52*brushA.g+.48*wave.x);
     let spark=.63*smoothstep(.542,.727,wave.x)*smoothstep(.835,.947,wave.w);
@@ -371,15 +408,19 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
     return vec4f(color+vec3f(.156,.425,.497)*(foam+spark),dep);
   }
   let actorSurface=id==1u||id==2u||id==3u||id==9u||id==11u||id==12u;
-  let localUv=projection(f.original,f.localNormal);
-  let samplePos=select(world,f.original*11.,actorSurface);
   let normal=select(n,f.localNormal,actorSurface);
-  let coord=projection(samplePos,normal);
-  var grain=textureSampleLevel(brush,wrap,coord*.079,0.);
-  var strokes=textureSampleLevel(brush,wrap,coord*.25,0.);
+  let coord=projection(select(world,f.original,actorSurface),normal);
+  let mapping=Mapping(coord,
+    projection(select(dx,bindX,actorSurface),normal),
+    projection(select(dy,bindY,actorSurface),normal));
+  var grain:vec4f;
+  var strokes:vec4f;
   if(actorSurface){
-    grain=paint(samplePos*.079,normal);
-    strokes=paint(samplePos*.25,normal);
+    grain=paint(f.original,normal,bindX,bindY,.869);
+    strokes=paint(f.original,normal,bindX,bindY,2.75);
+  }else{
+    grain=mask(mapping,vec2f(.079),vec2f(0.));
+    strokes=mask(mapping,vec2f(.25),vec2f(0.));
   }
   let textureFade=select(1.-smoothstep(8.,45.,dist),1.-smoothstep(2.6,10.2,dist),actorSurface);
   let rough=grain.y*.55+strokes.z*.45-.5;
@@ -389,13 +430,14 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   var emit=vec3f(0.);
   var c=albedo;
   if(id==1u||id==14u){
-    let weave=textureSampleLevel(brush,wrap,coord.yx*vec2f(.37,.2),0.);
+    let weave=mask(swapAxes(mapping),vec2f(.37,.2)*select(1.,11.,actorSurface),vec2f(0.));
     c*=1.+textureFade*((strokes.w*weave.w-.25)*.37+rough*.25);
     c*=.93+grain.r*.13;
     spec=.037;
   } else if(id==12u){
-    let thread=textureSampleLevel(brush,wrap,localUv.yx*vec2f(.96,4.),0.).w;
-    c*=1.+textureFade*((thread-.5)*.34+rough*.14);
+    let hair=mask(swapAxes(mapping),vec2f(.68,2.3),vec2f(.12*grain.x,.035*grain.g));
+    let thread=(hair.w-.5)*.48+(hair.y-.5)*.52;
+    c*=1.+textureFade*(thread*.242+rough*.14);
     spec=.117;
     glossy=32.;
     c+=vec3f(.051,.031,.029)*pow(1.-ndv,2.);
@@ -407,7 +449,7 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
     metal=select(.69,.86,id==3u);
     spec=select(1.25,1.86,id==3u);
     glossy=mix(48.,129.,strokes.y);
-    let patina=paint(f.original*1.72,f.localNormal);
+    let patina=paint(f.original,f.localNormal,bindX,bindY,1.72);
     let wear=smoothstep(.517,.64,.54*patina.r+.31*strokes.g+.13*strokes.w);
     c*=.88+.264*grain.r+textureFade*((strokes.w-.5)*.23+rough*.21);
     c=mix(c,c*.64+.079,wear*.87);
@@ -419,7 +461,7 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
     emit=albedo*(.75+rim*.98+sin(t*2.+f.p.y*3.)*.28);
     c*=1.13;
   } else if(id==7u||id==26u){
-    let leaves=textureSampleLevel(brush,wrap,coord*.44+grain.y*.134,0.);
+    let leaves=mask(mapping,vec2f(.44),vec2f(grain.y*.134));
     let scale=smoothstep(.417,.669,leaves.g+rough*.43);
     c*=.696+grain.r*.367+scale*.248;
     c=mix(c,c*vec3f(1.233,1.108,.831),smoothstep(.497,.611,strokes.b)*max(0.,n.y));
@@ -438,9 +480,11 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
       let row=fract(tile);
       let seam=min(min(row.x,1.-row.x),row.y);
       let patina=fract(sin(dot(floor(tile),vec2f(4.451,7.341)))*316.83);
-      let detail=1.-smoothstep(16.,62.,dist);
-      let shadow=.792+.23*smoothstep(.001,.096,seam);
-      let rim=.16*smoothstep(.851,.987,row.y);
+      let tilesPerPixel=max(length(mapping.dx),length(mapping.dy))/.219;
+      let detail=(1.-smoothstep(16.,62.,dist))*(1.-smoothstep(.26,.9,tilesPerPixel));
+      let span=min(.23,.44*tilesPerPixel);
+      let shadow=.792+.23*smoothstep(.001-span,.096+span,seam);
+      let rim=.16*smoothstep(.851-span,.987+span,row.y);
       c*=mix(1.,(shadow+rim)*(.855+.273*patina),detail);
     }
     if(id==15u||id==30u||id==29u){
@@ -461,7 +505,7 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
       let seam=select(corner,corner-length(max(vec2f(corner)-margin,vec2f(0.))),max(margin.x,margin.y)<corner);
       let chipped=rough*.023+(strokes.g-.5)*.021;
       let grout=select(min(margin.x,margin.y),seam,max(margin.x,margin.y)<corner)+chipped;
-      let span=clamp(.48*length(footprint),.002,.127);
+      let span=clamp(.48*length(max(abs(mapping.dx),abs(mapping.dy))),.002,.127);
       let joint=(1.-smoothstep(.002-span,.017+span,grout))*min(1.,.017/span);
       let wear=smoothstep(.007,.018+span,grout)*(1.-smoothstep(.018,.056+span,grout))*min(1.,.032/span);
       let stone=fract(sin(dot(floor(key),vec2f(4.53,7.37)))*6443.);
@@ -480,7 +524,7 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
       }
     }
     if(id==27u){
-      let grass=textureSampleLevel(brush,wrap,world.xz*.323+rough*.037,0.);
+      let grass=mask(floorUV,vec2f(.323),vec2f(rough*.037));
       let blades=max(0.,rough+grass.b-.43);
       let weeds=smoothstep(.536,.612,grass.y+rough*.082);
       c*=1.+textureFade*(blades*.445+weeds*.16);
@@ -489,15 +533,16 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   } else if(id==31u){
     // Sample the ripples along two skewed currents. Warp each short crest
     // with broad eddies, so the repeating mask never reads as a grid.
-    let current=vec2f(world.x+.275*world.z,world.z-.166*world.x);
-    let flow=textureSampleLevel(brush,wrap,current*vec2f(.079,.137)-vec2f(.017,.041)*t,0.);
-    let wave=textureSampleLevel(brush,wrap,current.yx*vec2f(.232,.058)+.116*flow.rg+vec2f(.064,.012)*t,0.);
+    let skew=mat2x2f(1.,-.166,.275,1.);
+    let current=Mapping(skew*world.xz,skew*dx.xz,skew*dy.xz);
+    let flow=mask(current,vec2f(.079,.137),-vec2f(.017,.041)*t);
+    let wave=mask(swapAxes(current),vec2f(.232,.058),.116*flow.rg+vec2f(.064,.012)*t);
     let ripple=wave.g*.46+flow.r*.54;
     n=normalize(vec3f((flow.y-.5)*.49,1.,(wave.y-.5)*.87));
     let shine=pow(max(0.,dot(n,normalize(u.sun.xyz+eye))),248.);
     let reflection=mix(u.zenith.rgb,u.horizon.rgb,sqrt(max(0.,eye.y)))*.444;
     let glint=smoothstep(.617,.724,ripple);
-    let gleam=textureSampleLevel(brush,wrap,world.xz*vec2f(.102,.387)+wave.rg*.114-vec2f(.017,.106)*t,0.);
+    let gleam=mask(floorUV,vec2f(.102,.387),wave.rg*.114-vec2f(.017,.106)*t);
     let wavefront=world.z*10.105+world.x*1.564-t*2.347+flow.x*11.06+wave.x*2.31;
     let resolved=1.-smoothstep(.029,.136,length(footprint));
     let crest=smoothstep(.694,.978,sin(wavefront))*smoothstep(.484,.678,gleam.y)*resolved;
@@ -511,8 +556,8 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
     let accent=smoothstep(.24,.56,length(marked-surface));
     return vec4f(mix(marked,marked*1.456+vec3f(.122,.083,.013),accent),-dep);
   } else if(id==10u||id==19u){
-    let bands=textureSampleLevel(brush,wrap,world.xz*vec2f(.05,.125)+vec2f(.02,-.015)*t,0.);
-    let wave=bands.y*.4+.6*textureSampleLevel(brush,wrap,world.zx*.14+vec2f(.02,.012)*t,0.).x;
+    let bands=mask(floorUV,vec2f(.05,.125),vec2f(.02,-.015)*t);
+    let wave=bands.y*.4+.6*mask(swapAxes(floorUV),vec2f(.14),vec2f(.02,.012)*t).x;
     if(id==19u){
       emit=vec3f(1.7,.26,.02)*smoothstep(.34,.61,wave)*1.6;
       c*=.21;
@@ -524,10 +569,10 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   } else if(id==43u || id==44u) {
     // A long board crossing an east-west span has its grain along Z.
     // Perturb the fibers with the same tileable masks as the stain.
-    let plank=select(world.xz,world.zx,id==44u);
-    let warp=textureSampleLevel(brush,wrap,plank*vec2f(.136,.514),0.);
-    let uv=plank*vec2f(.17,.752)+vec2f(0.,.094*warp.r+.029*warp.g);
-    let fibers=textureSampleLevel(brush,wrap,uv,0.);
+    var plank=floorUV;
+    if(id==44u){plank=swapAxes(plank);}
+    let warp=mask(plank,vec2f(.136,.514),vec2f(0.));
+    let fibers=mask(plank,vec2f(.17,.752),vec2f(0.,.094*warp.r+.029*warp.g));
     let resolve=1.-smoothstep(.014,.081,length(footprint));
     let scratch=smoothstep(.625,.835,fibers.a);
     c*=.63+.706*warp.r+resolve*((fibers.a-.5)*.49+scratch*.093);
@@ -597,7 +642,11 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   }
   let rimColor=rim*(.15+.48*max(0.,n.y)+.41*max(0.,dot(-eye,u.sun.xyz)))*u.horizon.rgb;
   var result=c*(irradiance*(1.-metal*.38)+local)+specular+emit+rimColor*(.24+.56*base);
-  if(f.tint.a>1.){
+  if(preview){
+    let inlay=smoothstep(.82,.98,cos(f.p.y*36.));
+    let contour=.18+rim*.81+inlay*.129;
+    result=mix(result*.89,f.tint.rgb*f.tint.rgb*1.52,min(.955,contour));
+  }else if(f.tint.a>1.){
     let impact=clamp(f.tint.a-1.,0.,.584);
     result=result*(1.+1.78*impact)+vec3f(1.78,.642,.217)*impact*(.126+.964*rim);
   }
@@ -746,7 +795,7 @@ fn reflectionColor(q:vec2f,depth:f32,base:vec3f)->vec3f {
  let v=reflect(normalize(ray),n);
  let strength=.21+.38*pow(max(0.,1.-abs(n.y*normalize(ray).y)),2.);
  var distance=.18;
- var above=0.;
+ let size=vec2f(textureDimensions(screen));
  for(var i=0;i<20;i++){
   distance=distance*1.234+.079;
   let p=u.camera*vec4f(origin+v*distance,1.);
@@ -754,11 +803,16 @@ fn reflectionColor(q:vec2f,depth:f32,base:vec3f)->vec3f {
   let pixel=p.xy/p.w*vec2f(.5,-.5)+.5;
   let edge=min(pixel,1.-pixel);
   if(min(edge.x,edge.y)<.01){break;}
-  let value=textureSampleLevel(screen,filterScreen,pixel,0.);
-  let delta=p.w-value.a;
-  if(value.a>.05&&delta>0.&&delta<.628+.267*distance){
+  // Alpha is signed depth. Bilinear depth at the water's edge can invent
+  // a shallow hit between a negative water texel and a distant wall.
+  let z=textureLoad(screen,vec2i(pixel*size),0).a;
+  let delta=p.w-z;
+  let thickness=.628+.267*distance;
+  if(z>.05 && delta>0. && delta<thickness){
    let fade=smoothstep(.01,.08,min(edge.x,edge.y));
-   return mix(base,value.rgb*vec3f(.67,.89,.92),strength*fade);
+   let contact=1.-smoothstep(.72,1.,delta/thickness);
+   let reflected=textureSampleLevel(screen,filterScreen,pixel,0.).rgb;
+   return mix(base,reflected*vec3f(.67,.89,.92),strength*fade*contact);
   }
  }
  return base;
@@ -788,23 +842,30 @@ fn occlude(delta:f32,scale:f32)->f32 {
   let b=tap(q+dx);
   let l=tap(q-dy);
   let r=tap(q+dy);
+  // Preserve the resolved outline. Only soften an isolated, high-contrast
+  // specular outlier, and never replace the water reflection with ground.
   let average=(a.rgb+b.rgb+l.rgb+r.rgb)*.25;
-  let contrast=length(average-c);
-  c=mix(c,average,smoothstep(.051,.29,contrast)*.38);
-  let crease=max(ao(a.a,b.a,depth),ao(l.a,r.a,depth));
-  let span=clamp(49./max(1.,depth),2.,23.);
-  var cavity=0.;
-  for(var i=0;i<5;i++){
-    let phi=f32(i)*.6283185;
-    let delta=vec2f(cos(phi),sin(phi))*texel*span*(.43+.139*f32(i));
-    let z1=tap(q-delta).a;
-    let z2=tap(q+delta).a;
-    let scale=.129+.014*depth;
-    cavity+=ao(z1,z2,depth)*.45+.32*(occlude(depth-z1,scale)+occlude(depth-z2,scale));
+  let highest=max(max(a.rgb,b.rgb),max(l.rgb,r.rgb));
+  let sparkle=length(max(c-highest,vec3f(0.)));
+  if(raw.a>0.){c=mix(c,average,smoothstep(.26,1.12,sparkle)*.32);}
+  // Cavity occlusion is zero once the range fade reaches 22 m.
+  // Avoid ten extra texture samples on the distant landscape and sky.
+  if(depth<22.){
+   let crease=max(ao(a.a,b.a,depth),ao(l.a,r.a,depth));
+   let span=clamp(49./max(1.,depth),2.,23.);
+   var cavity=0.;
+   for(var i=0;i<5;i++){
+     let phi=f32(i)*.6283185;
+     let delta=vec2f(cos(phi),sin(phi))*texel*span*(.43+.139*f32(i));
+     let z1=tap(q-delta).a;
+     let z2=tap(q+delta).a;
+     let scale=.129+.014*depth;
+     cavity+=ao(z1,z2,depth)*.45+.32*(occlude(depth-z1,scale)+occlude(depth-z2,scale));
+   }
+   let rim=step(.24,depth-min(min(a.a,b.a),min(l.a,r.a)));
+   let fade=1.-smoothstep(8.,22.,depth);
+   c*=max(.344,1.-fade*(.135*crease+.132*cavity+.106*rim));
   }
-  let rim=step(.24,depth-min(min(a.a,b.a),min(l.a,r.a)));
-  let fade=1.-smoothstep(8.,22.,depth);
-  c*=max(.344,1.-fade*(.135*crease+.132*cavity+.106*rim));
   let focus=-u.binormal.w;
   if(focus>0.){
    // Gather a soft-focus background and reject samples on the sharp subject.

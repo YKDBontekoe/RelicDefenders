@@ -325,6 +325,7 @@ function Outfitter() {
             <button
               type="button"
               class="marketCard"
+              data-open-pane="2"
               key={kind + i}
               aria-pressed={i === n}
               onClick={() => setChoice(i)}
@@ -732,6 +733,7 @@ function Exchange({ mine, open }: { mine: boolean; open: (s: Section) => void })
                 type="button"
                 key={l.id}
                 class="marketCard"
+                data-open-pane="2"
                 aria-pressed={l.id === current.id}
                 onClick={() => select(l.id)}
               >
@@ -939,6 +941,7 @@ function Publish({ open }: { open: (s: Section) => void }) {
                 <button
                   type="button"
                   class="marketCard"
+                  data-open-pane="2"
                   aria-pressed={assetId(selected) === assetId(g)}
                   onClick={() => {
                     select(assetId(g));
@@ -1038,7 +1041,7 @@ function History() {
         <div class="scroll grow stack tight">
           {entries.length ? (
             entries.map((e) => (
-              <button type="button" class="marketCard" onClick={() => filter(e.name)}>
+              <button type="button" class="marketCard" data-open-pane="2" onClick={() => filter(e.name)}>
                 <div class="grow">
                   <b>{e.name}</b>
                   <small>{new Date(e.time).toLocaleString()}</small>
@@ -1110,6 +1113,12 @@ export function Market() {
   return (
     <Shell
       title="Marketplace"
+      panes={[
+        'Stalls',
+        section === 'History' ? 'Items' : section === 'Publish' ? 'Offer' : 'Stock',
+        section === 'History' ? 'Prices' : 'Details',
+      ]}
+      initialPane={1}
       class="dark marketScreen"
       tools={
         <>
@@ -1132,6 +1141,7 @@ export function Market() {
                 type="button"
                 aria-pressed={section === key}
                 class="marketTab"
+                data-open-pane="1"
                 onClick={() => open(key)}
               >
                 <Icon />

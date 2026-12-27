@@ -1,4 +1,4 @@
-import { defenses, supportDefenses } from '../content';
+import { defenses, mortarDeadZone, supportDefenses } from '../content';
 import type { Action, Tower } from './types';
 import {
   type Arena,
@@ -8,6 +8,7 @@ import {
   type EnemyState,
   at,
   defenseReport,
+  defenseProfile,
   active,
   alive,
   buildOf,
@@ -37,14 +38,15 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
     const cost = m.data.costs[c.slot];
     const stats = combine(buildOf(m).stats, tool.stats);
     const hp = Math.round(def.hp * bonus(stats, 'towerHealth'));
-    const element = tool.element ?? def.element;
+    const profile = defenseProfile(tool.id, stats, tool.element);
+    const { element } = profile;
     if (element && m.build.some((h) => h.classId === 1) && m.build.some((h) => h.classId === 2))
       stats.towerSpeed = (stats.towerSpeed ?? 0) + 15;
     const t: Tower = {
       id: a.uid(),
       owner: v.id,
       hero: active(m).id,
-      kind: tool.id,
+      ...profile,
       ...at(c),
       yaw: c.yaw,
       aim: c.yaw,
@@ -55,11 +57,10 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       branch: -1,
       evolution: -1,
       priority: tool.id === 9 ? 4 : 0,
-      range: def.range * bonus(stats, 'towerRange'),
+
       damage: 0,
       kills: 0,
       disabled: 0,
-      element,
       spent: cost,
       temporary: false,
       repair: stats.repair,
@@ -80,6 +81,7 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       const err = validatePlacement(a.scene, a.world, v, { ...c, slot: 0 });
       if (err) return err;
       Object.assign(t, at(c), { yaw: c.yaw, aim: c.yaw, surface: c.surface ?? 'ground' });
+      delete t.activated;
       tower.due = Math.max(tower.due, a.tick + 12);
       break;
     }
@@ -159,7 +161,7 @@ function score(a: Arena, t: Tower, e: EnemyState) {
 function targets(a: Arena, structure: Structure) {
   const t = structure.view;
   const spec = defenses[t.kind];
-  const arc = (spec.arc * Math.PI) / 360 + Math.min(4, structure.stats.homing ?? 0) * 0.15;
+  const arc = (t.arc ?? defenseProfile(t.kind, structure.stats).arc) * 0.5;
   const from = at(t, t.surface === 'ceiling' ? -0.38 : t.surface === 'wall' ? 0 : 1.04);
   if (t.surface === 'wall') {
     from.x += Math.sin(t.yaw) * 0.3;
@@ -169,7 +171,7 @@ function targets(a: Arena, structure: Structure) {
     const v = e.view;
     if (v.hp <= 0 || (v.hidden && ![1, 4, 7, 13, 20, 22, 23].includes(t.kind)) || !close(v, t, t.range))
       return false;
-    if (t.kind === 10 && within(t, v, 3.8)) return false;
+    if (t.kind === 10 && within(t, v, mortarDeadZone)) return false;
     if (v.flying && [0, 1, 7, 13, 15, 16, 19, 20, 22, 23].includes(t.kind)) return false;
     if (spec.arc < 360 && Math.abs(deltaAngle(t.yaw, toward(t, v))) > arc) return false;
     if ([2, 5, 6, 8, 12, 14, 21].includes(t.kind) && !a.physics.clear(from, centerOf(v))) return false;
@@ -189,10 +191,11 @@ function volley(a: Arena, attack: Attack, t: Tower, targets: EnemyState[], damag
     const to = centerOf(target.view);
     if (t.kind === 9) {
       const perch = plus(at(origin, 1.36), direction(a.tick * 0.05 + n * 2.85), 1.85);
-      a.fx('bolt', perch, 0.12, 7, { to, element: t.element, owner: t.owner });
+      a.fx('bolt', perch, 0.12, 7, { to, element: t.element, owner: t.owner, tower: t.id });
     } else {
       a.fx(beam ? 'beam' : 'shot', origin, beam ? 0.14 : 0.08, beam ? 9 : 5, {
         to,
+        tower: t.id,
         owner: t.owner,
         element: t.element,
       });
@@ -252,7 +255,8 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
     xp[t.kind] = (xp[t.kind] ?? 0) + (healing + repairs) / 20;
     used = true;
   }
-  if (used) a.fx('ring', t, t.range, 14, { owner: t.owner, element: t.element });
+  if (used || t.evolution === 2 || t.evolution === 3 || t.element) t.activated = a.tick;
+  if (used) a.fx('ring', t, t.range, 14, { owner: t.owner, tower: t.id, element: t.element });
 }
 export function runDefenses(a: Arena) {
   for (const structure of a.structures) {
@@ -323,11 +327,12 @@ export function runDefenses(a: Arena) {
       pulse(a, structure, attack, damage, a.roll() < 0.05 + (stats.crit ?? 0) / 100);
       continue;
     }
+    t.activated = a.tick;
     if (
       hazard &&
       (!all.length || hazard.kind === 'anchor' || hazard.kind === 'tether' || hazard.kind === 'roots')
     ) {
-      a.fx('shot', origin, 0.07, 6, { to: hazard.effect, owner: t.owner, element: t.element });
+      a.fx('shot', origin, 0.07, 6, { to: hazard.effect, owner: t.owner, tower: t.id, element: t.element });
       damageZone(a, attack, hazard, damage);
       if (!all.length || t.kind !== 1) continue;
     }
@@ -340,7 +345,7 @@ export function runDefenses(a: Arena) {
       case 0:
       case 16:
         hit(a, attack, target, damage);
-        a.fx('strike', origin, 1.8, 9, { to: target.view, owner: t.owner });
+        a.fx('strike', origin, 1.8, 9, { to: target.view, owner: t.owner, tower: t.id });
         if (t.kind === 16)
           defenseReport(structure).repairs += mend(a, structure.owner, structure, damage * 0.3);
         break;
@@ -372,11 +377,11 @@ export function runDefenses(a: Arena) {
           t,
           t.range,
           14,
-          { to: target.view, owner: t.owner, element: t.element },
+          { to: target.view, owner: t.owner, tower: t.id, element: t.element },
         );
         if (t.kind === 14)
           for (const e of all.slice(0, 6))
-            a.fx('shot', t, 0.08, 6, { to: e.view, owner: t.owner, element: t.element });
+            a.fx('shot', t, 0.08, 6, { to: e.view, owner: t.owner, tower: t.id, element: t.element });
         break;
       case 2:
       case 10: {
@@ -388,7 +393,8 @@ export function runDefenses(a: Arena) {
           attack.heavy = true;
         }
         a.fx('shot', origin, 0.18, delay, {
-          to: t.kind === 2 ? dest : at(dest, 10),
+          tower: t.id,
+          to: at(dest),
           element: t.element,
           owner: t.owner,
         });
@@ -405,7 +411,12 @@ export function runDefenses(a: Arena) {
         break;
       }
       case 5:
-        a.fx('bolt', origin, 0.15, 9, { to: centerOf(target.view), owner: t.owner, element: t.element });
+        a.fx('bolt', origin, 0.15, 9, {
+          to: centerOf(target.view),
+          owner: t.owner,
+          tower: t.id,
+          element: t.element,
+        });
         hit(a, attack, target, damage);
         chain(a, attack, target, damage, 3, 8, 0);
         break;
@@ -422,7 +433,7 @@ export function runDefenses(a: Arena) {
           attract(a, e, t, 0.74);
           hit(a, attack, e, damage);
         }
-        a.fx('pull', t, t.range, 30, { element: t.element, owner: t.owner });
+        a.fx('pull', t, t.range, 30, { element: t.element, owner: t.owner, tower: t.id });
         break;
       case 15: {
         let held = 0;
@@ -432,7 +443,7 @@ export function runDefenses(a: Arena) {
         }
         const xp = structure.owner.earn.defenses;
         if (held) xp[t.kind] = (xp[t.kind] ?? 0) + held / 30;
-        a.fx('ring', t, t.range, 18, { element: t.element, owner: t.owner });
+        a.fx('ring', t, t.range, 18, { element: t.element, owner: t.owner, tower: t.id });
         if (t.branch === 0 || t.evolution === 2 || t.evolution === 3)
           area(a, attack, t, t.range, damage * 0.45);
         break;
@@ -440,7 +451,7 @@ export function runDefenses(a: Arena) {
       case 17:
         for (const e of all.slice(0, 4)) {
           hit(a, attack, e, damage);
-          a.fx('tether', t, 0.13, 12, { to: e.view, owner: t.owner, element: t.element });
+          a.fx('tether', t, 0.13, 12, { to: e.view, owner: t.owner, tower: t.id, element: t.element });
         }
         for (const friend of a.members.values())
           if (close(t, friend.view, t.range)) {
@@ -456,7 +467,7 @@ export function runDefenses(a: Arena) {
         const flank = plus(target.view, direction(target.view.yaw + Math.PI), 1);
         attack.origin = flank;
         attack.stun = 9;
-        a.fx('summon', flank, 1, 24, { owner: t.owner, element: t.element });
+        a.fx('summon', flank, 1, 24, { owner: t.owner, tower: t.id, element: t.element });
         area(a, attack, flank, 3.3, damage);
         break;
       }

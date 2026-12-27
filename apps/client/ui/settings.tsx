@@ -1,11 +1,24 @@
 import { useState } from 'preact/hooks';
 import {
+  ArrowDownToLine,
   BookOpen,
+  ChevronUp,
+  ChevronsRight,
+  ChevronsUp,
+  CircleDot,
+  Crosshair,
+  Ellipsis,
   Eye,
   Gamepad2,
+  Hand,
   Keyboard,
+  LocateFixed,
   Monitor,
+  Radar,
   RotateCcw,
+  RotateCw,
+  Scan,
+  Shield,
   SlidersHorizontal,
   Volume2,
   Maximize,
@@ -29,7 +42,8 @@ import {
   settings,
   type Binding,
 } from '../settings';
-import { ask, back, fail, go, graphics, profile, snap, user } from '../store';
+import { ask, back, go, graphics, profile, snap, user } from '../store';
+import { canFullscreen, fullscreen, toggleFullscreen, touchUI } from '../play/touchViewport';
 import { Button, Head, Panel, Rule, Shell, Tabs } from './common';
 import './settings.css';
 const binds = Object.keys(defaults) as Binding[];
@@ -110,7 +124,7 @@ export function Settings() {
       );
   };
   return (
-    <Shell title="Settings" class="dark systemScreen">
+    <Shell title="Settings" class="dark systemScreen" panes={['Categories', groups[tab]]}>
       <Panel class="settingsNav">
         <nav class="stack scroll grow">
           {groups.map((label, i) => {
@@ -121,6 +135,7 @@ export function Settings() {
                   listening.value = undefined;
                   set(i);
                 }}
+                data-open-pane="1"
                 aria-pressed={i === tab}
               >
                 <Icon />
@@ -161,29 +176,22 @@ export function Settings() {
                     {s ? s.adapter + ' · ' + s.width + ' × ' + s.height : 'Hardware acceleration required'}
                   </small>
                 </div>
-                {document.fullscreenEnabled && (
-                  <Button
-                    onClick={() =>
-                      void (
-                        document.fullscreenElement
-                          ? document.exitFullscreen()
-                          : document.documentElement.requestFullscreen()
-                      ).catch(fail)
-                    }
-                  >
+                {canFullscreen.value && (
+                  <Button onClick={() => void toggleFullscreen()}>
                     <Maximize />
-                    Fullscreen
+                    {fullscreen.value ? 'Exit fullscreen' : 'Fullscreen'}
                   </Button>
                 )}
               </div>
               <Range name="Render resolution" id="scale" from={0.5} to={2} step={0.05} factor={100} />
+              <Toggle name="4× anti-aliasing" id="multisample" />
               <Toggle name="Reduced effects" id="lowEffects" />
               <Toggle name="Reduced motion" id="reducedMotion" />
               <Toggle name="Disable recoil shake" id="steady" />
               <Toggle name="Show performance" id="showStats" />
               <p>
-                Lower render resolution to improve frame rate. The interface stays sharp. Menus at the default
-                setting use extra resolution when available.
+                4× anti-aliasing smooths edges. Turn it off or lower the resolution for a faster frame rate.
+                At 100%, the game adapts to your screen density. The interface stays sharp.
               </p>
             </>
           ) : tab === 1 ? (
@@ -332,14 +340,16 @@ export function Settings() {
     </Shell>
   );
 }
-const tips = [
+const tips = (touch: boolean) => [
   [
     'Protect the Heartstone',
     'Enemies enter at red gates. Track the dotted routes on your tactical map. Losing a Heartstone ends the defense. The first preparation has no time limit.',
   ],
   [
     'Build a kill zone',
-    'Open the tactical map before the wave and select Remote build. Pick a defense, point at the ground, then place it. Try a bolt turret near the first bend. Build a wall with a damaging defense behind it to hold a lane.',
+    touch
+      ? 'Tap the map, then Build. Pick a defense, tap the ground and choose Place. Try a bolt turret near the first bend. Build a wall with a damaging defense behind it to hold a lane.'
+      : 'Open the tactical map before the wave and select Remote build. Pick a defense, point at the ground, then place it. Try a bolt turret near the first bend. Build a wall with a damaging defense behind it to hold a lane.',
   ],
   [
     'Stretch your budget',
@@ -347,11 +357,16 @@ const tips = [
   ],
   [
     'Take the field',
-    'Ready up to start. Click the world to aim. Weapons can fire continuously. Try alternate fire, dodge through attacks and switch weapons while you reload. Hold Interact near a fallen ally to revive them.',
+    touch
+      ? 'Tap Ready to start. Move with your left thumb. Hold Fire with your right thumb and drag to aim. Tap the weapon to switch. Hold the hand prompt near a fallen ally to revive them.'
+      : 'Ready up to start. Click the world to aim. Weapons can fire continuously. Try alternate fire, dodge through attacks and switch weapons while you reload. Hold Interact near a fallen ally to revive them.',
   ],
   [
     'Coordinate a defense',
-    'Ping a lane with the middle mouse button, or draw a route on the map. Stand near a map control and press Interact to change the battlefield. The field guide and inventory leave the fight running.',
+    (touch
+      ? 'Tap the three dots and choose Ping, or draw a route on the map. '
+      : 'Ping a lane with the middle mouse button, or draw a route on the map. ') +
+      'Stand near a map control and interact to change the battlefield. The field guide and inventory leave the fight running.',
   ],
   [
     'Keep your loot',
@@ -366,12 +381,63 @@ const tips = [
     'Train with any enemy in headquarters. Restore rooms to unlock discounts and space. Find gear in the world map’s Loot tab and search the Codex for its source.',
   ],
 ];
+const touchGuide = [
+  [ChevronsUp, 'Move and sprint', 'Drag the left stick farther to sprint. Swipe the world to look around.'],
+  [Crosshair, 'Fire', 'Hold to attack. Drag as you fire to track a moving enemy.'],
+  [Scan, 'Precision aim', 'Tap to zoom in. Tap again to return to the normal view.'],
+  [LocateFixed, 'Target lock', 'Tap to follow a nearby enemy. Tap again to release.'],
+  [Shield, 'Alternate attack', 'Try the secondary attack for your current weapon.'],
+  [RotateCw, 'Reload and switch', 'Tap the circular arrow to reload. Tap the weapon name to switch.'],
+  [ChevronUp, 'Jump', 'Tap again in the air to double jump.'],
+  [ChevronsRight, 'Dodge', 'Move the stick toward safety and tap to evade.'],
+  [ArrowDownToLine, 'Slide', 'Slide while moving to get beneath incoming attacks.'],
+  [
+    Hand,
+    'Interact and revive',
+    'Tap the prompt to talk, collect or use a control. Hold it to revive an ally.',
+  ],
+  [Radar, 'Map and construction', 'Before a wave, tap the map, Build, a defense and a spot, then Place.'],
+  [CircleDot, 'Quick actions', 'Open the wheel to use your ultimate or command your companion.'],
+  [Ellipsis, 'More actions', 'Chat, ping, switch heroes or open your party.'],
+] as const;
+function TouchGuide() {
+  return (
+    <Panel class="settingsNav quickGuide">
+      <h2>Touch controls</h2>
+      <div class="scroll stack grow">
+        {touchGuide.map(([Icon, name, text]) => (
+          <article class="tip">
+            <b>
+              <Icon />
+            </b>
+            <div>
+              <h3>{name}</h3>
+              <p>{text}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+      <Button onClick={back} accent="gold">
+        Return
+      </Button>
+    </Panel>
+  );
+}
 export function Help() {
   const [tab, set] = useState(0);
+  const touch = touchUI.value;
   return (
-    <Shell title="Field guide" class="dark systemScreen">
+    <Shell
+      title="Field guide"
+      class="dark systemScreen"
+      panes={['Field notes', touch ? 'Touch controls' : 'Quick keys']}
+    >
       <Panel class="grow">
-        <Tabs tabs={['First defense', 'Controls', 'Team play']} value={tab} onChange={set} />
+        <Tabs
+          tabs={['First defense', touch ? 'Keyboard' : 'Controls', 'Team play']}
+          value={tab}
+          onChange={set}
+        />
         <div class="scroll stack" key={tab}>
           {tab === 1 ? (
             <div class="grid keyHelp">
@@ -383,15 +449,17 @@ export function Help() {
               ))}
             </div>
           ) : (
-            tips.slice(tab === 2 ? 4 : 0, tab === 2 ? undefined : 4).map(([name, text], i) => (
-              <article class="tip">
-                <b>{i + 1}</b>
-                <div>
-                  <h3>{name}</h3>
-                  <p>{text}</p>
-                </div>
-              </article>
-            ))
+            tips(touch)
+              .slice(tab === 2 ? 4 : 0, tab === 2 ? undefined : 4)
+              .map(([name, text], i) => (
+                <article class="tip">
+                  <b>{i + 1}</b>
+                  <div>
+                    <h3>{name}</h3>
+                    <p>{text}</p>
+                  </div>
+                </article>
+              ))
           )}
         </div>
         <div class="grow" />
@@ -402,37 +470,41 @@ export function Help() {
           </Button>
         </div>
       </Panel>
-      <Panel class="settingsNav quickGuide">
-        <h2>Quick keys</h2>
-        <div class="scroll stack grow">
-          {(
-            [
-              'fire',
-              'alt',
-              'aim',
-              'use',
-              'build',
-              'map',
-              'ready',
-              'dodge',
-              'ping',
-              'inventory',
-              'party',
-              'help',
-            ] as Binding[]
-          ).map((k) => (
-            <div class="row between">
-              <span>{pretty(k)}</span>
-              <kbd>{key(k)}</kbd>
-            </div>
-          ))}
-        </div>
-        <p>Press {cancelKey()} to close the top menu or release your pointer.</p>
-        <Button onClick={() => go('settings')}>
-          <Keyboard />
-          Remap controls
-        </Button>
-      </Panel>
+      {touch ? (
+        <TouchGuide />
+      ) : (
+        <Panel class="settingsNav quickGuide">
+          <h2>Quick keys</h2>
+          <div class="scroll stack grow">
+            {(
+              [
+                'fire',
+                'alt',
+                'aim',
+                'use',
+                'build',
+                'map',
+                'ready',
+                'dodge',
+                'ping',
+                'inventory',
+                'party',
+                'help',
+              ] as Binding[]
+            ).map((k) => (
+              <div class="row between">
+                <span>{pretty(k)}</span>
+                <kbd>{key(k)}</kbd>
+              </div>
+            ))}
+          </div>
+          <p>Press {cancelKey()} to close the top menu or release your pointer.</p>
+          <Button onClick={() => go('settings')}>
+            <Keyboard />
+            Remap controls
+          </Button>
+        </Panel>
+      )}
     </Shell>
   );
 }

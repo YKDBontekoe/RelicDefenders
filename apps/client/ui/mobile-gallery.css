@@ -1,0 +1,545 @@
+/* Split the display in landscape, and stack the preview over a sheet when
+   a 300px controls column would crowd the subject. */
+@media (pointer: coarse), (max-width: 899px), (max-height: 640px) {
+  .shell:has(.galleryStage) {
+    background: linear-gradient(90deg, transparent 40%, #060e1a91 92%);
+  }
+  .shell .stage.galleryStage {
+    grid-template-columns: minmax(0, 1fr) clamp(292px, 44vw, 460px);
+    grid-template-areas:
+      'scene switch'
+      'scene controls';
+  }
+  .galleryStage > .sceneWindow,
+  .conversation .sceneWindow {
+    display: block;
+    grid-area: scene;
+    margin-block: 0 34px;
+    pointer-events: none;
+  }
+  .galleryStage > :is(.centerTrack, .heroFit, .rdHeroStage) {
+    grid-area: scene;
+    margin: 0;
+    min-width: 0;
+    min-height: 0;
+  }
+  .shell .galleryStage > :is(.paneSwitch, .worldSwitch) {
+    grid-area: switch;
+  }
+  .shell .stage.galleryStage > :is(.panel, .worldRail) {
+    grid-area: controls;
+  }
+  .shell .galleryStage .panel {
+    padding: 11px;
+  }
+  .galleryStage .portraitToggle,
+  .galleryStage .centerTrack .icon {
+    min-height: 38px;
+    min-width: 38px;
+  }
+  .galleryStage .mapControls,
+  .galleryStage .modelTools {
+    padding: 0;
+    gap: 2px;
+    max-width: 100%;
+  }
+  .galleryStage :is(.mapControls, .modelTools) span {
+    font-size: 0.9rem;
+  }
+  .creation .originClass {
+    background: linear-gradient(145deg, #162839d1, #081421e8);
+    border-block: 1px solid #ecc8887e;
+    backdrop-filter: var(--frost);
+  }
+  .creation .originClass .scroll {
+    gap: 0.6rem;
+    margin: 0;
+    padding-right: 0;
+    min-height: min(120px, 100%);
+  }
+  .creation .originClass > .kicker {
+    display: none;
+  }
+  .creation .classes {
+    gap: 5px;
+  }
+  .creation .classes button {
+    min-height: 42px;
+    font-size: clamp(11px, 3.68cqw, 15px);
+    padding: 0.1em;
+    gap: 0.25em;
+  }
+  .creation .classes .art {
+    width: 30%;
+  }
+  .creation .className {
+    font-size: 2.38rem;
+    margin: 0;
+  }
+  .creation .classVitals {
+    gap: 1rem;
+    font-size: 1rem;
+  }
+  .creation .classLabel {
+    margin-top: 0.45rem;
+  }
+  .quickEnter {
+    display: block;
+  }
+  .quickEnter .btn {
+    width: 100%;
+  }
+  .creation .heroform > label.stack {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    min-height: 40px;
+    gap: 0.6rem;
+    align-items: center;
+  }
+  .creation .heroform > label input {
+    min-width: 0;
+    padding: 0.3em 0.6em;
+    min-height: 38px;
+    font-size: 16px;
+  }
+  .creation .heroform > .styling {
+    min-height: 130px;
+    gap: 0.5rem;
+  }
+  .creation .styling .step {
+    grid-template-columns: minmax(0, 1fr) 40px minmax(6.7rem, 1.24fr) 40px;
+    gap: 0.28rem;
+  }
+  .creation .step .icon {
+    min-height: 40px;
+    font-size: 1.35rem;
+  }
+  .creation .swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(30px, 1fr));
+  }
+  .creation .swatches button {
+    max-width: 40px;
+    min-width: 30px;
+  }
+  .creation .dyeRow input {
+    height: 36px;
+    width: 50px;
+  }
+  .creation .heroform .resetLook {
+    min-height: 36px;
+  }
+  .rosterPage .rosterKit .art {
+    width: clamp(26px, 6vw, 37px);
+  }
+  .rosterPage .rosterKit {
+    padding-block: 0.6rem;
+  }
+  .rosterPage .rosterKit p {
+    display: block;
+  }
+  .galleryStage .heroFit {
+    --slot-size: clamp(38px, 12cqw, 52px);
+    container-type: size;
+  }
+  .galleryStage .heroFit .heroBuildTitle {
+    top: 0;
+    inset-inline: calc(2 * var(--slot-size) + 6px);
+    overflow: hidden;
+  }
+  .heroFit .heroBuildTitle h2 {
+    font-size: 1.38rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .galleryStage:has(.heroFit) .sceneWindow {
+    margin-block: 30px 12px;
+  }
+  .shell .stage.rdSummary > .sceneWindow {
+    margin-block: 26px 41px;
+  }
+  .galleryStage .rotateBuild {
+    display: none;
+  }
+  .galleryStage .rackColumn {
+    gap: 2px;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    max-height: 24rem;
+  }
+  .galleryStage .rackSlot {
+    width: var(--slot-size);
+    gap: 4px;
+  }
+  .galleryStage .rackSlot > :is(.art, .itemart) {
+    width: min(77%, 15cqh);
+    height: auto;
+  }
+  .galleryStage .rackSlot > span:last-child {
+    --caption: clamp(10px, 2.6cqw, 11px);
+    font-size: var(--caption);
+    letter-spacing: 0;
+  }
+  .galleryStage .rackSlot > span[data-short] {
+    font-size: 0;
+  }
+  .galleryStage .rackSlot > span[data-short]::after {
+    content: attr(data-short);
+    font-size: var(--caption);
+  }
+  .journal .journalPreview {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    align-content: flex-end;
+    gap: 0.24rem;
+    padding: 0;
+  }
+  .journalPreview .row {
+    gap: 0.4rem;
+  }
+  .journalPreview .row > span {
+    display: none;
+  }
+  .journalPreview button.replayDefense {
+    min-height: 40px;
+    padding: 0.33rem 0.67rem;
+  }
+  .journalPreview select {
+    max-width: 56%;
+    min-height: 40px;
+    padding: 0.3em;
+  }
+  /* Keep the native tier picker and replay on one line clear of the base. */
+  .journal .defensePreview:has(.replayDefense) {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 40px 40px;
+    grid-template-areas: 'previous tier replay next';
+    align-items: center;
+    max-width: 32rem;
+    width: 100%;
+    justify-self: center;
+  }
+  .journal .defensePreview:has(.replayDefense) .row {
+    display: contents;
+  }
+  .journal .defensePreview:has(.replayDefense) select {
+    grid-area: tier;
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+  }
+  .journal .defensePreview:has(.replayDefense) .icon:first-child {
+    grid-area: previous;
+  }
+  .journal .defensePreview:has(.replayDefense) .icon:last-child {
+    grid-area: next;
+  }
+  .journal .defensePreview .replayDefense {
+    grid-area: replay;
+    width: 40px;
+    padding: 0;
+  }
+  .journal .defensePreview .replayDefense span {
+    display: none;
+  }
+  .shell .stage.galleryStage:has(.defensePreview) > .sceneWindow {
+    margin-bottom: 46px;
+  }
+  .shell .worldSwitch button svg {
+    color: var(--gold);
+    flex: none;
+  }
+  .worldPage .stage > .worldRail,
+  .worldPage .stage[data-choosing='true'] > .details {
+    display: none;
+  }
+  .worldPage .stage[data-choosing='true'] > .worldRail {
+    display: flex;
+    margin: 0;
+    width: 100%;
+    padding: 10px;
+    background: var(--frosted-panel);
+    overflow: auto;
+  }
+  .worldPage .worldRail > .modes {
+    min-height: min(240px, 100%);
+    padding: 0;
+    margin: 0;
+    gap: 0.35rem;
+  }
+  .worldPage .modes .mode {
+    min-height: 42px;
+    gap: 0.7rem;
+    font-size: 1.07rem;
+  }
+  .worldPage .modes .row {
+    padding-right: 0;
+  }
+  .worldPage .modes .icon {
+    min-height: 36px;
+  }
+  .worldPage .modes input {
+    padding-block: 0.4em;
+  }
+  .worldPage .stage.galleryStage .details {
+    --padX: 10px;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 var(--padX) 10px;
+    gap: 6px;
+    margin: 0;
+    overflow-y: auto;
+    background: var(--frosted-panel);
+  }
+  .worldPage .sceneCard .lands {
+    height: clamp(62px, 9.5dvh, 105px);
+    aspect-ratio: auto;
+  }
+  .worldPage .sceneCard > div {
+    bottom: 0.5rem;
+    right: 3.3rem;
+  }
+  .worldPage .sceneCard h2 {
+    font-size: 1.82rem;
+  }
+  .worldPage .sceneCard .kicker {
+    font-size: 0.77rem;
+    margin-bottom: 0.08em;
+    letter-spacing: 0.08em;
+  }
+  .worldPage .sceneCard .icon {
+    top: 0.35rem;
+    right: 0.3rem;
+    min-width: 42px;
+    min-height: 42px;
+  }
+  .worldPage .facts {
+    gap: 4px;
+    font-size: 0.84rem;
+    flex: none;
+    flex-wrap: wrap;
+  }
+  .worldPage .facts span {
+    gap: 0.35em;
+  }
+  .worldPage .details .tabs button {
+    padding-inline: 0.46em;
+    min-height: 36px;
+  }
+  .worldPage .missionCopy {
+    min-height: 104px;
+    gap: 0.65rem;
+    margin: 0;
+    padding: 0;
+    overscroll-behavior-y: auto;
+  }
+  .worldPage .missionCopy h3 {
+    font-size: 1.24rem;
+  }
+  .worldPage .level {
+    flex: none;
+    padding: 0;
+  }
+  .worldPage .level .icon,
+  .worldPage .level select {
+    min-height: 38px;
+    padding-block: 0;
+  }
+  .worldPage .level .icon {
+    min-width: 40px;
+  }
+  .worldPage .details .cta {
+    margin-top: 0;
+    white-space: nowrap;
+  }
+  .worldPage .centerTrack {
+    margin: 0;
+  }
+  .worldPage .worldPins .pin {
+    width: clamp(24px, 6vmin, 33px);
+  }
+  .worldPins .pin b {
+    display: none;
+  }
+  .worldPins .pin[aria-pressed='true']::before {
+    inset: -35%;
+  }
+  .conversation {
+    display: grid;
+    grid-template-areas: 'scene talk';
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 50vw, 440px);
+    grid-template-rows: minmax(0, 1fr);
+    padding: max(8px, var(--safe-top)) var(--right-pad) max(8px, var(--safe-bottom)) var(--left-pad);
+    align-items: stretch;
+    background: linear-gradient(90deg, transparent 28%, #031123ad 53%, #050e16e8 84%);
+  }
+  .conversation::before,
+  .conversation::after {
+    height: 2px;
+  }
+  .conversation .sceneWindow {
+    margin: 0;
+  }
+  .conversation .speech {
+    grid-area: talk;
+    width: 100%;
+    max-height: 100%;
+    padding: 8px;
+    margin: 0;
+    gap: 0.7rem;
+    overscroll-behavior: contain;
+  }
+  .conversation .speakerTitle {
+    gap: 0.32rem;
+  }
+  .conversation .speakerTitle h1 {
+    font-size: clamp(27px, 6vw, 36px);
+  }
+  .conversation .speakerTitle small {
+    margin-top: 0;
+    font-size: 0.91rem;
+  }
+  .conversation .speech blockquote {
+    font-size: 1.43rem;
+    line-height: 1.25;
+    min-height: 0;
+  }
+  .conversation .answers button {
+    min-height: 42px;
+    padding: 0.42rem 0.65rem;
+    font-size: 1rem;
+  }
+  .conversation .answers kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 519px),
+  (max-width: 899px) and (max-aspect-ratio: 11/10),
+  (pointer: coarse) and (orientation: portrait) {
+  .shell:has(.galleryStage) {
+    background: linear-gradient(180deg, #060e1a48, transparent 25%, #060e1a82 60%);
+  }
+  .shell .stage.galleryStage {
+    grid-template-areas:
+      'scene'
+      'switch'
+      'controls';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, min(41%, 82vw)) auto minmax(0, 1fr);
+  }
+  .shell .stage.galleryStage > .sceneWindow {
+    margin-block: 0 30px;
+  }
+  .shell .stage.galleryStage > .centerTrack {
+    padding-bottom: 4px;
+  }
+  .shell .stage.galleryStage:has(.heroFit) > .sceneWindow {
+    margin-block: 20px 2px;
+  }
+  .shell .stage.galleryStage .heroBuildTitle small {
+    display: none;
+  }
+  .shell .stage.rdSummary {
+    grid-template-rows: minmax(0, 43%) auto minmax(0, 1fr);
+  }
+  .conversation {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 39%) minmax(0, 1fr);
+    grid-template-areas: 'scene' 'talk';
+    background: linear-gradient(transparent 25%, #061221ce 40%, #08101cf0 75%);
+  }
+}
+
+@media (max-height: 520px) {
+  .shell .stage.galleryStage {
+    padding-block: 4px;
+  }
+  .creation .stage .heroform {
+    gap: 4px;
+    padding-block: 5px;
+  }
+  .creation .heroform > .styling {
+    min-height: 66px;
+  }
+  .creation .heroform .resetLook {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    font-size: 0;
+    padding: 0;
+    height: 36px;
+    width: 36px;
+    margin: 0;
+  }
+  .creation .heroform .resetLook svg {
+    width: 18px;
+    height: 18px;
+  }
+  .creation .heroform > label.stack {
+    margin-right: 36px;
+  }
+  .conversation .speakerTitle small {
+    display: none;
+  }
+  .conversation .answers {
+    gap: 0.14rem;
+  }
+}
+@media (max-height: 760px) and (max-width: 899px), (max-height: 640px) {
+  .worldPage .stage.galleryStage[data-choosing='false'] > .details {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-rows: auto auto auto minmax(64px, 1fr) auto;
+    padding-bottom: 5px;
+    gap: 3px 6px;
+  }
+  .worldPage .stage.galleryStage .details > :not(.level, .cta) {
+    grid-column: span 2;
+  }
+  .worldPage .details .sceneCard .lands {
+    height: 55px;
+  }
+  .worldPage .details .missionCopy {
+    min-height: 0;
+    padding-block: 4px;
+  }
+  .worldPage .details .level {
+    min-width: 0;
+    gap: 4px;
+    border: 1px solid var(--line);
+  }
+  .worldPage .level .icon {
+    display: none;
+  }
+  .worldPage .level select {
+    flex: 1;
+    font-size: 16px;
+    width: 100%;
+    padding: 0;
+  }
+  .worldPage .level input {
+    flex: 0 0 56px;
+    width: 56px;
+    padding: 0.2em;
+  }
+  .worldPage .details .btn.cta {
+    gap: 4px;
+    padding: 0.45em 0.3em;
+    font-size: 1rem;
+  }
+  .worldPage .details .btn.cta svg {
+    display: none;
+  }
+}
+@media (max-width: 640px) and (max-height: 415px) {
+  .galleryStage .modelTools span,
+  .galleryStage .mapControls span {
+    display: none;
+  }
+}

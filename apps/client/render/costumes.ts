@@ -857,6 +857,85 @@ function tassets(s: Sculpt, p: Palette) {
   if (mage || strong || shadow) cabochon(s, [0, 0, 0.165], 0.083, trim, glow);
   else buckle(s, [0, 0, 0.159], 0.11, 0.075, trim);
 }
+/** Crown the existing shoulder plates. The same arm guard pivot follows
+ * every class, including the Engineer's single plated shoulder. */
+function thornCrown(s: Sculpt, p: Palette, side: number) {
+  const branch = (points: V[], w: number) =>
+    flute(
+      s,
+      points,
+      (t) => 0.001 + w * (1 - 0.9 * t),
+      (u, t) => tint(blend(0x65302a, 0xffc665, t * t), 0.79 + 0.24 * sin(u * TAU * 3)),
+      Mat.Wood,
+      0.858,
+      [0, 0, 1],
+      6,
+      2,
+      0.11,
+    );
+  const fork: V = [side * 0.141, 0.181, -0.075];
+  branch(
+    [[side * 0.059, 0.058, -0.034], fork, [side * 0.209, 0.216, -0.091], [side * 0.248, 0.315, -0.105]],
+    0.056,
+  );
+  branch([fork, [side * 0.124, 0.234, -0.094], [side * 0.133, 0.297, -0.11]], 0.025);
+  branch(
+    [
+      [side * 0.094, 0.096, 0.044],
+      [side * 0.193, 0.12, 0.058],
+      [side * 0.249, 0.18, 0.031],
+    ],
+    0.035,
+  );
+  for (const d of sides) {
+    for (let j = 0; j < (s.detail ? 3 : 2); j++) {
+      const z = d * (0.117 - 0.007 * j);
+      strand(
+        s,
+        [
+          [side * 0.022, 0.027 + j * 0.024, z * 0.51],
+          [side * 0.112, 0.048 + j * 0.032, z],
+          [side * (0.196 + j * 0.008), 0.007 + j * 0.043, z * 1.072],
+        ],
+        0.048,
+        [0x155244, 0x458245, 0x9dc73c][j],
+        [0, 0, 1],
+        0.48,
+        Mat.Leaf,
+      );
+    }
+    const x = side * 0.068;
+    s.crystal([x, 0.073, d * 0.149], 0.049, 0.163, p.trim, Mat.Brass, 4);
+    s.crystal([x, 0.076, d * 0.168], 0.032, 0.127, 0xa2f76c, Mat.Crystal, 4);
+  }
+  s.crystal([side * 0.184, 0.174, -0.055], 0.023, 0.103, 0xa2f76c, Mat.Light, 5);
+}
+
+function millGear(s: Sculpt, p: Palette, side: number) {
+  const bronze = 0xd8873c;
+  // Face the wheel diagonally. Its teeth should break the roof line of the
+  // shoulder from the over-the-shoulder camera as well as in the Codex.
+  s.group(T(side * 0.106, 0.079, 0, side * 0.628, PI / 2), () => {
+    cog(s, O, 0.16, bronze, 10, 0.092);
+    for (const d of sides) {
+      s.cylinder([0, d * 0.058, 0], 0.052, 0.038, steel, Mat.Metal, 8);
+      s.cylinder([0, d * 0.079, 0], 0.035, 0.016, 0x85ecff, Mat.Light, 6);
+      if (s.detail) {
+        s.hoop([0, d * 0.047, 0], 0.114, 0.006, p.rim, Mat.Brass, 16, 3);
+        for (let j = 0; j < 5; j++) {
+          const a = (TAU * j) / 5;
+          s.cylinder([sin(a) * 0.081, d * 0.053, cos(a) * 0.081], 0.009, 0.012, p.trim, Mat.Brass, 5);
+        }
+      }
+    }
+  });
+  for (const d of sides)
+    s.group(T(side * 0.167, -0.017, d * 0.059, 0, 0, side * 0.264), () => {
+      s.box(O, [0.092, 0.097, 0.107], iron, Mat.Metal, 0.014);
+      s.box([side * 0.046, -0.006, 0], [0.014, 0.031, 0.079], p.trim, Mat.Brass);
+    });
+}
+
 function pauldron(s: Sculpt, p: Palette, side: number, a: Appearance) {
   const { strong, mage, maker, scout, shadow, dwarf, trim, rim, main, shade, metal, glow } = p;
   if (maker && side === 1) return;
@@ -897,6 +976,13 @@ function pauldron(s: Sculpt, p: Palette, side: number, a: Appearance) {
       piping(s, 24, (t) => plate(t, 0.102, layer), 0.0025, trim);
       for (const j of [0.22, 0.367, 0.49, 0.632, 0.778]) bolt(s, plate(j, 0.128, layer), 0.008, trim);
     }
+  }
+  if (a.armor === 2 || a.armor === 3) {
+    s.group(T(0, 0, 0, 0, 0, 0, size, size * (dwarf ? 1.28 : 1), size), () => {
+      if (a.armor === 2) thornCrown(s, p, side);
+      else millGear(s, p, side);
+    });
+    return;
   }
   if (strong || shadow || mage) {
     const color = shadow ? metal : trim;

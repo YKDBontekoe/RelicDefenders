@@ -53,8 +53,27 @@
   color: #fff;
   background: #476d96a0;
 }
+.journalPreview :is(button, select) {
+  pointer-events: auto;
+}
+.journalPreview button.replayDefense {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  color: var(--gold);
+  border-radius: 2rem;
+  background: #d3ac5320;
+  border: 1px solid #deb96a6b;
+  padding: 0.48rem 0.91rem;
+  font: inherit;
+}
+.journalPreview button.replayDefense:hover {
+  background: #d3ac5338;
+}
 .journalPreview select {
-  width: min(16rem, 70%);
+  width: min(18rem, 87%);
+  text-overflow: ellipsis;
 }
 body:has(.journalPreview.silhouette) #world {
   filter: grayscale(0.85) brightness(0.42) contrast(1.45);
@@ -149,5 +168,32 @@ body:has(.journalPreview.silhouette) #world {
   }
   .journal .journalAwards b {
     font-size: 0.9rem;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 641px) and (pointer: fine) {
+  /* Measure the actual gap between the catalog and details. A rotating
+     ballista needs more horizontal room than a standing suit of armor. */
+  .journal .stage.galleryStage:has(.defensePreview) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'catalog model facts';
+  }
+  .journal .stage:has(.defensePreview) > .buildRail {
+    grid-area: catalog;
+  }
+  .journal .stage:has(.defensePreview) > .buildSide {
+    grid-area: facts;
+  }
+  .journal .stage > .defensePreview {
+    grid-area: model;
+    min-width: 0;
+  }
+  .journal .stage:has(.defensePreview) > .sceneWindow {
+    display: block;
+    pointer-events: none;
+    grid-area: model;
+    margin-bottom: 6.4rem;
   }
 }

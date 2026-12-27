@@ -124,6 +124,8 @@ function defense(
 ) {
   return { name, description, cost, du, damage, interval, range, hp, element, radius, arc, surface, block };
 }
+/** Horizontal clearance required for a mortar shot, in world metres. */
+export const mortarDeadZone = 3.8;
 export const defenses = [
   defense(
     'Iron wall',
@@ -212,7 +214,18 @@ export const defenses = [
     360,
     'any',
   ),
-  defense('Mortar', 'Bombard packs from above. Weak at close range.', 115, 9, 125, 58, 21, 340, 1, 0.98),
+  defense(
+    'Mortar',
+    'Bombard packs from above. Cannot fire inside the inner ring.',
+    115,
+    9,
+    125,
+    58,
+    21,
+    340,
+    1,
+    0.98,
+  ),
   defense(
     'Repair station',
     'Mend allies and repair nearby structures.',

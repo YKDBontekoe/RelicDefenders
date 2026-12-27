@@ -1,5 +1,5 @@
 import { Navigation } from './navigation';
-import { daily, enemies, featured, maps, modes } from '../content';
+import { daily, defenses, enemies, featured, maps, modes } from '../content';
 import { layout, type Layout, type Point } from '../content/layout';
 import { random } from '../content/random';
 import { buildPrice } from './build';
@@ -112,10 +112,21 @@ export const buildOf = (m: Member) => m.build[m.view.active];
 export const equipped = (m: Member) => buildOf(m).weapons[active(m).weapon];
 export const movementStats = (m: Member) =>
   m.slow > 0 ? combine(buildOf(m).stats, { move: -45 }) : (buildOf(m).stats ?? {});
+export function defenseProfile(kind: number, stats: Stats, element = defenses[kind].element) {
+  const spec = defenses[kind];
+  const arc =
+    spec.arc === 360
+      ? 2 * Math.PI
+      : Math.min(2 * Math.PI, (spec.arc * Math.PI) / 180 + Math.min(4, stats.homing ?? 0) * 0.3);
+  return { kind, range: spec.range * bonus(stats, 'towerRange'), arc, element };
+}
 export function refreshPrivate(m: Member) {
   const build = buildOf(m);
   m.data.costs = build.defenses.map((t) =>
     buildPrice(t.id, (build.stats?.towerCost ?? 0) + (t.stats?.towerCost ?? 0)),
+  );
+  m.data.placement = build.defenses.map((t) =>
+    defenseProfile(t.id, combine(build.stats, t.stats), t.element),
   );
   m.data.mobility = build.mobility ?? [];
   m.data.stats = movementStats(m);
@@ -401,7 +412,17 @@ export class Arena {
     options: Partial<
       Pick<
         Effect,
-        'element' | 'owner' | 'hostile' | 'crit' | 'amount' | 'to' | 'text' | 'weapon' | 'victim' | 'impact'
+        | 'element'
+        | 'owner'
+        | 'hostile'
+        | 'crit'
+        | 'amount'
+        | 'to'
+        | 'text'
+        | 'weapon'
+        | 'tower'
+        | 'victim'
+        | 'impact'
       >
     > = {},
     required = false,

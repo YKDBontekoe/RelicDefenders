@@ -1,7 +1,8 @@
 import { type ComponentChildren, type JSX } from 'preact';
-import { useLayoutEffect } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
+import { Preview } from './preview';
 import { cancelKey } from '../settings';
-import { ChevronLeft, ChevronRight, LockKeyhole, Settings, Star, Users, X } from 'lucide-preact';
+import { ChevronLeft, ChevronRight, Coins, LockKeyhole, Settings, Star, Users, X } from 'lucide-preact';
 import { currencies, CurrencyMark } from './insignia';
 import { abilities, classes, defenses, elements, pets, weapons } from '../../../packages/content';
 import {
@@ -205,6 +206,24 @@ export function Purse({ balances }: { balances?: Partial<Money> }) {
     </div>
   ) : null;
 }
+export function HeaderPurse() {
+  const [open, show] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        class="walletToggle"
+        aria-label="Balances"
+        aria-expanded={open}
+        onClick={() => show(!open)}
+        onBlur={() => show(false)}
+      >
+        <Coins />
+      </button>
+      <Purse />
+    </>
+  );
+}
 export function Header({
   title,
   children,
@@ -223,7 +242,7 @@ export function Header({
       <h2>{title}</h2>
       {children}
       <div class="grow" />
-      {profile.value && <Purse />}
+      {profile.value && <HeaderPurse />}
       {account && (
         <Button accent="bare" onClick={() => go('party')}>
           <Users />
@@ -238,16 +257,57 @@ export function Header({
     </header>
   );
 }
+type Sections = {
+  /** Parallel desktop columns become labelled, independently scrollable panes. */
+  panes?: string[];
+  initialPane?: number;
+  gallery?: boolean;
+};
+export function Stage({
+  panes,
+  initialPane = 0,
+  children,
+  gallery,
+  class: cls = '',
+}: Kids & Sections & { class?: string }) {
+  const [active, select] = useState(initialPane);
+  const index = panes && active < panes.length ? active : 0;
+  return (
+    <div
+      class={`stage ${cls} ${panes ? 'paneStage' : ''} ${gallery ? 'galleryStage' : ''}`}
+      data-pane={panes ? index : undefined}
+      onClick={(event) => {
+        if (!(event.target instanceof Element) || !panes) return;
+        const next = event.target.closest('button')?.closest<HTMLElement>('[data-open-pane]')
+          ?.dataset.openPane;
+        if (next !== undefined && panes[+next]) select(+next);
+      }}
+    >
+      {panes && panes.length > 1 && (
+        <nav class="paneSwitch" aria-label="Panels">
+          {panes.map((label, i) => (
+            <button type="button" aria-pressed={i === index} onClick={() => select(i)}>
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
+      {children}
+      {gallery && <Preview />}
+    </div>
+  );
+}
 export function Shell({
   children,
   title,
   class: cls = '',
   tools,
-}: Kids & { title: string; class?: string; tools?: ComponentChildren }) {
+  ...sections
+}: Kids & Sections & { title: string; class?: string; tools?: ComponentChildren }) {
   return (
     <main class={'shell ' + cls}>
       <Header title={title}>{tools}</Header>
-      <div class="stage">{children}</div>
+      <Stage {...sections}>{children}</Stage>
     </main>
   );
 }

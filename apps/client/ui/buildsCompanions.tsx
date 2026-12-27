@@ -244,6 +244,7 @@ export function Runes() {
   return (
     <Shell
       title="Rune Laboratory"
+      panes={['Runes', 'Study', 'Sockets']}
       class="dark buildScreen"
       tools={<Button onClick={() => go('inventory')}>Inventory</Button>}
     >
@@ -261,6 +262,7 @@ export function Runes() {
                       type="button"
                       key={v.id}
                       class="buildItem"
+                      data-open-pane="1"
                       aria-pressed={v === r}
                       onClick={() => select(v.id)}
                     >
@@ -518,13 +520,25 @@ export function Pets() {
       codex.find((d) => d.category === 'Pets' && d.kind === n)!,
     );
   return (
-    <Shell title="Pet Sanctuary" class="buildScreen" tools={<HeroChoice />}>
+    <Shell
+      title="Pet Sanctuary"
+      gallery
+      panes={['Sanctuary', tab ? 'Hatch' : 'Training']}
+      class="buildScreen"
+      tools={<HeroChoice />}
+    >
       <Panel class="buildRail">
         <Tabs value={tab} onChange={change} tabs={['Companions', 'Eggs']} />
         <div class="scroll grow stack tight">
           {!tab
             ? p.pets.map((v) => (
-                <button type="button" class="buildItem" aria-pressed={v === pet} onClick={() => select(v.id)}>
+                <button
+                  type="button"
+                  class="buildItem"
+                  data-open-pane="1"
+                  aria-pressed={v === pet}
+                  onClick={() => select(v.id)}
+                >
                   <Art sheet="pets" n={v.kind} />
                   <div class="grow">
                     <b>{pets[v.kind].name}</b>
@@ -536,7 +550,13 @@ export function Pets() {
                 </button>
               ))
             : pets.map((v, i) => (
-                <button type="button" class="buildItem" aria-pressed={kind === i} onClick={() => pick(i)}>
+                <button
+                  type="button"
+                  class="buildItem"
+                  data-open-pane="1"
+                  aria-pressed={kind === i}
+                  onClick={() => pick(i)}
+                >
                   <Art sheet="pets" n={i} />
                   <div class="grow">
                     <b>{v.name}</b>

@@ -299,6 +299,8 @@ export interface Tower extends Point {
   kind: number;
   yaw: number; // placement angle
   aim: number; // live turret angle
+  /** Last server tick that started an attack, service or reflection. */
+  activated?: number;
   surface: 'ground' | 'wall' | 'ceiling';
   hp: number;
   maxHp: number;
@@ -307,6 +309,8 @@ export interface Tower extends Point {
   evolution: number; // -1 until tier 5
   priority: number;
   range: number;
+  /** Full targeting angle including guidance, in radians. Defaults to the catalog angle. */
+  arc?: number;
   damage: number; // cumulative
   kills: number;
   disabled: number;
@@ -378,6 +382,8 @@ export interface Effect extends Point {
   crit?: boolean;
   /** Weapon that produced this trail. Confirmed impacts use impactOf instead. */
   weapon?: number;
+  /** Direct activation only. Ricochets and secondary effects keep their own origins. */
+  tower?: number;
   /** Enemy id and compact contact details on confirmed hit sparks and deaths. */
   victim?: number;
   impact?: number;
@@ -437,6 +443,13 @@ export interface Snapshot {
 export interface Drop extends Point {
   loot: Loot;
 }
+export interface DefenseProfile {
+  kind: number;
+  range: number;
+  /** Full firing angle in radians. */
+  arc: number;
+  element: number;
+}
 export interface PrivateState {
   /** Authoritative totals. Unlike client receipts, these survive a socket reconnect. */
   secured?: {
@@ -452,6 +465,8 @@ export interface PrivateState {
   stats: Stats;
   mobility: Mobility[];
   costs: number[];
+  /** Active deck slots only. Other players see these properties on placed towers. */
+  placement?: DefenseProfile[];
   drops: Drop[];
   risk: Loot[];
   banked: Loot[];

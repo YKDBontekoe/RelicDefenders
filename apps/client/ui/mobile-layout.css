@@ -1,0 +1,460 @@
+/* Desktop keeps parallel panes. Compact screens show a single selectable
+   pane beside or below an unobstructed area of the same WebGPU canvas. */
+
+.sceneWindow,
+.paneSwitch,
+.worldSwitch,
+.quickEnter,
+.walletToggle {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 899px), (max-height: 640px) {
+  :is(.shell, .login, .scrim) :is(button, input, select, textarea, summary) {
+    touch-action: manipulation;
+  }
+  :is(.shell, .login, .scrim)
+    :is(textarea, input:not([type='checkbox'], [type='range'], [type='color']), select) {
+    font-size: 16px;
+  }
+  .shell:not(.camp) > header .icon,
+  .shell .tabs button,
+  .shell .btn,
+  .login .icon,
+  .modal .btn {
+    min-height: 40px;
+  }
+  .shell :is(.scroll, .panel, .tabs) {
+    overscroll-behavior: contain;
+  }
+  .shell input,
+  .login input,
+  .modal input {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .shell,
+  .login,
+  .conversation {
+    --edge: clamp(8px, 2vw, 18px);
+    --gap: 8px;
+    --header: clamp(46px, 7dvh, 60px);
+    --frost: blur(13px) saturate(1.06);
+    --frosted-panel: linear-gradient(160deg, #102436ee, #0b1524e8 70%, #131824e6);
+    --left-pad: max(var(--edge), var(--safe-left));
+    --right-pad: max(var(--edge), var(--safe-right));
+  }
+  .shell,
+  .login {
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
+  }
+  .shell > header {
+    position: relative;
+    height: var(--header);
+    padding-inline: var(--left-pad) var(--right-pad);
+    z-index: 6;
+    gap: 5px;
+  }
+  .shell header h2 {
+    font-size: clamp(20px, 5vw, 26px);
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .shell > header .icon,
+  .walletToggle {
+    min-width: 38px;
+    min-height: 40px;
+    font-size: 1.26rem;
+    color: var(--gold);
+    flex: none;
+  }
+  .shell header .icon:first-child {
+    padding: 0;
+    margin-right: 3px;
+  }
+  .shell header .crest {
+    width: 35px;
+  }
+  .shell > header .btn {
+    gap: 0.4em;
+    padding-inline: 5px;
+    max-width: 32vw;
+  }
+  .shell header h2 + select {
+    margin: 0;
+    max-width: min(28vw, 220px);
+    padding: 0.4em;
+    min-height: 38px;
+    flex-shrink: 0;
+    text-overflow: ellipsis;
+    color: var(--gold);
+  }
+  .walletToggle {
+    display: flex;
+  }
+  .shell > header .money {
+    display: none;
+  }
+  .walletToggle[aria-expanded='true'] {
+    color: var(--arc);
+  }
+  .shell header .walletToggle[aria-expanded='true'] + .money {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.8rem;
+    background: var(--frosted-panel);
+    box-shadow: var(--shine);
+    border-block: 1px solid #dfbf8973;
+    padding: 1rem;
+    position: absolute;
+    top: 100%;
+    right: var(--right-pad);
+    max-width: calc(100vw - var(--left-pad) - var(--right-pad));
+    flex-wrap: wrap;
+  }
+  .shell header .walletToggle[aria-expanded='true'] + .money > span::before {
+    content: attr(title);
+    color: var(--paper);
+    padding-right: 1.26rem;
+    margin-right: auto;
+  }
+  .shell .panel {
+    --padX: 12px;
+    padding: 12px;
+    gap: 0.64rem;
+    scroll-padding: 10px;
+  }
+  .shell .panel > h2 {
+    font-size: 1.9rem;
+    overflow-wrap: anywhere;
+  }
+  .shell .panel > .scroll {
+    padding-right: 3px;
+    margin-right: -3px;
+  }
+  .shell .btn,
+  .shell .tabs button {
+    padding: 0.54em 0.78em;
+  }
+  .shell .panel .btn {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .shell .row > :is(.btn, select) {
+    flex-shrink: 1;
+  }
+  .shell .tabs button {
+    min-width: min-content;
+  }
+  .shell .stage:not(.campStage) {
+    margin: 0;
+    width: 100%;
+    padding: var(--gap) var(--right-pad) var(--gap) var(--left-pad);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: stretch;
+    column-gap: var(--gap);
+    row-gap: 0;
+  }
+  .shell :is(.paneSwitch, .worldSwitch) {
+    display: flex;
+    grid-area: 1 / 1;
+    z-index: 3;
+    background: linear-gradient(100deg, #101c2dda, #050e1dea);
+    border-top: 1px solid #e8c59061;
+    pointer-events: auto;
+  }
+  .shell :is(.paneSwitch, .worldSwitch) button {
+    flex: 1;
+    white-space: nowrap;
+    color: #e0e5f0;
+    min-height: clamp(38px, 6dvh, 48px);
+    font-size: 1rem;
+    gap: 0.4em;
+    padding: 0.3rem;
+  }
+  .shell :is(.paneSwitch, .worldSwitch) button + button {
+    border-left: 1px solid var(--line);
+  }
+  .shell .paneSwitch [aria-pressed='true'],
+  .worldSwitch button:first-child {
+    color: var(--gold);
+    background: linear-gradient(transparent, #ffdc8c26);
+    box-shadow: inset 0 2px #efc682af;
+  }
+  .shell .paneStage > :is(.buildColumns, .marketLayout) {
+    display: contents;
+  }
+  .shell .paneStage:not(.galleryStage) .panel:not(.modal) {
+    grid-area: 2 / 1;
+  }
+  .shell .paneStage .panel:not(.modal) {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 0;
+    max-height: 100%;
+    margin: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .paneStage[data-pane='0'] .panel:not(.modal, :first-of-type),
+  .paneStage[data-pane='1'] .panel:not(.modal, :nth-of-type(2)),
+  .paneStage[data-pane='2'] .panel:not(.modal, :nth-of-type(3)) {
+    display: none;
+  }
+  .paneStage .panel {
+    background: var(--frosted-panel);
+  }
+  .paneStage .panel > :is(.scroll, .stack, .community) {
+    min-height: min(10rem, 100%);
+  }
+  .paneStage .panel > :not(.scroll, .stack, .community) {
+    flex-shrink: 0;
+  }
+  .paneStage .panel > .tabs {
+    width: 100%;
+  }
+  .paneStage .panel .scroll {
+    overscroll-behavior-y: auto;
+  }
+  .paneStage .panel > :is(.kicker, h2) + .scroll {
+    min-height: min(9rem, 100%);
+  }
+  .pref,
+  .padBinding {
+    min-height: 44px;
+    padding: 0.45rem 0;
+  }
+  .pref.slider input {
+    height: 36px;
+  }
+  .pref select {
+    max-width: 64%;
+  }
+  .settingsNav nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(162px, 1fr));
+    align-content: start;
+  }
+  .settingsNav nav .btn {
+    min-height: 46px;
+  }
+  .shell .tip {
+    padding: 0.75rem;
+    gap: 0.65rem;
+  }
+  .buildScreen .stack .grid.forgeMenu {
+    grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  }
+  .fortressView .roomTitle {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr);
+    text-align: left;
+    padding: 8px;
+    gap: 0.35rem 1rem;
+  }
+  .fortressView .roomTitle .art {
+    grid-row: 1 / 4;
+    width: 58px;
+    margin: 0;
+  }
+  .fortressView .roomTitle h2 {
+    font-size: 1.84rem;
+  }
+  .accountMain {
+    gap: 0.8rem;
+  }
+  .accountMain img {
+    width: 3.8rem;
+  }
+  .accountMain > div {
+    min-width: 0;
+  }
+  .shell .community {
+    min-height: 16rem;
+  }
+  .friendsPanel .offerSide {
+    min-width: 0;
+  }
+  .modal,
+  .pausePanel {
+    width: min(94vw, 32rem);
+    max-height: calc(var(--viewport-height) - var(--safe-top) - var(--safe-bottom) - 16px);
+    overflow: auto;
+    gap: 0.8rem;
+    padding: 1rem;
+  }
+  .modal > *,
+  .pausePanel > .scroll {
+    flex: none;
+  }
+  .modal .row {
+    flex-wrap: wrap;
+  }
+  .modal .row > h2 {
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  .notices {
+    width: min(35rem, 95vw);
+    bottom: max(8%, var(--safe-bottom));
+  }
+  .notices > div {
+    padding: 0.55rem 1rem;
+  }
+  .rdReport header :is(h2, .crest),
+  .rdReport header .rdHistoryLink span {
+    display: none;
+  }
+  .rdReport header .tabs {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .rdReport .rdStage {
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .rdReport header :is(.rdHistoryLink, .tabs button) {
+    padding-inline: 0.46rem;
+  }
+  .rdReport .rdActions {
+    gap: 5px;
+    padding: 0 var(--right-pad) 5px var(--left-pad);
+    overflow-x: auto;
+    flex: none;
+    pointer-events: auto;
+  }
+  .rdReport .rdActions .btn {
+    flex: none;
+    min-width: 0;
+  }
+  .rdReport .rdActions > .grow {
+    flex: 1;
+  }
+  .rdReport .rdHeroStage {
+    position: static;
+    grid-area: scene;
+    padding: 0;
+    z-index: 1;
+  }
+  .rdReport .rdHeroStage .rdChampion {
+    display: block;
+    padding: 6px;
+    max-width: 100%;
+  }
+  .rdReport .rdChampion h3 {
+    font-size: 1.18rem;
+    line-height: 1;
+  }
+  .rdReport .rdOutcome h1 {
+    font-size: clamp(24px, 5vmin, 33px);
+  }
+  .rdReport .rdChampion .row {
+    flex-wrap: wrap;
+    justify-content: center;
+    font-size: 0.9rem;
+    gap: 5px;
+  }
+  .rdReport .rdGallery {
+    grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  }
+  .rdReport .rdFieldHolder {
+    min-height: min(300px, 58dvh);
+  }
+  .rdHistory .rdRecordDetails .tabs {
+    overflow: auto;
+  }
+  .shell .rdValues {
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  }
+  .rdCelebrate .sceneWindow {
+    display: block;
+    position: absolute;
+    inset: 20% var(--safe-right) 22% var(--safe-left);
+    pointer-events: none;
+  }
+  .rdCelebrate {
+    padding: max(4dvh, var(--safe-top)) var(--safe-right) max(3dvh, var(--safe-bottom)) var(--safe-left);
+  }
+}
+
+@media (max-width: 500px) {
+  .shell > header:has(h2 + select) {
+    gap: 2px;
+  }
+  .shell header h2:has(+ select) {
+    font-size: clamp(16px, 5vw, 21px);
+  }
+  .shell header .btn:has(svg) {
+    width: 36px;
+    font-size: 0;
+    padding: 0;
+  }
+  .shell header .btn:has(svg) svg {
+    width: 18px;
+    height: 18px;
+  }
+  .shell header h2 + select {
+    max-width: clamp(67px, 100vw - 262px, 130px);
+    padding-inline: 3px;
+    font-size: 16px;
+  }
+  .shell header h2 + select:has(+ .grow) {
+    max-width: clamp(72px, 100vw - 238px, 39vw);
+  }
+  .shell .rdHistoryLink {
+    width: 30px;
+  }
+  .shell.rdReport header {
+    gap: 0;
+  }
+  .shell.rdReport header .tabs button {
+    font-size: min(3.55vw, 0.9rem);
+    padding-inline: clamp(2px, 5vw - 14px, 5px);
+  }
+  .shell .grid.keyHelp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell .grid.cols3,
+  .shell .grid.cols4 {
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  }
+  .shell .settingsNav .btn {
+    min-height: 44px;
+  }
+  .shell .pref.slider {
+    display: grid;
+    grid-template-columns: 1fr 5rem;
+    gap: 4px;
+  }
+  .shell .pref.slider input {
+    width: 100%;
+    height: 30px;
+    grid-row: 2;
+    grid-column: span 2;
+  }
+  .shell .pref.slider b {
+    justify-self: end;
+  }
+  .shell .rdActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shell .rdActions .grow {
+    display: none;
+  }
+  .shell .rdActions .btn {
+    padding: 0.38em;
+    gap: 0.32em;
+  }
+  .rdReport .rdActions .btn:nth-of-type(5) {
+    grid-column: span 2;
+  }
+}

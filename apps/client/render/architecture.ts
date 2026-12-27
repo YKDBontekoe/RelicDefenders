@@ -1,3 +1,4 @@
+import { gateMount, portalChamber } from './portals';
 import { causeway, stairway } from './crossings';
 import type { Region } from './regions';
 import type { Stage, Environment } from './pipeline';
@@ -43,7 +44,7 @@ export function ogee(s: Sculpt, h: number, r: number, d: number, c: number, trim
   const n = 19;
   for (let i = 0; i < n; i++) {
     const a = (i / n - 0.5) * PI,
-      b = ((i + 1) / n - 0.5) * PI - 0.006;
+      b = ((i + 1) / n - 0.5) * PI;
     const key = i === (n - 1) / 2;
     const hi = r + (key ? 0.497 : 0.376),
       lo = r - (key ? 0.238 : 0);
@@ -532,6 +533,7 @@ export function keepGate(s: Sculpt, r: Region, corrupt = true, mobile = false) {
     s.box([0, 0, 0.297], [0.269, 0.269, 0.077], c, Mat.Light, 0.034);
   });
   if (mobile) return;
+  if (corrupt) return portalChamber(s, r);
   const at = (a: number): V => [1.992 * sin(a), 2.402 + 1.967 * cos(a), 0.023];
   for (let i = 0; i < 19; i++) {
     const a = (i / 19 - 0.5) * PI,
@@ -657,7 +659,12 @@ export function boundary(stage: Stage, r: Region, scene: Layout, map: number, lo
     stage.draw(
       'gate/' + r.roof,
       (s) => keepGate(s, r),
-      T(a[0] - 0.674 * sin(yaw), a[1] - 0.052, a[2] - 0.674 * cos(yaw), yaw),
+      gateMount(a, yaw),
+      0xffffff,
+      1,
+      'opaque',
+      undefined,
+      low ? 0 : 1,
     );
   }
   if (map === 6 || overhead) return;

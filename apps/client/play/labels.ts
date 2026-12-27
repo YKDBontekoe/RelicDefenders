@@ -7,6 +7,10 @@ import { clamp, distance2 } from '../../../packages/sim/move';
 import { graphics, localPlayer, mapView, me, page, pocket } from '../store';
 import { settings, padActive } from '../settings';
 import {
+  aiming,
+  selectTower,
+  moveTower,
+  placementPreview,
   building,
   cursor,
   heatmap,
@@ -17,11 +21,14 @@ import {
   training,
   practicingUntil,
 } from './controls';
+import { mapReticle, pathMarkers, reachMarker, towerBadge } from './tacticalMarkers';
 import { hitFeedback, contact } from './feedback';
 import { drawReticle, shotNumber } from './reticle';
 import { scene } from './prediction';
 import { compass, type Cue } from './compass';
 import { LabelSpace, attentionOrder, combineHit, miniLayout, type FloatHit } from './labelSpace';
+import { touchMini } from './touch';
+import { safeInsets, touchUI } from './touchViewport';
 
 const colors = ['#ffd499', '#fd8767', '#70dafe', '#cd9bff', '#c6ff8c'];
 const teal = '#69fff5',
@@ -156,17 +163,28 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
   const now = performance.now();
   hitFeedback.ingest(s, p.id, now);
   if (!map) {
-    const { cx, cy, radius } = miniLayout(W, H, unit, pref.hud, pref.minimapLeft, pref.safeWidth);
+    const mobile = touchUI.peek();
+    const { cx, cy, radius } = mobile
+      ? touchMini(W, H, pref.minimapLeft, safeInsets)
+      : miniLayout(W, H, unit, pref.hud, pref.minimapLeft, pref.safeWidth);
     space.reserve(cx, cy, radius * 2 + 16, radius * 2 + 16);
     space.reserve(W / 2, H / 2, 54 * unit, 52 * unit);
     const edge = (W - Math.min(W, pref.safeWidth)) / 2;
     const statusX = pref.minimapLeft ? W - edge - 151 * unit : edge + 151 * unit;
-    const side = hq ? 159 * unit : (s.players.length - 1) * 48 * unit + 65 * unit;
+    const side = mobile
+      ? safeInsets.top + 111
+      : hq
+        ? 159 * unit
+        : (s.players.length - 1) * 48 * unit + 65 * unit;
     const statusWidth = Math.min(W * 0.248, 327 * unit);
-    space.reserve(statusX, side / 2, statusWidth, side);
+    if (mobile) {
+      space.reserve(pref.minimapLeft ? W - 90 : 90, side / 2, 180, side);
+      space.reserve(80, H - 86 - safeInsets.bottom, 162, 163);
+      space.reserve(W - 90, H - 86 - safeInsets.bottom, 180, 163);
+    } else space.reserve(statusX, side / 2, statusWidth, side);
     if (!hq) {
       const meters = s.enemies.some((e) => e.boss >= 0) ? 185 : 111;
-      const top = (s.phase === 'prep' ? 153 : meters) * unit;
+      const top = mobile ? safeInsets.top + (W < 620 ? 202 : 96) : (s.phase === 'prep' ? 153 : meters) * unit;
       space.reserve(W / 2, top / 2, Math.min(W * 0.44, 624 * unit), top);
       space.reserve(W / 2, H - 52 * unit, W, 104 * unit);
       if (p.state === 'alive' || p.state === 'down') {
@@ -193,33 +211,31 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
         text(String(value), (a.x + b.x) / 2, (a.y + b.y) / 2, cream, 12);
       });
     }
-    for (const lane of layout.lanes) {
-      ctx.beginPath();
-      ctx.setLineDash([6, 5]);
-      ctx.strokeStyle = '#ffc488';
-      ctx.lineWidth = 2;
-      for (const q of lane) {
-        const a = point(q);
-        ctx.lineTo(a.x, a.y);
+    const compact = touchUI.peek() || H < 600;
+    for (const lane of layout.lanes) pathMarkers(ctx, lane, point, compact);
+    const ghost = placementPreview();
+    const selected = selectTower.peek();
+    const scaleAt = (q: Point, a: { x: number }) => Math.abs(r.project(q.x + 1, q.y, q.z).x - a.x);
+    if (coverage.peek())
+      for (const t of s.towers) {
+        if (t.id === selected || t.id === moveTower.peek()) continue;
+        const a = point(t);
+        reachMarker(ctx, t, a, scaleAt(t, a), false);
       }
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
     for (const t of s.towers) {
-      const a = point(t),
-        b = r.project(t.x + t.range, t.y, t.z);
-      if (coverage.peek()) {
-        ctx.fillStyle = '#5bf3e213';
-        ctx.strokeStyle = '#62ffd788';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(a.x, a.y, Math.abs(b.x - a.x), 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fill();
-      }
-      dot(a.x, a.y, 6, teal, true);
-      text(String(t.tier), a.x, a.y, cream, 12);
-      if (heatmap.peek()) text(Math.round(t.damage) + ' dmg', a.x, a.y + 14, cream, 13);
+      const a = point(t);
+      if (!a.visible) continue;
+      const focus = t.id === selected;
+      if (focus) reachMarker(ctx, t, a, scaleAt(t, a), true);
+      towerBadge(ctx, t, a, t.owner === p.id, focus, compact);
+      space.reserve(a.x, a.y, focus ? 34 : 18, focus ? 34 : 18);
+      if (heatmap.peek()) text(Math.round(t.damage) + ' dmg', a.x, a.y + 17, cream, 13);
+    }
+    if (ghost) {
+      const a = point(ghost);
+      reachMarker(ctx, ghost, a, scaleAt(ghost, a), true);
+      towerBadge(ctx, ghost, a, true, true, compact);
+      space.reserve(a.x, a.y, 42, 42);
     }
     for (const sig of [...s.signals, { points: stroke }]) {
       if (!sig.points.length) continue;
@@ -232,8 +248,14 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
       }
       ctx.stroke();
     }
-    if (padActive.peek()) dot(cursor.x, cursor.y, 5, cream);
+    if (padActive.peek() || (touchUI.peek() && (building.peek() || decor.peek())))
+      mapReticle(ctx, cursor, !!ghost || selected != null);
   }
+  if (map)
+    for (const ally of s.players) {
+      const a = point(ally);
+      space.reserve(a.x, a.y, 17, 17);
+    }
   for (const sig of s.signals) {
     const q = sig.points[0],
       a = r.project(q.x, 1.4, q.z);
@@ -448,7 +470,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
       !building.peek() &&
       !decor.peek() &&
       (p.state === 'alive' || p.state === 'down') &&
-      (!hq || training.peek() || practicingUntil.peek() >= s.tick)
+      (!hq || training.peek() || practicingUntil.peek() >= s.tick || locked.peek() != null || aiming())
     )
       drawReticle(ctx, p, now, unit, pref.reducedMotion || pref.steady, cfg.motionNumbers);
     if (!building.peek()) {
@@ -505,7 +527,9 @@ function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrop
   const p = localPlayer(s)!,
     l = scene(s),
     me = settings.peek();
-  const { cx, cy, radius } = miniLayout(w, h, u, me.hud, me.minimapLeft, me.safeWidth);
+  const { cx, cy, radius } = touchUI.peek()
+    ? touchMini(w, h, me.minimapLeft, safeInsets)
+    : miniLayout(w, h, u, me.hud, me.minimapLeft, me.safeWidth);
   ctx.save();
   ctx.translate(cx, cy);
   ctx.strokeStyle = '#d5bc8dd4';

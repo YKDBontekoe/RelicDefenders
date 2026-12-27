@@ -1,6 +1,7 @@
 import { enchantment } from './effects';
 import { continent, landmark } from './atlas';
 import { drawEnemy } from './bestiary';
+import { demonstration } from './defense-motion';
 import { drawTower } from './fortifications';
 import { exhibitEnemy, exhibitTower } from './exhibits';
 import { classes, defenses, enemies, maps, weapons } from '../../../packages/content';
@@ -100,7 +101,11 @@ export function showHero(stage: Stage, view: Inspect, e: Environment, camera: Di
     if (kind === 'defense') {
       const tower = exhibitTower(id, yaw, view.tier, view.variant, view.element);
       const scale = Math.min(1.069, 1.08 / (defenses[id]?.radius ?? 1));
-      drawTower(stage, tower, e, camera, { inspect: true, scale });
+      drawTower(stage, tower, e, camera, {
+        inspect: true,
+        scale,
+        attack: demonstration(id, e.time, camera.showcase.replayAge),
+      });
       return;
     }
     if (kind === 'enemy' || kind === 'boss') {
