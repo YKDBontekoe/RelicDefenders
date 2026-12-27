@@ -21,7 +21,7 @@ import {
   blend,
   atan2,
 } from './sculpt';
-import { tuft, boulder } from './landscape';
+import { tuft, boulder, clearOfDevices } from './landscape';
 import { rosette } from './sanctuary';
 
 function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: number, z: number) => boolean) {
@@ -34,6 +34,7 @@ function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: num
       z = (rng() - 0.5) * (2 * b - 2.117);
     if (map === 10 && (Math.abs(z) > 17.7 || Math.abs(x) > 17.7 || hypot(x, z) < 8.71)) continue;
     if (waterAt(layout, x, z, 0.169) || road(x, z)) continue;
+    if (!clearOfDevices(layout, x, z, 0.521)) continue;
     if (layout.solids.some((q) => q.y === 0 && beneath(q, x, z, 0.036))) continue;
     if (layout.objectives.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 19.33)) continue;
     const light = blend(r.turf, 0xeccf6d, rng() * 0.457);
@@ -84,9 +85,12 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
   const b = layout.bounds;
   const organic = map === 1 || map === 6 || map === 10 || map === 0 || map === 2;
   const c = organic ? blend(r.ground, r.turf, 0.83) : r.ground;
+  // The parapets sit outside the simulation bounds. Continue the foundation
+  // to their outer edge so the sky cannot leak through the base of a wall.
+  const foundation = 2 * (b + 1.476);
   s.box(
     [0, -0.495, 0],
-    [b * 2, 0.99, b * 2],
+    [foundation, 0.99, foundation],
     c,
     map === 4 ? Mat.Snow : organic ? Mat.Floor : Mat.Ground,
     0.147,

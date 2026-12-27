@@ -179,6 +179,9 @@ export const Mat = {
   Medallion: 40,
   Tracer: 41,
   Beam: 42,
+  // Planks run across the path. World-space grain follows their long axis.
+  DeckX: 43,
+  DeckZ: 44,
 } as const;
 export type Material = (typeof Mat)[keyof typeof Mat];
 export interface Geometry {

@@ -170,4 +170,31 @@ await scenario('Accounts', async (create, step) => {
   await click(fresh, 'Disable');
   await button(fresh, 'Set up authenticator').waitFor();
   await signOut(fresh);
+
+  step('checking the production guest-only presentation');
+  const visitor = await create();
+  await visitor.route('**/api/release', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), email: false, mail: false, providers: [] },
+    });
+  });
+  await visitor.goto(origin);
+  await visitor.getByText(/Guest saves are tied/).waitFor();
+  assert.equal(await button(visitor, 'Sign in').count(), 0);
+  await click(visitor, 'Play as guest');
+  await hero(visitor, 'Daystar');
+  await click(visitor, 'Guest save');
+  await visitor.getByText(/This server accepts guests only/).waitFor();
+  assert.equal(await button(visitor, 'Link guest account').count(), 0);
+  await click(visitor, 'Sign out');
+  await visitor
+    .locator('.modal')
+    .getByText(/permanently end access/)
+    .waitFor();
+  await click(visitor.locator('.modal'), 'Cancel');
+  await visitor.reload();
+  await click(visitor, /^Continue/);
+  await visitor.getByTitle('Daystar', { exact: true }).first().waitFor({ state: 'attached' });
 });

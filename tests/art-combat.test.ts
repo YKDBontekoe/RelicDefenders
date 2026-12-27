@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { type Effect } from '../packages/sim/types';
 import { packImpact, type Impact } from '../packages/content/impact';
-import { weapons } from '../packages/content';
+import { maps, weapons } from '../packages/content';
 import { type View } from '../apps/client/render/api';
 import { Director } from '../apps/client/render/camera';
 import { Discharge } from '../apps/client/render/discharge';
@@ -14,6 +14,7 @@ import { type Stage, type Environment } from '../apps/client/render/pipeline';
 import { build, position, sub, at, T, type V, type M } from '../apps/client/render/sculpt';
 import { combatState, target } from './client.fixture';
 import { firingSequence } from './art/firing';
+import { shoulderFixture } from './art/shoulder';
 
 type Mission = Extract<View, { mode: 'mission' }>;
 const dt = 1 / 60;
@@ -39,7 +40,8 @@ function fixture(weapon = 0) {
   const style = regionStyle(snapshot.map);
   const scene = new MissionScene();
   const env: Environment = { camera, time: 0, dt, low: false, mood: style.mood, resolution: 1 };
-  const rows: { key: string; world: M; tint: number; opacity: number; layer: string }[] = [];
+  const rows: { key: string; world: M; tint: number; opacity: number; layer: string; coverage: number }[] =
+    [];
   const shapes = new Set<string>();
   const geometry = new Set([
     'contact flash',
@@ -60,7 +62,18 @@ function fixture(weapon = 0) {
     light(p, c, r, b = 1) {
       assert.ok([...p, c, r, b].every(Number.isFinite));
     },
-    draw(key, model, world = T(), tint = 0xffffff, opacity = 1, layer = 'opaque', joints) {
+    draw(
+      key,
+      model,
+      world = T(),
+      tint = 0xffffff,
+      opacity = 1,
+      layer = 'opaque',
+      joints,
+      _detail,
+      _upgrade,
+      coverage = 1,
+    ) {
       if (geometry.has(key) && !shapes.has(key)) {
         shapes.add(key);
         const { vertices, indices } = typeof model === 'function' ? build(model) : model;
@@ -80,7 +93,7 @@ function fixture(weapon = 0) {
           joints.every((m) => !m || m.every(Number.isFinite)),
           key,
         );
-      rows.push({ key, world, tint, opacity, layer });
+      rows.push({ key, world, tint, opacity, layer, coverage });
     },
   };
   const draws = (key: string) => rows.filter((r) => r.key === key);
@@ -344,4 +357,59 @@ await test('A downed hero can take a knee and fire, an extracted hero cannot', (
   frame();
   assert.equal(draws('muzzle crown').length, 0);
   assert.equal(draws('weapon/0/0/0').length, 0);
+});
+
+await test('A charging Marshal cannot push the locked shoulder under the hero or away from the reticle', () => {
+  const { view, snapshot, player } = fixture();
+  shoulderFixture(view, 'shouldergap7');
+  const boss = snapshot.enemies[0];
+  const center = maps[0].height * 0.55;
+  for (const [w, h] of [
+    [1280, 720],
+    [1920, 540],
+  ])
+    for (const shoulder of [-1, 1] as const)
+      for (const aiming of [false, true]) {
+        const camera = new Director();
+        Object.assign(view, { shoulder, aiming, distance: aiming ? 1.8 : 4.7 });
+        for (const gap of [8.4, 6, 5, 4, 3, 2, 1.3, 0.7, 0.27, 0.07, 0, 0.7, 3, 6]) {
+          boss.z = player.z + gap;
+          const dz = Math.hypot(0.017, gap);
+          view.pitch = Math.atan2(center - 1.35, dz);
+          view.yaw = Math.atan2(0.017, gap);
+          for (let f = 0; f < 7; f++) {
+            camera.update(view, w, h, dt);
+            const point = camera.project(boss.x, center, boss.z);
+            assert.ok(point.visible && Math.abs(point.x - w * 0.5) + Math.abs(point.y - h * 0.5) < 0.001);
+            assert.ok(camera.eye[1] > 1.09, 'Boom hit the floor');
+            assert.equal(camera.localOpacity, 1);
+            assert.equal(
+              camera.foreground([boss.x, boss.y, boss.z], maps[0].radius, maps[0].height, 'target'),
+              1,
+            );
+          }
+        }
+      }
+});
+
+await test('An ally, tower and enemy on the lens fade with their attachments without changing gameplay', () => {
+  const { view, snapshot, frame, rows, draws } = fixture();
+  shoulderFixture(view, 'shouldergap591allytowerpassing');
+  const copy = structuredClone(snapshot);
+  frame();
+  assert.ok(draws('weapon/0/0/0').some((r) => r.coverage === 0));
+  assert.ok(draws('weapon/0/0/0').some((r) => r.coverage === 1));
+  assert.ok(rows.some((r) => r.key.startsWith('foe/1') && r.coverage === 0));
+  assert.ok(rows.some((r) => r.key.startsWith('tower/8/') && r.coverage === 0));
+  assert.equal(draws('foe/boss0')[0].coverage, 1);
+  assert.deepEqual(snapshot, copy);
+  view.overhead = true;
+  frame();
+  assert.ok(rows.every((r) => r.coverage === 1));
+  view.overhead = false;
+  for (const actor of [snapshot.enemies[2], snapshot.players[1], snapshot.towers[0]])
+    Object.assign(actor, { x: 1, y: 0, z: -2.7 });
+  frame();
+  assert.ok(draws('weapon/0/0/0').every((r) => r.coverage === 1));
+  assert.ok(rows.filter((r) => r.key.startsWith('tower/')).every((r) => r.coverage === 1));
 });

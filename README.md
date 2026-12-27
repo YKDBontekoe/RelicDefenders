@@ -65,6 +65,19 @@ Remap controls in **Settings** for browser-reserved keys, mouse buttons and cont
 
 Select **Party & friends** to host at headquarters, find a public lobby, or share a room link. Private links grant entry to anyone who has the link. A localhost link works on the same machine. Open a separate browser profile to join as a second player. Menus leave the online simulation running.
 
+<details>
+<summary>Explore the crossings and the Cinder Marshal encounter</summary>
+
+These captures use the live WebGPU renderer in the mission viewer with the HUD hidden.
+
+![Bridge to a gate in Verdant Ruins](docs/images/verdant-crossing.jpg)
+
+![The Frostveil gate and iced channels](docs/images/frostveil.jpg)
+
+![Cinder Marshal and reinforcements](docs/images/cinder-marshal.jpg)
+
+</details>
+
 ## Verification
 
 - `npm run quality` checks lint, formatting, import boundaries, TypeScript types, documentation and audio files.
@@ -90,13 +103,13 @@ Select **Party & friends** to host at headquarters, find a public lobby, or shar
 
 ## Documentation
 
-| I want to…                                          | Read                                                                                                          |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Learn the controls, bosses, classes and progression | [Player handbook](docs/Players.md) and [balance observations](docs/Balance.md)                                |
-| Contribute a change                                 | [Contributor instructions](AGENTS.md), [architecture](docs/Architecture.md) and [checks](docs/CodeQuality.md) |
-| Understand how the game runs                        | [Network protocol](docs/Replication.md), [3D rendering](docs/Rendering.md) and [sound](docs/Audio.md)         |
-| Reproduce the results                               | [Validation](docs/Validation.md) and [performance](docs/Performance.md)                                       |
-| Update the live game or run a separate host         | [Production deployment](docs/Deploy.md) or [standalone hosting and recovery](docs/Operations.md)              |
+| I want to…                                          | Read                                                                                                                                               |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Learn the controls, bosses, classes and progression | [Player handbook](docs/Players.md) and [balance observations](docs/Balance.md)                                                                     |
+| Contribute a change                                 | [Contributor instructions](AGENTS.md), [architecture](docs/Architecture.md) and [checks](docs/CodeQuality.md)                                      |
+| Understand how the game runs                        | [Network protocol](docs/Replication.md), [3D rendering](docs/Rendering.md), [mission environments](docs/Environment.md) and [sound](docs/Audio.md) |
+| Reproduce the results                               | [Validation](docs/Validation.md) and [performance](docs/Performance.md)                                                                            |
+| Update the live game or run a separate host         | [Production deployment](docs/Deploy.md) or [standalone hosting and recovery](docs/Operations.md)                                                   |
 
 Use the [manual workflow](https://github.com/YKDBontekoe/RelicDefenders/actions/workflows/deploy.yml) for production releases. Commits and pull requests run checks only.
 

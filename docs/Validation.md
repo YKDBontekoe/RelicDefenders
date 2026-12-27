@@ -6,11 +6,11 @@ These results describe measured scenarios on 27 December 2026. The [quality guid
 
 ## Gameplay and saves
 
-The local game used protocol **5** and shared content **0b6156bbcd56f7d16d7b** for the checks below. This fingerprint covers shared rule code. It stays the same when only the browser renderer, audio, server wrapper or deployment changes. Use a release's Git commit and manifest for exact builds.
+The local game used protocol **5**. The first browser, hunt and latency samples below used shared content **0b6156bbcd56f7d16d7b**. The release includes the subsequent 0.65 m adjustment to both Emberfall launch pads, shared content **304ac907765cdb8ad42f**. This fingerprint covers shared rule code. It stays the same when only the browser renderer, audio, server wrapper or deployment changes. Use a release's Git commit and manifest for exact builds.
 
 | Scenario                      | Evidence                                                                                                                                                                                                                                                                                  | Reproduce                                          |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Rules, database and services  | 205 tests passed, zero skipped. A live private room also rejected invalid commands, restored state on rejoin, checked service access and delivered refunds and seller proceeds privately.                                                                                                 | `npm run test:integration`                         |
+| Rules, database and services  | 212 tests passed, zero skipped. A live private room also rejected invalid commands, restored state on rejoin, checked service access and delivered refunds and seller proceeds privately.                                                                                                 | `npm run test:integration`                         |
 | Chrome and WebGPU             | Eight scenarios passed on a desktop Mac. They exercised guest linking, two-factor and recovery code flows on a local test provider, private parties, headquarters, movement, combat, simulated controllers, equipment and screen layouts.                                                 | `npm run test:browser`                             |
 | Boss Hunt                     | One real Chrome client and three SDK players completed three waves at Emberfall Keep in 282.488 s. The browser displayed confirmed damage, tracked an item on the map, opened the report, and recovered the unique victory record and inventory after reload.                             | `npm run test:journey`                             |
 | Movement                      | On a 60 Hz display the local camera and player advanced on every measured walking and sprinting frame, 62 samples each, with p95 intervals of 16.7 ms. Synthetic coverage exercises higher display rates.                                                                                 | `npm run test:motion`                              |
@@ -19,6 +19,14 @@ The local game used protocol **5** and shared content **0b6156bbcd56f7d16d7b** f
 | Account inventory and economy | The browser completed all 16 equipment slots, pet and rune upgrades, the forge recipes, a purchase, payout, revised trade and fortress decoration across reload. A late-game fixture was delivered twice and granted once.                                                                | `npm run test:collection`                          |
 
 The collection fixture exercises interfaces and settlement rules. It does not measure time to earn a full equipment set. The hunt uses only live encounter rewards. Controller checks simulate the Gamepad API. Timings are local observations from this test machine. They vary with hardware, room load and the actual internet connection.
+
+## Visual review
+
+The WebGPU mission viewer reproduces the same layout, materials and camera without a live party or HUD. The Verdant Ruins approach shows the grain running across the deck with lilies below the walking surface. In Frostveil Pass the peaks now stand outside the walls and the gate opens onto the bridge. See [the terrain checks](Environment.md) and [the close-range boss camera fixture](Rendering.md).
+
+| Verdant Ruins                                                               | Frostveil Pass                                                                |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ![Approaching the timber bridge from the road](images/verdant-crossing.jpg) | ![Clear gateway and blue lights above the iced channel](images/frostveil.jpg) |
 
 ## Full-party endurance
 

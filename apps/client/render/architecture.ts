@@ -90,7 +90,7 @@ function bridge(s: Sculpt, r: Region, w: number, d: number, h: number, map: numb
         [x, h - 0.108, 0],
         [spacing - 0.015, 0.216, wide],
         tint(c, 1 + 0.145 * sin(i * 7)),
-        timber ? Mat.Wood : Mat.Stone,
+        timber ? (w >= d ? Mat.DeckZ : Mat.DeckX) : Mat.Stone,
         0.024,
       );
     }
@@ -213,7 +213,7 @@ function rising(s: Sculpt, r: Region, w: number, h: number, d: number, map: numb
   const woodDeck = map === 2 || map === 6 || map === 3;
   const trim = woodDeck ? wood : r.trim;
   for (const x of [-k, k]) {
-    s.tri([x, 0, -a], [x, h, a], [x, 0, a], tint(r.stone, 0.859), Mat.Stone);
+    s.tri([x, 0, -a], [x, h, a], [x, 0, a], tint(r.stone, 0.859), Mat.Masonry);
     s.rod([x, 0.111, -a + 0.2], [x, 0.111, a], 0.121, r.trim, Mat.Stone, 0.122, 5);
     s.rod([x, 0.083, -a], [x, h, a], 0.095, trim, Mat.Stone, 0.137, 6);
     for (const j of [0.244, 0.51, 0.784]) {
@@ -222,7 +222,7 @@ function rising(s: Sculpt, r: Region, w: number, h: number, d: number, map: numb
       s.box([x, y * 0.462, z], [0.122, y * 0.851, 0.212], trim, Mat.Stone, 0.042);
     }
   }
-  s.quad([-k, 0, a], [k, 0, a], [k, h, a], [-k, h, a], r.stone, Mat.Stone);
+  s.quad([-k, 0, a], [k, 0, a], [k, h, a], [-k, h, a], r.stone, Mat.Masonry);
   s.group(T(0, h * 0.5, 0, 0, -atan2(h, d)), () => {
     s.box([0, -0.116, 0], [w, 0.184, stretch], r.stone, Mat.Stone);
     const n = Math.ceil(stretch / (woodDeck ? 0.452 : 0.58)),
@@ -233,7 +233,7 @@ function rising(s: Sculpt, r: Region, w: number, h: number, d: number, map: numb
         [0, -0.054, z],
         [w - 0.056, 0.108, q - 0.014],
         tint(woodDeck ? wood : r.road, 0.922 + 0.076 * cos(i * 2.7)),
-        woodDeck ? Mat.Wood : Mat.Stone,
+        woodDeck ? Mat.DeckX : Mat.Stone,
         0.018,
       );
     }

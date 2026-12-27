@@ -1,5 +1,7 @@
 """Functional tests for the deployment policy. No real identity tokens or network."""
+from email.message import Message
 import importlib.util
+from io import BytesIO
 import pathlib
 import tempfile
 import time
@@ -98,6 +100,51 @@ class ReleasePolicy(unittest.TestCase):
                 worker.poll.return_value = worker.returncode = 1
                 listener.Listener.service_actions(server)
                 self.assertEqual(listener.receipt("/_release?run=326"), 409)
+
+    def test_receiver_never_dispatches_duplicate_or_concurrent_runs(self):
+        digest = "sha256:" + "7" * 64
+        server = SimpleNamespace(worker=None)
+
+        def post(path="/_release", authorization="Bearer fixture"):
+            request = object.__new__(listener.Receiver)
+            request.server = server
+            request.path = path
+            request.headers = Message()
+            request.headers["Content-Length"] = "71"
+            request.headers["Authorization"] = authorization
+            request.rfile = BytesIO(digest.encode("ascii"))
+            request.reply = Mock()
+            request.do_POST()
+            request.reply.assert_called_once()
+            return request.reply.call_args.args[0]
+
+        with tempfile.TemporaryDirectory() as folder:
+            state = pathlib.Path(folder) / "run"
+            with (patch.object(listener, "STATE", state),
+                  patch.object(listener, "verify_identity", return_value=(777, SHA)) as verify,
+                  patch.object(listener, "current", return_value=True) as current,
+                  patch.object(listener.subprocess, "Popen") as launch):
+                self.assertEqual(post("/unknown"), 404)
+                self.assertEqual(post(authorization=""), 403)
+                verify.assert_not_called()
+                current.return_value = False
+                self.assertEqual(post(), 403)
+                self.assertFalse(state.exists())
+                launch.assert_not_called()
+                current.return_value = True
+                self.assertEqual(post(), 202)
+                verify.assert_called_with("fixture", digest)
+                self.assertEqual(state.read_text(), "777")
+                self.assertEqual(launch.call_args.args[0],
+                                 ["/bin/bash", str(listener.ROOT / "infra/release/apply.sh"), digest, SHA])
+                self.assertEqual(post(), 409)
+                verify.return_value = (778, SHA)
+                self.assertEqual(post(), 409)
+                self.assertEqual(state.read_text(), "777")
+                server.worker = None
+                verify.return_value = (776, SHA)
+                self.assertEqual(post(), 409)
+                launch.assert_called_once()
 
     def test_bad_image_rejected_before_fetching_keys(self):
         with patch.object(listener.KEYS,"get_signing_keys") as keys:

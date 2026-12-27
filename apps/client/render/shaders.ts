@@ -130,7 +130,10 @@ export const shadowSource =
   /* wgsl */ `
 @vertex fn vertexMain(v:Vertex) -> @builtin(position) vec4f {
   let bone=pose(v);
-  if(bone.tint.a < -.548){return vec4f(0.,0.,-1.,1.);}
+  // Rippling water receives shadows from the banks and actors. Writing it
+  // into the sun depth pass also projects its own moving grid back onto it.
+  let channel=(u32(round(v.surface.w*255.)) & 127u)==31u;
+  if(bone.tint.a < -.548 || channel){return vec4f(0.,0.,-1.,1.);}
   return vec4f(shadowPosition(deform(v,bone)),1.);
 }
 @fragment fn fragmentMain() {}
@@ -152,6 +155,7 @@ struct Visible {
   @location(4) tint:vec4f,
   @location(5) shadow:vec3f,
   @location(6) localNormal:vec3f,
+  @location(7) @interpolate(flat) coverage:f32,
 }
 @vertex fn vertexMain(v:Vertex) -> Visible {
   let m=pose(v);
@@ -159,7 +163,14 @@ struct Visible {
   let mat=mat3x3f(m.x.xyz,m.y.xyz,m.z.xyz);
   let len2=m.x.xyz*m.x.xyz+m.y.xyz*m.y.xyz+m.z.xyz*m.z.xyz;
   let n=normalize((v.n/max(len2,vec3f(0.0000001))) *mat);
-  return Visible(u.camera*vec4f(p,1.),p,n,v.surface,v.p,m.tint,shadowPosition(p),v.n);
+  var tint=m.tint;
+  var coverage=1.;
+  if(tint.r<0.){
+    let packed=u32(-1.-tint.r);
+    tint.r=f32(packed&255u)/255.;
+    coverage=f32(packed>>8u)/255.;
+  }
+  return Visible(u.camera*vec4f(p,1.),p,n,v.surface,v.p,tint,shadowPosition(p),v.n,coverage);
 }
 fn visibility(uvz:vec3f,d:f32) -> f32{
   let border=smoothstep(.87,.99,max(abs(uvz.x),abs(uvz.y)));
@@ -261,6 +272,12 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   let fabric=select(1u,12u,material==36u||material==37u);
   let id=select(select(material,fabric,material>=35u&&material<=39u),8u,material==40u);
   let footprint=max(abs(dpdx(f.p.xz)),abs(dpdy(f.p.xz)));
+  if(f.coverage<1.){
+    // One threshold per screen pixel across every limb and material.
+    // Layering translucent joints would make their overlap opaque again.
+    let threshold=fract(52.982*fract(dot(floor(f.clip.xy),vec2f(.06711056,.00583715))));
+    if(threshold>=f.coverage){discard;}
+  }
   let eye=normalize(u.eye.xyz-f.p);
   let dist=length(u.eye.xyz-f.p);
   let dep=1./f.clip.w;
@@ -434,21 +451,33 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
       // share one world-space lattice across every branch of the path.
       let unitSize=select(vec2f(.91,.635),vec2f(1.158,.587),wall);
       let pitch=select(unitSize,vec2f(.548,.548),rimStone);
-      let uv=select(world.xz,coord,wall)/pitch;
+      // Use the surface projection on the narrow end faces of terrace
+      // slabs too. Projecting every side from above stretched the joints.
+      let uv=coord/pitch;
       let key=uv+vec2f(floor(uv.y)*select(.5,0.,rimStone),0.);
       let cell=fract(key);
       let margin=min(cell,1.-cell)*pitch;
       let corner=.028;
       let seam=select(corner,corner-length(max(vec2f(corner)-margin,vec2f(0.))),max(margin.x,margin.y)<corner);
-      let grout=select(min(margin.x,margin.y),seam,max(margin.x,margin.y)<corner)+rough*.024;
-      let soften=min(.036,.00072*dist);
-      let joint=smoothstep(.002-soften,.015+soften,grout);
-      let wear=smoothstep(.006,.019+soften,grout)*(1.-smoothstep(.021,.048,grout));
+      let chipped=rough*.023+(strokes.g-.5)*.021;
+      let grout=select(min(margin.x,margin.y),seam,max(margin.x,margin.y)<corner)+chipped;
+      let span=clamp(.48*length(footprint),.002,.127);
+      let joint=(1.-smoothstep(.002-span,.017+span,grout))*min(1.,.017/span);
+      let wear=smoothstep(.007,.018+span,grout)*(1.-smoothstep(.018,.056+span,grout))*min(1.,.032/span);
       let stone=fract(sin(dot(floor(key),vec2f(4.53,7.37)))*6443.);
-      let k=select(.679,.523,wall);
-      c*=mix(k,1.,joint)+wear*.12;
-      c*=.886+stone*.185;
-      c=mix(c,c*vec3f(.64,.733,.649),smoothstep(.467,.636,strokes.r+rough*.13)*.542);
+      c*=1.-select(.54,.65,wall)*joint+wear*.164;
+      c*=.862+stone*.241;
+      // Cool mineral inclusions and warm scuffed corners, all keyed by
+      // world position. Stone bevels catch directional light at road level.
+      let mineral=smoothstep(.514,.692,strokes.r+rough*.13);
+      c=mix(c,c*vec3f(.628,.818,.89),mineral*.73);
+      c+=base*wear*vec3f(.043,.027,.009);
+      if(n.y>.92){
+        let edge=sign(cell-.5)*select(vec2f(0.,1.),vec2f(1.,0.),margin.x<margin.y);
+        let slope=edge*wear*.34+vec2f(strokes.g-.5,rough)*textureFade*.115;
+        n=normalize(n+vec3f(slope.x,0.,slope.y));
+        spec=.049+.072*wear;
+      }
     }
     if(id==27u){
       let grass=textureSampleLevel(brush,wrap,world.xz*.323+rough*.037,0.);
@@ -458,20 +487,24 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
       c=mix(c,c*vec3f(.48,.72,.697),smoothstep(.49,.632,grain.x+strokes.y*.115)*.729);
     }
   } else if(id==31u){
-    let flow=textureSampleLevel(brush,wrap,world.xz*vec2f(.089,.16)-vec2f(.017,.041)*t,0.);
-    let wave=textureSampleLevel(brush,wrap,world.zx*vec2f(.274,.057)+.08*flow.rr+vec2f(.064,.012)*t,0.);
+    // Sample the ripples along two skewed currents. Warp each short crest
+    // with broad eddies, so the repeating mask never reads as a grid.
+    let current=vec2f(world.x+.275*world.z,world.z-.166*world.x);
+    let flow=textureSampleLevel(brush,wrap,current*vec2f(.079,.137)-vec2f(.017,.041)*t,0.);
+    let wave=textureSampleLevel(brush,wrap,current.yx*vec2f(.232,.058)+.116*flow.rg+vec2f(.064,.012)*t,0.);
     let ripple=wave.g*.46+flow.r*.54;
     n=normalize(vec3f((flow.y-.5)*.49,1.,(wave.y-.5)*.87));
     let shine=pow(max(0.,dot(n,normalize(u.sun.xyz+eye))),248.);
     let reflection=mix(u.zenith.rgb,u.horizon.rgb,sqrt(max(0.,eye.y)))*.444;
-    let glint=smoothstep(.598,.692,ripple);
-    let gleam=textureSampleLevel(brush,wrap,world.xz*vec2f(.141,.773)+flow.yy*.134-vec2f(.017,.106)*t,0.);
-    let wavefront=world.z*13.051+world.x*1.564-t*3.431+flow.x*13.06;
-    let crest=smoothstep(.857,.98,sin(wavefront))*smoothstep(.493,.624,gleam.y);
-    let sparkle=smoothstep(.677,.839,gleam.w)*smoothstep(.521,.621,gleam.y);
-    let shade=visibility(f.shadow,.9);
-    c=mix(albedo*(.737+.655*ripple),reflection,.054+rim*.36);
-    c+=vec3f(.296,.687,.748)*(glint+.346*crest)+u.sunlight.xyz*(shine+.338*sparkle);
+    let glint=smoothstep(.617,.724,ripple);
+    let gleam=textureSampleLevel(brush,wrap,world.xz*vec2f(.102,.387)+wave.rg*.114-vec2f(.017,.106)*t,0.);
+    let wavefront=world.z*10.105+world.x*1.564-t*2.347+flow.x*11.06+wave.x*2.31;
+    let resolved=1.-smoothstep(.029,.136,length(footprint));
+    let crest=smoothstep(.694,.978,sin(wavefront))*smoothstep(.484,.678,gleam.y)*resolved;
+    let sparkle=smoothstep(.553,.715,gleam.y)*smoothstep(.674,.826,wave.y)*resolved;
+    let shade=visibility(f.shadow,max(dot(n,u.sun.xyz),0.));
+    c=mix(albedo*(.638+.657*ripple),reflection,.094+rim*.46);
+    c+=vec3f(.296,.687,.748)*(glint+.264*crest)+u.sunlight.xyz*(shine+.493*sparkle);
     c*=.517+.491*shade;
     let surface=fog(f.p,eye,dist,c);
     let marked=fields(surface,terrain,f.p,n,dist);
@@ -488,6 +521,19 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
       c+=vec3f(.4,.69,.76)*smoothstep(.65,.7,wave);
       spec=.9;
     }
+  } else if(id==43u || id==44u) {
+    // A long board crossing an east-west span has its grain along Z.
+    // Perturb the fibers with the same tileable masks as the stain.
+    let plank=select(world.xz,world.zx,id==44u);
+    let warp=textureSampleLevel(brush,wrap,plank*vec2f(.136,.514),0.);
+    let uv=plank*vec2f(.17,.752)+vec2f(0.,.094*warp.r+.029*warp.g);
+    let fibers=textureSampleLevel(brush,wrap,uv,0.);
+    let resolve=1.-smoothstep(.014,.081,length(footprint));
+    let scratch=smoothstep(.625,.835,fibers.a);
+    c*=.63+.706*warp.r+resolve*((fibers.a-.5)*.49+scratch*.093);
+    c=mix(c,c*vec3f(.67,.688,.74),smoothstep(.53,.69,warp.g)*.42);
+    spec=.051+resolve*.041*scratch;
+    glossy=41.;
   } else if(id==11u){
     c*=1.+textureFade*((strokes.w-.5)*.47+rough*.45);
     c*=.81+grain.r*.36;

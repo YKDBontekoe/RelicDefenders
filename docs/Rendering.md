@@ -56,6 +56,8 @@ node --import tsx --test tests/art-assets.test.ts
 
 The [camera director](../apps/client/render/camera.ts) positions the active camp party according to deck size and screen aspect. The game projects the badges from the same world positions as the heroes. A boss entrance frames the opponent at its gate. Only during the full reveal does [mission rendering](../apps/client/render/mission.ts) omit foreground actors that cover the boss. The effect releases as the lens returns to play, and fixed camera, reduced motion, build and overhead modes bypass it. The simulation and target list stay unchanged.
 
+During target lock, the shoulder camera rises as the target approaches. It aims at the live target from that position, keeping the camera clear of the ground when the hero looks nearly straight up. A close boss also gets room in a zoomed view, subject to wall clearance. Character and tower meshes between the eye and the hero fade with a common screen-space pattern across their limbs and equipment. Repeated surfaces cannot stack into an opaque obstruction. The shader keeps each object's original geometry and shadow. The cutaway leaves terrain, sight checks, attack warnings and the tactical view unchanged.
+
 [Tracer ribbons](../apps/client/render/effects.ts) clip at the near plane and use separate widths at their ends. This keeps crossfire narrow even when one endpoint passes directly beside the shoulder camera. The [shader](../apps/client/render/shaders.ts) softens the edges and dims the portion near the reticle. Sustained beams have a wider core. A hit still occurs at the point and time reported by the simulation. The same camera projection limits the size of lever diamonds at short range.
 
 The [release animation](../apps/client/render/discharge.ts) follows one shot per input sequence. Local input immediately drives the grip, recoil and [weapon effects](../apps/client/render/arms.ts). A matching server confirmation updates the firing interval without a second muzzle flash. Remote characters use the confirmed shot. The barrel socket emits a brief crown of powder, staff casts project an expanding glyph and melee strokes trace a tapered arc from the moving blade. Kneeling heroes can still fire. The lens impulse follows the sightline so recoil preserves the centre ray. Steady, fixed and reduced motion modes disable camera kick. The melee camera can pass through the defensive crystal at spawn. Its animated mesh disappears when the lens overlaps the crystal, retaining the light and floor markings.
@@ -89,6 +91,8 @@ node --import tsx tests/art/capture.ts build0 build0bad build0bridge build0stair
 node --import tsx tests/art/capture.ts arena0intro arena6intro arena0crossfire arena0crossfirebeam
 ART_JPEG=1 node --import tsx tests/art/capture.ts arena0salvo0age1 aim0salvo0age2 arena0salvo1weak arena0salvo0mob8 arena0salvo0kill
 ART_JPEG=1 node --import tsx tests/art/capture.ts arena0salvo7beamclass1 arena0salvo9class0 arena0salvo12class0age5
+ART_JPEG=1 node --import tsx tests/art/capture.ts arena0shouldergap7 arena0shouldergap27 arena0shouldergap70
+ART_JPEG=1 node --import tsx tests/art/capture.ts arena0shouldergap591ally arena0shouldergap591passing arena0shouldergap591tower
 ART_METRICS_ONLY=1 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena0stressclashmeasure arena0stressclashsalvo0killmeasure arena0stressclashsalvo0killmeasurelow
 node --import tsx tests/art/capture.ts arena10greeting arena10hall1 arena10hall9class3 arena10hall2talk
 ART_METRICS_ONLY=1 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena0stressbossmeasure arena0stressbossmeasurelow build0measure arena0stressclashmeasure
@@ -141,6 +145,10 @@ These 28 runs each averaged 60 frames per second when rounded to the nearest who
 ### Combat feedback
 
 The WebGPU firing captures at 1280 × 720 showed the muzzle and impact separately, a gold weak-point flash, a cyan shield deflection, a staff beam from the animated head, distinct sword and hammer arcs and a falling enemy with glowing edges. The melee capture exposed an overlap between the camera and the Heartstone at spawn. The repeated capture after culling showed the hero, enemy and swing clearly.
+
+![The Cinder Marshal visible at point-blank range in the WebGPU camera fixture](images/cinder-marshal.jpg)
+
+The [shoulder fixture](../tests/art/shoulder.ts) recreates a four-player lock on the Cinder Marshal. Before the camera change, a seven-centimetre gap put the lens under the Engineer and inside the Marshal's armor. Repeated 1280 × 720 captures showed the Marshal's helmet, torso, shield and the courtyard at gaps of 7, 27 and 70 cm. Additional captures placed an ally, an enemy and a tower directly on the camera. The foreground cutaway kept the locked target visible in each case. At physical overlap the boss can still cover the hero. The simulation determines both characters' positions.
 
 A separate set of three 1440 × 900 runs used the close formation above. The firing fixture supplied 66 synthetic contacts per volley, including 16 or 17 defeats, rotating through victims every eight ticks. The renderer applied its normal visibility and particle limits. The timing excludes event generation. Each run averaged 60 fps over 180 measured frames.
 

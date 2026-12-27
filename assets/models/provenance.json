@@ -55,7 +55,7 @@
     },
     {
       "path": "apps/client/render/architecture.ts",
-      "sha256": "3ee4aafb1f3d008134098a2544cb57b88ead5f35daefb80bf095e9acb887284f"
+      "sha256": "2a45828d2131557fb5d3622b14ab0a492e986e5c1a4394134703890a2319de97"
     },
     {
       "path": "apps/client/render/arms.ts",
@@ -64,6 +64,10 @@
     {
       "path": "apps/client/render/atlas.ts",
       "sha256": "9db8655d3e52a36fca8155263735a44dbe527baa3aa92ed6902a9f4f748397ad"
+    },
+    {
+      "path": "apps/client/render/banks.ts",
+      "sha256": "ba73bd80ed542629fd49bd911214cad7c563a625e72bba794306465358fd674c"
     },
     {
       "path": "apps/client/render/bestiary-ancients.ts",
@@ -115,7 +119,7 @@
     },
     {
       "path": "apps/client/render/camera.ts",
-      "sha256": "f92cc0b2062870e362ab1532c391a1dbc6564bf92a872612ae224b28f328a555"
+      "sha256": "cf157063a1a050215aa93307dcf922df8dd598865d75f70af52632cc023b1bcb"
     },
     {
       "path": "apps/client/render/companions.ts",
@@ -127,7 +131,7 @@
     },
     {
       "path": "apps/client/render/crossings.ts",
-      "sha256": "0e1a92711004f3dc920884ff3fd5fa5c68b9a0d9d71d9d865e275338128d2a1c"
+      "sha256": "a3ab2aa7bbb9a6c36680a1ac6a86e9dfefb89de317b0a63f7a59992f0e0b4b1c"
     },
     {
       "path": "apps/client/render/decorations.ts",
@@ -195,7 +199,7 @@
     },
     {
       "path": "apps/client/render/landscape.ts",
-      "sha256": "c4e32380fadc9ddeaaca3348d3f8c1721d3d0e133dfa3df8ee6678dcb5c62a62"
+      "sha256": "37ef27196bb3e58f8ffa0aa32f3f2e4e63ab8557bd08bd17334800970600369b"
     },
     {
       "path": "apps/client/render/livingRelic.ts",
@@ -207,7 +211,7 @@
     },
     {
       "path": "apps/client/render/machinery.ts",
-      "sha256": "40538e9eab62c8808f0d4d72142283da083ccbf230e4638d412f52105f094593"
+      "sha256": "d5b0c64456a0a0fc8eafe339febbb9811125f78d5a649bcc6f3c034f84c277d3"
     },
     {
       "path": "apps/client/render/menus.ts",
@@ -215,7 +219,7 @@
     },
     {
       "path": "apps/client/render/mission.ts",
-      "sha256": "2c557958fabec7f29f646d5ee246ce76da942d45ce3aa50286f1c5db2297c3b0"
+      "sha256": "9850a3dbd5919926e66b15052de3ed9f7a3890eec398a86681b7a5420f1404ff"
     },
     {
       "path": "apps/client/render/model-bank.ts",
@@ -235,7 +239,7 @@
     },
     {
       "path": "apps/client/render/pipeline.ts",
-      "sha256": "a8a30d48b7d3b3cbd29ce4f8df9605eec1a9b6372f54fbc35e02d99ad179438c"
+      "sha256": "23a50907a30ac1d8f8995963dc9a62709a032a89a76e07a807395eb15f31f629"
     },
     {
       "path": "apps/client/render/portraits.ts",
@@ -251,7 +255,7 @@
     },
     {
       "path": "apps/client/render/roads.ts",
-      "sha256": "766aedef0bbb594a921b5d1ce0d47d26cb9c3e1e9a29edcf8b1d773dc123e851"
+      "sha256": "f65cadf43ecf34049a91c1d447bd036519b1206cc97dd8547658803bfa4ebba0"
     },
     {
       "path": "apps/client/render/sanctuary.ts",
@@ -259,11 +263,11 @@
     },
     {
       "path": "apps/client/render/sculpt.ts",
-      "sha256": "0434f025fbb8501135fa6b5eeb8c7fde65ef34f227358e8caf2e50c559dbafe5"
+      "sha256": "0816b09ec6249aa80a8589d89745a4b41e3553ef03bfde1cddde229065f30737"
     },
     {
       "path": "apps/client/render/shaders.ts",
-      "sha256": "f9b3176ad8431ca8f249fc6a2ca97a2948eaef61be4f7f7186e09023a64015aa"
+      "sha256": "cb0dec60b0cc6e1fa03d81a61fb968d168ed7fbe3aacc08ad88a1d002191e5bd"
     },
     {
       "path": "apps/client/render/shrines.ts",

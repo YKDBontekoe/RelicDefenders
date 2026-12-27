@@ -171,7 +171,8 @@ export function layout(map: number, seed = 0, state = 0): Layout {
     span(0, 6, 27, 3, 4);
     add('wall', 0, 13, 5, 3, 3.8);
     controls([-4, -7]);
-    springs([-12, -1.7], [12, -1.7]);
+    // Leave the entire launch plate clear of the canal's stone lip.
+    springs([-12, -2.35], [12, -2.35]);
     secrets.push(point(0, 13, 3.8));
   } else if (map === 1) {
     core(0, -15);

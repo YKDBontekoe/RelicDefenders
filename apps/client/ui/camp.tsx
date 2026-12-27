@@ -38,6 +38,7 @@ import {
 import {
   act,
   back,
+  canLinkAccount,
   destination,
   display,
   go,
@@ -576,7 +577,7 @@ export function Camp() {
         {user.value?.isAnonymous && (
           <button onClick={() => go('account')}>
             <UserRoundCog />
-            Link guest account
+            {canLinkAccount.value ? 'Link guest account' : 'Guest save'}
           </button>
         )}
       </footer>

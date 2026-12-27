@@ -1,4 +1,5 @@
 import type { Stage } from './pipeline';
+import type { Layout } from '../../../packages/content/layout';
 import type { Region } from './regions';
 import {
   type V,
@@ -128,6 +129,15 @@ export function oak(s: Sculpt, h: number, c: number, seed = 1, lod = false) {
       );
     }
 }
+/** Reserve the rim of the launch plate and the lever pedestal, including
+ * the reach of a leaning blade and the wind animation. */
+export function clearOfDevices(scene: Layout, x: number, z: number, reach: number) {
+  return (
+    !scene.pads.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (1.13 + reach) ** 2) &&
+    !scene.switches.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (0.62 + reach) ** 2)
+  );
+}
+
 export function tuft(s: Sculpt, p: V, c: number, size: number, seed: number) {
   const r = random(seed);
   for (let i = 0; i < 11; i++) {

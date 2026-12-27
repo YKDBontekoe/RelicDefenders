@@ -176,6 +176,7 @@ export interface Stage {
     joints?: (M | undefined)[],
     detail?: number,
     upgrade?: DetailRecipe,
+    coverage?: number,
   ): void;
   light(p: V, c: number, radius: number, brightness?: number): void;
   /** Project a sector directly onto terrain. If the pool fills up, callers
@@ -471,6 +472,7 @@ async function configure(
     joints?: (M | undefined)[],
     detail = 1,
     upgrade?: DetailRecipe,
+    coverage = 1,
   ) {
     const uid = layer + detail + key;
     let b = cache.get(uid);
@@ -493,8 +495,12 @@ async function configure(
       next.set(b.stream);
       b.stream = next;
     }
+    // A masked instance uses the negative range of the red tint lane to
+    // carry two exact bytes. Keep alpha for hit flashes and dissolution,
+    // and share the original mesh, bone buffer and shadow pass.
+    const r = (tint >>> 16) & 255;
     const s = b.stream,
-      red = ((tint >>> 16) & 255) / 255,
+      red = coverage < 1 ? -(1 + r + 256 * Math.round(clamp(coverage) * 255)) : r / 255,
       green = ((tint >>> 8) & 255) / 255,
       blue = (tint & 255) / 255;
     for (let j = 0; j < b.joints; j++) {

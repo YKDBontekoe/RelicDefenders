@@ -272,6 +272,32 @@ export function dais(s: Sculpt, r: Region) {
   }
 }
 
+/** Keep every ridge and tilted shard outside the gate sockets. The map is
+ * square, so the distance to its rim depends on the individual bearing. */
+export function frostRidge(s: Sculpt, b: number) {
+  const rng = random(77);
+  const radius = (angle: number, clearance: number) =>
+    (b + clearance) / max(abs(sin(angle)), abs(cos(angle)));
+  for (let j = 0; j < 36; j++) {
+    const k = (TAU * (j + 0.1)) / 36;
+    const h = 8.657 + 13.977 * rng();
+    const w = 4.292 + rng() * 3.876;
+    // The base of a sculpted peak can reach 1.43 times its nominal width.
+    const q = radius(k, 2.45 + 1.44 * w);
+    rockSpire(s, [q * sin(k), -1.885, q * cos(k)], w, h, 0x6799ba, true, j);
+    for (let i = 0; i < 4; i++) {
+      const t = k + 0.281 * rng();
+      const tilt = (rng() - 0.5) * 0.527;
+      const thickness = 0.792 + rng() * 0.66;
+      const height = 6.3 + 6.851 * rng();
+      const reach = radius(t, 2.7 + thickness + 0.5 * height * abs(sin(tilt)));
+      s.group(T(reach * sin(t), 0.553, reach * cos(t), t, tilt), () =>
+        s.crystal(O, thickness, height, 0x6bb2da, Mat.Crystal),
+      );
+    }
+  }
+}
+
 /** Map-specific backdrop and animated mechanics use the simulation state bits.
  * Nothing here is an extra solid inside the build volume. */
 export function machines(
@@ -552,30 +578,7 @@ export function machines(
         });
       }
     });
-    if (!overhead)
-      stage.draw(
-        fixed + 'pass',
-        (s) => {
-          const rng = random(77);
-          for (let j = 0; j < 36; j++) {
-            const k = (TAU * (j + 0.1)) / 36;
-            const q = (b + 4.884) / max(abs(sin(k)), abs(cos(k)));
-            const p: V = [q * sin(k), -1.885, q * cos(k)];
-            const h = 8.657 + 13.977 * rng();
-            rockSpire(s, p, 4.292 + rng() * 3.876, h, 0x6799ba, true, j);
-            for (let i = 0; i < 4; i++) {
-              const t = k + 0.281 * rng();
-              s.group(T((q - 2) * sin(t), 0.553, (q - 2) * cos(t), t, (rng() - 0.5) * 0.527), () =>
-                s.crystal(O, 0.792 + rng() * 0.66, 6.3 + 6.851 * rng(), 0x6bb2da, Mat.Crystal),
-              );
-            }
-          }
-        },
-        undefined,
-        0xffffff,
-        1,
-        'backdrop',
-      );
+    if (!overhead) stage.draw(fixed + 'pass', (s) => frostRidge(s, b), undefined, 0xffffff, 1, 'backdrop');
     if (side > 0)
       for (const d of sides) {
         halo(stage, camera, [10 * d, 0.271, 6], 1.917, 0xff9637, 0.542);
@@ -609,11 +612,20 @@ export function machines(
             s.box([x, 0.048, z], [0.084, 0.038, 1.228], iron, Mat.Metal);
           }
         }
-        if (cooled) s.box([d * 17.488, 0.013, 0], [26.531, 0.001, 19.831], 0x52667d, Mat.Water);
         s.box([d * 5.172, 0.017, 2], [0.668, 0.011, 21.426], c, heat);
         s.box([d * 31.37, 0.018, 0], [0.445, 0.019, 29.469], c, heat);
       }
     });
+    // A single film shows the slowed area (|x| >= 4, |z| < 10) without
+    // burying the road, directional markers or a tower's range preview.
+    stage.draw(
+      'foundry-coolant',
+      (s) => s.quad([4, 0.016, -10], [4, 0.016, 10], [b, 0.016, 10], [b, 0.016, -10], 0x277094, Mat.Water),
+      T(0, 0, 0, 0, 0, 0, side, 1, 1),
+      0xffffff,
+      overhead ? 0.135 : 0.313,
+      'translucent',
+    );
     if (!overhead)
       for (const d of sides) {
         for (let j = 0; j < 4; j++) {

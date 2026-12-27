@@ -932,6 +932,16 @@ header .money {
   flex-direction: column;
   gap: 1.45vh;
 }
+.guestNotice {
+  font-size: clamp(13px, min(1.09vw, 1.9vh), 18px);
+  text-align: center;
+  text-wrap: balance;
+  color: #f5e8d0;
+  text-shadow:
+    0 1px 5px #090e1f,
+    0 0 12px #070d18;
+  line-height: 1.55;
+}
 .loginActions .kicker {
   text-align: center;
 }

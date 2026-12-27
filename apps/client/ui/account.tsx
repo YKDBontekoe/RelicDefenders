@@ -7,6 +7,7 @@ import {
   act,
   ask,
   back,
+  canLinkAccount,
   copy,
   destination,
   go,
@@ -146,7 +147,9 @@ function signOut() {
   ask(
     'Sign out of this account?',
     user.peek()?.isAnonymous
-      ? 'This guest save is tied to this browser. You will lose access when you sign out. Link it to an account first to keep it.'
+      ? canLinkAccount.peek()
+        ? 'This guest save is tied to this browser. You will lose access when you sign out. Link it to an account first to keep it.'
+        : 'Signing out will permanently end access to this guest save. This server has no other sign-in method.'
       : 'Your characters and equipment will be here when you return.',
     'Sign out',
     () =>
@@ -183,7 +186,7 @@ export function Account() {
             <div class="stack tight grow">
               <div class="kicker">{u.isAnonymous ? 'Guest save' : 'Linked account'}</div>
               <h2>{p?.name || u.name}</h2>
-              <p>{u.isAnonymous ? 'Saved in this browser session' : u.email}</p>
+              <p>{u.isAnonymous ? 'Access tied to this browser session' : u.email}</p>
               {p?.achievements.includes('collection-25') && (
                 <span class="honey">
                   <Trophy /> Wayfinder
@@ -225,16 +228,23 @@ export function Account() {
           )}
           <Head>Account security</Head>
           {u.isAnonymous ? (
-            <>
+            canLinkAccount.value ? (
+              <>
+                <p>
+                  Link your profile before clearing browser data or switching devices. Your heroes, gear and
+                  friend code stay with you.
+                </p>
+                <Button accent="gold" disabled={!!snap.value} onClick={() => showLink(true)}>
+                  <Link2 />
+                  Link guest account
+                </Button>
+              </>
+            ) : (
               <p>
-                Link your profile before clearing browser data or switching devices. Your heroes, gear and
-                friend code stay with you.
+                This server accepts guests only. Keep using this browser profile. Signing out, clearing site
+                data or closing a private window can end access to your heroes and gear.
               </p>
-              <Button accent="gold" disabled={!!snap.value} onClick={() => showLink(true)}>
-                <Link2 />
-                Link guest account
-              </Button>
-            </>
+            )
           ) : (
             <>
               {release.value?.email && (

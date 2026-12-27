@@ -8,9 +8,9 @@ The red gates are where enemies enter. The Heartstones are what you defend. Losi
 
 ## Your first defense
 
-Open the game in a desktop browser with WebGPU and hardware acceleration. Use the HTTPS address your host gave you. If you're running the [local game](../README.md#local-game), open [localhost on port 4210](http://localhost:4210).
+Open the game in a desktop browser with WebGPU and hardware acceleration. Open [the public game](https://relicdefenders.ykdbonte.dev) or use the HTTPS address your host gave you. If you're running the [local game](../README.md#local-game), open [localhost on port 4210](http://localhost:4210).
 
-1. Choose **Play as guest** or sign in. Pick a hero, customize them and select **Enter camp**. The Engineer starts with an assault rifle, a shotgun and a turret that can hit flying enemies. If you play as a guest, [link your save](#keeping-your-save) before signing out or clearing browser data.
+1. Choose **Play as guest** or sign in. Pick a hero, customize them and select **Enter camp**. The Engineer starts with an assault rifle, a shotgun and a turret that can hit flying enemies. On a guest-only server, keep using the same browser profile. If the host offers account linking, [link your save](#keeping-your-save) before signing out or clearing browser data.
 2. Select **Play** and choose **Campaign**. Use **Find map** to pick **Emberfall Keep**. Set the difficulty to **Normal**, leave **Modifiers** empty and choose **Start mission**. The first preparation has no time limit.
 3. Press **Tab**. Follow the dotted routes from all three gates to the Heartstone. Select **Remote build**. As the Engineer, choose **1** for a **Bolt turret**. Place one beside a bend, then check **Range** to see how much of the approach it covers. Cover each route before doubling up.
 4. Close the map and press **Enter** when ready. Click in the world to aim. Hold the left mouse button to fire, try the right button for a different attack and use your abilities to break up groups. Watch for enemies slipping past the towers.

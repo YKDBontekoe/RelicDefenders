@@ -2,7 +2,7 @@ import { coverage, ground, markers } from './indicators';
 import { effects, enchantment, impactTimes } from './effects';
 import { weaponCue, Ejections, type Anchor } from './arms';
 import { Discharge } from './discharge';
-import { weapons, enemies, defenses } from '../../../packages/content';
+import { weapons, enemies, defenses, maps } from '../../../packages/content';
 import { machines } from './machinery';
 import { fortress } from './fortress';
 import { canals } from './crossings';
@@ -24,6 +24,18 @@ import { type V, T, Mat, PI, point, hypot, atan2, clamp, sin, cos, min, max, sub
 import { displayHero, actor } from './actors';
 import { advanceStride, walkSurface, type Stride } from './locomotion';
 type Mission = Extract<View, { mode: 'mission' }>;
+/** Apply one visibility threshold to the entire articulated model, its
+ * weapon and attachments. Game cues and targeting stay independent. */
+function cutaway(stage: Stage, visible: number): Stage {
+  if (visible >= 1) return stage;
+  return {
+    light: stage.light,
+    field: stage.field,
+    draw(key, model, root, tint, opacity, layer, joints, detail, upgrade) {
+      stage.draw(key, model, root, tint, opacity, layer, joints, detail, upgrade, visible);
+    },
+  };
+}
 interface Motion extends Stride {
   release: Discharge;
   lowered: number;
@@ -177,8 +189,7 @@ export class MissionScene {
       const self = p.id === view.me;
       if (camera.entrance && camera.coversEntrance(point(p), 0.66, 1.97)) continue;
       if (camera.dialogueBlend > 0.175 && (self || hypot(...sub(point(p), camera.eye)) < 4.8)) continue;
-      const opacity = self ? camera.localOpacity : 1;
-      if (opacity < 0.12) continue;
+      const visible = self ? camera.localOpacity : camera.foreground(point(p), 0.59, 1.926, 'peer');
       const hero = displayHero(h),
         spec = weapons[hero.weapon ?? 0];
       const state = this.people.get(p.id) ?? {
@@ -215,7 +226,8 @@ export class MissionScene {
         !(self && (view.aiming || view.firing || view.focusEnemy != null));
       state.lowered = peaceful ? (e.still ? 1 : 1 - (1 - state.lowered) * Math.exp(-e.dt * 7.53)) : 0;
       contact(stage, shadow, 0.593, 0.511 / (1 + max(0, p.y - level)), 0.387, yaw);
-      const model = actor(stage, T(p.x, p.y + feet, p.z, yaw), hero, {
+      const body = cutaway(stage, visible);
+      const model = actor(body, T(p.x, p.y + feet, p.z, yaw), hero, {
         surface,
         time: t + index * 0.757,
         battle: true,
@@ -237,13 +249,12 @@ export class MissionScene {
         slide: p.slideTicks > 0,
         dodge: p.dodgeTicks > 0,
         down: p.state === 'down',
-        opacity,
         detail: near && !e.low && !overhead ? 1 : 0,
       });
       anchors.set(p.id, model);
       if (!overhead) {
         weaponCue(
-          stage,
+          body,
           camera,
           p,
           model,
@@ -255,7 +266,7 @@ export class MissionScene {
           this.ejections,
         );
         if (p.state !== 'alive') continue;
-        enchantment(stage, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
+        enchantment(body, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
         if (hero.pet) {
           const fx = snap.effects.find((q) => q.owner === p.id && q.kind === 'summon' && q.end >= tick);
           const cast = fx ? clamp((tick - fx.start) / max(1, fx.end - fx.start)) : 0;
@@ -297,14 +308,25 @@ export class MissionScene {
         const extent = mob.flying ? 2.26 : (def?.radius ?? 0.67) + 0.317;
         if (camera.coversEntrance(point(mob), extent, def?.height ?? 2)) continue;
       }
-      drawEnemy(stage, mob, e, camera);
+      const def = mob.boss >= 0 ? maps[mob.boss] : enemies[mob.kind];
+      const visible = camera.foreground(
+        point(mob),
+        def?.radius ?? 0.5,
+        def?.height ?? 1.8,
+        mob.id === view.focusEnemy ? 'target' : 'foe',
+      );
+      drawEnemy(cutaway(stage, visible), mob, e, camera);
     }
     drawFallen(stage, snap, e, camera);
     const recentShots = impactTimes(snap, tick);
     for (const tower of snap.towers) {
       if (camera.entrance && camera.coversEntrance(point(tower), defenses[tower.kind]?.radius ?? 0.77, 2.69))
         continue;
-      drawTower(stage, tower, e, camera, { attack: recentShots.get(tower.id) });
+      const anchor = point(tower);
+      if (tower.surface === 'ceiling') anchor[1] -= 1.79;
+      else if (tower.surface === 'wall') anchor[1] -= 0.87;
+      const visible = camera.foreground(anchor, defenses[tower.kind]?.radius ?? 0.77, 1.96, 'tower');
+      drawTower(cutaway(stage, visible), tower, e, camera, { attack: recentShots.get(tower.id) });
       const focus = String(view.selectedTower) === String(tower.id);
       if (focus || view.showCoverage) coverage(stage, camera, tower, focus);
     }

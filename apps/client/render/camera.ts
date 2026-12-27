@@ -309,9 +309,23 @@ export class Director implements CameraFrame {
             : melee
               ? base + 0.85
               : base + (boss?.hp ? 0.42 : 0);
-      const rise = view.fixed ? 0.2 : build ? 0.79 : aim ? 0.174 : melee ? 0.43 : 0.22;
+      const lock =
+        view.focusEnemy != null && !build
+          ? snap.enemies.find((e) => e.id === view.focusEnemy && !e.hidden && e.hp > 0)
+          : undefined;
+      const focus = lock && (lock.boss >= 0 ? maps[lock.boss] : enemies[lock.kind]);
+      const height = focus?.height ?? 1.8;
+      const gap = lock ? hypot(lock.x - at[0], lock.z - at[2]) : Infinity;
+      const proximity = clamp((5.6 - gap) / 4.4);
+      // When a boss closes the last metre, player-to-target pitch can go
+      // vertical. Orbit from above the shoulder and aim separately from
+      // the resulting eye. Diving the boom along the aim ray would put the
+      // camera at ground level between the combatants' legs.
+      const lift = proximity * clamp(height * 0.334, 0.41, 1.52);
+      const rise = (view.fixed ? 0.2 : build ? 0.79 : aim ? 0.174 : melee ? 0.43 : 0.22) + lift;
       const shoulder =
-        (view.shoulder ?? 1) * (view.fixed ? 0.88 : build ? 0.56 : aim ? 0.787 : melee ? 0.12 : 0.87);
+        (view.shoulder ?? 1) *
+        ((view.fixed ? 0.88 : build ? 0.56 : aim ? 0.787 : melee ? 0.12 : 0.87) + proximity * 0.481);
       const fov = (clamp(view.fov ?? 64, 60, 120) * PI) / 180;
       const run = hypot(player.vx, player.vz) > 7.1;
       const lens = fov * (!motion ? 1 : aim ? 0.81 : run ? 1.045 : 1);
@@ -319,14 +333,21 @@ export class Director implements CameraFrame {
       const k = instant || !speed || view.reducedMotion ? 1 : 1 - Math.exp(-dt * (32 - 24 * speed));
       const visitDistance = min(dist, 3.456);
       const visitOffset = min(1.919, 0.665 * visitDistance * Math.tan(lens / 2) * aspect);
-      this.follow = mix(this.follow, mix(dist, visitDistance, visiting), k);
+      // When zoomed, retain a usable view of an approaching locked boss.
+      // Collision still caps the boom if there is less room behind the hero.
+      const framing =
+        lock && lock.boss >= 0 && !view.fixed
+          ? clamp((height * 0.671) / Math.tan(lens * 0.5) - gap, 0, 6.418)
+          : 0;
+      this.follow = mix(this.follow, mix(max(dist, framing), visitDistance, visiting), k);
       this.rise = mix(this.rise, rise, k);
       this.offset = mix(this.offset, mix(shoulder, (view.shoulder ?? 1) * visitOffset, visiting), k);
       this.pitchAdjust = mix(this.pitchAdjust, build && !view.fixed ? -0.24 : 0, k);
       this.lens = mix(this.lens, lens, k);
       const kick = motion && !view.steady && !build ? this.release.cameraKick : 0;
       this.fov = this.lens + kick * (aim ? 0.0039 : 0.0092);
-      this.direction(pYaw, clamp(pPitch + this.pitchAdjust, -1.54, 1.54));
+      const posePitch = lock ? clamp(pPitch, -0.74, 0.083) * (1 - proximity * 0.863) : pPitch;
+      this.direction(pYaw, clamp(posePitch + this.pitchAdjust, -1.54, 1.54));
       const target: V = [
         at[0],
         at[1] + (player.slideTicks > 0 || player.state === 'down' ? 0.86 : 1.42),
@@ -359,15 +380,11 @@ export class Director implements CameraFrame {
         );
         this.eye = sum(this.eye, scale(back, clamp(clearance, 0, kick * (aim ? 0.031 : 0.072))));
       }
-      this.localOpacity = clamp((this.cameraDistance - 0.42) / 0.88);
-      if (view.focusEnemy != null && !build) {
-        const foe = snap.enemies.find((e) => e.id === view.focusEnemy && !e.hidden && e.hp > 0);
-        if (foe) {
-          const def = foe.boss >= 0 ? maps[foe.boss] : enemies[foe.kind];
-          const delta = sub([foe.x, foe.y + (def?.height ?? 1.8) * 0.55, foe.z], this.eye);
-          this.direction(atan2(delta[0], delta[2]), atan2(delta[1], hypot(delta[0], delta[2])));
-        }
+      if (lock) {
+        const delta = sub([lock.x, lock.y + height * 0.55, lock.z], this.eye);
+        this.direction(atan2(delta[0], delta[2]), atan2(delta[1], hypot(delta[0], delta[2])));
       }
+      this.localOpacity = this.foreground(at, 0.546, 1.89, 'self');
       this.shadowExtent = view.lowEffects ? 18 : 23;
       this.shadowOrigin = sum(this.pivot, scale(direction(pYaw, 0), min(10, this.shadowExtent * 0.47)));
       if (snap.bossIntro > 0 && boss && motion && !build && player.state === 'alive') {
@@ -466,6 +483,29 @@ export class Director implements CameraFrame {
         this.dialogueDepth = mix(13, distance, k);
       }
     }
+  }
+  /** Near-lens cutaway for actors and emplacements only. The corridor
+   * ends at the local hero, so opponents ahead retain full visibility.
+   * Distances are to the vertical body rather than its feet. */
+  foreground(p: V, radius: number, height: number, role: 'self' | 'peer' | 'tower' | 'foe' | 'target') {
+    const view = this.view;
+    if (view?.mode !== 'mission' || view.overhead || this.entrance || this.dialogueBlend > 0.1) return 1;
+    const d: V = [p[0] - this.eye[0], p[1] + height * 0.5 - this.eye[1], p[2] - this.eye[2]];
+    const range = hypot(d[0], d[2], max(0, abs(d[1]) - height * 0.5));
+    const body = clamp(radius, 0.42, 1.42);
+    const near = clamp((range - body - 0.12) / max(role === 'self' ? 0.484 : 0.66, body * 0.74));
+    const smooth = near * near * (3 - 2 * near);
+    if (role === 'self' || role === 'target' || near === 0) return smooth;
+    const depth = dot(d, this.forward);
+    const ahead = dot(sub(this.pivot, this.eye), this.forward) - depth;
+    if (ahead <= 0.095 || depth < -body) return smooth;
+    const x = abs(dot(d, this.right));
+    const y = abs(dot(d, this.up));
+    const cover =
+      clamp((ahead - 0.095) / 0.79) *
+      clamp((body + 0.462 + depth * 0.058 - x) / 0.483) *
+      clamp((height * 0.5 + 0.369 - y) / 0.469);
+    return smooth * (1 - cover * (role === 'foe' ? 0.863 : 0.954));
   }
   /** While the entrance is full-screen, clear only silhouettes that would
    * hide the boss. Never edit the snapshot, targeting, or combat visibility. */

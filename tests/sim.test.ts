@@ -48,6 +48,13 @@ void test('catalog sizes, references, lane geometry and seeded mission rotation'
         for (const location of [...scene.pads, ...scene.switches, ...scene.objectives, scene.spawn]) {
           assert.equal(groundAt(scene, location.x, location.z), 0, map.name + ' access');
         }
+        // The pad has a 1.126 m rim and the canal cap extends 0.22 m onto land.
+        for (const pad of scene.pads)
+          for (const w of scene.water) {
+            const dx = Math.max(0, Math.abs(w.x - pad.x) - w.w * 0.5 - 0.22);
+            const dz = Math.max(0, Math.abs(w.z - pad.z) - w.d * 0.5 - 0.22);
+            assert.ok(Math.hypot(dx, dz) > 1.126, map.name + ' launch plate overlaps the canal edge');
+          }
         for (const [i, lane] of scene.lanes.entries()) {
           assert.equal(Math.max(Math.abs(lane[0].x), Math.abs(lane[0].z)), scene.bounds);
           assert.deepEqual(lane.at(-1), scene.objectives[scene.routes[i]]);

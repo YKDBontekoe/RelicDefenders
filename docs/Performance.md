@@ -184,3 +184,19 @@ The local prediction now integrates a copy of the body with the same movement an
 Reproduce with `npm run test:motion` after `npm run build` and `npm run db`. The test drives a new guest through an open stretch of the courtyard. It reads the rendered minimap arrow position from the same frame used by the 3D camera, after 220 ms of acceleration and across 1.04 seconds per direction. It checks both repeated positions and speed variation. These are brief steady-state samples. They do not measure display scanout, input hardware or every route.
 
 `node --import tsx --test tests/client.motion.test.ts` covers synthetic display rates of 60, 90, 120 and 144 Hz, unchanged command sequence and movement flags, a blocked sprint, a long-distance move, uneven snapshot deliveries and orbiting the visible target while retaining the submitted shot direction.
+
+## Environment and camera pass
+
+The isolated WebGPU viewer on Chrome and Apple Metal 3 recorded 180 frames per scene at 1440 × 900. The two captures of each scene compared the original shoreline with the updated materials, lighting, regional props and camera. Each run averaged 60 fps with no recorded stalls. The revision was `0b6156bbcd56f7d16d7b`, before the final 0.65 m Emberfall pad clearance adjustment. The camera and material changes overlapped on a shared machine, so these numbers measure the combined changes.
+
+| Fixture                  | p95 frame interval before → after (ms) | Draws before → after | Geometry before → after (MB) |
+| ------------------------ | -------------------------------------: | -------------------: | ---------------------------: |
+| Emberfall bridge         |                            18.0 → 18.2 |              45 → 45 |                27.43 → 27.72 |
+| Emberfall bridge, low    |                            18.3 → 17.9 |              45 → 45 |                13.45 → 13.61 |
+| Emberfall stairs         |                            17.9 → 18.0 |              44 → 44 |                27.42 → 27.71 |
+| Emberfall boss and crowd |                            18.3 → 17.9 |            209 → 209 |                46.01 → 46.30 |
+| Frostveil crossing       |                            17.9 → 17.9 |              55 → 55 |                26.62 → 26.59 |
+| Ashen Foundry crossing   |                            18.2 → 17.9 |              46 → 47 |                23.18 → 23.39 |
+| Galehook Isles crossing  |                            17.7 → 17.9 |              49 → 49 |                24.13 → 24.49 |
+
+The extra Foundry draw keeps coolant translucent over the lane. [Mission environments](Environment.md) explains the fixtures and shows the corrected approach. The captures isolate the renderer. The separate browser benchmark includes a live server and HUD.

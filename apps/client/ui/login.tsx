@@ -12,6 +12,7 @@ import {
 import { adjust, settings } from '../settings';
 import {
   busy,
+  canLinkAccount,
   go,
   gpu,
   gpuMessage,
@@ -189,10 +190,12 @@ export function Login({
                   Account
                 </Button>
               </div>
-            ) : (
+            ) : canLinkAccount.value ? (
               <Button class="enter secondary" onClick={() => setMode('sign')}>
                 Sign in
               </Button>
+            ) : (
+              <p class="guestNotice">Guest saves are tied to this browser. Keep your site data to return.</p>
             )}
           </div>
         ) : (

@@ -1,4 +1,4 @@
-import { signal, batch } from '@preact/signals';
+import { signal, batch, computed } from '@preact/signals';
 import {
   startChoice,
   type Session,
@@ -80,6 +80,7 @@ export const orbit = { yaw: 0, pitch: 0 };
 export const release = signal<
   { providers: string[]; email: boolean; mail: boolean; ice: string } | undefined
 >(undefined);
+export const canLinkAccount = computed(() => !!(release.value?.email || release.value?.providers.length));
 export const gpu = signal<'checking' | 'ready' | 'lost' | 'unsupported'>('checking');
 export const gpuMessage = signal('');
 export const id = () => crypto.randomUUID();
