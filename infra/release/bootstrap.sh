@@ -27,6 +27,9 @@ if [[ ! -e .env ]]; then
   mv .env.pending .env
 fi
 chmod 600 .env
+# Read-only mounts use different in-container UIDs. Keep only the public
+# configuration and SQL readable by those users after a private tar extraction.
+chmod 644 infra/postgres-init.sql infra/audit.sql infra/release/Caddyfile
 # Compose interpolates all profiles before deciding which services to run.
 for name in RELIC_GRAFANA_PASSWORD RELIC_GRAFANA_KEY; do
   if ! grep -q "^$name=" .env; then

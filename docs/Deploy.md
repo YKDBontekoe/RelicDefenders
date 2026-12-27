@@ -64,7 +64,7 @@ tunnel=$(jq -er .TunnelID "$HOME/.cloudflared/relicdefenders.json")
 cloudflared tunnel --config "$HOME/.cloudflared/relicdefenders.yml" route dns "$tunnel" relicdefenders.ykdbonte.dev
 ```
 
-Check the tunnel ID in the command output. Always specify the game configuration and tunnel ID to avoid using a host-wide default. If a record already exists, confirm ownership and destination before changing it. The bootstrap creates private, independent secrets if `.env` is absent. Back up that file securely and preserve the original credentials when restoring volumes. Regenerating a password in the environment does not rotate existing database roles.
+Check the tunnel ID in the command output. Always specify the game configuration and tunnel ID to avoid using a host-wide default. If a record already exists, confirm ownership and destination before changing it. The bootstrap makes the three public SQL and Caddy bind mounts readable for their container users. It creates private, independent secrets if `.env` is absent. Back up that file securely and preserve the original credentials when restoring volumes. Regenerating a password in the environment does not rotate existing database roles.
 
 After a trusted host update, run the tests and bootstrap again. When no rollout is underway, restart `relicdefenders-release.service` if the receiver changed. Restart `relicdefenders-tunnel.service` only for a route or tunnel configuration change during an approved maintenance window. Restarting the tunnel interrupts live sockets.
 
