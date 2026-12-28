@@ -31,7 +31,7 @@ import {
   vector,
 } from './sculpt';
 import type { Stage } from './pipeline';
-import { heroModel, J, hemLength, bodyScale, mantlePose, type HandPose } from './costumes';
+import { heroModel, J, hemLength, bodyScale, type HandPose } from './costumes';
 import { classes, weapons } from '../../../packages/content';
 import { defaultAppearance } from '../../../packages/progression/catalog';
 import type { Hero } from '../../../packages/sim/types';
@@ -243,7 +243,7 @@ const stance = [
 ];
 export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPose) {
   const id = hero.classId;
-  const a = { ...defaultAppearance(id), ...hero.appearance };
+  const a = { ...defaultAppearance(id), ...hero.appearance, cape: 0 };
   const { height, width, head: headScale } = bodyScale(a, id);
   const base = multiply(root, T(0, 0, 0, 0, 0, 0, width, height, 1));
   const t = action.time,
@@ -412,29 +412,8 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
         ? T(0, 0.146, -0.032, t * 1.09 + 0.723)
         : T(0, 0.461, 0, t * 1.09);
   set(J.device, multiply(torso, device));
-  // A low slide tips the torso back. Lift the hem clear of the floor
-  // even when a wall stops the slide before its timer runs out.
-  const drape = 0.05 + 0.417 * speed + 0.033 * breath + 0.163 * run + 0.19 * dash - 0.22 * rise * air;
-  set(
-    J.mantle,
-    multiply(
-      torso,
-      mantlePose(
-        id,
-        0.074 * sin(t * 2.9) + 0.29 * (cut?.follow ?? 0),
-        mix(drape, id === 0 ? 1.725 : 1.316, slide) + 0.256 * landing + 0.75 * (cut?.advance ?? 0),
-        0.021 * sin(t * 3.1) + 0.17 * bank - 0.57 * (cut?.roll ?? 0),
-      ),
-    ),
-  );
   const tailSwing = 0.334 * sin(t * 2.47) + 0.116 * sin(t * 3.114 + 0.421) - 0.135 * stride;
-  set(
-    J.tail,
-    multiply(
-      hips,
-      T(0, 0, 0, a.cape ? -0.036 + 0.242 * tailSwing : tailSwing, 0.092 * breath + 0.14 * speed),
-    ),
-  );
+  set(J.tail, multiply(hips, T(0, 0, 0, tailSwing, 0.092 * breath + 0.14 * speed)));
   // Let a lowered weapon swing opposite the leading foot. Move a shared
   // grip as one piece and give a free hand or second weapon its own arc.
   if (lowered && motion) {

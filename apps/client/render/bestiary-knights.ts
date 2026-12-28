@@ -372,23 +372,6 @@ function breastplate(s: Sculpt, role: Regiment) {
       belt(s, [0, 1.415, 0.019], 0.237, 0.226, 0.072, field, Mat.Cloth);
     }),
   );
-  s.bind(J.cloak, () => {
-    rag(s, [0, 1.431, -0.188], big ? 0.529 : 0.422, big ? 1.386 : 1.21, field, 0.414, 0.106, PI, Mat.Banner);
-    if (s.detail) {
-      for (const d of sides)
-        rag(
-          s,
-          [d * 0.314, 1.43, -0.151],
-          0.174,
-          0.923,
-          tint(field, 1.093),
-          0.351,
-          -d * 0.322,
-          PI - d * 0.173,
-          Mat.Banner,
-        );
-    }
-  });
 }
 function armorArms(s: Sculpt, role: Regiment) {
   const { shell, trim, eye } = uniforms[role],

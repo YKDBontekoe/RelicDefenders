@@ -67,7 +67,6 @@ export const hairStyles = [
   'Bun',
 ];
 export const markings = ['None', 'Pigment', 'Scar', 'Gold streak', 'Glowing'];
-export const capes = ['None', 'Costume dye', 'Red', 'Midnight', 'Green', 'Purple'];
 export const voices = ['Resolute', 'Radiant', 'Rugged', 'Quiet'];
 export const poses = ['Ready', 'Watchful', 'Proud', 'Resting'];
 export const celebrations = ['Salute', 'Cheer', 'Bow', 'Triumph'];
@@ -161,7 +160,7 @@ export const weaponSkins = ['Plain', 'Ivory', 'Copper', 'Verdant', 'Obsidian', '
 export const armorPrices = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 40, 60];
 // Starter palettes mirror the six illustrated portrait cells. No species or body changes combat stats.
 export const hues = ['#4062a8', '#325eb9', '#c27338', '#587233', '#513173', '#268a79'];
-const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
+const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura' | 'cape'>[] = [
   {
     species: 0,
     body: 2,
@@ -175,7 +174,6 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 0,
     idle: 2,
     celebration: 0,
-    cape: 2,
   },
   {
     species: 1,
@@ -190,7 +188,6 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 1,
     idle: 1,
     celebration: 2,
-    cape: 1,
   },
   {
     species: 0,
@@ -205,7 +202,6 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 1,
     idle: 0,
     celebration: 1,
-    cape: 0,
   },
   {
     species: 0,
@@ -220,7 +216,6 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 0,
     idle: 1,
     celebration: 0,
-    cape: 1,
   },
   {
     species: 0,
@@ -235,7 +230,6 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 3,
     idle: 3,
     celebration: 3,
-    cape: 5,
   },
   {
     species: 2,
@@ -250,7 +244,6 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 2,
     idle: 2,
     celebration: 1,
-    cape: 0,
   },
 ];
 export function defaultAppearance(classId: number): Appearance {
@@ -260,6 +253,7 @@ export function defaultAppearance(classId: number): Appearance {
     armor: 0,
     trail: 0,
     aura: 0,
+    cape: 0,
   };
 }
 export const statNames: Record<Stat, string> = {

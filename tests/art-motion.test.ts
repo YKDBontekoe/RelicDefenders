@@ -76,10 +76,10 @@ void test('slide keeps loose clothing above the floor on all six heroes', () => 
         let lowest = Infinity;
         for (let i = 0; i < v.length; i += 8) {
           const bone = v[i + 7];
-          if (bone !== J.mantle && bone !== J.skirt && bone !== J.tail) continue;
+          if (bone !== J.skirt && bone !== J.tail) continue;
           lowest = Math.min(lowest, at(joints![bone]!, [v[i], v[i + 1], v[i + 2]])[1]);
         }
-        assert.ok(lowest > 0, `class ${classId} cloth at ${lowest}`);
+        assert.ok(Number.isFinite(lowest) && lowest > 0, `class ${classId} cloth at ${lowest}`);
       },
     };
     actor(

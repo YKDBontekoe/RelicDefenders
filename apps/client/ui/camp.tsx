@@ -28,7 +28,6 @@ import {
   armorSkins,
   availableAppearance,
   bodyTypes,
-  capes,
   celebrations,
   defaultAppearance,
   hairStyles,
@@ -396,7 +395,6 @@ export function CreateHero() {
                     ))}
                   </select>
                 </label>
-                {option('Cape', 'cape', capes)}
                 {color('Armor dye', 'dye')}
                 {color('Trim', 'trim')}
               </>

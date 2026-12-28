@@ -45,7 +45,6 @@ function member(
       trim,
       dye: npcs[id].color,
       mark,
-      cape: 0,
     },
   };
 }
