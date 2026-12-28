@@ -1,6 +1,6 @@
 import { Navigation } from './navigation';
 import { daily, defenses, enemies, featured, maps, modes } from '../content';
-import { layout, type Layout, type Point } from '../content/layout';
+import { layout, openingState, type Layout, type Point } from '../content/layout';
 import { random } from '../content/random';
 import { buildPrice } from './build';
 import { clamp, dist2, distance2 } from './move';
@@ -318,6 +318,8 @@ export class Arena {
   playersAtStart = 1;
   danger = 0;
   stage = 0;
+  /** Server-selected destinations shared by everyone in a multi-region run. */
+  routePool = maps.map((_, i) => i);
   /** Server-side assistants and encounter controls. */
   route: [number, number] = [0, 0];
   lastControl = -Infinity;
@@ -331,7 +333,7 @@ export class Arena {
     this.mode = config.mode === 5 ? daily(config.seed).mode : config.mode;
     this.featured = config.map === featured(day);
     this.roll = random(config.seed);
-    const state = config.map === 9 ? 1 : 0;
+    const state = openingState(config.map);
     this.scene = layout(config.map, config.seed, state);
     this.physics = new Geometry(this.scene);
     this.nav = new Navigation(this.scene);

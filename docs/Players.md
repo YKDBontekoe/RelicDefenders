@@ -22,6 +22,8 @@ Check the mission summary before travelling. **Loot at risk** warns you when los
 
 **Mana** pays for construction, upgrades and repairs. **Defense Units (DU)** limit how much you can have deployed. Only the builder can change a defense. You can manage it remotely during preparation. During combat, get within 10 metres. Choose a final evolution when upgrading to tier five. Selling returns 80% of the mana invested, rounded down.
 
+**When the boss arrives, keep an eye on the Heartstone.** If you play Huntress, leave traps on the ground route and use your bow against flying enemies. Chasing a straggler far up the road can leave the stone exposed.
+
 **Read the placement markers.** The number shows the tier. A circle marks a ground defense, a square marks a wall mount and a downward point marks a ceiling mount. Follow the small chevrons from each gate to see where enemies are heading. Rotate a directional weapon so its wedge covers the road. Metal braces keep a tower level on stairs. On bridges, leave enough room for the entire base.
 
 The card includes bonuses from equipped gear. A mortar cannot fire within 3.8 metres, inside its inner ring. The outer line on the map shows reach at the tower's height. The highlighted terrain accounts for elevation. Walls can still block shots. A **Move** preview keeps your old tower's level, evolution, reach and firing angle after you switch heroes.
@@ -108,6 +110,19 @@ Press a button with the game in focus. Choose **Auto**, **Xbox** or **PlayStatio
 
 ![World map showing the ten regions and the mission details for Emberfall Keep](images/world-map.jpg)
 
+**Start at Emberfall Keep.** Win a Campaign chapter on any difficulty to open the next one and make the region you just defended available in the other modes. A loss, checkpoint, early extraction or victory outside Campaign doesn't count. The victory screen offers **Next chapter** when there is another chapter to play.
+
+- **Check the gates on the world map.** The Campaign counter tracks your victories out of ten. A check marks a clear and a lock shows an unmet requirement. Select a locked activity for the reason, then use **Go to Campaign**. You can scout any region before unlocking it.
+- **Play together.** Everyone must be eligible for the selected chapter. In other modes, everyone must have won that map in Campaign. To help a new player, replay their next Campaign chapter with them. Both players get credit if they finish. An invite never skips a lock.
+- **Choose a route.** Expedition and Raid visit three distinct regions. Your group needs at least three Campaign clears in common. Both route choices use that shared pool. With one region left, the risk and reward can differ even when the destination is the same. A Daily challenge follows its featured activity and region.
+- **Keep your progress.** Clears are shared by all your heroes in that realm. Older Campaign wins still count, even outside the last 30 matches. Previous out-of-order victories keep that chapter and its successor open. [Link your guest save](#keeping-your-save) to take the same progress to another device on that server.
+
+![A victory opens the next Campaign chapter and the cleared region in other activities](images/chapter-clear.jpg)
+
+**Scout map** opens a 3D view of the actual battlefield. Drag to orbit. Choose a numbered portal or use **Trace gate** to see its route, length and assigned Heartstone. A **High gate** starts above the main floor. Try the switches in **Mission** to see how they change the approaches. The preview leaves the starting state of the mission intact. In Survival, enemies pursue the defenders instead.
+
+![The high approach to Galehook Isles with its route to Heartstone A](images/scout-galehook.jpg)
+
 On the world map, **Mission** shows the region's special mechanism, enemy roster and boss counter. **Loot** shows drop chances. Use **Party** to check player limits and scaling before you start.
 
 | Activity        | Players | What to expect                                                                                                              |
@@ -151,6 +166,8 @@ Use **F** at a region control to change the battlefield. Some boss counters depe
 | Crown of Chains    |    15 | Chain Sovereign | Follow the marked tethers and sever them at their anchors.        | Crown Breaker   |
 | Rift Nexus         |    15 | Rift Architect  | Match the portals at both consoles and close the exposed anchors. | Event Horizon   |
 
+**On Crown of Chains**, stand on a low lift and press **F** to ride to the bridge. The paired lift travels the other way. A teammate can operate the switch underneath the bridge. Watch for the automatic change during combat. Jump to leave a moving platform. See [the terrain guide](Environment.md) for all ten regions.
+
 For a specific upgrade, choose **Loot → Target equipment** on the world map. This favors a slot without guaranteeing it. Signature items have a separate chance per boss. After 14 eligible misses on that boss, the next eligible drop is guaranteed. Check the displayed count before planning another hunt.
 
 ## Playing together
@@ -158,7 +175,7 @@ For a specific upgrade, choose **Loot → Target equipment** on the world map. T
 Get everyone on the same server and in the same [realm](#keeping-your-save). For a public game, open **Party & friends → Join a party**, search for a host or map and select **Join**.
 
 1. **Host a party.** In **Party & friends**, choose **Invite only**, **Friends only** or **Public** before opening **Headquarters** or the **World map**. Headquarters can hold eight players. Check the destination's limit before inviting everyone.
-2. **Share the link.** Once inside, press **P** and choose **Copy party link**. Anyone with a current invite-only link can join, so share it privately. Links change every 30 minutes and when the leader changes. **Friends only** checks friendship with the leader. A localhost link works on the same computer. Use a separate browser profile for the second player.
+2. **Share the link.** Once inside, press **P** and choose **Copy party link**. Share a current invite-only link privately. Anyone who receives it can request a seat. The usual realm, Campaign and party size checks still apply. Links change every 30 minutes and when the leader changes. **Friends only** checks friendship with the leader. A localhost link works on the same computer. Use a separate browser profile for the second player.
 3. **Add a friend.** Ask for their friend code and enter it under **Requests → Add friend**. The recipient accepts under **Requests**. From **Friends**, use **Message**, **Invite** or **Trade**. You can also inspect another player's heroes and equipped gear.
 4. **Travel together.** Choose a destination and select **Propose mission**. Everyone must **Accept** to travel. The leader controls **Hero scaling**. **Unrestricted** uses full builds, **Synchronized** scales core stats to the encounter while keeping unique effects, and **Mentor** scales higher-level heroes down.
 

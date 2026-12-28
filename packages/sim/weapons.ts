@@ -1,3 +1,4 @@
+import { inField } from '../content/footprint';
 import { classes, weapons } from '../content';
 import type { Point } from '../content/layout';
 import {
@@ -102,6 +103,7 @@ export function aimPoint(a: Arena, m: Member, range: number, ground = true) {
   if (ground && !lock && Math.abs(dest.y - p.y - 1.35) < 2) dest.y = p.y;
   dest.x = clamp(dest.x, -a.scene.bounds, a.scene.bounds);
   dest.z = clamp(dest.z, -a.scene.bounds, a.scene.bounds);
+  if (ground && !lock && !inField(a.scene, dest.x, dest.z)) return a.nav.nearest(dest);
   return dest;
 }
 export function shoot(

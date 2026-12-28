@@ -1,4 +1,12 @@
-import { floorAt, beneath, type Layout, type Point, type Solid, type Water } from '../content/layout';
+import {
+  floorAt,
+  beneath,
+  type Footprint,
+  type Layout,
+  type Point,
+  type Solid,
+  type Water,
+} from '../content/layout';
 import { clamp, distance2 } from './move';
 import type { EnemyState } from './arena';
 
@@ -6,7 +14,7 @@ const tileWidth = 4;
 interface Tile {
   floors: Solid[];
   air: Solid[];
-  walls: Solid[];
+  walls: Footprint[];
   water: Water[];
 }
 
@@ -41,8 +49,10 @@ export class Navigation {
     for (const s of scene.solids) {
       this.cover(s, 3, (t) => t.air.push(s));
       if (s.approach) this.cover(s, 0, (t) => t.floors.push(s));
-      else if (s.y < 1.6 && s.h > 0.5) this.cover(s, 0.38, (t) => t.walls.push(s));
+      // Reserve the entire shaft throughout travel, including at the low stop.
+      else if (s.y < 1.6 && (s.h > 0.5 || s.kind === 'lift')) this.cover(s, 0.38, (t) => t.walls.push(s));
     }
+    for (const gap of scene.cutouts) this.cover(gap, 0.38, (t) => t.walls.push(gap));
     for (const w of scene.water) this.cover(w, 0.25, (t) => t.water.push(w));
     for (let i = 0; i < this.open.length; i++) {
       const p = this.pos(i);
@@ -53,7 +63,7 @@ export class Navigation {
   private column(x: number) {
     return clamp(Math.floor((x + this.scene.bounds) / tileWidth), 0, this.width - 1);
   }
-  private cover(s: Water, pad: number, add: (t: Tile) => void) {
+  private cover(s: Footprint, pad: number, add: (t: Tile) => void) {
     const dx = s.w * 0.5 + pad + 1e-6,
       dz = s.d * 0.5 + pad + 1e-6;
     const xMax = this.column(s.x + dx),
@@ -64,7 +74,7 @@ export class Navigation {
   height(x: number, z: number) {
     const tile = this.tiles[this.column(x) + this.column(z) * this.width];
     let y = 0;
-    for (const s of tile.floors) if (beneath(s, x, z)) y = Math.max(y, floorAt(s, z));
+    for (const s of tile.floors) if (beneath(s, x, z)) y = Math.max(y, floorAt(s, x, z));
     return y;
   }
   /** Flyers climb over the full scene, including roofs above walkable lanes.
@@ -74,7 +84,7 @@ export class Navigation {
     let y = 0;
     for (const s of tile.air) {
       const gap = Math.max(0, Math.abs(x - s.x) - s.w / 2, Math.abs(z - s.z) - s.d / 2);
-      if (gap < 3) y = Math.max(y, floorAt(s, z) * (1 - gap / 3));
+      if (gap < 3) y = Math.max(y, floorAt(s, x, z) * (1 - gap / 3));
     }
     return y;
   }
@@ -119,6 +129,9 @@ export class Navigation {
         }
     }
     if (!best) throw Error('Arena has no passable ground');
+    // The grid heights are Float32. Return the exact authored plane so
+    // adjacent fractional landings agree with navigation and loot placement.
+    best.y = this.height(best.x, best.z);
     return best;
   }
   canWalk(from: Point, x: number, z: number) {
@@ -163,11 +176,10 @@ export class Navigation {
   }
   private walkingCell(p: Point) {
     const cell = this.index(p);
-    const floor = this.height(p.x, p.z);
-    // Rounding x can move a sample off the side of a stair. Keep each
-    // endpoint on its actual approach, even a few centimetres from the edge.
-    const side = this.height(Math.round(p.x), p.z) !== floor;
-    if (!side && this.open[cell] && Math.abs(this.heights[cell] - floor) < 0.45) return cell;
+    // Rounding either coordinate can put a point on the wrong side of a
+    // ledge. Follow the actual plane on the way to the grid, even where an
+    // east-west slope meets a north-south stair.
+    if (this.open[cell] && this.clearStep(p, this.pos(cell))) return cell;
     let best = cell,
       dist = Infinity;
     for (let dz = -1; dz <= 1; dz++)
@@ -176,25 +188,31 @@ export class Navigation {
         if (!this.open[i]) continue;
         const next = this.pos(i),
           d = distance2(next, p);
-        if (d < dist && d < 4 && (!side || this.height(next.x, p.z) === floor) && this.clearStep(p, next)) {
+        if (d < dist && d < 4 && this.clearStep(p, next)) {
           best = i;
           dist = d;
         }
       }
     return best;
   }
-  /** One edge mask per walkable metre, shared by every pursuit field.
-   * Ramps may be steeper along z than the allowed sideways step. */
+  /** A continuous incline can climb more in a metre than an enemy can
+   * step up in one tick. Test the facets only at those steeper edges. */
+  private linked(i: number, j: number) {
+    if (!this.open[j]) return false;
+    const rise = Math.abs(this.heights[i] - this.heights[j]);
+    return rise <= 0.45 || (rise <= 0.78 && this.clearStep(this.pos(i), this.pos(j)));
+  }
+  /** One edge mask per walkable metre, shared by every pursuit field. */
   private connections() {
     const links = new Uint8Array(this.open.length),
       n = this.size;
     for (let i = 0; i < links.length; i++) {
       if (!this.open[i]) continue;
-      if (this.open[i + n] && Math.abs(this.heights[i + n] - this.heights[i]) <= 0.78) {
+      if (this.linked(i, i + n)) {
         links[i] |= 1;
         links[i + n] |= 2;
       }
-      if (i % n !== n - 1 && this.open[i + 1] && Math.abs(this.heights[i + 1] - this.heights[i]) <= 0.45) {
+      if (i % n !== n - 1 && this.linked(i, i + 1)) {
         links[i] |= 4;
         links[i + 1] |= 8;
       }
@@ -283,12 +301,22 @@ export class Navigation {
         continue;
       if (Math.abs(d) === 1) {
         if (!(links[current] & (d === 1 ? 4 : 8))) continue;
-      } else if (Math.abs(d) !== n) {
+      } else if (Math.abs(d) === n) {
+        if (!(links[current] & (d > 0 ? 1 : 2))) continue;
+      } else {
         const dz = d > 0 ? n : -n;
-        // Check the side edge at both ends. A ramp can be walkable along z
-        // while the same height is too steep to cross sideways.
-        const side = d > dz ? 4 : 8;
-        if (!(links[current] & side) || !(links[current + dz] & side)) continue;
+        const dx = d - dz;
+        const xLink = dx > 0 ? 4 : 8;
+        const zLink = dz > 0 ? 1 : 2;
+        // Both orthogonal paths around the corner must be open. Cutting
+        // diagonally through a switchback strands slower units at its lip.
+        if (
+          !(links[current] & xLink) ||
+          !(links[current + dz] & xLink) ||
+          !(links[current] & zLink) ||
+          !(links[current + dx] & zLink)
+        )
+          continue;
       }
       const next = this.pos(j);
       if (distance2(v, next) > 6.5 || !this.clearStep(v, next)) continue;
@@ -296,10 +324,14 @@ export class Navigation {
       score = field[j];
     }
     if (best !== current) return this.pos(best);
-    if (current === goal) return dest;
+    // A blocked goal seeds the field from its nearest open cell. After
+    // reaching that cell, close the fractional gap to the water's edge.
+    if (field[current] === 0) return dest;
     // Step away from the adjacent cliff before rejoining the flow field.
     const center = this.pos(current);
-    if (this.open[current] && distance2(v, center) > 0.02 && this.clearStep(v, center)) return center;
+    // A corner can be navigable only on the exact shared edge. A loose
+    // arrival tolerance would alternate between the centre and the cliff.
+    if (this.open[current] && distance2(v, center) > 0 && this.clearStep(v, center)) return center;
     return dest;
   }
 }

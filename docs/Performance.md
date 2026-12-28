@@ -1,5 +1,39 @@
 # Browser and room performance
 
+## Expanded battlefields, 28 December 2026
+
+**Combat averaged 59.57–60.00 fps** across all six battle samples. In headquarters, the first ultrawide runs with one and eight players missed frames. The table retains those original samples. The solo repeat held 60.00 fps. Eight players in the ultrawide headquarters averaged 55.85 fps on a second pass. On this machine, the eight-player headquarters is the most useful scene for checking a missed frame budget.
+
+The current client (`index-DADO8DAo.js`, content `347f7fd799ad742313d2`, protocol 5) ran in headless Chrome 158.0.8127.107 on the same M3 Pro with Apple Metal 3, Node 26.7.0 and local services. [The workload](#workload) produced 10,016 intervals over 168.4 seconds in 20 samples. The camp and all six preparation windows averaged 60.00 fps. The eight-seat case used a separate local raid from the [endurance check](Validation.md). The machine also hosted that endurance run during the measurements.
+
+| Width | Players | Scene  |   FPS | p50 / p95 / p99 ms | Draws p50 |
+| ----: | ------: | ------ | ----: | -----------------: | --------: |
+|  1920 |       1 | HQ     | 59.67 | 16.7 / 16.8 / 16.8 |       283 |
+|  1920 |       1 | Combat | 60.00 | 16.7 / 16.8 / 16.8 |        62 |
+|  1920 |       4 | HQ     | 60.00 | 16.7 / 16.7 / 16.8 |       309 |
+|  1920 |       4 | Combat | 60.00 | 16.7 / 16.7 / 16.8 |        91 |
+|  1920 |       8 | HQ     | 60.00 | 16.7 / 16.7 / 16.8 |       335 |
+|  1920 |       8 | Combat | 60.00 | 16.7 / 16.7 / 16.8 |       117 |
+|  3840 |       1 | HQ     | 53.85 | 16.7 / 33.3 / 33.4 |       313 |
+|  3840 |       1 | Combat | 60.00 | 16.7 / 16.7 / 16.8 |        65 |
+|  3840 |       4 | HQ     | 60.00 | 16.7 / 16.7 / 16.8 |       323 |
+|  3840 |       4 | Combat | 59.93 | 16.7 / 16.8 / 16.8 |        95 |
+|  3840 |       8 | HQ     | 53.69 | 16.7 / 33.3 / 33.4 |       347 |
+|  3840 |       8 | Combat | 59.57 | 16.7 / 16.7 / 16.8 |       119 |
+
+All phases reported zero dropped server steps and zero resyncs. The four-seat ultrawide fight recorded one rejected command. The highest late-step count in a window was three. The browser's sound clock advanced 168.69 seconds. To repeat the two ultrawide checks, use `BENCH_PLAYERS=1 BENCH_WIDTH=3840 npm run bench:browser` and then repeat with `BENCH_PLAYERS=8`. Preserve `.artifacts/quality/bench.jsonl` before the next run.
+
+### Isolating the new terrain shader
+
+Using the same 3840 × 1080 viewer and geometry, I measured all GPU tasks across 180 frames per sample with 4× MSAA. The first and last samples used the current shader. The intervening samples used the previous shader from `bde50c2` and a local diagnostic that held the surface style constant. All samples rounded to 60 fps. Shader cost increased in this comparison. The viewer omits the live room, HUD and network, so it cannot establish a single cause for the longer intervals in the live test.
+
+| GPU total, median / p95 |  Full headquarters | Walking in headquarters |
+| ----------------------- | -----------------: | ----------------------: |
+| Current                 | 13.566 / 16.843 ms |      10.879 / 13.238 ms |
+| Previous shader         | 12.452 / 15.335 ms |       9.896 / 12.386 ms |
+| Constant paving style   | 13.107 / 15.794 ms |      10.289 / 12.517 ms |
+| Current, repeat         | 13.828 / 16.318 ms |      11.141 / 13.042 ms |
+
 ## WebGPU anti-aliasing and mobile update, 27 December 2026
 
 The public release at `95c6d9c` and the new game client (`index-QEO5yPw5.js`, content `f4ae9887eed6214fe45f`) each averaged **60.00 fps in every measured phase** on the development Mac. Both used the same default [browser workload](#workload) on loopback. The new build enabled 4× MSAA, mipmapped material masks and anisotropic filtering. This measures a 60 Hz desktop browser. Touch emulation tests layout and input separately.

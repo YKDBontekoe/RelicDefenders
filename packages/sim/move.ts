@@ -1,5 +1,5 @@
 import type { Body, Input, Mobility, Stats } from './types';
-import { waterAt, beneath, floorAt, type Layout, type Point } from '../content/layout';
+import { waterAt, beneath, floorAt, type Layout, type Point, type Solid } from '../content/layout';
 
 export const HZ = 30;
 export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -34,6 +34,21 @@ export function bodyAt(p: Point): Body {
 }
 const radius = 0.41;
 const height = 1.77;
+/** A step can support the outer rim of the body, but where a flat
+ * landing meets a grade the feet follow the actual plane at body centre.
+ * Accept a join only if both solids share the edge at the same height. */
+function acrossSeam(b: Body, scene: Layout, next: Solid) {
+  if (!next.approach || beneath(next, b.x, b.z)) return false;
+  const x = clamp(b.x, next.x - next.w / 2, next.x + next.w / 2);
+  const z = clamp(b.z, next.z - next.d / 2, next.z + next.d / 2);
+  const y = floorAt(next, x, z);
+  for (const here of scene.solids) {
+    if (!here.approach || (here.kind !== 'ramp' && next.kind !== 'ramp')) continue;
+    if (beneath(here, b.x, b.z) && beneath(here, x, z) && Math.abs(y - floorAt(here, x, z)) < 0.001)
+      return true;
+  }
+  return false;
+}
 /** Resolve each horizontal axis separately so that glancing at a wall slides along it. */
 function translate(
   b: Body,
@@ -46,10 +61,19 @@ function translate(
   const start = b[axis],
     max = scene.bounds - radius;
   b[axis] = clamp(start + amount, -max, max);
+  // Like the outside of the frame, a missing part of the floor has a
+  // hard edge at every elevation, including while gliding or dashing.
+  for (const q of scene.cutouts) {
+    if (!beneath(q, b.x, b.z, radius)) continue;
+    const edge = (axis === 'x' ? q.w : q.d) * 0.5 + radius;
+    const delta = start - q[axis];
+    b[axis] = Math.abs(delta) >= edge ? q[axis] + Math.sign(delta) * (edge + 0.0001) : start;
+  }
   for (const s of scene.solids) {
     if (!beneath(s, b.x, b.z, radius) || s.y >= b.y + standing) continue;
-    const top = floorAt(s, b.z);
+    const top = floorAt(s, b.x, b.z);
     if (b.y + 0.01 >= top || (b.grounded && top <= b.y + 0.48)) continue;
+    if (b.grounded && top - b.y < 1 && acrossSeam(b, scene, s)) continue;
     const rise = top - b.y;
     if (mantle && rise <= 1.05 && b.vy > -5 && b.y + standing > s.y + 1) {
       b.y = top;
@@ -59,6 +83,16 @@ function translate(
       continue;
     }
     if (s.kind === 'ramp' && rise < 0.6 && b.grounded) continue;
+    if (s.kind === 'ramp' || (s.crest && b.y + 0.01 >= s.y + s.h - s.crest.rise)) {
+      // Face direction is independent of the footprint centre. Once the
+      // body is above a slope, reject any advance through its uphill face.
+      const prior = floorAt(s, axis === 'x' ? start : b.x, axis === 'z' ? start : b.z);
+      if (top > prior) {
+        b[axis] = start;
+        continue;
+      }
+      if (s.crest || top < prior) continue;
+    }
     // A lift or newly raised barrier can overlap a hero. Only push to the *nearest* side.
     const delta = start - s[axis];
     const edge = (axis === 'x' ? s.w : s.d) / 2 + radius;
@@ -72,6 +106,9 @@ export function slideBody(b: Body, scene: Layout, dx: number, dz: number, mantle
   for (let i = 0; i < steps; i++) {
     translate(b, scene, 'x', dx / steps, b.slideTicks ? 0.94 : height, mantle);
     translate(b, scene, 'z', dz / steps, b.slideTicks ? 0.94 : height, mantle);
+    // A single cast can cover an entire flight of stairs. Re-anchor
+    // feet on each short step, without advancing gravity or firing pads.
+    if (steps > 1 && b.grounded && b.vy <= 0) vertical(b, scene, true);
     // Keep feet clear of stewards without blocking camera rays or conversation.
     if (b.y < height)
       for (const npc of scene.npcs) {
@@ -83,13 +120,14 @@ export function slideBody(b: Body, scene: Layout, dx: number, dz: number, mantle
       }
   }
 }
-function vertical(b: Body, scene: Layout) {
+function vertical(b: Body, scene: Layout, sweep = false) {
   const prev = b.y;
-  let next = prev + b.vy / HZ;
+  let next = sweep ? prev : prev + b.vy / HZ;
   let floor = 0;
   for (const s of scene.solids) {
     if (!beneath(s, b.x, b.z, radius - 0.001)) continue;
-    const top = floorAt(s, b.z);
+    const top = floorAt(s, b.x, b.z);
+    if (top > floor && acrossSeam(b, scene, s)) continue;
     if (top <= prev + 0.025 || (b.grounded && top <= prev + (s.kind === 'ramp' ? 0.6 : 0.48)))
       floor = Math.max(floor, top);
     else if (b.vy > 0 && prev + height <= s.y + 0.001 && next + height > s.y) {
@@ -102,6 +140,7 @@ function vertical(b: Body, scene: Layout) {
     b.vy = 0;
     b.grounded = true;
     b.jumps = 0;
+    if (sweep) return;
     for (const pad of scene.pads)
       if (distance2(pad, b) < 1.12 * 1.12 && Math.abs(b.y - pad.y) < 0.2) {
         b.vy = 19.5;
@@ -190,10 +229,10 @@ export function move(b: Body, frame: Input, scene: Layout, stats: Stats = {}, mo
       for (let d = 1; d <= 23; d += 0.3) {
         const p = plus(b, aim, d);
         const surface = scene.solids.find(
-          (s) => beneath(s, p.x, p.z, 0.12) && p.y + 1.35 >= s.y && p.y + 1.35 < floorAt(s, p.z) + 1,
+          (s) => beneath(s, p.x, p.z, 0.12) && p.y + 1.35 >= s.y && p.y + 1.35 < floorAt(s, p.x, p.z) + 1,
         );
         if (!surface) continue;
-        const rise = floorAt(surface, p.z) - b.y;
+        const rise = floorAt(surface, p.x, p.z) - b.y;
         b.vx = forward.x * 23;
         b.vz = forward.z * 23;
         b.vy = clamp(12 + rise * 0.85, 10, 20);
@@ -217,7 +256,7 @@ export function move(b: Body, frame: Input, scene: Layout, stats: Stats = {}, mo
   if (
     active === 'wallRun' &&
     !b.grounded &&
-    scene.solids.some((s) => beneath(s, b.x, b.z, 0.65) && s.y < b.y + height && floorAt(s, b.z) > b.y)
+    scene.solids.some((s) => beneath(s, b.x, b.z, 0.65) && s.y < b.y + height && floorAt(s, b.x, b.z) > b.y)
   ) {
     b.vy = Math.max(-0.1, b.vy);
     b.vx = dx * speed * 1.45;

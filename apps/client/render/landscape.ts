@@ -49,7 +49,7 @@ export function pine(s: Sculpt, h: number, c: number, snow = false, seed = 1, lo
 }
 /** A lobed crown with uneven branch tips and a scalloped edge. Low detail uses
  * the same silhouette and colour gradient with fewer lobes and no sprays. */
-function broadleaf(s: Sculpt, p: V, size: number, c: number, seed: number, lod: boolean) {
+export function broadleaf(s: Sculpt, p: V, size: number, c: number, seed: number, lod: boolean) {
   const rng = random(seed);
   const n = lod ? 12 : 22;
   const bias = rng() * TAU;

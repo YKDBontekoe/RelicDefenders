@@ -8,6 +8,7 @@ import { validatePlacement } from '../packages/sim/build';
 import { geometryOf } from '../packages/sim/arena';
 import { dist2, clamp } from '../packages/sim/move';
 import { button, click, field, guest, origin, scenario, text } from './browser.session';
+import { browserProfile, unlockCampaign } from './campaign.fixture';
 import { Bot, waitFor } from './network';
 
 // Keep this test independent of the Vite dev server and of any real account.
@@ -304,6 +305,8 @@ async function openRoom(p: Page, bots: Bot[]) {
   if (!bots.length) await click(p, 'Headquarters');
   else {
     const leader = bots[0];
+    if (bots.length === 7)
+      await unlockCampaign([await browserProfile(p, origin), ...bots.map((b) => b.profile)], [0, 3, 7]);
     await leader.join({ choice: { map: 10, mode: 7, difficulty: 0, modifiers: [] } });
     const room = leader.room!.roomId,
       invite = leader.party!.invite;

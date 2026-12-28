@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Bot } from './network';
+import { approachHeight, layout } from '../packages/content/layout';
 import { geometryOf } from '../packages/sim/arena';
 import { dist2, clamp } from '../packages/sim/move';
 import { improveCost } from '../packages/sim/build';
@@ -20,13 +21,17 @@ const offsets = [
 
 export async function defend(party: Bot[]) {
   const count = party.length,
-    s = party[0].s!;
+    s = party[0].s!,
+    scene = layout(s.map, s.config.seed, s.state);
   for (const [i, p] of party.entries()) {
     const me = p.me!;
     const assigned = offsets.filter((_, idx) => idx % count === i);
     for (const [x, z] of assigned.slice(0, Math.floor(me.du / 5))) {
       const core = s.objectives[i % s.objectives.length];
-      p.action({ type: 'place', slot: 0, x: core.x + x, y: 0, z: core.z + z, yaw: 0 });
+      const px = core.x + x,
+        pz = core.z + z;
+      if (s.towers.some((tower) => Math.hypot(tower.x - px, tower.z - pz) < 0.01)) continue;
+      p.action({ type: 'place', slot: 0, x: px, y: approachHeight(scene, px, pz), z: pz, yaw: 0 });
     }
   }
   await delay(350);

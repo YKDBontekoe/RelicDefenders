@@ -1,5 +1,6 @@
 import { createRenderer, type View, type DisplayHero } from '../../apps/client/render/index';
-import { layout, approachHeight } from '../../packages/content/layout';
+import { liftHeight, liftTicks } from '../../packages/content/lifts';
+import { layout, approachHeight, gradient, openingState } from '../../packages/content/layout';
 const key = new URLSearchParams(location.search).get('scene') || 'camp';
 const canvas = document.querySelector('canvas')!;
 const lowEffects = key.includes('low'),
@@ -37,7 +38,8 @@ async function scene(key: string): Promise<View> {
     const snapshot = m.snapshot();
     m.dispose();
     const { exhibitEnemy, exhibitTower } = await import('../../apps/client/render/exhibits');
-    const arena = layout(map, 714);
+    snapshot.state ^= Number(key.includes('alt'));
+    const arena = layout(map, 714, snapshot.state);
     if (key.includes('stress')) {
       // Draw a consistent, intentionally crowded synthetic snapshot. These are
       // visual fixtures, independent of the per-mode caps on enemies and DU.
@@ -189,7 +191,6 @@ async function scene(key: string): Promise<View> {
       snapshot.enemies.push(mob);
       snapshot.phase = 'combat';
     }
-    if (key.includes('alt')) snapshot.state = 1;
     let look = yaw,
       pitch = -0.145;
     const me = snapshot.players[0];
@@ -292,21 +293,20 @@ async function scene(key: string): Promise<View> {
     if (key.includes('run')) me.vz = 8.23;
     if (key.includes('walk')) me.vz = 5.5;
     if (key.includes('attack')) me.deck[0].fire = 5;
-    if (key.includes('stairs')) {
-      const step = arena.solids.find((s) => s.approach === 'steps')!;
+    if (key.includes('stairs') || key.includes('upper')) {
+      const step = arena.solids.find((s) => s.approach === 'steps') ?? arena.solids.find((s) => s.grade);
+      if (!step) throw Error('Missing approach on map ' + map);
+      const axis = step.grade?.axis ?? 'z';
+      const span = axis === 'x' ? step.w : step.d;
+      const sign = Math.sign(gradient(step));
+      const upper = key.includes('upper');
+      const offset = upper ? span * 0.382 : -span * 0.5 + (key.includes('mid') ? 2.414 : -2.762);
       me.x = step.x;
-      me.z = step.z - step.d * 0.5 - (key.includes('mid') ? -2.414 : 2.762);
+      me.z = step.z;
+      me[axis] += offset * sign;
       me.y = approachHeight(arena, me.x, me.z);
-      look = 0.021;
-      pitch = 0.241;
-    }
-    if (key.includes('upper')) {
-      const step = arena.solids.find((s) => s.approach === 'steps')!;
-      me.x = step.x;
-      me.z = step.z + step.d * 0.382;
-      me.y = approachHeight(arena, me.x, me.z);
-      look = 0.03;
-      pitch = 0.211;
+      look = (axis === 'x' ? Math.PI / 2 : 0) + (sign < 0 ? Math.PI : 0) + (upper ? 0.03 : 0.021);
+      pitch = upper ? 0.211 : 0.241;
     }
     if (key.includes('bridge')) {
       const span = arena.solids.findLast((s) => s.approach === 'crossing')!;
@@ -334,9 +334,78 @@ async function scene(key: string): Promise<View> {
       look = -0.014;
       pitch = -0.621;
     }
+    if (key.includes('grade')) {
+      const steps = arena.solids.filter((s) => s.grade);
+      const n = Number(key.match(/grade(\d+)/)?.[1] ?? 0);
+      const q = steps[n];
+      if (!q?.grade) throw Error('Grade ' + n + ' is missing from map ' + map);
+      const sign = Math.sign(q.grade.high - q.grade.low) * (key.includes('down') ? -1 : 1);
+      const dx = q.grade.axis === 'x' ? sign : 0,
+        dz = q.grade.axis === 'z' ? sign : 0;
+      me.x = q.x - dx * q.w * 0.198;
+      me.z = q.z - dz * q.d * 0.198;
+      look = Math.atan2(dx, dz);
+      pitch = key.includes('down') ? -0.556 : 0.036;
+      if (key.includes('sidegrade')) {
+        me.x = q.x + dz * (q.w / 2 + 6);
+        me.z = q.z - dx * (q.d / 2 + 6);
+        look = Math.atan2(-dz, dx);
+        pitch = -0.07;
+      }
+      me.y = approachHeight(arena, me.x, me.z);
+    }
+    if (key.includes('outpost')) {
+      const lane = arena.lanes[Number(key.match(/outpost(\d+)/)?.[1] ?? 0)];
+      const target = lane[key.includes('turn') ? Math.floor(lane.length / 4) : 1];
+      const p = lane[0];
+      const angle = Math.atan2(target.x - p.x, target.z - p.z);
+      me.x = p.x + Math.sin(angle) * 2;
+      me.z = p.z + Math.cos(angle) * 2;
+      me.y = approachHeight(arena, me.x, me.z);
+      look = angle;
+      pitch = -0.335;
+    }
+    if (key.includes('vista')) {
+      if (map === 4) {
+        me.x = 10.6;
+        me.z = 19.2;
+        me.y = approachHeight(arena, me.x, me.z);
+        look = 1.27;
+        pitch = -0.349;
+      }
+      if (map === 3) {
+        me.x = -11;
+        me.z = -6;
+        me.y = 0;
+        look = 0.19;
+        pitch = 0.296;
+      }
+      if (map === 6) {
+        me.x = 19.33;
+        me.z = -10.64;
+        me.y = 4.8;
+        look = 1.316;
+        pitch = -0.263;
+      }
+    }
+    if (key.includes('bank')) {
+      const [x, z, facing, tilt] = [
+        [-8.5, 4.7, 0.04, 0.038],
+        [-5.7, -12, 1.56, 0.092],
+        [18, -0.34, 0.005, 0.035],
+        [-18.5, 14.4, Math.PI, 0.093],
+        [10, 23, -3.05, -0.265],
+      ][map];
+      me.x = x;
+      me.z = z;
+      me.y = approachHeight(arena, x, z);
+      look = facing;
+      pitch = tilt;
+    }
     if (key.includes('western')) {
       me.x = -4.89;
       me.z = 13.748;
+      me.y = approachHeight(arena, me.x, me.z);
       look = -1.539;
       pitch = -0.162;
     }
@@ -345,6 +414,40 @@ async function scene(key: string): Promise<View> {
       me.z = -4.911;
       look = 1.583;
       pitch = -0.153;
+    }
+    if (map === 8 && key.includes('cage')) {
+      const travel = Number(key.match(/cage(\d+)/)?.[1] ?? 0);
+      snapshot.state = 1;
+      snapshot.liftStep = Math.min(liftTicks, travel);
+      if (key.includes('ride')) {
+        Object.assign(me, { x: 10, y: liftHeight(10, snapshot.liftStep), z: -0.2 });
+        look = 0.051;
+        pitch = -0.156;
+      } else {
+        Object.assign(me, { x: 3.2, y: 0, z: -8.113 });
+        look = 0.77;
+        pitch = 0.136;
+      }
+    }
+    if (key.includes('belfry')) {
+      Object.assign(me, { x: -3.1, y: 0, z: 8.7 });
+      look = 0.438;
+      pitch = 0.034;
+    }
+    if (key.includes('gatehouse')) {
+      Object.assign(me, { x: -16.3, y: 0, z: -6.9 });
+      look = -3.094;
+      pitch = 0.104;
+    }
+    if (key.includes('terrace')) {
+      Object.assign(me, { x: -11.1, y: 4.55, z: 5.86 });
+      look = -0.472;
+      pitch = -0.04;
+    }
+    if (key.includes('reliccourt')) {
+      Object.assign(me, { x: 3.8, y: 0, z: -7.3 });
+      look = -1.32;
+      pitch = 0.016;
     }
     const weapon = Number(key.match(/turret(\d+)/)?.[1] ?? 2);
     const tier = Number(key.match(/tier(\d+)/)?.[1] ?? 1);
@@ -364,8 +467,8 @@ async function scene(key: string): Promise<View> {
         }
       : undefined;
     if (ghost && key.includes('stairs')) {
-      ghost.x = me.x;
-      ghost.z = me.z + 4.452;
+      ghost.x = me.x + Math.sin(look ?? 0) * 4.452;
+      ghost.z = me.z + Math.cos(look ?? 0) * 4.452;
       ghost.y = approachHeight(arena, ghost.x, ghost.z);
     }
     if (ghost && key.includes('bridge')) {
@@ -404,6 +507,18 @@ async function scene(key: string): Promise<View> {
           : { classId, pet: key.includes('pet') ? { kind: [2, 0, 3, 4][i], stage: i % 3 } : undefined },
       ),
       selected: 0,
+    };
+  if (key.startsWith('scout'))
+    return {
+      mode: 'world',
+      selected: id,
+      yaw,
+      scout: {
+        gate: Number(key.match(/lane(\d+)/)?.[1] ?? -1),
+        state: openingState(id) ^ Number(key.includes('alt')),
+        survival: key.includes('survival'),
+      },
+      center: 0.5,
     };
   if (key.startsWith('world')) return { mode: 'world', selected: id, yaw };
   for (const kind of [

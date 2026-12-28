@@ -1,3 +1,4 @@
+import { inField } from '../content/footprint';
 import { npcs, validateContent } from '../content';
 import {
   type Member,
@@ -17,6 +18,7 @@ import { cast } from './abilities';
 import { runEnemies } from './ai';
 import { build, runDefenses } from './defenses';
 import { controlText, tickMap, tickZones, useControl } from './encounters';
+import { advanceLifts, cageAt } from './lifts';
 import { HZ, bodyAt, move } from './move';
 import {
   addPlayer,
@@ -41,7 +43,7 @@ import {
   type PrivateState,
   type Snapshot,
 } from './types';
-import { checkReady, finish, prepare, resolveWave, spawnWave, voteRoutes, voters } from './waves';
+import { checkReady, finish, planRoutes, prepare, resolveWave, spawnWave, voteRoutes, voters } from './waves';
 import { fire, projectiles } from './weapons';
 
 export * from './types';
@@ -62,6 +64,13 @@ export class Mission {
   join(id: string, name: string, deck: HeroBuild[]) {
     addPlayer(this.a, id, name, deck);
     prepare(this.a);
+  }
+  /** Recompute the route vote when a late join narrows the destinations.
+   * Keep the active wave, enemies and random stream intact. */
+  shareRegions(regions: number[]) {
+    if (this.a.mode !== 3 && this.a.mode !== 4) return;
+    this.a.routePool = [...regions];
+    planRoutes(this.a);
   }
   disconnect(id: string) {
     const m = this.a.members.get(id);
@@ -140,6 +149,7 @@ export class Mission {
     )
       return;
     w.tick++;
+    advanceLifts(a);
     if (a.lastNotice <= a.tick) w.notice = '';
     checkReady(a);
     if (a.inBattle) spawnWave(a);
@@ -226,8 +236,7 @@ function act(a: Arena, m: Member, c: Action): string | null {
     case 'draw': {
       if (a.tick - m.lastPing < 9) return 'Wait before signaling again.';
       const points = c.type === 'ping' ? [{ x: c.x, z: c.z }] : c.points;
-      if (points.some((q) => Math.abs(q.x) > a.scene.bounds || Math.abs(q.z) > a.scene.bounds))
-        return 'Signal outside arena.';
+      if (points.some((q) => !inField(a.scene, q.x, q.z))) return 'Signal outside arena.';
       m.lastPing = a.tick;
       w.signals.push({ owner: p.id, points, end: a.tick + 5 * HZ });
       if (w.signals.length > 40) w.signals.shift();
@@ -369,8 +378,16 @@ function interactions(a: Arena, m: Member, pressed: boolean) {
     if (pressed) claim(a, m, nearby.loot.id);
     return;
   }
+  const cage = p.grounded && cageAt(a, p);
+  if (cage) {
+    if (a.world.liftStep == null) {
+      data.prompt = cage.h < 1 ? 'Ride up to the skyway' : 'Descend to the prison';
+      if (pressed) useControl(a, m, 0, { x: cage.x, y: cage.h, z: cage.z });
+    }
+    return;
+  }
   const i = a.scene.switches.findIndex((q) => close(p, q, 3));
-  if (i >= 0) {
+  if (i >= 0 && a.world.liftStep == null) {
     data.prompt = controlText(a, i);
     if (pressed) useControl(a, m, i);
     return;

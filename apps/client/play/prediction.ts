@@ -1,4 +1,5 @@
-import { layout, type Layout } from '../../../packages/content/layout';
+import { liftHeight, liftStop, positionLifts } from '../../../packages/content/lifts';
+import { layout, beneath, type Layout } from '../../../packages/content/layout';
 import { move, clamp, distance2, dist2 } from '../../../packages/sim/move';
 import type { Snapshot, Player, Input, PrivateState } from '../../../packages/sim/types';
 import { localPlayer, pocket, profile } from '../store';
@@ -22,6 +23,7 @@ export function scene(s: Snapshot) {
     cacheKey = key;
     cache = layout(s.map, s.config.seed, s.state);
   }
+  if (s.map === 8) positionLifts(cache, s.liftStep ?? liftStop(s.state));
   return cache;
 }
 export function resetPrediction() {
@@ -67,7 +69,16 @@ export function receive(s: Snapshot, t = performance.now()) {
       corrections.push(Math.hypot(x, y, z));
       if (corrections.length > 600) corrections.shift();
       errorX += x;
-      errorY += y;
+      // A platform carries the player, so its vertical travel isn't a
+      // prediction error. Interpolate the deck and passenger together.
+      if (
+        s.map === 8 &&
+        (last?.liftStep != null || s.liftStep != null) &&
+        me.grounded &&
+        scene(s).solids.some((q) => q.kind === 'lift' && beneath(q, me.x, me.z))
+      )
+        errorY = 0;
+      else errorY += y;
       errorZ += z;
       if (Math.hypot(errorX, errorY, errorZ) > 1.75) errorX = errorY = errorZ = 0;
     }
@@ -141,11 +152,20 @@ export function renderState(
       projectiles: interpolate(a.s.projectiles, b.s.projectiles, f),
       players: interpolate(a.s.players, b.s.players, f),
     };
+    if (s.map === 8) {
+      const start = a.s.liftStep ?? liftStop(a.s.state),
+        end = b.s.liftStep ?? liftStop(b.s.state);
+      next.liftStep = start + (end - start) * f;
+    }
     break;
   }
   if (!predicted) return next;
   const d = Math.exp(-dt * 0.022);
   const local = localPose(predicted, s, step, yaw, pitch);
+  if (next.liftStep != null && local.grounded) {
+    const cage = scene(s).solids.find((q) => q.kind === 'lift' && beneath(q, local.x, local.z));
+    if (cage && Math.abs(predicted.y - cage.h) < 0.02) local.y = liftHeight(cage.x, next.liftStep);
+  }
   if (step?.focusEnemy != null) {
     // Orbit around the *visible* target every frame while shots keep the
     // authoritative aim angles chosen by controlsFrame at the input tick.

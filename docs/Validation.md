@@ -1,10 +1,36 @@
 # Validation record
 
-These results describe measured scenarios on 27 December 2026. The [quality guide](CodeQuality.md) covers setup. See [performance](Performance.md) for capture methodology, [replication](Replication.md) for the packet size matrix, [balance](Balance.md) for deterministic runs and [deployment](Deploy.md) for production checks.
+These results cover local scenarios on 27–28 December 2026 and the first two public deployments. The [quality guide](CodeQuality.md) covers setup. See [performance](Performance.md) for capture methodology, [replication](Replication.md) for the packet size matrix, [balance](Balance.md) for deterministic runs and [deployment](Deploy.md) for production checks.
 
 ![A four-player hunt at Emberfall Keep showing an aimed shot and damage number](images/emberfall.png)
 
-## Gameplay and saves
+## Expanded Campaign, 28 December 2026
+
+The Mac runs used protocol **5**, shared revision **347f7fd799ad742313d2**, Node 26.7.0 and local PostgreSQL and Redis. These are development and test results. The production record below is separate.
+
+| Scenario          | Observations                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rules and storage | All 326 PostgreSQL integration tests passed. The separate SDK and HTTP checks verified private admission, reconnection, command rejection, service boundaries, payout and refund delivery. The release listener also passed all ten policy tests.                                                                                                                      |
+| First clear       | In `npm run test:campaign`, a Chrome player and three SDK teammates finished all five waves of Emberfall Keep from fresh profiles in 653.390 s. The report opened Verdant Ruins and marked Emberfall cleared. Its Boss hunt was playable after a reload. The same activity at Verdant remained locked.                                                                 |
+| Party and saves   | A locked chapter and all six non-Campaign modes rejected fresh accounts at admission. Room checks cover invitations, membership changes, unanimous travel and delayed settlement. A victory survives eviction from the last 30 matches.                                                                                                                                |
+| Solo progression  | All ten Campaign finales and all ten hunts cleared using validated builds and ordinary input at the test levels. [Starter balance](Balance.md) reports all 168 gear and strategy trials, including defeats.                                                                                                                                                            |
+| Boss hunt         | One Chrome player and three SDK peers with just the prerequisite clear completed the three-wave Cinder Marshal hunt in 310.925 s. A reload restored the report and equipment.                                                                                                                                                                                          |
+| Traversal         | The [navigation survey](Environment.md#the-ten-battlefields) measured 2.00–2.53 times the previous walkable cells. All 55 approaches accepted a defense and gained at least 30 m of road. The switch tests redirected 10,512 in-flight attackers across lane segments. Lift checks covered walking aboard, interacting, moving between stops and leaving the cage.     |
+| Chrome            | Ten WebGPU scenarios included all ten region previews, switch states, locked and available actions, compact devices, tactical touch placement, accounts, party play, controller navigation and combat. On a 60 Hz display, walking and sprinting each yielded 62 consecutive moving frames without duplicates. Their p95 intervals were 16.7 and 16.8 ms respectively. |
+| Latency           | Four two-client runs acknowledged all 1,800 movement inputs and estimated zero dropped server steps. One-way injected delays of 0, 40, 90 and 145 ms with jitter gave p95 round trips of 1, 99, 225 and 381 ms. All four ended within 0.009 m of the server position. Each run forced three resyncs.                                                                   |
+| Portal clearance  | A low, angled camera on the outer Verdant approach exposed a pier in front of the lens. [The mesh regression](../tests/art-landmarks.test.ts) checks both detail levels at every gate. The revised approach was also inspected in the WebGPU renderer.                                                                                                                 |
+
+The browser Campaign used client `index-CR5omikq.js`. The hunt and controller tests used `index-BqZ7thYE.js`. The latter shows the actual field span in the chapter card. The subsequent gate change in `index-DADO8DAo.js` moved only presentation geometry. All three builds share the same simulation revision.
+
+The final client passed all ten WebGPU scenarios again after the gate adjustment. The offline suite passed 310 tests with four database-only skips. The integration suite passed 326 tests, including a guest who cleared a Campaign map, linked a username and retained access after signing back in.
+
+### Eight-player raid
+
+`npm run test:raid` finished all 15 waves in 2,005.186 seconds across Emberfall Keep, Lantern Quarry and Hollow Observatory. Each of the eight clients received one matching run record. The inventory check found 370 distinct gear IDs including starter equipment. The server recorded 24 settlements with no retries, failures or pending writes.
+
+The server averaged 29.94 simulation steps per second. The lead client received 14.88 updates and 65.9 kB per second. Server tick times were 2.70 ms at the median, 24.02 ms at p95 and 103.19 ms at p99. The counters included 246 step intervals above 60 ms, 113 estimated dropped server steps, 26 rejections and eight resync requests. These figures come from the full local endurance run with other tests running on the same host. See [performance](Performance.md) for separate frame pacing measurements.
+
+## Earlier gameplay and saves, 27 December 2026
 
 The local game used protocol **5**. The account update uses shared content **feeabaee0e9c157a3083**. The earlier browser, Boss Hunt, latency and integration checks used **f4ae9887eed6214fe45f**. The earlier endurance sample used **0b6156bbcd56f7d16d7b**, before the 0.65 m adjustment to both Emberfall launch pads. This fingerprint covers shared rule code. It stays the same when only the browser renderer, audio, server wrapper or deployment changes. Use a release's Git commit and manifest for exact builds.
 
@@ -38,6 +64,8 @@ The account update passed all 270 integration tests, the network service checks 
 
 The [approved deployment of `95c6d9c`](https://github.com/YKDBontekoe/RelicDefenders/actions/runs/52163802856) verified all 359 release files on the server. An external check matched the release metadata and the hashes of the HTML, JavaScript and audio and checked that private endpoints stayed inaccessible. A separate Chrome session created a guest, visited headquarters, moved, reloaded, entered a campaign, fired and returned to camp over HTTPS and secure WebSockets. The session sent 113 WebSocket frames and received 70. This records the first release only. Subsequent commits require a separate production approval.
 
+The [subsequent account deployment](https://github.com/YKDBontekoe/RelicDefenders/actions/runs/52177140183) served `bde50c2` with username and passkey support. On 28 December, the external release verifier matched the build, protocol, shared content, release manifest, HTML, entry script and audio sample to that release. This check made no changes to player saves.
+
 ## Visual review
 
 The WebGPU mission viewer reproduces the same layout, materials and camera without a live party or HUD. The Verdant Ruins approach shows the grain running across the deck with lilies below the walking surface. In Frostveil Pass the peaks now stand outside the walls and the gate opens onto the bridge. See [the terrain checks](Environment.md) and [the close-range boss camera fixture](Rendering.md#combat-feedback).
@@ -46,11 +74,11 @@ The WebGPU mission viewer reproduces the same layout, materials and camera witho
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | ![Approaching the timber bridge from the road](images/verdant-crossing.jpg) | ![Clear gateway and blue lights above the iced channel](images/frostveil.jpg) |
 
-## Full-party endurance
+## Earlier full-party endurance, 27 December 2026
 
 Eight SDK clients met in headquarters, voted to travel and completed all 15 waves in the final region. They defended three objectives in the last wave. The run ended in victory after 1,940.681 s, averaging 29.998 simulation steps and 14.899 patches per second. The lead client received 47.46 KiB/s. All eight players received their private rewards. The accounts held 359 distinct item IDs including starters. The server recorded 24 settlements with no retries, failed saves or dropped steps. It recorded one late step and rejected 542 commands, including automated attempts to place overlapping defenses and use abilities still recharging.
 
-To repeat on an **isolated disposable local game**, point `TEST_ORIGIN` at its loopback address and run `node --import tsx tests/live.ts 8 4`. Allow up to 65 minutes. It creates eight guest accounts and persists the rewards. The test reads private server metrics and intentionally does not run through the public gateway.
+Use `npm run test:raid` for the current version. It starts a disposable loopback game, grants just the required Campaign wins to eight temporary profiles, checks final receipts and inventory, then removes the test database. Allow up to 65 minutes.
 
 ## What to verify separately
 

@@ -29,6 +29,7 @@ interface Policy {
 }
 const policies: Policy[] = [
   { name: 'hybrid', style: 'hybrid', mode: 0 },
+  { name: 'guard', style: 'hybrid', mode: 0 },
   { name: 'build', style: 'build', mode: 0 },
   { name: 'gun', style: 'gun', mode: 0 },
   { name: 'support', style: 'support', mode: 0 },
@@ -45,7 +46,7 @@ function simulate(policy: Policy, id: number, seed: number) {
     deck: toLoadout(p),
     id: p.id,
     blueprint: plans[id],
-    guardCore: id === 0 || id === 4 || id === 5,
+    guardCore: policy.name === 'guard' || id === 0 || id === 4 || id === 5,
     extractAt: policy.extractAt,
   };
   if (policy.sweep) {

@@ -1,5 +1,5 @@
 import { defenses } from '../content';
-import type { Point } from '../content/layout';
+import { innerBounds, type Point } from '../content/layout';
 import {
   type Arena,
   type EnemyState,
@@ -177,6 +177,14 @@ function resolve(a: Arena, e: EnemyState) {
       if (v.boss >= 0) bossImpact(a, e);
   }
 }
+/** A straight shell hits the first piece of cover. Check the same muzzle
+ * and aim height as launch() before committing to a volley. Mortars, frost
+ * marks and thunder apply area effects without tracing a projectile. */
+function clearShot(a: Arena, e: EnemyState, target: Point) {
+  const v = e.view;
+  if (!v.flying && (e.reach < 4 || v.kind === 10 || v.kind === 13 || v.kind === 19)) return true;
+  return a.physics.clear(centerOf(v), at(target, 0.6));
+}
 function strike(a: Arena, e: EnemyState, p: Point, id: number | string) {
   if (e.cd > 0) return;
   switch (e.view.kind) {
@@ -233,21 +241,41 @@ function special(a: Arena, e: EnemyState, hero?: Member) {
       break;
   }
 }
+/** An unopposed column runs along the new outer roads. Ease back to the
+ * regular combat pace before the first defended position or city entrance.
+ * Once hurt, attackers never sprint through a second line of defenses. */
+function march(a: Arena, e: EnemyState) {
+  const v = e.view;
+  const depth = Math.max(Math.abs(v.x), Math.abs(v.z)) - innerBounds(a.world.map);
+  if (depth <= 0 || v.hp < v.maxHp || e.slow || e.taunt || v.flying || e.speed >= 5.4) return e.speed;
+  let gap = Math.min(1, depth / 6);
+  for (const m of a.members.values()) {
+    if (alive(m)) gap = Math.min(gap, (distance2(m.view, v) - 24 ** 2) / (30 ** 2 - 24 ** 2));
+    if (gap <= 0) return e.speed;
+  }
+  for (const tower of a.structures) {
+    gap = Math.min(gap, (distance2(tower.view, v) - 21 ** 2) / (27 ** 2 - 21 ** 2));
+    if (gap <= 0) return e.speed;
+  }
+  return e.speed + gap * Math.min(5.4 - e.speed, 2.4);
+}
 function advance(a: Arena, e: EnemyState, dest: Point) {
   const v = e.view;
   const speed =
-    e.speed *
+    march(a, e) *
     (e.slow ? 0.54 : 1) *
     (e.aid ? 1.32 : 1) *
     (v.kind === 12 && (a.tick - e.started) % 115 < 44 ? 1.82 : 1);
   if (e.rooted) return;
   const next = a.nav.steer(e, dest);
   const d = Math.sqrt(distance2(v, next));
-  if (d < 0.015) return;
+  if (d === 0) return;
   v.yaw = toward(v, next);
   const step = Math.min(d, speed / HZ);
-  const x = v.x + Math.sin(v.yaw) * step,
-    z = v.z + Math.cos(v.yaw) * step;
+  // Land exactly on the final point. Reconstructing it with sin/cos can
+  // leave a runner a fraction of a step away from a narrow turning point.
+  const x = step === d ? next.x : v.x + Math.sin(v.yaw) * step,
+    z = step === d ? next.z : v.z + Math.cos(v.yaw) * step;
   if (v.flying) {
     v.x = x;
     v.z = z;
@@ -324,11 +352,7 @@ function pursuit(a: Arena, e: EnemyState, m: Member) {
   const near = within(v, p, e.reach + 0.45);
   const artillery = v.kind === 10 || v.kind === 13 || v.kind === 2;
   const direct = e.reach >= 4;
-  if (
-    near &&
-    (artillery ||
-      (direct ? e.cd > 0 || a.physics.clear(centerOf(v), at(p, 0.65)) : Math.abs(v.y - p.y) < 2.8))
-  ) {
+  if (near && (artillery || (direct ? e.cd > 0 || clearShot(a, e, p) : Math.abs(v.y - p.y) < 2.8))) {
     e.pursuit = undefined;
     strike(a, e, p, p.id);
     return;
@@ -376,14 +400,14 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
   const reach = e.reach;
   if (!v.flying && !v.hidden && blockers.length) {
     const blocker = closest(blockers, v, (t) => t.view.hp > 0, reach + 1.3);
-    if (blocker) {
+    if (blocker && clearShot(a, e, blocker.view)) {
       strike(a, e, blocker.view, blocker.view.id);
       return;
     }
   }
   if (e.lure && e.taunt > 0 && ('deck' in e.lure.view ? e.lure.view.state === 'alive' : e.lure.view.hp > 0)) {
     const target = e.lure.view;
-    if (within(v, target, reach + 0.8)) strike(a, e, target, target.id);
+    if (within(v, target, reach + 0.8) && clearShot(a, e, target)) strike(a, e, target, target.id);
     else advance(a, e, target);
     return;
   }
@@ -392,23 +416,19 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
     return;
   }
   const pursue = !!hero && (v.kind === 2 || v.kind === 9 || v.kind === 18);
-  if (
-    hero &&
-    (pursue || close(v, hero.view, Math.min(4, reach + 0.45))) &&
-    (!v.flying || a.physics.clear(centerOf(v), at(hero.view, 0.6)))
-  ) {
+  if (hero && (pursue || close(v, hero.view, Math.min(4, reach + 0.45))) && clearShot(a, e, hero.view)) {
     if (within(v, hero.view, reach + 0.45)) strike(a, e, hero.view, hero.view.id);
     else advance(a, e, hero.view);
     return;
   }
   if (v.kind === 3 || v.kind === 10 || v.kind === 14) {
     const tower = closest(a.structures, v, (t) => t.view.hp > 0, reach + 0.9);
-    if (tower) {
+    if (tower && clearShot(a, e, tower.view)) {
       strike(a, e, tower.view, tower.view.id);
       return;
     }
   }
-  if (core && within(v, core, reach + 1) && (!v.flying || a.physics.clear(centerOf(v), at(core, 0.6)))) {
+  if (core && within(v, core, reach + 1) && clearShot(a, e, core)) {
     v.hidden = false;
     strike(a, e, core, 'core');
     return;

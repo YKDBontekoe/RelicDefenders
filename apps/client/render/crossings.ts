@@ -305,7 +305,7 @@ export function canals(
   stage: Stage,
   lens: Director,
   r: Region,
-  snap: Snapshot,
+  snap: Pick<Snapshot, 'map' | 'players' | 'enemies'>,
   e: Environment,
   overhead: boolean,
 ) {

@@ -19,10 +19,14 @@ import {
 import { iron, ink, ember, brass } from './weapons';
 import { mote } from './ambient';
 
+// The shoulder camera can extend 0.15 m beyond the playable edge. Keep
+// the gate's lanterns (1.181 m from the mount) and embers behind it.
+export const gateRecess = 1.72;
+
 /** Positive local Z always faces the lane. The stonework, the recessed
  * portal and all escaping sparks use this frame, including on high sills. */
 export function gateMount([x, y, z]: V, yaw: number) {
-  return T(x - 0.674 * sin(yaw), y - 0.052, z - 0.674 * cos(yaw), yaw);
+  return T(x - gateRecess * sin(yaw), y - 0.052, z - gateRecess * cos(yaw), yaw);
 }
 
 const axis = 2.06,

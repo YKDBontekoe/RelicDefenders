@@ -1,4 +1,9 @@
-import { gateMount, portalChamber } from './portals';
+import { hasVista } from './vistas';
+import { isTerrace } from './terraces';
+import { landmark } from './districts';
+import { keepWard } from './keep';
+import { shoreline } from './rim';
+import { gateMount, gateRecess, portalChamber } from './portals';
 import { causeway, stairway } from './crossings';
 import type { Region } from './regions';
 import type { Stage, Environment } from './pipeline';
@@ -25,7 +30,7 @@ import {
   blend,
   atan2,
 } from './sculpt';
-import { arc, brass, edge, ink, wood, steel, iron, cog, bolt, ember } from './weapons';
+import { arc, edge, ink, wood, iron, bolt, ember } from './weapons';
 import { lantern, halo, mote } from './ambient';
 import { turret, parapet, pine, oak, banner, boulder, rockSpire } from './landscape';
 import { fir } from './valley';
@@ -249,15 +254,14 @@ function rising(s: Sculpt, r: Region, w: number, h: number, d: number, map: numb
 }
 function masonry(s: Sculpt, r: Region, w: number, d: number, h: number, kind: Solid['kind'], map: number) {
   const keep = kind === 'wall',
-    roof = kind === 'roof',
-    lift = kind === 'lift';
-  const body = roof ? r.roof : lift ? iron : tint(r.stone, 0.829);
-  const trim = lift ? r.metal : r.trim;
-  s.box([0, h * 0.5, 0], [w, h - 0.042, d], body, lift ? Mat.Metal : Mat.Masonry, 0.092);
+    roof = kind === 'roof';
+  const body = roof ? r.roof : tint(r.stone, 0.829);
+  const trim = r.trim;
+  s.box([0, h * 0.5, 0], [w, h - 0.042, d], body, Mat.Masonry, 0.092);
   s.box(
     [0, h - 0.107, 0],
     [w + 0.076, 0.214, d + 0.085],
-    roof ? r.roof : lift ? steel : r.road,
+    roof ? r.roof : r.road,
     roof ? Mat.Tile : Mat.Ground,
     0.033,
   );
@@ -269,24 +273,14 @@ function masonry(s: Sculpt, r: Region, w: number, d: number, h: number, kind: So
     }
     return;
   }
-  if (lift) {
-    s.cylinder([0, h - 0.049, 0], min(w, d) * 0.336, 0.138, iron, Mat.Metal, 12);
-    s.ring([0, h + 0.022, 0], min(w, d) * 0.329, 0.082, r.metal, Mat.Brass, 24);
-    s.ring([0, h + 0.023, 0], min(w, d) * 0.282, 0.044, ember, Mat.Light, 28);
-    s.group(T(0, h + 0.021, 0), () => cog(s, O, 0.978, r.metal, 13, 0.1));
-  }
+
   s.box([0, 0.153, 0], [w + 0.17, 0.306, d + 0.17], trim, Mat.Stone, 0.075);
   if (h < 0.9) return;
   for (const dir of sides)
     for (const dz of sides) {
       const x = dir * (w * 0.5 - 0.176),
         z = dz * (d * 0.5 - 0.175);
-      if (lift) {
-        s.cylinder([x, h / 2, z], 0.314, h, iron, Mat.Metal);
-        for (let i = 0; i < 6; i++)
-          s.cylinder([x, ((i + 0.558) * h) / 6, z], 0.381, 0.172, i % 2 ? steel : brass, Mat.Brass, 10);
-        continue;
-      }
+
       s.box([x, h * 0.49, z], [0.573, h * 0.924, 0.586], r.stone, Mat.Stone, 0.046);
       for (const y of [0.271, h - 0.501]) s.box([x, y, z], [0.673, 0.232, 0.687], r.trim, Mat.Stone, 0.051);
       s.box([x, h - 0.423, z], [0.631, 0.044, 0.648], r.metal, Mat.Brass, 0.008);
@@ -295,19 +289,6 @@ function masonry(s: Sculpt, r: Region, w: number, d: number, h: number, kind: So
     const span = i % 2 ? d : w;
     s.group(T(0, 0, 0, i * PI * 0.5), () => {
       s.group(T(0, 0, (i % 2 ? w : d) * 0.5), () => {
-        if (lift) {
-          for (const side of sides)
-            s.rod(
-              [0, 0.38, 0.032],
-              [side * span * 0.39, h - 0.29, 0.028],
-              0.171,
-              r.metal,
-              Mat.Metal,
-              0.173,
-              6,
-            );
-          return;
-        }
         const width = Math.floor(span / 3.77);
         for (let j = 0; j < width; j++) {
           const x = ((j + 0.5) / width - 0.5) * (span - 0.536);
@@ -481,11 +462,16 @@ export function suspenders(stage: Stage, lens: Director, r: Region, map: number,
 }
 export function structures(s: Sculpt, scene: Layout, r: Region, map: number, overhead = false) {
   for (const obj of scene.solids) {
+    if (obj.kind === 'lift') continue; // Each moving cage has a separate transform.
+    if (isTerrace(obj)) continue; // The courtyard draws these with the paving.
     if (obj.alcove) continue; // Workshop walls and posts are built with their interiors.
     const { kind, x, y, z, w, h, d } = obj;
     if (overhead && (kind === 'roof' || (kind === 'bridge' && !obj.approach))) continue;
     s.group(T(x, y, z), () => {
-      if (obj.approach === 'steps') stairway(s, r, obj);
+      if (map <= 1 && obj.landmark === 'ward') return keepWard(s, r, obj, map, overhead, scene);
+      if (obj.landmark || (kind === 'platform' && [1, 3, 4, 6].includes(map)))
+        landmark(s, r, obj, map, overhead, scene);
+      else if (obj.approach === 'steps') stairway(s, r, obj);
       else if (obj.approach === 'crossing') causeway(s, r, obj, map);
       else if (kind === 'ramp') rising(s, r, w, h, d, map);
       else if (kind === 'bridge') bridge(s, r, w, d, h, map);
@@ -494,6 +480,7 @@ export function structures(s: Sculpt, scene: Layout, r: Region, map: number, ove
     });
   }
 }
+
 export function keepGate(s: Sculpt, r: Region, corrupt = true, mobile = false) {
   const h = 4.435;
   const metal = r.metal;
@@ -556,11 +543,12 @@ export function keepGate(s: Sculpt, r: Region, corrupt = true, mobile = false) {
  * spawn socket are cut out before the four wall courses are built. */
 export function boundary(stage: Stage, r: Region, scene: Layout, map: number, low = false, overhead = false) {
   const extent = scene.bounds;
-  const key = 'border/' + map + '/' + r.roof;
+  const key = 'border/' + map + '/' + r.roof + '/' + overhead;
   const gates = scene.lanes.map((route) => point(route[0]));
   stage.draw(
     key,
     (s) => {
+      if (scene.cutouts.length) return shoreline(s, r, scene, map, overhead);
       const rng = random(33 + map);
       for (let i = 0; i < 4; i++) {
         const yaw = (PI * i) / 2;
@@ -647,15 +635,19 @@ export function boundary(stage: Stage, r: Region, scene: Layout, map: number, lo
   );
   for (const a of gates) {
     const yaw = gateYaw(a);
-    if (a[1] > 0.01)
-      stage.draw(
-        'gate-plinth' + r.roof,
-        (s) => {
-          s.box([0, 0.495, 0], [5.947, 0.991, 2.067], r.stone, Mat.Masonry, 0.043);
-          s.box([0, 0.978, 0], [6.083, 0.044, 2.184], r.trim, Mat.Stone, 0.01);
-        },
-        T(a[0] - 0.991 * sin(yaw), 0, a[2] - 0.991 * cos(yaw), yaw, 0, 0, 1, a[1], 1),
-      );
+    // Bridge the recess even at ground level. The threshold meets the
+    // gameplay plane and extends under the heels of both stone piers.
+    const depth = gateRecess + 0.98;
+    const inset = depth * 0.5;
+    const height = a[1] + 0.44;
+    stage.draw(
+      'gate-plinth/' + r.roof,
+      (s) => {
+        s.box([0, 0.482, 0], [5.98, 0.964, depth], r.stone, Mat.Masonry, 0.043);
+        s.box([0, 0.968, 0], [6.084, 0.064, depth + 0.074], r.trim, Mat.Stone, 0.01);
+      },
+      T(a[0] - inset * sin(yaw), -0.436, a[2] - inset * cos(yaw), yaw, 0, 0, 1, height, 1),
+    );
     stage.draw(
       'gate/' + r.roof,
       (s) => keepGate(s, r),
@@ -667,7 +659,7 @@ export function boundary(stage: Stage, r: Region, scene: Layout, map: number, lo
       low ? 0 : 1,
     );
   }
-  if (map === 6 || overhead) return;
+  if (hasVista(map) || overhead) return;
   stage.draw(
     key + '/outer',
     (s) => {

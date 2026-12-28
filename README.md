@@ -44,6 +44,10 @@ The forge and marketplace are run by **Brann Copperhand** and **Mira Goldleaf**.
 
 ## First defense
 
+Start with **Play → Campaign → Emberfall Keep**. A victory on any difficulty opens the next chapter and lets you revisit that region in the other modes. In co-op, choose a map everyone has unlocked. Expedition and Raid need three shared clears. [Campaign progress](docs/Players.md#choosing-a-mission) explains guest saves, group access and Daily challenges.
+
+Select **Scout map** to orbit a region, trace a portal to its Heartstone and preview switch routes. The ten [battlefields](docs/Environment.md) span 96–160 metres, including outer roads, high approaches, bridges and shortcuts.
+
 ![A four-player defense in the lower courtyard of Emberfall Keep](docs/images/emberfall.png)
 
 | Control                       | Action                                     |
@@ -67,7 +71,7 @@ The forge and marketplace are run by **Brann Copperhand** and **Mira Goldleaf**.
 
 Remap controls in **Settings** for browser-reserved keys, mouse buttons and controllers. During combat the diamond count opens the tactical map. Track an uncollected item to see its direction and height. In reach, press **F** to pick it up. Each player sees their own drops.
 
-Select **Party & friends** to host at headquarters, find a public lobby, or share a room link. Private links grant entry to anyone who has the link. A localhost link works on the same machine. Open a separate browser profile to join as a second player. Menus leave the online simulation running.
+Select **Party & friends** to host at headquarters, find a public lobby, or share a room link. Share invite-only links privately. Guests still need to meet the party’s Campaign requirements. A localhost link works on the same machine. Open a separate browser profile to join as a second player. Menus leave the online simulation running.
 
 <details>
 <summary>Explore the crossings and the Cinder Marshal encounter</summary>
@@ -90,7 +94,8 @@ These captures use the live WebGPU renderer in the mission viewer with the HUD h
 - `npm run test:browser` uses installed Chrome with WebGPU for accounts, co-op, controller input, inventory, trading, headquarters, movement, graphics, combat, screen layouts and multitouch input on a temporary local game.
 - `npm run test:mobile` exercises Chrome phone and tablet emulation. `npm run test:graphics` checks the 4× and single-sample rendering paths and texture filtering in a running room.
 - `npm run test:motion` measures actual positions drawn between simulation ticks. `npm run test:latency` exercises two network clients with delayed delivery and reconnects.
-- `npm run test:journey` plays a complete four-player boss hunt in real time. One Chrome player fights beside three SDK clients. The browser checks the results and reloads the save.
+- `npm run test:campaign` plays an entire first chapter with one Chrome player and three SDK teammates, verifies the next chapter and reopens the unlocked Boss hunt after a reload.
+- `npm run test:journey` checks a four-player Boss hunt, rewards and persistence. `npm run test:raid` plays 15 waves with eight SDK clients. These two scenarios provide prerequisite clears in disposable test profiles.
 - `npm run bench:browser` measures the rendered game at 1920×1080 and 3840×1080. See [performance notes](docs/Performance.md) for what the samples represent.
 - `node --import tsx tests/sim.bench.ts 15` runs the server workload across 1, 4 and 8 defenders with 25 to 200 opponents. This measures simulation and replication work, excluding the network, database and rendering.
 

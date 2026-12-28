@@ -1,6 +1,7 @@
 import { enemies, maps } from '../content';
 import type { Point } from '../content/layout';
 import { type Arena, type EnemyState, at, toward } from './arena';
+import { recoverLane } from './navigation';
 import { HZ } from './move';
 import type { Enemy } from './types';
 
@@ -98,6 +99,9 @@ export function spawn(
     bonusSpawn,
     disengage: 0,
   };
+  // Summons and revived units appear part-way along a route. Rejoin it
+  // downstream instead of turning back towards the distant outer portal.
+  if (where && path && !flying) recoverLane(a.scene, foe);
   a.addFoe(foe);
   if (isBoss) {
     a.world.bossIntro = 3 * HZ;

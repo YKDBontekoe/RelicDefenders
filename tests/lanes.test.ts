@@ -131,14 +131,17 @@ void test('the navigation index matches authored collision planes at fractional 
       const check = (x: number, z: number) => {
         const height = approachHeight(scene, x, z);
         const blocked =
+          scene.cutouts.some((q) => beneath(q, x, z, 0.38)) ||
           (!!waterAt(scene, x, z, 0.25) && height < 0.23) ||
-          scene.solids.some((s) => !s.approach && s.y < 1.6 && s.h > 0.5 && beneath(s, x, z, 0.38));
+          scene.solids.some(
+            (s) => !s.approach && s.y < 1.6 && (s.h > 0.5 || s.kind === 'lift') && beneath(s, x, z, 0.38),
+          );
         assert.equal(nav.height(x, z), height);
         assert.equal(nav.blocked(x, z), blocked);
         samples++;
       };
       for (let i = 0; i < 2000; i++) check((roll() * 2 - 1) * scene.bounds, (roll() * 2 - 1) * scene.bounds);
-      for (const s of [...scene.solids, ...scene.water]) {
+      for (const s of [...scene.solids, ...scene.water, ...scene.cutouts]) {
         check(s.x, s.z);
         for (const offset of [0, 0.25, 0.38])
           for (const sign of [-1, 1])

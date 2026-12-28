@@ -74,6 +74,12 @@ The username and passkey release adds Better Auth columns and a passkey table. T
 
 The public `/api/release` response should show `username: true` and `passkey: true` on the canonical HTTPS origin. Verify a controlled account through its device prompt. Keep recovery codes, QR images, cookies and login details out of operational logs. The repeatable [account tests](CodeQuality.md#browser-checks-for-accounts-and-parties) run in a disposable local installation.
 
+## Campaign rollout
+
+The expanded maps change the shared content revision. Release both peers together through the approved workflow. The new server checks completion against existing Campaign best times in each realm. No backfill or reset is necessary. A successful old run on a later map opens that chapter and the following one even with earlier gaps. Guests must keep their original site data or link their save before switching browsers.
+
+On the test server, run `npm run test:campaign` before release to exercise a first victory, the second chapter and the first region's Boss hunt after a reload. Use `npm run test:raid` for the eight-player path. Both scenarios create disposable profiles locally. Keep test rewards and simulated groups off production. On the public site, confirm that a returning player sees the expected chapter, then inspect the release and save counters below.
+
 ## Check health and recover
 
 Run the following on the host in `~/stacks/relicdefenders`. Run the final block only after the first successful release.

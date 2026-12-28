@@ -491,13 +491,16 @@
     gap: 0.14rem;
   }
 }
-@media (max-height: 760px) and (max-width: 899px), (max-height: 640px) {
+@media (max-height: 890px) and (max-width: 899px), (max-height: 640px) {
   .worldPage .stage.galleryStage[data-choosing='false'] > .details {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     grid-template-rows: auto auto auto minmax(64px, 1fr) auto;
     padding-bottom: 5px;
     gap: 3px 6px;
+  }
+  .worldPage.scouting .stage.galleryStage[data-choosing='false'] > .details {
+    grid-template-rows: auto auto auto auto minmax(46px, 1fr) auto;
   }
   .worldPage .stage.galleryStage .details > :not(.level, .cta) {
     grid-column: span 2;
@@ -534,6 +537,21 @@
     font-size: 1rem;
   }
   .worldPage .details .btn.cta svg {
+    display: none;
+  }
+}
+@media (max-height: 374px), (max-width: 519px) and (max-height: 621px) {
+  .worldPage.scouting .stage.galleryStage[data-choosing='false'] > .details {
+    grid-template-rows: auto auto auto minmax(36px, 1fr) auto;
+    gap: 2px 6px;
+  }
+  .worldPage.scouting .details .facts {
+    display: none;
+  }
+  .worldPage.scouting .details .sceneCard .lands {
+    height: 45px;
+  }
+  .worldPage.scouting .details .sceneCard .kicker {
     display: none;
   }
 }

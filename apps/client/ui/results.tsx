@@ -34,8 +34,10 @@ import {
   weapons,
 } from '../../../packages/content';
 import { layout } from '../../../packages/content/layout';
+import { fieldDrawing } from '../play/fieldDrawing';
 import {
   armorSkins,
+  campaignAccess,
   collectionAwards,
   masteryRequired,
   proficiency,
@@ -270,6 +272,22 @@ function Debrief({ s, p, prior, entry }: { s: Snapshot; p: Profile; prior: Profi
         </span>
       </div>
       <div class="scroll stack grow">
+        {entry?.result === 'victory' &&
+          entry.mode === 0 &&
+          !campaignAccess(prior).cleared.includes(entry.map) && (
+            <div class="rdBest chapterReward">
+              <Check />
+              <span>
+                <strong>{maps[entry.map].name} cleared</strong>
+                <small>
+                  Available in other modes.{' '}
+                  {maps[entry.map + 1]
+                    ? maps[entry.map + 1].name + ' is open in Campaign.'
+                    : 'Final chapter complete.'}
+                </small>
+              </span>
+            </div>
+          )}
         {best && (
           <div class="rdBest">
             <Trophy /> Personal best <strong>{goal(entry)}</strong>
@@ -754,6 +772,8 @@ function Field({ s, stage, pick, kind }: { s: Snapshot; stage: HeatProps; pick: 
   const scene = layout(stage.map, s.config.seed, stage.state);
   const b = scene.bounds;
   const project = (n: number) => 200 + (n * 186) / b;
+  const { floor, edge } = fieldDrawing(scene);
+  const transform = 'translate(200 200) scale(' + 186 / b + ')';
   const max = Math.max(1, ...stage.heat);
   const towers = stage.map === s.map ? s.towers.filter((t) => !t.temporary && t.owner === pick) : [];
   const marks = stage.heat.map((n, i) => ({ n, i })).filter((c) => c.n > 0);
@@ -781,12 +801,12 @@ function Field({ s, stage, pick, kind }: { s: Snapshot; stage: HeatProps; pick: 
           <stop stop-color="#142440" />
           <stop offset="1" stop-color="#0b1326" />
         </linearGradient>
-        <clipPath id="rdSquare">
-          <rect x="14" y="14" width="372" height="372" />
+        <clipPath id="rdTerrain">
+          <path d={floor} transform={transform} />
         </clipPath>
       </defs>
-      <rect x="14" y="14" width="372" height="372" fill="url(#rdSlate)" stroke="#d7bb79" stroke-width="1.5" />
-      <g clip-path="url(#rdSquare)">
+      <g clip-path="url(#rdTerrain)">
+        <rect x="14" y="14" width="372" height="372" fill="url(#rdSlate)" />
         {sectors.map((x) => (
           <path
             key={x}
@@ -797,6 +817,17 @@ function Field({ s, stage, pick, kind }: { s: Snapshot; stage: HeatProps; pick: 
             stroke-width=".8"
           />
         ))}
+        {scene.water.map((o, i) => (
+          <rect
+            key={i}
+            x={project(o.x - o.w / 2)}
+            y={project(-o.z - o.d / 2)}
+            width={(o.w * 186) / b}
+            height={(o.d * 186) / b}
+            fill="#399db3"
+            fill-opacity=".52"
+          />
+        ))}
         {scene.solids.map((o, i) => (
           <rect
             key={i}
@@ -805,8 +836,8 @@ function Field({ s, stage, pick, kind }: { s: Snapshot; stage: HeatProps; pick: 
             width={(o.w * 186) / b}
             height={(o.d * 186) / b}
             rx="1"
-            fill="#627997"
-            fill-opacity=".29"
+            fill={o.approach ? '#ebbf89' : '#627997'}
+            fill-opacity={o.approach ? 0.5 : 0.29}
             stroke="#71819c"
             stroke-opacity=".4"
             stroke-width=".8"
@@ -877,6 +908,14 @@ function Field({ s, stage, pick, kind }: { s: Snapshot; stage: HeatProps; pick: 
           />
         ))}
       </g>
+      <path
+        d={edge}
+        transform={transform}
+        fill="none"
+        stroke="#d7bb79"
+        stroke-width={(1.5 * b) / 186}
+        stroke-linecap="round"
+      />
       {scene.lanes.map(([p], i) => (
         <rect
           key={i}
@@ -1040,6 +1079,8 @@ function RunResults({ s }: { s: Snapshot }) {
   const group = party.value;
   const cfg = group?.choice ?? s.config;
   const seconds = entry?.seconds ?? Math.max(1, Math.ceil(s.tick / 30));
+  const next =
+    entry?.mode === 0 && entry.result === 'victory' && maps[entry.map + 1] ? entry.map + 1 : undefined;
   useScene({
     mode: 'hero',
     hero: display(p, mainHero),
@@ -1111,15 +1152,40 @@ function RunResults({ s }: { s: Snapshot }) {
             Party · {group.size}
           </Button>
         )}
+        {next != null ? (
+          <Button
+            disabled={!group || !!group.proposal}
+            accent="gold"
+            title={maps[next].name}
+            onClick={() => {
+              destination.value = {
+                map: next,
+                mode: 0,
+                modifiers: [...cfg.modifiers],
+                difficulty: cfg.difficulty,
+                scaling: cfg.scaling,
+              };
+              go('world');
+            }}
+          >
+            <ArrowRight />
+            Next chapter
+          </Button>
+        ) : (
+          <Button
+            disabled={!group || !!group.proposal || cfg.difficulty >= 10005}
+            title={'Raise difficulty to ' + difficultyName(cfg.difficulty + 1)}
+            onClick={() => propose({ ...cfg, difficulty: cfg.difficulty + 1 })}
+          >
+            <ArrowUp />
+            Try {difficultyName(Math.min(10005, cfg.difficulty + 1))}
+          </Button>
+        )}
         <Button
-          disabled={!group || !!group.proposal || cfg.difficulty >= 10005}
-          title={'Raise difficulty to ' + difficultyName(cfg.difficulty + 1)}
-          onClick={() => propose({ ...cfg, difficulty: cfg.difficulty + 1 })}
+          disabled={!group || !!group.proposal}
+          accent={next != null ? 'bare' : 'gold'}
+          onClick={() => propose(cfg)}
         >
-          <ArrowUp />
-          Try {difficultyName(Math.min(10005, cfg.difficulty + 1))}
-        </Button>
-        <Button disabled={!group || !!group.proposal} accent="gold" onClick={() => propose(cfg)}>
           <RotateCcw />
           {group && group.size > 1 ? 'Vote to replay' : 'Play again'}
         </Button>

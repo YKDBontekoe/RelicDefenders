@@ -40,6 +40,8 @@
     "test:mobile": "node scripts/quality/integration.mjs --mobile",
     "test:browser": "node scripts/quality/integration.mjs --account --party --controller --collection --headquarters --motion --graphics --play --screens --mobile",
     "test:journey": "node scripts/quality/integration.mjs --journey",
+    "test:campaign": "node scripts/quality/integration.mjs --campaign",
+    "test:raid": "node scripts/quality/integration.mjs --raid",
     "test:network": "node --import tsx tests/network.ts && node --import tsx tests/server.services.ts",
     "quality": "npm run lint && npm run format:check && npm run architecture && npm run typecheck && npm run check:docs && npm run check:audio",
     "check": "npm run quality && npm test"

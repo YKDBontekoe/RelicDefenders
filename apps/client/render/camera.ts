@@ -1,6 +1,8 @@
+import { liftStop, positionLifts } from '../../../packages/content/lifts';
+import { inField } from '../../../packages/content/footprint';
 import type { View, Projection, AimHit } from './api';
 import type { CameraFrame } from './pipeline';
-import { type Point, type Solid, type Layout, layout } from '../../../packages/content/layout';
+import { type Point, type Solid, type Layout, layout, gradient } from '../../../packages/content/layout';
 import { classes, enemies, maps, weapons } from '../../../packages/content';
 import { defaultAppearance } from '../../../packages/progression/catalog';
 import { bodyScale } from './costumes';
@@ -39,9 +41,9 @@ type Hit = { time: number; surface: AimHit['surface'] };
 const EPS = 1e-6;
 // Horizontal reach in body heights from the reveal angle. These include the
 // moving shield, weapon, antlers and wings outside the collision radius.
-const revealHalfSpan = [0.734, 0.61, 0.728, 0.896, 0.45, 0.679, 1.79, 0.47, 0.858, 0.665];
-/** Clip a ray against the same six half-spaces used to draw each solid.
- * For a ramp the upper face slopes in +Z. Positive pad sweeps the camera. */
+const revealHalfSpan = [0.734, 0.61, 0.728, 1.057, 0.45, 0.679, 1.79, 0.47, 0.858, 0.665];
+/** Clip a ray against the same half-spaces used to draw each solid.
+ * Use the signed grade of the top face. Positive pad sweeps the camera. */
 export function castSolid(o: V, d: V, s: Solid, pad = 0): Hit | null {
   let near = -Infinity,
     far = Infinity;
@@ -49,8 +51,12 @@ export function castSolid(o: V, d: V, s: Solid, pad = 0): Hit | null {
   const x = o[0] - s.x,
     y = o[1] - s.y,
     z = o[2] - s.z;
-  const slope = s.kind === 'ramp' ? s.h / s.d : 0;
-  const top = s.h - (slope ? s.h / 2 : 0) + slope * z;
+  const slope = gradient(s);
+  const across = s.grade?.axis === 'x';
+  // Extend the top plane through the origin before clipping it to its four
+  // side faces. A clamped point sample would be wrong outside the ramp.
+  const middle = s.grade ? (s.grade.low + s.grade.high) * 0.5 : s.kind === 'ramp' ? s.h * 0.5 : s.h;
+  const top = middle + slope * (across ? x : z);
   const plane = (a: number, b: number, surface: AimHit['surface']) => {
     if (abs(b) < EPS) return a >= 0;
     const t = a / b;
@@ -68,17 +74,33 @@ export function castSolid(o: V, d: V, s: Solid, pad = 0): Hit | null {
     !plane(s.d * 0.5 - z + pad, d[2], 'wall') ||
     !plane(s.d * 0.5 + z + pad, -d[2], 'wall') ||
     !plane(y + pad, -d[1], 'ceiling') ||
-    !plane(top - y + pad, d[1] - d[2] * slope, 'ground')
+    !plane(top - y + pad, d[1] - d[across ? 0 : 2] * slope, 'ground')
   )
     return null;
+  if (s.crest) {
+    const c = s.crest;
+    const shoulder = (inset: number, distance: number, direction: number) =>
+      !inset ||
+      plane(
+        (s.h - c.rise - y) * inset + distance * c.rise + pad * hypot(inset, c.rise),
+        d[1] * inset + direction * c.rise,
+        'ground',
+      );
+    if (
+      !shoulder(c.west, s.w * 0.5 + x, -d[0]) ||
+      !shoulder(c.east, s.w * 0.5 - x, d[0]) ||
+      !shoulder(c.north, s.d * 0.5 - z, d[2]) ||
+      !shoulder(c.south, s.d * 0.5 + z, -d[2])
+    )
+      return null;
+  }
   return near >= 0 ? { time: near, surface: face } : null;
 }
 function castLevel(o: V, d: V, scene: Layout, pad = 0): Hit | null {
   let hit: Hit | null = null;
   if (d[1] < -EPS) {
     const t = (pad - o[1]) / d[1];
-    if (t > 0 && max(abs(o[0] + t * d[0]), abs(o[2] + t * d[2])) <= scene.bounds + pad)
-      hit = { time: t, surface: 'ground' };
+    if (t > 0 && inField(scene, o[0] + t * d[0], o[2] + t * d[2], -pad)) hit = { time: t, surface: 'ground' };
   }
   for (const s of scene.solids) {
     const other = castSolid(o, d, s, pad);
@@ -86,10 +108,40 @@ function castLevel(o: V, d: V, scene: Layout, pad = 0): Hit | null {
   }
   return hit;
 }
-function boundary(o: V, d: V, extent: number) {
+/** Limit the boom to the same outline used by movement. Looking out is
+ * unrestricted. Looking in from a cliff must not put the lens inside a
+ * mountain, inside wall dressing or behind a second disconnected bank. */
+export function cameraReach(o: V, d: V, scene: Layout, clearance: number) {
+  const extent = scene.bounds - clearance;
   const tx = abs(d[0]) < EPS ? Infinity : (extent * Math.sign(d[0]) - o[0]) / d[0];
   const tz = abs(d[2]) < EPS ? Infinity : (extent * Math.sign(d[2]) - o[2]) / d[2];
-  return min(tx, tz);
+  let reach = min(tx, tz);
+  for (const q of scene.cutouts) {
+    const x = q.x - o[0],
+      z = q.z - o[2];
+    const w = q.w * 0.5 + clearance,
+      h = q.d * 0.5 + clearance;
+    let near = -Infinity,
+      far = Infinity;
+    if (abs(d[0]) < EPS) {
+      if (abs(x) >= w) continue;
+    } else {
+      const t = x / d[0],
+        span = w / abs(d[0]);
+      near = t - span;
+      far = t + span;
+    }
+    if (abs(d[2]) < EPS) {
+      if (abs(z) >= h) continue;
+    } else {
+      const t = z / d[2],
+        span = h / abs(d[2]);
+      near = max(near, t - span);
+      far = min(far, t + span);
+    }
+    if (near >= 0 && near < far) reach = min(reach, near);
+  }
+  return reach;
 }
 export const campSlots: V[] = [
   [-0.67, 0, 0.2],
@@ -202,6 +254,17 @@ export class Director implements CameraFrame {
     this.eye = sub(focus, scale(ray, depth));
     this.fov = 2 * Math.atan(half);
   }
+  /** Normalize the scouting table without changing any mission coordinates. */
+  get tableScale() {
+    return 6.2 / this.layout.bounds;
+  }
+  worldPins() {
+    if (this.view?.mode === 'world' && this.view.scout !== undefined) {
+      const k = this.tableScale;
+      return this.layout.lanes.map(([p]) => this.project(p.x * k, (p.y + 5.25) * k, p.z * k));
+    }
+    return atlas.map(([x, y, z]) => this.project(x, y + 0.31, z));
+  }
   update(view: View, w: number, h: number, dt: number) {
     this.view = view;
     this.width = max(w, 1);
@@ -229,7 +292,27 @@ export class Director implements CameraFrame {
     this.shadowOrigin = [0, 0, 0];
     const yaw = view.yaw ?? 0;
     const center = clamp(view.center ?? (mode === 'world' ? 0.415 : 0.5), 0.05, 0.95);
-    if (view.mode === 'world') {
+    if (view.mode === 'world' && view.scout !== undefined) {
+      const mapKey = [view.selected, 0, view.scout.state].join('/');
+      if (mapKey !== this.layoutKey) {
+        this.layoutKey = mapKey;
+        this.layout = layout(view.selected, 0, view.scout.state);
+      }
+      if (view.selected === 8) positionLifts(this.layout, liftStop(view.scout.state));
+      const turn = yaw - 0.215;
+      const span = abs(cos(turn)) + abs(sin(turn));
+      const distance = (20.7 + 7.9 * span) * (view.preview ? 1 : max(1, 1.9 / aspect));
+      this.frameMenu(
+        [0, 0.065, 0],
+        turn,
+        clamp(-0.962 + (view.pitch ?? 0), -1.42, -0.52),
+        distance,
+        0.61,
+        center,
+        1.05,
+      );
+      this.shadowExtent = 10;
+    } else if (view.mode === 'world') {
       const fov = 0.61;
       const distance = view.preview ? 23.8 : 24 * max(1.0, 2.1 / aspect) + 3;
       this.frameMenu(
@@ -349,11 +432,12 @@ export class Director implements CameraFrame {
       this.shadowExtent = 6;
     } else {
       const snap = view.snapshot;
-      const layoutKey = [snap.map, snap.config.seed, snap.state].join('/');
+      const layoutKey = [snap.map, snap.config.seed, snap.map === 8 ? 0 : snap.state].join('/');
       if (this.layoutKey !== layoutKey) {
         this.layoutKey = layoutKey;
         this.layout = layout(snap.map, snap.config.seed, snap.state);
       }
+      if (snap.map === 8) positionLifts(this.layout, snap.liftStep ?? liftStop(snap.state));
       const player = snap.players.find((p) => p.id === view.me) ?? snap.players[0];
       if (instant) this.release = new Discharge();
       if (player) this.release.sample(player, snap, dt, view);
@@ -470,7 +554,7 @@ export class Director implements CameraFrame {
       const collision = castLevel(this.pivot, dir, this.layout, 0.2);
       const limit = max(
         0.135,
-        min(distance, (collision?.time ?? Infinity) - 0.05, boundary(this.pivot, dir, b + 0.15)),
+        min(distance, (collision?.time ?? Infinity) - 0.05, cameraReach(this.pivot, dir, this.layout, -0.15)),
       );
       this.cameraDistance = min(limit, mix(this.cameraDistance, limit, k));
       this.eye = sum(this.pivot, scale(dir, this.cameraDistance));
@@ -480,7 +564,7 @@ export class Director implements CameraFrame {
         const back = scale(this.forward, -1);
         const clearance = min(
           (castLevel(this.eye, back, this.layout, 0.2)?.time ?? Infinity) - 0.05,
-          boundary(this.eye, back, b + 0.15),
+          cameraReach(this.eye, back, this.layout, -0.15),
         );
         this.eye = sum(this.eye, scale(back, clamp(clearance, 0, kick * (aim ? 0.031 : 0.072))));
       }
@@ -505,7 +589,7 @@ export class Director implements CameraFrame {
             const score = min(
               height * 2.52,
               castLevel(focus, dir, this.layout, 0.66)?.time ?? Infinity,
-              boundary(focus, dir, b - 0.8),
+              cameraReach(focus, dir, this.layout, 0.8),
             );
             if (score > best) {
               this.shotOffset = offset;
@@ -525,7 +609,7 @@ export class Director implements CameraFrame {
           min(
             boom,
             (castLevel(focus, side, this.layout, 0.337)?.time ?? Infinity) - 0.05,
-            boundary(focus, side, b - 0.37),
+            cameraReach(focus, side, this.layout, 0.37),
           ),
         );
         // The hero boom still follows input behind the cut. Keep the final

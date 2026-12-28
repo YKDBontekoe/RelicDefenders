@@ -52,6 +52,10 @@ node --import tsx --test tests/art-assets.test.ts
 
 [The level layout](../packages/content/layout.ts) supplies the roads, portals, bridge spans, approaches, canals, switch positions and NPC coordinates. Road and curb triangles share the same boundaries and world-space stone pattern. Crossing bridges remain solid in the tactical view, while upper walkways become translucent to reveal routes below. Selected coverage sectors and warning circles project onto upward-facing terrain and water. Range uses three-dimensional distance and the arc uses horizontal yaw. The sector is a range guide. Actual targeting also considers line of sight, enemy type, effects and equipment bonuses. A geometric warning remains available if all 16 projection slots are occupied.
 
+[Scouting](../apps/client/render/scout.ts) draws the same cutouts, landmarks, grades and lane paths as combat inside an orbitable table. Numbered gates and lettered Heartstones project from world coordinates. [Regional materials](../apps/client/render/terrain-shader.ts) use the local surface orientation for grain and world coordinates for continuous paving. Check the same stone or ice face as the preview rotates. A pattern sliding with the camera indicates a coordinate-space error.
+
+[Terrain change effects](../apps/client/render/terrain-shift.ts) compare confirmed states, skip the first frame and suppress debris with reduced motion. The lift platform remains visible at its physical position in every motion setting. [The terrain guide](Environment.md) covers the shared geometry, direction of travel and visual checks at the outer gates.
+
 ### Edge quality and frame cost
 
 **4× anti-aliasing** is on by default. WebGPU renders matching multisampled `rgba16float` color and `depth24plus` depth. Opaque geometry, the sky, transparent layers and light motes share that pass in order. One resolve feeds the single-sample post-processing chain. Turning off the setting rebuilds the surface at one sample in the same game session. [The graphics scenario](../tests/browser.graphics.ts) observes the actual attachments, filters and settings transitions.

@@ -51,9 +51,18 @@ for (const mode of [0, 2]) {
       ' clears all ten regional bosses with solo input and validated builds',
     () => {
       for (const [map, region] of maps.entries()) {
-        // The Colossus approaches the east core in wave three and needs heavier mortar cover.
+        // In the Foundry the kiln blocks crossfire. Mix mortars into both
+        // batteries and guard the western breach while the east auto-defends.
+        // In the short Crown hunt, cover both outside stones with direct
+        // fire first. In Campaign we can afford mortars there and add
+        // close-range coverage before the heavy waves arrive.
+        const battery = map === 5 ? [0, 0, 2] : mode === 2 && map === 8 ? [0, 2, 0] : [2, 0];
         const run = play(config({ map, mode }), [
-          { ...driver(0, 'hybrid', 1 + 5 * map), blueprint: map === 5 ? [0, 2] : [2, 0] },
+          {
+            ...driver(0, 'hybrid', 1 + 5 * map),
+            blueprint: battery,
+            guardCore: map === 5,
+          },
         ]);
         verifyRun(run);
         assert.ok(
@@ -79,10 +88,15 @@ void test('all six classes finish the opening mission with their own tools', () 
     [2, 1],
     [1, 0, 3],
   ].entries()) {
-    // Melee heroes and the Alchemist intercept enemies close to the
-    // Heartstone. A launcher needs a clear line of sight to the siege crews.
+    // Melee, traps and support defend the Heartstone. A Huntress chasing
+    // ground units past the rampart leaves her traps unable to hit flyers.
     const run = play(config(), [
-      { ...driver(0), deck: [basicHero(id)], blueprint, guardCore: id === 0 || id === 4 || id === 5 },
+      {
+        ...driver(0),
+        deck: [basicHero(id)],
+        blueprint,
+        guardCore: id === 0 || id === 3 || id === 4 || id === 5,
+      },
     ]);
     verifyRun(run);
     const r = run.result.reports['player-0'];
@@ -103,7 +117,9 @@ void test('building, precision shooting and support strategies clear different w
 });
 void test('expedition votes redirect the next region and preserve per-map encounter history', () => {
   const result = [false, true].map((risk) => {
-    const run = play(config({ mode: 3 }), [{ ...driver(0, 'hybrid', 45), risk, blueprint: [2, 0] }]);
+    // Each new region starts with a small construction budget. Give both
+    // flanks direct fire before spending the rest on siege coverage.
+    const run = play(config({ mode: 3 }), [{ ...driver(0, 'hybrid', 45), risk, blueprint: [0, 0, 2] }]);
     verifyRun(run);
     assert.equal(run.result.previousMaps?.length, 2);
     assert.ok(run.result.previousMaps?.every((s) => s.heat.some((v) => v > 0)));

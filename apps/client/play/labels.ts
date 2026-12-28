@@ -22,6 +22,7 @@ import {
   practicingUntil,
 } from './controls';
 import { mapReticle, pathMarkers, reachMarker, towerBadge } from './tacticalMarkers';
+import { fieldPaths } from './fieldDrawing';
 import { hitFeedback, contact } from './feedback';
 import { drawReticle, shotNumber } from './reticle';
 import { scene } from './prediction';
@@ -199,6 +200,14 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
   }
   if (map) {
     if (heatmap.peek()) {
+      ctx.save();
+      const transform = ctx.getTransform();
+      const center = r.project(0, 0.1, 0);
+      const ne = r.project(d, 0.1, d);
+      ctx.translate(center.x, center.y);
+      ctx.scale((ne.x - center.x) / d, (center.y - ne.y) / d);
+      ctx.clip(fieldPaths(layout).floor);
+      ctx.setTransform(transform);
       const peak = Math.max(1, ...s.heat);
       s.heat.forEach((value, i) => {
         if (!value) return;
@@ -210,6 +219,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
         ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
         text(String(value), (a.x + b.x) / 2, (a.y + b.y) / 2, cream, 12);
       });
+      ctx.restore();
     }
     const compact = touchUI.peek() || H < 600;
     for (const lane of layout.lanes) pathMarkers(ctx, lane, point, compact);
@@ -560,6 +570,16 @@ function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrop
   ctx.clip();
   const f = radius / (l.bounds * 1.28);
   ctx.rotate(-p.yaw);
+  const shore = fieldPaths(l);
+  ctx.save();
+  ctx.scale(f, f);
+  ctx.fillStyle = '#2942589e';
+  ctx.fill(shore.floor);
+  ctx.lineWidth = (1.08 * u) / f;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#accee599';
+  ctx.stroke(shore.edge);
+  ctx.restore();
   for (const q of l.water) {
     ctx.fillStyle = '#3987afaa';
     ctx.fillRect((q.x - q.w / 2) * f, (-q.z - q.d / 2) * f, q.w * f, q.d * f);

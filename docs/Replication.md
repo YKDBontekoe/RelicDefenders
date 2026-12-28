@@ -43,6 +43,12 @@ These are compact presentation fields. The simulation resolves damage before qua
 
 The last enemy can die on the tick that starts preparation. During a same-map transition, the shot, hit and death effects remain visible until their usual expiration. Pending attacks, warnings and hazards are cleared. A region change clears all effects so the new arena does not inherit impacts at coordinates from the previous map. A replication regression in revision `0b6156bbcd56f7d16d7b` checks the final kill, the first preparation frame, a reconnect and expiry.
 
+## Campaign and moving platforms
+
+The server includes the party's common `campaign.available` and `campaign.cleared` indices in party updates. Individual best times and the underlying profile stay private. A room listing does not expose the party's history. A proposal is advisory until the server rechecks entry on the saved profiles.
+
+On Crown of Chains, the destination is encoded by the ordinary switch state. During travel only, `Snapshot.liftStep` identifies the current step on the shared [30-step curve](../packages/content/lifts.ts). Both client and server resolve the same two heights. Applying the patch at a stop must remove the field, including during a reversal. [The rider regression](../tests/lifts.test.ts) checks encoding, application and intermediate render positions.
+
 ## Reproduce
 
 Run these commands from the repository root with dependencies installed.

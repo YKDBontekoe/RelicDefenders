@@ -16,11 +16,15 @@ import {
   Users,
   UserRoundCog,
   Compass,
+  LockKeyhole,
+  Check,
   BookMarked,
   ShieldHalf,
 } from 'lucide-preact';
 import { abilities, classes, defenses, featured, maps, modes, weapons } from '../../../packages/content';
 import {
+  campaignAccess,
+  nextCampaign,
   armorSkins,
   bodyTypes,
   capes,
@@ -104,12 +108,14 @@ export function Pins({
   kind,
   click,
   names,
+  status,
   select = -1,
 }: {
   count: number;
   kind: 'world' | 'camp';
   click: (n: number) => void;
   names: string[];
+  status?: ('cleared' | 'open' | 'locked')[];
   select?: number;
 }) {
   return (
@@ -118,7 +124,8 @@ export function Pins({
         <button
           class={'pin ' + (!names[i] ? 'empty' : '')}
           aria-label={names[i] || 'Add to deck'}
-          title={names[i] || 'Add to deck'}
+          title={(names[i] || 'Add to deck') + (status?.[i] ? ' · ' + status[i] : '')}
+          data-chapter={status?.[i]}
           aria-pressed={i === select}
           data-pin={kind}
           data-index={i}
@@ -126,7 +133,9 @@ export function Pins({
         >
           {names[i] ? (
             <>
-              <span>{i + 1}</span>
+              <span>
+                {status?.[i] === 'locked' ? <LockKeyhole /> : status?.[i] === 'cleared' ? <Check /> : i + 1}
+              </span>
               <b>{names[i]}</b>
             </>
           ) : (
@@ -453,7 +462,14 @@ export function Camp() {
         <Preview />
         <div class="campl">
           <div class="journeyList">
-            <button class="journey primary" onClick={() => go('world')}>
+            <button
+              class="journey primary"
+              onClick={() => {
+                const next = nextCampaign(campaignAccess(p));
+                destination.value = { ...destination.peek(), mode: 0, map: next, modifiers: [] };
+                go('world');
+              }}
+            >
               <span>Play</span>
               <ArrowRight />
             </button>

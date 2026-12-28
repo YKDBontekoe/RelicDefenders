@@ -1,9 +1,11 @@
+import { vistas, hasVista } from './vistas';
 import { coverage, ground, markers } from './indicators';
 import { activationPhase } from './defense-motion';
 import { effects, enchantment } from './effects';
 import { weaponCue, Ejections, type Anchor } from './arms';
 import { Discharge } from './discharge';
 import { weapons, enemies, defenses, maps } from '../../../packages/content';
+import { TerrainShift } from './terrain-shift';
 import { machines } from './machinery';
 import { fortress } from './fortress';
 import { canals } from './crossings';
@@ -49,12 +51,14 @@ export class MissionScene {
   private lastTick = -1;
   private subTick = 0;
   private ejections = new Ejections();
+  private shifts = new TerrainShift();
   reset(key: string) {
     this.key = key;
     this.people.clear();
     this.lastTick = -1;
     this.subTick = 0;
     this.ejections = new Ejections();
+    this.shifts = new TerrainShift();
   }
   draw(stage: Stage, view: Mission, e: Environment, camera: Director, r: Region) {
     const snap = view.snapshot;
@@ -113,7 +117,10 @@ export class MissionScene {
       undefined,
       e.low ? 0 : 1,
     );
-    if (!overhead) horizon(stage, r, snap.map, b);
+    if (!overhead) {
+      if (hasVista(snap.map)) vistas(stage, r, snap.map, b);
+      else horizon(stage, r, snap.map, b);
+    }
     boundary(stage, r, scene, snap.map, e.low, overhead);
     if (!overhead) suspenders(stage, camera, r, snap.map, e);
     if (overhead)
@@ -174,7 +181,9 @@ export class MissionScene {
           );
         }
     canals(stage, camera, r, snap, e, overhead);
-    machines(stage, camera, e, r, snap, overhead);
+    const closure = this.shifts.sample(snap, scene, e.dt, overhead || !!e.still);
+    machines(stage, camera, e, r, snap, overhead, closure);
+    this.shifts.draw(stage, e.low);
     if (snap.map === 10) fortress(stage, camera, e, r, view);
     heartstones(stage, camera, snap, e);
     interactables(stage, camera, snap, e);

@@ -5,5 +5,6 @@ export * from './loot';
 export * from './build';
 export * from './collection';
 export * from './profile';
+export * from './campaign';
 export * from './trade';
 export * from './verify';

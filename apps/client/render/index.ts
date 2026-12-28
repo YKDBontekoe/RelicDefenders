@@ -1,11 +1,13 @@
 import type { Renderer, View } from './api';
-import { Director, atlas } from './camera';
+import { Director } from './camera';
 import { makePipeline, DAY, type Environment } from './pipeline';
 import { CAMP, NIGHT, regionStyle } from './regions';
 import { showCamp, showWorld, showHero, showTitle } from './menus';
 import { MissionScene } from './mission';
 import { clamp } from './sculpt';
 import { surfaceScale } from './resolution';
+import { scoutMap } from './scout';
+import { pavingFor } from './terrain-shader';
 export type * from './api';
 
 /** One WebGPU surface shared by the lobby, inspection turntable and live arena. */
@@ -46,7 +48,7 @@ export async function createRenderer(
     );
     const style = view.mode === 'mission' ? regionStyle(view.snapshot.map, view.home) : undefined;
     const mood =
-      view.mode === 'mission' && view.overhead
+      (view.mode === 'mission' && view.overhead) || (view.mode === 'world' && view.scout !== undefined)
         ? {
             ...DAY,
             density: 0,
@@ -71,6 +73,7 @@ export async function createRenderer(
       dt,
       low,
       mood,
+      paving: pavingFor(view),
       resolution: res,
       focus,
       dialogue: camera.dialogueBlend,
@@ -80,6 +83,8 @@ export async function createRenderer(
     if (view.mode === 'mission') game.draw(stage, view, env, camera, style!);
     else if (view.mode === 'title') showTitle(stage, env, camera);
     else if (view.mode === 'camp') showCamp(stage, view, env, camera);
+    else if (view.mode === 'world' && view.scout !== undefined)
+      scoutMap(stage, camera, env, view.selected, view.scout);
     else if (view.mode === 'world') showWorld(stage, view, env, camera);
     else showHero(stage, view, env, camera);
     stage.submit();
@@ -88,7 +93,7 @@ export async function createRenderer(
     multisample,
     frame,
     project: (x, y, z) => camera.project(x, y, z),
-    worldPins: () => atlas.map(([x, y, z]) => camera.project(x, y + 0.31, z)),
+    worldPins: () => camera.worldPins(),
     campPins: () => camera.campSlots.map(([x, y, z]) => camera.project(x, y + 2.19, z)),
     ray: (x, y) => camera.ray(x, y),
     aim: (x, y) => camera.aim(x, y),

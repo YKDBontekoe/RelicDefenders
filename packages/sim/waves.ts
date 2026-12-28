@@ -1,4 +1,5 @@
 import { maps, modifiers } from '../content';
+import { openingState } from '../content/layout';
 import { random } from '../content/random';
 import { type Arena, type Spawn, alive, buildOf, inPlay, playerCount } from './arena';
 import { allocate, initialMana, resetHeroes, spawnPlayer } from './party';
@@ -17,6 +18,37 @@ function finale(a: Arena) {
     ((a.mode === 4 || a.mode === 6 || a.mode === 1) && w.wave % 5 === 0)
   );
 }
+/** Prefer the seeded route when it is cleared. Never send a party back
+ * to a previous stage. With just one destination left the vote still
+ * chooses the danger and reward of that final approach. */
+function nextRegion(a: Arena, preferred: number, avoid?: number) {
+  const w = a.world;
+  let fallback: number | undefined;
+  for (let offset = 0; offset < maps.length; offset++) {
+    const map = (preferred + offset) % maps.length;
+    if (map === w.map || w.previousMaps?.some((p) => p.map === map) || !a.routePool.includes(map)) continue;
+    if (map !== avoid) return map;
+    fallback = map;
+  }
+  if (fallback === undefined) throw Error('A route requires three distinct cleared regions.');
+  return fallback;
+}
+
+export function planRoutes(a: Arena) {
+  const w = a.world;
+  if (a.mode === 3 && a.stage < 2) {
+    const next = random(a.config.seed ^ ((a.stage + 1) * 283));
+    const safe = nextRegion(a, w.map + 1 + Math.floor(next() * 4));
+    const risky = nextRegion(a, w.map + 5 + Math.floor(next() * 5), safe);
+    if (w.routeOptions?.[0] !== safe || w.routeOptions?.[1] !== risky)
+      for (const m of a.members.values()) m.data.route = undefined;
+    w.routeOptions = [safe, risky];
+    voteRoutes(a);
+  } else {
+    w.routeOptions = [];
+    w.routeVotes = [0, 0];
+  }
+}
 /** Seeded forecasts are rebuilt on roster changes, never after combat starts. */
 export function prepare(a: Arena) {
   const w = a.world;
@@ -26,16 +58,7 @@ export function prepare(a: Arena) {
   const rand = random((a.config.seed + 583 * w.wave + 61 * w.map) >>> 0);
   a.modifier = a.config.difficulty >= 4 ? [0, 1, 2, 3, 5][Math.floor(rand() * 5)] : -1;
   w.modifier = a.modifier;
-  if (a.mode === 3 && a.stage < 2) {
-    const next = random(a.config.seed ^ ((a.stage + 1) * 283));
-    const safe = (w.map + 1 + Math.floor(next() * 4)) % 10;
-    const risky = (w.map + 5 + Math.floor(next() * 5)) % 10;
-    w.routeOptions = [safe, risky];
-    voteRoutes(a);
-  } else {
-    w.routeOptions = [];
-    w.routeVotes = [0, 0];
-  }
+  planRoutes(a);
   const boss = finale(a);
   const hunt = a.mode === 2;
   const raid = a.mode === 4;
@@ -64,6 +87,9 @@ export function prepare(a: Arena) {
     0,
     Math.min(scene.roster.length, 2 + Math.floor(w.wave * 1.3) + a.config.difficulty),
   );
+  // Fifteen raid waves share one time budget. Release the same packs
+  // a little closer together to allow for their march from the new passes.
+  const dispatch = raid ? duration - 13 : duration;
   const list: Spawn[] = [];
   w.forecast = Array(20).fill(0);
   for (let n = 0; n < amount; n++) {
@@ -77,7 +103,7 @@ export function prepare(a: Arena) {
       (a.config.difficulty ? Math.min(0.4, 0.055 * a.config.difficulty) : 0) +
       a.danger * 0.045;
     const due =
-      8 + Math.round(((duration - 8) * HZ * groupNo) / Math.ceil(amount / group)) + (n % group) * 14;
+      8 + Math.round(((dispatch - 8) * HZ * groupNo) / Math.ceil(amount / group)) + (n % group) * 14;
     list.push({ kind, due, lane, boss: -1, elite: rand() < chance });
     w.forecast[kind]++;
   }
@@ -88,7 +114,7 @@ export function prepare(a: Arena) {
       kind: -1,
       boss: w.map,
       lane,
-      due: Math.round(duration * HZ * (hunt ? 0.43 : 0.74)),
+      due: Math.round(dispatch * HZ * (hunt ? 0.43 : 0.74)),
       elite: false,
     });
   }
@@ -168,11 +194,12 @@ function advanceRegion(a: Arena) {
     if (risky) a.danger++;
     a.announce((risky ? 'Dangerous route · ' : 'Safe route · ') + maps[w.map].name);
   } else {
-    w.map = (w.map + 3 + a.stage) % 10;
+    w.map = nextRegion(a, w.map + 3 + a.stage);
     a.announce('Stronghold captured · ' + maps[w.map].name);
   }
   a.stage++;
-  w.state = w.map === 9 ? 1 : 0;
+  w.state = openingState(w.map);
+  delete w.liftStep;
   w.heat.fill(0);
   a.structures.length = 0;
   w.towers = [];

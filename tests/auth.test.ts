@@ -10,6 +10,8 @@ import { anonymous, twoFactor } from 'better-auth/plugins';
 import { getMigrations } from 'better-auth/db/migration';
 import { GameStore } from '../packages/db';
 import { randomUUID } from 'node:crypto';
+import { campaignAccess } from '../packages/progression';
+import { reward } from './progress.fixture';
 
 await test('The game accepts private usernames and never serves a mail or hidden library endpoint', () => {
   const signup = (username: string, password: string = randomUUID(), extra = {}) =>
@@ -129,11 +131,16 @@ await test(
     const store = new GameStore(pool);
     await store.migrate();
     const player = await store.identify(guest.user.id, 'Topaz');
-    const original = await store.act(player, 'eternal', randomUUID(), {
+    const fresh = await store.act(player, 'eternal', randomUUID(), {
       type: 'create',
       classId: 2,
       name: 'Rill',
     });
+    assert.deepEqual(campaignAccess(fresh).cleared, []);
+    const clear = reward(fresh, { loot: [] });
+    clear.config.runId = randomUUID();
+    const original = await store.settle(player, 'eternal', clear);
+    assert.deepEqual(campaignAccess(original), { available: [0, 1], cleared: [0] });
     const links: string[][] = [];
     await registerAuth(app, pool, async (a, b) => {
       links.push([a, b]);
@@ -182,6 +189,8 @@ await test(
     cookie = '';
     await send('sign-in/username', { ...credentials, username: username.toUpperCase() });
     const after = await store.profile(await store.identify(user.user.id), 'eternal');
+    assert.deepEqual(after.bests, original.bests);
+    assert.deepEqual(campaignAccess(after), { available: [0, 1], cleared: [0] });
     assert.deepEqual(after.heroes, original.heroes);
     assert.deepEqual(after.items, original.items);
     assert.deepEqual(after.pets, original.pets);

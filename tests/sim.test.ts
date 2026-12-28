@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initPhysics, Mission, actionSchema, inputSchema, type Input } from '../packages/sim';
 import { bodyAt, move, dist2, HZ } from '../packages/sim/move';
-import { layout, point, beneath, groundAt } from '../packages/content/layout';
+import { layout, point, beneath, groundAt, floorAt } from '../packages/content/layout';
 import {
   classes,
   maps,
@@ -46,7 +46,21 @@ void test('catalog sizes, references, lane geometry and seeded mission rotation'
         assert.equal(scene.objectives.length, map.objectives);
         assert.deepEqual(scene, layout(id, seed, state));
         for (const location of [...scene.pads, ...scene.switches, ...scene.objectives, scene.spawn]) {
-          assert.equal(groundAt(scene, location.x, location.z), 0, map.name + ' access');
+          // Arrivals can stand on a dock, and a switch can sit under a skywalk.
+          assert.equal(
+            groundAt(scene, location.x, location.z, location.y + 0.01),
+            location.y,
+            map.name + ' floor',
+          );
+          assert.ok(
+            !scene.solids.some(
+              (q) =>
+                beneath(q, location.x, location.z, 0.41) &&
+                q.y < location.y + 1.77 &&
+                floorAt(q, location.x, location.z) > location.y + 0.01,
+            ),
+            map.name + ' clearance',
+          );
         }
         // The pad has a 1.126 m rim and the canal cap extends 0.22 m onto land.
         for (const pad of scene.pads)
@@ -208,12 +222,16 @@ void test('Rapier cover rejects a clean-looking ray through a stone wall, unobst
   const a = new Arena(config());
   try {
     const m = addPlayer(a, 'm', 'Hero', [basicHero()]);
-    const e = spawn(a, 0, 0, -1, false, point(0, 18));
-    const attack = originAttack(m, 'weapon', { id: 0 }, 0, point(0, 0, 1.3));
+    // The path behind the clock is now a return incline. Set both
+    // endpoints above the real floor or the second shot starts in stone.
+    const floor = groundAt(a.scene, 0, 18);
+    const e = spawn(a, 0, 0, -1, false, point(0, 18, floor));
+    const attack = originAttack(m, 'weapon', { id: 0 }, 0, point(0, 0, floor + 1.3));
     const d = direction(0);
     shoot(a, attack, d, 40, 30);
     assert.equal(e.view.hp, e.view.maxHp);
     attack.origin.z = 15;
+    assert.equal(groundAt(a.scene, 0, 15), floor);
     shoot(a, attack, d, 40, 30);
     assert.ok(e.view.hp < e.view.maxHp);
   } finally {
@@ -246,7 +264,8 @@ void test('atomic build, dual surface validation, overlap, ownership, stale upgr
     const x = { type: 'place' as const, x: 0, y: 0, z: 0, yaw: 0, slot: 0 };
     assert.match(send('p', { ...x, y: 9, z: 8 })!, /surface/);
     assert.match(send('p', { ...x, z: -14 })!, /Heartstone/);
-    assert.match(send('p', { ...x, x: 12, z: 22.5 })!, /gate/);
+    const north = layout(0).lanes[1][0];
+    assert.match(send('p', { ...x, ...north, z: north.z - 1.5 })!, /gate/);
     assert.match(send('p', { ...x, x: 50 })!, /outside/i);
     assert.equal(send('p', { ...x, y: 1.55, z: 11.5, surface: 'wall', yaw: Math.PI }), null);
     assert.equal(send('p', { type: 'switch', slot: 1 }), null);
@@ -469,7 +488,8 @@ void test('a barricade closing a lane is attacked and navigation recovers', () =
     const t = a.structures[0];
     t.view.hp = 60;
     const enemy = spawn(a, 1, 0, -1, false, point(-7, 8));
-    enemy.waypoint = 3;
+    // Start halfway down the west approach, headed for the bridge.
+    assert.equal(a.scene.lanes[0][enemy.waypoint].z, 4.4);
     a.world.phase = 'combat';
     for (let i = 0; i < 900; i++) {
       a.world.tick++;

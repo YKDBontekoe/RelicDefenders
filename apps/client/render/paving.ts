@@ -1,4 +1,5 @@
-import type { Layout, Point } from '../../../packages/content/layout';
+import { floorAt, type Layout, type Point } from '../../../packages/content/layout';
+import { clipRoad, isTerrace, type Surface } from './terraces';
 import type { Region } from './regions';
 import { type V, type Sculpt, Mat, UP, min, max, abs, clamp, tint, blend } from './sculpt';
 
@@ -61,7 +62,7 @@ function split(poly: Sample[], d: number) {
 export function roadDistance(scene: Layout, map: number) {
   const spans = crossings(scene);
   const width = map === 0 ? 1.812 : map > 6 ? 1.422 : 1.602;
-  const submerged = [...scene.water, ...scene.solids.filter((s) => s.approach)];
+  const submerged = [...scene.water, ...scene.solids.filter((s) => s.approach && !isTerrace(s))];
   return (x: number, z: number) => {
     let d = distance(spans, x, z) - width;
     for (let i = 0; i < submerged.length; i++) {
@@ -84,11 +85,14 @@ export function paving(s: Sculpt, scene: Layout, r: Region, map: number) {
     points: Sample[],
     c: number,
     material: typeof Mat.Ground | typeof Mat.Curb | typeof Mat.Stone,
+    surface?: Surface,
   ) {
     if (points.length < 3) return;
     const at = (p: Sample): V => [
       p.x,
-      inside + 0.015 * clamp((p.d - 0.002) / 0.036) * clamp((band + 0.052 - p.d) / 0.052),
+      (surface ? floorAt(surface.solid, p.x, p.z) : 0) +
+        inside +
+        0.015 * clamp((p.d - 0.002) / 0.036) * clamp((band + 0.052 - p.d) / 0.052),
       p.z,
     ];
     const start = at(points[0]);
@@ -96,13 +100,13 @@ export function paving(s: Sculpt, scene: Layout, r: Region, map: number) {
       const a = at(points[i - 1]),
         v = at(points[i]);
       if (abs((a[0] - start[0]) * (v[2] - start[2]) - (v[0] - start[0]) * (a[2] - start[2])) > 1e-8)
-        s.tri(start, a, v, c, material, UP);
+        s.tri(start, a, v, c, material, surface?.normal ?? UP);
     }
   }
-  function paint(a: Sample, q: Sample, c: Sample) {
+  function paint(a: Sample, q: Sample, c: Sample, surface?: Surface) {
     let rest = [a, q, c];
     if (max(a.d, q.d, c.d) <= 0) {
-      poly(rest, r.road, Mat.Ground);
+      poly(rest, r.road, Mat.Ground, surface);
       return;
     }
     if (min(a.d, q.d, c.d) >= band + 0.052) return;
@@ -113,7 +117,7 @@ export function paving(s: Sculpt, scene: Layout, r: Region, map: number) {
       [band + 0.052, shadow, Mat.Stone],
     ] as const) {
       const [src, out] = split(rest, d);
-      poly(src, color, material);
+      poly(src, color, material, surface);
       if (out.length < 3) return;
       rest = out;
     }
@@ -121,7 +125,7 @@ export function paving(s: Sculpt, scene: Layout, r: Region, map: number) {
   // Quadrants far from a material boundary collapse into a single quad.
   // At boundary cells share corner samples across all adjacent polygons.
   const limit = s.detail ? 0.252 : 0.503;
-  function walk(x: number, z: number, size: number) {
+  function walk(x: number, z: number, size: number): void {
     const h = size * 0.5,
       midX = x + h,
       midZ = z + h;
@@ -130,24 +134,25 @@ export function paving(s: Sculpt, scene: Layout, r: Region, map: number) {
     if (d - diagonal >= band + 0.052) return;
     const x2 = x + size,
       z2 = z + size;
-    if (d + diagonal <= 0) {
-      s.quad([x, inside, z], [x, inside, z2], [x2, inside, z2], [x2, inside, z], r.road, Mat.Ground, UP);
-      return;
-    }
-    if (size > limit) {
-      walk(x, z, h);
-      walk(x + h, z, h);
-      walk(x, z + h, h);
-      walk(x + h, z + h, h);
+    if (d + diagonal <= 0 || size <= limit) return cell(x, z, x2, z2, d + diagonal <= 0);
+    walk(x, z, h);
+    walk(x + h, z, h);
+    walk(x, z + h, h);
+    walk(x + h, z + h, h);
+  }
+  const cell = clipRoad(scene, (x, z, x2, z2, full, surface) => {
+    if (full) {
+      const at = (u: number, v: number): V => [u, inside + (surface ? floorAt(surface.solid, u, v) : 0), v];
+      s.quad(at(x, z), at(x, z2), at(x2, z2), at(x2, z), r.road, Mat.Ground, surface?.normal ?? UP);
       return;
     }
     const a = { x, z, d: distanceAt(x, z) },
       q = { x, z: z2, d: distanceAt(x, z2) };
     const c = { x: x2, z: z2, d: distanceAt(x2, z2) },
       v = { x: x2, z, d: distanceAt(x2, z) };
-    paint(a, q, c);
-    paint(a, c, v);
-  }
+    paint(a, q, c, surface);
+    paint(a, c, v, surface);
+  });
   walk(-b, -b, b * 2);
   return (x: number, z: number) => distanceAt(x, z) < band + 0.08;
 }

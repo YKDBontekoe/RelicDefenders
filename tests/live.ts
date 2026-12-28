@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Bot, origin, waitFor } from './network';
+import { unlockCampaign } from './campaign.fixture';
 import { defend, engage } from './party.driver';
 
 const count = Number(process.argv[2] || 4),
@@ -9,6 +10,11 @@ const party = await Promise.all(Array.from({ length: count }, (_, i) => new Bot(
 const a = party[0];
 const choice = { mode, map: 0, difficulty: 0, modifiers: [] };
 try {
+  if (mode !== 0)
+    await unlockCampaign(
+      party.map((p) => p.profile),
+      mode === 3 || mode === 4 ? [0, 3, 7] : [0],
+    );
   await a.join({ choice: count === 8 ? { ...choice, mode: 7, map: 10 } : choice });
   const room = a.room!.roomId;
   await Promise.all(party.slice(1).map((p) => p.join({ room, invite: a.party!.invite })));
@@ -33,6 +39,7 @@ try {
       wave = s.wave;
       console.log({
         wave,
+        map: s.map,
         tick: s.tick,
         health: s.objectives.map((o) => o.hp),
         cores: s.objectives.length,

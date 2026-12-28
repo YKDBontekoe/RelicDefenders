@@ -1,5 +1,5 @@
 import type { Config, Snapshot, Action } from '../sim/types';
-import type { Realm, Inspection } from '../progression/types';
+import type { CampaignAccess, Realm, Inspection } from '../progression/types';
 
 export const protocol = 5;
 export type RunChoice = Omit<Config, 'seed' | 'runId'>;
@@ -24,6 +24,8 @@ export interface Proposal {
   expires: number;
 }
 export interface Party extends RoomInfo {
+  /** Shared access only. Personal completion records stay in private profiles. */
+  campaign?: CampaignAccess;
   invite: string;
   home?: Inspection;
   proposal?: Proposal;

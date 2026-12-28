@@ -107,7 +107,10 @@ export function landing(a: Arena, where: Point) {
     limit = scene.bounds - 0.5;
   const x = clamp(where.x, -limit, limit),
     z = clamp(where.z, -limit, limit);
-  const y = groundAt(scene, x, z, where.y + 0.25);
+  // A control can raise the entire bank through a previously dropped
+  // item. Keep it on the new road while preserving any upper walkway it
+  // was already sitting on. Never promote drops under a player skyway.
+  const y = Math.max(a.nav.height(x, z), groundAt(scene, x, z, where.y + 0.25));
   return y <= 0.23 && a.nav.blocked(x, z) ? a.nav.nearest({ x, y, z }) : { x, y, z };
 }
 

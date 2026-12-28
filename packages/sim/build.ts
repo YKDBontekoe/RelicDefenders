@@ -1,3 +1,4 @@
+import { inField } from '../content/footprint';
 import { defenses, type Surface } from '../content';
 import { waterAt, beneath, floorAt, layout, type Layout, type Point } from '../content/layout';
 import { clamp, dist2, distance2 } from './move';
@@ -17,7 +18,7 @@ function wallFace(scene: Layout, p: Point) {
   let face: { axis: 'x' | 'z'; coordinate: number; normal: number } | undefined;
   let nearest = epsilon;
   for (const s of scene.solids) {
-    if (p.y < s.y + 0.85 || p.y > floorAt(s, p.z) - 0.15) continue;
+    if (p.y < s.y + 0.85 || p.y > floorAt(s, p.x, p.z) - 0.15) continue;
     const dx = Math.abs(p.x - s.x) - s.w * 0.5,
       dz = Math.abs(p.z - s.z) - s.d * 0.5;
     const gap = Math.abs(Math.max(dx, dz));
@@ -51,12 +52,12 @@ export function mountPoint(scene: Layout, hit: Point & { surface?: Surface }, ya
   } else if (snap && hit.surface !== 'ceiling') {
     const slope = scene.solids.find(
       (s) =>
-        s.kind === 'ramp' &&
+        (s.kind === 'ramp' || s.crest) &&
         beneath(s, hit.x, hit.z) &&
-        Math.abs(floorAt(s, hit.z) - hit.y) < epsilon &&
+        Math.abs(floorAt(s, hit.x, hit.z) - hit.y) < epsilon &&
         beneath(s, p.x, p.z),
     );
-    if (slope) p.y = floorAt(slope, p.z);
+    if (slope) p.y = floorAt(slope, p.x, p.z);
   }
   return p;
 }
@@ -116,7 +117,7 @@ export function validatePlacement(
   if (def.surface !== 'any' && surface !== def.surface)
     return def.surface === 'ceiling' ? 'Aim at the underside of a bridge or roof.' : 'Ground placement only.';
   if (view.phase === 'combat' && dist2(p, a) > combatReach ** 2) return 'Build within 10 m during combat.';
-  if (Math.max(Math.abs(a.x), Math.abs(a.z)) > scene.bounds - def.radius) return 'Outside the build area.';
+  if (!inField(scene, a.x, a.z, def.radius)) return 'Outside the build area.';
   if (scene.lanes.some((l) => distance2(l[0], a) < (2.5 + def.radius) ** 2)) return 'Leave the gate clear.';
   if (view.objectives.some((o) => distance2(a, o) < (1.7 + def.radius) ** 2))
     return 'Leave room for the Heartstone.';
@@ -135,16 +136,27 @@ export function validatePlacement(
   if (error) return error;
   // A span may rotate or retract and a clear spot may be covered by returning ice.
   // The footprint must be legal after the next control activation as well.
-  if (
-    [1, 4, 6].includes(view.map) &&
-    validateAnchor(layout(view.map, view.config.seed, view.state ^ 1), a, surface, def.radius)
-  )
-    return 'Choose a permanent surface.';
+  for (const other of arrangements(scene, view))
+    if (validateAnchor(other, a, surface, def.radius)) return 'Choose a permanent surface.';
   if (view.towers.some((t) => t.id !== a.id && dist2(a, t) < (def.radius + defenses[t.kind].radius) ** 2))
     return 'Defenses overlap.';
   if (!moving && p.du < def.du) return 'Not enough Defense Units.';
   if (!moving && p.mana < (costs?.[a.slot] ?? def.cost)) return 'Not enough mana.';
   return null;
+}
+// Layouts are immutable. Reuse the alternate arrangements across placement
+// previews, then allow collection with the scene when the player leaves.
+// Checking only the next toggle would miss a two-console combination.
+const variants = new WeakMap<Layout, Layout[]>();
+function arrangements(scene: Layout, view: BuildView) {
+  let options = variants.get(scene);
+  if (!options) {
+    options = [];
+    for (let state = 0; state < 2 ** scene.switches.length; state++)
+      if (state !== view.state) options.push(layout(view.map, view.config.seed, state));
+    variants.set(scene, options);
+  }
+  return options;
 }
 /** Evaluate the actual plane and height, never trust the client's surface tag. */
 function validateAnchor(scene: Layout, a: Placement, surface: Surface, radius: number) {
@@ -154,7 +166,7 @@ function validateAnchor(scene: Layout, a: Placement, surface: Surface, radius: n
     surface === 'ground' &&
     waterAt(scene, a.x, a.z) &&
     !scene.solids.some(
-      (s) => beneath(s, a.x, a.z, -radius * 0.6) && Math.abs(floorAt(s, a.z) - a.y) <= epsilon,
+      (s) => beneath(s, a.x, a.z, -radius * 0.6) && Math.abs(floorAt(s, a.x, a.z) - a.y) <= epsilon,
     )
   )
     return 'Keep the whole base on the bridge.';
@@ -165,14 +177,30 @@ function validateAnchor(scene: Layout, a: Placement, surface: Surface, radius: n
     anchored = !!face;
   }
   for (const s of scene.solids) {
-    const y = floorAt(s, a.z);
+    const y = floorAt(s, a.x, a.z);
     const within = beneath(s, a.x, a.z, 0);
     const near = beneath(s, a.x, a.z, radius * 0.6);
     if (!near) continue;
     if ((s.kind === 'lift' || s.kind === 'ice') && a.y <= y + epsilon) return 'Choose a permanent surface.';
     if (surface === 'ground') {
-      if (within && Math.abs(a.y - y) <= epsilon) anchored = true;
-      else if (y > a.y + epsilon && s.y < a.y + 1.9) return 'Structure overlaps the terrain.';
+      if (within && Math.abs(a.y - y) <= epsilon) {
+        const c = s.crest;
+        if (c) {
+          const x = a.x - s.x,
+            z = a.z - s.z;
+          if (
+            Math.min(
+              s.w / 2 + x - c.west,
+              s.w / 2 - x - c.east,
+              s.d / 2 + z - c.south,
+              s.d / 2 - z - c.north,
+            ) <
+            radius * 0.6
+          )
+            return 'Choose a level ledge away from the steep face.';
+        }
+        anchored = true;
+      } else if (y > a.y + epsilon && s.y < a.y + 1.9) return 'Structure overlaps the terrain.';
     }
     if (surface === 'ceiling' && within && s.y >= 2.6 && Math.abs(s.y - a.y) <= epsilon) anchored = true;
   }

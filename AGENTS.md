@@ -44,6 +44,12 @@ For menu and actor work, check the [showcase](tests/art-showcase.test.ts) and [w
 
 Use disposable accounts and loopback databases for test tools. Never point fixtures, load tests or synthetic reward grants at a live game. Keep screenshots, logs and benchmark output in `.artifacts/` unless intentionally selecting sanitized documentation images. Record the revision, hardware, sample size and scope for measured results. A fixture, simulated controller or successful build establishes only what it exercised.
 
+### Campaign and terrain
+
+- Apply the shared Campaign rules at admission, on join, on proposal and at travel. Test fresh, out-of-order and returning profiles, private invites, Daily selection and the party's intersection after a save retry. Reproduce the full first clear using `npm run test:campaign`. Keep seeded prerequisites in disposable local test fixtures.
+- Derive floors, slopes, route previews, tactical overlays and collision from the [shared layout](packages/content/layout.ts). Sample both coordinates for signed grades. Test every lane and switch state, action from a moving lift, return travel, placement and camera occlusion. Preserve the walking-area and route-length checks in [the outskirts suite](tests/outskirts.test.ts).
+- Inspect ordinary eye-level views, outer gates and Scout at desktop and compact phone sizes. Keep map-specific silhouettes beyond the actual field, and maintain readable differences between traversable bridges, water and open drops. [Environment](docs/Environment.md) lists reproducible views.
+
 ### Touch, rendering and placement
 
 - Keep movement, aiming, casting and overlays on the shared action path. Use pointer IDs for simultaneous touches. On rotation, pointer cancellation, input switch, focus loss or an overlay opening, release held actions. Preserve keyboard, mouse and controller navigation. Keep interactive regions inside the safe area in portrait and landscape, including when a software keyboard shrinks the visual viewport.

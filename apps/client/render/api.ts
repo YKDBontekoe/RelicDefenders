@@ -19,6 +19,13 @@ export interface Quality {
   /** Disable minor combat camera recoil. */
   steady?: boolean;
 }
+export interface Scout {
+  /** A negative index shows all the portals on the miniature. */
+  gate: number;
+  /** Preview only. Starting a mission always restores its opening state. */
+  state: number;
+  survival: boolean;
+}
 export interface Lens {
   /** Unobstructed menu area in canvas CSS pixels on compact screens. */
   preview?: { x: number; y: number; width: number; height: number };
@@ -64,7 +71,7 @@ export type View = Quality &
         /** Increment to replay a turntable action without resetting the camera. */
         replay?: number;
       }
-    | { mode: 'world'; selected: number }
+    | { mode: 'world'; selected: number; scout?: Scout }
     | {
         mode: 'mission';
         snapshot: Snapshot;

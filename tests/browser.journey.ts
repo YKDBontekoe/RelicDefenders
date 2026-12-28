@@ -1,12 +1,16 @@
-/** A real-time four-player boss hunt. No simulation shortcuts or profile fixtures. */
+/** Run a real four-player Campaign from fresh heroes, or exercise Boss
+ * Hunt after settling its prerequisite clear in the disposable database. */
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Bot, origin, waitFor } from './network';
+import { browserProfile, unlockCampaign } from './campaign.fixture';
+import { campaignAccess } from '../packages/progression';
 import { defend, engage } from './party.driver';
 import { base, browser, button, createPage, faults, height, shot, start, width } from './browser.driver';
 
 assert.equal(base, origin, 'Use the same local game for GAME_URL and TEST_ORIGIN');
-const page = await createPage('hunt');
+const campaign = process.argv.includes('--campaign');
+const page = await createPage(campaign ? 'campaign' : 'hunt');
 const allies: Bot[] = [];
 const leader = () => allies[0];
 let marked = false;
@@ -92,7 +96,10 @@ try {
   await page.locator('.campnav').waitFor();
   for (const [i, cls] of [2, 3, 1].entries()) allies.push(await new Bot().create(i, cls));
   const lead = leader();
-  await lead.join({ choice: { mode: 2, map: 0, difficulty: 0, modifiers: [] } });
+  const players = [await browserProfile(page, origin), ...allies.map((p) => p.profile)];
+  assert.deepEqual(campaignAccess(...players).cleared, []);
+  if (!campaign) await unlockCampaign(players, [0]);
+  await lead.join({ choice: { mode: campaign ? 0 : 2, map: 0, difficulty: 0, modifiers: [] } });
   const room = lead.room!.roomId,
     invite = lead.party!.invite;
   await Promise.all(allies.slice(1).map((a) => a.join({ room, invite })));
@@ -112,7 +119,7 @@ try {
     seenDrop = false,
     seenCombat = false;
   const startTime = Date.now();
-  while (Date.now() - startTime < 10 * 60 * 1000) {
+  while (Date.now() - startTime < (campaign ? 25 : 10) * 60 * 1000) {
     const s = lead.s!;
     if (s.phase === 'victory' || s.phase === 'defeat') break;
     if (s.phase === 'prep' && s.wave !== wave) {
@@ -172,7 +179,12 @@ try {
     await delay(66);
   }
   await page.mouse.up();
-  console.log('End of hunt', lead.s!.phase, 'seconds', (Date.now() - startTime) / 1000);
+  console.log(
+    campaign ? 'End of Campaign' : 'End of hunt',
+    lead.s!.phase,
+    'seconds',
+    (Date.now() - startTime) / 1000,
+  );
   assert.equal(lead.s!.phase, 'victory');
   await page.locator('.rdOutcome').waitFor({ timeout: 15000 });
   if (await button(page, 'Open chest').isVisible()) {
@@ -180,6 +192,11 @@ try {
     if (await button(page, 'Open chest').isVisible()) await button(page, 'Open chest').click();
   }
   await page.locator('.rdReport').waitFor();
+  if (campaign) {
+    await page.locator('.chapterReward').getByText('Emberfall Keep cleared').waitFor();
+    await waitFor(() => allies.every((p) => p.party?.campaign?.cleared.includes(0)), 'party clear');
+    await button(page, 'Next chapter').waitFor();
+  }
   await shot(page, 'rewards', 650);
   await button(page, 'Performance').click();
   await page.locator('[aria-label="Inspect damage timeline"]').waitFor();
@@ -187,6 +204,19 @@ try {
   await button(page, 'Battlefield').click();
   await page.locator('.rdFieldHolder').waitFor();
   await shot(page, 'battlefield');
+  if (campaign) {
+    await button(page, 'Next chapter').click();
+    await page.getByRole('heading', { name: 'Verdant Ruins' }).waitFor();
+    await button(page, 'Propose mission').waitFor();
+    await shot(page, 'next-chapter');
+    await button(page, 'Boss hunt').click();
+    await button(page, 'Go to Campaign').waitFor();
+    await button(page, 'Previous map').click();
+    await button(page, 'Propose mission').waitFor();
+    await shot(page, 'unlocked-hunt');
+    await button(page, 'Back').click();
+    await page.locator('.rdReport').waitFor();
+  }
   await button(page, 'Return to camp').click();
   await page.locator('.campnav').waitFor();
   await page.reload();
@@ -194,21 +224,32 @@ try {
   await page.locator('.campnav').waitFor();
   await button(page, 'Run history').click();
   await page.locator('.rdRecord').first().waitFor();
-  assert.equal(await page.locator('.rdRecord').count(), 1);
+  assert.equal(await page.locator('.rdRecord').count(), campaign ? 1 : 2);
   await shot(page, 'history');
-  const response = await page.request.post(origin + '/api/session', {
-    headers: { origin },
-    data: { realm: 'eternal' },
-  });
-  assert.equal(response.status(), 200);
-  const { profile } = await response.json();
+  const profile = await browserProfile(page, origin);
+  assert.deepEqual(campaignAccess(profile), { cleared: [0], available: [0, 1] });
   assert.equal(profile.id, ours.id);
-  assert.equal(profile.records.length, 1);
+  assert.equal(profile.records.length, campaign ? 1 : 2);
+  assert.equal(profile.records[0].mode, campaign ? 0 : 2);
   assert.equal(profile.records[0].runId, run);
   assert.equal(profile.records[0].result, 'victory');
   assert.ok(profile.records[0].stats.defenseDamage > 0);
   assert.ok(profile.records[0].stats.damage > 0);
   assert.ok(profile.items.length >= 3);
+  if (campaign) {
+    await button(page, 'Back').click();
+    await button(page, 'Play').click();
+    await page.getByRole('heading', { name: 'Verdant Ruins' }).waitFor();
+    await button(page, 'Previous map').click();
+    await button(page, 'Boss hunt').click();
+    await button(page, 'Start mission').click();
+    await page.locator('.weaponHud').waitFor();
+    await shot(page, 'persisted-hunt');
+    await page.keyboard.press('Escape');
+    await button(page, 'Return to camp').click();
+    await button(page, 'Leave party').click();
+    await page.locator('.campnav').waitFor();
+  }
   assert.ok(seenBoss);
   assert.ok(resumed, 'The live combat camera returned after the reveal');
   assert.ok(confirmed, 'A server-confirmed strike should be drawn over the battlefield');

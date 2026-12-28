@@ -280,8 +280,8 @@ export function decorationIssue(p: Profile, d: Omit<Decoration, 'id'> & { id?: s
     return 'Leave this area clear.';
   if (p.home.decor.some((q) => d.id !== q.id && near(q, 1.3))) return 'Another decoration is too close.';
   const solids = fortress.solids.filter((s) => beneath(s, d.x, d.z, 0.45));
-  if (solids.some((s) => s.y < d.y + 1 && floorAt(s, d.z) > d.y + 0.01)) return 'Clear the wall.';
-  if (Math.abs(d.y) > 0.01 && !solids.some((s) => Math.abs(floorAt(s, d.z) - d.y) < 0.01))
+  if (solids.some((s) => s.y < d.y + 1 && floorAt(s, d.x, d.z) > d.y + 0.01)) return 'Clear the wall.';
+  if (Math.abs(d.y) > 0.01 && !solids.some((s) => Math.abs(floorAt(s, d.x, d.z) - d.y) < 0.01))
     return 'Place on a floor or roof.';
   if (d.kind === 8 && !p.discovered.includes('Bosses-' + d.variant))
     return 'Defeat this boss to display its trophy.';

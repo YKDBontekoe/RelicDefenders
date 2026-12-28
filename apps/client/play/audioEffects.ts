@@ -9,6 +9,12 @@ export type Cue =
   | 'step'
   | 'footpad'
   | 'hammer'
+  | 'windlass'
+  | 'clasp'
+  | 'landslide'
+  | 'fissure'
+  | 'creak'
+  | 'sluice'
   | 'ripple'
   | 'wing'
   | 'applause'
@@ -38,6 +44,7 @@ type Part = [
   seconds: number,
   volume: number,
   delay?: number,
+  hold?: number,
 ];
 // Short, aperiodic impact envelopes. Noise, material resonances and pitch
 // sweeps provide fast audio feedback without downloading banks of variations.
@@ -62,6 +69,61 @@ const shapes: Record<Cue, Part[]> = {
     ['sine', 1910, 1880, 0.467, 0.043],
     ['sine', 3391, 3377, 0.291, 0.037],
     ['noise', 915, 571, 0.139, 0.078, 0.051],
+  ],
+  windlass: [
+    ['noise', 810, 137, 0.531, 0.26, 0, 0.248],
+    ['triangle', 96, 56, 0.46, 0.047, 0, 0.21],
+    ['noise', 3400, 620, 0.172, 0.155, 0.037],
+    ['sine', 1373, 1063, 0.206, 0.05, 0.082],
+    ['noise', 610, 190, 0.513, 0.235, 0.21, 0.22],
+    ['noise', 3900, 440, 0.153, 0.127, 0.319],
+    ['triangle', 124, 81, 0.331, 0.065, 0.361],
+    ['noise', 830, 230, 0.459, 0.208, 0.451, 0.27],
+    ['sine', 1087, 983, 0.178, 0.042, 0.536],
+    ['noise', 3410, 910, 0.117, 0.126, 0.551],
+    ['noise', 2864, 491, 0.115, 0.132, 0.132],
+    ['noise', 3863, 934, 0.129, 0.147, 0.23],
+    ['noise', 4803, 620, 0.107, 0.102, 0.42],
+    ['noise', 2272, 546, 0.147, 0.164, 0.657],
+    ['noise', 820, 356, 0.141, 0.193, 0.795],
+  ],
+  clasp: [
+    ['noise', 1860, 83, 0.26, 0.46],
+    ['sine', 128, 48, 0.392, 0.213],
+    ['noise', 5300, 770, 0.13, 0.206, 0.052],
+    ['sine', 1328, 1181, 0.326, 0.051, 0.058],
+    ['sine', 651, 625, 0.36, 0.046, 0.078],
+  ],
+  landslide: [
+    ['noise', 546, 81, 0.84, 0.541, 0, 0.53],
+    ['sine', 95, 29, 0.579, 0.178],
+    ['noise', 1553, 264, 0.311, 0.259, 0.063],
+    ['noise', 378, 126, 0.722, 0.516, 0.193, 0.42],
+    ['noise', 2506, 181, 0.193, 0.139, 0.408],
+  ],
+  fissure: [
+    ['noise', 8640, 2610, 0.091, 0.138],
+    ['triangle', 1831, 365, 0.119, 0.081, 0.048],
+    ['noise', 1478, 98, 0.728, 0.311, 0.097, 0.282],
+    ['sine', 2254, 2101, 0.273, 0.032, 0.131, 0.077],
+    ['noise', 4610, 1786, 0.115, 0.132, 0.224],
+    ['noise', 7722, 489, 0.413, 0.128, 0.335, 0.141],
+    ['sine', 168, 41, 0.389, 0.121, 0.36],
+  ],
+  creak: [
+    ['noise', 910, 336, 0.459, 0.204, 0, 0.262],
+    ['triangle', 154, 198, 0.255, 0.051, 0.079, 0.142],
+    ['noise', 4472, 618, 0.206, 0.124, 0.14],
+    ['triangle', 312, 107, 0.218, 0.055, 0.183],
+    ['noise', 1668, 156, 0.454, 0.218, 0.311, 0.141],
+    ['sine', 137, 72, 0.329, 0.172, 0.406],
+  ],
+  sluice: [
+    ['noise', 445, 1785, 0.561, 0.239, 0, 0.23],
+    ['noise', 2681, 460, 0.691, 0.254, 0.106, 0.427],
+    ['noise', 1084, 261, 0.659, 0.273, 0.32, 0.422],
+    ['sine', 389, 930, 0.069, 0.044, 0.471],
+    ['sine', 315, 821, 0.106, 0.031, 0.534],
   ],
   ripple: [
     ['noise', 3250, 1008, 0.326, 0.039],
@@ -293,13 +355,16 @@ export class Foley {
     strip.connect(this.room);
     const pitch = rate * (0.965 + Math.random() * 0.07);
     let count = shapes[cue].length;
-    for (const [kind, f0, f1, duration, loudness, after = 0] of shapes[cue]) {
+    for (const [kind, f0, f1, duration, loudness, after = 0, hold = 0] of shapes[cue]) {
       const begin = now + after,
         end = begin + duration;
       const envelope = ctx.createGain(),
         amp = envelope.gain;
       amp.setValueAtTime(0.0001, begin);
       amp.exponentialRampToValueAtTime(Math.max(0.00015, loudness * volume), begin + 0.004);
+      // A loaded chain or open sluice sustains its body under the
+      // initial crack. Percussive sounds retain the fast falloff.
+      if (hold) amp.exponentialRampToValueAtTime(Math.max(0.00015, loudness * volume * 0.41), begin + hold);
       amp.exponentialRampToValueAtTime(0.0001, end);
       envelope.connect(strip);
       let source: AudioBufferSourceNode | OscillatorNode, frequency: AudioParam;

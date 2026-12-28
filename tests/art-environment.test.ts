@@ -7,8 +7,8 @@ import type { Environment, Stage } from '../apps/client/render/pipeline';
 import { regionStyle } from '../apps/client/render/regions';
 import { courtyard } from '../apps/client/render/roads';
 import { at, build, Mat, type Geometry, type V } from '../apps/client/render/sculpt';
-import { layout, type Layout } from '../packages/content/layout';
-import type { Snapshot } from '../packages/sim/types';
+import { floorSections } from '../packages/content/footprint';
+import { innerBounds, innerGate, layout, type Layout } from '../packages/content/layout';
 
 await test('Frostveil peaks and inclined shards stay beyond the portal sockets', () => {
   const { bounds } = layout(4);
@@ -25,7 +25,7 @@ function checkPadClearance(vertices: Float32Array, scene: Layout, map?: number) 
   const bits = new Uint32Array(vertices.buffer, vertices.byteOffset, vertices.length);
   for (let i = 0; i < vertices.length; i += 8) {
     if (((bits[i + 6] >>> 24) & 127) !== Mat.Grass) continue;
-    if (map === 2) {
+    if (map === 2 && Math.max(Math.abs(vertices[i]), Math.abs(vertices[i + 2])) <= innerBounds(2)) {
       assert.ok(
         Math.abs(Math.abs(vertices[i]) - 7) >= 3 && Math.abs(vertices[i + 2] + 2) >= 2.8,
         'Grass intersects a wet mill channel',
@@ -56,19 +56,31 @@ await test('The final ground scatter leaves both near and far launch plates and 
   }
 });
 
-await test('The courtyard reaches under all four parapets at ground level', () => {
-  const scene = layout(2, 714);
-  const { vertices } = build((s) => courtyard(s, regionStyle(2), scene, 2), 0);
-  checkPadClearance(vertices, scene);
-  const corners = new Set<string>();
-  for (let j = 0; j < vertices.length; j += 8) {
-    const x = vertices[j],
-      y = vertices[j + 1],
-      z = vertices[j + 2];
-    if (Math.abs(y) < 1e-6 && Math.min(Math.abs(x), Math.abs(z)) > scene.bounds + 0.91)
-      corners.add(Math.sign(x) + ',' + Math.sign(z));
+await test('Every corner of the walled courtyard and every cut bank of the mill meet the floor', () => {
+  for (const map of [2, 10]) {
+    const scene = layout(map, 714);
+    const { vertices } = build((s) => courtyard(s, regionStyle(map), scene, map), 0);
+    checkPadClearance(vertices, scene, map);
+    const corners = new Set<string>();
+    const key = (x: number, z: number) => Math.round(x * 1000) + ',' + Math.round(z * 1000);
+    for (let i = 0; i < vertices.length; i += 8) {
+      if (Math.abs(vertices[i + 1]) < 1e-6) corners.add(key(vertices[i], vertices[i + 2]));
+    }
+    const pad = map === 10 ? 1.476 : 0;
+    for (const q of floorSections(scene))
+      for (const x of [-1, 1])
+        for (const z of [-1, 1]) {
+          const corner = key(q.x + (q.w / 2 + pad) * x, q.z + (q.d / 2 + pad) * z);
+          if (map === 10)
+            assert.ok(
+              [...corners].some((k) => {
+                const [u, v] = k.split(',').map(Number);
+                return u * x > 1000 * (scene.bounds + 0.91) && v * z > 1000 * (scene.bounds + 0.91);
+              }),
+            );
+          else assert.ok(corners.has(corner), 'Missing bank ' + corner);
+        }
   }
-  assert.equal(corners.size, 4);
 });
 
 await test('Wood grain runs across travel and four approach lights stay on the outer corners', () => {
@@ -140,7 +152,7 @@ await test('Each channel and its bank props share one batch with a continuous wa
           assert.fail('Banks must leave light slots available for gameplay');
         },
       };
-      canals(stage, lens, regionStyle(map), { map } as Snapshot, { low } as Environment, true);
+      canals(stage, lens, regionStyle(map), { map, enemies: [], players: [] }, { low } as Environment, true);
       assert.equal(batches, 1);
     }
   }
@@ -166,11 +178,11 @@ await test('Foundry coolant tints the active side without replacing the paving',
       lens,
       { low: false, time: 0 } as Environment,
       regionStyle(5),
-      { map: 5, state } as Snapshot,
+      { map: 5, state, tick: 0, effects: [] },
       true,
     );
     const side = state ? 1 : -1;
-    assert.deepEqual(new Set(corners.map(([x]) => x)), new Set([side * 4, side * lens.layout.bounds]));
+    assert.deepEqual(new Set(corners.map(([x]) => x)), new Set([side * 4, side * innerBounds(5)]));
     assert.deepEqual(new Set(corners.map(([, , z]) => z)), new Set([-10, 10]));
     assert.ok(corners.every(([, y]) => y > 0.012 && y < 0.027));
   }
@@ -193,19 +205,26 @@ function mechanismGeometry(map: number, state: number, low: boolean) {
     lens,
     { low, time: 0 } as Environment,
     regionStyle(map),
-    { map, state, tick: 0, effects: [] as Snapshot['effects'] } as Snapshot,
+    { map, state, tick: 0, effects: [] },
     map !== 0,
   );
   assert.equal(meshes.length, 1);
   return meshes[0];
 }
 
-await test('The western hoist clears the top of the portal where it crosses the wall', () => {
-  const [gate] = layout(0).lanes[0];
+await test('The western hoist clears the passage and its turrets stay on the barracks roof', () => {
+  const scene = layout(0);
+  const gate = { ...innerGate(0, scene.lanes[0]), x: -16.5 };
   const { vertices: v, indices } = mechanismGeometry(0, 0, false);
   let lowest = Infinity;
-  // Intersect the actual girder faces with the gate. The original brace
-  // cut through a turret even though its endpoints lay outside the arch.
+  // Intersect girder faces with the lane. Do not rely on the two ends of
+  // a brace to prove the whole passage is free.
+  for (let i = 0; i < v.length; i += 8) {
+    if (v[i] > -18 || v[i + 2] > scene.bounds) continue;
+    assert.ok(v[i] > -24 && v[i + 1] > 5.56, 'hoist blocks the west road');
+    // The turret foot extends 58 cm into its roof socket.
+    if (v[i + 2] >= 19.5) assert.ok(v[i + 1] >= 7.11, 'tower hangs below its roof socket');
+  }
   for (let k = 0; k < indices.length; k += 3) {
     for (let i = 0; i < 3; i++) {
       const a = indices[k + i] * 8,
@@ -233,7 +252,7 @@ await test('Playable mechanism floors accept projected ranges and warnings in bo
 });
 
 await test('The mill floor covers exactly the two sluices and cross channel without overlapping water', () => {
-  const size = 2 * layout(2).bounds;
+  const size = 2 * innerBounds(2);
   const wetArea = size * 5.6 + 12 * (size - 5.6);
   for (const state of [0, 1]) {
     const { vertices: v, indices } = mechanismGeometry(2, state, false);

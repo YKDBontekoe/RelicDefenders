@@ -1,3 +1,5 @@
+import { terrainSource } from './terrain-shader';
+
 /**
  * Babylon Lite RenderDraw programs. All mesh surfaces, cloth, and silhouettes
  * use the same positions in the shadow and colour passes. HDR alpha carries
@@ -291,6 +293,7 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   }
   return painted;
 }
+${terrainSource}
 @fragment fn fragmentMain(f:Visible) -> @location(0) vec4f {
   let packed=u32(round(f.surface.a*255.));
   let material=packed & 127u;
@@ -409,10 +412,14 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   }
   let actorSurface=id==1u||id==2u||id==3u||id==9u||id==11u||id==12u;
   let normal=select(n,f.localNormal,actorSurface);
-  let coord=projection(select(world,f.original,actorSurface),normal);
+
+  // Static terrain batches bake all their transforms in level metres. Keep
+  // those metres, and their derivatives, when the scout table is scaled.
+  let modelSpace=terrain||actorSurface;
+  let coord=projection(select(world,f.original,modelSpace),normal);
   let mapping=Mapping(coord,
-    projection(select(dx,bindX,actorSurface),normal),
-    projection(select(dy,bindY,actorSurface),normal));
+    projection(select(dx,bindX,modelSpace),normal),
+    projection(select(dy,bindY,modelSpace),normal));
   var grain:vec4f;
   var strokes:vec4f;
   if(actorSurface){
@@ -467,14 +474,38 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
     c=mix(c,c*vec3f(1.233,1.108,.831),smoothstep(.497,.611,strokes.b)*max(0.,n.y));
     spec=.035;
   } else if(id==8u||id==15u||id==16u||id==20u||id==27u||id==29u||id==30u){
+    let style=u32(u.fieldCount.w);
+    let extent=length(max(abs(mapping.dx),abs(mapping.dy)));
+    let fine=1.-smoothstep(.028,.171,extent);
     let v=grain.x*.62+strokes.y*.38;
+    let pooled=smoothstep(.452,.664,v+grain.g*.067);
+    let grit=grain.g*.52+strokes.g*.48-.5;
     c*=(.73+.54*v+textureFade*rough*.28);
     let edge=smoothstep(.54,.65,grain.y+rough*.25);
     c=mix(c,c*1.17,edge);
-    if(id==20u){c+=vec3f(.18)*smoothstep(.95,.99,strokes.b)*textureFade;}
+    if(id==20u && !terrain){c+=vec3f(.18)*smoothstep(.95,.99,strokes.b)*textureFade;}
+    if(id==20u && terrain){
+      // Breezes push the powder into soft, blue-edged drifts, interrupted
+      // by the same wind-packed ice that clings to the neighbouring stone.
+      let drift=smoothstep(.398,.584,grain.x+.21*grit+(strokes.g-.5)*.103*fine);
+      let crust=(1.-drift)*smoothstep(.42,.646,strokes.r+grain.g*.13);
+      c*=mix(vec3f(.631,.829,1.003),vec3f(1.25,1.18,1.116),drift);
+      c+=vec3f(.194)*smoothstep(.916,.99,strokes.b)*fine;
+      spec=.061+.233*crust;
+      glossy=36.;
+      n=normalize(n+vec3f(grit,0.,rough)*(.121*textureFade+.145*crust));
+    }
+    if(id==8u && terrain && material!=40u && style==shale){
+      // Exposed strata continue across the mine's faceted rock faces.
+      let bed=fract(.611*f.original.y+.96*grain.x+strokes.g*.164);
+      let vein=smoothstep(.287,.445,bed)*(1.-smoothstep(.466,.557,bed));
+      c*=.77+.42*grain.x+.17*vein;
+      c+=vec3f(.052,.026,.008)*vein*pooled;
+    }
     if(id==16u && abs(n.y)>.21 && abs(n.y)<.917){
       let a=abs(n);
-      let face=select(world.xy,world.zy,a.x>=a.z);
+      let roof=select(world,f.original,terrain);
+      let face=select(roof.xy,roof.zy,a.x>=a.z);
       let k=face/vec2f(.249,.219);
       let tile=k+vec2f(floor(k.y)*.5,0.);
       let row=fract(tile);
@@ -489,46 +520,88 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
     }
     if(id==15u||id==30u||id==29u){
       let wall=id==30u;
-      let rimStone=id==29u;
-      // The centre of a stone on one face lines up with its neighbour.
-      // Coursing is always horizontal on vertical walls. Horizontal faces
-      // share one world-space lattice across every branch of the path.
-      let unitSize=select(vec2f(.91,.635),vec2f(1.158,.587),wall);
-      let pitch=select(unitSize,vec2f(.548,.548),rimStone);
-      // Use the surface projection on the narrow end faces of terrace
-      // slabs too. Projecting every side from above stretched the joints.
-      let uv=coord/pitch;
-      let key=uv+vec2f(floor(uv.y)*select(.5,0.,rimStone),0.);
-      let cell=fract(key);
-      let margin=min(cell,1.-cell)*pitch;
-      let corner=.028;
-      let seam=select(corner,corner-length(max(vec2f(corner)-margin,vec2f(0.))),max(margin.x,margin.y)<corner);
+      let curb=id==29u;
+      let floorStone=!wall && !curb && n.y>.92;
+      let tile=surfaceTile(mapping.p,style,wall,curb,grit);
       let chipped=rough*.023+(strokes.g-.5)*.021;
-      let grout=select(min(margin.x,margin.y),seam,max(margin.x,margin.y)<corner)+chipped;
-      let span=clamp(.48*length(max(abs(mapping.dx),abs(mapping.dy))),.002,.127);
+      let grout=tile.edge+chipped;
+      let span=clamp(.48*extent,.002,.366);
       let joint=(1.-smoothstep(.002-span,.017+span,grout))*min(1.,.017/span);
       let wear=smoothstep(.007,.018+span,grout)*(1.-smoothstep(.018,.056+span,grout))*min(1.,.032/span);
-      let stone=fract(sin(dot(floor(key),vec2f(4.53,7.37)))*6443.);
+      let patina=tile.pigment-.5;
       c*=1.-select(.54,.65,wall)*joint+wear*.164;
-      c*=.862+stone*.241;
-      // Cool mineral inclusions and warm scuffed corners, all keyed by
-      // world position. Stone bevels catch directional light at road level.
+      c*=.988+patina*.299*fine;
       let mineral=smoothstep(.514,.692,strokes.r+rough*.13);
       c=mix(c,c*vec3f(.628,.818,.89),mineral*.73);
       c+=base*wear*vec3f(.043,.027,.009);
-      if(n.y>.92){
-        let edge=sign(cell-.5)*select(vec2f(0.,1.),vec2f(1.,0.),margin.x<margin.y);
-        let slope=edge*wear*.34+vec2f(strokes.g-.5,rough)*textureFade*.115;
-        n=normalize(n+vec3f(slope.x,0.,slope.y));
-        spec=.049+.072*wear;
+      // The top face and the upright masonry both take a small chamfer.
+      let slope=tile.slope*wear*.34+vec2f(strokes.g-.5,rough)*textureFade*.115;
+      let upright=select(vec3f(slope.x,slope.y,0.),vec3f(0.,slope.y,slope.x),abs(n.x)>abs(n.z));
+      n=normalize(n+select(upright,vec3f(slope.x,0.,slope.y),n.y>.92));
+      spec=.049+.072*wear;
+      if(style==moss){
+        let spread=smoothstep(.446,.673,v+.26*grit+.18*patina*fine);
+        let mossy=(1.-smoothstep(.027,.221+span,grout))*spread;
+        c=mix(c,c*vec3f(.278,.518,.207),mossy*.883);
+        c+=vec3f(.066,.099,.022)*mossy*mineral;
+      } else if(style==quayside||style==basalt){
+        let waterline=pooled*smoothstep(-.02,.054+span,grout);
+        c*=mix(vec3f(1.),vec3f(.492,.646,.71),waterline);
+        spec+=waterline*.234;
+        glossy=33.;
+      } else if(style==shale){
+        let ore=smoothstep(.451,.605,v+grit*.293);
+        let vein=(1.-smoothstep(.001,.032+span,abs(grain.x+grit*.179-.539)));
+        c*=mix(vec3f(.664,.751,.924),vec3f(1.124,.957,.826),ore);
+        c+=vec3f(.151,.067,.022)*vein*ore*fine;
+      } else if(style==frost){
+        let powder=grain.r+.18*grit+.144*(strokes.g-.5)*fine;
+        let bank=smoothstep(.553,.727,powder+.112*wear+.137*joint);
+        c=mix(c,vec3f(.519,.711,.871)*(.836+grit),bank*max(.173,n.y));
+        spec+=.189*(1.-bank);
+        glossy=47.;
+      } else if(floorStone && style==foundry){
+        // Oxidation gathers against captive bolts and folded seams.
+        let rust=smoothstep(.465,.703,v+.26*grit+.061*patina);
+        let bolt=length(tile.corner-.11);
+        let stud=1.-smoothstep(.021-span,.044+span,bolt);
+        let seat=1.-smoothstep(.049-span,.073+span,bolt);
+        let flange=1.-smoothstep(.029-span,.049+span,grout);
+        c*=mix(vec3f(.667,.784,.928),vec3f(1.237,.729,.492),rust);
+        c+=vec3f(.207,.109,.042)*(stud+.267*flange)*fine;
+        c*=1.-(seat-stud)*.763*fine;
+        metal=.266+.282*stud*fine;
+        spec=.276;
+        glossy=31.;
+      } else if(floorStone && style==astrolabe){
+        let star=abs(tile.corner.x+tile.corner.y-.192);
+        let rule=abs(tile.edge-.124);
+        let line=(1.-smoothstep(.002,.014+span,rule))*.351;
+        let jewel=1.-smoothstep(.002,.027+span,star);
+        let inlay=max(line,jewel)*min(1.,.018/span)*(1.-smoothstep(.017,.113,extent));
+        c=mix(c,vec3f(.778,.41,.109),inlay*.647);
+        metal=.514*inlay;
+        spec+=.283*inlay;
+      } else if(floorStone && style==amethyst){
+        let cold=smoothstep(.43,.64,v+.13*grit);
+        c*=mix(vec3f(.556,.665,1.),vec3f(1.163,.826,1.205),cold);
+        let crystal=1.-smoothstep(.008,.08+span,abs(grout-.065));
+        c+=vec3f(.093,.054,.235)*crystal*min(1.,.055/span)*(.283+.68*cold)*fine;
+        spec=.167;
+        glossy=46.;
       }
     }
     if(id==27u){
-      let grass=mask(floorUV,vec2f(.323),vec2f(rough*.037));
-      let blades=max(0.,rough+grass.b-.43);
-      let weeds=smoothstep(.536,.612,grass.y+rough*.082);
-      c*=1.+textureFade*(blades*.445+weeds*.16);
-      c=mix(c,c*vec3f(.48,.72,.697),smoothstep(.49,.632,grain.x+strokes.y*.115)*.729);
+      // Short and long strokes share a wind direction. Keep the pigment
+      // variation at a distance and let the individual blades recede.
+      let grass=mask(mapping,vec2f(.71,.445),vec2f(grit*.019,strokes.r*.061));
+      let tips=smoothstep(.514,.722,.21*grass.a+.47*grass.g+.32*grass.b+.21*rough);
+      let swathe=smoothstep(.349,.695,grain.r+grit*.339);
+      let seed=smoothstep(.644,.719,grass.g+.26*rough);
+      c*=mix(vec3f(.63,.82,.862),vec3f(1.169,1.077,.765),swathe);
+      c*=.917+fine*(.367*tips+.151*seed)+grit*.247;
+      c+=vec3f(.086,.061,.014)*tips*seed*fine;
+      spec=.031;
     }
   } else if(id==31u){
     // Sample the ripples along two skewed currents. Warp each short crest
@@ -569,11 +642,12 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   } else if(id==43u || id==44u) {
     // A long board crossing an east-west span has its grain along Z.
     // Perturb the fibers with the same tileable masks as the stain.
-    var plank=floorUV;
+    var plank=Mapping(select(f.p.xz,f.original.xz,terrain),
+      select(dx.xz,bindX.xz,terrain),select(dy.xz,bindY.xz,terrain));
     if(id==44u){plank=swapAxes(plank);}
     let warp=mask(plank,vec2f(.136,.514),vec2f(0.));
     let fibers=mask(plank,vec2f(.17,.752),vec2f(0.,.094*warp.r+.029*warp.g));
-    let resolve=1.-smoothstep(.014,.081,length(footprint));
+    let resolve=1.-smoothstep(.014,.081,length(max(abs(plank.dx),abs(plank.dy))));
     let scratch=smoothstep(.625,.835,fibers.a);
     c*=.63+.706*warp.r+resolve*((fibers.a-.5)*.49+scratch*.093);
     c=mix(c,c*vec3f(.67,.688,.74),smoothstep(.53,.69,warp.g)*.42);

@@ -28,6 +28,14 @@ flowchart LR
 
 A dropped connection reserves its seat for `RECONNECT_GRACE_SECONDS` (75 by default). Rejoining through admission calls `Mission.reconnect`. Leaving voluntarily or letting the reservation expire calls `Mission.leave` and drains rewards. A unanimous travel vote keeps the sockets, reloads the roster and replaces the mission. Room disposal stops the timer, finalizes remaining seats, waits for outstanding settlements and frees physics resources. See [Operations](Operations.md) for admission draining, readiness and shutdown.
 
+## Campaign and party access
+
+[Campaign access](../packages/progression/campaign.ts) reads the profile's fastest completed times. A victory settlement writes a key of the form `map-0-difficulty`. This survives recent-history eviction and guest conversion, follows the realm lifecycle and preserves earlier out-of-order clears. A new profile can play the first Campaign chapter and visit headquarters. Each clear opens its region in other modes and the next Campaign chapter. A Daily result belongs to mode 5 even when it uses Campaign rules.
+
+[Room admission](../apps/server/rooms.ts) checks the server's normalized choice, including the Daily seed. A reservation, invitation or menu selection cannot establish access. The room checks joining players against the active region, intersects access for the party, and rechecks profiles before a unanimously approved trip. Reconnects retain the reserved seat. The party message contains the shared available and cleared map indices. The public listing carries no player history. Successful settlement refreshes that intersection, including recovery of held writes.
+
+[Route selection](../packages/sim/waves.ts) restricts Expedition and Raid to three distinct shared clears. A late join can narrow the remaining pool. Persisted stage history prevents a repeat and affected route votes are reset when choices change. The final destination can be common to both Expedition options with different risks. [Campaign tests](../tests/campaign.test.ts), [room tests](../tests/server.rooms.test.ts) and [the network scenario](../tests/network.ts) cover these boundaries.
+
 ## Account ownership
 
 [The account routes](../apps/server/auth-routes.ts) accept a username and password, keep the login separate from the public name and expose only the account endpoints used by the game. [Better Auth's username plugin](https://better-auth.com/docs/plugins/username) uses the credential account table. The server supplies a random, non-deliverable identifier in its required internal email field. Login, passkey prompts and authenticator labels use the selected username. The API omits internal identifiers, session tokens and private credential details from its sign-in responses. Session cookies remain HTTP-only.
@@ -71,7 +79,7 @@ For a wider Slam, adjust both the radius passed to `tell` and the matching `host
 
 ### Move a bridge
 
-Edit [layout(map, seed, state)](../packages/content/layout.ts). Coordinates use metres, positive Y up and yaw in radians from positive Z toward positive X. [Movement](../packages/sim/move.ts) and [placement](../packages/sim/build.ts) are the only simulation modules the browser imports at runtime. Server [navigation](../packages/sim/navigation.ts) and [Rapier queries](../packages/sim/physics.ts) also depend on these solids. Check `tests/lanes.test.ts` and `tests/paths.test.ts`, then inspect the crossing in WebGPU. [Rendering](Rendering.md) describes the editable models, `scripts/assets.ts`, generated files and gallery checks.
+Locate the crossing in [the first five regions](../packages/content/missions.ts), [the strongholds](../packages/content/strongholds.ts) or [a side route](../packages/content/districts.ts). Follow [layout(map, seed, state)](../packages/content/layout.ts) through switch variants and [outer approaches](../packages/content/outskirts.ts). Coordinates use metres, positive Y up and yaw in radians from positive Z toward positive X. [Movement](../packages/sim/move.ts) and [placement](../packages/sim/build.ts) are the only simulation modules the browser imports at runtime. Server [navigation](../packages/sim/navigation.ts) and [Rapier queries](../packages/sim/physics.ts) also depend on these solids. Check `tests/lanes.test.ts` and `tests/paths.test.ts`, then inspect the crossing in WebGPU. [Rendering](Rendering.md) describes the editable models, `scripts/assets.ts`, generated files and gallery checks.
 
 ### Add a forge operation
 

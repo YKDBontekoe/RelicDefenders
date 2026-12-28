@@ -470,3 +470,198 @@
     margin-left: 0;
   }
 }
+
+.mapControls .scoutToggle {
+  display: flex;
+  align-items: center;
+  gap: 0.52em;
+  padding: 0.55em 0.86em;
+  min-height: 38px;
+  pointer-events: auto;
+  color: var(--gold);
+  border: 1px solid #dcb87552;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #fbd68b17, #81552f0b);
+}
+.mapControls .scoutToggle:is(:hover, :focus-visible, [aria-pressed='true']) {
+  border-color: #ebc0739c;
+  background: #dca95e25;
+}
+.mapControls .scoutToggle svg {
+  width: 1.16em;
+  height: 1.16em;
+}
+.scouting .centerTrack {
+  position: relative;
+  margin-left: 0;
+  align-self: stretch;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.scouting .centerTrack > .sceneWindow {
+  position: absolute;
+  display: block;
+  inset: 1.5rem 1rem 5.2rem;
+  pointer-events: none;
+}
+.scouting .mapControls {
+  pointer-events: auto;
+}
+.scouting .worldPins .pin {
+  width: clamp(23px, 2.1vmin, 31px);
+  text-shadow: none;
+}
+.scouting .worldPins .pin span {
+  border-color: #ffc199;
+  background: radial-gradient(ellipse at 60% 10%, #933f39, #351a2b 82%);
+  color: #fff1d2;
+  font: 570 0.87rem var(--cond);
+}
+.scouting .worldPins .pin[aria-pressed='true'] span {
+  color: #35221a;
+  background: #ffe0a2;
+}
+.scouting .worldPins .pin[aria-pressed='true']:before {
+  inset: -25%;
+}
+.scouting .worldPins .pin:not(:hover, :focus-visible) b {
+  display: none;
+}
+.scoutLine {
+  display: flex;
+  gap: 0.55rem;
+  padding: 0.29rem var(--padX);
+  align-items: center;
+  flex: none;
+  background: linear-gradient(90deg, #12273c, #111c2c);
+  border-block: 1px solid #eac57c38;
+  color: var(--gold);
+}
+.scoutLine svg {
+  width: 1.1em;
+  flex: none;
+}
+.scoutLine select {
+  font: 540 1rem var(--cond);
+  background: #0d1d2a;
+  color: var(--gold);
+  min-height: 2.375rem;
+  max-width: 50%;
+  border-color: #cda55562;
+}
+.scoutLine small {
+  line-height: 1.16;
+  min-width: 0;
+  color: var(--paper);
+}
+@media (pointer: coarse), (max-width: 899px), (max-height: 640px) {
+  .worldPage.scouting .centerTrack > .sceneWindow {
+    inset: 10px 12px 50px;
+  }
+  .worldPage.scouting .worldPins .pin {
+    width: 22px;
+  }
+  .worldPage .scoutLine {
+    padding: 0.18rem 0.37rem;
+  }
+  .worldPage .scoutLine select {
+    min-height: 34px;
+    font-size: 13px;
+    padding: 0 6px;
+  }
+  .worldPage .scoutLine small {
+    font-size: 12px;
+  }
+  .worldPage .scoutLine svg {
+    display: none;
+  }
+  .worldPage .mapControls .scoutToggle {
+    padding: 5px 9px;
+  }
+}
+
+.scoutLevers {
+  display: flex;
+  align-items: center;
+  gap: 0.33rem;
+  flex-wrap: wrap;
+  padding-top: 0.35rem;
+}
+.scoutLevers small {
+  color: var(--text-soft, #bcccd6);
+  margin-right: auto;
+}
+.scoutLevers button {
+  font: 540 1rem var(--cond);
+  border: 1px solid #deb97066;
+  color: #ffd390;
+  background: #e7bc5510;
+  padding: 0.36rem 0.62rem;
+  min-height: 34px;
+}
+.scoutLevers button[aria-pressed='true'] {
+  border-color: #e7a6ff66;
+  color: #efcefc;
+  background: #9e3bff10;
+}
+.scoutLevers button:hover {
+  border-color: currentColor;
+}
+
+.campaignCount,
+.modeLock {
+  margin-left: auto;
+  margin-right: 0.54rem;
+  font: 520 1rem var(--cond);
+  color: var(--brass);
+}
+.worldRail .mode .modeLock {
+  width: 0.92em;
+  opacity: 0.67;
+}
+.worldPins .pin[data-chapter='locked']:not([aria-pressed='true']) span {
+  background: linear-gradient(145deg, #293448eb, #0e1321f5);
+  color: #b5c3d6;
+  border-color: #aebbdc91;
+}
+.worldPins .pin[data-chapter='cleared']:not([aria-pressed='true']) span {
+  color: #a0f4e3;
+  background: #103c40e8;
+  border-color: #83dacc;
+}
+.worldPins .pin[data-chapter] span svg {
+  width: 53%;
+  height: 53%;
+}
+.worldPage .level.lockState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.62rem;
+  text-align: center;
+  min-height: 2.5rem;
+  color: var(--gold);
+  font: 530 1.05rem var(--cond);
+}
+.worldPage .lockState b {
+  display: none;
+}
+.worldPage .lockState svg {
+  flex: none;
+  width: 1em;
+}
+.worldPage .campaignRule {
+  color: var(--gold);
+}
+@media (max-height: 890px) and (max-width: 899px), (max-height: 640px) {
+  .worldPage .lockState b {
+    display: block;
+    font-size: 0.95rem;
+  }
+  .worldPage .lockState span {
+    display: none;
+  }
+  .worldPage .level.lockState {
+    min-height: 0;
+  }
+}

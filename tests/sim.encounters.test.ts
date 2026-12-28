@@ -6,7 +6,7 @@ import { point, floorAt } from '../packages/content/layout';
 import { initPhysics } from '../packages/sim';
 import { runEnemies } from '../packages/sim/ai';
 import { reveal } from '../packages/sim/abilities';
-import { active, Arena, at, type Member } from '../packages/sim/arena';
+import { active, Arena, at, centerOf, type Member } from '../packages/sim/arena';
 import { mountPoint, validatePlacement } from '../packages/sim/build';
 import { control, damageZone, expose, hit, originAttack } from '../packages/sim/damage';
 import { build, runDefenses } from '../packages/sim/defenses';
@@ -20,6 +20,8 @@ import {
   tickZones,
   useControl,
 } from '../packages/sim/encounters';
+import { advanceLifts } from '../packages/sim/lifts';
+import { liftTicks } from '../packages/content/lifts';
 import { dist2 } from '../packages/sim/move';
 import { addPlayer } from '../packages/sim/party';
 import { spawn } from '../packages/sim/spawn';
@@ -451,11 +453,11 @@ void test('grid snapping follows inclined floors and wall-mounted turrets fire o
     const z = Math.floor(ramp.z) + 0.23;
     const surface = mountPoint(
       a.scene,
-      { surface: 'ground', ...point(ramp.x, z, floorAt(ramp, z)) },
+      { surface: 'ground', ...point(ramp.x, z, floorAt(ramp, ramp.x, z)) },
       0.45,
       true,
     );
-    assert.equal(surface.y, floorAt(ramp, surface.z));
+    assert.equal(surface.y, floorAt(ramp, surface.x, surface.z));
     a.world.phase = 'prep';
     assert.equal(validatePlacement(a.scene, a.world, m.view, { slot: 0, ...surface }), null);
   });
@@ -513,6 +515,63 @@ void test('environment timing includes wet chains, cart impact warnings, lens re
     assert.match(a.world.notice, /Lifts/);
     a.waveTime = 480;
     tickMap(a);
+    assert.equal(m.view.y, 0.45);
+    for (let i = 0; i < liftTicks; i++) {
+      const prior: number = m.view.y;
+      advanceLifts(a);
+      assert.ok(m.view.y > prior && m.view.y - prior < 0.24);
+      const hit = a.physics.trace(point(lift.x, lift.z, 7), point(0, 0, -1), 8);
+      assert.ok(hit && Math.abs(hit.point.y - m.view.y) < 0.001);
+    }
     assert.equal(m.view.y, 5);
+    assert.equal(a.world.liftStep, undefined);
   });
+});
+
+void test('a Saboteur descends the Keep ramp to fire past its lip instead of shooting into the wall', () => {
+  const a = new Arena(config({ seed: 1789 }));
+  try {
+    const m = addPlayer(a, 'm', 'Engineer', [basicHero()]);
+    a.world.phase = 'combat';
+    Object.assign(m.view, point(-6.09, 9.046));
+    const x = -8.632,
+      z = 11.006;
+    const e = spawn(a, 3, 0, -1, false, point(x, z, a.nav.height(x, z)));
+    assert.ok(a.scene.lanes[0][e.waypoint].z < z, 'summon heads downhill');
+    const clear = () => a.physics.clear(centerOf(e.view), at(m.view, 0.6));
+    assert.equal(clear(), false);
+    for (let i = 0; i < 300 && !e.view.tell; i++) {
+      a.world.tick++;
+      runEnemies(a);
+    }
+    assert.ok(e.view.z < z - 0.8);
+    assert.ok(e.view.tell > 0);
+    assert.equal(clear(), true);
+    assert.equal(e.aimId, 'core');
+    assert.ok(a.physics.clear(centerOf(e.view), at(a.world.objectives[0], 0.6)));
+    assert.equal(e.purpose, 'Volley');
+  } finally {
+    a.dispose();
+  }
+});
+
+void test('unstable Nexus portals reinforce an active wave without sustaining it after the last scheduled enemy', () => {
+  const a = new Arena(config({ map: 9 }));
+  try {
+    a.world.phase = 'combat';
+    a.waveTime = 270;
+    assert.equal(a.world.state, 1);
+    a.world.toSpawn = 0;
+    spawn(a, 0, 0, -1, false, undefined, true);
+    tickMap(a);
+    assert.ok(!a.world.effects.some((e) => e.text === 'Unstable route'));
+    spawn(a, 0, 1);
+    a.waveTime += 270;
+    tickMap(a);
+    const breach = a.world.effects.find((e) => e.text === 'Unstable route');
+    assert.ok(breach);
+    assert.equal(Math.max(Math.abs(breach.x), Math.abs(breach.z)), 45);
+  } finally {
+    a.dispose();
+  }
 });

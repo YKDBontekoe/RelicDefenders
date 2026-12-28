@@ -86,7 +86,7 @@ export function walkSurface(scene: Layout, map: number, x: number, z: number, re
   let deck = 0;
   for (const s of scene.solids) {
     if (!beneath(s, x, z)) continue;
-    const floor = floorAt(s, z);
+    const floor = floorAt(s, x, z);
     if (floor > reference + 0.397 || floor < deck) continue;
     deck = s.approach === 'steps' ? topOfStep(s, z) : floor;
   }

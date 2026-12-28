@@ -173,6 +173,7 @@ void test('a dropped connection restores private loot and only the protected rol
     applyReward(player, r, { ...source(), uuid: randomUUID });
     return player;
   });
+  a.bests['0-0-0'] = b.bests['0-0-0'] = 601;
   a.salvage = 3;
   const first = await join(a),
     peer = await join(b);
@@ -540,4 +541,76 @@ void test('merchant and blacksmith approval is limited to the active NPC and the
     requireStation(a.id, a.realm, 'social', { type });
   room.onLeave(player.client, CloseCode.WITH_ERROR);
   assert.throws(shop, /merchant/);
+});
+
+void test('a party leader cannot bring an uncleared player through a vote or an invitation', async (t) => {
+  const { room, a, b, join, send } = harness(t);
+  a.bests['0-0-5'] = 710;
+  const first = await join(a),
+    guest = await join(b);
+  const choice = { mode: 2, map: 0, difficulty: 0, modifiers: [] };
+  assert.deepEqual(first.last<Party>('party').campaign?.cleared, []);
+  send(first, 'propose', choice);
+  assert.match(first.last<string>('reject'), /Emberfall Keep in Campaign/);
+  assert.equal(room.host.config.mode, 7);
+  send(guest, 'propose', { ...choice, map: 1, mode: 0 });
+  assert.match(guest.last<string>('reject'), /Emberfall Keep in Campaign/);
+  room.onLeave(guest.client, CloseCode.CONSENTED);
+  send(first, 'propose', choice);
+  await turn();
+  assert.equal(room.host.config.mode, 2);
+  await assert.rejects(join(b), /Emberfall Keep in Campaign/);
+  assert.equal(active.has(b.id), false);
+  b.bests['0-0-0'] = 561;
+  await join(b);
+  assert.deepEqual(first.last<Party>('party').campaign?.cleared, [0]);
+  assert.ok(!('campaign' in room.info()));
+});
+void test('travel rechecks every saved campaign victory after the last vote', async (t) => {
+  const { room, a, b, join, send } = harness(t);
+  a.bests['0-0-1'] = b.bests['0-0-0'] = 512;
+  const first = await join(a),
+    second = await join(b);
+  send(first, 'propose', { mode: 0, map: 1, difficulty: 0, modifiers: [] });
+  assert.ok(second.last<Party>('party').proposal);
+  b.bests = {};
+  b.revision++;
+  send(second, 'vote', true);
+  await turn();
+  assert.equal(room.host.config.mode, 7);
+  assert.match(first.last<string>('reject'), /Campaign/);
+});
+
+void test('the last saved Campaign victory opens travel without a reconnect or an extra vote', async (t) => {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { a, b, join, tick, config } = harness(t, 0, async (id, r) => {
+    if (id === b.id) await wait;
+    const updated = structuredClone(id === a.id ? a : b);
+    applyReward(updated, r, { ...source(), uuid: randomUUID });
+    return updated;
+  });
+  const first = await join(a),
+    second = await join(b);
+  tick(2);
+  const pending = [a, b].map((p) => reward(p, { config, key: randomUUID(), loot: [] }));
+  t.mock.method(Mission.prototype, 'drainRewards', () => pending.splice(0));
+  try {
+    tick(3);
+    await turn();
+    tick(6);
+    assert.deepEqual(first.last<Party>('party').campaign, { cleared: [], available: [0] });
+    assert.equal(first.all('receipt').length, 1);
+    assert.equal(second.all('receipt').length, 0);
+  } finally {
+    release();
+  }
+  await turn();
+  tick(8);
+  for (const client of [first, second]) {
+    assert.deepEqual(client.last<Party>('party').campaign, { cleared: [0], available: [0, 1] });
+    assert.equal(client.all('receipt').length, 1);
+  }
 });

@@ -62,6 +62,8 @@ async function run() {
     'controller',
     'collection',
     'journey',
+    'campaign',
+    'raid',
     'screens',
   ].filter((name) => process.argv.includes('--' + name));
   const postgres = localService(
@@ -138,9 +140,15 @@ async function run() {
       await ready(child, origin);
       if (!scenarios.length) await check(['run', 'test:network']);
       for (const name of scenarios) {
-        const scenario = start(['--import', 'tsx', 'tests/browser.' + name + '.ts'], env);
+        const script =
+          name === 'raid'
+            ? ['tests/live.ts', '8', '4']
+            : name === 'campaign'
+              ? ['tests/browser.journey.ts', '--campaign']
+              : ['tests/browser.' + name + '.ts'];
+        const scenario = start(['--import', 'tsx', ...script], env);
         const [code] = await scenario.closed;
-        if (code !== 0) throw Error('Browser ' + name + ' scenario failed.');
+        if (code !== 0) throw Error('Integration scenario failed for ' + name + '.');
       }
     } finally {
       if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');

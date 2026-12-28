@@ -177,6 +177,53 @@ await scenario('Mobile', async (create, step) => {
   step('choosing a mission and placing a tower on the tactical map');
   await tap('Play');
   await shot('world');
+  await tap('Scout map');
+  const gate = p.getByLabel('Trace gate');
+  await gate.selectOption('1');
+  await shot('scout');
+  await rotate(upright, portrait);
+  await shot('scout-portrait');
+  assert.equal(await gate.inputValue(), '1');
+  await touchTarget(p.locator('.worldPins button').first(), 'Scout first gate');
+  assert.equal(await gate.inputValue(), '0');
+  await tap('Previous map');
+  const flush = { top: 0, bottom: 0, left: 0, right: 0 };
+  for (const [view, safe] of [
+    [upright, portrait],
+    [{ width: 320, height: 568 }, flush],
+    [{ width: 568, height: 320 }, flush],
+    [wide, landscape],
+  ] as const) {
+    await rotate(view, safe);
+    await shot('nexus-' + view.width);
+    const issue = await p.evaluate(({ top, left, right, bottom }) => {
+      const bad: string[] = [];
+      for (const node of document.querySelectorAll<HTMLElement>(
+        '.worldPins button,.mapControls button,.scoutLine select,.details .level select,.details .cta',
+      )) {
+        const r = node.getBoundingClientRect();
+        const label = node.getAttribute('aria-label') || node.innerText;
+        if (
+          !r.width ||
+          r.top < top - 1 ||
+          r.bottom > innerHeight - bottom + 1 ||
+          r.left < left - 1 ||
+          r.right > innerWidth - right + 1
+        )
+          bad.push(label + ' outside');
+        if (!node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+          bad.push(label + ' covered');
+      }
+      return bad;
+    }, safe);
+    assert.deepEqual(issue, [], 'Scout at ' + view.width + 'px: ' + issue.join(', '));
+    assert.equal(await p.locator('.worldPins button').count(), 10);
+    await touchTarget(p.locator('.worldPins button').last(), 'Tenth gate');
+    assert.equal(await gate.inputValue(), '9');
+    await gate.selectOption('-1');
+  }
+  await tap('Next map');
+  await tap('All regions');
   await tap('Start mission');
   await p.locator('.ready').waitFor();
   await shot('prepare');

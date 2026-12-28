@@ -2,26 +2,59 @@
 
 The [shared layout](../packages/content/layout.ts) defines playable bounds, lane knots, portal sockets, crossings, ramps, landings and water in metres. X and Z span the floor. Y is elevation. Keep collision and movement in [the simulation](../packages/sim/move.ts) and cosmetic details in [the renderer](../apps/client/render/). For the rendering pipeline, model export and hardware requirements see [Rendering](Rendering.md).
 
+## The ten battlefields
+
+Use **Play → Scout map** to trace any of the 55 gate routes before a run. The world view shows the starting formation. Each preview uses the same [opening switch state](../packages/content/layout.ts) as combat. Activate **Preview switches** to inspect another formation without changing the saved mission. The [handbook](Players.md#choosing-a-mission) explains Campaign access.
+
+![The streets and new western approaches as seen from an Emberfall outpost](images/emberfall-outpost.jpg)
+
+| Region             | Span (m) | Walkable cells, before → now | Mean lane (m), before → now | Gates / stones | Highest gate (m) | Alternate approaches                                                              |
+| ------------------ | -------: | ---------------------------: | --------------------------: | -------------: | ---------------: | --------------------------------------------------------------------------------- |
+| Emberfall Keep     |       96 |                1,517 → 3,660 |                     44 → 84 |          3 / 1 |              9.5 | A market behind the inner keep, a lookout, a canal crossing and a portcullis.     |
+| Verdant Ruins      |       98 |                1,318 → 2,992 |                     47 → 83 |          3 / 1 |             4.25 | An orchard route between two groves and a high road past the shrine.              |
+| Brasswater Mill    |      110 |                2,405 → 4,821 |                     55 → 91 |          4 / 1 |              8.6 | A covered loading quay and raised warehouses along a working mill channel.        |
+| Lantern Quarry     |      114 |                2,016 → 4,489 |                     51 → 90 |          4 / 2 |              6.5 | An underground excavation, cut rock shelves and a track switch under the vault.   |
+| Frostveil Pass     |      120 |                1,983 → 4,807 |                     50 → 89 |          5 / 2 |               12 | Ice ridges, a high saddle connecting the gates and an eastern traverse.           |
+| Ashen Foundry      |      126 |                2,691 → 6,002 |                     44 → 85 |          5 / 2 |             9.75 | A boiler bank and an inspection gallery over the western works.                   |
+| Galehook Isles     |      130 |                2,330 → 5,890 |                     55 → 92 |          6 / 2 |             11.5 | A high crossing over the inlet and a lower beach around the lighthouse.           |
+| Hollow Observatory |      136 |                3,626 → 8,074 |                     39 → 79 |          7 / 3 |             10.8 | Three connected northern galleries and a southern descent to the flooded gate.    |
+| Crown of Chains    |      150 |                3,928 → 9,569 |                     42 → 85 |          8 / 3 |              9.7 | Upper crossways, a lower switch and two counterweighted lifts.                    |
+| Rift Nexus         |      160 |               5,054 → 12,598 |                     40 → 82 |         10 / 4 |               12 | Five high crossings between portal islands, return ramps and two linked consoles. |
+
+The span is the width of the bounding frame. The area comparison counts unblocked one-metre navigation cells at their centres on seed 714 in the opening state. It excludes holes and obstacles and counts a stacked position once. The previous figures describe the inner districts before the outer lanes were built. Lane length is the mean distance along the three-dimensional gate-to-stone paths, rounded to the nearest metre. These measurements do not count decorative mountains or ocean as playable area. See [the expansion tests](../tests/outskirts.test.ts).
+
+![Frostveil Pass looking across the open saddle at the high gates](images/frostveil-saddle.jpg)
+
 ## Terrain and travel
 
-- [Roads](../apps/client/render/roads.ts) extend the courtyard foundation under the perimeter walls. Keep this overlap when changing the parapet profile. The playable square stays at the layout bounds.
+- [The inner districts](../packages/content/missions.ts) and [strongholds](../packages/content/strongholds.ts) place cores, original gatehouses, crossings and switch variants. [Outskirts](../packages/content/outskirts.ts) extend every lane through its gatehouse. [Side routes](../packages/content/districts.ts) connect ridges, add shortcuts or open a second front. Use metre-scale doors and stairways throughout.
+- [The field footprint](../packages/content/footprint.ts) removes bays and ravines from the bounding frame. Use `inField` for containment, `floorSections` for Rapier and [rendered floors](../apps/client/render/roads.ts), and `fieldEdges` for exposed edges. Avoid creating a strip of ground where two cutouts touch. The [tactical map and heatmap](../apps/client/play/fieldDrawing.ts) clip to this same outline.
+- [Terrain](../packages/content/terrain.ts) stores signed grades along either horizontal axis. Pass both world coordinates to `floorAt`. A bridge can have a route below it. Use the surface appropriate to the moving body. The camera and [Rapier hulls](../packages/sim/physics.ts) must agree on the slope, summit and four shoulders of a crag or gable. The opening layouts include 192 graded surfaces and 71 crests.
 - [Paving](../apps/client/render/paving.ts) follows the lane graph. The [material shader](../apps/client/render/shaders.ts) projects horizontal paving in world XZ and upright stone faces in XY or ZY. Neighbouring road sections share the same scale and offset. Check vertical edges and junctions in a low camera view.
 - [Crossings](../apps/client/render/crossings.ts) build each bridge in local space. The walking surface is at `q.h` there and `q.y + q.h` in the arena. Preserve the open space below raised spans. A timber plank runs across the direction of travel. Use `Mat.DeckZ` for east–west spans and `Mat.DeckX` for north–south spans. Local wood elsewhere uses its own projection.
 - Stair treads sample the ramp at each tread centre. The last tread meets the landing at full height. Keep the tread count and foot contact in [locomotion](../apps/client/render/locomotion.ts) in sync. End lanterns mark the crossing and stair corners with emissive panes. They share the structure's draw call and leave the dynamic light budget available for gameplay.
 - Launch pads share the movement trigger's centre. Keep the 1.126 m outer plate clear of the canal and its 0.22 m coping on every seed. In Emberfall the pads sit at X ±12 m, Z −2.35 m.
-- [Machinery](../apps/client/render/machinery.ts) follows the map state. In Ashen Foundry the thin blue overlay marks the active cooling side and leaves routes and range previews visible. In Frostveil Pass, each peak and inclined shard uses the square perimeter at its own bearing. Include the reach of the base and tilt when moving ridges near gateways.
+- [Machinery](../apps/client/render/machinery.ts) follows the map state. In Ashen Foundry the thin blue overlay marks the active cooling side and leaves routes and range previews visible. Keep [distant scenery](../apps/client/render/vistas.ts) clear of the actual outer approaches. Include the reach of the base and tilt when moving ridges near gateways.
 
 ![The final Emberfall bridge approach, with an unobstructed launch plate to the right](images/emberfall-crossing.jpg)
 
 ## Gates, switches and construction
 
-[Portal gateways](../apps/client/render/portals.ts) face their outgoing lane. The arch, recessed vortex, spinning details and motes share the gate transform, including on an elevated start. Check the view from the landing as well as from below the stairs. The local positive Z direction always points down the lane.
+[Portal gateways](../apps/client/render/portals.ts) face their outgoing lane. The arch, recessed vortex, spinning details and motes share the gate transform, including on an elevated start. Check the view from the landing as well as from below the stairs. The portal frame sits 1.72 m back from its spawn point. Its threshold extends beneath both piers and the lit arch leaves at least 0.4 m of clearance behind the field edge. The local positive Z direction always points down the lane.
 
 ![A portal on the upper landing with routes down the stairs and across the bridge](images/portal.jpg)
 
 [Launch plates, levers and caches](../apps/client/render/devices.ts) use the layout positions and replicated map state. Keep route changes local. Grass and flowers away from the changed path should remain still when a lever switches. In [Brasswater Mill](../apps/client/render/mill.ts), the west hoist must clear the gate. Use the same channel surface for wet-floor shading and range projections so players can see a placement across the water.
 
 [The construction preview](../apps/client/render/defense-site.ts) fits the base to the incline. Test both sides of each ramp and check that a moved tower keeps its tier, range and firing arc. [Landmark checks](../tests/art-landmarks.test.ts) cover state changes and clearances. [Defense checks](../tests/art-fortifications.test.ts) cover the surface and firing coordinates.
+
+### Moving terrain
+
+[Encounter changes](../packages/sim/encounters.ts) relocate grounded actors, drops and temporary summons with the altered surface, then recover the route of each active attacker. The ground beneath a jumping player can change while they are airborne. Siege weapons, placement validity and the walkable graph must agree on which routes remain open. [Transition tests](../tests/terrain-transitions.test.ts) exercise both directions of the switches, including both Nexus consoles.
+
+The [Crown lifts](../packages/sim/lifts.ts) take one second to travel between 0.45 and 5 metres. Interact while standing on a cage or at the switch below the walkway. The two platforms move in opposite directions and carry grounded riders. The simulation refits both colliders. Prediction interpolates the shared travel step and the rider height. [The hoist model](../apps/client/render/hoist.ts) drives its gear train from that same travel. [Lift tests](../tests/lifts.test.ts) cover boarding, jumping off and walking onto the upper span.
+
+![From a raised Crown lift, looking along the bridge to a portal](images/crown-lift.jpg)
 
 ## Water and banks
 
@@ -43,6 +76,8 @@ Run these commands from the repository root with Node 24 and installed Chrome. T
 
 ```sh
 node --import tsx --test tests/art-environment.test.ts tests/art-assets.test.ts tests/lanes.test.ts tests/paths.test.ts
+node --import tsx --test tests/outskirts.test.ts tests/elevation.test.ts tests/lifts.test.ts tests/ridges.test.ts tests/terrain-transitions.test.ts
+ART_JPEG=1 node --import tsx tests/art/capture.ts arena0outpost0still arena3vistastill arena4outpost2still arena6vistastill arena8cage30ridestill arena9outpost9still
 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena0ground arena0stairs arena0stairsmid arena0upper arena0bridge arena0bridgemid arena0water
 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena1bridge arena2bridge arena3bridge arena4bridge arena4bridgelow arena5bridge arena6bridge arena7bridge arena8bridge arena9bridge top5 top5alt
 ART_JPEG=1 node --import tsx tests/art/capture.ts arena0gatewayitem1still arena0devicestill arena0deviceleverflankthrow arena0devicestashstill build2millwidealtstill

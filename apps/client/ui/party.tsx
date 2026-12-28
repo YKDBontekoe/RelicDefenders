@@ -17,7 +17,14 @@ import {
   Users,
 } from 'lucide-preact';
 import { classes, difficultyName, maps, modes } from '../../../packages/content';
-import { affixText, effects, slotNames, tiers } from '../../../packages/progression';
+import {
+  affixText,
+  campaignAccess,
+  campaignLock,
+  effects,
+  slotNames,
+  tiers,
+} from '../../../packages/progression';
 import type { Visibility } from '../../../packages/contracts';
 import {
   ask,
@@ -222,6 +229,7 @@ function ActiveParty() {
   );
 }
 function Lobby() {
+  const access = campaignAccess(me());
   const [filter, set] = useState(''),
     [mode, choose] = useState(-1);
   const rooms = presence.value.rooms.filter(
@@ -300,6 +308,7 @@ function Lobby() {
         )}
         {rooms.map((r) => {
           const d = r.choice,
+            locked = campaignLock(access, d),
             full = r.size >= r.limit;
           return (
             <div class="row playerCard">
@@ -316,12 +325,13 @@ function Lobby() {
                   {r.visibility} · {r.phase}
                   {d.mode !== 7 ? ' · Wave ' + r.wave : ''}
                 </small>
+                {locked && <small class="honey">{locked}</small>}
               </div>
               <Button
-                disabled={full || ['victory', 'defeat'].includes(r.phase)}
+                disabled={!!locked || full || ['victory', 'defeat'].includes(r.phase)}
                 onClick={() => void join(r.id)}
               >
-                {full ? 'Full' : 'Join'}
+                {locked ? 'Locked' : full ? 'Full' : 'Join'}
               </Button>
             </div>
           );

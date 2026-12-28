@@ -1,5 +1,16 @@
+import { liftStop } from '../content/lifts';
+import { inField } from '../content/footprint';
 import { maps } from '../content';
-import { beneath, floorAt, groundAt, point, type Point } from '../content/layout';
+import {
+  approachHeight,
+  beneath,
+  floorAt,
+  groundAt,
+  innerBounds,
+  innerGate,
+  point,
+  type Point,
+} from '../content/layout';
 import {
   type Arena,
   type Member,
@@ -30,20 +41,29 @@ function flood(a: Arena, e: EnemyState) {
 /** Map changes are authoritative. Re-anchor riders and recover each walking lane once. */
 export function setState(a: Arena, state: number) {
   if (state === a.world.state) return;
+  if (a.world.map === 8) {
+    a.world.liftStep ??= liftStop(a.world.state);
+    a.world.state = state;
+    return;
+  }
   const old = a.scene;
   a.world.state = state;
   a.newGeometry();
+  for (const [i, core] of a.world.objectives.entries()) core.y = a.scene.objectives[i].y;
   for (const m of a.members.values()) {
     for (const drop of m.data.drops) Object.assign(drop, landing(a, drop));
     const p = m.view;
-    const lift = old.solids.find(
-      (s) => s.kind === 'lift' && beneath(s, p.x, p.z) && Math.abs(p.y - s.h) < 0.4,
-    );
-    if (lift) p.y = groundAt(a.scene, p.x, p.z);
+    const before = approachHeight(old, p.x, p.z);
+    const after = approachHeight(a.scene, p.x, p.z);
+    // Carry a grounded rider with either direction of travel. Airborne
+    // heroes above the new surface continue their original jump.
+    if (before !== after && ((p.grounded && Math.abs(p.y - before) < 0.2) || p.y < after)) {
+      p.y = after;
+      if (p.vy < 0) p.vy = 0;
+    }
     for (const s of a.scene.solids)
-      if (beneath(s, p.x, p.z, 0.4) && p.y < floorAt(s, p.z) && p.y + 1.6 > s.y) {
-        if (!s.approach && (s.kind === 'ice' || s.kind === 'lift' || s.kind === 'bridge'))
-          p.y = floorAt(s, p.z);
+      if (beneath(s, p.x, p.z, 0.4) && p.y < floorAt(s, p.x, p.z) && p.y + 1.6 > s.y) {
+        if (!s.approach && (s.kind === 'ice' || s.kind === 'bridge')) p.y = floorAt(s, p.x, p.z);
       }
   }
   for (const z of a.zones) if (z.kind !== 'gas') Object.assign(z.effect, a.nav.nearest(z.effect));
@@ -58,17 +78,19 @@ export function setState(a: Arena, state: number) {
   // Summons use temporary anchors and follow the ground when it retracts.
   for (const t of a.structures) {
     const v = t.view;
-    if (v.temporary && v.surface === 'ground') v.y = groundAt(a.scene, v.x, v.z, v.y + 0.1);
+    if (v.temporary && v.surface === 'ground') {
+      v.y = Math.max(a.nav.height(v.x, v.z), groundAt(a.scene, v.x, v.z, v.y + 0.1));
+    }
   }
 }
 export function controlText(a: Arena, index: number) {
   const map = maps[a.world.map];
   return map ? map.choices[1 - ((a.world.state >> index) & 1)] : '';
 }
-export function useControl(a: Arena, m: Member, index: number) {
-  if (a.tick - a.lastControl < 27) return;
+export function useControl(a: Arena, m: Member, index: number, socket?: Point) {
+  if (a.tick - a.lastControl < 27 || a.world.liftStep != null) return;
   a.lastControl = a.tick;
-  const where = a.scene.switches[index];
+  const where = socket ?? a.scene.switches[index];
   const label = controlText(a, index);
   setState(a, a.world.state ^ (1 << index));
   a.fx('shock', where, 2, 18, { owner: m.view.id, element: 3 });
@@ -135,7 +157,8 @@ function anchors(a: Arena, e: EnemyState, kind: 'roots' | 'anchor' | 'portal' | 
     const pos = plus(v, direction(v.yaw + Math.PI * 0.35 + (n * Math.PI * 2) / count), 4);
     pos.x = clamp(pos.x, 2 - a.scene.bounds, a.scene.bounds - 2);
     pos.z = clamp(pos.z, 2 - a.scene.bounds, a.scene.bounds - 2);
-    hazard(a, e, kind, pos, 230, 110 + a.playersAtStart * 24);
+    const floor = inField(a.scene, pos.x, pos.z) ? pos : a.nav.nearest(pos);
+    hazard(a, e, kind, floor, 230, 110 + a.playersAtStart * 24);
   }
   v.shield = true;
 }
@@ -174,7 +197,11 @@ export function tickMap(a: Arena) {
   const w = a.world;
   if (w.map === 2) {
     for (const e of a.foes)
-      if (Math.abs(Math.abs(e.view.x) - 7) < 3 || Math.abs(e.view.z + 2) < 2.8) e.wet = 85;
+      if (
+        Math.max(Math.abs(e.view.x), Math.abs(e.view.z)) <= innerBounds(2) &&
+        (Math.abs(Math.abs(e.view.x) - 7) < 3 || Math.abs(e.view.z + 2) < 2.8)
+      )
+        e.wet = 85;
     if (w.state & 1 && a.waveTime % 65 === 0) {
       const op = operator(a);
       if (!op) return;
@@ -209,17 +236,26 @@ export function tickMap(a: Arena) {
     for (const e of a.foes)
       if (flood(a, e)) {
         e.wet = 48;
-        if (Math.abs(e.view.x) >= 4 && Math.abs(e.view.z) < 10) e.slow = 35;
+        if (Math.abs(e.view.x) >= 4 && Math.abs(e.view.x) <= innerBounds(5) && Math.abs(e.view.z) < 10)
+          e.slow = 35;
         if (e.view.boss === 5 && e.view.phase === 2 && e.exposed <= 0) expose(a, e, 210, 'Shell cooled');
       }
   if (w.map === 6)
     for (const e of a.foes) if (e.view.flying && Number(e.view.x > 0) === (w.state & 1)) e.slow = 55;
   if (w.map === 7) for (const e of a.foes) if (Number(e.view.x > 0) === (w.state & 1)) e.reveal = 35;
   if (w.map === 8 && a.waveTime % 480 === 330) a.announce('Lifts swap in 5 s.');
-  if (w.map === 8 && a.waveTime % 480 === 0) setState(a, w.state ^ 1);
-  if (w.map === 9 && w.state !== 0 && w.state !== 3 && a.waveTime % 270 === 0) {
+  if (w.map === 8 && a.waveTime % 480 === 0 && w.liftStep == null) setState(a, w.state ^ 1);
+  // A breach reinforces the scheduled wave. Its own summons cannot sustain
+  // an infinite wave when the outer road takes longer than nine seconds.
+  if (
+    w.map === 9 &&
+    w.state !== 0 &&
+    w.state !== 3 &&
+    a.waveTime % 270 === 0 &&
+    (w.toSpawn > 0 || a.foes.some((e) => !e.bonusSpawn && e.view.hp > 0))
+  ) {
     const lane = Math.floor(a.roll() * a.scene.lanes.length);
-    const p = a.scene.lanes[lane][1];
+    const p = innerGate(w.map, a.scene.lanes[lane]);
     a.fx('portal', p, 2.1, 55, { hostile: true, text: 'Unstable route' });
     a.after(50, () => {
       if (a.world.state !== 0 && a.world.state !== 3 && a.foes.length < 220)

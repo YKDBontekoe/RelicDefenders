@@ -22,6 +22,10 @@ This review covers the WebGPU models in the Codex, camp, missions and headquarte
 
 At the far level of detail, the Saboteur uses 2,100 triangles and the Sapper uses 1,972 against the [2,150 limit](../tests/sim.render.test.ts). The shotgun uses 690 triangles at low detail and 2,556 at full detail, down from 1,020 and 2,636.
 
+### Battlefield geometry
+
+Each mission uses its own [district buildings](../apps/client/render/districts.ts), [stone and ice profiles](../apps/client/render/ridges.ts) and [regional scenery](../apps/client/render/vistas.ts). Portal piers and lights are recessed behind the gate's gameplay plane, including their closest point at the low detail level. The [outer terrain guide](Environment.md) maps the 55 entrances to their regions, route lengths and controls. The [Scout model](../apps/client/render/scout.ts) draws from the same layout through a separate camera.
+
 ## Inspect the models in the game
 
 In [the Codex](Players.md#watch-a-defense-in-action), pick a defense and drag its model to inspect the moving parts. Each of the 24 mechanisms has 14 selectable variants across its five tiers. The selector offers one each at tiers I and II, two branches each at III and IV, and eight combinations of specialization and evolution at V. [Model checks](../tests/art-fortifications.test.ts) cover all 336 selections. [Combat checks](../tests/sim.combat.test.ts) exercise all 192 final upgrade paths.

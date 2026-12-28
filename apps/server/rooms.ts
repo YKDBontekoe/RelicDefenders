@@ -16,6 +16,8 @@ import { delta, privateDelta } from '../../packages/contracts/patch';
 import type { GameStore } from '../../packages/db';
 import {
   inspection,
+  campaignAccess,
+  campaignLock,
   previewLoot,
   toLoadout,
   type Inspection,
@@ -115,6 +117,7 @@ export async function admit(
     if (!room.members.has(playerId)) {
       const social = await service.store.social(playerId, realm);
       room.checkEntry(ticket, social);
+      room.checkCampaign(profile);
     }
     available(playerId, args.room);
     return matchMaker.joinById(args.room, ticket);
@@ -126,6 +129,8 @@ export async function admit(
     visibility: args.visibility || 'private',
     config: validateChoice(args.choice),
   };
+  const locked = campaignLock(campaignAccess(profile), host.config);
+  if (locked) throw Error(locked);
   return matchMaker.create('siege', { ...ticket, host });
 }
 
@@ -251,6 +256,23 @@ export class Siege extends Room {
     if (this.host.visibility === 'private' && (Date.now() >= this.rotateAt || ticket.invite !== this.invite))
       throw Error('Ask the party for a current invitation to join.');
   }
+  private access(extra?: Profile) {
+    const roster = Array.from(this.members.values(), (m) => m.profile);
+    if (extra) roster.push(extra);
+    return campaignAccess(...roster);
+  }
+  checkCampaign(joiner: Profile) {
+    const access = this.access(joiner);
+    const config = this.host.config;
+    const locked = campaignLock(access, config, this.members.size > 0);
+    if (locked) throw Error(locked);
+    // A late seat may join a different stronghold than the starting one.
+    // Re-check the current region at both reservation and socket admission.
+    const current = this.sim.snapshot().map;
+    if (current !== config.map && !access.cleared.includes(current))
+      throw Error('Clear the party’s current region in Campaign first.');
+    return access;
+  }
   private rotateInvite() {
     this.invite = invitation();
     this.rotateAt = Date.now() + inviteLifetime;
@@ -268,10 +290,12 @@ export class Siege extends Room {
   }
   private party(target?: Client) {
     const info = this.info();
+    const campaign = this.access();
     for (const [id, { client }] of this.members) {
       if (!client || (target && client !== target)) continue;
       const data: Party = {
         ...info,
+        campaign,
         invite: this.invite,
         proposal: this.proposal,
         home: this.blocked(id, this.host.owner) ? undefined : this.home,
@@ -356,7 +380,10 @@ export class Siege extends Room {
       if (!canTravel(this.sim.snapshot()))
         return this.reject(c, 'Finish this encounter or leave the party first.');
       try {
-        const { mode, map, difficulty, modifiers, scaling } = validateChoice(options);
+        const config = validateChoice(options);
+        const { mode, map, difficulty, modifiers, scaling } = config;
+        const locked = campaignLock(this.access(), config, this.members.size > 1);
+        if (locked) return this.reject(c, locked);
         if (
           this.player(c) !== this.host.owner &&
           (scaling ?? 'open') !== (this.host.config.scaling ?? 'open')
@@ -461,7 +488,9 @@ export class Siege extends Room {
         this.sim.rename(id, profile.name);
       } else {
         this.checkEntry(options, social);
+        const access = this.checkCampaign(profile);
         this.sim.join(id, profile.name, toLoadout(profile));
+        this.sim.shareRegions(access.cleared);
       }
       const member: Member = old ?? {
         profile,
@@ -605,8 +634,12 @@ export class Siege extends Room {
         if (!this.deliver(member)) throw Error('Delivery pending.');
         return member.profile.revision > p.revision ? member.profile : p;
       });
+      const access = campaignAccess(...current);
+      const locked = campaignLock(access, config, current.length > 1);
+      if (locked) return this.notice(locked);
       next = new Mission(config);
       for (const p of current) next.join(p.id, p.name, toLoadout(p));
+      next.shareRegions(access.cleared);
       this.sim.dispose();
       this.sim = next;
       next = undefined;
@@ -681,6 +714,10 @@ export class Siege extends Room {
       m.dirty = true;
       this.pickup(p);
     }
+    // The victory snapshot waits for outstanding writes. A held reward can
+    // recover later without another phase change, so republish shared
+    // access when settlement succeeds, including on recovery.
+    if (reward.config.mode === 0 && reward.result === 'victory') this.party();
     const { key, result, xp, gold, crystals, essence, valor } = reward;
     m.receipts.push({ key, result, xp, gold, crystals, essence, valor, count: reward.loot.length });
   }

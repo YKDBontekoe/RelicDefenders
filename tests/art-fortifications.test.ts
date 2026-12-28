@@ -228,34 +228,38 @@ await test('The blind radius is horizontal, matches the rule, and is omitted for
 await test('Ramp supports clear the uphill edge without lifting an unrelated mount or mutating the anchor', () => {
   for (let map = 0; map < 10; map++) {
     const scene = layout(map, 714);
-    const ramp = scene.solids.find((s) => s.approach === 'steps')!;
-    assert.ok(ramp);
-    const t = { ...exhibitTower(8, 0, 5, 7), x: ramp.x, y: floorAt(ramp, ramp.z), z: ramp.z };
-    const saved = structuredClone(t);
-    const fit = footing(scene, t)!;
-    assert.ok(fit.lift + t.y >= floorAt(ramp, t.z + fit.r) + 0.1);
-    assert.deepEqual(t, saved);
-    assert.equal(footing(scene, { ...t, surface: 'wall' }), undefined);
-    assert.equal(footing(scene, { ...t, surface: 'ceiling' }), undefined);
-    assert.equal(footing(scene, { ...t, y: t.y + 1 }), undefined);
-    const camera = new Director();
-    camera.layout = scene;
-    const pedestal: number[] = [];
-    for (const ghost of [true, false]) {
-      drawTower(
-        {
-          light() {},
-          draw(key, _model, root) {
-            if (key.startsWith('tower/8/')) pedestal.push(root![7]);
+    const ramps = scene.solids.filter((s) => s.kind === 'ramp' && s.approach);
+    assert.ok(ramps.length > 0);
+    for (const ramp of ramps) {
+      const t = { ...exhibitTower(8, 0, 5, 7), x: ramp.x, y: floorAt(ramp, ramp.x, ramp.z), z: ramp.z };
+      const saved = structuredClone(t);
+      const fit = footing(scene, t)!;
+      const uphillX = t.x + Math.sin(fit.yaw) * fit.r;
+      const uphillZ = t.z + Math.cos(fit.yaw) * fit.r;
+      assert.ok(fit.lift + t.y >= floorAt(ramp, uphillX, uphillZ) + 0.1);
+      assert.deepEqual(t, saved);
+      assert.equal(footing(scene, { ...t, surface: 'wall' }), undefined);
+      assert.equal(footing(scene, { ...t, surface: 'ceiling' }), undefined);
+      assert.equal(footing(scene, { ...t, y: t.y + 1 }), undefined);
+      const camera = new Director();
+      camera.layout = scene;
+      const pedestal: number[] = [];
+      for (const ghost of [true, false]) {
+        drawTower(
+          {
+            light() {},
+            draw(key, _model, root) {
+              if (key.startsWith('tower/8/')) pedestal.push(root![7]);
+            },
           },
-        },
-        t,
-        { camera, mood: DAY, time: 1, dt: 0, low: false, resolution: 1 },
-        camera,
-        { ghost },
-      );
+          t,
+          { camera, mood: DAY, time: 1, dt: 0, low: false, resolution: 1 },
+          camera,
+          { ghost },
+        );
+      }
+      assert.deepEqual(pedestal, [t.y + fit.lift, t.y + fit.lift]);
     }
-    assert.deepEqual(pedestal, [t.y + fit.lift, t.y + fit.lift]);
   }
 });
 

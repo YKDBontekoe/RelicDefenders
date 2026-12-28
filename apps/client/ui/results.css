@@ -652,3 +652,17 @@ svg.rdField {
     min-width: 24rem;
   }
 }
+
+.rdBest.chapterReward {
+  align-items: flex-start;
+  white-space: normal;
+}
+.rdBest.chapterReward strong,
+.rdBest.chapterReward small {
+  display: block;
+}
+.rdBest.chapterReward small {
+  margin-top: 0.21em;
+  color: var(--text);
+  line-height: 1.35;
+}

@@ -1,3 +1,4 @@
+import { innerBounds } from '../../../packages/content/layout';
 import { type Sculpt, Mat, T, PI, sides } from './sculpt';
 import type { Region } from './regions';
 import { wood, brass, iron } from './weapons';
@@ -14,6 +15,7 @@ const inner = offset - halfWidth,
   outer = offset + halfWidth;
 
 export function inMillChannel(x: number, z: number, margin: number) {
+  if (Math.max(Math.abs(x), Math.abs(z)) > innerBounds(2) + margin) return false;
   return Math.abs(Math.abs(x) - offset) < halfWidth + margin || Math.abs(z - cross) < halfDepth + margin;
 }
 

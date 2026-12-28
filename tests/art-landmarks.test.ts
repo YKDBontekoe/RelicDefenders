@@ -73,6 +73,28 @@ await test('Every high or ground gate keeps its fire inside the arch, facing the
   assert.equal(gateCounts.size, 2);
 });
 
+await test('Gateposts and lanterns stay beyond the camera even on the angled shoulder view', () => {
+  for (let map = 0; map < 10; map++) {
+    const scene = layout(map, 714);
+    for (const detail of [0, 1]) {
+      const { vertices } = build((s) => keepGate(s, regionStyle(map)), detail);
+      for (const [gate] of scene.lanes) {
+        const origin = point(gate);
+        const frame = gateMount(origin, gateYaw(origin));
+        const forward = vector(frame, [0, 0, 1]);
+        let front = -Infinity;
+        for (let i = 0; i < vertices.length; i += 8) {
+          const v = at(frame, [vertices[i], vertices[i + 1], vertices[i + 2]]);
+          front = Math.max(front, dot(sub(v, origin), forward));
+        }
+        // The shoulder boom can extend 15 cm outside the play area.
+        // Leave another 25 cm for the near plane at a wide field of view.
+        assert.ok(front <= -0.4, 'Region ' + map + ' has a gate vertex at ' + front + ' m');
+      }
+    }
+  }
+});
+
 await test('The portal back closes the complete opening with one continuous plane', () => {
   for (const detail of [0, 1]) {
     const { vertices: v, indices } = build((s) => keepGate(s, regionStyle(0)), detail);

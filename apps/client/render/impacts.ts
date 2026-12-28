@@ -317,7 +317,9 @@ export function surfaceDust(stage: Stage, lens: Director, p: V, k: number, seed:
   if (
     !splash &&
     abs(floor - y) > 0.073 &&
-    !lens.layout.solids.some((s) => beneath(s, x, z, 0.027) && y >= s.y - 0.03 && y <= floorAt(s, z) + 0.05)
+    !lens.layout.solids.some(
+      (s) => beneath(s, x, z, 0.027) && y >= s.y - 0.03 && y <= floorAt(s, x, z) + 0.05,
+    )
   )
     return;
   const tone = splash ? 0x9aeaff : 0xc2a685;

@@ -419,6 +419,8 @@ export interface Snapshot {
   tick: number;
   /** Current stage, may change in expeditions, raids. */
   map: number;
+  /** Counterweight position during travel. When absent, state selects the parked end. */
+  liftStep?: number;
   /** Bit mask for map switches. */
   state: number;
   phase: 'prep' | 'combat' | 'victory' | 'defeat' | 'fortress';

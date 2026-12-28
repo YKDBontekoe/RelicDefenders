@@ -7,7 +7,7 @@ import { spawn } from '../packages/sim/spawn';
 import { setState } from '../packages/sim/encounters';
 import { config } from './sim.fixture';
 import { maps, enemies } from '../packages/content';
-import { waterAt } from '../packages/content/layout';
+import { innerGate, waterAt } from '../packages/content/layout';
 
 await initPhysics();
 // The second raid stronghold used to stall at ten enemies. At the west gate,
@@ -18,7 +18,10 @@ void test('Burrowers surface beyond the quarry crossing and reach the core', () 
   try {
     a.world.phase = 'combat';
     a.world.wave = 6;
-    const party = Array.from({ length: 10 }, () => spawn(a, 6, 0));
+    // Start at the mine mouth so the bridge falls inside the 5.5 second
+    // burrow. The full route from the outer portal is exercised below.
+    const mine = innerGate(a.world.map, a.scene.lanes[0]);
+    const party = Array.from({ length: 10 }, () => spawn(a, 6, 0, -1, false, mine));
     let buriedOnBridge = false;
     for (let i = 0; i < 850; i++) {
       a.world.tick++;

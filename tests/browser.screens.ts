@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { classes, modes } from '../packages/content';
+import { classes, maps, modes } from '../packages/content';
 import { base, out, browser, faults, createPage, button, shot, start } from './browser.driver';
 
 const p = await createPage('layout');
@@ -102,8 +102,48 @@ try {
     }
     if (name === 'Play') {
       await p.getByText('Keep pickups', { exact: true }).waitFor();
+      assert.match(await p.locator('.sceneCard .kicker').innerText(), /96 m across/i);
+      await button(p, 'Scout map').click();
+      const gate = p.getByLabel('Trace gate');
+      await gate.waitFor();
+      for (const [i, region] of maps.entries()) {
+        await measure('Scouting ' + region.name);
+        assert.equal(await button(p, 'Start mission').isVisible(), i === 0, region.name);
+        assert.equal(await button(p, 'Go to Campaign').isVisible(), i !== 0, region.name);
+        assert.equal(await gate.inputValue(), '-1');
+        assert.equal(await gate.locator('option').count(), region.gates + 1, region.name);
+        if (!i) await shot(p, 'scout-map');
+        await p.locator('.worldPins button').nth(1).click();
+        assert.equal(await gate.inputValue(), '1', region.name);
+        await p
+          .locator('.scoutLine')
+          .getByText(/m → Heartstone/)
+          .waitFor();
+        if (!i || i === 6 || i === 9) await shot(p, 'scout-trace-' + i);
+        const lever = button(p, 'Preview console 1');
+        const original = await lever.getAttribute('aria-pressed');
+        assert.equal(original, i === 9 ? 'true' : 'false');
+        if (i === 0) await gate.selectOption('0');
+        if (i === 9) await gate.selectOption('4');
+        const route = () => p.locator('.scoutLine small').innerText();
+        const initial = await route();
+        await lever.click();
+        assert.notEqual(await lever.getAttribute('aria-pressed'), original);
+        if (i === 0 || i === 9) assert.notEqual(await route(), initial);
+        if (i === 9) {
+          await button(p, 'Preview console 2').click();
+          assert.equal(await route(), initial);
+        }
+        await button(p, 'Next map').click();
+      }
       await button(p, 'Survival').click();
+      await p.getByText('Survival enemies pursue you').waitFor();
+      await shot(p, 'scout-survival');
+      await button(p, 'All regions').click();
       assert.equal(await p.locator('.facts [title="Heartstones"]').count(), 0);
+      assert.equal(await button(p, 'Start mission').count(), 0);
+      await button(p, 'Go to Campaign').click();
+      await button(p, 'Start mission').waitFor();
       // This date rotates to Expedition. Test only the preview, without entering a live mission.
       await p.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'));
       await button(p, 'Daily challenge').click();

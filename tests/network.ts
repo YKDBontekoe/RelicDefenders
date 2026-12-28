@@ -110,6 +110,26 @@ export async function testNetwork() {
   const [a, b] = await Promise.all([new Bot().create(0), new Bot().create(1)]);
   assert.notEqual(a.profile.id, b.profile.id);
   await a.api('admit', { version: 0, content: 'old' }, true);
+  for (const [mode, map] of [
+    [0, 1],
+    [1, 0],
+    [2, 0],
+    [3, 0],
+    [4, 0],
+    [5, 0],
+    [6, 0],
+  ]) {
+    const issue = await a.api(
+      'admit',
+      {
+        version: version.protocol,
+        content: version.content,
+        choice: { mode, map, modifiers: [], difficulty: 0 },
+      },
+      true,
+    );
+    assert.match(issue.message, /Campaign/);
+  }
   try {
     await a.join({ choice: { map: 0, mode: 0, modifiers: [], difficulty: 0 } });
     const room = a.room!.roomId;

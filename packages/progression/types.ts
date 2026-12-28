@@ -197,6 +197,11 @@ export interface Discovery {
   source: string;
   map: number;
 }
+export interface CampaignAccess {
+  /** Intersection of victories and enterable chapters for the party. */
+  cleared: number[];
+  available: number[];
+}
 export interface Profile {
   id: string;
   code: string;

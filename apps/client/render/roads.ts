@@ -1,5 +1,7 @@
-import { approachHeight, beneath, waterAt } from '../../../packages/content/layout';
+import { floorSections, inField } from '../../../packages/content/footprint';
+import { approachHeight, beneath, floorAt, waterAt } from '../../../packages/content/layout';
 import { paving } from './paving';
+import { gradeMarker, isTerrace, terraceAt, terraces } from './terraces';
 import { inMillChannel } from './mill';
 import type { Director } from './camera';
 import type { Region } from './regions';
@@ -15,6 +17,7 @@ import {
   sin,
   cos,
   max,
+  min,
   hypot,
   sides,
   random,
@@ -27,6 +30,7 @@ import { rosette } from './sanctuary';
 
 function foliageFits(layout: Layout, map: number, x: number, z: number, reach: number) {
   return (
+    (!layout.cutouts.length || inField(layout, x, z, reach)) &&
     clearOfDevices(layout, x, z, reach) &&
     !waterAt(layout, x, z, reach) &&
     (map !== 2 || !inMillChannel(x, z, reach + 0.19))
@@ -45,7 +49,11 @@ function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: num
       z = (rng() - 0.5) * (2 * b - 2.117);
     if (map === 10 && (Math.abs(z) > 17.7 || Math.abs(x) > 17.7 || hypot(x, z) < 8.71)) continue;
     if (road(x, z) || !foliageFits(layout, map, x, z, 0.521)) continue;
-    if (layout.solids.some((q) => q.y === 0 && beneath(q, x, z, 0.036))) continue;
+    if (layout.solids.some((q) => !isTerrace(q) && q.y === 0 && beneath(q, x, z, 0.036))) continue;
+    const surface = terraceAt(layout, x, z);
+    if (surface && !beneath(surface, x, z, -0.532)) continue;
+    const height = (u: number, v: number) => (surface ? floorAt(surface, u, v) : 0);
+    const stem = (u: number, v: number, lift = 0.001): V => [u, height(u, v) + lift, v];
     if (layout.objectives.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 19.33)) continue;
     const light = blend(r.turf, 0xeccf6d, rng() * 0.457);
     const leaf = blend(r.tree, r.turf, 0.35 + 0.44 * rng());
@@ -55,27 +63,29 @@ function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: num
       const reach = 0.354 * rng();
       const tx = x + sin(dir) * reach,
         tz = z + cos(dir) * reach;
-      const tip: V = [tx + sin(dir) * 0.086, h * (0.578 + rng() * 0.699), tz + cos(dir) * 0.086];
+      const root = height(tx, tz);
+      const tip: V = [tx + sin(dir) * 0.086, root + h * (0.578 + rng() * 0.699), tz + cos(dir) * 0.086];
       const w = 0.026 + rng() * 0.021;
       if (road(tx, tz)) continue;
       s.tri(
-        [tx - w * cos(dir), 0.006, tz + w * sin(dir)],
-        [tx + w * cos(dir), 0.006, tz - w * sin(dir)],
+        stem(tx - w * cos(dir), tz + w * sin(dir), 0.006),
+        stem(tx + w * cos(dir), tz - w * sin(dir), 0.006),
         tip,
         k % 2 ? light : leaf,
         Mat.Grass,
       );
     }
     if (!s.detail || i % 4) continue;
-    tuft(s, [x, -0.021, z], leaf, h * 1.361, i);
+    tuft(s, [x, height(x, z) - 0.021, z], leaf, h * 1.361, i);
     const petal = i % 8 ? 0xffdf84 : spring ? 0xddadfd : 0xf9ebe3;
     for (let j = 0; j < 3; j++) {
       const tx = x + 0.119 * cos(j * 2.091),
         tz = z + 0.119 * sin(j * 2.091);
-      const h1 = h * (1.022 + 0.567 * rng());
+      const root = height(tx, tz);
+      const h1 = root + h * (1.022 + 0.567 * rng());
       const bud: V = [tx + 0.033, h1, tz + 0.034];
-      s.tri([tx - 0.012, 0.001, tz], [tx + 0.013, 0.001, tz], bud, leaf, Mat.Grass);
-      s.tri([tx, 0.001, tz - 0.012], [tx, 0.001, tz + 0.012], bud, light, Mat.Grass);
+      s.tri(stem(tx - 0.012, tz), stem(tx + 0.013, tz), bud, leaf, Mat.Grass);
+      s.tri(stem(tx, tz - 0.012), stem(tx, tz + 0.012), bud, light, Mat.Grass);
       for (let m = 0; m < 5; m++) {
         const a = (m * TAU) / 5,
           k = a + 0.903;
@@ -95,34 +105,36 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
   const b = layout.bounds;
   const organic = map === 1 || map === 6 || map === 10 || map === 0 || map === 2;
   const c = organic ? blend(r.ground, r.turf, 0.83) : r.ground;
-  // The parapets sit outside the simulation bounds. Continue the foundation
-  // to their outer edge so the sky cannot leak through the base of a wall.
-  const foundation = 2 * (b + 1.476);
-  s.box(
-    [0, -0.495, 0],
-    [foundation, 0.99, foundation],
-    c,
-    map === 4 ? Mat.Snow : organic ? Mat.Floor : Mat.Ground,
-    0.147,
-  );
-  const ground = random(827 + map);
-  // Broad patches of hand-painted ground colour. The floor stays flat for
-  // ground-targeting, including in the rotating and changing lane variants.
-  s.patch(
-    53,
-    53,
-    (u, v) => [b * (u * 2 - 1), 0.001, b * (v * 2 - 1)],
-    (u, v) => {
-      const k =
-        0.48 +
-        0.184 * cos(u * 18 + v * 39) +
-        0.177 * sin(u * 37 + v * 21) +
-        0.073 * cos(v * 67 + u * 30) +
-        0.075 * ground();
-      return blend(tint(c, 0.704), tint(c, 1.176), k);
-    },
-    map === 4 ? Mat.Snow : organic ? Mat.Floor : Mat.Ground,
-  );
+
+  // Only the enclosed Headquarters needs an apron under its parapets.
+  // Missions end at their actual shorelines, clipped like the colliders.
+  const material = map === 4 ? Mat.Snow : organic ? Mat.Floor : Mat.Ground;
+  const pad = layout.cutouts.length ? 0 : 1.476;
+  // Evaluate across the whole region so the weathering follows the land
+  // over a grade change. Shared edges sample the same pigment.
+  const weathering = (_u: number, _v: number, [wx, , wz]: V) => {
+    const u = (wx / b + 1) / 2,
+      v = (wz / b + 1) / 2;
+    const k =
+      0.517 +
+      0.184 * cos(u * 18 + v * 39) +
+      0.177 * sin(u * 37 + v * 21) +
+      0.073 * cos(v * 67 + u * 30) +
+      0.039 * sin(wx * 2.7 - wz * 2.158 + map);
+    return blend(tint(c, 0.704), tint(c, 1.176), k);
+  };
+  for (const q of floorSections(layout)) {
+    const { x, z, w, d } = q;
+    s.box([x, -0.495, z], [w + pad * 2, 0.99, d + pad * 2], c, material, pad ? 0.147 : 0);
+    s.patch(
+      Math.ceil((w * 26.5) / b),
+      Math.ceil((d * 26.5) / b),
+      (u, v) => [x + w * (u - 0.5), 0.001, z + d * (v - 0.5)],
+      weathering,
+      material,
+    );
+  }
+  terraces(s, layout, r, map, material, weathering);
   const inside = paving(s, layout, r, map);
   if (organic) meadow(s, r, layout, map, inside);
   if (map === 10) {
@@ -139,8 +151,13 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
     s.ring([0, 0.03, 0], 8.06, 8.06, r.stone, Mat.Ground, 56);
   } else {
     for (const p of layout.objectives) {
-      s.ring([p.x, 0.028, p.z], 4.24, 4.24, r.trim, Mat.Ground, 28);
-      s.group(T(p.x, 0.034, p.z), () => rosette(s, 3.546, 40, r.road, r.metal, 4));
+      const shelf = p.y > 0 ? terraceAt(layout, p.x, p.z) : undefined;
+      const radius = shelf
+        ? min(4.24, shelf.w / 2 - Math.abs(p.x - shelf.x), shelf.d / 2 - Math.abs(p.z - shelf.z))
+        : 4.24;
+      if (radius < 0.5) continue;
+      s.ring([p.x, p.y + 0.028, p.z], radius, radius, r.trim, Mat.Ground, 28);
+      s.group(T(p.x, p.y + 0.034, p.z), () => rosette(s, (3.546 * radius) / 4.24, 40, r.road, r.metal, 4));
     }
   }
   for (const p of layout.switches) {
@@ -162,12 +179,21 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
           const reach = s.detail ? 1.83 : 0.81;
           if (!foliageFits(layout, map, wx, wz, reach)) continue;
           if (layout.lanes.some(([p]) => hypot(p.x - wx, p.z - wz) < 2.18 + reach)) continue;
+          const surface = terraceAt(layout, wx, wz);
+          if (surface && (surface.grade || !beneath(surface, wx, wz, -reach))) continue;
+          const root = surface ? floorAt(surface, wx, wz) : 0;
           const color = blend(r.tree, r.turf, rng());
-          if (j % 3 === 0) boulder(s, [x, -0.154, z], 0.291 + 0.157 * rng(), r.stone, i * 9 + j);
-          tuft(s, [x, -0.051, z], color, 0.271 + 0.448 * rng(), i * 10 + j);
+          if (j % 3 === 0) boulder(s, [x, root - 0.154, z], 0.291 + 0.157 * rng(), r.stone, i * 9 + j);
+          tuft(s, [x, root - 0.051, z], color, 0.271 + 0.448 * rng(), i * 10 + j);
           if (s.detail)
             for (let v = 0; v < 2; v++)
-              tuft(s, [x + rng(), -0.051, z + rng() * 0.824], color, 0.22 + rng() * 0.241, i * 3 + j + v);
+              tuft(
+                s,
+                [x + rng(), root - 0.051, z + rng() * 0.824],
+                color,
+                0.22 + rng() * 0.241,
+                i * 3 + j + v,
+              );
         }
       });
     }
@@ -184,6 +210,9 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
       const stone = 0.074 + 0.107 * rng(),
         grass = 0.228 + 0.25 * rng();
       if (inside(pos[0], pos[2]) || !foliageFits(layout, map, pos[0], pos[2], 0.573)) continue;
+      const surface = terraceAt(layout, pos[0], pos[2]);
+      if (surface && !beneath(surface, pos[0], pos[2], -0.573)) continue;
+      if (surface) pos[1] += floorAt(surface, pos[0], pos[2]);
       if (i % 3) boulder(s, pos, stone, r.stone, i + 24);
       if (organic || map === 4) tuft(s, pos, r.tree, grass, i + 151);
     }
@@ -248,13 +277,16 @@ export function routeMarkers(
           z = a.z + vz * (off - d);
         const dist = hypot(x - lens.eye[0], z - lens.eye[2]);
         if (dist < 2 && !overhead) continue;
-        const ramp = layout.solids.find((s) => s.approach === 'steps' && beneath(s, x, z));
+        const ramp = layout.solids.find(
+          (s) => (s.approach === 'steps' || s.approach === 'slope') && beneath(s, x, z),
+        );
         const scale = overhead ? 1.856 : build ? 1.226 : 0.921;
         const h = max(approachHeight(layout, x, z), waterAt(layout, x, z)?.y ?? 0);
         if (seen.some((p) => (p[0] - x) ** 2 + (p[1] - h) ** 2 + (p[2] - z) ** 2 < 0.531 * scale ** 2))
           continue;
         seen.push([x, h, z]);
-        const slope = ramp ? -atan2(ramp.h * vz, ramp.d) : 0;
+        const frame = T(x, h + (ramp?.approach === 'steps' ? 0.139 : 0.055), z, yaw, 0, 0, scale);
+        if (ramp) gradeMarker(frame, ramp);
         const pulse = 0.651 + 0.266 * cos(t * 2.174 + 0.251 * (off - len));
         stage.draw(
           'lane-arrow',
@@ -269,7 +301,7 @@ export function routeMarkers(
                 Mat.Mark,
               );
           },
-          T(x, h + (ramp ? 0.139 : 0.055), z, yaw, slope, 0, scale),
+          frame,
           c,
           pulse * (build || overhead ? 0.947 : 0.571),
           'translucent',

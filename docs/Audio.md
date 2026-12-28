@@ -41,6 +41,10 @@ Voice starts off. Press **P**, open **Party & friends → Voice** and choose **E
 
 [audioEffects.ts](../apps/client/play/audioEffects.ts) synthesizes general effects, pans sources relative to the listener and adds a stronger room reflection inside headquarters. Footfalls follow distance and ground material. [courtyardSound.ts](../apps/client/play/courtyardSound.ts) places hammer strikes, ripples, wingbeats, applause and footsteps at their sources. Conversations and reduced motion suppress those courtyard events.
 
+### Moving terrain
+
+[Terrain cues](../apps/client/play/terrainSound.ts) compare confirmed changes to play nearby machinery, rock, ice and water sounds. The gate winch, chain and lift latch follow separate stages. A new scene or a discontinuity resets the baseline so joining a room does not replay earlier changes. These sounds use [the effects bank](../apps/client/play/audioEffects.ts) and the existing effects controls. Check the lever from both banks and test a reconnect near an operating lift. [Terrain feedback tests](../tests/terrain-feedback.test.ts) cover cue selection and replay suppression.
+
 ## From trigger to impact
 
 1. [controls.ts](../apps/client/play/controls.ts) submits an input with a sequence number. [trigger.ts](../apps/client/play/trigger.ts) replays pending commands against a temporary copy of the confirmed weapon state. Cooldown, reload, ammunition and draw time determine when a shot occurs. Drawing a bow, raising a shield and signalling a remote grenade each have a separate cue.

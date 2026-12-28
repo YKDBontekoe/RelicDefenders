@@ -1,0 +1,45 @@
+import { daily, maps } from '../content';
+import type { CampaignAccess, Profile } from './types';
+
+/** A Campaign best is written exclusively by victory settlement. It lasts
+ * beyond the 30-entry recent history and already follows realm rollover
+ * and guest linking, so older clears need no backfill or second save flag. */
+export function campaignAccess(...players: Pick<Profile, 'bests'>[]): CampaignAccess {
+  const won = players.map((p) => {
+    const ids = new Set<number>();
+    for (const [key, seconds] of Object.entries(p.bests)) {
+      const match = /^(\d+)-0-\d+$/.exec(key);
+      if (match && Number.isFinite(seconds) && seconds >= 0) ids.add(Number(match[1]));
+    }
+    return ids;
+  });
+  const cleared: number[] = [],
+    available: number[] = [];
+  for (let i = 0; i < maps.length; i++) {
+    if (won.length && won.every((ids) => ids.has(i))) cleared.push(i);
+    // Existing saves can have gaps. Keep a past victory and its immediate
+    // successor accessible even when the earlier chapters are unfinished.
+    if (!i || (won.length && won.every((ids) => ids.has(i) || ids.has(i - 1)))) available.push(i);
+  }
+  return { cleared, available };
+}
+export function nextCampaign(access: CampaignAccess) {
+  return access.available.find((i) => !access.cleared.includes(i)) ?? 0;
+}
+
+type Choice = { map: number; mode: number; seed?: number };
+/** Only the server supplies the day for an admitted daily mission. */
+export function campaignLock(access: CampaignAccess, choice: Choice, group = false) {
+  const { mode, map } = choice;
+  if (mode === 7) return;
+  const { cleared, available } = access;
+  const team = group ? 'Everyone must clear ' : 'Clear ';
+  if (mode === 0) {
+    if (available.includes(map)) return;
+    return team + maps[map - 1].name + ' in Campaign first.';
+  }
+  if (!cleared.includes(map)) return team + maps[map].name + ' in Campaign first.';
+  const activity = mode === 5 ? daily(choice.seed).mode : mode;
+  if ((activity === 3 || activity === 4) && cleared.length < 3)
+    return team + (group ? 'the same three' : 'three') + ' Campaign maps (' + cleared.length + '/3).';
+}

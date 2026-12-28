@@ -11,6 +11,7 @@ import { heroLines, recorded } from './lines';
 import { Ensemble, soundtrack, transition } from './soundtrack';
 import { Foley, footfall, soundFor, spatial, type Cue } from './audioEffects';
 import { contactMix, shotMix, triggerMix } from './combatMix';
+import { switchSounds } from './terrainSound';
 import { reloadCue } from './weaponTimbres';
 
 const hasTake = new Set(recorded);
@@ -216,6 +217,10 @@ class Listener {
       this.voiced = s.tick;
       heroVoice(listener, index);
     };
+    if (sound && (s.state !== old.state || (old.liftStep != null && s.liftStep == null))) {
+      for (const { cue, gain, pan, rate } of switchSounds(listener, old, s, scene(s)))
+        play(cue, gain, pan, rate);
+    }
     if (s.phase !== old.phase) {
       if (s.phase === 'combat') say(0);
       if (s.phase === 'victory') say(4);

@@ -1,4 +1,4 @@
-import { beneath, floorAt, type Layout, type Point } from '../../../packages/content/layout';
+import { beneath, floorAt, gradient, type Layout, type Point } from '../../../packages/content/layout';
 import { defenses } from '../../../packages/content';
 import { Mat, O, PI, T, TAU, sin, cos, sides, type Sculpt, type V } from './sculpt';
 import type { Stage } from './pipeline';
@@ -10,12 +10,14 @@ type Site = Point & { kind: number; surface?: string; tier?: number };
 export function footing(layout: Layout, t: Site) {
   if (t.surface && t.surface !== 'ground') return;
   const ramp = layout.solids.find(
-    (s) => s.kind === 'ramp' && beneath(s, t.x, t.z) && Math.abs(floorAt(s, t.z) - t.y) < 0.105,
+    (s) => s.kind === 'ramp' && beneath(s, t.x, t.z) && Math.abs(floorAt(s, t.x, t.z) - t.y) < 0.105,
   );
   if (!ramp) return;
   const r = defenses[t.kind].radius * (t.kind === 0 ? 0.955 : 0.889) * (1 + 0.025 * ((t.tier ?? 1) - 1));
-  const rise = (r * ramp.h) / ramp.d;
-  return { r, rise, lift: rise + 0.122 };
+  const slope = gradient(ramp);
+  const rise = r * Math.abs(slope);
+  const yaw = (ramp.grade?.axis === 'x' ? PI / 2 : 0) + (slope < 0 ? PI : 0);
+  return { r, rise, lift: rise + 0.122, yaw };
 }
 type Footing = NonNullable<ReturnType<typeof footing>>;
 
@@ -48,7 +50,16 @@ function cap(s: Sculpt) {
 export function mountBase(stage: Stage, p: V, fit: Footing, tint: number, opacity: number, detail: number) {
   const { r, rise, lift } = fit;
   const layer = opacity < 1 ? 'translucent' : 'opaque';
-  stage.draw('tower/ramp', wedge, T(...p, 0, 0, 0, r, rise, r), tint, opacity, layer, undefined, detail);
+  stage.draw(
+    'tower/ramp',
+    wedge,
+    T(...p, fit.yaw, 0, 0, r, rise, r),
+    tint,
+    opacity,
+    layer,
+    undefined,
+    detail,
+  );
   stage.draw(
     'tower/cap',
     cap,

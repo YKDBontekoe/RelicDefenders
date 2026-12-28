@@ -74,6 +74,7 @@ import {
 } from './sculpt';
 import { bloomSource, postSource, sceneSource, shadowSource, skySource } from './shaders';
 import { TILE_SIZE } from './texture';
+import type { Paving } from './terrain-shader';
 import { surfaces, fetchStone, type AnimatedStone } from './model-bank';
 import { DetailQueue, trimModels, type DetailRecipe } from './details';
 
@@ -150,6 +151,7 @@ export interface Environment {
   focus?: number;
   still?: boolean;
   dialogue?: number;
+  paving?: Paving;
 }
 interface Batch {
   index: number;
@@ -681,6 +683,7 @@ async function configure(
     uniforms[136] = fields;
     uniforms[137] = e.low ? 0 : (m.shafts ?? 0);
     uniforms[138] = m.shafts && m.strength > 1.3 ? 1 : 0;
+    uniforms[139] = e.paving ?? 0;
     updateUniformBuffer(engine, globals, uniforms);
     let p = 0;
     for (const b of active) {
