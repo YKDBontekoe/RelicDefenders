@@ -1,4 +1,4 @@
-import type { Appearance, Cost, Money, Profile, Gear } from './types';
+import type { Appearance, Cost, Money, Profile, Gear, Skill } from './types';
 import type { Stat, Stats } from '../sim/types';
 
 export const tiers = [
@@ -320,12 +320,14 @@ export const countStats = new Set<Stat>([
   'chainOnCrit',
   'summonOnCrit',
 ]);
-export function formatStats(stats: Stats): string {
+export function formatStats(stats: Stats, scope?: Skill['tree']): string {
   return (Object.keys(stats) as Stat[])
     .filter((key) => stats[key])
     .map((key) => {
       const v = Math.round((stats[key] ?? 0) * 100) / 100;
-      return (v >= 0 ? '+' : '') + v + (countStats.has(key) ? '' : '%') + ' ' + statNames[key];
+      // Resource on an individual ability reduces its cost instead of boosting hero regeneration.
+      const label = scope === 'ability' && key === 'resource' ? 'Casting efficiency' : statNames[key];
+      return (v >= 0 ? '+' : '') + v + (countStats.has(key) ? '' : '%') + ' ' + label;
     })
     .join(' · ');
 }

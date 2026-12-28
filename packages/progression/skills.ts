@@ -425,7 +425,7 @@ function addBranch(
     const detail = [
       node.unlock ? 'Learn ' + branch : undefined,
       node.mobility ? 'Unlock ' + node.name : undefined,
-      formatStats(stats),
+      formatStats(stats, tree),
       node.element ? 'Convert to ' + elements[node.element].name : undefined,
     ]
       .filter(Boolean)
@@ -537,10 +537,108 @@ defenses.forEach((defense, subject) => {
   ]);
 });
 
+// The catalog keeps its stable save IDs. Each hero sees the same six sectors,
+// with their own five class specializations interleaved among the shared skills.
+const clusters: Skill[][] = [];
+for (const node of skillTree) {
+  if (!node.parents.length) clusters.push([]);
+  clusters.at(-1)!.push(node);
+}
+
+function createWeb(classId: number) {
+  const named = (name: string) => clusters.find(([n]) => n.branch === name)!;
+  const school = clusters.filter(([n]) => n.tree === 'class' && n.subject === classId);
+  const weapon = (id: number) => clusters.find(([n]) => n.weapon === id)!;
+  const tool = (tree: 'ability' | 'defense', id: number) =>
+    clusters.find(([n]) => n.tree === tree && n.subject === id)!;
+  const rings = [
+    ['Vigor', 'Arcanum', 'Siegecraft', 'Swift step', 'Blood oath', 'Runesmith'].map(named),
+    [
+      named('Rampart'),
+      named('Field medicine'),
+      named('Bondkeeper'),
+      school[0],
+      named('Supply line'),
+      school[1],
+      named('Vantage'),
+      named('Cloud dancer'),
+      named('Sharpshooter'),
+      named('Bounty hunter'),
+      named('Ordnance'),
+      named('Quartermaster'),
+    ],
+    [
+      [weapon(13), weapon(9), weapon(12)],
+      [weapon(7), school[2], weapon(8)],
+      [weapon(0), weapon(1), weapon(3)],
+      [weapon(2), weapon(5), weapon(6)],
+      [weapon(10), school[3], weapon(11)],
+      [weapon(4), school[4], weapon(14)],
+    ].flatMap((group, i) => [...group, tool('ability', 24 + i)]),
+    classes.flatMap((_, i) => [
+      ...[0, 1, 2, 3].map((j) => tool('ability', 4 * i + j)),
+      ...[0, 1, 2, 3].map((j) => tool('defense', 4 * i + j)),
+    ]),
+  ];
+  // Two neighboring forks feed each junction. Either approach opens both
+  // outward routes. Edges only point outwards, so no loop can fund itself.
+  const bridges = new Map<number, number[]>();
+  for (let r = 1; r < rings.length; r++) {
+    const inner = rings[r - 1];
+    rings[r].forEach(([root], i) => {
+      const left = Math.floor((i + inner.length * 2 - 1) / 2) % inner.length;
+      const right = (left + 1) % inner.length;
+      bridges.set(root.id, [inner[left][2].id, inner[right][1].id]);
+    });
+  }
+  return { rings, bridges };
+}
+const webs = classes.map((_, i) => createWeb(i));
+export function skillWeb(hero: Pick<Hero, 'classId' | 'skills'>) {
+  const { rings, bridges } = webs[hero.classId];
+  const saved = new Set(hero.skills);
+  // Only an already disconnected entry in the persisted build gets to stay
+  // independent. A draft can never create a new exception by removing a link.
+  const parents = (n: Skill) => {
+    const approach = bridges.get(n.id);
+    if (!approach || (saved.has(n.id) && !approach.some((id) => saved.has(id)))) return n.parents;
+    return approach;
+  };
+  return { rings, parents };
+}
+
+export function skillRoute(hero: Hero, from: number[], target: Skill) {
+  const { parents } = skillWeb(hero);
+  const owned = new Set(from);
+  function visit(n: Skill): number[] {
+    if (owned.has(n.id)) return [];
+    const choices = parents(n).map((id) => visit(skillTree[id]));
+    const path = choices.sort((a, b) => skillCost(a) - skillCost(b))[0] ?? [];
+    return [...path, n.id];
+  }
+  return [...from.filter((id) => !target.excludes?.includes(id)), ...visit(target)];
+}
+
+export function refundSkill(hero: Hero, from: number[], target: Skill) {
+  const { parents, rings } = skillWeb(hero);
+  const keep = new Set(from);
+  keep.delete(target.id);
+  // Ring order, then catalog order within each cluster, is topological.
+  for (const ring of rings)
+    for (const group of ring)
+      for (const n of group) {
+        if (!keep.has(n.id)) continue;
+        const before = parents(n);
+        if (before.length && !before.some((id) => keep.has(id))) keep.delete(n.id);
+      }
+  return [...keep];
+}
+
 export const skillPoints = (hero: Hero) => 6 + Math.min(hero.level, 100) - 1;
 export const skillCost = (ids: number[]) =>
   ids.reduce((sum, id) => sum + (skillTree[id]?.cost ?? Infinity), 0);
 export function skillPreview(hero: Hero, ids: number[]): string {
+  const { parents } = skillWeb(hero);
   const selected = new Set(ids);
   if (selected.size !== ids.length) return 'A skill may only be selected once.';
   for (const id of ids) {
@@ -548,7 +646,8 @@ export function skillPreview(hero: Hero, ids: number[]): string {
     if (!node) return 'Unknown skill.';
     if (node.tree === 'class' && node.subject !== hero.classId)
       return 'Only ' + classes[node.subject].name + ' can study this path.';
-    if (node.parents.length && !node.parents.some((p) => selected.has(p)))
+    const before = parents(node);
+    if (before.length && !before.some((p) => selected.has(p)))
       return 'Connect ' + node.name + ' to an earlier node.';
     if (node.excludes?.some((p) => selected.has(p)))
       return 'Choose only one keystone in ' + node.branch + '.';

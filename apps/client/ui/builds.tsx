@@ -305,7 +305,7 @@ function Loadouts({ hero: h }: { hero: Hero }) {
       {h.loadouts.map((l, i) => {
         const issue = l.gear.some((id) => id && reserved.has(id))
           ? 'An item in this loadout is reserved for a listing or a trade.'
-          : skillPreview(h, l.skills);
+          : skillPreview({ ...h, skills: l.skills }, l.skills);
         return (
           <div class="buildBand stack" key={i}>
             <Head

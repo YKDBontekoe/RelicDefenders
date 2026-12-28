@@ -158,7 +158,7 @@ export function saveLoadout(h: Hero, index: number, name?: string) {
   });
 }
 export function restoreLoadout(p: Profile, h: Hero, loadout: Loadout) {
-  const problem = skillPreview(h, loadout.skills);
+  const problem = skillPreview({ ...h, skills: loadout.skills }, loadout.skills);
   requireRule(!problem, problem);
   h.skills = [...loadout.skills];
   h.defenses = [...loadout.defenses];

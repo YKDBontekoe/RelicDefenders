@@ -2,7 +2,7 @@ import { abilities, classes, defenses, maps, weapons } from '../content';
 import { countStats, effects, runeTypes, sets, statNames, tiers, uniqueOffset, uniques } from './catalog';
 import { codex } from './collection';
 import { requireRule } from './loot';
-import { skillTree } from './skills';
+import { skillTree, skillWeb } from './skills';
 import type { Stats } from '../sim/types';
 
 export function validateProgression() {
@@ -65,6 +65,27 @@ export function validateProgression() {
         );
     });
   }
+  classes.forEach((_, classId) => {
+    const { rings, parents } = skillWeb({ classId, skills: [] });
+    const seen = new Set<number>();
+    for (const [index, ring] of rings.entries())
+      for (const group of ring)
+        for (const n of group) {
+          requireRule(
+            !seen.has(n.id) && (n.tree !== 'class' || n.subject === classId),
+            'Invalid skill web membership.',
+          );
+          requireRule(
+            (index === 0 || parents(n).length > 0) && parents(n).every((id) => seen.has(id)),
+            'Broken skill web route.',
+          );
+          seen.add(n.id);
+        }
+    requireRule(
+      seen.size === skillTree.filter((n) => n.tree !== 'class' || n.subject === classId).length,
+      'Missing skill web entries.',
+    );
+  });
   skillTree.forEach((node, i) => {
     requireRule(node.id === i && node.cost > 0, 'Invalid skill id or cost.');
     check(node.stats);

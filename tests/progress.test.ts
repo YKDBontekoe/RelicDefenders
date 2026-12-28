@@ -31,6 +31,7 @@ import {
   skillCost,
   skillPoints,
   skillPreview,
+  skillRoute,
   skillTree,
   socketOf,
   styleEffects,
@@ -46,7 +47,7 @@ import {
   validateProgression,
   xpRequired,
 } from '../packages/progression';
-import type { Appearance, CraftAction, Skill } from '../packages/progression';
+import type { Appearance, CraftAction } from '../packages/progression';
 import { parseAction, parseSocial } from '../packages/db/validation';
 import { drop, fixture, reward } from './progress.fixture';
 
@@ -56,10 +57,10 @@ void test('all skill paths are reachable and alter the active build in their sco
   const f = fixture(),
     { p, h } = f;
   h.level = 100;
-  const path = (n: Skill): number[] => (n.parents.length ? [...path(skillTree[n.parents[0]]), n.id] : [n.id]);
   for (const node of skillTree) {
     h.classId = node.tree === 'class' ? node.subject : 2;
-    const selected = path(node);
+    h.skills = [];
+    const selected = skillRoute(h, [], node);
     assert.equal(skillPreview(h, selected), '', node.branch + ' ' + node.name);
     if (node.tree === 'ability') {
       if (node.subject >= 24) h.ultimate = node.subject;
@@ -85,6 +86,7 @@ void test('all skill paths are reachable and alter the active build in their sco
 
 void test('cross-class disciplines unlock and refund abilities, defenses and ultimates safely', () => {
   const { p, act, h } = fixture(0);
+  h.level = 100;
   for (const [kind, id] of [
     ['defense', 8],
     ['ability', 7],
@@ -95,7 +97,8 @@ void test('cross-class disciplines unlock and refund abilities, defenses and ult
     const node = skillTree.find(
       (n) => n.tree === (kind === 'defense' ? 'defense' : 'ability') && n.subject === id && n.unlock,
     )!;
-    act({ type: 'skills', hero: h.id, skills: [...h.skills, node.id] });
+    assert.throws(() => act({ type: 'skills', hero: h.id, skills: [node.id] }), /Connect/);
+    act({ type: 'skills', hero: h.id, skills: skillRoute(h, h.skills, node) });
     act(command);
   }
   let build = toLoadout(p)[0];

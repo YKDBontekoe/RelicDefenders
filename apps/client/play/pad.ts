@@ -98,7 +98,7 @@ export function gateHeld(frame: PadFrame, changed: boolean) {
 }
 
 const controls =
-  'button,input:not([type="hidden"]):not([type="color"]),select,textarea,a[href],[tabindex="0"]';
+  'button:not([data-roving][tabindex="-1"]),input:not([type="hidden"]):not([type="color"]),select,textarea,a[href],[tabindex="0"]';
 function enabled(el: HTMLElement) {
   if (
     !el.matches(controls) ||
@@ -165,6 +165,13 @@ function adjustField(el: HTMLElement, step: number) {
 // D-pad and stick navigate spatially. Bumpers traverse DOM order so grids,
 // narrow lists and columns beside editable fields remain fully reachable.
 function focusPad(root: ParentNode, current: HTMLElement, dx: number, dy: number, linear: number) {
+  // A composite control has a single tab stop. Let its arrow-key handler
+  // navigate inside it and keep bumpers available for leaving the group.
+  if (!linear && current.hasAttribute('data-roving')) {
+    const key = dx ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : dy > 0 ? 'ArrowDown' : 'ArrowUp';
+    current.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    return;
+  }
   if (dx && adjustField(current, dx)) return;
   const items = Array.from(root.querySelectorAll<HTMLElement>(controls)).filter(enabled);
   if (!items.length) return;

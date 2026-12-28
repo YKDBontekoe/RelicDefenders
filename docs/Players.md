@@ -239,7 +239,14 @@ New heroes start with **Aura** and **Trail** set to **Off**. Each [regional boss
 | Reaper    | Sweep through groups with the scythe. Kills restore Souls and health.                        |
 | Alchemist | Use launchers to cover a wide area. Elemental hits and reactions generate Catalysts.         |
 
-In **Skills**, preview paths and refunds, then choose **Apply skills**. Review any abilities or defenses you'll lose access to. Using weapons and defenses builds proficiency.
+Open **Skills** with **K**. Your hero starts at the center of one connected tree. You have six points at level 1 and gain one per level through level 100. Start with **Vigor** for health, **Arcanum** for abilities, **Siegecraft** for defenses, **Swift step** for movement, **Blood oath** for weapon damage or **Runesmith** for elemental damage. You can mix all six.
+
+- The label below each starting skill explains its focus. Zoom in to see labels on the outer branches. Hover over any skill to see its bonuses, penalties and equipment requirements. Tap or select a skill to keep its details open.
+- **Skill cost** covers that skill alone. **Total to reach** includes the cheapest route from your current plan and subtracts any refund for swapping keystones. A skill already in your plan costs zero extra points.
+- Drag to pan and scroll or pinch to zoom. **Show whole tree** reveals every branch. **Center on hero** takes you back. Search by skill, stat or tool and use the arrows to cycle through matches. With the tree focused, use the arrow keys or D-pad to move between skills. Use Tab or a bumper to leave the tree.
+- Select a skill to preview its effects and the cheapest route in gold. Either side of a junction opens the way out. **Learn** adds the route for the total shown. Expand the list of earlier skills to see each bonus. You can take only one of each pair of diamond-shaped keystones.
+- Review your bonuses in **My build**, then choose **Apply skills** to save. Refunds are free and also remove skills that lose their last connection. Previously saved builds keep their independent starting skills until you refund them or save a connecting route.
+- Weapon, ability and defense bonuses apply to that specific tool when equipped. To use another class’s ability or defense, learn its first skill, apply your plan, then select a slot and choose **Equip**. Using weapons and defenses builds proficiency.
 
 At hero level 100, extra XP goes toward **Account mastery**. You can choose **Prestige** to reset that hero to level one, refund skills and restore their starting abilities and defenses. You keep equipment, companions, mastery and proficiencies. Saved builds need enough skill points before you can apply them again.
 

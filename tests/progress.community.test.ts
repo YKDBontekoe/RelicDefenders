@@ -164,7 +164,7 @@ void test(
       await p.screenshot({ path: base + '/' + name + '.png' });
       const over = await p
         .locator(
-          '.marketLayout,.marketSide,.marketStock,.community,.buildColumns,.buildColumns>.panel,.buildRail,.buildSide',
+          '.marketLayout,.marketSide,.marketStock,.community,.skillInspector,.buildColumns,.buildColumns>.panel,.buildRail,.buildSide',
         )
         .evaluateAll((nodes) =>
           nodes
@@ -309,15 +309,63 @@ void test(
       assert.ok((await check()).runes.some((r) => r.level > 1));
       await open('skills', 'Skills');
       await screenshot(p, 'skills');
-      await press(p, /Learn ·/);
-      await p.getByLabel('Search all skills and stats').fill('Gravity well');
-      await press(p, /Learn ·/);
+      assert.equal(await p.locator('.skillTree').count(), 1);
+      assert.equal(await p.locator('.skillNode').count(), 1008);
+      const tooltip = p.getByRole('tooltip');
+      const skill = (id: number) => p.locator('.skillNode[data-skill="' + id + '"]');
+      assert.match(await skill(0).innerText(), /Survival/i);
+      await skill(5).hover();
+      await tooltip.getByText('+5% Healing').waitFor();
+      assert.equal(await p.locator('.hoverRoute circle.planned').count(), 4);
+      assert.equal(await tooltip.locator('.skillTotal b').innerText(), '4 points');
+      assert.equal(await tooltip.locator('.skillPrice b').first().innerText(), '1 point');
+      assert.equal(await skill(0).getAttribute('aria-pressed'), 'true');
+      assert.equal(await p.locator('.skillNode.active').count(), 0);
+      await skill(8).hover();
+      await tooltip.getByText('-5% Weapon damage').waitFor();
+      await tooltip.getByText('1 more point needed').waitFor();
+      await skill(60).click();
+      await tooltip.waitFor({ state: 'hidden' });
+      await p.locator('.skillDetail').getByText('+4% Defense power').waitFor();
+      await p.locator('.skillNode').nth(5).click();
+      await p.getByText('Includes 3 earlier skills').click();
+      await press(p, 'Learn · 4 points');
+      await skill(5).hover();
+      await tooltip.getByText('In your plan').waitFor();
+      assert.equal(await tooltip.locator('.skillTotal b').innerText(), '0 points');
+      await skill(8).hover();
+      assert.equal(await tooltip.locator('.skillTotal b').innerText(), '3 points');
+      await p.getByText('My build · 4 skills').click();
+      assert.match(await p.locator('.skillInspector .buildItem').innerText(), /\+5% Regeneration/);
+      assert.deepEqual((await check()).heroes[0].skills, []);
+      await press(p, 'Discard pending changes');
+      await press(p, 'Show whole tree');
+      await p.locator('.skillWorld[data-detail="far"]').waitFor({ state: 'attached' });
+      await screenshot(p, 'skills-overview');
+      await press(p, 'Center on hero');
+      const search = p.getByLabel('Search all skills and stats');
+      await search.fill('Gravity well');
+      assert.ok(await p.getByRole('button', { name: 'Learn · 8 points' }).isDisabled());
+      await p.getByText('You need 2 more points.').waitFor();
+      await store.settle(
+        a.id,
+        'eternal',
+        reward(await check(), { result: 'checkpoint', key: 'study', xp: 2000, loot: [], bosses: [] }),
+      );
+      await open('skills', 'Skills');
+      await press(p, 'Learn · 1 point');
+      await search.fill('Gravity well');
+      await press(p, 'Learn · 8 points');
       await screenshot(p, 'skills-cross');
       await press(p, 'Apply skills');
       await accept();
       await press(p, 'Equip');
       await settle(p);
       assert.equal((await check()).heroes[0].defenses[0], 7);
+      await open('skills', 'Skills');
+      assert.equal(await p.locator('.skillNode.active').count(), 8);
+      await p.getByText('My build · 8 skills').click();
+      assert.equal(await p.locator('.skillInspector .buildItem').count(), 5);
       await open('pets', 'Pet Sanctuary');
       await screenshot(p, 'pets');
       await press(p, /Bond/);
