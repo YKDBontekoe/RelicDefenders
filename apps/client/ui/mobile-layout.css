@@ -117,8 +117,8 @@
     max-width: calc(100vw - var(--left-pad) - var(--right-pad));
     flex-wrap: wrap;
   }
-  .shell header .walletToggle[aria-expanded='true'] + .money > span::before {
-    content: attr(title);
+  .shell header .walletToggle[aria-expanded='true'] + .money .currencyName {
+    display: block;
     color: var(--paper);
     padding-right: 1.26rem;
     margin-right: auto;

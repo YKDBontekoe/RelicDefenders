@@ -557,6 +557,13 @@ await scenario('Collection', async (create, step) => {
   step('creating a new guest with starter resources');
   const a = await create();
   await guest(a, 'Dawn');
+  for (const name of ['Gold', 'Essence', 'Rift Crystals', 'Valor Tokens']) {
+    const label = a.locator('header .currencyName').filter({ hasText: name });
+    await label.locator('..').hover();
+    await label.waitFor({ state: 'visible' });
+    await a.mouse.move(0, 0);
+    await label.waitFor({ state: 'hidden' });
+  }
   await pets(a, step);
   await starterForge(a, step);
   const bought = await source(a, step);

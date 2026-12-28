@@ -804,6 +804,29 @@ header .money {
   padding-right: 1rem;
   border-right: 1px solid var(--line);
 }
+header .money > span {
+  position: relative;
+  cursor: help;
+}
+.currencyName {
+  display: none;
+}
+.walletToggle[aria-expanded='false'] + .money > span:is(:hover, :focus-visible) .currencyName {
+  display: block;
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  padding: 0.35rem 0.7rem;
+  color: var(--paper);
+  background: var(--deep);
+  border: 1px solid var(--brass);
+  border-radius: 0.3rem;
+  box-shadow: 0 3px 10px #0006;
+}
 .shell {
   position: absolute;
   inset: 0;

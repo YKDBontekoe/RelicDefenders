@@ -190,14 +190,25 @@ export function ItemArt({ gear: g, size }: { gear: Pick<Gear, 'weapon' | 'slot' 
     </span>
   );
 }
-export function Purse({ balances }: { balances?: Partial<Money> }) {
+export function Purse({ balances, header = false }: { balances?: Partial<Money>; header?: boolean }) {
   const money = balances ?? profile.value?.money;
   return money ? (
     <div class="money">
       {currencies.map(
         (key) =>
           money[key] !== undefined && (
-            <span title={currencyNames[key]} class={key}>
+            <span
+              class={key}
+              title={header ? undefined : currencyNames[key]}
+              role={header ? 'group' : undefined}
+              aria-label={header ? currencyNames[key] : undefined}
+              tabIndex={header ? 0 : undefined}
+            >
+              {header && (
+                <span aria-hidden="true" class="currencyName">
+                  {currencyNames[key]}
+                </span>
+              )}
               <CurrencyMark coin={key} />
               {fmt(money[key])}
             </span>
@@ -220,7 +231,7 @@ export function HeaderPurse() {
       >
         <Coins />
       </button>
-      <Purse />
+      <Purse header />
     </>
   );
 }
