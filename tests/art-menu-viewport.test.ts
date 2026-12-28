@@ -41,10 +41,13 @@ await test('Compact previews keep all camp heroes visible on rotation and restor
     assert.ok(Math.abs(pivot.x - x - width / 2) < 0.001 && Math.abs(pivot.y - y - height / 2) < 0.001);
     for (let n = 1; n <= 4; n++) {
       const heroes = Array.from({ length: n }, (_, classId) => ({ classId }));
-      c.update({ mode: 'camp', heroes, preview }, w, h, dt);
-      for (const [cx, , cz] of c.campSlots.slice(0, n)) {
-        fit(c, preview, [cx, 0, cz]);
-        fit(c, preview, [cx, 2, cz]);
+      for (let selected = -1; selected < n; selected++) {
+        c.update({ mode: 'camp', heroes, preview, selected, reducedMotion: true }, w, h, dt);
+        for (const [cx, , cz] of c.campSlots.slice(0, n)) {
+          fit(c, preview, [cx, 0, cz]);
+          fit(c, preview, [cx, 2, cz]);
+          fit(c, preview, [cx, 2.19, cz]);
+        }
       }
     }
   }

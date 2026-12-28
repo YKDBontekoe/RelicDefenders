@@ -65,6 +65,42 @@ await test('Switching camp focus fades between real party slots and the companio
   assert.ok([frozen.look, frozen.dip, frozen.answer, frozen.lift, frozen.nod].every((value) => value === 0));
 });
 
+await test('Camp opens wide, moves toward the chosen slot and resets on return or solo play', () => {
+  const heroes = [{ classId: 2 }, { classId: 2 }, null, null];
+  for (const hz of [30, 60, 120]) {
+    const c = new Director();
+    const select = (selected: number, reducedMotion = false) => {
+      c.update({ mode: 'camp', heroes, selected, reducedMotion }, 1280, 720, 1 / hz);
+      const [x, , z] = c.campSlots[1];
+      return c.project(x, 0, z).y - c.project(x, 2, z).y;
+    };
+    const wide = select(0);
+    assert.equal(select(0), wide);
+    const first = select(1);
+    for (let i = 1; i < hz / 2; i++) select(1);
+    const close = select(1);
+    assert.ok(wide < first && first < close && close > wide * 1.08 && close < wide * 1.15);
+    assert.ok(c.eye[0] > 0);
+    const switching = select(0);
+    assert.ok(wide < switching && switching < close && c.eye[0] > 0);
+    const still = select(0, true);
+    assert.ok(still >= close && c.eye[0] < 0);
+    assert.equal(select(0, true), still);
+    assert.equal(select(1, true), still);
+    assert.ok(c.eye[0] > 0);
+    assert.equal(select(3), wide);
+    select(1, true);
+    c.update({ mode: 'title' }, 1280, 720, dt);
+    assert.equal(select(1), wide);
+    select(0, true);
+    const solo = { mode: 'camp' as const, heroes: [heroes[0]] };
+    c.update({ ...solo, selected: 0 }, 1280, 720, dt);
+    const eye = c.eye;
+    c.update(solo, 1280, 720, dt);
+    assert.deepEqual(c.eye, eye);
+  }
+});
+
 /** Inspect the same bind vertices and joint matrices submitted to the GPU.
  * A screen-space rectangle around the pivot would miss a blade or wing tip. */
 function bounds() {
