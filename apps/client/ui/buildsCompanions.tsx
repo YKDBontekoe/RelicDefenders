@@ -40,6 +40,7 @@ import {
   Art,
   Bar,
   Button,
+  CostLine,
   Head,
   HeroChoice,
   IconButton,
@@ -50,7 +51,7 @@ import {
   Tabs,
   useScene,
 } from './common';
-import { CostLine, GearRow, NoItems, SearchFilter, useSource, visitSource } from './buildsCommon';
+import { GearRow, NoItems, SearchFilter, useSource, visitSource } from './buildsCommon';
 
 function RuneSlot({ g, r, p }: { g: Gear; r?: Rune; p: Profile }) {
   const incompatible = !!r && runeTypes[r.kind].element > 0 && ![0, 12].includes(g.slot);

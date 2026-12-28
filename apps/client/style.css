@@ -644,6 +644,37 @@ header .icon:first-child svg {
 .step b {
   text-align: center;
 }
+.costLine {
+  background: #070d1766;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.3rem 0.75rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.costRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.6rem;
+  padding: 0.4rem 0;
+}
+.costRow + .costRow {
+  border-top: 1px solid var(--line);
+}
+.costRow strong {
+  color: var(--paper);
+}
+.costRow span {
+  grid-column: 1;
+  color: var(--soft);
+  font-size: 0.88em;
+}
+.costRow b {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  font-size: 0.94em;
+}
 .money {
   gap: 1.15rem;
   font: 590 1.01rem var(--cond);
@@ -803,6 +834,29 @@ header .crest {
 header .money {
   padding-right: 1rem;
   border-right: 1px solid var(--line);
+}
+header .money > span {
+  position: relative;
+  cursor: help;
+}
+.currencyName {
+  display: none;
+}
+.walletToggle[aria-expanded='false'] + .money > span:is(:hover, :focus-visible) .currencyName {
+  display: block;
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  padding: 0.35rem 0.7rem;
+  color: var(--paper);
+  background: var(--deep);
+  border: 1px solid var(--brass);
+  border-radius: 0.3rem;
+  box-shadow: 0 3px 10px #0006;
 }
 .shell {
   position: absolute;

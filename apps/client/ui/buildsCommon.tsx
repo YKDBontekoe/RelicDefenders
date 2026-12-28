@@ -2,16 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { effect } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import { ChevronRight, Crosshair, Search, Star } from 'lucide-preact';
-import {
-  canPay,
-  formatCost,
-  regions,
-  rollQuality,
-  tiers,
-  type Cost,
-  type Discovery,
-  type Gear,
-} from '../../../packages/progression';
+import { rollQuality, tiers, type Discovery, type Gear } from '../../../packages/progression';
 import { go, me, page, type Screen } from '../store';
 import { approachResident, visit, visitService } from '../play/visits';
 import { Button, ItemArt, Rule } from './common';
@@ -86,19 +77,6 @@ export function NoItems({ title, children }: { title: string; children?: Compone
       <Rule />
       <h3>{title}</h3>
       {children}
-    </div>
-  );
-}
-export function CostLine({ cost }: { cost: Cost }) {
-  const p = me();
-  return (
-    <div class="stack tight">
-      <strong class={canPay(p, cost) ? 'honey' : 'warn'}>{formatCost(cost)}</strong>
-      {cost.material !== undefined && (
-        <small>
-          {p.materials[cost.material]} {regions[cost.material]} owned
-        </small>
-      )}
     </div>
   );
 }
