@@ -1077,6 +1077,7 @@ export function consumeView(frame: Snapshot) {
     fireSequence: pulse?.seq,
     fireAlt: pulse?.alt,
     fireCharge: pulse?.charge,
+    fireInterval: pulse?.interval,
     decorPreview: decorPoint && { ...decorPoint, valid: !reason.peek() },
   };
 }

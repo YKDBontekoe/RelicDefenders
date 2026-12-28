@@ -103,6 +103,8 @@ export type View = Quality &
         fireSequence?: number;
         fireAlt?: boolean;
         fireCharge?: number;
+        /** Predicted fire interval in simulation ticks, including haste. */
+        fireInterval?: number;
         drops?: (Drop & { rarity?: number })[];
         home?: Home;
         decorPreview?: Decoration & { valid?: boolean };

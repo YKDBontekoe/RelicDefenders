@@ -5,7 +5,8 @@ import { packImpact } from '../../packages/content/impact';
 
 type MissionView = Extract<View, { mode: 'mission' }>;
 /** A repeatable release, impact and follow-through at default play distance.
- * Frame 20 is the camera exposure for a short capture. Benchmarks repeat
+ * Frame 20 exposes the first attack. A chain includes the full lead-in
+ * so the hero carries the previous pose into the next cut. Benchmarks repeat
  * the exchange, with a different set of victims in each volley. */
 export function firingSequence(view: MissionView, key: string) {
   const snap = view.snapshot;
@@ -17,8 +18,10 @@ export function firingSequence(view: MissionView, key: string) {
   const kill = key.includes('kill'),
     headshot = key.includes('weak');
   const alt = key.includes('beam');
+  const parry = weapon === 13 && key.includes('parry');
+  const block = parry || (weapon === 13 && (alt || key.includes('guard')));
   const crowd = key.includes('stress');
-  const age = Number(key.match(/age(\d+)/)?.[1] ?? (kill ? 17 : spec.melee ? 7 : 3));
+  const age = Math.min(120, Number(key.match(/age(\d+)/)?.[1] ?? (kill ? 17 : spec.melee ? 7 : 3)));
   hero.weapons[0] = weapon;
   hero.weapon = 0;
   hero.elements[0] = spec.element;
@@ -33,34 +36,72 @@ export function firingSequence(view: MissionView, key: string) {
   const facing = Math.atan2(victim.x - player.x, victim.z - player.z);
   const foes = crowd
     ? snap.enemies
-    : [
-        victim,
-        ...[-2.45, 3.54].map((x, i) => ({
-          ...exhibitEnemy(i ? 0 : 8, false),
-          x,
-          z: victim.z + 1.93,
-          id: 888 + i,
-        })),
-      ];
+    : snap.map === 10 && targetKind === 20
+      ? [victim]
+      : [
+          victim,
+          ...[-2.45, 3.54].map((x, i) => ({
+            ...exhibitEnemy(i ? 0 : 8, false),
+            x,
+            z: victim.z + 1.93,
+            id: 888 + i,
+          })),
+        ];
   const removed = new Set<number>();
-  const period = crowd ? 8 : 28;
-  return (n: number) => {
-    const frame = n - (20 - age);
+  const chain = spec.melee && !alt ? Number(key.match(/chain([123])/)?.[1] ?? 1) : 1;
+  const interval = spec.melee && alt ? Math.round(spec.interval * 1.8) : spec.interval;
+  const period = crowd ? 8 : chain > 1 ? interval : 28;
+  function fire(n: number) {
+    const frame = n - Math.max(0, 20 - age);
     const local = frame < 0 ? -1 : frame % (2 * period);
     snap.tick = 60 + Math.floor(frame / 2);
     const start = snap.tick - Math.floor(local / 2);
-    if (local < 0) {
+    hero.block = block && local >= 0;
+    if (local < 0 || (hero.block && !parry)) {
       snap.enemies = foes;
       return;
     }
     const tick = Math.floor(local / 2);
     const targets = crowd ? foes.slice(0, 66) : [victim];
-    if (!local) {
+    if (!local && !hero.block) {
       removed.clear();
-      player.lastShot = { tick: start, seq: start, weapon, alt, charge: 0, interval: spec.interval };
+      player.lastShot = { tick: start, seq: start, weapon, alt, charge: 0, interval };
     }
     if (local >= 0 && local % 2 === 0) {
       snap.effects = [];
+      if (alt && (weapon === 9 || weapon === 12) && tick < 10) {
+        const radius = spec.range * (weapon === 9 ? 1.6 : 3.5);
+        snap.effects.push({
+          id: 9372,
+          kind: 'shock',
+          owner: player.id,
+          weapon,
+          start,
+          end: start + 10,
+          x: player.x,
+          y: player.y + 1,
+          z: player.z,
+          to: { x: player.x, y: player.y, z: player.z + radius },
+          hostile: false,
+          radius,
+          element: spec.element,
+        });
+      }
+      if (parry) {
+        snap.effects.push({
+          id: 9371,
+          kind: 'shield',
+          owner: player.id,
+          start,
+          end: start + 12,
+          x: player.x,
+          y: player.y + 1,
+          z: player.z,
+          hostile: false,
+          radius: 1.35,
+          element: 0,
+        });
+      }
       for (const [j, foe] of targets.entries()) {
         const dead = kill && (!crowd || (j + Math.floor(frame / (2 * period))) % 4 === 0);
         const guard = foe.kind === 8;
@@ -74,7 +115,7 @@ export function firingSequence(view: MissionView, key: string) {
           pitch: view.pitch ?? 0,
           guard,
           weak: headshot,
-          interrupt: false,
+          interrupt: parry,
           broken: false,
           lethal: dead,
         });
@@ -142,5 +183,7 @@ export function firingSequence(view: MissionView, key: string) {
       }
       snap.enemies = removed.size ? foes.filter((f) => !removed.has(f.id)) : foes;
     }
-  };
+  }
+  fire.extraFrames = 2 * period * (chain - 1) + Math.max(0, age - 20);
+  return fire;
 }

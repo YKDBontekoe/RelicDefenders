@@ -2,7 +2,7 @@ import { vistas, hasVista } from './vistas';
 import { coverage, ground, markers } from './indicators';
 import { activationPhase } from './defense-motion';
 import { effects, enchantment } from './effects';
-import { weaponCue, Ejections, type Anchor } from './arms';
+import { weaponCue, Ejections, BladeTrails, type Anchor } from './arms';
 import { Discharge } from './discharge';
 import { weapons, enemies, defenses, maps } from '../../../packages/content';
 import { TerrainShift } from './terrain-shift';
@@ -41,7 +41,9 @@ function cutaway(stage: Stage, visible: number): Stage {
 }
 interface Motion extends Stride {
   release: Discharge;
+  trails: BladeTrails;
   lowered: number;
+  reloadTicks: number;
   pet?: V;
   petYaw?: number;
 }
@@ -193,13 +195,16 @@ export class MissionScene {
     // The authoritative cooldown can be a few ticks behind the input.
     // Keep the muzzle and strike pose responsive while snapshots catch up.
     const anchors = new Map<string, Anchor>();
+    for (const id of this.people.keys()) {
+      if (!snap.players.some((p) => p.id === id)) this.people.delete(id);
+    }
     for (const [index, p] of snap.players.entries()) {
       const h = p.deck[p.active];
-      if (!h || p.state === 'extracted' || p.state === 'dead') continue;
+      if (!h || p.state === 'extracted' || p.state === 'dead') {
+        this.people.delete(p.id);
+        continue;
+      }
       const self = p.id === view.me;
-      if (camera.entrance && camera.coversEntrance(point(p), 0.66, 1.97)) continue;
-      if (camera.dialogueBlend > 0.175 && (self || hypot(...sub(point(p), camera.eye)) < 4.8)) continue;
-      const visible = self ? camera.localOpacity : camera.foreground(point(p), 0.59, 1.926, 'peer');
       const hero = displayHero(h),
         spec = weapons[hero.weapon ?? 0];
       const state = this.people.get(p.id) ?? {
@@ -207,6 +212,8 @@ export class MissionScene {
         strafe: 0,
         speed: 0,
         release: new Discharge(),
+        trails: new BladeTrails(),
+        reloadTicks: 0,
         lowered: snap.map === 10 ? 1 : 0,
         x: p.x,
         z: p.z,
@@ -216,7 +223,14 @@ export class MissionScene {
       if (!self) release.sample(p, snap, e.dt);
       const yaw = self ? (view.yaw ?? p.yaw) : p.yaw;
       const speed = advanceStride(state, p, yaw, e.dt);
-      const reload = spec?.reload && h.reload ? clamp(1 - (h.reload - this.subTick) / spec.reload) : 0;
+      // The actual reload can be shorter than the catalogue animation
+      // when gear grants speed. Follow the remaining ticks from its start.
+      state.reloadTicks = h.reload ? max(h.reload, state.reloadTicks) : 0;
+      const reload = spec?.reload && h.reload ? clamp(1 - (h.reload - this.subTick) / state.reloadTicks) : 0;
+      // Advance the gesture even when the actor is hidden by a camera cut.
+      if (camera.entrance && camera.coversEntrance(point(p), 0.66, 1.97)) continue;
+      if (camera.dialogueBlend > 0.175 && (self || hypot(...sub(point(p), camera.eye)) < 4.8)) continue;
+      const visible = self ? camera.localOpacity : camera.foreground(point(p), 0.59, 1.926, 'peer');
       const near = self || hypot(...sub(point(p), camera.eye)) < 12;
       const surface = (x: number, z: number) => walkSurface(scene, snap.map, x, z, p.y);
       const level = surface(p.x, p.z);
@@ -234,10 +248,15 @@ export class MissionScene {
         !h.fire &&
         release.age > 0.961 &&
         !(self && (view.aiming || view.firing || view.focusEnemy != null));
-      state.lowered = peaceful ? (e.still ? 1 : 1 - (1 - state.lowered) * Math.exp(-e.dt * 7.53)) : 0;
+      if (peaceful) state.lowered = e.still ? 1 : 1 - (1 - state.lowered) * Math.exp(-e.dt * 7.53);
+      else if (spec?.melee && !e.still && state.lowered > 0) {
+        // Bring the blade in from a walk through town. Even a fast
+        // opening attack must have both hands in place by the cut.
+        state.lowered = max(0, min(state.lowered - 8 * e.dt, 1 - release.progress / 0.15, 1 - release.guard));
+      } else state.lowered = 0;
       contact(stage, shadow, 0.593, 0.511 / (1 + max(0, p.y - level)), 0.387, yaw);
       const body = cutaway(stage, visible);
-      const model = actor(body, T(p.x, p.y + feet, p.z, yaw), hero, {
+      const model: Anchor = actor(body, T(p.x, p.y + feet, p.z, yaw), hero, {
         surface,
         time: t + index * 0.757,
         battle: true,
@@ -248,19 +267,35 @@ export class MissionScene {
         step: state.gait,
         sidestep: state.strafe,
         strike: release.progress,
+        combo: release.combo,
+        carry: release.carry,
+        guard: e.still ? Number(h.block) : release.guard,
+        parry: e.still ? 0 : release.parry,
+        reducedMotion: e.still,
         shotAge: e.still ? undefined : release.age,
+        rotor: e.still ? 0 : release.rotor,
+        ready: release.ready,
+        charge: release.charge,
         kick: e.still ? 0 : release.kick,
         alt: release.alt,
         reload,
-        celebrate: snap.phase === 'victory',
+        celebrate: snap.phase === 'victory' && !release.progress,
         aim: self && view.aiming,
-        draw: h.draw,
+        draw: !h.block && release.age > 0.104 ? h.draw : 0,
         block: h.block,
         slide: p.slideTicks > 0,
         dodge: p.dodgeTicks > 0,
         down: p.state === 'down',
         detail: near && !e.low && !overhead ? 1 : 0,
       });
+      if (
+        spec?.melee &&
+        release.alt &&
+        release.progress &&
+        p.lastShot?.alt &&
+        p.lastShot.weapon === release.weapon
+      )
+        model.slam = { tick: p.lastShot.tick, progress: release.progress };
       anchors.set(p.id, model);
       if (!overhead) {
         weaponCue(
@@ -274,6 +309,7 @@ export class MissionScene {
           e,
           self,
           this.ejections,
+          state.trails,
         );
         if (p.state !== 'alive') continue;
         enchantment(body, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
