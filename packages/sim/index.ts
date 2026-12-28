@@ -20,15 +20,7 @@ import { build, runDefenses } from './defenses';
 import { controlText, tickMap, tickZones, useControl } from './encounters';
 import { advanceLifts, cageAt } from './lifts';
 import { HZ, bodyAt, move } from './move';
-import {
-  addPlayer,
-  allocate,
-  changeHero,
-  clockMember,
-  processRecovery,
-  reconnect,
-  updateDeck,
-} from './party';
+import { addPlayer, changeHero, clockMember, processRecovery, reconnect, updateDeck } from './party';
 import { claim, collectNearby, foundSecret, protect, settle } from './rewards';
 import { spawn, training } from './spawn';
 import {
@@ -103,7 +95,6 @@ export class Mission {
     a.sweep();
     a.world.players = a.world.players.filter((p) => p.id !== id);
     delete a.world.reports[id];
-    allocate(a);
     prepare(a);
     if (!playerCount(a) && a.members.size && !a.training) finish(a, false);
   }
@@ -294,30 +285,9 @@ function act(a: Arena, m: Member, c: Action): string | null {
       settle(a, m, 'extract');
       p.state = 'extracted';
       p.ready = false;
-      allocate(a);
       prepare(a);
       if (!playerCount(a)) finish(a, true);
       return null;
-    case 'offerDU': {
-      const other = a.members.get(c.to);
-      if (!other || other === m || !inPlay(other) || !other.view.connected)
-        return 'Select another active defender.';
-      if (p.du < c.amount) return 'Not enough spare Defense Units.';
-      other.data.offers = other.data.offers.filter((o) => o.from !== p.id);
-      other.data.offers.push({ from: p.id, amount: c.amount });
-      return null;
-    }
-    case 'acceptDU': {
-      const sender = a.members.get(c.from);
-      const offer = m.data.offers.find((o) => o.from === c.from);
-      m.data.offers = m.data.offers.filter((o) => o.from !== c.from);
-      if (!offer || !sender || !inPlay(sender)) return 'Offer expired.';
-      if (!c.accept) return null;
-      if (sender.view.du < offer.amount) return 'Units are no longer available.';
-      sender.view.du -= offer.amount;
-      p.du += offer.amount;
-      return null;
-    }
   }
 }
 

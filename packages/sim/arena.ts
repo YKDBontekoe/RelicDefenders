@@ -355,6 +355,14 @@ export class Arena {
       bossIntro: 0,
       objectives: [],
       players: [],
+      // Only live, permanent defenses occupy DU, even if their builder leaves.
+      get du() {
+        const mode = this.activity ?? this.config.mode;
+        if (mode === 1) return 0;
+        let free = mode === 7 ? 480 : 42 + 7 * this.map + (mode === 4 ? 54 : 0);
+        for (const t of this.towers) if (!t.temporary && t.hp > 0) free -= defenses[t.kind].du;
+        return free;
+      },
       towers: [],
       enemies: [],
       effects: [],

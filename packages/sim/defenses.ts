@@ -65,7 +65,6 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       temporary: false,
       repair: stats.repair,
     };
-    v.du -= def.du;
     if (!a.training) v.mana -= cost;
     a.addTower({ view: t, owner: m, stats, due: a.tick + 8, boost: 0, expires: 0 });
     a.fx('summon', t, 1, 16, { element: t.element, owner: v.id });
@@ -87,7 +86,6 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
     }
     case 'sell': {
       if (!a.training) v.mana += sellValue(t);
-      v.du += defenses[t.kind].du;
       t.hp = 0;
       a.sweep();
       break;

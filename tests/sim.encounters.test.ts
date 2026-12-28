@@ -464,13 +464,13 @@ void test('grid snapping follows inclined floors and wall-mounted turrets fire o
 });
 
 void test('switches may neither strand ceiling mounts nor grow temporary ice through placed defenses', () => {
-  arena(1, (a, m) => {
+  arena(1, (a) => {
     setState(a, 1);
     a.world.phase = 'prep';
     const hunter = addPlayer(a, 'hunter', 'Hunter', [basicHero(3)]);
     const x = { slot: 2, surface: 'ceiling' as const, yaw: 0, ...point(-14, 6, 3.95) };
     assert.match(validatePlacement(a.scene, a.world, hunter.view, x)!, /permanent/);
-    assert.ok(m.view.du > 0);
+    assert.equal(a.world.du, 49);
   });
   arena(4, (a, m) => {
     setState(a, 1);

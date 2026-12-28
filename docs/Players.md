@@ -181,7 +181,9 @@ Get everyone on the same server and in the same [realm](#keeping-your-save). For
 
 **Ready** works differently from travel. A wave can start as soon as more than half of the connected defenders are ready. In a party of two, that means both players. Tell the group before you press **Enter**.
 
-Divide the gates in **Party chat**. Ping a lane or use **Draw route** on the tactical map to leave a line for five seconds. Use **Offer DU** to give a builder more capacity. They must accept the offer.
+Divide the gates in **Party chat**. Ping a lane or use **Draw route** on the tactical map to leave a line for five seconds. Check **Shared DU** on the map before you build.
+
+**Your party shares Defense Units (DU).** Anyone can spend the remaining DU. Selling a defense or losing it in combat frees its DU for everyone. Mana stays with each player, and only the builder can manage a defense.
 
 **Revive a teammate** within 20 seconds of them going down. Stand within three metres and hold **F** for four uninterrupted seconds. Solo players get one automatic recovery per wave unless **Hardcore** is active.
 

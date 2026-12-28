@@ -17,6 +17,8 @@ An edit can replace or delete a field, update a subtree, resize a list, or map n
 
 ## Defense placement and firing
 
+In protocol 6, `Snapshot.du` gives every player the same remaining Defense Units. The [arena](../packages/sim/arena.ts) subtracts the cost of each surviving permanent defense from the current region's budget, even if its builder has left. The server checks this balance and the builder's `Player.mana` on each placement.
+
 `PrivateState.placement` mirrors the active hero's equipped slots and travels with the private costs. Each entry contains a kind, effective range in metres, full firing angle in radians and element. A hero switch refreshes both lists. A slot from a previous hero is ignored if the kind changed. A placed defense publishes its own range, angle, specialization and evolution for everyone to see. Moving preserves these values. The client never supplies them to the server.
 
 `Tower.activated` records the start tick of a confirmed attack, reflection or service. `Effect.tower` identifies direct effects that start on an animated mount. Piercing hits and secondary explosions keep their own origins. The [animation controller](../apps/client/render/defense-motion.ts) can finish a reload after the tracer has expired. Damage totals and local frame counts do not start a fresh attack. A relocation clears the old activation. All three new fields are optional for snapshot decoding. Rebuild both sides for the changed content revision.

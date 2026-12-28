@@ -2,7 +2,7 @@ import { maps, modifiers } from '../content';
 import { openingState } from '../content/layout';
 import { random } from '../content/random';
 import { type Arena, type Spawn, alive, buildOf, inPlay, playerCount } from './arena';
-import { allocate, initialMana, resetHeroes, spawnPlayer } from './party';
+import { initialMana, resetHeroes, spawnPlayer } from './party';
 import { bodyAt, HZ } from './move';
 import { closeWave, settle } from './rewards';
 import { spawn } from './spawn';
@@ -205,7 +205,6 @@ function advanceRegion(a: Arena) {
   w.towers = [];
   a.newGeometry();
   a.setCores();
-  allocate(a);
   let index = 0;
   for (const m of a.members.values())
     if (inPlay(m)) {

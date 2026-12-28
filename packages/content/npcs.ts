@@ -29,8 +29,7 @@ export const npcs: Npc[] = [
       },
       {
         question: 'How do we split the work?',
-        reply:
-          'Give each gate a name in chat. If a builder runs short, open the tactical map and offer them spare Defense Units. They’ll need to accept.',
+        reply: 'Give each gate a name in chat.',
       },
     ],
   },
