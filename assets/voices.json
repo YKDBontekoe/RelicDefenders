@@ -1,6 +1,7 @@
 {
   "hero0": {
     "speaker": "Resolute",
+    "sha256": "83bb58a7d38724e3b2f4d0648961ea48686e47d13514967ce50633def81da288",
     "cues": [
       {
         "start": 0.335,
@@ -36,6 +37,7 @@
   },
   "hero1": {
     "speaker": "Radiant",
+    "sha256": "39b5a4caf46482aff1aadc1f483d37b8a986f12b6fdce58ff5a1229b80a4de5c",
     "cues": [
       {
         "start": 0.335,
@@ -71,16 +73,19 @@
   },
   "hero2": {
     "speaker": "Rugged",
+    "sha256": "74aa0e026330126d42d691882d3ad6bc9fbbc7724c1dd65e3dd7cda1a5152385",
     "cues": [
       {
-        "start": 0.335,
-        "end": 3.335,
-        "text": "Gates are opening. Hold the line!"
+        "start": 0.365,
+        "end": 3.58,
+        "text": "Gates are opening. Hold the line!",
+        "separate": true
       },
       {
-        "start": 4.285,
-        "end": 6.385,
-        "text": "Defend the Heartstone!"
+        "start": 4.55,
+        "end": 6.77,
+        "text": "Defend the Heartstone!",
+        "separate": true
       },
       {
         "start": 7.335,
@@ -106,6 +111,7 @@
   },
   "hero3": {
     "speaker": "Quiet",
+    "sha256": "6b94f788e361c4a5613ebf93a0929fbaef7bfd8e765e0960e8d5b9fc1489f89d",
     "cues": [
       {
         "start": 0.335,
@@ -141,6 +147,7 @@
   },
   "resident0": {
     "speaker": "Captain Aveline",
+    "sha256": "83905c8a7e0c2c30db7e518737d74cf43cf8d1129ef8333fd9907c3ffa1ef90d",
     "cues": [
       {
         "start": 0.335,
@@ -161,6 +168,7 @@
   },
   "resident1": {
     "speaker": "Brann Copperhand",
+    "sha256": "8dc023f1ea20a60cbe9c8dbd740264f2cc9a4d049657569b037859fd5265daa0",
     "cues": [
       {
         "start": 2.5,
@@ -181,6 +189,7 @@
   },
   "resident2": {
     "speaker": "Ilyra Vale",
+    "sha256": "6e4b405e14555c4ddd86da059ccce0cafb812bd86d5a3fbb5c7d77a535cea629",
     "cues": [
       {
         "start": 0.72,
@@ -202,6 +211,7 @@
   },
   "resident3": {
     "speaker": "Nox",
+    "sha256": "ac5dc1b2d7837e57ba48b0a2bb008e3ebe2c887d062ac050cbaeea10c840cdc0",
     "cues": [
       {
         "start": 0.335,
@@ -222,6 +232,7 @@
   },
   "resident4": {
     "speaker": "Kael",
+    "sha256": "38eb5f07e27b543dd81eb9f1154249d810556b59b3ced736685839cfbb0a5956",
     "cues": [
       {
         "start": 0.335,
@@ -242,11 +253,13 @@
   },
   "resident5": {
     "speaker": "Pippa Moss",
+    "sha256": "b2cefee047783da975fa98beae77c5fc0c0fc6f28b2d8160d20d3230dcf0d6c1",
     "cues": [
       {
-        "start": 0.335,
-        "end": 3.985,
-        "text": "Soft voices, please. This egg just sneezed."
+        "start": 0.355,
+        "end": 4.4,
+        "text": "Soft voices, please. This egg just sneezed.",
+        "separate": true
       },
       {
         "start": 5.185,
@@ -262,6 +275,7 @@
   },
   "resident6": {
     "speaker": "Orin Bell",
+    "sha256": "8571bd7f9666a6ccdb8091085bb6cce3f8f729d46cc6a05a83f86e6234cb66b8",
     "cues": [
       {
         "start": 0.335,
@@ -283,6 +297,7 @@
   },
   "resident7": {
     "speaker": "Sera Flint",
+    "sha256": "3fc9e20d1cc787edb98cbfc31c2e9201359ced50165c0cb92aa4c6ecb9d00297",
     "cues": [
       {
         "start": 0.335,
@@ -304,11 +319,13 @@
   },
   "resident8": {
     "speaker": "Vaelor",
+    "sha256": "2490b98d35db4e2eab2d109c4b9970d3aa6b44eb8291330f01f1d372f25dba0e",
     "cues": [
       {
-        "start": 1.46,
-        "end": 5.585,
-        "text": "The far side is clear for a moment. Where shall I send you?"
+        "start": 0.18,
+        "end": 4.54,
+        "text": "The far side is clear for a moment. Where shall I send you?",
+        "separate": true
       },
       {
         "start": 6.785,
@@ -324,11 +341,13 @@
   },
   "resident9": {
     "speaker": "Mira Goldleaf",
+    "sha256": "2916d0452721e5a690ac09d1d73bb2f1f8e3261cb40d5945085e4fd9363c7dc4",
     "cues": [
       {
-        "start": 0.335,
-        "end": 5.285,
-        "text": "First look is free. So is the second, if you’re comparing prices."
+        "start": 0.375,
+        "end": 5.78,
+        "text": "First look is free. So is the second, if you’re comparing prices.",
+        "separate": true
       },
       {
         "start": 6.485,
@@ -344,6 +363,7 @@
   },
   "resident10": {
     "speaker": "Ledger",
+    "sha256": "b4d8aa781ce431d4cb1f18e64e6e2a04eca692f7b4411629b8721eb3c0d84668",
     "cues": [
       {
         "start": 0.335,
@@ -364,6 +384,7 @@
   },
   "resident11": {
     "speaker": "Tamsin Bolt",
+    "sha256": "43b022a05696ce12973db11166d573d005b1470d1876fd64773dd2714c9d4118",
     "cues": [
       {
         "start": 0.335,
