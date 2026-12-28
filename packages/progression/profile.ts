@@ -17,6 +17,7 @@ import {
   xpRequired,
 } from './build';
 import {
+  availableAppearance,
   buyCost,
   canonicalSlots,
   currencies,
@@ -29,6 +30,7 @@ import {
   rooms,
   runeCost,
   runeTypes,
+  styleUnlocked,
 } from './catalog';
 import {
   advance,
@@ -164,6 +166,8 @@ function addHero(p: Profile, a: Extract<Action, { type: 'create' }>, ctx: Source
 }
 function checkAppearance(p: Profile, appearance: Appearance) {
   requireRule(p.cosmetics.includes(appearance.armor), 'That armor style is locked.');
+  requireRule(styleUnlocked(p, 'aura', appearance.aura), 'That aura is locked.');
+  requireRule(styleUnlocked(p, 'trail', appearance.trail), 'That trail is locked.');
 }
 function changeSkills(h: Hero, skills: number[]) {
   const issue = skillPreview(h, skills);
@@ -303,7 +307,7 @@ export function applyAction(p: Profile, a: Action, ctx: Source) {
       break;
     case 'appearance': {
       const h = hero(a.hero);
-      const next = { ...h.appearance, ...a.appearance };
+      const next = { ...availableAppearance(p, h.appearance), ...a.appearance };
       checkAppearance(p, next);
       h.appearance = next;
       if (a.name) h.name = a.name;

@@ -132,6 +132,31 @@ export const armorSkins = [
   'Crown guard',
   'Runebound',
 ];
+// Keep the saved effect IDs in palette order. Each column names the boss
+// armor unlock that also grants this effect, shared across both realms.
+export const styleEffects = [
+  { name: 'Off', aura: 0, trail: 0 },
+  { name: 'Ember', aura: 1, trail: 6 },
+  { name: 'Ice', aura: 5, trail: 4 },
+  { name: 'Storm', aura: 7, trail: 8 },
+  { name: 'Grove', aura: 3, trail: 2 },
+  { name: 'Gold', aura: 9, trail: 10 },
+];
+export function styleUnlocked(p: Profile, kind: 'aura' | 'trail', id: number) {
+  return id === 0 || p.cosmetics.includes(styleEffects[id]?.[kind]);
+}
+/** Older heroes could select any effect. Keep those preferences dormant until earned. */
+export function availableAppearance(p: Profile, a: Appearance): Appearance {
+  return {
+    ...a,
+    aura: styleUnlocked(p, 'aura', a.aura) ? a.aura : 0,
+    trail: styleUnlocked(p, 'trail', a.trail) ? a.trail : 0,
+  };
+}
+export function styleReward(skin: number) {
+  const effect = styleEffects.find((e) => e.aura === skin || e.trail === skin);
+  if (skin && effect) return effect.name + (effect.aura === skin ? ' aura' : ' trail');
+}
 export const weaponSkins = ['Plain', 'Ivory', 'Copper', 'Verdant', 'Obsidian', 'Runic'];
 export const armorPrices = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 40, 60];
 // Starter palettes mirror the six illustrated portrait cells. No species or body changes combat stats.

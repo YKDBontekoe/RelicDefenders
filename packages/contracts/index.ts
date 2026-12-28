@@ -1,7 +1,7 @@
 import type { Config, Snapshot, Action } from '../sim/types';
 import type { CampaignAccess, Realm, Inspection } from '../progression/types';
 
-export const protocol = 5;
+export const protocol = 6;
 export type RunChoice = Omit<Config, 'seed' | 'runId'>;
 export type Intent = Action extends infer A ? (A extends unknown ? Omit<A, 'requestId'> : never) : never;
 export type Visibility = 'public' | 'private' | 'friends';

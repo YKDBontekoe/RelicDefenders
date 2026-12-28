@@ -213,8 +213,6 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('protect'), requestId, id: key }),
   z.strictObject({ type: z.literal('ping'), requestId, ...pos }),
   z.strictObject({ type: z.literal('draw'), requestId, points: z.array(z.strictObject(pos)).min(2).max(32) }),
-  z.strictObject({ type: z.literal('offerDU'), requestId, to: key, amount: i.min(1).max(500) }),
-  z.strictObject({ type: z.literal('acceptDU'), requestId, from: key, accept: z.boolean() }),
   z.strictObject({ type: z.literal('skip'), requestId }),
   z.strictObject({ type: z.literal('train'), requestId, kind: i.max(20) }),
   z.strictObject({ type: z.literal('visit'), requestId, facility: i.max(11) }),
@@ -275,7 +273,6 @@ export interface Player extends Body {
   deck: Hero[];
   active: number;
   mana: number;
-  du: number; // remaining
   ready: boolean;
   swap: number;
   state: 'alive' | 'down' | 'dead' | 'extracted';
@@ -432,6 +429,8 @@ export interface Snapshot {
   bossIntro: number; // ticks left
   objectives: Objective[];
   players: Player[];
+  /** Defense Units available to all builders in this region. */
+  readonly du: number;
   towers: Tower[];
   enemies: Enemy[];
   effects: Effect[];
@@ -473,7 +472,6 @@ export interface PrivateState {
   risk: Loot[];
   banked: Loot[];
   protectedId: string;
-  offers: { from: string; amount: number }[];
   bonuses: string[];
   prompt: string;
   /** Private server-confirmed conversation. Zero denotes the Great Hall captain. */

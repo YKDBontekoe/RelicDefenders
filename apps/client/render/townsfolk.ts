@@ -71,16 +71,12 @@ export function townsfolk(
     const y = walkSurface(lens.layout, 10, p.x, p.z, 0) + 0.012;
     const foot: V = [p.x, y, p.z];
     const d = hypot(...sub(lens.eye, [p.x, y + 1, p.z]));
-    // A passer-by between the shoulder camera and the hero must not hide an
-    // interaction or interrupt the framing of a service conversation.
-    if (d < 1.508 || (lens.dialogueBlend > 0.042 && d < 4.8)) continue;
-    const projected = lens.project(p.x, y + 1, p.z);
-    if (
-      projected.depth < 4 &&
-      abs(projected.x / lens.width - 0.418) < 0.114 &&
-      abs(projected.y / lens.height - 0.59) < 0.296
-    )
-      continue;
+    if (lens.dialogueBlend > 0.042 && d < 4.8) continue;
+    // A close camera can put a visitor ahead of the hero near the lens.
+    // Use the same camera-to-hero cutaway as other players.
+    const radius = 0.42 * a.width;
+    const visible = lens.foreground(foot, radius, 1.8 * a.height, 'peer');
+    if (!visible) continue;
     const encounter = view.encounter;
     if (me && encounter?.id === p.id && !e.still) {
       const blend = clamp(min(t - encounter.start, encounter.until - t) * 3.14);
@@ -89,25 +85,33 @@ export function townsfolk(
     const root = T(...foot, p.yaw, 0, 0, a.width, a.height, a.depth);
     const detail = d < (e.low ? 6.6 : 10.91) ? 1 : 0;
     const pose = visitorPose(p, root, t, me);
-    contact(stage, [p.x, y + 0.004, p.z], 0.42 * a.width, 0.68, 0.272, p.yaw);
-    stage.draw('visitor/' + p.id, (s) => visitorModel(s, p.id), root, 0xffffff, 1, 'opaque', pose, detail, {
-      kind: 'visitor',
-      id: p.id,
-    });
+    contact(stage, [p.x, y + 0.004, p.z], radius, 0.68 * visible, 0.272, p.yaw);
+    stage.draw(
+      'visitor/' + p.id,
+      (s) => visitorModel(s, p.id),
+      root,
+      0xffffff,
+      1,
+      'opaque',
+      pose,
+      detail,
+      { kind: 'visitor', id: p.id },
+      visible,
+    );
     if (v.trade === 'player') {
       for (let j = 0; j < 3; j++) {
         const gem = at(root, cascade(t, j));
         const c = [0xff7831, arc, 0xffd055][j];
-        mote(stage, gem, 0.119, c, 1);
-        halo(stage, lens, gem, 0.253, c, 0.77);
+        mote(stage, gem, 0.119, c, visible);
+        halo(stage, lens, gem, 0.253, c, 0.77 * visible);
         if (!e.low)
           for (let k = 1; k <= 6; k++)
-            mote(stage, at(root, cascade(t - 0.013 * k, j)), 0.067 - 0.008 * k, c, 1 - k * 0.14);
+            mote(stage, at(root, cascade(t - 0.013 * k, j)), 0.067 - 0.008 * k, c, (1 - k * 0.14) * visible);
       }
     } else if (v.trade === 'acolyte') {
       const spark = at(pose[handwork.main], [0, -0.304, 0]);
-      halo(stage, lens, spark, 0.352, edge, 0.61);
-      if (d < 12) stage.light(spark, edge, 1.836, 0.803);
+      halo(stage, lens, spark, 0.352, edge, 0.61 * visible);
+      if (d < 12) stage.light(spark, edge, 1.836, 0.803 * visible);
     } else if (v.trade === 'keeper') {
       const angle = p.yaw + 0.416 * sin(t * 1.16);
       const scout = at(root, [-0.832 + 0.143 * cos(t), 0, 0.46 + 0.175 * sin(t * 2.17)]);

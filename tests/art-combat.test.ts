@@ -13,6 +13,7 @@ import { confirmedContacts, surfaceDust } from '../apps/client/render/impacts';
 import { MissionScene } from '../apps/client/render/mission';
 import { regionStyle } from '../apps/client/render/regions';
 import { heartstones } from '../apps/client/render/shrines';
+import { traffic } from '../apps/client/render/square';
 import { type Stage, type Environment } from '../apps/client/render/pipeline';
 import { build, position, sub, at, T, type V, type M } from '../apps/client/render/sculpt';
 import { combatState, target } from './client.fixture';
@@ -779,6 +780,29 @@ await test('A charging Marshal cannot push the locked shoulder under the hero or
           }
         }
       }
+});
+
+await test('A courtyard visitor stays visible on approach and fades only when crossing behind the hero', () => {
+  const { snapshot, player, view, frame, draws } = fixture();
+  snapshot.map = 10;
+  snapshot.phase = 'fortress';
+  const visitor = traffic(0).find((p) => p.speed === 0)!;
+  view.smoothing = 0;
+  for (const shoulder of [1, -1] as const) {
+    view.shoulder = shoulder;
+    player.x = visitor.x - shoulder * 0.6;
+    for (const distance of [4.7, 2.4, 1.8]) {
+      view.distance = distance;
+      for (const gap of [2.4, 1.4, 0.9, -0.75, 0.9]) {
+        player.z = visitor.z - gap;
+        frame();
+        const [body] = draws('visitor/' + visitor.id);
+        assert.ok(body, `Missing visitor at gap ${gap} with camera distance ${distance}`);
+        if (gap > 0) assert.equal(body.coverage, 1);
+        else assert.ok(body.coverage > 0 && body.coverage < 1);
+      }
+    }
+  }
 });
 
 await test('An ally, tower and enemy on the lens fade with their attachments without changing gameplay', () => {

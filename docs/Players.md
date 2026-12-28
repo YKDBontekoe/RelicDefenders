@@ -181,7 +181,9 @@ Get everyone on the same server and in the same [realm](#keeping-your-save). For
 
 **Ready** works differently from travel. A wave can start as soon as more than half of the connected defenders are ready. In a party of two, that means both players. Tell the group before you press **Enter**.
 
-Divide the gates in **Party chat**. Ping a lane or use **Draw route** on the tactical map to leave a line for five seconds. Use **Offer DU** to give a builder more capacity. They must accept the offer.
+Divide the gates in **Party chat**. Ping a lane or use **Draw route** on the tactical map to leave a line for five seconds. Check **Shared DU** on the map before you build.
+
+**Your party shares Defense Units (DU).** Anyone can spend the remaining DU. Selling a defense or losing it in combat frees its DU for everyone. Mana stays with each player, and only the builder can manage a defense.
 
 **Revive a teammate** within 20 seconds of them going down. Stand within three metres and hold **F** for four uninterrupted seconds. Solo players get one automatic recovery per wave unless **Hardcore** is active.
 
@@ -219,6 +221,8 @@ Visitors can use services for their own heroes. The owner controls the fortress 
 ## Building a roster
 
 Use **Add hero** at camp to recruit into a roster of up to 24 heroes. Open **Heroes** to choose up to four for your active deck. Switch freely during preparation or once every 30 seconds in combat. Each hero in the deck earns XP and recovers off the field. A defense keeps its builder's stats after a switch.
+
+New heroes start with **Aura** and **Trail** set to **Off**. Each [regional boss](#regions-and-bosses) unlocks one effect alongside its armor for all your heroes in both realms. The Cinder Marshal unlocks the Ember aura and the Thorn Regent unlocks the Grove trail. Previous boss rewards count. Check **Loot** on the world map for each boss's effect, then go to **Heroes → Customize → Style** to equip it or turn it off.
 
 | Hero      | How to play                                                                                  |
 | --------- | -------------------------------------------------------------------------------------------- |

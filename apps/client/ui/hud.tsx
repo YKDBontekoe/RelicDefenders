@@ -326,7 +326,6 @@ function TopHud({ s, p }: PlayerView) {
         {p.buffs.map((v) => (
           <small class="glass">{v}</small>
         ))}
-        {pocket.value?.offers.length ? <Button onClick={toggleMap}>View DU offer</Button> : null}
       </div>
     </>
   );
@@ -487,7 +486,7 @@ function EquipmentHud({ s, p }: PlayerView) {
         )}
       </div>
       <div class="weaponHud glass">
-        {!weaponsOnly && <Supplies p={p} />}
+        {!weaponsOnly && <Supplies s={s} p={p} />}
         <button
           class={'gun' + (low ? ' low' : '')}
           aria-label={touchUI.value ? 'Switch weapon · ' + gun.name : undefined}

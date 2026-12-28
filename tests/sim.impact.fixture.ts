@@ -50,6 +50,7 @@ export function sampleFrame(tick: number, effects: Effect[] = []): Snapshot {
     bossIntro: 0,
     objectives: [],
     players: [],
+    du: 42,
     towers: [],
     enemies: [],
     effects,

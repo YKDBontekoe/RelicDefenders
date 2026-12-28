@@ -25,8 +25,6 @@ import { bodyAt, clamp, HZ } from './move';
 import type { Point } from '../content/layout';
 import type { Hero, HeroBuild, Player, Stat } from './types';
 
-export const duBudget = (a: Arena) =>
-  a.mode === 1 ? 0 : a.training ? 480 : 42 + 7 * a.world.map + (a.mode === 4 ? 54 : 0);
 export function initialMana(a: Arena, build: HeroBuild) {
   if (a.training) return 9999;
   if (a.mode === 1) return 0;
@@ -35,35 +33,6 @@ export function initialMana(a: Arena, build: HeroBuild) {
       (a.has(1) ? 0.7 : 1) *
       bonus(build.stats ?? {}, 'mana'),
   );
-}
-/** Current investment is respected. Redistribute unused DU on roster changes only. */
-export function allocate(a: Arena) {
-  const members = [...a.members.values()].filter(inPlay);
-  if (!members.length) return;
-  const spent = new Map<Member, number>();
-  let free = duBudget(a);
-  for (const t of a.structures)
-    if (!t.view.temporary && t.view.hp > 0) {
-      const du = defenses[t.view.kind].du;
-      spent.set(t.owner, (spent.get(t.owner) ?? 0) + du);
-      free -= du;
-    }
-  for (const m of a.members.values()) {
-    m.view.du = 0;
-    m.data.offers = [];
-  }
-  while (free-- > 0) {
-    let pick = members[0],
-      lowest = Infinity;
-    for (const m of members) {
-      const current = (spent.get(m) ?? 0) + m.view.du;
-      if (current < lowest) {
-        lowest = current;
-        pick = m;
-      }
-    }
-    pick.view.du++;
-  }
 }
 function normalize(a: Arena, incoming: HeroBuild[]) {
   if (!incoming.length || incoming.length > 4) throw Error('Select between one and four heroes.');
@@ -203,7 +172,6 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
     deck: deck.map(publicHero),
     active: 0,
     mana: initialMana(a, deck[0]),
-    du: 0,
     ready: false,
     swap: 0,
     state: 'alive',
@@ -228,7 +196,6 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
       risk: [],
       banked: [],
       protectedId: '',
-      offers: [],
       bonuses,
       prompt: '',
       report,
@@ -261,7 +228,6 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
   a.world.players.push(p);
   a.world.reports[id] = report;
   refreshPrivate(member);
-  allocate(a);
   return member;
 }
 export function updateDeck(a: Arena, m: Member, incoming: HeroBuild[]) {

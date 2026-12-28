@@ -399,7 +399,7 @@
     },
     {
       "path": "apps/client/render/townsfolk.ts",
-      "sha256": "1f38eab251fa99b1156aa160828abaf420d0474db2902869a1c369fcce30963d"
+      "sha256": "0845fb6a751c3c6ce47d9f926e017cdf738d387f229d170ab1740fc15ec1ea50"
     },
     {
       "path": "apps/client/render/trades.ts",
