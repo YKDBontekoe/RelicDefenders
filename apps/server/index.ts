@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { createClient } from 'redis';
 import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { validateContent } from '../../packages/content';
@@ -52,7 +53,19 @@ pool.on('error', (e) => console.error('Database', e.message));
 await app.register(formbody);
 await app.register(rateLimit, { global: false, max: 300, timeWindow: '1 minute' });
 let ready = false;
+const gate = process.env.RELIC_GATE;
+let validating = !!gate;
 let draining = false;
+let writes = 0;
+async function mutate<T>(operation: () => Promise<T>) {
+  if (draining || validating) throw failure('Update pending. Vault changes are paused.', 503);
+  writes++;
+  try {
+    return await operation();
+  } finally {
+    writes--;
+  }
+}
 let stopping = false;
 app.addHook('onRequest', async (req, res) => {
   res.header('Referrer-Policy', 'no-referrer');
@@ -66,6 +79,8 @@ app.addHook('onRequest', async (req, res) => {
         "; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; object-src 'none'",
     );
   if (req.url.startsWith('/api/')) {
+    if (validating && req.url.split('?')[0] !== '/api/release')
+      return res.code(503).send({ message: 'Validating game update.' });
     res.header('cache-control', 'no-store');
     if (!allowed(req.headers.origin)) return res.code(403).send({ message: 'Use the game origin.' });
     if (
@@ -95,13 +110,35 @@ app.setErrorHandler((err: Error & { statusCode?: number; code?: string }, req, r
   return res.code(400).send({ message: err.message?.slice(0, 200) || 'Request rejected.' });
 });
 app.get('/live', async () => ({ ok: true }));
+// Share the dependency probe across tabs during reconnect bursts.
+let probe: Promise<boolean> | undefined;
+function dependenciesReady() {
+  if (!probe) {
+    probe = Promise.all([pool.query('select 1'), redis.ping()])
+      .then(
+        () => true,
+        () => false,
+      )
+      .finally(() => {
+        setTimeout(() => {
+          probe = undefined;
+        }, 1000).unref();
+      });
+  }
+  return probe;
+}
 app.get('/ready', async (_, res) => {
   if (!ready || draining || !redis.isReady) return res.code(503).send({ ok: false });
-  await Promise.all([pool.query('select 1'), redis.ping()]);
+  if (!(await dependenciesReady())) return res.code(503).send({ ok: false });
   return { ok: true, content, protocol };
 });
 app.get('/metrics', async (_, res) => {
-  const stats = { ...metrics.report(rooms.size, active.size), draining: draining ? 1 : 0 };
+  const stats = {
+    ...metrics.report(rooms.size, active.size),
+    draining: draining ? 1 : 0,
+    managed: gate ? 1 : 0,
+    writes,
+  };
   return res.type('text/plain; version=0.0.4').send(
     Object.entries(stats)
       .map(([k, v]) => 'relic_' + k + ' ' + v)
@@ -109,6 +146,8 @@ app.get('/metrics', async (_, res) => {
   );
 });
 app.get('/api/release', async () => ({
+  healthy: ready && redis.isReady && !validating && (await dependenciesReady()) && !draining,
+  maintenance: validating ? 'validating' : draining ? 'draining' : 'open',
   build: process.env.RELIC_BUILD || undefined,
   content,
   protocol,
@@ -213,7 +252,7 @@ app.register(
         ['equip', 'deck', 'skills', 'pet', 'tool', 'prestige', 'loadout', 'create'].includes(data.action.type)
       )
         throw failure('Change the active deck at camp or headquarters.');
-      const profile = await store.act(id, data.realm, data.request, data.action as Action);
+      const profile = await mutate(() => store.act(id, data.realm, data.request, data.action as Action));
       active.get(id)?.refresh(profile);
       return profile;
     });
@@ -221,7 +260,9 @@ app.register(
       const { id } = await identity(req);
       const data = action.parse(req.body);
       requireStation(id, data.realm, 'social', data.action);
-      const social = await store.interact(id, data.realm, data.request, data.action as SocialAction);
+      const social = await mutate(() =>
+        store.interact(id, data.realm, data.request, data.action as SocialAction),
+      );
       active.get(id)?.updateBlocks(
         id,
         social.blocked.map((p) => p.id),
@@ -260,7 +301,8 @@ new Server({ transport, greet: false, gracefullyShutdown: false });
 registerGame({
   store,
   settlements,
-  draining: () => draining,
+  draining: () => draining || validating,
+  writing: () => writes > 0,
   authenticate: async (headers) => {
     const authId = (await session(headers))?.user.id;
     if (!authId) return;
@@ -296,12 +338,38 @@ await app.listen({ port, host: prod ? '0.0.0.0' : '127.0.0.1' });
 outbox.start();
 ready = true;
 console.log('Relic Defenders ready at ' + origin + ' • ' + content);
-process.on('SIGUSR2', () => {
-  if (stopping) return;
-  draining = !draining;
+function setDrain(value: boolean) {
+  if (stopping || draining === value) return;
+  draining = value;
+  for (const room of rooms.values()) room.updateMaintenance();
   console.log(
     draining ? 'Waiting for parties to finish. Reconnects stay available.' : 'Accepting new parties.',
   );
+}
+if (gate) {
+  // A read-only directory contains only the host's atomic admission decision.
+  // An unapproved candidate can pass dependency checks but cannot take seats.
+  const syncGate = () => {
+    if (stopping) return;
+    let state: string;
+    try {
+      state = readFileSync(gate, 'utf8').trim();
+    } catch {
+      // Fail closed on startup. A missing file must never evict a live party.
+      return;
+    }
+    const build = process.env.RELIC_BUILD;
+    if (state !== 'open ' + build && state !== 'drain ' + build) return;
+    validating = false;
+    setDrain(state === 'drain ' + build);
+  };
+  syncGate();
+  setInterval(syncGate, 500).unref();
+}
+// Keep legacy tooling safe even if it sends a toggle to a managed process.
+// Without a handler, the default action for SIGUSR2 can terminate Node.
+process.on('SIGUSR2', () => {
+  if (!gate) setDrain(!draining);
 });
 async function stop() {
   if (stopping) return;

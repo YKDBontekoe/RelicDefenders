@@ -1,4 +1,5 @@
-import { ColyseusSDK, type Room, type SeatReservation } from '@colyseus/sdk';
+import { countdown } from './maintenance';
+import { CloseCode, ColyseusSDK, type Room, type SeatReservation } from '@colyseus/sdk';
 import { decode } from '@msgpack/msgpack';
 import { batch } from '@preact/signals';
 import {
@@ -92,17 +93,20 @@ async function connect(admission: Partial<Admission>, key: number) {
   room = client;
   client.reconnection.enabled = false;
   client.onError((_, reason) => toast(reason || 'Room connection interrupted.', true));
-  client.onLeave(() => {
+  client.onLeave((code) => {
     if (key !== generation || room !== client) return;
     room = undefined;
     connected.value = false;
     stopVoice();
     clearInterval(pingTimer);
-    void restore(client.roomId, key);
+    if (code === CloseCode.SERVER_SHUTDOWN && party.peek()?.maintenance) void leave();
+    else void restore(client.roomId, key);
   });
   resetPrediction();
   client.onMessage('party', (data: Party) => {
+    if (room !== client || key !== generation) return;
     party.value = data;
+    countdown(data.maintenance?.seconds);
     syncVoice(data.voice);
     if (!destination.peek() || page.peek() !== 'world') destination.value = data.choice;
   });

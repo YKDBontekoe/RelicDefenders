@@ -133,7 +133,10 @@ export class Mission {
     if (m.requests.size > 4096) m.requests.delete(m.requests.keys().next().value!);
     return result;
   }
-  step() {
+  get beforeFirstWave() {
+    return this.a.world.phase === 'prep' && this.a.world.wave === 1;
+  }
+  step(holdStart = false) {
     const a = this.a,
       w = a.world;
     if (
@@ -147,7 +150,7 @@ export class Mission {
     w.tick++;
     advanceLifts(a);
     if (a.lastNotice <= a.tick) w.notice = '';
-    checkReady(a);
+    if (!holdStart || !this.beforeFirstWave) checkReady(a);
     if (a.inBattle) spawnWave(a);
     for (const entry of a.delayed) if (entry.at <= a.tick) entry.run();
     if (a.delayed.length) a.delayed = a.delayed.filter((d) => d.at > a.tick);

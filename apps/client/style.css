@@ -1335,3 +1335,23 @@ header .money > span {
 body:has(.conversation, .tactical, .placement, .chatbox) .closedCaptions {
   display: none;
 }
+
+.maintenance {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 85vw;
+  z-index: 9999;
+  pointer-events: none;
+  padding: 6px 12px;
+  background: #17192bf2;
+  color: #ffe4a0;
+  border: 1px solid #c9a264;
+  border-radius: 6px;
+  font:
+    600 clamp(12px, 1.4vw, 15px) Manrope,
+    sans-serif;
+  text-align: center;
+}

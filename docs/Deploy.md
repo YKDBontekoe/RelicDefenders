@@ -23,7 +23,9 @@ For a new attempt dispatch the workflow again from the current `main`. A GitHub 
 
 Cloudflare terminates HTTPS. A dedicated outbound tunnel sends the exact `/_release` path to `127.0.0.1:18087` and normal traffic to Caddy at `127.0.0.1:18086`. The listener accepts a signed POST. A run-specific status request exposes only completion status. Plain GET requests to `/_release`, `/metrics`, `/ready` and `/live` return 404 from outside. PostgreSQL, Redis and the game server have no published ports. The public stack uses Compose project `relicdefenders` with [the production override](../infra/release/host.yaml).
 
-[apply.sh](../infra/release/apply.sh) pulls the exact digest and checks the image revision label. The first run initializes private database volumes. On later changes the server stops accepting new parties, keeps existing rooms and reconnects alive, and waits up to 45 minutes for players to leave and pending, held and unwritten rewards to reach zero. Players in headquarters count as active. A timeout keeps the previous build and resumes admissions.
+[apply.sh](../infra/release/apply.sh) pulls the approved digest, checks the revision label and hashes the packaged assets in a read-only container without network access before touching admissions. The first run initializes private database volumes. On later changes the server blocks new parties, mission travel and profile or market edits. A live run can finish all waves and disconnected players can reclaim their seats. Headquarters, pre-combat lobbies and finished parties get a 60-second countdown. The server waits for saves and closes those rooms through normal teardown. Held rewards can still block replacement after a room disappears.
+
+Inspect the release service journal for five-second JSON samples. The installer requires draining=1 and zero rooms, players, pending, held and unwritten settlements and in-flight vault writes, both before and after the backup. A 45-minute drain timeout logs the blocking counts, keeps the old image and requests admission recovery. A timeout does not establish why a specific earlier release failed. Never force a swap to clear these counters.
 
 The installer takes a PostgreSQL custom-format dump and checks its contents list before replacing the game. It runs the new client and server from one image, waits for health, and verifies the commit, protocol, shared content and every served file against the manifest. Only after these checks is `.production/current` replaced. The prior successful image and commit are recorded in `.production/previous`. An identical image that is already healthy is a no-op.
 
@@ -32,6 +34,15 @@ The workflow polls for the exact run's completion, then verifies [the API](https
 ## Host preparation and maintenance
 
 These steps apply to initial provisioning or a reviewed change to the trusted host scripts. Routine game updates use GitHub. The workflow never installs new host scripts on its own.
+
+### Upgrade an existing receiver
+
+1. After review and merge, wait for the installer to be idle. Save the previous trusted scripts. Install the matching `infra/release/apply.sh`, `check.mjs`, `host.yaml` and `test_listener.py` from the reviewed revision as a set using the private directory below. Preserve the environment, receiver state, backups and volumes. Run the isolated policy tests and ShellCheck. The unchanged listener invokes the script per release. Do not recreate the running game to install these files.
+2. Use the normal owner-approved dispatch. The first drain still runs on the previous server, using its guarded SIGUSR2 fallback. Schedule a quiet window and ask players to leave headquarters. Existing clients cannot display a banner until they load the upgraded game. If the attempt times out, check the journal and previous build before retrying.
+3. The override mounts only `.production/admission` read-only. The installer atomically publishes a state and revision there. The replacement accepts dependency probes during validation but rejects player access until the host checks pass and it sees its own open revision. Confirm `/api/release` reports the expected build, `healthy: true` and `maintenance: "open"`. The **next** release uses the managed drain and resume path. Keep the matching installer and override together thereafter. A missing gate on startup leaves admissions closed. Investigate host mount permissions and the validated current revision before recovery.
+4. Time the drain from the first request to the `drained` event. The separate `replacement_validated` duration includes startup and verification. Measure user-visible API interruption with a separate availability probe. Active missions can extend drain time. Keep public receipts limited to run status.
+
+### Provisioning
 
 Use a Linux AMD64 Docker host with Compose supporting `!override` and `!reset`, systemd user services with lingering, `cloudflared`, Python 3.12 or newer with venv, Bash, curl, jq, OpenSSL and flock. The user needs Docker access. Verify the Cloudflare zone, anonymous pull access to the public game package on GitHub Container Registry, outbound HTTPS and the host clock. Keep existing application tunnels, ports and volumes separate.
 
