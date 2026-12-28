@@ -289,7 +289,7 @@ function melee(a: Arena, attack: Attack, power: number, range: number, alt: bool
   }
   if (alt && id === 10) {
     const d = direction(p.yaw);
-    slideBody(p, a.scene, d.x * 6, d.z * 6);
+    slideBody(p, a.scene, d.x * 6, d.z * 6, false, { world: a.world, decor: m.decor });
     p.dodgeTicks = 6;
     a.fx('dash', attack.origin, 1, 13, { owner: p.id, to: p });
   }

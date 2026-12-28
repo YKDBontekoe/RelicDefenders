@@ -614,3 +614,25 @@ void test('the last saved Campaign victory opens travel without a reconnect or a
     assert.equal(client.all('receipt').length, 1);
   }
 });
+
+void test('a visitor only collides with furnishings they can see', async (t) => {
+  const { room, a, b, join, tick, send } = harness(t);
+  a.home.decor.push({ id: randomUUID(), kind: 4, variant: 0, x: -1.7, y: 0, z: -6, yaw: 0 });
+  await join(a);
+  const visitor = await join(b);
+  const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+  const hero = arena.members.get(b.id)!.view;
+  let seq = 0;
+  function walk(n: number) {
+    for (let i = 0; i < n; i++) {
+      send(visitor, 'i', { seq: ++seq, x: 0, z: 1, yaw: 0, pitch: 0 });
+      tick(seq);
+    }
+  }
+  walk(20);
+  assert.ok(hero.z > -7 && hero.z < -6.8, String(hero.z));
+  room.updateBlocks(a.id, [b.id]);
+  assert.equal(visitor.last<Party>('party').home, undefined);
+  walk(10);
+  assert.ok(hero.z > -6);
+});

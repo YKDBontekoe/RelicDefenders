@@ -36,14 +36,14 @@ const faceDepth = (r: number) => 0.024 + 0.246 * Math.sqrt(r / aperture);
 /** A solid fan closes the entire arch. Fitting the glow into this recess
  * avoids a camera-facing disk intersecting the lintel or the foot of the gate. */
 export function portalChamber(s: Sculpt, r: Region) {
-  const lip = 0xff7542;
+  const lip = blend(0xd76b46, r.metal, 0.32);
   const jamb = 2.067,
     spring = 2.4;
   const atRim = (a: number): V => [jamb * sin(a), spring + jamb * cos(a), -0.063];
   const pupil: V = [0, axis, -0.063];
   const a: V = [-jamb, 0, -0.063],
     b: V = [jamb, 0, -0.063];
-  const shade = 0x291832;
+  const shade = blend(0x39263b, r.roof, 0.36);
   s.tri(a, b, pupil, shade, Mat.Flat);
   s.tri(atRim(-PI / 2), a, pupil, shade, Mat.Flat);
   s.tri(b, atRim(PI / 2), pupil, shade, Mat.Flat);
@@ -62,7 +62,7 @@ export function portalChamber(s: Sculpt, r: Region) {
     bowl,
     (u, v) => {
       const heat = 0.16 + 0.76 * v * v + 0.072 * sin(u * TAU * 5 + v * 7) + 0.051 * cos(u * TAU * 3 - v * 5);
-      return blend(0x160d36, 0xee4230, heat);
+      return blend(shade, 0xb44737, heat);
     },
     Mat.Flat,
     true,
@@ -85,7 +85,7 @@ export function portalChamber(s: Sculpt, r: Region) {
       false,
       0x864238,
     );
-    s.ring([0, 0.327, 0], 1.585, 0.115, lip, Mat.Light, n);
+    s.ring([0, 0.327, 0], 1.542, 0.062, lip, Mat.Flat, n);
     s.ring([0, 0.365, 0], 1.713, 0.044, r.metal, Mat.Brass, n);
     // The eight clasp stones point down the throat of the portal.
     for (let i = 0; i < 8; i++) {
@@ -112,7 +112,7 @@ export function portalChamber(s: Sculpt, r: Region) {
           true,
           r.metal,
         );
-        s.tri([-0.073, 0.443, 1.691], [0.073, 0.443, 1.691], [0, 0.454, 1.498], ember, Mat.Hot);
+        s.tri([-0.073, 0.443, 1.691], [0.073, 0.443, 1.691], [0, 0.454, 1.498], lip, Mat.Light);
         if (!s.detail) return;
         // Interrupted gilding and red runes are flush with the outer collar.
         for (const d of sides) {
@@ -171,15 +171,15 @@ function streamers(s: Sculpt) {
       2,
       (u, v) => {
         const r = 0.139 + 1.317 * u;
-        const width = (0.033 + sin(PI * u) ** 0.802) * (wide ? 0.635 : 0.412);
+        const width = (0.033 + sin(PI * u) ** 0.802) * (wide ? 0.52 : 0.31);
         const a = initial + 4.14 * Math.sqrt(u + 0.091) + 0.081 * sin(9 * u + i) + v * width;
         return [r * cos(a), r * sin(a), faceDepth(r) + 0.042 + 0.011 * sin(v * PI)];
       },
       (u, v) => {
-        if (v === 0.5) return blend(0xf34021, 0xffd079, Math.sin(u * PI) * 0.91);
-        return v === 0 ? 0xc22327 : 0x740f30;
+        if (v === 0.5) return blend(0xcb5035, 0xffac69, sin(u * PI));
+        return v === 0 ? 0xad3833 : 0x702637;
       },
-      Mat.Light,
+      Mat.Flat,
     );
     if (!s.detail) continue;
     s.patch(
@@ -190,12 +190,12 @@ function streamers(s: Sculpt) {
           a = initial + 4.14 * Math.sqrt(0.271 + u * 0.785) - 0.171 + v * (0.01 + 0.045 * sin(u * PI));
         return [r * cos(a), r * sin(a), faceDepth(r) + 0.067];
       },
-      (u) => blend(0xab122d, 0xff8143, sin(PI * u)),
-      Mat.Light,
+      (u) => blend(0x933335, 0xee8550, sin(PI * u)),
+      Mat.Flat,
     );
   }
   s.group(T(0, 0, 0.129, 0, PI / 2), () => {
-    s.ring(O, 0.195, 0.037, ember, Mat.Hot, 24);
+    s.ring(O, 0.195, 0.037, 0xe87548, Mat.Light, 24);
     s.ring([0, 0.01, 0], 0.161, 0.161, 0x100b24, Mat.Flat, 24);
   });
 }
@@ -206,7 +206,7 @@ export function spawnVortex(stage: Stage, atGate: V, yaw: number, index: number,
   stage.draw(
     'spawn vortex',
     streamers,
-    multiply(mount, T(0, axis, 0, 0, 0, t * 0.752 + index)),
+    multiply(mount, T(0, axis, 0, 0, 0, t * 0.42 + index)),
     0xffffff,
     1,
     'opaque',
@@ -214,10 +214,17 @@ export function spawnVortex(stage: Stage, atGate: V, yaw: number, index: number,
     e.low ? 0 : 1,
   );
   if (e.low || e.still) return;
-  for (let i = 0; i < 7; i++) {
-    const q = (i * 0.183 + t * 0.459) % 1;
+  for (let i = 0; i < 4; i++) {
+    const q = (i * 0.27 + t * 0.31) % 1;
     const a = TAU * q + t * 0.361 + i * 0.118;
     const rad = 1.194 - q * 0.768;
-    mote(stage, at(mount, [rad * sin(a), axis + rad * cos(a), 0.408 + q]), 0.048, ember, 1 - q, 1.227);
+    mote(
+      stage,
+      at(mount, [rad * sin(a), axis + rad * cos(a), 0.408 + q]),
+      0.036,
+      ember,
+      0.7 * (1 - q),
+      1.227,
+    );
   }
 }

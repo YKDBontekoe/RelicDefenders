@@ -151,7 +151,7 @@
     },
     {
       "path": "apps/client/render/crossings.ts",
-      "sha256": "ee24cf30a93a8b35484cb50e0e3e31c81fb606e75c962394786b7ba4bdcd87f6"
+      "sha256": "377e23816d2d3e3677e1f58a3703dd861533aec9e8e4b159a91d49532aa29f43"
     },
     {
       "path": "apps/client/render/decorations.ts",
@@ -171,7 +171,7 @@
     },
     {
       "path": "apps/client/render/defense-site.ts",
-      "sha256": "5c0a312cdd56763d1dc6d3466c19208282e97972002fd6944ac558c9b412dc14"
+      "sha256": "1b4d31240d2172df1a71428a654cf364bc60af68264fa540b3f35e619acd8ef7"
     },
     {
       "path": "apps/client/render/details.ts",
@@ -215,7 +215,7 @@
     },
     {
       "path": "apps/client/render/fortifications.ts",
-      "sha256": "1ce7aa648d1db9a61e6f52261617405991bab8858218851feda91602b188152f"
+      "sha256": "5e786c710e9bb37f0362bda722a71c3be5b81e7b3abdf1db2f17f41eedea082d"
     },
     {
       "path": "apps/client/render/fortress.ts",
@@ -319,7 +319,7 @@
     },
     {
       "path": "apps/client/render/portals.ts",
-      "sha256": "f20e7a84dd05797bcd292e941b5a95c8fd3dafcc7945b800b866539d9902c748"
+      "sha256": "90ff2b71de40d42dd9956c5c8a5a34af5f3ab428e2b5efbf7cf2a60ef995ee27"
     },
     {
       "path": "apps/client/render/portraits.ts",
@@ -347,7 +347,7 @@
     },
     {
       "path": "apps/client/render/roads.ts",
-      "sha256": "f26187c1d6422321476040c4edf89335000162a0be253ae9ecf1372a607adec4"
+      "sha256": "c72a0485d26019c0a14073e0f825f838213b8db7816143f6e18edbc921d9a349"
     },
     {
       "path": "apps/client/render/sanctuary.ts",
@@ -359,11 +359,11 @@
     },
     {
       "path": "apps/client/render/sculpt.ts",
-      "sha256": "b7fdf7f60ee0f52f67335957871b6cc453f291178990f8f6a0428f181b332094"
+      "sha256": "ec19ac65b3cc96fa733587623348e04924363710084ab2de237a5cebe64df59f"
     },
     {
       "path": "apps/client/render/shaders.ts",
-      "sha256": "7b58314a15f2a18b98b4ba008f365eed9fc79f724f86efb4d78c2f16346ff3e4"
+      "sha256": "777acf2e1de6c2069c70be652c00d58f140a16a1ca7c4771a6d121f3ecd58da5"
     },
     {
       "path": "apps/client/render/showcase.ts",

@@ -967,7 +967,8 @@ function preview(s: Snapshot, p: Player) {
   const moving = move == null ? undefined : s.towers.find((t) => t.id === move);
   const kind = moving?.kind ?? p.deck[p.active].defenses[slot];
   spot = { ...placement, slot, surface: hit.surface, id: move };
-  reason.value = validatePlacement(scene(s), s, p, spot, pocket.peek()?.costs) || '';
+  const furnishings = s.map === 10 ? party.peek()?.home?.home.decor : undefined;
+  reason.value = validatePlacement(scene(s), s, p, spot, pocket.peek()?.costs, furnishings) || '';
   const def = defenses[kind];
   if (def)
     ghost = {
