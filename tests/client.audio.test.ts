@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { period, soundtrack, type Layer } from '../apps/client/play/soundtrack';
 import { footfall, soundFor, spatial, weaponCue } from '../apps/client/play/audioEffects';
 import { recorded, heroLines } from '../apps/client/play/lines';
@@ -36,6 +37,18 @@ void test('music, atmosphere and dialogue have complete published audio coverage
       .sort(),
     names.map((k) => k + '.mp3').sort(),
   );
+});
+
+void test('each speaker keeps the reviewed recordings in cue order', () => {
+  const takes: Record<string, { speaker: string; cues: unknown[]; sha256: string }> = JSON.parse(
+    readFileSync('assets/voices.json', 'utf8'),
+  );
+  for (const [id, { speaker, cues, sha256 }] of Object.entries(takes)) {
+    const hash = createHash('sha256');
+    for (const index of cues.keys())
+      hash.update(readFileSync(`apps/client/public/voices/${id}-${index}.mp3`));
+    assert.equal(hash.digest('hex'), sha256, `Review all lines for ${speaker} together`);
+  }
 });
 
 void test('battle music builds with pressure and boss phases and returns to a region or the hearth', () => {
