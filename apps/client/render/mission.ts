@@ -25,7 +25,7 @@ import type { Director } from './camera';
 import type { Region } from './regions';
 import { type V, T, Mat, PI, point, hypot, atan2, clamp, sin, cos, min, max, sub, lerp } from './sculpt';
 import { displayHero, actor } from './actors';
-import { advanceStride, walkSurface, type Stride } from './locomotion';
+import { advanceStride, Traversal, travelResetDistance, walkSurface, type Stride } from './locomotion';
 type Mission = Extract<View, { mode: 'mission' }>;
 /** Apply one visibility threshold to the entire articulated model, its
  * weapon and attachments. Game cues and targeting stay independent. */
@@ -40,6 +40,7 @@ function cutaway(stage: Stage, visible: number): Stage {
   };
 }
 interface Motion extends Stride {
+  travel: Traversal;
   release: Discharge;
   trails: BladeTrails;
   lowered: number;
@@ -208,6 +209,7 @@ export class MissionScene {
       const hero = displayHero(h),
         spec = weapons[hero.weapon ?? 0];
       const state = this.people.get(p.id) ?? {
+        travel: new Traversal(),
         gait: index * 0.63,
         strafe: 0,
         speed: 0,
@@ -220,8 +222,12 @@ export class MissionScene {
       };
       this.people.set(p.id, state);
       const release = self ? camera.release : state.release;
-      if (!self) release.sample(p, snap, e.dt);
       const yaw = self ? (view.yaw ?? p.yaw) : p.yaw;
+      if (!self) {
+        release.sample(p, snap, e.dt);
+        if (hypot(state.x - p.x, state.z - p.z) > travelResetDistance) state.travel = new Traversal();
+        state.travel.sample(p, yaw, e.dt, !!e.still);
+      }
       const speed = advanceStride(state, p, yaw, e.dt);
       // The actual reload can be shorter than the catalogue animation
       // when gear grants speed. Follow the remaining ticks from its start.
@@ -263,6 +269,7 @@ export class MissionScene {
         lowered: state.lowered,
         pitch: self ? view.pitch : p.pitch,
         speed: state.speed,
+        travel: self ? camera.travel : state.travel,
         jump: !p.grounded,
         step: state.gait,
         sidestep: state.strafe,
@@ -283,8 +290,6 @@ export class MissionScene {
         aim: self && view.aiming,
         draw: !h.block && release.age > 0.104 ? h.draw : 0,
         block: h.block,
-        slide: p.slideTicks > 0,
-        dodge: p.dodgeTicks > 0,
         down: p.state === 'down',
         detail: near && !e.low && !overhead ? 1 : 0,
       });

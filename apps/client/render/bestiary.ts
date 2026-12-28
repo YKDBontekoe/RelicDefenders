@@ -38,7 +38,17 @@ import { burrower, leech, wispHeart, falseChest } from './bestiary-oddities';
 import { hound, onFourLegs } from './bestiary-hounds';
 import { flyingBeast } from './bestiary-wings';
 import { knight, armored } from './bestiary-knights';
-import { march, marchPivot, shadowFeet, stepLength } from './bestiary-motion';
+import {
+  attackStroke,
+  march,
+  marchPivot,
+  fitRoadRamp,
+  roadContact,
+  roadHeight,
+  shadowFeet,
+  stepLength,
+  stepSpan,
+} from './bestiary-motion';
 import { reactionFor, rememberPose } from './bestiary-reactions';
 export { prepareBestiary, drawFallen } from './bestiary-reactions';
 
@@ -138,6 +148,11 @@ function plate(s: Sculpt, p: V, r: number, h: number, c: number, trim = brass) {
 type Motion = {
   time: number;
   clock: number;
+  ambient: number;
+  yaw: number;
+  bank: number;
+  speed: number;
+  span: number;
   x: number;
   z: number;
   step: number;
@@ -168,6 +183,11 @@ function track(
     s = {
       time: e.time,
       clock: 0,
+      ambient: e.time,
+      yaw: m.yaw,
+      bank: 0,
+      speed: 0,
+      span: stepLength,
       x: m.x,
       z: m.z,
       step: options.step ?? m.id * 1.41,
@@ -185,23 +205,36 @@ function track(
     }
   }
   const dt = e.still ? e.dt : max(0, e.time - s.time);
-  s.clock += dt;
   const distance = min(dt * 7, hypot(m.x - s.x, m.z - s.z));
-  const motion = m.tell || m.frozen || idle ? 0 : clamp(distance / (max(0.003, dt) * 1.36));
+  const turn = m.yaw - s.yaw;
   s.time = e.time;
+  s.yaw = m.yaw;
   s.x = m.x;
   s.z = m.z;
-  s.stride += clamp(dt * 13) * (motion - s.stride);
-  if (options.step !== undefined && !idle) s.stride = 1;
-  if (!m.frozen) {
-    s.step =
-      options.step ?? s.step + distance * (walking ? PI / (stepLength * r) : m.boss >= 0 ? 2.16 : 3.85);
+  if (m.frozen) {
+    // An interrupted tell can end while the actor is immobilized. Don't
+    // manufacture a release when the frozen pose begins moving again.
+    if (!m.tell) s.winding = false;
+    return s;
   }
+  s.clock += dt;
+  if (!e.still) s.ambient += dt;
+  const speed = m.tell || idle || !dt ? 0 : distance / dt;
+  const response = 1 - Math.exp(-dt * 18);
+  s.speed += response * (speed - s.speed);
+  s.stride += response * (clamp(speed / 0.96) - s.stride);
+  if (options.step !== undefined && !idle) s.stride = 1;
+  s.bank =
+    e.still || idle
+      ? 0
+      : clamp(s.bank * Math.exp(-dt * 8) + Math.atan2(sin(turn), cos(turn)) * s.stride, -1, 1);
+  s.span = stepSpan(s.speed, r);
+  s.step = options.step ?? s.step + distance * (walking ? PI / (s.span * r) : m.boss >= 0 ? 2.16 : 3.85);
   if (m.tell > 0 && !idle) {
-    s.wind = s.winding ? min(1, s.wind + dt * 2.7) : 0.36;
+    s.wind += (1 - s.wind) * (1 - Math.exp(-max(dt, s.winding ? 0 : e.dt) * 12));
     s.winding = true;
   } else {
-    if (s.winding && !m.frozen && !reaction?.interrupt) s.release = s.clock;
+    if (s.winding && !reaction?.interrupt) s.release = s.clock;
     if (reaction?.interrupt) s.release = -20;
     s.winding = false;
     s.wind = max(0, s.wind - dt * (reaction?.interrupt ? 13 : 9));
@@ -226,22 +259,29 @@ function animate(
   const giant = kind === 17 || boss === molten || boss === mill;
   const walking = kind === 2 || ashClan(kind) || armored(kind, boss) || beast;
   const s = track(camera, m, e, options, r, walking || giant, reaction);
-  const t = (m.frozen ? 0 : e.time) + m.id * 0.422;
+  const t = s.ambient + m.id * 0.422;
   const still = options.inspect || m.frozen;
   const flyer = kind === 7 || boss === roc;
   const floating = kind === 16 || kind === 18 || boss === architect || boss === astronomer;
-  const wind = still ? 0 : s.wind;
-  const strike = still ? 0 : sin(PI * clamp((s.clock - s.release) / 0.32));
+  const heavy = giant || kind === 1 || boss === sovereign;
+  const wind = s.wind;
+  const strike = attackStroke(s.clock - s.release, heavy);
   const swing = sin(s.step) * s.stride;
+  const bank = s.bank;
+  const beat = t * (boss === roc ? 3.48 : 7.54);
   const bob =
-    still || e.still || walking || giant
+    options.inspect || e.still || walking || giant
       ? 0
       : m.flying || floating
-        ? 0.093 * sin(t * 3.1)
+        ? flyer
+          ? -0.084 * sin(beat - 0.64)
+          : 0.093 * sin(t * 3.1)
         : 0.051 * abs(swing);
   const hide = m.hidden && kind === 9;
   const origin = T(m.x, m.y + h * bob, m.z, m.yaw, 0, 0, r, h, r);
-  const pivotStep = walking || giant ? marchPivot(s.step, s.stride, wind, strike) : undefined;
+  const pivotStep = walking || giant ? marchPivot(s.step, s.stride, wind, strike, s.span) : undefined;
+  const ramp =
+    pivotStep && !options.inspect ? fitRoadRamp(camera.layout, origin, pivotStep, beast) : undefined;
   const root = pivotStep ? multiply(origin, pivotStep) : origin;
   const joints: (M | undefined)[] = [];
   const pose = (joint: number, parent: M, p: V, yaw = 0, pitch = 0, roll = 0) => {
@@ -249,7 +289,7 @@ function animate(
     joints[joint] = m;
     return m;
   };
-  if (hide) return { root, joints };
+  if (hide) return { root, joints, ramp };
   // The target pivots from its hips. Legs stay planted during a flinch.
   // Preserve a small fallback for status ticks without contact metadata.
   const kick = still || e.still ? 0 : (reaction?.power ?? s.hit * (boss >= 0 ? 0.042 : 0.104));
@@ -258,7 +298,7 @@ function animate(
   const rise = still || e.still ? 0 : (reaction?.rise ?? 0);
   const brace = reaction?.guard ? kick : 0;
   const headImpact = reaction?.head ?? 0.59;
-  const breathe = still || e.still ? 0 : 0.027 * sin(t * 3.24);
+  const breathe = options.inspect || e.still ? 0 : 0.027 * sin(t * (heavy ? 2.13 : 3.24));
   const lean = beast
     ? wind * 0.16 - strike * 0.17
     : kind === 1 || kind === 17 || boss === molten
@@ -272,25 +312,30 @@ function animate(
       (walking
         ? 0.119 * cos(s.step) * s.stride + (kind === 1 ? 0.06 : 0.172) * wind - 0.269 * strike
         : 0.094 * swing),
-    lean + stagger + breathe - rise * 0.376,
-    swing * (walking || giant ? 0.058 : 0.031) - side,
+    lean +
+      stagger +
+      breathe -
+      rise * 0.376 +
+      (beast ? 0.061 * cos(s.step * 2 - 0.54) : heavy ? 0.044 : kind === 2 ? 0.194 : walking ? 0.079 : 0) *
+        s.stride,
+    swing * (heavy ? 0.089 : walking ? 0.058 : 0.031) - side - bank * (flyer ? 0.39 : 0.134),
   );
   const head = pose(
     Head,
     body,
     kind === 9 ? [0, 1.04, -0.42] : flyer ? [0, 1.221, 0.471] : [0, 1.37, beast ? 0.633 : 0],
-    -swing * 0.064 - side * headImpact * 0.593,
+    -swing * 0.064 - side * headImpact * 0.593 + bank * 0.172,
     kind === 9
       ? -0.361 * wind + 0.291 * strike + breathe * 3 - kick * 0.67
       : -0.114 * wind + 0.142 * strike + (stagger - rise) * headImpact - breathe,
-    -side * headImpact,
+    -side * headImpact + bank * 0.104,
   );
   if (armored(kind, boss) || kind === 2 || caster)
     pose(
       Joint.cloak,
       caster ? root : body,
       [0, 1.403, -0.141],
-      0.083 * swing,
+      0.083 * swing - bank * 0.34,
       -0.139 * s.stride - 0.038 * breathe,
       0.037 * swing,
     );
@@ -306,13 +351,22 @@ function animate(
   if (kind === 9) pose(Jaw, body, [0, 0.997, 0.385], sin(t * 3.9) * 0.088, 0.078 * wind);
   if (beast || flyer) pose(Jaw, head, [0, beast ? 1.029 : 1.291, 0.896], 0, breathe + 0.47 * wind);
   if (kind === 18) pose(Tail, body, [0, 0.707, 0], 0.399 * sin(t * 3.1), 0.213 * cos(t * 4.3));
-  if (flyer || beast) pose(Tail, body, [0, 0.995, -0.51], 0.197 * sin(t * 3.21), 0.132 * sin(t * 2.02));
+  if (flyer || beast)
+    pose(
+      Tail,
+      body,
+      [0, 0.995, -0.51],
+      0.197 * sin(t * 3.21) + 0.43 * bank - 0.138 * swing,
+      0.132 * sin(t * 2.02) +
+        (flyer && m.flying && !options.inspect && !e.still ? 0.155 * sin(beat - 1.18) : 0),
+    );
   for (let i = 0; i < 2; i++) {
     const d = sides[i];
     if (beast) {
-      march(kind, i, s.step, s.stride, pivotStep![7], root, joints, false);
-      march(kind, i, s.step, s.stride, pivotStep![7], root, joints, true);
-    } else if (walking || giant) march(giant ? 1 : kind, i, s.step, s.stride, pivotStep![7], root, joints);
+      march(kind, i, s.step, s.stride, pivotStep![7], root, joints, false, s.span, ramp);
+      march(kind, i, s.step, s.stride, pivotStep![7], root, joints, true, s.span, ramp);
+    } else if (walking || giant)
+      march(giant ? 1 : kind, i, s.step, s.stride, pivotStep![7], root, joints, undefined, s.span, ramp);
     else if (!floating) {
       const shift = d * swing;
       const front = pose(
@@ -327,23 +381,22 @@ function animate(
       if (detail && !beast) pose(Shin + i, front, [0, 0.393, 0.068], 0, abs(shift) * 0.301);
     }
     if (flyer) {
-      const angle = t * (boss === roc ? 3.48 : 7.54);
       const flap =
-        still || e.still ? 0.017 : m.flying ? 0.469 * sin(angle) + 0.071 * sin(angle * 2.091) : -0.48;
-      if (!still)
+        options.inspect || e.still ? 0.017 : m.flying ? 0.469 * sin(beat) + 0.071 * sin(beat * 2.091) : -0.48;
+      if (!options.inspect)
         pose(
           Leg + i,
           body,
           [d * 0.179, 0.906, 0.041],
           d * 0.098,
-          m.flying ? 0.159 + 0.131 * wind - 0.229 * strike + 0.07 * sin(angle * 0.5 + d) : 0,
+          m.flying ? 0.159 + 0.131 * wind - 0.229 * strike + 0.07 * sin(beat * 0.5 + d) : 0,
         );
       pose(
         Wing + i,
         body,
         [d * 0.275, 1.242, 0],
-        d * (wind * 0.366 + (still ? 0 : 0.091 * cos(angle))),
-        wind * 0.142 + (still ? 0 : 0.094 * cos(angle)),
+        d * (wind * 0.366 + (options.inspect || e.still ? 0 : 0.091 * cos(beat))),
+        wind * 0.142 + (options.inspect || e.still ? 0 : 0.094 * cos(beat)),
         d * (flap + 0.417 * wind - 0.323 * strike - 0.72 * kick) + side,
       );
     }
@@ -370,7 +423,7 @@ function animate(
       }
       if (walking || caster) {
         const { shoulder, elbow, hand } = limb(kind, d);
-        const heavy = kind === 1,
+        const brute = kind === 1,
           drumming = kind === 19;
         const carry = caster
           ? (d > 0 ? -0.098 : -0.487) - 0.744 * wind + 0.347 * strike
@@ -378,7 +431,7 @@ function animate(
             ? -0.12 - 1.482 * wind - 0.63 * strike
             : drumming
               ? lift
-              : heavy
+              : brute
                 ? -0.052 - (2.22 + d * 0.19) * wind - 0.231 * strike
                 : d > 0
                   ? -0.112 - 1.773 * wind - 0.838 * strike
@@ -387,7 +440,7 @@ function animate(
           ? d * (0.102 + 0.464 * wind)
           : boss === sovereign
             ? d * (0.192 + 0.423 * wind)
-            : heavy
+            : brute
               ? d * (0.083 + wind * 0.45 - strike * 0.102)
               : d * (0.081 + wind * 0.262 - strike * 0.168);
         const braced = d < 0 && (boss === cinder || kind === 8) && m.part > 0;
@@ -401,13 +454,20 @@ function animate(
             : carry + d * cos(s.step) * s.stride * (caster ? 0.118 : 0.378) + breathe + stagger * 0.831,
           braced ? 0.012 : spreadArm + d * kick * 0.713,
         );
-        const fore = pose(Joint.elbow + i, upper, elbow, 0, -0.153 * wind + 0.217 * strike);
+        const flex = braced || drumming || caster ? 0 : (0.5 - 0.5 * d * cos(s.step - 0.51)) * s.stride;
+        const fore = pose(
+          Joint.elbow + i,
+          upper,
+          elbow,
+          0,
+          -0.153 * wind + 0.217 * strike - flex * (brute ? 0.159 : 0.382),
+        );
         pose(
           Palm + i,
           fore,
           hand,
           0,
-          heavy ? 0.127 * wind + 0.383 * strike : -0.226 * wind + 0.81 * strike,
+          brute ? 0.127 * wind + 0.383 * strike : -0.226 * wind + 0.81 * strike,
           d * 0.17 * wind,
         );
       } else {
@@ -428,7 +488,11 @@ function animate(
     // Lower the shield enough to keep the visor readable until the charge.
     const offset = multiply(
       body,
-      T(-0.153 + 0.147 * wind, -0.092 + 0.189 * wind, 0.072 + 0.126 * strike - brace * 1.563),
+      T(
+        -0.153 + 0.147 * wind,
+        -0.092 + 0.189 * wind + 0.091 * strike,
+        0.072 + 0.126 * strike - brace * 1.563,
+      ),
     );
     pose(Guard, offset, [-0.27, 1, 0.362], -0.18 + 0.126 * wind - brace, 0.133 * strike - brace * 1.3);
   } else joints[Guard] = body;
@@ -440,7 +504,7 @@ function animate(
     const speed = boss === mill ? 1.199 : boss === rime ? 0.171 : 0.381;
     pose(Wheel, body, [0, y, 0], 0, 0, t * speed + wind * (boss === mill ? TAU : PI * 0.5));
   }
-  return { root, joints };
+  return { root, joints, ramp };
 }
 
 /** Assemble the same rig for the field, boss entrance and codex turntable. */
@@ -468,13 +532,18 @@ export function drawEnemy(
   const detail = Number(!!options.inspect || distance < (b >= 0 ? 42 : e.low ? 7.5 : 15));
   const hidden = !!mob.hidden && !options.inspect;
   const t = e.time + mob.id * 0.437;
+  const reaction = !options.inspect && !hidden ? reactionFor(camera, mob) : undefined;
+  const pose = hidden && k === 6 ? undefined : animate(mob, e, camera, options, r, h, detail, reaction);
   if (!options.inspect) {
     // Contact patches remain beneath flyers and follow elevated routes.
-    const ground = groundAt(camera.layout, mob.x, mob.z, mob.y + 0.12);
-    const level = mob.flying ? ground : mob.y;
+    const level = mob.flying
+      ? groundAt(camera.layout, mob.x, mob.z, mob.y + 0.12)
+      : pose?.ramp
+        ? roadHeight(pose.ramp, mob.x, mob.z)
+        : mob.y;
     const foot: V = [mob.x, level + 0.038, mob.z];
-    contact(stage, foot, r * 0.73, mob.flying ? 0.29 : 0.62, r * 0.569);
-    if (hidden && k === 6) {
+    roadContact(stage, pose?.ramp, foot, r * 0.73, mob.flying ? 0.29 : 0.62, r * 0.569);
+    if (!pose) {
       for (let i = 0; i < 2; i++) {
         const v = (t * 1.23 + i * 0.5) % 1;
         stage.draw(
@@ -486,15 +555,14 @@ export function drawEnemy(
           'translucent',
         );
       }
-      return;
     }
   }
-  const reaction = !options.inspect && !hidden ? reactionFor(camera, mob) : undefined;
-  const { root, joints } = animate(mob, e, camera, options, r, h, detail, reaction);
+  if (!pose) return;
+  const { root, joints, ramp } = pose;
   if ((k === 17 || b === molten || b === mill) && detail)
-    shadowFeet(stage, camera, joints, 1, r, mob.yaw, mob.y, !!options.inspect);
+    shadowFeet(stage, camera, joints, 1, r, mob.yaw, mob.y, !!options.inspect, false, ramp);
   if ((k === 2 || ashClan(k) || armored(k, b) || onFourLegs(k, b)) && detail)
-    shadowFeet(stage, camera, joints, k, r, mob.yaw, mob.y, !!options.inspect, onFourLegs(k, b));
+    shadowFeet(stage, camera, joints, k, r, mob.yaw, mob.y, !!options.inspect, onFourLegs(k, b), ramp);
   if (options.inspect && !mob.flying)
     contact(stage, [mob.x, mob.y + 0.019, mob.z], r * 0.72, 0.57, r * 0.511, mob.yaw);
   const style = detail && (k === 0 || k === 1) ? (pattern >>> 17) % 3 : 0;

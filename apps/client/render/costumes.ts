@@ -48,6 +48,7 @@ export const J = {
   armourR: 19,
   eyes: irisJoint,
   pupils: pupilJoint,
+  skirt: 22,
 } as const;
 const costumeColors = [
   0, 0xdf472c, 0x68ba56, 0xae6842, 0xdf79f3, 0x76ceff, 0xfb7035, 0x61dace, 0x8e8bef, 0x65768d, 0xda73ff,
@@ -798,8 +799,50 @@ function arms(s: Sculpt, p: Palette, side: number, pose: HandPose) {
   s.bind(left ? J.handL : J.handR, () => fingers(s, p, side, pose));
 }
 
+// Waist to hem in bind space. The animation uses the same lengths to
+// bunch loose panels above the floor while the belt remains rigid.
+export const hemLength = [0, 0.847, 0, 0.398, 0.652, 0.417];
+
+function skirt(s: Sculpt, p: Palette, reach: number) {
+  const { mage, shadow, dwarf, scout, main, trim, shade, glow } = p;
+
+  for (const side of sides) {
+    const f = (t: number, v: number): V => {
+      const a = side * mix(0.042 + 0.68 * v, PI * 0.998, t) + 0.038 * sin(v * 4 + t * 19);
+      const wr = 0.17 + 0.138 * v + 0.044 * sin(t * TAU * 4) * v + 0.044 * sin(PI * v);
+      const y = 0.018 - reach * v * (0.64 + 0.198 * t + 0.19 * cos(11 * t)) - 0.036 * sin(PI * t);
+      // The Huntress's coat tails hang closer to the legs under a cape.
+      const facing = cos(a);
+      const flare = scout && p.caped && facing < 0 ? -0.016 : 0.198;
+      const z = (0.16 + flare * v + 0.038 * sin(5 * t * TAU + v) * v) * facing - 0.119 * v;
+      return [sin(a) * wr, y, z];
+    };
+    s.patch(
+      24,
+      12,
+      f,
+      (u, v) => tint(dwarf ? hide : main, 0.82 + 0.155 * cos(u * TAU * 4) + 0.034 * sin(6 * v)),
+      Mat.Cloth,
+    );
+    piping(s, 22, (t) => f(t, 0.99), 0.006, trim);
+    piping(s, 12, (t) => f(0, t), 0.008, trim);
+    if (s.detail) piping(s, 22, (t) => f(t, 0.924), 0.003, trim);
+  }
+  if (mage || shadow) {
+    const center = (u: number, v: number): V => [
+      (u - 0.5) * (0.188 - 0.061 * v),
+      -0.01 - 0.525 * v + 0.132 * abs(u - 0.5) * 2 * v,
+      0.162 + 0.023 * sin(PI * v) + 0.065 * v,
+    ];
+    s.patch(9, 8, center, (u, _v) => tint(shade, 0.82 + 0.174 * cos(TAU * 2 * u)), Mat.Cloth);
+    for (const u of [0, 1]) piping(s, 9, (t) => center(u, t), 0.006, trim);
+    piping(s, 10, (t) => center(t, 1), 0.008, trim);
+    cabochon(s, center(0.5, 0.768), 0.061, trim, glow);
+  }
+}
+
 function tassets(s: Sculpt, p: Palette) {
-  const { strong, mage, maker, shadow, scout, dwarf, trim, shade, dark, main, pants, glow, slim } = p;
+  const { strong, mage, maker, shadow, scout, dwarf, trim, dark, main, pants, glow, slim } = p;
   const w = slim ? 0.178 : 0.185;
   // Breeches, angled flaps and strapped waist plates.
   shape(
@@ -814,41 +857,9 @@ function tassets(s: Sculpt, p: Palette) {
     pants,
     Mat.Cloth,
   );
-  if (mage || shadow || dwarf || scout) {
-    const reach = mage ? 0.847 : shadow ? 0.652 : scout ? 0.398 : 0.417;
-    for (const side of sides) {
-      const f = (t: number, v: number): V => {
-        const a = side * mix(0.042 + 0.68 * v, PI * 0.998, t) + 0.038 * sin(v * 4 + t * 19);
-        const wr = 0.17 + 0.138 * v + 0.044 * sin(t * TAU * 4) * v + 0.044 * sin(PI * v);
-        const y = 0.018 - reach * v * (0.64 + 0.198 * t + 0.19 * cos(11 * t)) - 0.036 * sin(PI * t);
-        // The Huntress's coat tails hang closer to the legs under a cape.
-        const facing = cos(a);
-        const flare = scout && p.caped && facing < 0 ? -0.016 : 0.198;
-        const z = (0.16 + flare * v + 0.038 * sin(5 * t * TAU + v) * v) * facing - 0.119 * v;
-        return [sin(a) * wr, y, z];
-      };
-      s.patch(
-        24,
-        12,
-        f,
-        (u, v) => tint(dwarf ? hide : main, 0.82 + 0.155 * cos(u * TAU * 4) + 0.034 * sin(6 * v)),
-        Mat.Cloth,
-      );
-      piping(s, 22, (t) => f(t, 0.99), 0.006, trim);
-      piping(s, 12, (t) => f(0, t), 0.008, trim);
-      if (s.detail) piping(s, 22, (t) => f(t, 0.924), 0.003, trim);
-    }
-    if (mage || shadow) {
-      const center = (u: number, v: number): V => [
-        (u - 0.5) * (0.188 - 0.061 * v),
-        -0.01 - 0.525 * v + 0.132 * abs(u - 0.5) * 2 * v,
-        0.162 + 0.023 * sin(PI * v) + 0.065 * v,
-      ];
-      s.patch(9, 8, center, (u, _v) => tint(shade, 0.82 + 0.174 * cos(TAU * 2 * u)), Mat.Cloth);
-      for (const u of [0, 1]) piping(s, 9, (t) => center(u, t), 0.006, trim);
-      piping(s, 10, (t) => center(t, 1), 0.008, trim);
-      cabochon(s, center(0.5, 0.768), 0.061, trim, glow);
-    }
+  const reach = hemLength[p.id];
+  if (reach) {
+    s.bind(J.skirt, () => skirt(s, p, reach));
   } else if (strong) {
     for (const side of sides) {
       const panel = (t: number, v: number): V => {

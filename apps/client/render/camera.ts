@@ -8,6 +8,7 @@ import { defaultAppearance } from '../../../packages/progression/catalog';
 import { bodyScale } from './costumes';
 import { eyeHeight } from './portraits';
 import { Discharge } from './discharge';
+import { Traversal, travelResetDistance } from './locomotion';
 import { Showcase } from './showcase';
 import {
   type V,
@@ -217,6 +218,7 @@ export class Director implements CameraFrame {
   private view?: View;
   private dialogueBounds?: View['preview'];
   release = new Discharge();
+  travel = new Traversal();
   private follow = 3.35;
   private lens = 0;
   private offset = 0.86;
@@ -484,6 +486,12 @@ export class Director implements CameraFrame {
       const at = player ? point(player) : point(this.layout.spawn);
       const pYaw = view.yaw ?? player?.yaw ?? 0;
       const pPitch = view.pitch ?? player?.pitch ?? -0.15;
+      if (
+        switched ||
+        (!instant && !overhead && hypot(at[0] - this.pivot[0], at[2] - this.pivot[2]) > travelResetDistance)
+      )
+        this.travel = new Traversal();
+      if (player) this.travel.sample(player, pYaw, dt, !!view.reducedMotion);
       const b = this.layout.bounds;
       if (view.overhead || !player) {
         this.dialogueBlend = 0;
@@ -575,11 +583,10 @@ export class Director implements CameraFrame {
       this.fov = this.lens + kick * (aim ? 0.0039 : 0.0092);
       const posePitch = lock ? clamp(pPitch, -0.74, 0.083) * (1 - proximity * 0.863) : pPitch;
       this.direction(pYaw, clamp(posePitch + this.pitchAdjust, -1.54, 1.54));
-      const target: V = [
-        at[0],
-        at[1] + (player.slideTicks > 0 || player.state === 'down' ? 0.86 : 1.42),
-        at[2],
-      ];
+      // Follow the same crouch as the local rig. A binary height switch
+      // pulls the head across the reticle before the knees even bend.
+      const crouch = player.state === 'down' ? 1 : this.travel.slide;
+      const target: V = [at[0], at[1] + mix(1.42, 0.86, crouch), at[2]];
       // Height damping handles tiny stair corrections. Horizontal input remains immediate.
       const ky =
         instant || !motion || abs(target[1] - this.pivot[1]) > 1.3

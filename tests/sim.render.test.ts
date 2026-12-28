@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawEnemy, drawFallen, prepareBestiary } from '../apps/client/render/bestiary';
-import { marchPivot, march, stepLength } from '../apps/client/render/bestiary-motion';
+import {
+  attackStroke,
+  marchPivot,
+  march,
+  fitRoadRamp,
+  stepLength,
+  stepSpan,
+} from '../apps/client/render/bestiary-motion';
 import { Joint } from '../apps/client/render/bestiary-sculpt';
 import { limb } from '../apps/client/render/bestiary-raiders';
 import { beastLeg } from '../apps/client/render/bestiary-hounds';
@@ -10,6 +17,7 @@ import { exhibitEnemy, exhibitTower } from '../apps/client/render/exhibits';
 import { Director } from '../apps/client/render/camera';
 import { build, at, ID, multiply, T, type M } from '../apps/client/render/sculpt';
 import { DAY, type Stage, type Environment } from '../apps/client/render/pipeline';
+import { layout, floorAt } from '../packages/content/layout';
 import { enemies, maps, defenses } from '../packages/content';
 import { sampleFrame, sampleImpact } from './sim.impact.fixture';
 
@@ -143,28 +151,96 @@ void test('boots and paws stay planted through stance and clear the floor during
       for (const hind of id >= 10 ? [true, false] : [undefined]) {
         const side = i * 2 - 1;
         const { ankle } = hind === undefined ? limb(id, side) : beastLeg(id === 12, side, hind);
-        let contactZ = 0;
-        for (let frame = 0; frame <= 64; frame++) {
-          const step = (frame * Math.PI) / 32 - (i ? 0 : Math.PI) - (hind ? Math.PI + 0.081 : 0);
-          const pelvis = marchPivot(step, 1, 0, 0);
-          const root = multiply(T(0, 0, (step * stepLength) / Math.PI), pelvis);
-          const joints: M[] = [];
-          march(id, i, step, 1, pelvis[7], root, joints, hind);
-          const sole = joints[(hind ? Joint.palm : Joint.ankle) + i];
-          const [x, y, z] = at(sole, [ankle[0], 0, ankle[2]]);
-          if (!frame) contactZ = z;
-          if (frame <= 32) {
-            assert.ok(Math.abs(y) < 0.001, 'foot touches floor');
-            assert.ok(Math.hypot(x - ankle[0], z - contactZ) < 0.001, 'no slide along ground');
-          }
-          if (frame === 48) assert.ok(y > 0.12, 'mid-stride lift');
-          for (const end of [-0.1, 0.272]) {
-            const [, height] = at(sole, [ankle[0], 0, ankle[2] + end]);
-            assert.ok(height > -0.001, 'heel and toe clear the floor');
+        for (const span of [stepLength, stepSpan(4.1, 0.78), stepSpan(7, 0.7)]) {
+          const support = stepLength / span;
+          let contactZ = 0;
+          for (let frame = 0; frame <= 64; frame++) {
+            const phase =
+              frame <= 32 ? (support * frame) / 32 : support + ((2 - support) * (frame - 32)) / 32;
+            const step = phase * Math.PI - (i ? 0 : Math.PI) - (hind ? Math.PI + 0.081 : 0);
+            const pelvis = marchPivot(step, 1, 0, 0, span);
+            const root = multiply(T(0, 0, (step * span) / Math.PI), pelvis);
+            const joints: M[] = [];
+            march(id, i, step, 1, pelvis[7], root, joints, hind, span);
+            const sole = joints[(hind ? Joint.palm : Joint.ankle) + i];
+            const [x, y, z] = at(sole, [ankle[0], 0, ankle[2]]);
+            if (!frame) contactZ = z;
+            if (frame <= 32) {
+              assert.ok(Math.abs(y) < 0.001, 'foot touches floor');
+              assert.ok(Math.hypot(x - ankle[0], z - contactZ) < 0.001, 'no slide along ground');
+            }
+            if (frame === 48) assert.ok(y > 0.12, 'mid-stride lift');
+            for (const end of [-0.1, 0.272]) {
+              const [, height] = at(sole, [ankle[0], 0, ankle[2] + end]);
+              assert.ok(height > -0.001, 'heel and toe clear the floor');
+            }
           }
         }
       }
     }
+  }
+});
+
+void test('planted boots follow signed road grades in both directions across all regions', () => {
+  for (const map of maps.keys()) {
+    const scene = layout(map);
+    for (const road of scene.solids) {
+      if (road.approach !== 'slope' || !road.grade) continue;
+      const axisX = road.grade.axis === 'x';
+      for (const turn of [0, Math.PI]) {
+        const yaw: number = turn + (axisX ? Math.PI / 2 : 0);
+        const { ankle } = limb(0, 1);
+        const soleAt = (step: number, along = 0) => {
+          const x = road.x + (axisX ? along : 0);
+          const z = road.z + (axisX ? 0 : along);
+          const origin = T(x, floorAt(road, x, z), z, yaw);
+          const pivot = marchPivot(step, 1, 0, 0);
+          const ramp = fitRoadRamp(scene, origin, pivot, false);
+          assert.ok(ramp);
+          const joints: M[] = [];
+          march(0, 1, step, 1, pivot[7], multiply(origin, pivot), joints, undefined, stepLength, ramp);
+          return joints[Joint.ankle + 1];
+        };
+        for (const step of [0, Math.PI / 2, Math.PI]) {
+          const sole = soleAt(step);
+          for (const offset of [-0.08, 0.24]) {
+            const [x, y, z] = at(sole, [ankle[0], 0, ankle[2] + offset]);
+            assert.ok(Math.abs(y - floorAt(road, x, z)) < 0.001, `map ${map} yaw ${yaw} step ${step}`);
+          }
+        }
+        for (const side of [-1, 1]) {
+          const edge = (side * (axisX ? road.w : road.d)) / 2;
+          const toeY = (s: number) => at(soleAt(0, s), [ankle[0], 0, ankle[2] + 0.24])[1];
+          assert.ok(Math.abs(toeY(edge + 0.0001) - toeY(edge - 0.0001)) < 0.001, 'continuous at landing');
+        }
+      }
+    }
+  }
+});
+
+void test('body and boot shadows sit on the same road plane when turning', () => {
+  const { camera, env } = scene();
+  for (const road of camera.layout.solids) {
+    if (road.approach !== 'slope') continue;
+    const { x, z } = road;
+    const y = floorAt(road, x, z);
+    camera.eye = [x, y + 1, z - 4];
+    let contacts = 0;
+    const stage: Stage = {
+      light() {},
+      draw(key, _model, root = ID) {
+        if (key !== 'contact') return;
+        contacts++;
+        const height = root[7] - floorAt(road, root[3], root[11]);
+        assert.ok(height > 0 && height < 0.04);
+        for (const side of [-1, 1]) {
+          const [a, b, c] = at(root, [0.5, 0, side * 0.5]);
+          assert.ok(Math.abs(b - floorAt(road, a, c) - height) < 0.001);
+        }
+      },
+    };
+    drawEnemy(stage, { ...exhibitEnemy(0, false, 0.7), x, y, z }, env, camera);
+    assert.equal(contacts, 3);
   }
 });
 
@@ -216,6 +292,35 @@ function responseScene() {
   };
   return { camera, env, stage, bodies };
 }
+
+void test('freezing holds the running, casting and flying rigs mid-pose until thaw', () => {
+  for (const kind of [2, 4, 7, 12]) {
+    const { camera, stage, env, bodies } = responseScene();
+    const mob = exhibitEnemy(kind, false);
+    for (let i = 0; i < 12; i++) {
+      env.time += env.dt;
+      mob.frozen = i >= 5 && i < 11;
+      if (kind === 4) mob.tell = 24;
+      else if (!mob.frozen) mob.z += 0.1;
+      drawEnemy(stage, mob, env, camera);
+    }
+    for (const frame of bodies.slice(5, 11)) assert.deepEqual(frame.pose, bodies[4].pose);
+    assert.notDeepEqual(bodies[11].pose, bodies[4].pose);
+  }
+});
+
+void test('fast enemies extend their stride and heavy attacks recover more slowly', () => {
+  const span = stepSpan(4.1, 0.78);
+  assert.ok(span > stepLength && 4.1 / (2 * span * 0.78) < 2.2);
+  assert.equal(stepSpan(1.5, 1.43), stepLength);
+  for (const heavy of [true, false]) {
+    assert.equal(attackStroke(0, heavy), 0);
+    assert.ok(attackStroke(0.09, heavy) > 0.88);
+    assert.equal(attackStroke(0.6, heavy), 0);
+  }
+  assert.ok(attackStroke(0.35, true) > 0.3);
+  assert.equal(attackStroke(0.35, false), 0);
+});
 
 void test('a hit kicks the chest toward the incoming shot while the legs stay planted', () => {
   function sample(yaw: number, still = false) {

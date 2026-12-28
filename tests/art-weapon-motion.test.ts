@@ -104,6 +104,30 @@ await test('Every weapon stays within arm reach at full pitch and both feet hold
   }
 });
 
+await test('Runners keep both hands on the weapon as it swings down from guard', () => {
+  for (const id of [0, 4, 5]) {
+    for (const classId of classes.keys()) {
+      const { width, height } = bodyScale(defaultAppearance(classId), classId);
+      for (const lowered of [0, 0.25, 0.5, 0.75, 1]) {
+        for (const step of [-Math.PI / 2, Math.PI / 2]) {
+          const { joint, weaponPose } = pose(id, { lowered, speed: 9, pitch: -1.08, step }, classId);
+          for (const [shoulder, hand] of [
+            [J.left, J.handL],
+            [J.right, J.handR],
+          ]) {
+            const [x, y, z] = sub(joint(hand), joint(shoulder));
+            assert.ok(Math.hypot(x / width, y / height, z) <= 0.612);
+          }
+          const grip = id === 5 ? J.handL : J.handR;
+          const support: V = id === 5 ? stringGrip(0) : [0, -0.009, 0.401];
+          assert.ok(distance(joint(grip), position(weaponPose)) < 1e-6);
+          assert.ok(distance(joint(id === 5 ? J.handR : J.handL), at(weaponPose, support)) < 1e-6);
+        }
+      }
+    }
+  }
+});
+
 await test('Broad edges clear the floor during downhill attacks even when the point is higher', () => {
   for (const id of [9, 11, 12]) {
     const { vertices: v } = build((s) => weaponModel(s, id));

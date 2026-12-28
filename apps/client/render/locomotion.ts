@@ -41,6 +41,56 @@ export function advanceStride(state: Stride, p: Readonly<Body>, yaw: number, dt:
   return speed;
 }
 
+// Longer single-frame moves are recalls or corrections. Discard the
+// previous action instead of playing its landing at the destination.
+export const travelResetDistance = 3.18;
+
+/** Display-only action weights. Keep the last descent speed because the
+ * movement solver zeroes it on the very tick the boots hit the ground. */
+export class Traversal {
+  air = 0;
+  rise = 0;
+  landing = 0;
+  private slidePhase = 0;
+  private dodgePhase = 0;
+  get slide() {
+    return this.slidePhase ** 2 * (3 - 2 * this.slidePhase);
+  }
+  get dodge() {
+    return this.dodgePhase ** 2 * (3 - 2 * this.dodgePhase);
+  }
+  bank = 0;
+  private descent = 0;
+  private impact = 0;
+  private age = 0;
+  private vx = 0;
+  private vz = 0;
+
+  sample(p: Readonly<Body>, yaw: number, dt: number, still: boolean) {
+    const blend = 1 - Math.exp(-dt * 22);
+    const aerial = !p.grounded;
+    this.air += (Number(aerial) - this.air) * blend;
+    this.rise += (clamp(p.vy / 8, -1, 1) - this.rise) * blend;
+    this.slidePhase = clamp(this.slidePhase + dt * (p.slideTicks ? 8 : -7));
+    this.dodgePhase = clamp(this.dodgePhase + dt * (p.dodgeTicks ? 11 : -9));
+    // Lean into a change of lateral velocity, then straighten on a steady
+    // strafe. Project the velocity difference so looking around doesn't bank.
+    const delta = (p.vx - this.vx) * cos(yaw) - (p.vz - this.vz) * sin(yaw);
+    this.bank = still ? 0 : clamp((this.bank + delta / 10) * Math.exp(-dt * 9), -1, 1);
+    this.vx = p.vx;
+    this.vz = p.vz;
+    if (still || aerial) this.impact = 0;
+    else if (this.descent > 2) {
+      this.age = 0;
+      this.impact = clamp((this.descent - 2) / 9);
+    }
+    this.descent = aerial ? -p.vy : 0;
+    this.age = min(1, this.age + dt / 0.29);
+    // Quick compression and a slower return, with zero speed at rest.
+    this.landing = this.impact * 6.75 * this.age * (1 - this.age) ** 2;
+  }
+}
+
 /** The planted interval moves against the hip at exactly the ground speed.
  * The swing continues with matched endpoint velocity, followed by knee lift,
  * then a small toe-up at heel strike. A sprint shortens the contact interval.

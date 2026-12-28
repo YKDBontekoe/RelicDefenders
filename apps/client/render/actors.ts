@@ -31,12 +31,12 @@ import {
   vector,
 } from './sculpt';
 import type { Stage } from './pipeline';
-import { heroModel, J, bodyScale, mantlePose, type HandPose } from './costumes';
+import { heroModel, J, hemLength, bodyScale, mantlePose, type HandPose } from './costumes';
 import { classes, weapons } from '../../../packages/content';
 import { defaultAppearance } from '../../../packages/progression/catalog';
 import type { Hero } from '../../../packages/sim/types';
 import { drawWeapon, muzzle, arc, shield, magazineOffset, stringGrip } from './weapons';
-import { footCycle } from './locomotion';
+import { footCycle, type Traversal } from './locomotion';
 import { contact } from './ambient';
 import { type AttackPose, clearFloor, meleePose } from './melee-motion';
 
@@ -70,8 +70,9 @@ export interface ActionPose extends AttackPose {
   shotAge?: number;
   /** Reload progress, 0 to 1. */
   reload?: number;
-  slide?: boolean;
+  travel?: Readonly<Traversal>;
   jump?: boolean;
+  slide?: boolean;
   dodge?: boolean;
   down?: boolean;
   celebrate?: boolean;
@@ -247,20 +248,28 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
   const base = multiply(root, T(0, 0, 0, 0, 0, 0, width, height, 1));
   const t = action.time,
     idle = a.idle;
-  const dash = !!action.dodge,
-    fall = !!action.down,
-    slide = !!action.slide;
+  const fall = !!action.down;
+  const travel = fall ? undefined : action.travel;
+  const dash = travel?.dodge ?? Number(!!action.dodge),
+    slide = travel?.slide ?? Number(!!action.slide),
+    air = travel?.air ?? Number(!!action.jump),
+    rise = travel?.rise ?? 0,
+    landing = travel?.landing ?? 0,
+    bank = travel?.bank ?? 0;
+  const ground = (1 - air) * (1 - slide) * (1 - dash);
   const pace = action.speed ?? 0;
   const speed = clamp(pace / 5.5),
     motion = clamp(pace / 1.351),
     run = clamp(((action.speed ?? 0) - 5.5) / 4);
   const gait = action.step ?? t * 8;
-  const stride = -sin(gait) * speed;
+  const stride = -sin(gait) * speed * ground;
   const still = 1 - motion;
   const breath = sin(t * 2.39 + id * 0.349) * still;
-  const bob = breath * 0.007 + (0.012 - 0.028 * cos(gait * 2)) * speed;
+  const bob = breath * 0.007 + (0.012 - 0.028 * cos(gait * 2)) * speed * ground;
   const turn = action.sidestep ?? 0;
-  const pivot = Math.asin(clamp(sin(turn), -1, 1)) * 0.643 * motion;
+  const across = sin(turn),
+    along = cos(turn);
+  const pivot = Math.asin(clamp(across, -1, 1)) * 0.643 * motion;
   const weapon = hero.weapon ?? classes[id]?.weapons[0] ?? 0;
   const attack = action.strike ?? 0,
     reload = action.reload ?? 0,
@@ -270,7 +279,11 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
   const ranged = handle || weapon === 5;
   // A kneeling shooter cannot point a full-length barrel as far down
   // as a standing hero. Only the displayed pose has this limit.
-  const pitch = clamp(action.pitch ?? 0, ranged && fall ? -0.46 : ranged && dash ? -0.81 : -1.08, 1.08);
+  const pitch = clamp(
+    action.pitch ?? 0,
+    ranged && fall ? -0.46 : ranged ? mix(-1.08, -0.81, dash) : -1.08,
+    1.08,
+  );
   const aiming = !!action.aim || attack > 0 || drawing > 0;
   const handsDown = fall && !aiming && !action.block && !reload && (action.shotAge ?? 2) > 0.648;
   const melee = action.battle && weapons[weapon]?.melee;
@@ -281,39 +294,34 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
   const [spread, lead, hipTurn, spine, hipShift, bend] = stance[id];
   const stanceWeight = action.battle ? 0.574 * still : still;
   const poseShift = action.battle ? 0 : ([0, -0.041, 0.051, 0.097][idle] ?? 0);
-  const lean = handsDown
-    ? 0.58
-    : slide
-      ? -0.38
-      : dash
-        ? 0.47
-        : 0.052 * speed +
-          0.108 * run +
-          (cut?.lean ?? -kick * 0.034) -
-          0.276 * pitch * (1 - 0.84 * lowered) +
-          bend * stanceWeight +
-          poseShift * 0.47 +
-          (gesture?.nod ?? 0) * 0.041 +
-          (action.battle ? 0.071 * (1 - lowered) : 0);
-  const hipY = fall
-    ? 0.469
-    : slide
-      ? 0.377
-      : dash
-        ? 0.697
-        : 0.918 +
-          bob -
-          (cut?.sink ?? 0) -
-          (id === 4 ? 0.04 : 0) -
-          (action.battle ? 0.061 * (1 - lowered) : 0) +
-          0.006 * sin(t * 1.57);
+  const readyLean =
+    0.121 * air * rise +
+    0.188 * landing +
+    0.052 * speed +
+    0.108 * run +
+    (cut?.lean ?? -kick * 0.034) -
+    0.276 * pitch * (1 - 0.84 * lowered) +
+    bend * stanceWeight +
+    poseShift * 0.47 +
+    (gesture?.nod ?? 0) * 0.041 +
+    (action.battle ? 0.071 * (1 - lowered) : 0);
+  const lean = handsDown ? 0.58 : mix(mix(readyLean, 0.47 * along, dash), -0.38 + 0.15 * abs(across), slide);
+  const standing =
+    0.918 +
+    bob -
+    (cut?.sink ?? 0) -
+    (id === 4 ? 0.04 : 0) -
+    (action.battle ? 0.061 * (1 - lowered) : 0) +
+    0.006 * sin(t * 1.57);
+  const hipY = fall ? 0.469 : mix(mix(standing - 0.158 * landing, 0.659, dash), 0.377, slide);
   const x = fall
     ? 0
-    : cos(gait) * speed * 0.038 +
+    : cos(gait) * speed * ground * 0.038 +
+      0.039 * bank +
       0.017 * still * sin(1.76 * t) +
       hipShift * stanceWeight +
       (gesture?.lean ?? 0);
-  const drive = cut && !fall && !dash && !slide ? cut.advance * (action.jump ? 0.28 : 1 - 0.42 * motion) : 0;
+  const drive = cut && !fall ? cut.advance * (1 - dash) * (1 - slide) * mix(1 - 0.42 * motion, 0.28, air) : 0;
   const hips = T(
     x,
     hipY,
@@ -344,7 +352,14 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
       0,
       yaw - pivot,
       lean + (a.celebration === 2 ? 0.35 * cheer : 0),
-      fall ? 0.271 : -0.054 * stride - 1.36 * hipShift * stanceWeight + (cut?.roll ?? 0),
+      fall
+        ? 0.271
+        : -0.11 * bank -
+            0.31 * across * dash +
+            0.204 * across * slide -
+            0.054 * stride -
+            1.36 * hipShift * stanceWeight +
+            (cut?.roll ?? 0),
     ),
   );
   const head = multiply(
@@ -380,6 +395,14 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     set(J.pupils, multiply(eyelids, T(dx, dy, 0)));
   }
   set(J.belt, hips);
+  const hem = hemLength[id];
+  if (hem) {
+    const fold = min(1, (hipY - 0.054) / hem);
+    set(
+      J.skirt,
+      multiply(hips, T(0, 0, 0, 0.074 * stride, 0.093 * speed, 0, 1, fold, 1 + 0.32 * (1 - fold))),
+    );
+  }
   // A shoulder-height orbit repeatedly occludes the face in the roster. Keep
   // the stones below the collarbone in portraits, including the still pose.
   const device =
@@ -389,6 +412,9 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
         ? T(0, 0.146, -0.032, t * 1.09 + 0.723)
         : T(0, 0.461, 0, t * 1.09);
   set(J.device, multiply(torso, device));
+  // A low slide tips the torso back. Lift the hem clear of the floor
+  // even when a wall stops the slide before its timer runs out.
+  const drape = 0.05 + 0.417 * speed + 0.033 * breath + 0.163 * run + 0.19 * dash - 0.22 * rise * air;
   set(
     J.mantle,
     multiply(
@@ -396,8 +422,8 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
       mantlePose(
         id,
         0.074 * sin(t * 2.9) + 0.29 * (cut?.follow ?? 0),
-        0.05 + 0.417 * speed + 0.033 * breath + 0.163 * run + 0.75 * (cut?.advance ?? 0),
-        0.021 * sin(t * 3.1) - 0.57 * (cut?.roll ?? 0),
+        mix(drape, id === 0 ? 1.725 : 1.316, slide) + 0.256 * landing + 0.75 * (cut?.advance ?? 0),
+        0.021 * sin(t * 3.1) + 0.17 * bank - 0.57 * (cut?.roll ?? 0),
       ),
     ),
   );
@@ -409,6 +435,21 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
       T(0, 0, 0, a.cape ? -0.036 + 0.242 * tailSwing : tailSwing, 0.092 * breath + 0.14 * speed),
     ),
   );
+  // Let a lowered weapon swing opposite the leading foot. Move a shared
+  // grip as one piece and give a free hand or second weapon its own arc.
+  if (lowered && motion) {
+    const swing = stride * lowered * along;
+    const lift = swing * swing * 0.041;
+    const reach = 0.119 * swing;
+    pose.weapon[7] += lift;
+    pose.weapon[11] -= reach;
+    pose.offhand[1] += lift;
+    pose.offhand[2] += ranged ? -reach : reach;
+    if (pose.secondary) {
+      pose.secondary[7] += lift;
+      pose.secondary[11] += reach;
+    }
+  }
   if ((fall || slide) && (weapon === 11 || weapon === 7)) {
     // Lift a long haft just enough for the ferrule to clear the floor.
     const heel = at(torso, at(pose.weapon, [0, -1.009, 0]));
@@ -435,8 +476,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     right = at(pose.weapon, stringGrip(max(drawing, follow)));
   }
   const shoulderSpan = id === 0 ? 0.228 : id === 5 ? 0.223 : 0.192;
-  if (action.battle && ((ranged && !lowered) || (cut && !cut.secondary)))
-    fitGrip(pose.weapon, left, right, shoulderSpan);
+  if (action.battle && (ranged || (cut && !cut.secondary))) fitGrip(pose.weapon, left, right, shoulderSpan);
   if (!action.battle && idle === 1 && weapon === 7) left = sum(left, [-0.021, 0.067, 0.042]);
   if (handsDown) {
     right = [0.273, -0.231, 0.287];
@@ -449,29 +489,43 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     if (bowInLeft) right = lerp(right, raise, cheer);
     else left = lerp(left, [-raise[0], raise[1], raise[2]], cheer);
   }
+  const tuck = air * clamp(0.58 + 0.63 * rise);
+  const slideYaw = 0.9 * across;
   for (const side of sides) {
     const l = side < 0;
     const hip = at(hips, [side * 0.091, 0, 0]);
     const foot = footCycle(gait % TAU, side, pace);
-    const land = action.jump ? (l ? 0.177 : 0.321) : 0;
     const braced = cut ? 1 - lowered : 0;
     const lateral = mix(0.102, action.battle ? 0.237 + 0.064 * braced : spread, stanceWeight);
-    const ankle: V = slide
-      ? [side * 0.156, 0.116, l ? 0.658 : 0.433]
-      : fall
-        ? [side * 0.181, 0.102, l ? -0.411 : 0.32]
-        : [
-            side * lateral * cos(pivot) + (foot.forward * sin(turn)) / width,
-            0.091 + foot.lift + land,
+    // Fold the trailing leg on takeoff. Extend the leading boot as the
+    // body descends, then let the hips absorb the landing over planted feet.
+    const forward = foot.forward * ground;
+    const reach = (l ? 0.271 : -0.234) * air + (l ? 0.325 : -0.301) * dash * (1 - air);
+    // Keep the outside leg on its own side in lateral jumps and dodges.
+    const lateralReach = side * abs(across) * (0.127 * air + 0.235 * dash * (1 - air));
+    const slideReach = l ? 0.658 : 0.433;
+    const lift = foot.lift * ground * (1 - landing) + (l ? 0.195 : 0.332) * tuck + (l ? 0 : 0.094) * dash;
+    const ankle: V = fall
+      ? [side * 0.181, 0.102, l ? -0.411 : 0.32]
+      : [
+          mix(
+            side * lateral * cos(pivot) + (forward * across + lateralReach) / width,
+            side * 0.156 * cos(slideYaw) + slideReach * sin(slideYaw),
+            slide,
+          ),
+          mix(0.091 + lift, 0.116, slide),
+          mix(
             -side * ((lead + 0.169 * braced) * stanceWeight + lateral * sin(pivot)) +
-              cos(turn) * foot.forward +
-              (action.jump ? (l ? 0.319 : -0.195) : 0),
-          ];
+              along * (forward + reach),
+            slideReach * cos(slideYaw) - side * 0.156 * sin(slideYaw),
+            slide,
+          ),
+        ];
     const footYaw = side * (0.244 - 0.182 * motion) + pivot + hipTurn * stanceWeight;
     const worldYaw = Math.atan2(root[2], root[10]) + footYaw;
     let terrainPitch = 0,
       terrainRoll = 0;
-    if (action.surface && !action.jump && !slide && !fall) {
+    if (action.surface && !action.jump && !fall) {
       const step = at(base, ankle);
       const support = (f: number, d: number) => {
         const x = step[0] + sin(worldYaw) * f + cos(worldYaw) * d;
@@ -489,14 +543,25 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     set(l ? J.thighL : J.thighR, segment(hip, knee));
     set(l ? J.shinL : J.shinR, segment(knee, ankle));
     const socket = l ? J.footL : J.footR;
-    set(socket, T(...ankle, footYaw, terrainPitch + foot.pitch * cos(turn), terrainRoll));
-    if (!action.jump && !slide && !fall && action.detail !== 0 && foot.lift < 0.148) {
+    set(
+      socket,
+      T(
+        ...ankle,
+        footYaw,
+        terrainPitch +
+          foot.pitch * along * ground * (1 - landing) +
+          (l ? 0.124 : 0.48) * tuck -
+          0.192 * slide,
+        terrainRoll,
+      ),
+    );
+    if (!action.jump && !fall && action.detail !== 0 && lift < 0.148 && slide < 0.95) {
       const anchor = at(matrices[socket], [0, -0.085, 0.047]);
       contact(
         stage,
         anchor,
         0.136 * width,
-        0.794 * (1 - min(1, foot.lift * 6.66)),
+        0.794 * (1 - min(1, lift * 6.66)) * (1 - slide),
         0.218,
         worldYaw,
         terrainPitch,

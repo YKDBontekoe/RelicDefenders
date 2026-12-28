@@ -7,6 +7,7 @@ import { spawn } from '../packages/sim/spawn';
 import { TriggerQueue } from '../apps/client/play/trigger';
 import { type View } from '../apps/client/render/api';
 import { Director } from '../apps/client/render/camera';
+import { J } from '../apps/client/render/costumes';
 import { Discharge } from '../apps/client/render/discharge';
 import { muzzle, strikingPoint } from '../apps/client/render/weapons';
 import { confirmedContacts, surfaceDust } from '../apps/client/render/impacts';
@@ -717,6 +718,24 @@ await test('The rifle camera moves on its sightline and steady, reduced and fixe
     for (let n = 0; n < 23; n++) frame();
     assert.deepEqual(camera.eye, eye);
     assert.equal(camera.fov, fov);
+  }
+});
+
+await test('The shoulder camera follows the crouch smoothly entering and leaving a slide', () => {
+  for (const reducedMotion of [false, true]) {
+    const { frame, player, rows, view, camera } = fixture();
+    Object.assign(view, { aiming: true, reducedMotion });
+    player.vz = 9;
+    let previous = 0;
+    for (let i = 0; i < 68; i++) {
+      player.slideTicks = i >= 16 && i < 50 ? Math.ceil((50 - i) / 2) : 0;
+      frame();
+      const rig = rows.find((r) => r.key.startsWith('hero'))!.joints!;
+      const head = camera.project(...position(rig[J.head]!));
+      assert.ok(head.visible);
+      if (i >= 16) assert.ok(Math.abs(head.y - previous) < 30, `frame ${i} moved ${head.y - previous}px`);
+      previous = head.y;
+    }
   }
 });
 

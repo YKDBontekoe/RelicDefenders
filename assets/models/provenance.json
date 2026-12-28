@@ -43,7 +43,7 @@
   "sources": [
     {
       "path": "apps/client/render/actors.ts",
-      "sha256": "2cbd96d48ed055d7f834d15465aa022ef18dfb6467bae7d32222be1a3992c0c5"
+      "sha256": "618fd81ee82cf386ad3c53d3bd190e93962a00f14765b0b94711dfc166bb9195"
     },
     {
       "path": "apps/client/render/ambient.ts",
@@ -87,7 +87,7 @@
     },
     {
       "path": "apps/client/render/bestiary-motion.ts",
-      "sha256": "78a43105c18956ea701887ff9a3192222983a98d3d23a81a4025f794e796c31f"
+      "sha256": "ed9435a24a83e77fc0fb8d969beeb02b75de7b0d32aa9354e3a789e9a9e8459a"
     },
     {
       "path": "apps/client/render/bestiary-occult.ts",
@@ -115,11 +115,11 @@
     },
     {
       "path": "apps/client/render/bestiary.ts",
-      "sha256": "f8a744f6c7e5d4bbdd62d7b1a5b98ab763d42e551ca23edfeb39b86d3ccfa08c"
+      "sha256": "5db04e9ecd825f2b1fd344ce61fe967bd40bc921bbbf72854d02df65035ca11e"
     },
     {
       "path": "apps/client/render/camera.ts",
-      "sha256": "7f696a390962b063b335e94da7c69b24eac9a040b9b7988add84f3b97fd66076"
+      "sha256": "2c86c519eace637606aeee41a33edbf4020ce76303832aee0ff12836cb53e82c"
     },
     {
       "path": "apps/client/render/coast.ts",
@@ -147,7 +147,7 @@
     },
     {
       "path": "apps/client/render/costumes.ts",
-      "sha256": "e7e18f96f297448d91d5f200c7c5acfe70c176ca72856231146e75aeae985109"
+      "sha256": "315d51d5349ae6cb0d66d6fa7cd1284549d4e38dd437b76c5c34f2cfc0e5a2a0"
     },
     {
       "path": "apps/client/render/crossings.ts",
@@ -275,7 +275,7 @@
     },
     {
       "path": "apps/client/render/locomotion.ts",
-      "sha256": "8364e369a83ac958c2a902621af6782ba6c6c4069dfea1653c7831b686f6a347"
+      "sha256": "2486ea6705837d0deb4e242d100fa11f416744e7fd27ae74134165276f6233ed"
     },
     {
       "path": "apps/client/render/machinery.ts",
@@ -295,7 +295,7 @@
     },
     {
       "path": "apps/client/render/mission.ts",
-      "sha256": "4dd7caec495f09266029c83e0161ce9fb74745f51c22209d93d0bcb59b4e24af"
+      "sha256": "594f7b49fea437e0fc44f23576318194b16ec0594acf9433a3ee485b0a16e2e7"
     },
     {
       "path": "apps/client/render/model-bank.ts",
