@@ -33,6 +33,9 @@ import {
   skillPreview,
   skillTree,
   socketOf,
+  styleEffects,
+  styleReward,
+  styleUnlocked,
   tiers,
   toLoadout,
   tradeRule,
@@ -43,7 +46,7 @@ import {
   validateProgression,
   xpRequired,
 } from '../packages/progression';
-import type { CraftAction, Skill } from '../packages/progression';
+import type { Appearance, CraftAction, Skill } from '../packages/progression';
 import { parseAction, parseSocial } from '../packages/db/validation';
 import { drop, fixture, reward } from './progress.fixture';
 
@@ -144,6 +147,58 @@ void test('all classes, duplicates, four-hero deck, reserve roster, private insp
   assert.deepEqual(h.gear, equipment);
   assert.ok(p.cosmetics.includes(12));
   assert.equal(proficiency(proficiencyXP(50) * 4), 50);
+});
+
+void test('each boss unlocks one aura or trail for both new and existing heroes', () => {
+  const { p, act, h, ctx } = fixture();
+  const change = (appearance: Partial<Appearance>) => act({ type: 'appearance', hero: h.id, appearance });
+  const create = (appearance: Partial<Appearance>) =>
+    act({ type: 'create', classId: 0, name: 'Rook', appearance });
+  for (const kind of ['aura', 'trail'] as const) {
+    assert.equal(h.appearance[kind], 0);
+    for (let id = 1; id < styleEffects.length; id++) {
+      assert.throws(() => create({ [kind]: id }), /locked/);
+      assert.throws(() => change({ [kind]: id }), /locked/);
+    }
+  }
+  assert.equal(p.heroes.length, 1);
+  assert.deepEqual(h.appearance, defaultAppearance(h.classId));
+  applyReward(p, reward(p, { bosses: [0, 1], loot: [] }), ctx);
+  change({ aura: 1, trail: 4 });
+  assert.throws(() => change({ trail: 1 }), /trail is locked/);
+  create({ aura: 1, trail: 4 });
+  for (const hero of toLoadout(p)) {
+    assert.equal(hero.appearance?.aura, 1);
+    assert.equal(hero.appearance?.trail, 4);
+  }
+  change({ aura: 0, trail: 0 });
+  assert.deepEqual(h.appearance, defaultAppearance(h.classId));
+});
+
+void test('every regional boss grants exactly its advertised effect, even out of order', () => {
+  const rewards = new Set<string>();
+  for (const boss of maps.keys()) {
+    const { p, ctx } = fixture();
+    applyReward(p, reward(p, { bosses: [boss], loot: [] }), ctx);
+    const unlocked: string[] = [];
+    for (const kind of ['aura', 'trail'] as const)
+      for (const [id, effect] of styleEffects.entries())
+        if (id && styleUnlocked(p, kind, id)) unlocked.push(effect.name + ' ' + kind);
+    assert.deepEqual(unlocked, [styleReward(boss + 1)]);
+    rewards.add(unlocked[0]);
+  }
+  assert.equal(rewards.size, 2 * (styleEffects.length - 1));
+});
+
+void test('old selections stay hidden until earned and never block other appearance edits', () => {
+  const { p, act, h, ctx } = fixture();
+  h.appearance.aura = 1;
+  h.appearance.trail = 1;
+  assert.deepEqual(inspection(p).deck[0].appearance, defaultAppearance(h.classId));
+  applyReward(p, reward(p), ctx);
+  assert.deepEqual(toLoadout(p)[0].appearance, { ...defaultAppearance(h.classId), aura: 1 });
+  act({ type: 'appearance', hero: h.id, appearance: { hair: 3 } });
+  assert.deepEqual(h.appearance, { ...defaultAppearance(h.classId), aura: 1, hair: 3 });
 });
 
 void test('each rarity, gear slot, weapon and boss has a valid roll and published source', () => {
@@ -417,6 +472,8 @@ void test('strict request validation rejects arbitrary identity, credit, negativ
     { type: 'name', name: 'Mira', money: { gold: 900 } },
     { type: 'create', name: 'Bad', classId: 6 },
     { type: 'create', name: 'Bad', classId: 0, appearance: { armor: 18 } },
+    { type: 'create', name: 'Bad', classId: 0, appearance: { aura: 6 } },
+    { type: 'create', name: 'Bad', classId: 0, appearance: { trail: -1 } },
     { type: 'equip', hero: 'none', slot: 0, item: null },
     { type: 'options', salvage: 7 },
     { type: 'decorate', decor: { kind: 1, x: Infinity, y: 0, z: 0, yaw: 0, variant: 0 } },

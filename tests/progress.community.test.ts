@@ -10,6 +10,7 @@ import { GameStore } from '../packages/db';
 import { validateStation } from '../apps/server/rooms';
 import { initPhysics, Mission } from '../packages/sim';
 import { toLoadout } from '../packages/progression';
+import { reward } from './progress.fixture';
 
 // Host the real progression panels. Two independent browser contexts
 // talk directly to GameStore via their own test identity. Authentication and the
@@ -21,6 +22,7 @@ import {Market, Friends} from '/ui/community'
 import {Inventory,Forge,Pets,Runes,Skills} from '/ui/builds'
 import {Codex,Challenges} from '/ui/journal'
 import {World} from '/ui/world'
+import {CreateHero,Roster} from '/ui/camp'
 import {Overlay,Panel,Shell} from '/ui/common'
 import {refresh,updateSocial,page,pocket} from '/store'
 import '/style.css'
@@ -31,7 +33,7 @@ async function main(){
   if(page.value==='market')await globalThis.meetResident(9)
   function App(){
     useEffect(()=>{const timer=setInterval(updateSocial,600);return ()=>clearInterval(timer)},[])
-    const View=({inventory:Inventory,forge:Forge,pets:Pets,runes:Runes,skills:Skills,challenges:Challenges,codex:Codex,world:World})[page.value]??Market
+    const View=({inventory:Inventory,forge:Forge,pets:Pets,runes:Runes,skills:Skills,challenges:Challenges,codex:Codex,world:World,roster:Roster,create:CreateHero})[page.value]??Market
     return <>
       {page.value==='party'?<Shell title="Party & friends" class="dark">
         <div style={{width:'49vw',display:'flex'}}><Panel class="grow"><Friends/></Panel></div>
@@ -365,6 +367,24 @@ void test(
       assert.notEqual((await check()).pinned[0], pinned[0]);
       assert.equal((await check()).rerolls, 0);
       await screenshot(p, 'daily');
+      await open('roster', 'Hero roster');
+      await press(p, 'Customize');
+      await press(p, 'Style');
+      const aura = p.getByRole('combobox', { name: 'Aura' });
+      const trail = p.getByRole('combobox', { name: 'Trail' });
+      for (const select of [aura, trail]) {
+        assert.deepEqual(await select.locator('option:enabled').allTextContents(), ['Off']);
+        assert.equal(await select.locator('option:disabled').count(), 5);
+      }
+      await screenshot(p, 'style-locked');
+      await store.settle(a.id, 'eternal', reward(await check(), { bosses: [0, 1], loot: [] }));
+      await aura.selectOption({ label: 'Ember' });
+      await trail.selectOption({ label: 'Grove' });
+      await screenshot(p, 'style-unlocked');
+      await press(p, 'Save appearance');
+      await p.getByRole('heading', { name: 'Hero roster' }).waitFor();
+      const { appearance } = (await check()).heroes[0];
+      assert.deepEqual([appearance.aura, appearance.trail], [1, 4]);
       assert.deepEqual(logs, []);
     } catch (e) {
       for (const { page, id } of [a, b])

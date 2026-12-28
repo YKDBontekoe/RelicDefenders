@@ -222,6 +222,8 @@ Visitors can use services for their own heroes. The owner controls the fortress 
 
 Use **Add hero** at camp to recruit into a roster of up to 24 heroes. Open **Heroes** to choose up to four for your active deck. Switch freely during preparation or once every 30 seconds in combat. Each hero in the deck earns XP and recovers off the field. A defense keeps its builder's stats after a switch.
 
+New heroes start with **Aura** and **Trail** set to **Off**. Each [regional boss](#regions-and-bosses) unlocks one effect alongside its armor for all your heroes in both realms. The Cinder Marshal unlocks the Ember aura and the Thorn Regent unlocks the Grove trail. Previous boss rewards count. Check **Loot** on the world map for each boss's effect, then go to **Heroes → Customize → Style** to equip it or turn it off.
+
 | Hero      | How to play                                                                                  |
 | --------- | -------------------------------------------------------------------------------------------- |
 | Vanguard  | Fight up close with a greatsword or sword and shield. Taking and dealing damage builds Rage. |

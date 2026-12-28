@@ -238,6 +238,9 @@
   color: #e0e5e9;
   font-weight: 485;
 }
+.styling .row select {
+  width: 75%;
+}
 .styling .icon {
   border-color: transparent;
   background: none;

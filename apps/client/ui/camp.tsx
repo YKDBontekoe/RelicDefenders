@@ -26,6 +26,7 @@ import {
   campaignAccess,
   nextCampaign,
   armorSkins,
+  availableAppearance,
   bodyTypes,
   capes,
   celebrations,
@@ -36,6 +37,8 @@ import {
   poses,
   species,
   starterPets,
+  styleEffects,
+  styleUnlocked,
   voices,
   xpRequired,
   type Appearance,
@@ -98,7 +101,6 @@ const palette = [
   '#1a1930',
 ];
 const skinColors = ['#f9d1ab', '#edb183', '#d79971', '#bd805b', '#874f34', '#623925', '#482a24', '#86a7a5'];
-const glow = ['Off', 'Ember', 'Ice', 'Storm', 'Grove', 'Gold'];
 export function startHero(id = '') {
   editId.value = id;
   go('create');
@@ -152,7 +154,7 @@ export function CreateHero() {
   const [c, setClass] = useState(original?.classId ?? 2);
   const [name, setName] = useState(original?.name ?? '');
   const [a, setAppearance] = useState<Appearance>(() =>
-    original ? { ...original.appearance } : defaultAppearance(c),
+    original ? availableAppearance(p, original.appearance) : defaultAppearance(c),
   );
   const [step, setStep] = useState(0);
   const [closeup, focusFace] = useState(false);
@@ -169,6 +171,33 @@ export function CreateHero() {
       }}
     />
   );
+  const effect = (label: string, kind: 'aura' | 'trail') => {
+    const choices = styleEffects
+      .map((style, id) => ({ id, name: style.name, skin: style[kind], locked: !styleUnlocked(p, kind, id) }))
+      .sort((a, b) => a.skin - b.skin);
+    const next = choices.find((choice) => choice.locked);
+    return (
+      <div class="stack tight">
+        <label class="row between">
+          {label}
+          <select value={a[kind]} onChange={(e) => patch({ [kind]: +e.currentTarget.value })}>
+            {choices.map(({ id, name, skin, locked }) => (
+              <option key={id} value={id} disabled={locked}>
+                {name}
+                {locked && ' · Defeat ' + armorSkins[skin]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {next && (
+          <small class="row tight">
+            <LockKeyhole class="honey" size={14} />
+            Defeat {armorSkins[next.skin]} for the {next.name} {kind}.
+          </small>
+        )}
+      </div>
+    );
+  };
   const color = (label: string, k: keyof Appearance, paletteList = palette) => (
     <div class="dyeRow">
       <div class="row between">
@@ -376,8 +405,8 @@ export function CreateHero() {
                 {option('Voice', 'voice', voices)}
                 {option('Idle pose', 'idle', poses)}
                 {option('Victory', 'celebration', celebrations)}
-                {option('Aura', 'aura', glow)}
-                {option('Trail', 'trail', glow)}
+                {effect('Aura', 'aura')}
+                {effect('Trail', 'trail')}
               </>
             )}
           </div>
