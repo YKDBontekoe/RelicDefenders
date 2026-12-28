@@ -34,7 +34,7 @@ import { act, ask, copy, escapeToPlay, go, link, me, party, working } from '../s
 import { placeDecoration } from '../play/controls';
 import { approachResident, directoryRoom } from '../play/visits';
 import { key, padActive, padKey } from '../settings';
-import { Art, Bar, Button, Head, IconButton, Panel, Rule, Shell, Tabs, useScene } from './common';
+import { Art, Bar, Button, CostLine, Head, IconButton, Panel, Rule, Shell, Tabs, useScene } from './common';
 import './fortress.css';
 const icons = [
   Users,
@@ -299,20 +299,23 @@ export function Fortress() {
               n === 3 ? (
                 <b class="leaf">Fully restored</b>
               ) : (
-                <Button
-                  disabled={working.value || !canPay(p, cost)}
-                  onClick={() =>
-                    ask(
-                      'Restore ' + rooms[room] + '?',
-                      gains[room] + ' at the next level.\n\nSpend ' + formatCost(cost) + '.',
-                      'Restore',
-                      () => void act({ type: 'room', room }, 'Room restored'),
-                    )
-                  }
-                >
-                  <Hammer />
-                  Restore · {formatCost(cost)}
-                </Button>
+                <>
+                  <CostLine cost={cost} />
+                  <Button
+                    disabled={working.value || !canPay(p, cost)}
+                    onClick={() =>
+                      ask(
+                        'Restore ' + rooms[room] + '?',
+                        gains[room] + ' at the next level.\n\nSpend ' + formatCost(cost) + '.',
+                        'Restore',
+                        () => void act({ type: 'room', room }, 'Room restored'),
+                      )
+                    }
+                  >
+                    <Hammer />
+                    Restore room
+                  </Button>
+                </>
               )
             ) : (
               <p>

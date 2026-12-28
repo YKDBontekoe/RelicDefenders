@@ -13,12 +13,14 @@ import {
   effects,
   formatStats,
   quality,
+  regions,
   rollQuality,
   runeTypes,
   sets,
   slotNames,
   tiers,
   tradeRule,
+  type Cost,
   type Gear,
   type Money,
   type Profile,
@@ -188,6 +190,48 @@ export function ItemArt({ gear: g, size }: { gear: Pick<Gear, 'weapon' | 'slot' 
       />
       <b>{tiers[g.tier].icon}</b>
     </span>
+  );
+}
+export function CostLine({ cost, reservedGold = 0 }: { cost: Cost; reservedGold?: number }) {
+  const p = me();
+  const rows = currencies
+    .filter((key) => cost[key])
+    .map((key) => ({
+      name: currencyNames[key],
+      required: cost[key]!,
+      available: p.money[key] + (key === 'gold' ? reservedGold : 0),
+    }));
+  if (cost.material !== undefined) {
+    rows.push({
+      name: regions[cost.material],
+      required: cost.quantity ?? 1,
+      available: p.materials[cost.material],
+    });
+  }
+  if (cost.effect !== undefined) {
+    rows.push({ name: effects[cost.effect].name, required: 1, available: p.effects[cost.effect] });
+  }
+  return (
+    <div class="costLine" role="group" aria-label="Cost and available resources">
+      {rows.map(({ name, required, available }) => (
+        <div class="costRow" key={name}>
+          <strong>
+            {name} × {fmt(required)}
+          </strong>
+          <span>{fmt(available)} available</span>
+          {available >= required ? (
+            <b class="leaf">✓ Enough</b>
+          ) : (
+            <b class="warn">{fmt(required - available)} short</b>
+          )}
+        </div>
+      ))}
+      {!!reservedGold && <small>Includes {fmt(reservedGold)} Gold reserved in your bid.</small>}
+      {cost.consume && (
+        <strong class="warn">Consumes {p.items.find((item) => item.id === cost.consume)?.name}</strong>
+      )}
+      {!rows.length && !cost.consume && <strong class="leaf">Free</strong>}
+    </div>
   );
 }
 export function Purse({ balances, header = false }: { balances?: Partial<Money>; header?: boolean }) {

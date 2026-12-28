@@ -77,6 +77,7 @@ async function pets(p: Page, step: Step) {
   await click(p, /Steel collar/);
   await accept(p);
   await click(p, 'Accessories');
+  await text(p.locator('.costRow'), '8 available');
   await click(p, 'Scarf');
   const ready = await accept(p);
   assert.equal(ready.heroes[0].pet, ready.pets[1].id);
@@ -92,6 +93,13 @@ async function pets(p: Page, step: Step) {
   await click(p, 'Visit Mira for eggs');
   await service(p, 9);
   await text(p.locator('.marketCard[aria-pressed=true]'), 'Frost Finch');
+  await text(p.locator('.costRow'), '345 available');
+  await text(p.locator('.costRow'), '✓ Enough');
+  await click(p, 'Valor styles');
+  await text(p.locator('.costRow'), '21 short');
+  assert.ok(await button(p, 'Insufficient funds').isDisabled());
+  await click(p, 'Pet eggs');
+  await click(p, /Frost Finch/);
   await click(p, 'Purchase');
   await accept(p);
   await click(p, 'Pet Sanctuary');
@@ -267,6 +275,7 @@ async function exchange(a: Page, b: Page, bought: Profile, step: Step) {
   await click(b, 'Place bid');
   const bid = await accept(b, true);
   assert.equal(bid.money.gold, 370);
+  await text(b.locator('.costRow'), '400 available');
   await click(b, 'Buy now');
   const won = await accept(b, true);
   assert.equal(won.money.gold, 300);
@@ -351,7 +360,7 @@ async function home(p: Page, step: Step) {
   step('restoring the Great Hall and customizing the shared atmosphere');
   await click(p, 'Residents & rooms');
   await p.locator('.roomsList .listrow').first().click();
-  await click(p, /Restore ·/);
+  await click(p, 'Restore room');
   const restored = await accept(p);
   assert.equal(restored.home.rooms[0], 1);
   await text(p, 'Level 1 / 3');

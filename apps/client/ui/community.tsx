@@ -82,7 +82,20 @@ import {
   updateSocial,
   working,
 } from '../store';
-import { Art, Button, GearDetails, Head, IconButton, ItemArt, Panel, Rule, Shell, Tabs, fmt } from './common';
+import {
+  Art,
+  Button,
+  CostLine,
+  GearDetails,
+  Head,
+  IconButton,
+  ItemArt,
+  Panel,
+  Rule,
+  Shell,
+  Tabs,
+  fmt,
+} from './common';
 import './community.css';
 import { join as joinGame } from '../net';
 
@@ -267,6 +280,16 @@ function ProductArt({ kind, n, size }: { kind: Product; n: number; size: number 
     />
   );
 }
+function StockPrice({ kind, id }: { kind: Product; id: number }) {
+  const p = me();
+  const cost = buyCost(p, kind, id);
+  const enough = canPay(p, cost);
+  return (
+    <strong class={enough ? 'leaf' : 'warn'}>
+      {formatCost(cost)} · {enough ? 'Enough' : 'Not enough'}
+    </strong>
+  );
+}
 function Outfitter() {
   const p = me(),
     entry = useSource();
@@ -340,9 +363,7 @@ function Outfitter() {
                       ? 'Account appearance'
                       : 'Rare · Lv. ' + level}
                 </small>
-                <strong class={owns(i) ? 'leaf' : 'honey'}>
-                  {owns(i) ? 'Owned' : formatCost(buyCost(p, kind, i))}
-                </strong>
+                {owns(i) ? <strong class="leaf">Owned</strong> : <StockPrice kind={kind} id={i} />}
               </div>
               {owns(i) ? <Check class="leaf" /> : <ChevronRight />}
             </button>
@@ -421,10 +442,7 @@ function Outfitter() {
                 </p>
               )}
             </div>
-            <div class="row between">
-              <b>Price</b>
-              <h3 class="honey">{formatCost(cost)}</h3>
-            </div>
+            {!owns(n) && <CostLine cost={cost} />}
             <Button accent="gold" disabled={working.value || owns(n) || !canPay(p, cost)} onClick={buy}>
               <ShoppingBag />
               {owns(n) ? 'Already owned' : canPay(p, cost) ? 'Purchase' : 'Insufficient funds'}
@@ -459,6 +477,7 @@ function MarketBid({ listing }: { listing: Listing }) {
   return (
     <div class="stack tight">
       {numberInput(amount, change, 'Your bid · ' + minimum + ' minimum', listing.price - 1, minimum)}
+      {validGold(amount) && <CostLine cost={{ gold: amount }} />}
       <Button
         accent="teal"
         disabled={
@@ -608,8 +627,9 @@ function ListingDetails({ listing, browse }: { listing: Listing; browse: (owner:
       <hr />
       <div class="row between">
         <h3>{order ? 'Order value' : auction ? 'Buyout' : 'Price'}</h3>
-        {gold(price)}
+        {(mine || order) && gold(price)}
       </div>
+      {!mine && !order && <CostLine cost={{ gold: price }} reservedGold={deposit} />}
       {((mine && !order) || (!mine && order)) && (
         <small>
           Receive {money(price - fee)} after a {money(fee)} fee.
@@ -756,6 +776,11 @@ function Exchange({ mine, open }: { mine: boolean; open: (s: Section) => void })
                           : 'Opening bid'
                         : 'Fixed price'}
                   </small>
+                  {!l.order && !l.auction && l.owner.id !== p.id && (
+                    <small class={l.price > p.money.gold ? 'warn' : 'leaf'}>
+                      {l.price > p.money.gold ? fmt(l.price - p.money.gold) + ' short' : '✓ Enough'}
+                    </small>
+                  )}
                 </div>
               </button>
             ))}
@@ -1005,6 +1030,7 @@ function Publish({ open }: { open: (s: Section) => void }) {
               Opening bid must be lower than the buyout. After the first bid, the auction cannot be withdrawn.
             </small>
           )}
+          {wanted && validGold(price) && <CostLine cost={{ gold: price }} />}
           {!wanted && validGold(price) && (
             <>
               <div class="marketFacts">

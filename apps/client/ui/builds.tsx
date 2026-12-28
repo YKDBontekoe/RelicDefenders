@@ -68,6 +68,7 @@ import {
   Art,
   Button,
   GearDetails,
+  CostLine,
   Head,
   HeroChoice,
   IconButton,
@@ -84,15 +85,7 @@ import './builds.css';
 export { Runes, Pets } from './buildsCompanions';
 export { Skills } from './buildsSkills';
 
-import {
-  Training,
-  SearchFilter,
-  NoItems,
-  CostLine,
-  GearRow,
-  loadoutWarning,
-  useSource,
-} from './buildsCommon';
+import { Training, SearchFilter, NoItems, GearRow, loadoutWarning, useSource } from './buildsCommon';
 function gearHero(p: Profile, g: Gear) {
   return p.heroes.find((hero) => hero.gear.includes(g.id));
 }
@@ -974,7 +967,7 @@ function ForgeAction({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) 
         onClick={execute}
       >
         <Hammer />
-        {preview && !canPay(p, preview.cost) ? 'Insufficient materials' : name}
+        {name}
       </Button>
     </div>
   );
