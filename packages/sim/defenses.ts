@@ -31,7 +31,7 @@ type BuildAction = Extract<Action, { type: 'place' | 'sell' | 'move' | 'upgrade'
 export function build(a: Arena, m: Member, c: BuildAction): string | null {
   const v = m.view;
   if (c.type === 'place') {
-    const err = validatePlacement(a.scene, a.world, v, c, m.data.costs);
+    const err = validatePlacement(a.scene, a.world, v, c, m.data.costs, m.decor);
     if (err) return err;
     const tool = buildOf(m).defenses[c.slot],
       def = defenses[tool.id];
@@ -65,7 +65,6 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       temporary: false,
       repair: stats.repair,
     };
-    v.du -= def.du;
     if (!a.training) v.mana -= cost;
     a.addTower({ view: t, owner: m, stats, due: a.tick + 8, boost: 0, expires: 0 });
     a.fx('summon', t, 1, 16, { element: t.element, owner: v.id });
@@ -78,7 +77,7 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
   if (error) return error;
   switch (c.type) {
     case 'move': {
-      const err = validatePlacement(a.scene, a.world, v, { ...c, slot: 0 });
+      const err = validatePlacement(a.scene, a.world, v, { ...c, slot: 0 }, m.data.costs, m.decor);
       if (err) return err;
       Object.assign(t, at(c), { yaw: c.yaw, aim: c.yaw, surface: c.surface ?? 'ground' });
       delete t.activated;
@@ -87,7 +86,6 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
     }
     case 'sell': {
       if (!a.training) v.mana += sellValue(t);
-      v.du += defenses[t.kind].du;
       t.hp = 0;
       a.sweep();
       break;

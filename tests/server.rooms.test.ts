@@ -9,7 +9,9 @@ import { metrics } from '../apps/server/metrics';
 import { SettlementQueue } from '../apps/server/settlements';
 import { initPhysics, Mission, type PrivateState, type Reward, type Snapshot } from '../packages/sim';
 import type { Arena } from '../packages/sim/arena';
+import { hit, originAttack } from '../packages/sim/damage';
 import { rollLoot } from '../packages/sim/rewards';
+import { spawn } from '../packages/sim/spawn';
 import type { Party } from '../packages/contracts';
 import { applyPrivateDelta, type PrivatePatch } from '../packages/contracts/patch';
 import { applyReward, type Profile, type Social } from '../packages/progression';
@@ -165,6 +167,53 @@ void test('re-entry binds the same authenticated player and repairs only the rec
   assert.equal(restored.last<Profile>('profile').id, a.id);
 });
 
+void test('one boss kill gives each defender a private pickup even at the same spot', async (t) => {
+  const { room, a, b, join, tick, action, send } = harness(t, 0, async (id, r) => {
+    const player = id === a.id ? a : b;
+    applyReward(player, r, { ...source(), uuid: randomUUID });
+    return player;
+  });
+  b.pickup = 8; // Manual collection while the killer auto-collects.
+  const first = await join(a);
+  const second = await join(b);
+  for (const client of [first, second]) action(client, { type: 'ready', wave: 1, choice: true });
+  tick(1);
+  const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+  const killer = arena.members.get(a.id)!;
+  const boss = spawn(arena, -1, 0, 0, false, killer.view);
+  arena.world.bossIntro = 0;
+  boss.view.phase = 3;
+  boss.view.hp = 1;
+  hit(arena, originAttack(killer, 'weapon', { id: 0 }, 0, killer.view), boss, 50);
+  tick(2);
+  await turn();
+  const manual = second.last<PrivateState>('p');
+  assert.equal(manual.prompt, 'Collect loot');
+  assert.equal(manual.drops.length, 1);
+  const drop = manual.drops[0].loot;
+  const auto = a.items.find((item) => item.sourceDrop)?.sourceDrop;
+  assert.ok(auto);
+  assert.notEqual(auto, drop.id);
+  assert.equal(first.last<PrivateState>('p').drops.length, 0);
+  assert.equal(second.all('receipt').length, 0);
+  action(first, { type: 'claim', id: drop.id });
+  assert.match(first.last<string>('reject'), /unavailable/);
+  send(second, 'i', { seq: 1, x: 0, z: 0, pitch: 0, yaw: 0, interact: true });
+  tick(3);
+  await turn();
+  tick(4);
+  action(second, { type: 'claim', id: drop.id });
+  assert.match(second.last<string>('reject'), /unavailable/);
+  assert.deepEqual(
+    b.items.flatMap((item) => item.sourceDrop ?? []),
+    [drop.id],
+  );
+  assert.equal(first.all('receipt').length, 1);
+  assert.equal(second.all('receipt').length, 1);
+  assert.ok(!JSON.stringify(first.packets).includes(drop.id));
+  assert.ok(!JSON.stringify(second.packets).includes(auto));
+});
+
 void test('a dropped connection restores private loot and only the protected roll survives expiry', async (t) => {
   const receipts: Reward[] = [];
   const { room, a, b, join, tick, action, settlements } = harness(t, 6, async (id, r) => {
@@ -183,9 +232,9 @@ void test('a dropped connection restores private loot and only the protected rol
   const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
   const owner = arena.members.get(a.id)!;
   const { x, y, z } = owner.view;
-  const keep = { ...rollLoot(arena), seed: 7 },
-    held = rollLoot(arena),
-    ground = rollLoot(arena);
+  const keep = { ...rollLoot(arena, owner), seed: 7 },
+    held = rollLoot(arena, owner),
+    ground = rollLoot(arena, owner);
   owner.data.drops.push({ x, y, z, loot: keep }, { x, y, z, loot: held }, { x: x + 7, y, z, loot: ground });
   action(peer, { type: 'claim', id: keep.id });
   assert.match(peer.last<string>('reject'), /unavailable/);
@@ -613,4 +662,26 @@ void test('the last saved Campaign victory opens travel without a reconnect or a
     assert.deepEqual(client.last<Party>('party').campaign, { cleared: [0], available: [0, 1] });
     assert.equal(client.all('receipt').length, 1);
   }
+});
+
+void test('a visitor only collides with furnishings they can see', async (t) => {
+  const { room, a, b, join, tick, send } = harness(t);
+  a.home.decor.push({ id: randomUUID(), kind: 4, variant: 0, x: -1.7, y: 0, z: -6, yaw: 0 });
+  await join(a);
+  const visitor = await join(b);
+  const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+  const hero = arena.members.get(b.id)!.view;
+  let seq = 0;
+  function walk(n: number) {
+    for (let i = 0; i < n; i++) {
+      send(visitor, 'i', { seq: ++seq, x: 0, z: 1, yaw: 0, pitch: 0 });
+      tick(seq);
+    }
+  }
+  walk(20);
+  assert.ok(hero.z > -7 && hero.z < -6.8, String(hero.z));
+  room.updateBlocks(a.id, [b.id]);
+  assert.equal(visitor.last<Party>('party').home, undefined);
+  walk(10);
+  assert.ok(hero.z > -6);
 });

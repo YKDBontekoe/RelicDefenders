@@ -1,24 +1,8 @@
-import { beneath, floorAt, gradient, type Layout, type Point } from '../../../packages/content/layout';
-import { defenses } from '../../../packages/content';
+import { footing } from '../../../packages/content/props';
 import { Mat, O, PI, T, TAU, sin, cos, sides, type Sculpt, type V } from './sculpt';
 import type { Stage } from './pipeline';
 import { brass, ink, iron, steel } from './weapons';
-type Site = Point & { kind: number; surface?: string; tier?: number };
-
-/** A construction point is on the collision plane. The feet sit above the
- * uphill edge of their footprint. The foundation is independent of aim. */
-export function footing(layout: Layout, t: Site) {
-  if (t.surface && t.surface !== 'ground') return;
-  const ramp = layout.solids.find(
-    (s) => s.kind === 'ramp' && beneath(s, t.x, t.z) && Math.abs(floorAt(s, t.x, t.z) - t.y) < 0.105,
-  );
-  if (!ramp) return;
-  const r = defenses[t.kind].radius * (t.kind === 0 ? 0.955 : 0.889) * (1 + 0.025 * ((t.tier ?? 1) - 1));
-  const slope = gradient(ramp);
-  const rise = r * Math.abs(slope);
-  const yaw = (ramp.grade?.axis === 'x' ? PI / 2 : 0) + (slope < 0 ? PI : 0);
-  return { r, rise, lift: rise + 0.122, yaw };
-}
+export { footing };
 type Footing = NonNullable<ReturnType<typeof footing>>;
 
 /** One shared wedge scales to the pitch of every ramp. The extra depth

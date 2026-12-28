@@ -1,4 +1,6 @@
-import type { Body, Input, Mobility, Stats } from './types';
+import type { Body, Input, Mobility, Snapshot, Stats } from './types';
+import type { Decoration } from '../progression/types';
+import { box, decorBoxes, defenseBox, mapProps } from '../content/props';
 import { waterAt, beneath, floorAt, type Layout, type Point, type Solid } from '../content/layout';
 
 export const HZ = 30;
@@ -34,6 +36,39 @@ export function bodyAt(p: Point): Body {
 }
 const radius = 0.41;
 const height = 1.77;
+
+interface MovementObjects {
+  world: Pick<Snapshot, 'towers' | 'objectives' | 'enemies'>;
+  decor?: readonly Decoration[];
+}
+
+/** Gather nearby boxes once for the whole sweep. Keep them out of the
+ * terrain used for enemy routes, firing rays and construction anchors. */
+function movementSolids(scene: Layout, b: Body, travel: number, objects?: MovementObjects) {
+  let solids = scene.solids;
+  const add = (s: Solid) => {
+    if (!beneath(s, b.x, b.z, travel + radius)) return;
+    if (solids === scene.solids) solids = solids.slice();
+    solids.push(s);
+  };
+  for (const prop of mapProps(scene)) add(prop);
+  if (objects?.decor) for (const prop of decorBoxes(objects.decor)) add(prop);
+  const world = objects?.world;
+  // Two metres covers the widest upgraded chassis and the offset of a
+  // wall mount. Only nearby defenses need to resolve their ramp footing.
+  const reach2 = (travel + radius + 2) ** 2;
+  // Survival has no Heartstones. Training targets can be reset or destroyed.
+  for (const p of world?.objectives ?? scene.objectives)
+    if (distance2(p, b) <= reach2) add(box(p, 1.87, 2.77));
+  if (world) {
+    if (scene.targets.length)
+      for (const e of world.enemies)
+        if (e.hp > 0 && !e.flying && distance2(e, b) <= reach2) add(box(e, 0.83, 1.8));
+    for (const t of world.towers) if (t.hp > 0 && distance2(t, b) <= reach2) add(defenseBox(scene, t));
+  }
+  return solids;
+}
+
 /** A step can support the outer rim of the body, but where a flat
  * landing meets a grade the feet follow the actual plane at body centre.
  * Accept a join only if both solids share the edge at the same height. */
@@ -53,6 +88,7 @@ function acrossSeam(b: Body, scene: Layout, next: Solid) {
 function translate(
   b: Body,
   scene: Layout,
+  solids: Solid[],
   axis: 'x' | 'z',
   amount: number,
   standing: number,
@@ -69,7 +105,7 @@ function translate(
     const delta = start - q[axis];
     b[axis] = Math.abs(delta) >= edge ? q[axis] + Math.sign(delta) * (edge + 0.0001) : start;
   }
-  for (const s of scene.solids) {
+  for (const s of solids) {
     if (!beneath(s, b.x, b.z, radius) || s.y >= b.y + standing) continue;
     const top = floorAt(s, b.x, b.z);
     if (b.y + 0.01 >= top || (b.grounded && top <= b.y + 0.48)) continue;
@@ -101,14 +137,23 @@ function translate(
     } else b[axis] = s[axis] + Math.sign(delta) * (edge + 0.0001);
   }
 }
-export function slideBody(b: Body, scene: Layout, dx: number, dz: number, mantle = false) {
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.36));
+export function slideBody(
+  b: Body,
+  scene: Layout,
+  dx: number,
+  dz: number,
+  mantle = false,
+  objects?: MovementObjects,
+) {
+  const travel = Math.hypot(dx, dz);
+  const solids = movementSolids(scene, b, travel, objects);
+  const steps = Math.max(1, Math.ceil(travel / 0.36));
   for (let i = 0; i < steps; i++) {
-    translate(b, scene, 'x', dx / steps, b.slideTicks ? 0.94 : height, mantle);
-    translate(b, scene, 'z', dz / steps, b.slideTicks ? 0.94 : height, mantle);
+    translate(b, scene, solids, 'x', dx / steps, b.slideTicks ? 0.94 : height, mantle);
+    translate(b, scene, solids, 'z', dz / steps, b.slideTicks ? 0.94 : height, mantle);
     // A single cast can cover an entire flight of stairs. Re-anchor
     // feet on each short step, without advancing gravity or firing pads.
-    if (steps > 1 && b.grounded && b.vy <= 0) vertical(b, scene, true);
+    if (steps > 1 && b.grounded && b.vy <= 0) vertical(b, scene, solids, true);
     // Keep feet clear of stewards without blocking camera rays or conversation.
     if (b.y < height)
       for (const npc of scene.npcs) {
@@ -119,12 +164,13 @@ export function slideBody(b: Body, scene: Layout, dx: number, dz: number, mantle
         b.z = npc.z + 0.9 * (d ? (b.z - npc.z) / d : Math.cos(npc.yaw));
       }
   }
+  return solids;
 }
-function vertical(b: Body, scene: Layout, sweep = false) {
+function vertical(b: Body, scene: Layout, solids: Solid[], sweep = false) {
   const prev = b.y;
   let next = sweep ? prev : prev + b.vy / HZ;
   let floor = 0;
-  for (const s of scene.solids) {
+  for (const s of solids) {
     if (!beneath(s, b.x, b.z, radius - 0.001)) continue;
     const top = floorAt(s, b.x, b.z);
     if (top > floor && acrossSeam(b, scene, s)) continue;
@@ -157,7 +203,14 @@ function vertical(b: Body, scene: Layout, sweep = false) {
  * Shared fixed step, exactly 1/30 second. No world tick, render delta or random input.
  * The server computes identical motion and checks weapons against the Rapier proxies.
  */
-export function move(b: Body, frame: Input, scene: Layout, stats: Stats = {}, mobility: Mobility[] = []) {
+export function move(
+  b: Body,
+  frame: Input,
+  scene: Layout,
+  stats: Stats = {},
+  mobility: Mobility[] = [],
+  objects?: MovementObjects,
+) {
   b.yaw = frame.yaw;
   b.pitch = frame.pitch;
   const forward = direction(b.yaw);
@@ -243,7 +296,7 @@ export function move(b: Body, frame: Input, scene: Layout, stats: Stats = {}, mo
       }
     }
     if (active === 'teleport') {
-      slideBody(b, scene, forward.x * 9, forward.z * 9);
+      slideBody(b, scene, forward.x * 9, forward.z * 9, false, objects);
       b.skillTicks = 100;
     }
     if (active === 'slam' && !b.grounded) {
@@ -262,6 +315,6 @@ export function move(b: Body, frame: Input, scene: Layout, stats: Stats = {}, mo
     b.vx = dx * speed * 1.45;
     b.vz = dz * speed * 1.45;
   }
-  slideBody(b, scene, b.vx / HZ, b.vz / HZ, !!frame.jump);
-  vertical(b, scene);
+  const solids = slideBody(b, scene, b.vx / HZ, b.vz / HZ, !!frame.jump, objects);
+  vertical(b, scene, solids);
 }

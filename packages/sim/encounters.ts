@@ -333,6 +333,9 @@ const abilities = [
 export function bossTell(a: Arena, e: EnemyState, target: Point) {
   const v = e.view,
     b = v.boss;
+  // Keep the charge and dive ready while the boss closes the distance.
+  // A distant Heartstone is the default target when no hero is nearby.
+  if ((b === 0 || b === 6) && !within(v, target, 14)) return;
   const time = b === 7 || b === 3 || b === 2 ? 102 : b === 6 ? 64 : 48;
   e.purpose = abilities[b];
   e.target = at(target);
@@ -362,9 +365,13 @@ export function bossImpact(a: Arena, e: EnemyState) {
     dest = e.target;
   const radius = [3.6, 4.4, 5.8, 3.6, 5.4, 5.1, 5, 7.4, 5.2, 5.7][b];
   if (b === 0 || b === 6) {
-    if (!a.nav.blocked(dest.x, dest.z)) {
-      v.x = dest.x;
-      v.z = dest.z;
+    // Keep damage on the marked spot, but stop on the approach side of
+    // the stone even when the mark belongs to a hero standing beside it.
+    const core = a.world.objectives.find((o) => within(dest, o, e.reach));
+    const landing = core ? plus(core, direction(toward(core, v)), e.reach) : dest;
+    if (!a.nav.blocked(landing.x, landing.z)) {
+      v.x = landing.x;
+      v.z = landing.z;
       v.y = a.nav.height(v.x, v.z);
       recoverLane(a.scene, e);
     }
@@ -382,7 +389,8 @@ export function bossImpact(a: Arena, e: EnemyState) {
       if (alive(m) && within(dest, m.view, radius) && !m.view.dodgeTicks) {
         const x = (v.x + m.view.x) / 2,
           z = (v.z + m.view.z) / 2;
-        if (!a.nav.blocked(x, z)) slideBody(m.view, a.scene, x - m.view.x, z - m.view.z);
+        if (!a.nav.blocked(x, z))
+          slideBody(m.view, a.scene, x - m.view.x, z - m.view.z, false, { world: a.world, decor: m.decor });
       }
   if (b === 9) hazard(a, e, 'portal', dest, 200, 155);
   hostileArea(a, dest, radius, e.attack * 1.2, e, b === 4);

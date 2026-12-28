@@ -1,3 +1,4 @@
+import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
 import { daily, defenses, enemies, featured, maps, modes } from '../content';
 import { layout, openingState, type Layout, type Point } from '../content/layout';
@@ -71,8 +72,10 @@ export const earnings = (): Earnings => ({
 export const still = (p: Player): Input => ({ seq: p.ack, x: 0, z: 0, pitch: p.pitch, yaw: p.yaw });
 export interface Member {
   view: Player;
+  decor?: readonly Decoration[];
   build: HeroBuild[];
   data: PrivateState;
+  readonly lootRandom: () => number;
   auto: (loot: Loot) => boolean;
   queue: Input[];
   frame: Input;
@@ -355,6 +358,14 @@ export class Arena {
       bossIntro: 0,
       objectives: [],
       players: [],
+      // Only live, permanent defenses occupy DU, even if their builder leaves.
+      get du() {
+        const mode = this.activity ?? this.config.mode;
+        if (mode === 1) return 0;
+        let free = mode === 7 ? 480 : 42 + 7 * this.map + (mode === 4 ? 54 : 0);
+        for (const t of this.towers) if (!t.temporary && t.hp > 0) free -= defenses[t.kind].du;
+        return free;
+      },
       towers: [],
       enemies: [],
       effects: [],

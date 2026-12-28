@@ -40,11 +40,13 @@ The span is the width of the bounding frame. The area comparison counts unblocke
 
 ## Gates, switches and construction
 
-[Portal gateways](../apps/client/render/portals.ts) face their outgoing lane. The arch, recessed vortex, spinning details and motes share the gate transform, including on an elevated start. Check the view from the landing as well as from below the stairs. The portal frame sits 1.72 m back from its spawn point. Its threshold extends beneath both piers and the lit arch leaves at least 0.4 m of clearance behind the field edge. The local positive Z direction always points down the lane.
+[Portal gateways](../apps/client/render/portals.ts) face their outgoing lane. The arch, recessed vortex, spinning details and motes share the gate transform, including on an elevated start. The vortex picks up the region’s roof and metal colors and fades into the same distance fog as its frame. Check the view from the landing as well as from below the stairs. The portal frame sits 1.72 m back from its spawn point. Its threshold extends beneath both piers and the lit arch leaves at least 0.4 m of clearance behind the field edge. The local positive Z direction always points down the lane.
 
 ![A portal on the upper landing with routes down the stairs and across the bridge](images/portal.jpg)
 
-[Launch plates, levers and caches](../apps/client/render/devices.ts) use the layout positions and replicated map state. Keep route changes local. Grass and flowers away from the changed path should remain still when a lever switches. In [Brasswater Mill](../apps/client/render/mill.ts), the west hoist must clear the gate. Use the same channel surface for wet-floor shading and range projections so players can see a placement across the water.
+[Launch plates, levers and caches](../apps/client/render/devices.ts) use the layout positions and replicated map state. Keep route changes local. Seeded grass fans follow the slope at each root. The shader fades fine blade detail with distance. Grass and flowers away from the changed path should remain still when a lever switches. In [Brasswater Mill](../apps/client/render/mill.ts), the west hoist must clear the gate. Use the same channel surface for wet-floor shading and range projections so players can see a placement across the water.
+
+[Shared prop boxes](../packages/content/props.ts) give heroes the same clearance during prediction and server movement. They follow defense mounts, bridge and stair lights, switches, caches and visible headquarters furnishings. Keep the space under raised crossings and between arch posts open. Enemy routes and firing rays use their existing collision rules.
 
 [The construction preview](../apps/client/render/defense-site.ts) fits the base to the incline. Test both sides of each ramp and check that a moved tower keeps its tier, range and firing arc. [Landmark checks](../tests/art-landmarks.test.ts) cover state changes and clearances. [Defense checks](../tests/art-fortifications.test.ts) cover the surface and firing coordinates.
 

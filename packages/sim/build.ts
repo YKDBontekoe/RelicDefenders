@@ -1,6 +1,8 @@
 import { inField } from '../content/footprint';
+import { decorBoxes, defenseBox, mapProps } from '../content/props';
+import type { Decoration } from '../progression/types';
 import { defenses, type Surface } from '../content';
-import { waterAt, beneath, floorAt, layout, type Layout, type Point } from '../content/layout';
+import { waterAt, beneath, floorAt, layout, type Layout, type Point, type Solid } from '../content/layout';
 import { clamp, dist2, distance2 } from './move';
 import type { Player, Snapshot, Tower } from './types';
 
@@ -11,7 +13,7 @@ export interface Placement extends Point {
   /** Existing defense ID when moving. */
   id?: number;
 }
-export type BuildView = Pick<Snapshot, 'towers' | 'objectives' | 'config' | 'phase' | 'map' | 'state'>;
+export type BuildView = Pick<Snapshot, 'towers' | 'du' | 'objectives' | 'config' | 'phase' | 'map' | 'state'>;
 export const combatReach = 10;
 const epsilon = 0.105;
 function wallFace(scene: Layout, p: Point) {
@@ -98,6 +100,7 @@ export function validatePlacement(
   p: Player,
   a: Placement,
   costs?: number[],
+  decor?: readonly Decoration[],
 ): string | null {
   if (view.phase !== 'prep' && view.phase !== 'combat' && view.phase !== 'fortress')
     return 'This match has ended.';
@@ -134,13 +137,22 @@ export function validatePlacement(
     return 'Keep access to this landmark clear.';
   const error = validateAnchor(scene, a, surface, def.radius);
   if (error) return error;
+  const body = defenseBox(scene, { ...a, kind, tier: moving?.tier });
+  const intersects = (q: Solid) =>
+    q.y < body.y + body.h &&
+    body.y < q.y + q.h &&
+    Math.abs(q.x - body.x) < (q.w + body.w) / 2 &&
+    Math.abs(q.z - body.z) < (q.d + body.d) / 2;
+  if (mapProps(scene).some(intersects) || (decor && decorBoxes(decor).some(intersects)))
+    return 'Leave room for the nearby prop.';
   // A span may rotate or retract and a clear spot may be covered by returning ice.
   // The footprint must be legal after the next control activation as well.
   for (const other of arrangements(scene, view))
-    if (validateAnchor(other, a, surface, def.radius)) return 'Choose a permanent surface.';
+    if (validateAnchor(other, a, surface, def.radius) || mapProps(other).some(intersects))
+      return 'Choose a permanent surface.';
   if (view.towers.some((t) => t.id !== a.id && dist2(a, t) < (def.radius + defenses[t.kind].radius) ** 2))
     return 'Defenses overlap.';
-  if (!moving && p.du < def.du) return 'Not enough Defense Units.';
+  if (!moving && view.du < def.du) return 'Not enough Defense Units.';
   if (!moving && p.mana < (costs?.[a.slot] ?? def.cost)) return 'Not enough mana.';
   return null;
 }

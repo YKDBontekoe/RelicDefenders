@@ -9,6 +9,7 @@ import {
   type SocialPresence,
   type Receipt,
 } from '../../packages/contracts';
+import { availableAppearance } from '../../packages/progression/catalog';
 import type {
   Action,
   Hero,
@@ -93,7 +94,7 @@ export function display(p: Profile, h: Hero): DisplayHero {
   const w = p.items.find((i) => i.id === h.gear[0]);
   return {
     classId: h.classId,
-    appearance: h.appearance,
+    appearance: availableAppearance(p, h.appearance),
     weapon: w?.weapon,
     element: w?.element,
     skin: w?.skin,

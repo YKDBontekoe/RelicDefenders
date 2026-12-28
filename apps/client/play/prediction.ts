@@ -2,7 +2,7 @@ import { liftHeight, liftStop, positionLifts } from '../../../packages/content/l
 import { layout, beneath, type Layout } from '../../../packages/content/layout';
 import { move, clamp, distance2, dist2 } from '../../../packages/sim/move';
 import type { Snapshot, Player, Input, PrivateState } from '../../../packages/sim/types';
-import { localPlayer, pocket, profile } from '../store';
+import { localPlayer, party, pocket, profile } from '../store';
 import { RemoteClock } from './remoteClock';
 import { aimAngles } from './targeting';
 
@@ -36,7 +36,11 @@ export function resetPrediction() {
   errorX = errorZ = errorY = 0;
 }
 function integrate(p: Player, frame: Input, s: Snapshot, data?: PrivateState) {
-  if (p.state === 'alive') move(p, frame, scene(s), data?.stats, data?.mobility);
+  if (p.state === 'alive')
+    move(p, frame, scene(s), data?.stats, data?.mobility, {
+      world: s,
+      decor: s.map === 10 ? party.peek()?.home?.home.decor : undefined,
+    });
 }
 export function predict(frame: Omit<Input, 'seq'>, s: Snapshot): Input {
   const next = { ...frame, seq: ++seq };

@@ -250,7 +250,7 @@ export class Sculpt {
       this.bits[i] = ((c >> 16) & 255) | (c & 0xff00) | ((c & 255) << 16) | ((hot ? Mat.Crystal : mat) << 24);
     }
   }
-  private vertex(p: V, n: V, c: number, mat: Material): number {
+  private vertex(p: V, n: V, c: number, mat: Material, joint = this.joint): number {
     const k = this.v;
     this.v += 8;
     if (this.v > this.vertices.length) {
@@ -280,7 +280,7 @@ export class Sculpt {
     v[k + 4] = n[1];
     v[k + 5] = n[2];
     this.bits[k + 6] = ((c >> 16) & 255) | (c & 0xff00) | ((c & 255) << 16) | (mat << 24);
-    v[k + 7] = this.joint;
+    v[k + 7] = joint;
     return k >> 3;
   }
   private triIdx(a: number, b: number, c: number): void {
@@ -293,7 +293,8 @@ export class Sculpt {
     this.indices[this.i++] = b;
     this.indices[this.i++] = c;
   }
-  /** Smooth parametric patch. Wrapped columns share their seam vertices. */
+  /** Wrapped columns share their seam vertices. Skinning can follow the
+   * grid or the sampled position on the same continuous surface. */
   patch(
     cols: number,
     rows: number,
@@ -301,6 +302,7 @@ export class Sculpt {
     c: number | ((u: number, v: number, p: V) => number),
     mat: Material,
     wrap = false,
+    jointAt?: (column: number, row: number, p: V) => number,
   ) {
     const width = cols + (wrap ? 0 : 1);
     const samples: V[] = [];
@@ -315,11 +317,14 @@ export class Sculpt {
         const a = y ? k - width : k,
           b = y < rows ? k + width : k;
         const normal = unit(cross(sub(samples[r], samples[l]), sub(samples[b], samples[a])));
+        const joint = jointAt?.(x, y, p);
+        if (joint !== undefined) this.nJoints = max(this.nJoints, joint + 1);
         this.vertex(
           p,
           dot(normal, normal) > 0.3 ? normal : UP,
           typeof c === 'number' ? c : c(x / cols, y / rows, p),
           mat,
+          joint,
         );
         if (y !== rows && (wrap || x !== width - 1)) {
           this.triIdx(start + k, start + r, start + r + width);
@@ -327,10 +332,14 @@ export class Sculpt {
         }
       }
   }
-  tri(a: V, b: V, c: V, color: number, mat: Material = Mat.Paint, normal?: V) {
+  tri(a: V, b: V, c: V, color: number, mat: Material = Mat.Paint, normal?: V, tipColor = color) {
     const n = normal ?? unit(cross(sub(b, a), sub(c, a)));
     if (dot(n, n) < 0.1) return;
-    this.triIdx(this.vertex(a, n, color, mat), this.vertex(b, n, color, mat), this.vertex(c, n, color, mat));
+    this.triIdx(
+      this.vertex(a, n, color, mat),
+      this.vertex(b, n, color, mat),
+      this.vertex(c, n, tipColor, mat),
+    );
   }
   quad(a: V, b: V, c: V, d: V, color: number, mat: Material = Mat.Paint, normal?: V, endColor = color) {
     const n = normal ?? unit(cross(sub(b, a), sub(c, a)));

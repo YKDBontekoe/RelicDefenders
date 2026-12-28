@@ -450,6 +450,36 @@ function wave(stage: Stage, q: V, r: number, c: number, k: number, opacity: numb
     'add',
   );
 }
+/** A heavy stroke throws a low crest across the ground. Keep the hammer
+ * inside its forward sector while the Greatsword expands on all sides. */
+function heavyCrest(s: Sculpt, hammer: boolean) {
+  const span = hammer ? 0.46 : PI;
+  const n = hammer ? 24 : 72;
+  s.ring(O, 1, 0.023, white, Mat.Mark, n, -span, span);
+  s.ring(O, 0.962, 0.062, 0x986842, Mat.Mark, n, -span, span);
+  for (let i = 0; i < n; i += 3) {
+    const a = span * ((2 * i) / n - 1);
+    s.ring(O, 0.827, 0.014, 0xffc787, Mat.Mark, 2, a, a + (span * 3) / n);
+  }
+  if (!hammer) return;
+  // Keep the leading edge visible across steps and low parapets.
+  // The streaks taper back towards the point of impact.
+  for (let i = -4; i <= 4; i++) {
+    const yaw = i * 0.109;
+    const height = i % 2 ? 0.57 : 1;
+    s.patch(
+      2,
+      4,
+      (u, v) => {
+        const a = yaw + (u - 0.5) * 0.038 * (1 - v);
+        const radius = 1 - v * (0.37 + height * 0.38);
+        return [radius * sin(a), height * (1 - v) ** 2, radius * cos(a)];
+      },
+      (u, v) => blend(u === 0.5 ? white : 0xb14718, 0x160300, v),
+      Mat.Mark,
+    );
+  }
+}
 export function eventTime(f: Effect, tick: number) {
   return clamp((tick - f.start) / max(1, f.end - f.start));
 }
@@ -696,6 +726,34 @@ export function effects(
           line(stage, sum(a, [0, y, 0]), sum(b, [0, y + 0.031, 0]), 0.043, c, fade * 0.56);
         }
       wave(stage, q, r, c, k, 0.981);
+      continue;
+    }
+    if (f.kind === 'shock' && (f.weapon === 9 || f.weapon === 12) && b && !f.hostile) {
+      // Only a replicated shock can start the front. Let the blade lead
+      // it on the way down, catching up before the event expires even if
+      // a snapshot was late. Hit markers and reactions are independent.
+      const slam = f.owner ? anchors.get(f.owner)?.slam : undefined;
+      const progress = slam?.tick === f.start ? slam.progress : 1;
+      const u = e.still ? k : max((k - 0.59) / 0.41, min(k, (progress - 0.33) / 0.196));
+      if (!e.still && u <= 0) continue;
+      const yaw = atan2(b[0] - a[0], b[2] - a[2]);
+      const hammer = f.weapon === 12;
+      const reach = e.still ? r : max(0.1, r * (1 - (1 - u) ** 1.55));
+      const tone = shotTone(f.weapon, f.element);
+      stage.draw(
+        hammer ? 'hammer shockwave' : 'ground slam',
+        (s) => heavyCrest(s, hammer),
+        T(...q, yaw, 0, 0, reach, min(0.69, 0.198 * reach), reach),
+        tone,
+        e.still ? 0.42 * fade : clamp(1.7 * (1 - u)),
+        'add',
+      );
+      if (detail) {
+        const p = ground(lens.layout, { x: f.x + 1.23 * sin(yaw), y: f.y, z: f.z + 1.23 * cos(yaw) }, 0.093);
+        sparks(stage, p, tone, u, 1.23, 11, f.id);
+        halo(stage, lens, p, 0.829, tone, 0.68 * (1 - u));
+        stage.light(p, tone, 2.71, 1.45 * (1 - u));
+      }
       continue;
     }
     if (f.kind === 'explosion' || f.kind === 'death' || f.kind === 'shock') {

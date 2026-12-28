@@ -50,11 +50,6 @@ export function breakTower(a: Arena, t: Structure) {
   const v = t.view;
   if (v.hp <= 0) return;
   v.hp = 0;
-  if (!v.temporary) {
-    const recipient =
-      inPlay(t.owner) && a.members.has(v.owner) ? t.owner : [...a.members.values()].find(inPlay);
-    if (recipient) recipient.view.du += defenses[v.kind].du;
-  }
   a.fx('death', v, 1.3, 18, { owner: v.owner });
   if (v.kind === 15) {
     const attack: Attack = {

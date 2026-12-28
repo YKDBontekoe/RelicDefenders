@@ -18,6 +18,8 @@ Start immediately as a guest or choose **Create account**. You can [keep your gu
 4. Close the map and press **Enter** when ready. Click in the world to aim. Hold the left mouse button to fire, try the right button for a different attack and use your abilities to break up groups. Watch for enemies slipping past the towers.
 5. After each wave, you have 45 seconds to repair, upgrade and reposition. Open the map and check **Kills**. A quiet turret may be more useful at the next junction. On wave five, flank the Cinder Marshal's shield and finish the remaining enemies to earn the victory chest.
 
+Leave a path for your team when building. Turrets, walls, Heartstones, switches, chests and bridge lanterns block your hero. You can jump onto defenses and step across low traps. Moving or selling a defense clears its old spot.
+
 Check the mission summary before travelling. **Loot at risk** warns you when losing can cost unprotected gear. In battle the weapon panel shows the rounds remaining and the full magazine size. A reload prompt appears with about a fifth of a magazine left. While reloading, watch the countdown. Open the radial menu and check the center caption to see which action is selected.
 
 **Mana** pays for construction, upgrades and repairs. **Defense Units (DU)** limit how much you can have deployed. Only the builder can change a defense. You can manage it remotely during preparation. During combat, get within 10 metres. Choose a final evolution when upgrading to tier five. Selling returns 80% of the mana invested, rounded down.
@@ -139,7 +141,9 @@ On the world map, **Mission** shows the region's special mechanism, enemy roster
 
 ## Keeping your loot
 
-Each player sees personal drops. Select the diamond counter or press **Tab**. Track a floor item to see its direction and height. Move close and press **F**. You can change which nearby drops you pick up automatically in **Inventory → Loot rules**. The game collects remaining floor drops at wave end.
+**Only you can see and pick up your drops.** Everyone gets a separate roll, whoever lands the killing blow. An enemy might drop gear for you, a teammate, both or neither. Each boss drops an item for every defender still in the run. Collecting yours leaves your teammates’ items in place.
+
+Select the diamond counter or press **Tab**. Track a floor item to see its direction and height. Move close and press **F**. You can change which nearby drops you pick up automatically in **Inventory → Loot rules**. The game collects your remaining floor drops at wave end.
 
 **Survival, Expedition, Raid and Endless Rift put rewards at risk.** Open **Tab → Run rewards** to see what is banked, protected and still at risk.
 
@@ -181,7 +185,9 @@ Get everyone on the same server and in the same [realm](#keeping-your-save). For
 
 **Ready** works differently from travel. A wave can start as soon as more than half of the connected defenders are ready. In a party of two, that means both players. Tell the group before you press **Enter**.
 
-Divide the gates in **Party chat**. Ping a lane or use **Draw route** on the tactical map to leave a line for five seconds. Use **Offer DU** to give a builder more capacity. They must accept the offer.
+Divide the gates in **Party chat**. Ping a lane or use **Draw route** on the tactical map to leave a line for five seconds. Check **Shared DU** on the map before you build.
+
+**Your party shares Defense Units (DU).** Anyone can spend the remaining DU. Selling a defense or losing it in combat frees its DU for everyone. Mana stays with each player, and only the builder can manage a defense.
 
 **Revive a teammate** within 20 seconds of them going down. Stand within three metres and hold **F** for four uninterrupted seconds. Solo players get one automatic recovery per wave unless **Hardcore** is active.
 
@@ -219,6 +225,10 @@ Visitors can use services for their own heroes. The owner controls the fortress 
 ## Building a roster
 
 Use **Add hero** at camp to recruit into a roster of up to 24 heroes. Open **Heroes** to choose up to four for your active deck. Switch freely during preparation or once every 30 seconds in combat. Each hero in the deck earns XP and recovers off the field. A defense keeps its builder's stats after a switch.
+
+With two or more heroes at camp, select another hero or their portrait to zoom in slightly. Select the same hero again to open the roster. **Reduced motion** skips the camera movement.
+
+New heroes start with **Aura** and **Trail** set to **Off**. Each [regional boss](#regions-and-bosses) unlocks one effect alongside its armor for all your heroes in both realms. The Cinder Marshal unlocks the Ember aura and the Thorn Regent unlocks the Grove trail. Previous boss rewards count. Check **Loot** on the world map for each boss's effect, then go to **Heroes → Customize → Style** to equip it or turn it off.
 
 | Hero      | How to play                                                                                  |
 | --------- | -------------------------------------------------------------------------------------------- |

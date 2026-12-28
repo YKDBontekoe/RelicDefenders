@@ -238,9 +238,7 @@ export function TouchControls({ p, exploring }: { p: Player; exploring: boolean 
     <>
       <Tools p={p} />
       <button class="touchRadar" data-touch="map" aria-label="Tactical map" onClick={toggleMap}>
-        <span>
-          {info?.offers.length ? 'DU offer' : info?.drops.length ? 'Loot · ' + info.drops.length : 'Map'}
-        </span>
+        <span>{info?.drops.length ? 'Loot · ' + info.drops.length : 'Map'}</span>
       </button>
       {alive && <Movement />}
       {alive && exploring && (

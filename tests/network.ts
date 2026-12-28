@@ -146,6 +146,7 @@ export async function testNetwork() {
     a.action({ type: 'place', x: 200, y: 0, z: 0, yaw: 0, slot: 0 });
     await waitFor(() => a.me?.ack === 1 && a.errors.length === 2, 'server checks');
     assert.equal(a.s!.towers.length, 0);
+    assert.equal(a.s!.du, 42);
     const spot = { type: 'place', slot: 0, x: 3, y: 0, z: 5, yaw: 0 };
     const same = { ...spot, requestId: randomUUID() };
     a.action(same);
@@ -153,6 +154,8 @@ export async function testNetwork() {
     b.action(spot);
     await waitFor(() => a.s!.towers.length === 1 && b.s!.towers.length === 1, 'placement');
     assert.equal(a.s!.towers[0].owner, b.s!.towers[0].owner);
+    assert.equal(a.s!.du, 37);
+    assert.equal(b.s!.du, 37);
     a.action({ type: 'ready', wave: 1, choice: true });
     b.action({ type: 'ready', wave: 1, choice: true });
     await waitFor(() => a.s!.phase === 'combat' && b.s!.phase === 'combat', 'combat');
@@ -166,6 +169,7 @@ export async function testNetwork() {
     );
     assert.equal(b.s!.config.runId, a.s!.config.runId);
     assert.equal(b.s!.towers[0].id, a.s!.towers[0].id);
+    assert.equal(b.s!.du, 37);
     console.log({
       phase: a.s!.phase,
       players: b.s!.players.length,

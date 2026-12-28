@@ -22,7 +22,7 @@ import {
 } from '../packages/sim/encounters';
 import { advanceLifts } from '../packages/sim/lifts';
 import { liftTicks } from '../packages/content/lifts';
-import { dist2 } from '../packages/sim/move';
+import { dist2, distance2 } from '../packages/sim/move';
 import { addPlayer } from '../packages/sim/party';
 import { spawn } from '../packages/sim/spawn';
 import { projectiles } from '../packages/sim/weapons';
@@ -130,6 +130,49 @@ void test('shield effects match physical facing and part loss, not an unrelated 
     assert.equal(broken.weapon, -1);
   });
 });
+
+for (const map of [0, 6]) {
+  void test(maps[map].boss + ' approaches from the gate and lands clear of the Heartstone', () => {
+    arena(map, (a, m) => {
+      const lane = maps[map].waves % a.scene.lanes.length;
+      const core = a.world.objectives[a.scene.routes[lane]];
+      const boss = spawn(a, -1, lane, map);
+      const v = boss.view;
+      assert.equal(distance2(v, a.scene.lanes[lane][0]), 0);
+      a.world.bossIntro = 0;
+      // Exercise both the fallback objective and a defender standing beside it.
+      if (map === 0) m.view.state = 'down';
+      else Object.assign(m.view, at(core), { x: core.x + 1 });
+      for (let i = 0; i < 2400 && !v.tell; i++) tick(a);
+      assert.ok(v.tell && boss.casts === 1);
+      assert.ok(distance2(v, boss.target) <= 14 ** 2, 'no cross-map charge or dive');
+      assert.equal(core.hp, core.maxHp);
+      tick(a, v.tell);
+      assert.ok(core.hp < core.maxHp, 'the marked area still takes damage');
+      assert.ok(distance2(v, core) >= (1.7 + maps[map].radius) ** 2);
+      assert.ok(distance2(v, core) <= (boss.reach + 1) ** 2);
+      assert.ok(!a.nav.blocked(v.x, v.z));
+    });
+  });
+
+  void test(maps[map].boss + ' can still strike a marked hero at 14 metres', () => {
+    arena(map, (a, m) => {
+      const boss = spawn(a, -1, 0, map, false, point(-8, -6));
+      a.world.bossIntro = 0;
+      bossTell(a, boss, point(6.01, -6));
+      assert.equal(boss.view.tell, 0);
+      assert.equal(boss.casts, 0);
+      Object.assign(m.view, point(6, -6));
+      bossTell(a, boss, m.view);
+      assert.ok(boss.view.tell > 0);
+      const mark = at(m.view);
+      m.view.x += 8;
+      tick(a, boss.view.tell);
+      assert.equal(dist2(boss.view, mark), 0);
+      assert.equal(active(m).hp, active(m).maxHp, 'moving out of the warning avoids the hit');
+    });
+  });
+}
 
 void test('boss warning follows a stagger, exposure and a phase transition', () => {
   arena(7, (a, m) => {
@@ -464,13 +507,13 @@ void test('grid snapping follows inclined floors and wall-mounted turrets fire o
 });
 
 void test('switches may neither strand ceiling mounts nor grow temporary ice through placed defenses', () => {
-  arena(1, (a, m) => {
+  arena(1, (a) => {
     setState(a, 1);
     a.world.phase = 'prep';
     const hunter = addPlayer(a, 'hunter', 'Hunter', [basicHero(3)]);
     const x = { slot: 2, surface: 'ceiling' as const, yaw: 0, ...point(-14, 6, 3.95) };
     assert.match(validatePlacement(a.scene, a.world, hunter.view, x)!, /permanent/);
-    assert.ok(m.view.du > 0);
+    assert.equal(a.world.du, 49);
   });
   arena(4, (a, m) => {
     setState(a, 1);

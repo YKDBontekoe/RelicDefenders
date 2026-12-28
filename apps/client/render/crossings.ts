@@ -1,6 +1,7 @@
 import type { Stage, Environment } from './pipeline';
 import type { Region } from './regions';
 import type { Solid, Layout, Water } from '../../../packages/content/layout';
+import { bridgeEnd, bridgeInset, stairInset, stairPost } from '../../../packages/content/props';
 import { beneath, waterAt } from '../../../packages/content/layout';
 import type { Snapshot } from '../../../packages/sim/types';
 import type { Director } from './camera';
@@ -133,7 +134,7 @@ export function stairway(s: Sculpt, r: Region, q: Solid) {
     }
   }
   for (const side of sides) {
-    const x = side * (half - 0.111);
+    const x = side * (half - stairInset);
     const a: V = [x, 0.071, -d * 0.5],
       b: V = [x, h + 0.071, d * 0.5];
     s.group(T(x, h * 0.5 + 0.021, 0, 0, -atan2(h, d)), () => {
@@ -141,7 +142,7 @@ export function stairway(s: Sculpt, r: Region, q: Solid) {
       s.box([0, 0.123, 0], [0.131, 0.013, hypot(d, h) + 0.041], r.metal, Mat.Brass);
     });
     for (let k = 0; k < 4; k++) {
-      const p = lerp(a, b, (k + 0.091) / 3.18);
+      const p = lerp(a, b, stairPost(k));
       const end = k === 0 || k === 3;
       bollard(s, r, p, end, end);
       if (end) continue;
@@ -205,11 +206,11 @@ export function causeway(s: Sculpt, r: Region, q: Solid, map: number) {
         }
     }
     for (const side of sides) {
-      const x = side * (w * 0.5 - 0.103);
+      const x = side * (w * 0.5 - bridgeInset);
       s.box([x, h - 0.061, 0], [0.244, 0.231, d], timber ? wood : r.trim, finish, 0.025);
       s.box([x + side * 0.114, h - 0.148, 0], [0.071, 0.058, d], r.metal, Mat.Metal, 0.009);
       for (const dir of sides) {
-        const z = dir * (d * 0.5 - 0.287);
+        const z = dir * (d * 0.5 - bridgeEnd);
         const y = raised ? h - 0.277 : -0.163;
         if (!raised) {
           // Stone abutments line up with the shores. Blocks stay low enough

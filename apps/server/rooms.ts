@@ -301,6 +301,7 @@ export class Siege extends Room {
         home: this.blocked(id, this.host.owner) ? undefined : this.home,
         voice: [...this.voice].filter((other) => !this.blocked(other, id)),
       };
+      if (this.host.config.mode === 7) this.sim.setDecor(id, data.home?.home.decor);
       this.sendMessage(client, 'party', data);
     }
   }

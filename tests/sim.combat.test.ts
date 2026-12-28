@@ -524,9 +524,9 @@ void test('all 192 defense upgrade paths pay for five tiers and resolve a full a
           (a, m) => {
             const ceiling = id === 14;
             const site = ceiling ? point(-3, 20, 4.3) : point(0, -6);
-            const du = m.view.du;
+            const du = a.world.du;
             const t = place(a, m, 0, site, ceiling ? 'ceiling' : 'ground');
-            assert.equal(m.view.du, du - spec.du, label);
+            assert.equal(a.world.du, du - spec.du, label);
             const v = t.view;
             const e = target(a, point(site.x, site.z + (id === 10 ? 5 : 1.75)));
             const other = target(a, point(site.x + 0.1, site.z + (id === 10 ? 6 : 1.95)));
@@ -546,7 +546,7 @@ void test('all 192 defense upgrade paths pay for five tiers and resolve a full a
                 label,
               );
               assert.equal(v.tier, tier + 1, label);
-              assert.equal(m.view.du, du - spec.du, label);
+              assert.equal(a.world.du, du - spec.du, label);
               assert.ok(v.maxHp > hp && v.hp === v.maxHp && v.spent > spent, label);
               if (tier === 3) assert.ok(v.range > range, label);
               hp = v.maxHp;
@@ -598,17 +598,17 @@ void test('all 192 defense upgrade paths pay for five tiers and resolve a full a
 void test('a lethal fractional hit destroys a decoy, refunds DU and detonates just once', () => {
   const hero = basicHero(3);
   scenario(hero, (a, m) => {
-    const du = m.view.du;
+    const du = a.world.du;
     const t = place(a, m, 3);
     const e = target(a);
     hurtTower(a, t, t.view.hp - 0.2, e);
     assert.equal(t.view.hp, 0);
-    assert.equal(m.view.du, du);
+    assert.equal(a.world.du, du);
     assert.ok(e.view.hp < e.view.maxHp);
     const damaged = e.view.hp;
     hurtTower(a, t, 20, e);
     assert.equal(e.view.hp, damaged);
-    assert.equal(m.view.du, du);
+    assert.equal(a.world.du, du);
     assert.ok(m.earn.defenses[15] > 0);
   });
 });
@@ -788,9 +788,11 @@ void test('wet chains, heavy shatters, damage-over-time ownership and proc limit
       3,
       m.view,
     );
+    const du = a.world.du;
     area(a, proc, e.view, 8, 90);
     assert.equal(proc.budget.left, 0);
     assert.equal(a.structures.filter((t) => t.view.temporary).length, 1);
+    assert.equal(a.world.du, du);
     const damage = m.data.report.damage;
     area(a, proc, e.view, 8, 90);
     assert.equal(m.data.report.damage, damage);
@@ -798,7 +800,42 @@ void test('wet chains, heavy shatters, damage-over-time ownership and proc limit
     runDefenses(a);
     a.sweep();
     assert.equal(a.structures.length, 0);
+    assert.equal(a.world.du, du);
   });
+});
+
+void test('personal drops are independent of party size, join order and a teammate’s cache', () => {
+  function rolls(ids: string[], cache = false) {
+    const a = new Arena(config());
+    try {
+      const members = ids.map((id) => addPlayer(a, id, id, [basicHero()]));
+      const killer = members[0];
+      a.playersAtStart = members.length;
+      if (cache) foundSecret(a, killer, 0);
+      for (const m of members) closeWave(a, m);
+      a.world.wave++;
+      const attack = originAttack(killer, 'weapon', { id: 0 }, 0, killer.view);
+      const drops = members.map(() => new Map<number, number>());
+      for (let i = 0; i <= 64; i++) {
+        const foe = i === 64 ? spawn(a, -1, 0, 0) : spawn(a, 0, 0, -1, i % 2 === 0);
+        creditKill(a, foe, attack);
+        for (const [index, m] of members.entries()) {
+          const drop = m.data.drops.pop();
+          if (drop) drops[index].set(i, drop.loot.seed);
+        }
+      }
+      return drops;
+    } finally {
+      a.dispose();
+    }
+  }
+  const [first, second] = rolls(['first', 'second']);
+  assert.ok(first.has(64) && second.has(64));
+  assert.notEqual(first.get(64), second.get(64));
+  assert.notDeepEqual([...first.keys()], [...second.keys()]);
+  assert.deepEqual(rolls(['first', 'second'], true)[1], second);
+  assert.deepEqual(rolls(['second', 'first']), [second, first]);
+  assert.deepEqual(rolls(['first', 'second', 'third', 'fourth']).slice(0, 2), [first, second]);
 });
 
 void test('private drops land on a playable floor after elevated and airborne kills', () => {
@@ -838,6 +875,7 @@ void test('a secret claim survives risk waves exactly once and survival rejects 
       assert.equal(a.rewards.length, 1);
       assert.equal(a.rewards[0].loot.length, 1);
       assert.equal(m.view.mana, 0);
+      assert.equal(a.world.du, 0);
       const e = target(a);
       const proc = originAttack(m, 'weapon', { id: 1, stats: { crit: 100, summonOnCrit: 1 } }, 3, m.view);
       for (let i = 0; i < 5; i++) hit(a, proc, e, 25);

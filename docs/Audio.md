@@ -71,6 +71,10 @@ node --import tsx scripts/voices.ts --export hero0 resident1
 
 [score.ts](../scripts/score.ts) uses FFmpeg to normalize, stretch and crossfade each loop at 48 kHz. [voices.ts](../scripts/voices.ts) cuts a mono clip at each cue, applies short fades and targets −20 dB RMS with peak headroom. It expects one WAV per speaker, such as `hero0.wav`. A cue with `separate` enabled uses its own file, such as `resident2-0.wav`.
 
+The greetings for Vaelor, Pippa Moss and Mira Goldleaf and the first two Rugged calls use Sound continuations of their respective original recordings. Vaelor’s source for export has 1.44 seconds of silence removed between sentences. Both Rugged cues use the same two-line continuation.
+
+Listen to all of a speaker’s lines together before accepting a new recording. Compare the greeting with both replies, or the hero preview with every call. Check for changes in accent, vocal tone and microphone distance even within a single take. After review, update that speaker’s `sha256` in [voices.json](../assets/voices.json) with the digest of the published MP3 bytes concatenated in cue order. The [audio test](../tests/client.audio.test.ts) flags changed or swapped files. Listening is still needed to judge a new performance.
+
 ## Extending the system
 
 - **Weapons.** Add a recipe in `weaponTimbres.ts` and map its weapon ID in both `primary` and `alternate`. Check `reloadCue`, `weaponCue`, trigger timing and `shotMix`. Match the authoritative rules in [weapons.ts](../packages/sim/weapons.ts). Keep each recipe under two seconds and leave room for other simultaneous sounds.

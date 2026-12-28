@@ -23,11 +23,11 @@ function rollId(a: Arena, n: number) {
   const suffix = ((parseInt(text.slice(24), 16) + n) >>> 0).toString(16).padStart(8, '0');
   return a.config.runId.slice(0, -8) + suffix;
 }
-export function rollLoot(a: Arena, boss = -1, extra = 0): Loot {
+export function rollLoot(a: Arena, m: Member, boss = -1, extra = 0): Loot {
   const serial = a.uid();
   return {
     id: rollId(a, serial),
-    seed: Math.floor(a.roll() * 0x100000000),
+    seed: Math.floor(m.lootRandom() * 0x100000000),
     map: a.world.map,
     wave: a.world.wave,
     boss,
@@ -147,13 +147,12 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
       m.earn.essence += 10;
     } else {
       m.earn.kills[foe.kind] = (m.earn.kills[foe.kind] ?? 0) + 1;
-      if (a.roll() < 0.08) m.earn.essence++;
+      if (m.lootRandom() < 0.08) m.earn.essence++;
     }
-    const dropRate = (foe.elite ? 0.11 : 0.026) / group;
-    if (boss || a.roll() < dropRate) {
+    if (boss || m.lootRandom() < (foe.elite ? 0.11 : 0.026)) {
       m.data.drops.push({
         ...landing(a, foe),
-        loot: rollLoot(a, foe.boss, (e.secret ? 50 : 0) + (a.mode === 2 ? 20 : 0)),
+        loot: rollLoot(a, m, foe.boss, (e.secret ? 50 : 0) + (a.mode === 2 ? 20 : 0)),
       });
     }
   }
@@ -175,7 +174,7 @@ export function closeWave(a: Arena, m: Member) {
   for (let n = 0; n < m.pendingCaches; n++) {
     m.earn.secrets.push(a.world.map);
     m.earn.essence += 12;
-    m.data.risk.push(rollLoot(a, -1, 35));
+    m.data.risk.push(rollLoot(a, m, -1, 35));
   }
   m.pendingCaches = 0;
   m.data.risk.push(...m.data.drops.splice(0).map((d) => d.loot));
@@ -203,7 +202,7 @@ export function settle(
     m.earn.xp += 90;
     m.earn.essence += 15;
     m.earn.valor += a.config.mode === 5 ? 5 : 3;
-    loot.push(rollLoot(a, -1, 30));
+    loot.push(rollLoot(a, m, -1, 30));
   }
   m.earn.gold = Math.ceil(m.earn.gold * (1 + (a.rewardBonus + Math.min(90, a.config.difficulty * 10)) / 100));
   if (a.config.scaling === 'mentor' && m.build.some((h) => h.level > a.syncLevel) && success) m.earn.valor++;

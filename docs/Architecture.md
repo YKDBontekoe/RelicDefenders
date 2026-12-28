@@ -63,6 +63,8 @@ The room normally sends updates every other tick. [Prediction](../apps/client/pl
 
 ## From checkpoint to saved gear
 
+Solo runs use the original mission random stream. When a teammate joins, [each seat](../packages/sim/party.ts) uses its own loot stream based on the mission seed, run ID and player ID. It survives reconnects and party departures. Each eligible kill rolls separately for each defender, with the same per-kill odds at every party size. Bosses guarantee one roll apiece. Manual and automatic collection both check the defender's private drop list. The party list on a roll determines eligibility for later trades.
+
 [Reward rules](../packages/sim/rewards.ts) produce grants that the room collects through `Mission.drainRewards()`. [SettlementQueue](../apps/server/settlements.ts) orders work by player and realm. [GameStore](../packages/db/index.ts) stages the original reward in PostgreSQL before applying it. Startup recovery can replay a staged grant even after the room is gone.
 
 `GameStore.settle` checks the run and season, deduplicates checkpoints by owner, realm, run and key, and claims each drop once per owner, realm and run. It calls [applyReward](../packages/progression/profile.ts) and commits the profile, checkpoint, receipt and outbox entry in one transaction. The room holds secured totals at their last confirmed values while settlement is pending.

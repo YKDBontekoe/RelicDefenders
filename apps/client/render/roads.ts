@@ -39,7 +39,7 @@ function foliageFits(layout: Layout, map: number, x: number, z: number, reach: n
 
 function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: number, z: number) => boolean) {
   const b = layout.bounds;
-  const count = Math.floor(b * b * (s.detail ? 0.532 : 0.235));
+  const count = Math.floor(b * b * (s.detail ? 3.35 : 1.26));
   const spring = map === 1 || map === 2;
   // Each candidate gets its own sequence. A switch may pave over one
   // patch without moving the flowers in the rest of the courtyard.
@@ -48,34 +48,46 @@ function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: num
     const x = (rng() - 0.5) * (2 * b - 2.117),
       z = (rng() - 0.5) * (2 * b - 2.117);
     if (map === 10 && (Math.abs(z) > 17.7 || Math.abs(x) > 17.7 || hypot(x, z) < 8.71)) continue;
-    if (road(x, z) || !foliageFits(layout, map, x, z, 0.521)) continue;
+    if (road(x, z) || !foliageFits(layout, map, x, z, 0.55)) continue;
     if (layout.solids.some((q) => !isTerrace(q) && q.y === 0 && beneath(q, x, z, 0.036))) continue;
     const surface = terraceAt(layout, x, z);
-    if (surface && !beneath(surface, x, z, -0.532)) continue;
+    if (surface && !beneath(surface, x, z, -0.56)) continue;
     const height = (u: number, v: number) => (surface ? floorAt(surface, u, v) : 0);
     const stem = (u: number, v: number, lift = 0.001): V => [u, height(u, v) + lift, v];
     if (layout.objectives.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 19.33)) continue;
-    const light = blend(r.turf, 0xeccf6d, rng() * 0.457);
+    const light = blend(r.turf, 0xeccf6d, 0.12 + rng() * 0.35);
     const leaf = blend(r.tree, r.turf, 0.35 + 0.44 * rng());
-    const h = 0.077 + rng() * 0.121;
+    const h = 0.11 + rng() * 0.144;
+    // Fans grow from a common crown. Sample each root on the actual grade
+    // and keep the pale tips above it even when the fan leans uphill.
     for (let k = 0; k < 4; k++) {
       const dir = TAU * (k * 0.25 + rng() * 0.161);
-      const reach = 0.354 * rng();
+      const reach = 0.28 * rng();
       const tx = x + sin(dir) * reach,
         tz = z + cos(dir) * reach;
-      const root = height(tx, tz);
-      const tip: V = [tx + sin(dir) * 0.086, root + h * (0.578 + rng() * 0.699), tz + cos(dir) * 0.086];
-      const w = 0.026 + rng() * 0.021;
       if (road(tx, tz)) continue;
-      s.tri(
-        stem(tx - w * cos(dir), tz + w * sin(dir), 0.006),
-        stem(tx + w * cos(dir), tz - w * sin(dir), 0.006),
-        tip,
-        k % 2 ? light : leaf,
-        Mat.Grass,
-      );
+      const blades = s.detail ? 3 + (k % 2) : 2;
+      for (let j = 0; j < blades; j++) {
+        const a = dir + j * 2.4 + rng() * 0.47;
+        const dx = sin(a),
+          dz = cos(a);
+        const w = 0.017 + 0.015 * rng();
+        const length = h * (0.58 + rng() * 0.62);
+        const lean = 0.039 + 0.35 * length;
+        const bx = tx + dx * 0.034,
+          bz = tz + dz * 0.034;
+        s.tri(
+          stem(bx - w * dz, bz + w * dx),
+          stem(bx + w * dz, bz - w * dx),
+          stem(bx + dx * lean, bz + dz * lean, length),
+          tint(leaf, 0.64 + rng() * 0.19),
+          Mat.Grass,
+          [dx * 0.28, 0.96, dz * 0.28],
+          tint(light, 0.99 + 0.38 * rng()),
+        );
+      }
     }
-    if (!s.detail || i % 4) continue;
+    if (!s.detail || i % 20) continue;
     tuft(s, [x, height(x, z) - 0.021, z], leaf, h * 1.361, i);
     const petal = i % 8 ? 0xffdf84 : spring ? 0xddadfd : 0xf9ebe3;
     for (let j = 0; j < 3; j++) {
