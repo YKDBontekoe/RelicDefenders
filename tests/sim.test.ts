@@ -429,8 +429,8 @@ void test('private claims, invalid distance, one protected reward and checkpoint
   try {
     const m = addPlayer(a, 'm', 'Player', [basicHero()]);
     const other = addPlayer(a, 'other', 'Other', [basicHero()]);
-    const first = rollLoot(a),
-      second = rollLoot(a);
+    const first = rollLoot(a, m),
+      second = rollLoot(a, m);
     m.data.drops.push({ ...point(15, 15), loot: first }, { ...point(0, -8), loot: second });
     assert.match(claim(a, other, first.id)!, /unavailable/);
     assert.match(claim(a, m, first.id)!, /closer/);
@@ -449,7 +449,7 @@ void test('private claims, invalid distance, one protected reward and checkpoint
     assert.equal(m.data.secured?.lost, 1);
     assert.equal(a.rewards[0].gold, 0);
     assert.equal(JSON.stringify(a.world).includes(first.id), false);
-    other.data.risk.push(rollLoot(a));
+    other.data.risk.push(rollLoot(a, other));
     const retained = other.data.risk[0].id;
     assert.equal(protect(a, other, retained), null);
     a.world.wave = 5;

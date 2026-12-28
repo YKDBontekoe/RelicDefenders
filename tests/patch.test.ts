@@ -253,9 +253,9 @@ void test('loot reuse tracks nested drop IDs, protection and the original party 
       other = members[1].id,
       leaver = members[2].id;
     const pc = arena.members.get(id)!;
-    const first = rollLoot(arena, 9),
-      second = rollLoot(arena),
-      third = rollLoot(arena, 6);
+    const first = rollLoot(arena, pc, 9),
+      second = rollLoot(arena, pc),
+      third = rollLoot(arena, pc, 6);
     const before = game.privateState(id);
     const publicBefore = game.snapshot();
     const otherBefore = game.privateState(other);
@@ -275,7 +275,7 @@ void test('loot reuse tracks nested drop IDs, protection and the original party 
     assert.equal(pending.risk[0].id, second.id);
     assert.equal(pending.protectedId, second.id);
     game.leave(leaver);
-    const next = rollLoot(arena, 9);
+    const next = rollLoot(arena, pc, 9);
     pc.data.drops.unshift({ ...at(pc.view), loot: next });
     const rotated = game.privateState(id);
     const reordered = privateStep(claimed, rotated, pending);
@@ -307,12 +307,13 @@ void test('loot reuse tracks nested drop IDs, protection and the original party 
 void test('rolling 96-receipt windows retain item identity and patch one changed party list in place', () => {
   const { game, arena, members } = testRoom();
   try {
-    const initial = game.privateState(members[0].id);
-    initial.banked = Array.from({ length: 96 }, () => rollLoot(arena, 4));
+    const owner = arena.members.get(members[0].id)!;
+    const initial = game.privateState(owner.view.id);
+    initial.banked = Array.from({ length: 96 }, () => rollLoot(arena, owner, 4));
     const wireInitial = wire(initial),
       after = structuredClone(initial);
     after.banked.shift();
-    after.banked.push(rollLoot(arena, 8));
+    after.banked.push(rollLoot(arena, owner, 8));
     after.banked[15].party.splice(2, 1);
     after.banked[21].party.reverse();
     after.banked[39].bonus = 54.25;

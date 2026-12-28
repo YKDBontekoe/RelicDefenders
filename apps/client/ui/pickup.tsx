@@ -83,8 +83,8 @@ export function FloorLoot({ p, info, difficulty }: { p: Player; info: PrivateSta
   if (!options.length) return null;
   return (
     <section class="floorLoot" aria-label="Uncollected loot">
-      <Head>On the ground · {options.length}</Head>
-      <p>Mark an item to find it after you close the map.</p>
+      <Head>Your drops · {options.length}</Head>
+      <p>Only you can collect these items. Mark one to track it on the field.</p>
       {options.map(({ drop, gear }) => {
         const marked = drop.loot.id === pin;
         return (

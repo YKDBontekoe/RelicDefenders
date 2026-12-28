@@ -37,7 +37,9 @@ function verifyRun(run: Trial, result: 'victory' | 'extract' | 'defeat' = 'victo
         inbox.reduce((n, r) => n + r[field], 0),
       );
     }
-    assert.equal(secured.count, inbox.flatMap((r) => r.loot).length);
+    const personal = inbox.flatMap((r) => r.loot);
+    assert.equal(secured.count, personal.length);
+    assert.deepEqual(pockets[index].banked, personal.slice(-96));
     if (result === 'victory') {
       assert.ok(secured.xp > 0 && secured.gold > 0 && secured.count > 0);
       assert.equal(s.wave, s.waves);

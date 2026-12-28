@@ -75,6 +75,7 @@ export interface Member {
   decor?: readonly Decoration[];
   build: HeroBuild[];
   data: PrivateState;
+  readonly lootRandom: () => number;
   auto: (loot: Loot) => boolean;
   queue: Input[];
   frame: Input;

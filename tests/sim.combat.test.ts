@@ -804,6 +804,40 @@ void test('wet chains, heavy shatters, damage-over-time ownership and proc limit
   });
 });
 
+void test('personal drops are independent of party size, join order and a teammate’s cache', () => {
+  function rolls(ids: string[], cache = false) {
+    const a = new Arena(config());
+    try {
+      const members = ids.map((id) => addPlayer(a, id, id, [basicHero()]));
+      const killer = members[0];
+      a.playersAtStart = members.length;
+      if (cache) foundSecret(a, killer, 0);
+      for (const m of members) closeWave(a, m);
+      a.world.wave++;
+      const attack = originAttack(killer, 'weapon', { id: 0 }, 0, killer.view);
+      const drops = members.map(() => new Map<number, number>());
+      for (let i = 0; i <= 64; i++) {
+        const foe = i === 64 ? spawn(a, -1, 0, 0) : spawn(a, 0, 0, -1, i % 2 === 0);
+        creditKill(a, foe, attack);
+        for (const [index, m] of members.entries()) {
+          const drop = m.data.drops.pop();
+          if (drop) drops[index].set(i, drop.loot.seed);
+        }
+      }
+      return drops;
+    } finally {
+      a.dispose();
+    }
+  }
+  const [first, second] = rolls(['first', 'second']);
+  assert.ok(first.has(64) && second.has(64));
+  assert.notEqual(first.get(64), second.get(64));
+  assert.notDeepEqual([...first.keys()], [...second.keys()]);
+  assert.deepEqual(rolls(['first', 'second'], true)[1], second);
+  assert.deepEqual(rolls(['second', 'first']), [second, first]);
+  assert.deepEqual(rolls(['first', 'second', 'third', 'fourth']).slice(0, 2), [first, second]);
+});
+
 void test('private drops land on a playable floor after elevated and airborne kills', () => {
   scenario(basicHero(), (a, m) => {
     const lane = a.scene.lanes.findIndex((path) => path[0].y > 0);

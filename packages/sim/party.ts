@@ -1,4 +1,5 @@
 import { abilities, classes, defenses, modes, pets, weapons } from '../content';
+import { random } from '../content/random';
 import {
   at,
   type Arena,
@@ -157,6 +158,16 @@ export function spawnPlayer(a: Arena, index: number): Point {
     z: a.scene.spawn.z - (index === 7 ? 1.8 : 0),
   };
 }
+// Each co-op seat keeps its own stream across reconnects. Include the run
+// ID so repeated Daily missions with the same map seed roll fresh gear.
+function personalLoot(a: Arena, id: string) {
+  let seed = a.config.seed;
+  for (const c of a.config.runId + '/' + id) seed = Math.imul(seed ^ c.charCodeAt(0), 0x01000193);
+  const roll = random(seed);
+  // Preserve seeded solo combat until the first teammate joins. A departure
+  // must never switch the remaining defender back to the combat stream.
+  return () => (a.members.size === 1 && !a.departed.size ? a.roll() : roll());
+}
 export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuild[]) {
   if (a.members.has(id) || a.departed.has(id)) throw Error('This player already entered the run.');
   if (a.members.size >= modes[a.mode].max) throw Error('Party full.');
@@ -187,6 +198,7 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
     frame: still(p),
     lastInput: -9,
     seq: 0,
+    lootRandom: personalLoot(a, id),
     auto: () => true,
     requests: new Map(),
     earn: earnings(),

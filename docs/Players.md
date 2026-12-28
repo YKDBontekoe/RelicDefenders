@@ -141,7 +141,9 @@ On the world map, **Mission** shows the region's special mechanism, enemy roster
 
 ## Keeping your loot
 
-Each player sees personal drops. Select the diamond counter or press **Tab**. Track a floor item to see its direction and height. Move close and press **F**. You can change which nearby drops you pick up automatically in **Inventory → Loot rules**. The game collects remaining floor drops at wave end.
+**Only you can see and pick up your drops.** Everyone gets a separate roll, whoever lands the killing blow. An enemy might drop gear for you, a teammate, both or neither. Each boss drops an item for every defender still in the run. Collecting yours leaves your teammates’ items in place.
+
+Select the diamond counter or press **Tab**. Track a floor item to see its direction and height. Move close and press **F**. You can change which nearby drops you pick up automatically in **Inventory → Loot rules**. The game collects your remaining floor drops at wave end.
 
 **Survival, Expedition, Raid and Endless Rift put rewards at risk.** Open **Tab → Run rewards** to see what is banked, protected and still at risk.
 
