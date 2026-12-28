@@ -158,6 +158,15 @@ const trioSlots: V[] = [
   [1.227, 0, -0.062],
   [-1.227, 0, -0.062],
 ];
+// Compact previews reserve width for pets and weapons. On desktop the side
+// panels limit how far the camera can move for each formation.
+const campFraming = [
+  { width: 1, zoom: 0, pan: 0 },
+  { width: 0.94, zoom: 0, pan: 0 },
+  { width: 1.27, zoom: 0.1, pan: 0.34 },
+  { width: 1.6, zoom: 0.075, pan: 0.14 },
+  { width: 1.67, zoom: 0.04, pan: 0.05 },
+];
 export const atlas: V[] = [
   [-1.12, 0.8, -5.7],
   [-4.8, 1, -3.66],
@@ -180,6 +189,9 @@ export class Director implements CameraFrame {
   }
   campSlots = campSlots;
   solo = false;
+  private campChoice = -1;
+  private campZoom = 0;
+  private campPan = 0;
   private titleTime = 0;
   speaker = -1;
   dialogueBlend = 0;
@@ -357,14 +369,39 @@ export class Director implements CameraFrame {
           : view.heroes.slice(0, count).every(Boolean) && count === 3
             ? trioSlots
             : campSlots;
+      // Enter camp on the group shot. Only a change of selection moves the
+      // camera, and a second choice continues from the current framing.
+      const slot = view.selected ?? -1;
+      const target = count > 1 && view.heroes[slot] && this.campSlots[slot];
+      if (instant || !target) {
+        this.campZoom = this.campPan = 0;
+      } else if (slot !== this.campChoice || this.campZoom > 0) {
+        const k = view.reducedMotion ? 1 : 1 - Math.exp(-dt * 9);
+        // Ease back slightly as the old spotlight fades, then follow the new one in.
+        this.campZoom = mix(this.campZoom, this.showcase.weight(slot), k);
+        this.campPan = mix(this.campPan, target[0], k);
+      }
+      this.campChoice = slot;
+      const framing = campFraming[count > 1 ? this.campSlots.length : count];
+      const zoom = this.campZoom * (view.preview ? 0.06 : framing.zoom);
+      const pan = this.campPan * (view.preview ? 0.12 : framing.pan);
+      const distance = view.preview
+        ? 4.16
+        : this.solo
+          ? max(6.14, 10.87 / aspect)
+          : max(7.25, (count === 4 ? 13 : 12.6) / aspect);
       this.frameMenu(
-        [view.preview && this.solo ? -0.23 : 0, this.solo ? 1.023 : 0.94, -0.05],
+        [
+          view.preview && this.solo ? -0.23 : pan,
+          this.solo ? 1.023 : 0.94 + (view.preview ? zoom : 0),
+          -0.05,
+        ],
         0.032 * sin(yaw),
         -0.105,
-        view.preview ? 4.16 : this.solo ? max(6.14, 10.87 / aspect) : max(7.25, 12.6 / aspect),
+        distance * (1 - zoom),
         0.69,
         center,
-        [1.0, 0.94, 1.05, 1.37, 1.65][count] ?? 1.65,
+        framing.width,
       );
       this.shadowExtent = 9;
     } else if (view.mode === 'inspect' || view.mode === 'hero') {
