@@ -1,3 +1,4 @@
+import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
 import { daily, defenses, enemies, featured, maps, modes } from '../content';
 import { layout, openingState, type Layout, type Point } from '../content/layout';
@@ -71,6 +72,7 @@ export const earnings = (): Earnings => ({
 export const still = (p: Player): Input => ({ seq: p.ack, x: 0, z: 0, pitch: p.pitch, yaw: p.yaw });
 export interface Member {
   view: Player;
+  decor?: readonly Decoration[];
   build: HeroBuild[];
   data: PrivateState;
   auto: (loot: Loot) => boolean;

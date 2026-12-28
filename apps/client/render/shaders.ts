@@ -369,7 +369,8 @@ ${terrainSource}
     let alpha=f.tint.a*visibility*along*clearAim*(.37*wing+.63*core);
     return vec4f(color*select(2.42,2.52,beam),alpha);
   }
-  if(id==18u){return vec4f(albedo,dep);}
+  // Unlit surfaces still share the surrounding air. The atlas has zero fog.
+  if(id==18u){return vec4f(fog(f.p,eye,dist,albedo),dep);}
   if(id==32u){
     let y=clamp(f.original.y,0.,1.);
     let plume=mask(Mapping(f.p.xy,dx.xy,dy.xy),vec2f(2.2,1.17),-vec2f(.153,.922)*t);
@@ -592,14 +593,19 @@ ${terrainSource}
       }
     }
     if(id==27u){
-      // Short and long strokes share a wind direction. Keep the pigment
-      // variation at a distance and let the individual blades recede.
+      // Skew the fine grain into short blades. Fade the strokes as the
+      // pixel footprint grows, keeping broad swathes visible from above.
       let grass=mask(mapping,vec2f(.71,.445),vec2f(grit*.019,strokes.r*.061));
       let tips=smoothstep(.514,.722,.21*grass.a+.47*grass.g+.32*grass.b+.21*rough);
       let swathe=smoothstep(.349,.695,grain.r+grit*.339);
       let seed=smoothstep(.644,.719,grass.g+.26*rough);
+      let lean=mat2x2f(.86,-.51,.51,.86);
+      let blades=mask(Mapping(lean*mapping.p,lean*mapping.dx,lean*mapping.dy),
+        vec2f(.061,.32),vec2f(grain.r,strokes.g)*.043);
+      let strand=(blades.b-.5)*(1.-smoothstep(.012,.065,extent));
       c*=mix(vec3f(.63,.82,.862),vec3f(1.169,1.077,.765),swathe);
-      c*=.917+fine*(.367*tips+.151*seed)+grit*.247;
+      c*=.917+fine*(.367*tips+.151*seed)+grit*.247+strand*.64;
+      n=normalize(n+vec3f(strand,0.,-strand)*.29);
       c+=vec3f(.086,.061,.014)*tips*seed*fine;
       spec=.031;
     }

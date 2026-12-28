@@ -53,10 +53,10 @@ for (const mode of [0, 2]) {
       for (const [map, region] of maps.entries()) {
         // In the Foundry the kiln blocks crossfire. Mix mortars into both
         // batteries and guard the western breach while the east auto-defends.
-        // In the short Crown hunt, cover both outside stones with direct
-        // fire first. In Campaign we can afford mortars there and add
+        // In the short Crown and Rift hunts, cover distant stones with
+        // direct fire first. In Campaign we can afford mortars and add
         // close-range coverage before the heavy waves arrive.
-        const battery = map === 5 ? [0, 0, 2] : mode === 2 && map === 8 ? [0, 2, 0] : [2, 0];
+        const battery = map === 5 ? [0, 0, 2] : mode === 2 && map >= 8 ? [0, 2, 0] : [2, 0];
         const run = play(config({ map, mode }), [
           {
             ...driver(0, 'hybrid', 1 + 5 * map),

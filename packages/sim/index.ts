@@ -98,6 +98,11 @@ export class Mission {
     prepare(a);
     if (!playerCount(a) && a.members.size && !a.training) finish(a, false);
   }
+  /** Use only furnishings visible to this visitor, including after a host handoff. */
+  setDecor(id: string, decor: Member['decor']) {
+    const m = this.a.members.get(id);
+    if (m && this.a.training) m.decor = decor;
+  }
   setAutoPickup(id: string, accept: (loot: Loot) => boolean) {
     const m = this.a.members.get(id);
     if (m) m.auto = accept;
@@ -299,10 +304,11 @@ function readInput(a: Arena, m: Member) {
   p.ack = frame.seq;
   if (p.state === 'dead') return;
   const interact = !!frame.interact && !(p.held & 16);
+  const objects = { world: a.world, decor: m.decor };
   const wasGrounded = p.grounded;
   const skillTicks = p.skillTicks;
   if (alive(m)) {
-    move(p, frame, a.scene, movementStats(m), buildOf(m).mobility);
+    move(p, frame, a.scene, movementStats(m), buildOf(m).mobility, objects);
     if (!skillTicks && p.skillTicks > 0 && frame.moveSkill === 'slam') m.slam = true;
     if (!wasGrounded && p.grounded && m.slam) {
       m.slam = false;
@@ -319,7 +325,7 @@ function readInput(a: Arena, m: Member) {
   } else {
     p.yaw = frame.yaw;
     p.pitch = frame.pitch;
-    move(p, still(p), a.scene);
+    move(p, still(p), a.scene, {}, [], objects);
   }
   if (!p.connected) return;
   if (m.data.talkingTo == null && !(a.training && interact)) fire(a, m, frame);

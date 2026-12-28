@@ -8,7 +8,8 @@ import { regionStyle } from '../apps/client/render/regions';
 import { courtyard } from '../apps/client/render/roads';
 import { at, build, Mat, type Geometry, type V } from '../apps/client/render/sculpt';
 import { floorSections } from '../packages/content/footprint';
-import { innerBounds, innerGate, layout, type Layout } from '../packages/content/layout';
+import { beneath, innerBounds, innerGate, layout, type Layout } from '../packages/content/layout';
+import { mapProps } from '../packages/content/props';
 
 await test('Frostveil peaks and inclined shards stay beyond the portal sockets', () => {
   const { bounds } = layout(4);
@@ -86,7 +87,9 @@ await test('Every corner of the walled courtyard and every cut bank of the mill 
 await test('Wood grain runs across travel and four approach lights stay on the outer corners', () => {
   for (let map = 0; map < 10; map++) {
     const r = regionStyle(map);
-    for (const q of layout(map, 714).solids) {
+    const scene = layout(map, 714);
+    const props = mapProps(scene);
+    for (const q of scene.solids) {
       if (q.approach !== 'crossing' && q.approach !== 'steps') continue;
       const timber = q.approach === 'crossing' && [1, 2, 3, 6].includes(map);
       for (const detail of [0, 1]) {
@@ -108,6 +111,11 @@ await test('Wood grain runs across travel and four approach lights stay on the o
           const x = vertices[j],
             z = vertices[j + 2];
           assert.ok(Math.abs(x) > q.w / 2 - 0.5 && Math.abs(z) > q.d / 2 - 0.5);
+          const y = q.y + vertices[j + 1];
+          assert.ok(
+            props.some((p) => beneath(p, q.x + x, q.z + z) && y >= p.y && y <= p.y + p.h),
+            `Approach light outside its collision box on map ${map}`,
+          );
           lights.add(Math.sign(x) + ',' + Math.sign(z));
         }
         assert.equal(boards > 0, timber);

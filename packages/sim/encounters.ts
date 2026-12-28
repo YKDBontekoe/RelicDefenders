@@ -389,7 +389,8 @@ export function bossImpact(a: Arena, e: EnemyState) {
       if (alive(m) && within(dest, m.view, radius) && !m.view.dodgeTicks) {
         const x = (v.x + m.view.x) / 2,
           z = (v.z + m.view.z) / 2;
-        if (!a.nav.blocked(x, z)) slideBody(m.view, a.scene, x - m.view.x, z - m.view.z);
+        if (!a.nav.blocked(x, z))
+          slideBody(m.view, a.scene, x - m.view.x, z - m.view.z, false, { world: a.world, decor: m.decor });
       }
   if (b === 9) hazard(a, e, 'portal', dest, 200, 155);
   hostileArea(a, dest, radius, e.attack * 1.2, e, b === 4);

@@ -206,7 +206,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
   switch (id) {
     case 0:
     case 17:
-      slideBody(p, a.scene, dir.x * 7, dir.z * 7);
+      slideBody(p, a.scene, dir.x * 7, dir.z * 7, false, { world: a.world, decor: m.decor });
       a.fx('dash', attack.origin, 1, 13, { to: p, owner: p.id });
       p.dodgeTicks = 7;
       attack.knockback = id === 0 ? 2.7 : 0;
@@ -294,7 +294,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
     case 15:
       p.vy = 9;
       p.grounded = false;
-      slideBody(p, a.scene, -dir.x * 4, -dir.z * 4);
+      slideBody(p, a.scene, -dir.x * 4, -dir.z * 4, false, { world: a.world, decor: m.decor });
       attack.slow = 90;
       impact(dest, power, 'freeze');
       break;

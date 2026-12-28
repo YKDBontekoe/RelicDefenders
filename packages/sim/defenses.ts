@@ -31,7 +31,7 @@ type BuildAction = Extract<Action, { type: 'place' | 'sell' | 'move' | 'upgrade'
 export function build(a: Arena, m: Member, c: BuildAction): string | null {
   const v = m.view;
   if (c.type === 'place') {
-    const err = validatePlacement(a.scene, a.world, v, c, m.data.costs);
+    const err = validatePlacement(a.scene, a.world, v, c, m.data.costs, m.decor);
     if (err) return err;
     const tool = buildOf(m).defenses[c.slot],
       def = defenses[tool.id];
@@ -77,7 +77,7 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
   if (error) return error;
   switch (c.type) {
     case 'move': {
-      const err = validatePlacement(a.scene, a.world, v, { ...c, slot: 0 });
+      const err = validatePlacement(a.scene, a.world, v, { ...c, slot: 0 }, m.data.costs, m.decor);
       if (err) return err;
       Object.assign(t, at(c), { yaw: c.yaw, aim: c.yaw, surface: c.surface ?? 'ground' });
       delete t.activated;

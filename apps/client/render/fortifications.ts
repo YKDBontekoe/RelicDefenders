@@ -22,6 +22,7 @@ import {
   gateWings,
   reliquary,
 } from './defense-ornaments';
+import { ceilingScale, towerScale, wallMount } from '../../../packages/content/props';
 import { footing, mountBase } from './defense-site';
 import { ringBase } from './foundations';
 import {
@@ -91,7 +92,7 @@ export function drawTower(
   const valid = options.valid !== false;
   const distance = hypot(camera.eye[0] - p[0], camera.eye[1] - p[1], camera.eye[2] - p[2]);
   const detail = Number(inspect || ghost || distance < (e.low ? 6 : 17));
-  const size = (options.scale ?? 1) * (1 + (tier - 1) * 0.025);
+  const size = (options.scale ?? 1) * towerScale(tier);
   const wall = tower.surface === 'wall';
   const hanging = inspect && id === 14;
   const flip = tower.surface === 'ceiling' || hanging;
@@ -114,9 +115,9 @@ export function drawTower(
   }
   const base = T(...p, tower.yaw, 0, 0, size);
   const root = wall
-    ? multiply(base, T(0, -0.565, 0.532, 0, 0, 0, 0.752))
+    ? multiply(base, T(0, wallMount.up, wallMount.forward, 0, 0, 0, wallMount.scale))
     : flip
-      ? multiply(base, T(0, hanging ? rackHeight : 0, 0, 0, 0, PI, hanging ? 1 : 0.797))
+      ? multiply(base, T(0, hanging ? rackHeight : 0, 0, 0, 0, PI, hanging ? 1 : ceilingScale))
       : base;
   const fired = ghost || disabled || e.still ? 0 : (options.attack ?? 0);
   const joints = animateTower(tower, root, fired, e.time, inspect, ghost || !!e.still);

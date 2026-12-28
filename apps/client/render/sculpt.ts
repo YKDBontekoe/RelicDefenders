@@ -332,10 +332,14 @@ export class Sculpt {
         }
       }
   }
-  tri(a: V, b: V, c: V, color: number, mat: Material = Mat.Paint, normal?: V) {
+  tri(a: V, b: V, c: V, color: number, mat: Material = Mat.Paint, normal?: V, tipColor = color) {
     const n = normal ?? unit(cross(sub(b, a), sub(c, a)));
     if (dot(n, n) < 0.1) return;
-    this.triIdx(this.vertex(a, n, color, mat), this.vertex(b, n, color, mat), this.vertex(c, n, color, mat));
+    this.triIdx(
+      this.vertex(a, n, color, mat),
+      this.vertex(b, n, color, mat),
+      this.vertex(c, n, tipColor, mat),
+    );
   }
   quad(a: V, b: V, c: V, d: V, color: number, mat: Material = Mat.Paint, normal?: V, endColor = color) {
     const n = normal ?? unit(cross(sub(b, a), sub(c, a)));
