@@ -24,6 +24,8 @@ export interface Proposal {
   expires: number;
 }
 export interface Party extends RoomInfo {
+  /** Absent in normal play. Active missions have no close deadline. */
+  maintenance?: { seconds?: number };
   /** Shared access only. Personal completion records stay in private profiles. */
   campaign?: CampaignAccess;
   invite: string;

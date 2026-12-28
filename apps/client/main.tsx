@@ -1,4 +1,5 @@
 import './style.css';
+import { updateMessage, watchRelease, type ReleaseState } from './maintenance';
 import { streetScene } from './play/street';
 import { render, type ComponentType } from 'preact';
 import { batch, signal } from '@preact/signals';
@@ -36,7 +37,6 @@ import {
   realm,
   refresh,
   release,
-  request,
   selected,
   snap,
   social,
@@ -95,6 +95,11 @@ function App() {
       {Component ? <Component /> : <Login enter={enter} />}
       {party.value?.proposal && <Proposal />}
       <Overlay />
+      {updateMessage.value && (
+        <div class="maintenance" role="status">
+          {updateMessage.value}
+        </div>
+      )}
       {status.value && (
         <div class="scrim busy">
           <h3>{status.value}</h3>
@@ -181,10 +186,8 @@ async function boot() {
     return;
   }
   try {
-    const [service] = await Promise.all([
-      request<NonNullable<typeof release.value> & { content: string; protocol: number }>('release'),
-      updateSession(),
-    ]);
+    const service = await watchRelease<NonNullable<typeof release.value> & ReleaseState>();
+    await updateSession();
     if (service.content !== __CONTENT__ || service.protocol !== protocol)
       throw Error('A different game version is running. Refresh after the server finishes updating.');
     await surface();

@@ -5,6 +5,10 @@ services:
     image: ${RELIC_IMAGE:?Specify the approved immutable digest}
     build: !reset null
     pull_policy: never
+    environment:
+      RELIC_GATE: /run/release/state
+    volumes:
+      - ../.production/admission:/run/release:ro
     mem_limit: 1800m
     pids_limit: 200
     healthcheck:

@@ -84,6 +84,7 @@ type Service = {
   settlements: Pick<SettlementQueue, 'submit' | 'wait' | 'blocked'>;
   authenticate: (headers: Headers) => Promise<{ authId: string; playerId: string } | undefined>;
   draining: () => boolean;
+  writing?: () => boolean;
 };
 let service: Service;
 export function registerGame(s: Service) {
@@ -191,6 +192,9 @@ export class Siege extends Room {
   private phaseEnded = false;
   private disposed = false;
   private starting = Date.now();
+  private closeAt?: number;
+  private maintenance = false;
+  private travelEpoch = 0;
   private occupied = new Set<string>();
 
   constructor(
@@ -295,6 +299,14 @@ export class Siege extends Room {
       if (!client || (target && client !== target)) continue;
       const data: Party = {
         ...info,
+        maintenance: this.maintenance
+          ? {
+              seconds:
+                this.closeAt === undefined
+                  ? undefined
+                  : Math.max(0, Math.ceil((this.closeAt - Date.now()) / 1000)),
+            }
+          : undefined,
         campaign,
         invite: this.invite,
         proposal: this.proposal,
@@ -361,6 +373,8 @@ export class Siege extends Room {
     receive('a', (c, data) => {
       const r = actionSchema.safeParse(data);
       if (!r.success || this.transitioning) return this.reject(c, 'Invalid command.');
+      if (this.game.draining() && this.sim.beforeFirstWave && r.data.type === 'ready')
+        return this.reject(c, 'Update pending. Return to headquarters or camp.');
       const error = this.sim.action(this.player(c), r.data);
       if (error) return this.reject(c, error);
       this.settle();
@@ -382,6 +396,8 @@ export class Siege extends Room {
         return this.reject(c, 'Finish this encounter or leave the party first.');
       try {
         const config = validateChoice(options);
+        if (this.game.draining() && config.mode !== 7)
+          return this.reject(c, 'Update pending. Only travel to headquarters is available.');
         const { mode, map, difficulty, modifiers, scaling } = config;
         const locked = campaignLock(this.access(), config, this.members.size > 1);
         if (locked) return this.reject(c, locked);
@@ -589,7 +605,7 @@ export class Siege extends Room {
   private vote(c: Client, yes: boolean) {
     const vote = this.proposal;
     if (!vote || this.transitioning) return;
-    if (!yes || vote.expires <= Date.now()) {
+    if (!yes || (this.game.draining() && vote.choice.mode !== 7) || vote.expires <= Date.now()) {
       this.proposal = undefined;
       this.party();
       return;
@@ -609,6 +625,7 @@ export class Siege extends Room {
     void this.travel(vote.choice);
   }
   private async travel(choice: RunChoice) {
+    const epoch = this.travelEpoch;
     this.transitioning = true;
     this.proposal = undefined;
     const roster = [...this.members.entries()].map(([id, m]) => ({ id, client: m.client }));
@@ -623,6 +640,7 @@ export class Siege extends Room {
       );
       if (
         this.disposed ||
+        (config.mode !== 7 && (this.game.draining() || epoch !== this.travelEpoch)) ||
         this.commits.size ||
         profiles.length > roomLimit(config.mode) ||
         profiles.length !== this.members.size ||
@@ -736,9 +754,40 @@ export class Siege extends Room {
     }
     return true;
   }
+  updateMaintenance(now = Date.now()) {
+    if (this.disposed) return;
+    const draining = this.game.draining();
+    const eligible = draining && (this.host.config.mode === 7 || this.phaseEnded || this.sim.beforeFirstWave);
+    if (this.maintenance === draining && eligible === (this.closeAt !== undefined)) return;
+    if (draining && !this.maintenance) {
+      this.travelEpoch++;
+      if (this.proposal?.choice.mode !== 7) this.proposal = undefined;
+    }
+    this.maintenance = draining;
+    this.closeAt = eligible ? now + 60_000 : undefined;
+    this.party();
+  }
   private runTick(tick: number) {
     const now = Date.now();
     if (this.disposed) return;
+    this.updateMaintenance(now);
+    // Keep stepping while writes are outstanding. In particular a held grant
+    // can recover after its submit promise has resolved.
+    if (
+      this.closeAt !== undefined &&
+      now >= this.closeAt &&
+      !this.occupied.size &&
+      !this.transitioning &&
+      !this.commits.size &&
+      !this.game.writing?.() &&
+      ![...this.members.keys()].some((id) => this.game.settlements.blocked(id, this.host.realm))
+    ) {
+      this.disposed = true;
+      void this.disconnect(CloseCode.SERVER_SHUTDOWN).catch(() => {
+        metrics.deliveryFailures++;
+      });
+      return;
+    }
     for (const [id, m] of this.members)
       if (now >= m.expires && !this.occupied.has(id)) {
         this.expire(id);
@@ -767,7 +816,7 @@ export class Siege extends Room {
     if (this.previousStep && start - this.previousStep > 60) metrics.late++;
     this.previousStep = start;
     if (!this.phaseEnded) {
-      this.sim.step();
+      this.sim.step(this.maintenance);
       this.settle();
     }
     if (tick % 2 === 0 && (!this.phaseEnded || this.full.size)) this.patch(tick);
