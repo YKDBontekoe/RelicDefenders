@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Bot } from './network';
+import { defenses } from '../packages/content';
 import { approachHeight, layout } from '../packages/content/layout';
 import { geometryOf } from '../packages/sim/arena';
 import { dist2, clamp } from '../packages/sim/move';
@@ -23,16 +24,19 @@ export async function defend(party: Bot[]) {
   const count = party.length,
     s = party[0].s!,
     scene = layout(s.map, s.config.seed, s.state);
-  for (const [i, p] of party.entries()) {
+  let du = s.du;
+  for (const [index, [x, z]] of offsets.entries()) {
+    const i = index % count;
+    const p = party[i];
     const me = p.me!;
-    const assigned = offsets.filter((_, idx) => idx % count === i);
-    for (const [x, z] of assigned.slice(0, Math.floor(me.du / 5))) {
-      const core = s.objectives[i % s.objectives.length];
-      const px = core.x + x,
-        pz = core.z + z;
-      if (s.towers.some((tower) => Math.hypot(tower.x - px, tower.z - pz) < 0.01)) continue;
-      p.action({ type: 'place', slot: 0, x: px, y: approachHeight(scene, px, pz), z: pz, yaw: 0 });
-    }
+    const cost = defenses[me.deck[me.active].defenses[0]].du;
+    if (du < cost) continue;
+    const core = s.objectives[i % s.objectives.length];
+    const px = core.x + x,
+      pz = core.z + z;
+    if (s.towers.some((tower) => Math.hypot(tower.x - px, tower.z - pz) < 0.01)) continue;
+    p.action({ type: 'place', slot: 0, x: px, y: approachHeight(scene, px, pz), z: pz, yaw: 0 });
+    du -= cost;
   }
   await delay(350);
   for (const p of party) {

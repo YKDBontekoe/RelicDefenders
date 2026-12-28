@@ -1308,30 +1308,3 @@ body:has(.hud) .notices > div {
   color: var(--paper);
   background: #f6dfa817;
 }
-
-.shareUnits {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 4.6em;
-  gap: 0.54em;
-  padding-block: 0.72em;
-  border-block: 1px solid var(--line);
-}
-.shareUnits label {
-  align-self: center;
-  font-weight: 580;
-  color: var(--gold);
-}
-.shareUnits .btn {
-  grid-column: 2;
-  grid-row: 1;
-  white-space: nowrap;
-}
-.shareUnits input,
-.shareUnits select {
-  min-width: 0;
-  width: 100%;
-  padding: 0.47em;
-  font-size: 0.94em;
-  background-color: #020b144f;
-  border-color: var(--line);
-}

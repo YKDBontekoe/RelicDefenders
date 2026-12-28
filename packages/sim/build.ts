@@ -11,7 +11,7 @@ export interface Placement extends Point {
   /** Existing defense ID when moving. */
   id?: number;
 }
-export type BuildView = Pick<Snapshot, 'towers' | 'objectives' | 'config' | 'phase' | 'map' | 'state'>;
+export type BuildView = Pick<Snapshot, 'towers' | 'du' | 'objectives' | 'config' | 'phase' | 'map' | 'state'>;
 export const combatReach = 10;
 const epsilon = 0.105;
 function wallFace(scene: Layout, p: Point) {
@@ -140,7 +140,7 @@ export function validatePlacement(
     if (validateAnchor(other, a, surface, def.radius)) return 'Choose a permanent surface.';
   if (view.towers.some((t) => t.id !== a.id && dist2(a, t) < (def.radius + defenses[t.kind].radius) ** 2))
     return 'Defenses overlap.';
-  if (!moving && p.du < def.du) return 'Not enough Defense Units.';
+  if (!moving && view.du < def.du) return 'Not enough Defense Units.';
   if (!moving && p.mana < (costs?.[a.slot] ?? def.cost)) return 'Not enough mana.';
   return null;
 }

@@ -353,7 +353,7 @@ const tips = (touch: boolean) => [
   ],
   [
     'Stretch your budget',
-    'Mana pays for construction, upgrades and repairs. Defense Units limit your deployed defenses. Stand near the tower during combat, or select it remotely during preparation. Offer spare units to an ally from the map.',
+    'Your party shares Defense Units (DU). Selling or losing a defense frees its DU for everyone. Spend your own mana to build, upgrade and repair. Manage your defenses remotely during preparation or within 10 m during combat.',
   ],
   [
     'Take the field',

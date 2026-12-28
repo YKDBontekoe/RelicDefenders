@@ -34,7 +34,7 @@ import { placementProfile, reachText } from '../play/defensePlacement';
 import { touchUI } from '../play/touchViewport';
 import { TouchMap } from './touch';
 
-export function Supplies({ p }: { p: Player }) {
+export function Supplies({ s, p }: { s: Snapshot; p: Player }) {
   return (
     <button
       class="supply"
@@ -47,8 +47,8 @@ export function Supplies({ p }: { p: Player }) {
       <span class="aqua" title="Build mana">
         <Gem /> {p.mana}
       </span>
-      <span class="honey" title="Defense units">
-        <Shield /> {p.du} DU
+      <span class="honey" title={s.players.length > 1 ? 'Shared Defense Units' : 'Defense Units'}>
+        <Shield /> {s.du} DU
       </span>
     </button>
   );
@@ -191,48 +191,6 @@ export function BuildCard({ s, p }: { s: Snapshot; p: Player }) {
   );
 }
 
-function ShareUnits({ p, allies }: { p: Player; allies: Player[] }) {
-  const [amount, setAmount] = useState('5');
-  const [recipient, setRecipient] = useState('');
-  const other = allies.find((a) => a.id === recipient) ?? allies[0];
-  const limit = Math.min(500, p.du);
-  const qty = Math.min(Number(amount), limit);
-  const valid = qty > 0 && Number.isInteger(qty);
-  if (!other || limit < 1) return null;
-  return (
-    <div class="shareUnits">
-      <label for="give-units">Share defense units</label>
-      <select
-        id="give-units"
-        aria-label="Transfer to"
-        value={other.id}
-        onChange={(e) => setRecipient(e.currentTarget.value)}
-      >
-        {allies.map((ally) => (
-          <option value={ally.id} key={ally.id}>
-            {ally.name}
-          </option>
-        ))}
-      </select>
-      <input
-        type="number"
-        aria-label="Defense units to offer"
-        min={1}
-        max={limit}
-        value={amount === '' ? '' : qty}
-        onInput={(e) => setAmount(e.currentTarget.value)}
-      />
-      <Button
-        disabled={!valid}
-        title={'Offer ' + qty + ' DU to ' + other.name}
-        onClick={() => valid && send({ type: 'offerDU', amount: qty, to: other.id })}
-      >
-        Offer DU
-      </Button>
-    </div>
-  );
-}
-
 export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children: ComponentChildren }) {
   const data = pocket.value,
     zone = maps[s.map],
@@ -240,7 +198,6 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
     hq = s.phase === 'fortress';
   const browsing = hq && !b && !decor.value && !drawing.value;
   const [layer, setLayer] = useState(0);
-  const allies = s.players.filter((m) => m.id !== p.id && m.connected && m.state !== 'extracted');
   return (
     <>
       {touchUI.value && <TouchMap s={s} />}
@@ -370,6 +327,12 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
           ) : (
             <>
               <div class="scroll stack">
+                {(s.activity ?? s.config.mode) !== 1 && (
+                  <div class="row between honey">
+                    <b>{s.players.length > 1 ? 'Shared DU' : 'Defense Units'}</b>
+                    <b>{s.du} remaining</b>
+                  </div>
+                )}
                 {s.players.map((m) => (
                   <div class="row">
                     <Art sheet="heroes" n={m.deck[m.active].classId} />
@@ -378,27 +341,12 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
                         {m.name}
                         {m.id === p.id ? ' · You' : ''}
                       </b>
-                      <small>{m.connected ? m.mana + ' mana · ' + m.du + ' DU' : 'Reconnecting'}</small>
+                      <small>{m.connected ? m.mana + ' mana' : 'Reconnecting'}</small>
                     </div>
                   </div>
                 ))}
-                {(s.activity ?? s.config.mode) !== 1 && <ShareUnits p={p} allies={allies} />}
                 {data?.bonuses.map((b) => (
                   <small class="aqua">{b}</small>
-                ))}
-                {data?.offers.map((o) => (
-                  <div class="stack">
-                    <b>
-                      {s.players.find((m) => m.id === o.from)?.name} offers {o.amount} DU
-                    </b>
-                    <div class="grid">
-                      {[true, false].map((accept) => (
-                        <Button onClick={() => send({ type: 'acceptDU', from: o.from, accept })}>
-                          {accept ? 'Accept' : 'Decline'}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
                 ))}
                 {zone && (
                   <>
@@ -452,7 +400,7 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
         {(b || decor.value) && <BuildCard s={s} p={p} />}
         {b && (
           <div class="mapTools glass">
-            <Supplies p={p} />
+            <Supplies s={s} p={p} />
             <AbilityTray player={p} />
           </div>
         )}
