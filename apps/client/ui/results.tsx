@@ -44,6 +44,7 @@ import {
   regions,
   runeTypes,
   runeXP,
+  styleReward,
   tiers,
   xpRequired,
   type Profile,
@@ -379,7 +380,12 @@ function OtherLoot({ p, prior }: { p: Profile; prior: Profile }) {
   const gains = [...gear, ...towers].filter((r) => r.value > r.before);
   const eggs = p.eggs.map((q, id) => ({ q: q - prior.eggs[id], id })).filter((e) => e.q > 0);
   const materials = p.materials.map((q, id) => ({ q: q - prior.materials[id], id })).filter((r) => r.q > 0);
-  const cosmetics = p.cosmetics.filter((c) => !prior.cosmetics.includes(c));
+  const cosmetics = p.cosmetics
+    .filter((c) => !prior.cosmetics.includes(c))
+    .flatMap((skin) => {
+      const effect = styleReward(skin);
+      return effect ? [armorSkins[skin], effect] : [armorSkins[skin]];
+    });
   const companions = p.pets.filter((c) => c.xp > (prior.pets.find((o) => o.id === c.id)?.xp ?? 0));
   return (
     <div class="scroll stack grow">
@@ -441,10 +447,10 @@ function OtherLoot({ p, prior }: { p: Profile; prior: Profile }) {
         </div>
       ))}
       {!!cosmetics.length && <Head>New appearances</Head>}
-      {cosmetics.map((i) => (
-        <div key={i} class="row honey">
+      {cosmetics.map((name) => (
+        <div key={name} class="row honey">
           <Sparkles />
-          {armorSkins[i]}
+          {name}
         </div>
       ))}
       {!runes.length &&

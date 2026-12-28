@@ -47,6 +47,7 @@ import {
   dropOdds,
   regions,
   slotNames,
+  styleReward,
   tiers,
   uniqueChance,
   uniques,
@@ -112,6 +113,7 @@ export function World() {
   const access = together && group.campaign ? group.campaign : personal;
   const locked = campaignLock(access, { mode: d.mode, map }, together);
   const cleared = personal.cleared.includes(map);
+  const hasBossStyle = p.cosmetics.includes(map + 1);
   const chapter =
     access.available.includes(map) && !access.cleared.includes(map) ? map : nextCampaign(access);
   const status = maps.map((_, i) =>
@@ -511,6 +513,10 @@ export function World() {
             ) : tab === 2 ? (
               <>
                 <Head extra={<span class="honey">+{bonus}% loot</span>}>{regions[map]}</Head>
+                <div class="row honey">
+                  {hasBossStyle ? <CircleCheck /> : <LockKeyhole />}
+                  {styleReward(map + 1)} · {hasBossStyle ? 'Unlocked' : 'Defeat ' + zone.boss}
+                </div>
                 <p>
                   {zone.boss} can drop <b class="honey">{uniques[map].name}</b> ·{' '}
                   {uniqueChance(p, map, bonus + (actual === 2 ? 20 : 0))}% chance. Guaranteed by the 15th

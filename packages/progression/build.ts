@@ -1,6 +1,6 @@
 import { classes } from '../content';
 import type { HeroBuild, Mobility, Stats, Tool } from '../sim/types';
-import { addStats, fits, petGear, petSkills, sets } from './catalog';
+import { addStats, availableAppearance, fits, petGear, petSkills, sets } from './catalog';
 import { bindEquipped, findById, itemStats, requireRule, resolvedElement } from './loot';
 import { skillPreview, skillTree, unlocked } from './skills';
 import type { Hero, Inspection, Loadout, Pet, Profile } from './types';
@@ -33,7 +33,7 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
     if (n.mobility) mobility.push(n.mobility);
     if (n.tree === 'class' || (n.tree === 'shared' && n.weapon === undefined)) addStats(stats, n.stats);
   }
-  const appearance = { ...h.appearance };
+  const appearance = availableAppearance(p, h.appearance);
   for (let i = 2; i < 12; i++) {
     const gear = p.items.find((g) => g.id === h.gear[i]);
     if (!gear) continue;
