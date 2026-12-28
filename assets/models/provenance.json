@@ -43,7 +43,7 @@
   "sources": [
     {
       "path": "apps/client/render/actors.ts",
-      "sha256": "618fd81ee82cf386ad3c53d3bd190e93962a00f14765b0b94711dfc166bb9195"
+      "sha256": "ce993fef25e7e7297fd3cb98645f09be8c51eb80d5daf5b08cef6f8452bd6166"
     },
     {
       "path": "apps/client/render/ambient.ts",
@@ -83,7 +83,7 @@
     },
     {
       "path": "apps/client/render/bestiary-knights.ts",
-      "sha256": "75c210a43f84fa192fd6741b7b955b170f99dedd6ae2b02e431062b43fbb4c60"
+      "sha256": "d30dde3aa7717ecaee36c600065dbc0e499f1f8f3850cbade60d65af05886f49"
     },
     {
       "path": "apps/client/render/bestiary-motion.ts",
@@ -91,7 +91,7 @@
     },
     {
       "path": "apps/client/render/bestiary-occult.ts",
-      "sha256": "47aed96e0c5908fed2438b864acbf5a1a3f08501b772e3a2362dd41e6dd71ce8"
+      "sha256": "807307f86dc05c5a535443ef15d5dc75097456ae123856f04cdc548bb4947167"
     },
     {
       "path": "apps/client/render/bestiary-oddities.ts",
@@ -107,7 +107,7 @@
     },
     {
       "path": "apps/client/render/bestiary-sculpt.ts",
-      "sha256": "ffc5c5dab93fea9b0f60b63b3ee704c0a22b20d4e880f474740716eafe8d2365"
+      "sha256": "46158cbcf5c77cc89ac73efa8a04f2c5da8559eef79b78c6e7e5585f8537a158"
     },
     {
       "path": "apps/client/render/bestiary-wings.ts",
@@ -115,7 +115,7 @@
     },
     {
       "path": "apps/client/render/bestiary.ts",
-      "sha256": "5db04e9ecd825f2b1fd344ce61fe967bd40bc921bbbf72854d02df65035ca11e"
+      "sha256": "786687168bc3edf83a16abf1200f8ce2c4c6a04e52069a9467c33c7408f5a234"
     },
     {
       "path": "apps/client/render/camera.ts",
@@ -147,7 +147,7 @@
     },
     {
       "path": "apps/client/render/costumes.ts",
-      "sha256": "315d51d5349ae6cb0d66d6fa7cd1284549d4e38dd437b76c5c34f2cfc0e5a2a0"
+      "sha256": "e2f645c9bcaa38f9f9bbffde1b89cf8d0a0fccd22e2fddf612ce89e39e71ad4e"
     },
     {
       "path": "apps/client/render/crossings.ts",
@@ -323,7 +323,7 @@
     },
     {
       "path": "apps/client/render/portraits.ts",
-      "sha256": "26cd455f6867fa61dcb556bbe68727222fb4f9de9666682780e5ff444e8a2098"
+      "sha256": "a8fe5d7962128ad554044188abe7a9869e1476f8b582635aa92743fcf603fa6b"
     },
     {
       "path": "apps/client/render/regions.ts",

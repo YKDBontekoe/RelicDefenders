@@ -4,7 +4,6 @@ import {
   type Sculpt,
   Mat,
   T,
-  pivot,
   PI,
   sin,
   cos,
@@ -40,7 +39,6 @@ export const J = {
   shinR: 11,
   footL: 12,
   footR: 13,
-  mantle: 14,
   device: 15,
   belt: 16,
   tail: 17,
@@ -95,7 +93,6 @@ interface Palette {
   dwarf: boolean;
   slim: boolean;
   light: boolean;
-  caped: boolean;
 }
 function palette(a: Appearance, id: number): Palette {
   const dye = color(a.dye),
@@ -134,7 +131,6 @@ function palette(a: Appearance, id: number): Palette {
     dwarf,
     slim: a.body === 1,
     light: maker || scout || dwarf,
-    caped: !!a.cape,
   };
 }
 /** Riveted leather with a turned-over flap, on a belt or bandolier. */
@@ -162,137 +158,6 @@ function cabochon(s: Sculpt, p: V, r: number, c: number, gem: number) {
     s.box([0, 0, r * 0.122], [r * 0.75, r * 0.75, r * 0.19], ink, Mat.Metal, r * 0.056);
     s.box([0, 0, r * 0.216], [r * 0.54, r * 0.54, r * 0.19], gem, Mat.Crystal, r * 0.054);
   });
-}
-// Set the gear and the fabric beneath it on the same slope. The loose
-// panel swings from just below the gear instead of from the shoulders.
-const capeTop = 0.437;
-const backPitch = 0.15;
-const backDepth = (y: number) => -0.23 + Math.tan(backPitch) * y;
-const hingeAt = (y: number): V => [0, y, backDepth(y)];
-const capeHinges: Partial<Record<number, V>> = {
-  0: hingeAt(-0.23), // Vanguard shield
-  3: hingeAt(-0.135), // Huntress quiver
-};
-export function mantlePose(id: number, yaw: number, pitch: number, roll: number) {
-  const hinge = capeHinges[id];
-  return hinge ? pivot(hinge, yaw, pitch, roll) : T(0, capeTop, 0, yaw, pitch, roll);
-}
-function cape(s: Sculpt, a: Appearance, p: Palette) {
-  if (!p.caped) return;
-  const hinge = capeHinges[p.id];
-  // The cut, border and embroidery follow the same seam even when their
-  // patch grids differ. Pin the cloth above it to the torso.
-  function panel(
-    cols: number,
-    rows: number,
-    sample: (u: number, v: number) => V,
-    color: number | ((u: number, v: number) => number),
-  ) {
-    s.patch(cols, rows, sample, color, Mat.Drape, false, (_i, _j, point) =>
-      hinge && point[1] >= hinge[1] ? J.torso : J.mantle,
-    );
-  }
-  const { strong, mage, scout, shadow, trim, dye, rim } = p;
-  const c = [0, dye, 0xb12c28, 0x232e48, 0x42886b, 0x8054bd][a.cape] ?? dye;
-  const drape = (u: number, v: number): V => {
-    const k = u * 2 - 1;
-    const edge = abs(k);
-    const reach = strong ? 1.259 : mage ? 1.352 : scout ? 0.965 : shadow ? 1.197 : 0.837;
-    const x =
-      k * (0.204 + v * (strong ? 0.244 : shadow ? 0.248 : 0.127)) + 0.103 * v * v + 0.017 * sin(PI * v);
-    const y =
-      -v *
-      (reach +
-        v * (0.068 * sin(u * PI * 3 + 0.4) - edge * edge * 0.137) +
-        (shadow ? 0.127 * abs(cos(u * 28)) : 0.012));
-    const folds =
-      sin(23 * u - 0.64 * v) * (0.016 + 0.032 * v) +
-      cos(37 * u + v) * (0.011 + 0.012 * v) +
-      sin(14 * u + 0.48 * v) * 0.014;
-    const z = -0.115 - 0.171 * sin(v * 1.72) - 0.129 * v + folds + 0.078 * k * k;
-    if (hinge) {
-      const height = capeTop + y;
-      const fitted = backDepth(height) + 0.34 * folds + 0.058 * k * k;
-      const loose = clamp((hinge[1] - height) / (scout ? 0.25 : 0.39));
-      return [x, height, mix(fitted, z, loose * loose * (3 - 2 * loose))];
-    }
-    return [x, y, z];
-  };
-  const n = s.detail ? 46 : 20;
-  // A vented mantle accommodates the beastfolk tail instead of intersecting
-  // its mesh. The seam trims and lining use the exact same parametric cut.
-  if (a.species === 3) {
-    for (const side of sides) {
-      const cut = (u: number, v: number, raise = 0): V => {
-        const hole = 0.206 * clamp((v - 0.168) * 4.98);
-        const t = 0.5 + side * (hole + (0.5 - hole) * u);
-        return sum(drape(t, v), [0, 0, -raise]);
-      };
-      panel(
-        n / 2,
-        16,
-        (u, v) => cut(u, v),
-        (u, v) => tint(c, 0.799 + 0.145 * cos(11 * u - v) + 0.121 * sin(v * PI)),
-      );
-      for (const edge of [0, 0.954]) panel(1, 16, (u, v) => cut(edge + u * 0.046, v, 0.005), trim);
-      panel(n / 2, 1, (u, v) => cut(u, 0.978 + v * 0.019, 0.007), trim);
-      if (s.detail) {
-        panel(n / 2, 1, (u, v) => cut(u, 0.916 + v * 0.012, 0.008), rim);
-        for (const d of sides)
-          panel(
-            2,
-            20,
-            (u, v) => cut(0.5 + d * (0.242 + 0.068 * u) * sin(v * PI), 0.416 + 0.301 * v, 0.013),
-            trim,
-          );
-      }
-    }
-    return;
-  }
-  panel(n, s.detail ? 13 : 7, drape, (u, v) =>
-    tint(c, 0.72 + 0.18 * cos(22 * u - 0.64 * v) + 0.095 * cos(37 * u) + 0.12 * sin(PI * v)),
-  );
-  // The embroidery is laid in the same pattern coordinates as the cape.
-  // Both layers use the same deformation, including the shaped lower edge.
-  const layer = (u: number, v: number, z = 0.009): V => sum(drape(u, v), [0, 0, -z]);
-  const rows = s.detail ? 13 : 7;
-  for (const side of [0, 1]) {
-    const edge = (u: number) => (side === 0 ? u : 1 - u);
-    panel(1, rows, (u, v) => layer(edge(0.028 * u), v, 0.005), trim);
-    if (s.detail) panel(1, rows, (u, v) => layer(edge(0.047 + 0.009 * u), v, 0.007), rim);
-  }
-  panel(n, 1, (u, v) => layer(u, 0.975 + 0.022 * v, 0.006), trim);
-  if (!s.detail) return;
-  if (shadow || mage || strong || scout) {
-    const high = shadow ? 0.939 : 0.927;
-    panel(n, 1, (u, v) => layer(u, high + 0.008 * v), rim);
-    for (let i = 1; i < 13; i++) {
-      const k = i / 13;
-      panel(
-        3,
-        3,
-        (u, v) => layer(k + 0.026 * (u - 0.5) * sin(0.01 + v * (PI - 0.02)), high - 0.074 + 0.057 * v, 0.014),
-        trim,
-      );
-    }
-    for (const side of [-1, 1]) {
-      const sigil = (u: number, v: number, scale: number): V => {
-        const w = side * (0.157 + 0.036 * u) * scale;
-        const k = v < 0.375 ? v / 0.375 : 1 - (v - 0.375) / 0.625;
-        const a = clamp(0.5 + w * k * (0.911 + 0.084 * sin(v * PI)));
-        return layer(a, 0.585 + scale * (v - 0.5) * 0.443, 0.016);
-      };
-      panel(2, 27, (u, v) => sigil(u, v, 1), trim);
-      panel(2, 21, (u, v) => sigil(u, v, 0.676), rim);
-      for (let j = 0; j < 3; j++)
-        panel(
-          2,
-          4,
-          (u, v) => layer(0.5 + side * (0.041 + 0.015 * u) * (1 - v), 0.502 + j * 0.055 + 0.059 * v, 0.017),
-          trim,
-        );
-    }
-  }
 }
 function boot(s: Sculpt, p: Palette, side: number) {
   const { strong, light, trim, main, boot } = p;
@@ -804,17 +669,14 @@ function arms(s: Sculpt, p: Palette, side: number, pose: HandPose) {
 export const hemLength = [0, 0.847, 0, 0.398, 0.652, 0.417];
 
 function skirt(s: Sculpt, p: Palette, reach: number) {
-  const { mage, shadow, dwarf, scout, main, trim, shade, glow } = p;
+  const { mage, shadow, dwarf, main, trim, shade, glow } = p;
 
   for (const side of sides) {
     const f = (t: number, v: number): V => {
       const a = side * mix(0.042 + 0.68 * v, PI * 0.998, t) + 0.038 * sin(v * 4 + t * 19);
       const wr = 0.17 + 0.138 * v + 0.044 * sin(t * TAU * 4) * v + 0.044 * sin(PI * v);
       const y = 0.018 - reach * v * (0.64 + 0.198 * t + 0.19 * cos(11 * t)) - 0.036 * sin(PI * t);
-      // The Huntress's coat tails hang closer to the legs under a cape.
-      const facing = cos(a);
-      const flare = scout && p.caped && facing < 0 ? -0.016 : 0.198;
-      const z = (0.16 + flare * v + 0.038 * sin(5 * t * TAU + v) * v) * facing - 0.119 * v;
+      const z = (0.16 + 0.198 * v + 0.038 * sin(5 * t * TAU + v) * v) * cos(a) - 0.119 * v;
       return [sin(a) * wr, y, z];
     };
     s.patch(
@@ -1261,7 +1123,7 @@ function coat(s: Sculpt, p: Palette) {
         const path: V[] = [
           [-0.091, 0.405, -0.11],
           [-0.196, 0.361, -0.177],
-          [-0.273 - i * 0.073, 0.31, p.caped ? -0.205 : -0.282],
+          [-0.273 - i * 0.073, 0.31, -0.282],
           [-0.34 - i * 0.07, 0.106, -0.26],
           [-0.461, -0.035, -0.299 - i * 0.09],
         ];
@@ -1328,10 +1190,8 @@ function kit(s: Sculpt, p: Palette, a: Appearance) {
   const { strong, mage, scout, dwarf, shadow, maker, main, trim, rim, glow, metal, shade } = p;
   if (strong) {
     // Leave room under the shield for the tail when the wearer leans back.
-    const vented = p.caped && a.species === 3;
-    const y = vented ? 0.216 : 0.141;
-    const z = p.caped ? backDepth(y) - 0.081 : -0.239;
-    s.group(T(0, y, z, PI, p.caped ? -backPitch : 0, -0.165, vented ? 0.76 : 0.86), () => {
+    const beastfolk = a.species === 3;
+    s.group(T(0, beastfolk ? 0.216 : 0.141, -0.239, PI, 0, -0.165, beastfolk ? 0.76 : 0.86), () => {
       shield(s, blend(main, iron, 0.42), trim, glow);
       for (const side of sides) {
         const path: V[] = [
@@ -1411,9 +1271,7 @@ function kit(s: Sculpt, p: Palette, a: Appearance) {
     s.group(T(-0.11, 0.316, -0.26, 0, 0, -0.47), () => pouch(s, O, trim, 0.696, PI));
   }
   if (scout) {
-    const y = 0.183;
-    const z = p.caped ? backDepth(y) - 0.118 : -0.192;
-    s.group(T(0.034, y, z, 0, p.caped ? backPitch : 0.026, -0.588), () => {
+    s.group(T(0.034, 0.183, -0.192, 0, 0.026, -0.588), () => {
       s.cylinder(O, 0.078, 0.515, leather, Mat.Wood, 12, 0.101, true);
       for (const y of [-0.241, 0.062, 0.201, 0.253]) s.cylinder([0, y, 0], 0.106, 0.02, trim, Mat.Brass, 14);
       for (let i = 0; i < 9; i++) {
@@ -1492,7 +1350,6 @@ export function heroModel(
     coat(s, p);
     kit(s, p, a);
   });
-  cape(s, a, p);
   s.bind(J.belt, () => tassets(s, p));
   s.bind(J.device, () => {
     if (p.maker) {
@@ -1517,22 +1374,13 @@ export function heroModel(
   }
   if (a.species === 3)
     s.bind(J.tail, () => {
-      // Curve through the vent below the point of the Vanguard's shield.
-      const path: V[] = a.cape
-        ? [
-            [0, 0, -0.116],
-            p.strong ? [0, -0.29, -0.21] : [0, -0.119, -0.311],
-            [0.04, p.strong ? -0.31 : -0.23, -0.514],
-            [0.115, -0.186, -0.776],
-            [0.16, -0.062, -0.892],
-          ]
-        : [
-            [0, 0, -0.1],
-            [0, -0.18, -0.341],
-            [0.174, -0.235, -0.529],
-            [0.34, -0.14, -0.738],
-            [0.389, 0.03, -0.795],
-          ];
+      const path: V[] = [
+        [0, 0, -0.1],
+        [0, -0.18, -0.341],
+        [0.174, -0.235, -0.529],
+        [0.34, -0.14, -0.738],
+        [0.389, 0.03, -0.795],
+      ];
       flute(
         s,
         path,

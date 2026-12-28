@@ -19,6 +19,7 @@ export interface Appearance {
   aura: number;
   trail: number;
   armor: number;
+  /** Legacy appearance field retained for saved heroes. */
   cape: number;
 }
 export interface Decoration {

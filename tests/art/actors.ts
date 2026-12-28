@@ -52,7 +52,7 @@ function frame(time: number) {
     actor(
       p,
       T(row ? (k - 2.5) * 1.12 : 0, 0, 0, face),
-      { classId: n, appearance: key.includes('beast') ? { species: 3, cape: 1 } : undefined },
+      { classId: n, appearance: key.includes('beast') ? { species: 3 } : undefined },
       {
         time: t,
         battle: reverse || moving,

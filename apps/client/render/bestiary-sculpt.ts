@@ -39,7 +39,7 @@ export const Joint = {
   palm: 18,
   ankle: 20,
   elbow: 22,
-  cloak: 24,
+  robe: 24,
 } as const;
 export const black = 0x171323,
   seam = 0x332333,

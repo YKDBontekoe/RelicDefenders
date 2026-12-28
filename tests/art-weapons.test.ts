@@ -93,23 +93,22 @@ for (const { classId, item, sides, uncut } of [
     ],
   },
 ]) {
-  await test('The ' + item + ' stays outside the cape at rest and at a sprint', () => {
+  await test('The ' + item + ' remains visible without a cape at rest and at a sprint', () => {
     for (const species of [0, 3]) {
-      // The beastfolk cape opens below a shorter shield to clear the tail.
-      const probes = species === 3 ? sides : [...sides, ...uncut];
+      // Beastfolk carry a shorter shield to clear the tail.
+      const probes = species === 3 && classId === 0 ? sides : [...sides, ...uncut];
       for (const detail of [0, 1, 2]) {
         for (const speed of [0, 9.5]) {
           const { mesh, torso } = posedHero(classId, species, detail, speed);
           for (const [px, py] of probes) {
             const [x, y] = at(torso, [px, py, -0.23]);
             const hits = layers(mesh, x, y);
-            // From behind (-Z), even the inner wooden face must be outside the cloth.
-            const cloth = hits.filter((h) => h.material === Mat.Drape);
-            const gear = hits.filter(
-              (h) => h.joint === J.torso && h.material === Mat.Wood && h.z < torso[11],
+            const probe = JSON.stringify({ item, species, detail, speed, px, py });
+            assert.ok(!hits.some((h) => h.material === Mat.Drape), probe);
+            assert.ok(
+              hits.some((h) => h.joint === J.torso && h.material === Mat.Wood && h.z < torso[11]),
+              probe,
             );
-            const gap = Math.min(...cloth.map((h) => h.z)) - Math.max(...gear.map((h) => h.z));
-            assert.ok(gap > 0 && gap < 0.16, JSON.stringify({ item, species, detail, speed, px, py, gap }));
           }
         }
       }

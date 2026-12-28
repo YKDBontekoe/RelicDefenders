@@ -330,10 +330,10 @@ function animate(
       : -0.114 * wind + 0.142 * strike + (stagger - rise) * headImpact - breathe,
     -side * headImpact + bank * 0.104,
   );
-  if (armored(kind, boss) || kind === 2 || caster)
+  if (caster)
     pose(
-      Joint.cloak,
-      caster ? root : body,
+      Joint.robe,
+      root,
       [0, 1.403, -0.141],
       0.083 * swing - bank * 0.34,
       -0.139 * s.stride - 0.038 * breathe,

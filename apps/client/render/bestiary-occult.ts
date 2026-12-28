@@ -34,8 +34,7 @@ const colors: Record<Order, [number, number, number, number]> = {
 };
 function drape(s: Sculpt, order: Order) {
   const [c, cloth, trim, glow] = colors[order];
-  const shade = order === 'shade',
-    royal = order === 'queen' || order === 'astronomer';
+  const shade = order === 'shade';
   s.bind(J.chest, () => {
     form(
       s,
@@ -98,39 +97,13 @@ function drape(s: Sculpt, order: Order) {
     }
     if (!shade) s.crystal([0, 1.114, 0.226], 0.033, 0.142, glow, Mat.Light);
   });
-  s.bind(J.cloak, () => {
-    rag(
-      s,
-      [0, 1.39, -0.16],
-      royal ? 0.518 : 0.339,
-      shade ? 0.748 : 1.28,
-      cloth,
-      shade ? 0.577 : 0.477,
-      0.153,
-      PI,
-      Mat.Banner,
-    );
-    if (s.detail)
-      for (const d of sides)
-        rag(
-          s,
-          [d * 0.21, 1.4, -0.084],
-          0.19,
-          shade ? 0.542 : 1.12,
-          c,
-          0.438,
-          -d * 0.327,
-          PI - d * 0.219,
-          Mat.Banner,
-        );
-  });
   if (shade) {
     marchLegs(s, 0, c, cloth, true);
     return;
   }
   // Separate hem and train. Fold placement is stable in the bind pose so
   // border embroidery and shadow gradients travel together.
-  s.bind(J.cloak, () => {
+  s.bind(J.robe, () => {
     const n = s.detail ? 24 : 11;
     form(
       s,
