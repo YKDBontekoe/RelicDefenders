@@ -293,8 +293,8 @@ export class Sculpt {
     this.indices[this.i++] = b;
     this.indices[this.i++] = c;
   }
-  /** Wrapped columns share their seam vertices. A skinned strip can
-   * attach successive columns to separate joints of one cached mesh. */
+  /** Wrapped columns share their seam vertices. Skinning can follow the
+   * grid or the sampled position on the same continuous surface. */
   patch(
     cols: number,
     rows: number,
@@ -302,7 +302,7 @@ export class Sculpt {
     c: number | ((u: number, v: number, p: V) => number),
     mat: Material,
     wrap = false,
-    jointAt?: (column: number, row: number) => number,
+    jointAt?: (column: number, row: number, p: V) => number,
   ) {
     const width = cols + (wrap ? 0 : 1);
     const samples: V[] = [];
@@ -317,7 +317,7 @@ export class Sculpt {
         const a = y ? k - width : k,
           b = y < rows ? k + width : k;
         const normal = unit(cross(sub(samples[r], samples[l]), sub(samples[b], samples[a])));
-        const joint = jointAt?.(x, y);
+        const joint = jointAt?.(x, y, p);
         if (joint !== undefined) this.nJoints = max(this.nJoints, joint + 1);
         this.vertex(
           p,

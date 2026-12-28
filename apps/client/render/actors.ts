@@ -31,7 +31,7 @@ import {
   vector,
 } from './sculpt';
 import type { Stage } from './pipeline';
-import { heroModel, J, bodyScale, type HandPose } from './costumes';
+import { heroModel, J, bodyScale, mantlePose, type HandPose } from './costumes';
 import { classes, weapons } from '../../../packages/content';
 import { defaultAppearance } from '../../../packages/progression/catalog';
 import type { Hero } from '../../../packages/sim/types';
@@ -393,10 +393,8 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     J.mantle,
     multiply(
       torso,
-      T(
-        0,
-        0.437,
-        0,
+      mantlePose(
+        id,
         0.074 * sin(t * 2.9) + 0.29 * (cut?.follow ?? 0),
         0.05 + 0.417 * speed + 0.033 * breath + 0.163 * run + 0.75 * (cut?.advance ?? 0),
         0.021 * sin(t * 3.1) - 0.57 * (cut?.roll ?? 0),

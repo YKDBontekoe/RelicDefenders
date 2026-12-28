@@ -43,7 +43,7 @@
   "sources": [
     {
       "path": "apps/client/render/actors.ts",
-      "sha256": "27e8a627aa103675b6c51e53a0ef4111b64b18732553a3fead294371e7913da3"
+      "sha256": "2cbd96d48ed055d7f834d15465aa022ef18dfb6467bae7d32222be1a3992c0c5"
     },
     {
       "path": "apps/client/render/ambient.ts",
@@ -147,7 +147,7 @@
     },
     {
       "path": "apps/client/render/costumes.ts",
-      "sha256": "2ae551a4d06d8d4e6887282972c1d58502c464472cfe2eeb14e14d418bc2efcd"
+      "sha256": "e7e18f96f297448d91d5f200c7c5acfe70c176ca72856231146e75aeae985109"
     },
     {
       "path": "apps/client/render/crossings.ts",
@@ -359,7 +359,7 @@
     },
     {
       "path": "apps/client/render/sculpt.ts",
-      "sha256": "ff60e263fde9865e7bf83e6941da825e7cd9504645b7d5529ce2c0272a1d2730"
+      "sha256": "b7fdf7f60ee0f52f67335957871b6cc453f291178990f8f6a0428f181b332094"
     },
     {
       "path": "apps/client/render/shaders.ts",
