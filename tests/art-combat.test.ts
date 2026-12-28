@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import { type Effect } from '../packages/sim/types';
 import { packImpact, type Impact } from '../packages/content/impact';
 import { maps, weapons } from '../packages/content';
+import { spawn } from '../packages/sim/spawn';
+import { TriggerQueue } from '../apps/client/play/trigger';
 import { type View } from '../apps/client/render/api';
 import { Director } from '../apps/client/render/camera';
 import { Discharge } from '../apps/client/render/discharge';
+import { muzzle, strikingPoint } from '../apps/client/render/weapons';
 import { confirmedContacts, surfaceDust } from '../apps/client/render/impacts';
 import { MissionScene } from '../apps/client/render/mission';
 import { regionStyle } from '../apps/client/render/regions';
@@ -13,6 +16,7 @@ import { heartstones } from '../apps/client/render/shrines';
 import { type Stage, type Environment } from '../apps/client/render/pipeline';
 import { build, position, sub, at, T, type V, type M } from '../apps/client/render/sculpt';
 import { combatState, target } from './client.fixture';
+import { testRoom } from './patch.fixture';
 import { firingSequence } from './art/firing';
 import { shoulderFixture } from './art/shoulder';
 
@@ -40,8 +44,15 @@ function fixture(weapon = 0) {
   const style = regionStyle(snapshot.map);
   const scene = new MissionScene();
   const env: Environment = { camera, time: 0, dt, low: false, mood: style.mood, resolution: 1 };
-  const rows: { key: string; world: M; tint: number; opacity: number; layer: string; coverage: number }[] =
-    [];
+  const rows: {
+    key: string;
+    world: M;
+    tint: number;
+    opacity: number;
+    layer: string;
+    coverage: number;
+    joints?: (M | undefined)[];
+  }[] = [];
   const shapes = new Set<string>();
   const geometry = new Set([
     'contact flash',
@@ -57,6 +68,8 @@ function fixture(weapon = 0) {
     'spent brass',
     'string release',
     'arrow-flight',
+    'ground slam',
+    'hammer shockwave',
   ]);
   const stage: Stage = {
     light(p, c, r, b = 1) {
@@ -93,7 +106,7 @@ function fixture(weapon = 0) {
           joints.every((m) => !m || m.every(Number.isFinite)),
           key,
         );
-      rows.push({ key, world, tint, opacity, layer, coverage });
+      rows.push({ key, world, tint, opacity, layer, coverage, joints });
     },
   };
   const draws = (key: string) => rows.filter((r) => r.key === key);
@@ -144,6 +157,379 @@ await test('A predicted discharge plays once across acknowledgement, cooldown an
   assert.equal(release.number, 0);
 });
 
+await test('Both sword combos reach local and remote players once, including a wave-ending third hit', () => {
+  for (const slot of [0, 1]) {
+    const { game, arena, members } = testRoom(false, 2);
+    try {
+      const { id } = members[0];
+      const member = arena.members.get(id)!;
+      const p = member.view;
+      Object.assign(p, { active: 3, x: 0, y: 0, z: -8 });
+      p.deck[p.active].weapon = slot;
+      const local = new Discharge(),
+        remote = new Discharge(),
+        trigger = new TriggerQueue();
+      arena.world.phase = 'combat';
+      arena.queue = [{ kind: 0, due: 1200, lane: 0, boss: -1, elite: false }];
+      let snap = game.snapshot();
+      const predicted: number[] = [],
+        confirmed: number[] = [];
+      // 30 inputs, 15 snapshots and 60 display frames per second.
+      for (let seq = 1; seq <= 90 && snap.phase === 'combat'; seq++) {
+        const command = { seq, x: 0, z: 0, yaw: 0, pitch: -0.03, fire: true };
+        const event = trigger.submit(snap, snap.players[0], command);
+        const pulse =
+          event?.kind === 'shot' ? { firing: true, fireSequence: seq, fireInterval: event.interval } : {};
+        local.sample(snap.players[0], snap, dt, pulse);
+        if (local.fresh) predicted.push(local.combo);
+        remote.sample(snap.players[0], snap, dt);
+        if (!arena.foes.length && member.combo < 3 && p.deck[p.active].fire <= 1) {
+          const target = spawn(arena, 0, 0, -1, false, { x: 0, y: 0, z: -6.21 });
+          target.view.hp = 1;
+          if (member.combo === 2) arena.queue = [];
+        }
+        assert.ok(game.input(id, command));
+        game.step();
+        if (!(seq % 2)) snap = game.snapshot();
+        local.sample(snap.players[0], snap, dt);
+        remote.sample(snap.players[0], snap, dt);
+        if (remote.fresh) {
+          assert.equal(remote.combo, member.combo);
+          confirmed.push(remote.combo);
+        }
+      }
+      assert.equal(snap.phase, 'prep');
+      assert.ok(snap.effects.some((f) => f.kind === 'death' && f.owner === id));
+      assert.deepEqual(predicted, [1, 2, 3]);
+      assert.deepEqual(confirmed, predicted);
+      for (const release of [local, remote]) {
+        assert.equal(release.number, 3);
+        const start = release.progress;
+        assert.ok(start > 0);
+        release.sample(snap.players[0], snap, 0.1, { firing: true, fireSequence: 100 });
+        assert.ok(!release.fresh && release.progress > start);
+        release.sample(snap.players[0], snap, 0.6);
+        assert.equal(release.progress, 0);
+      }
+    } finally {
+      game.dispose();
+    }
+  }
+});
+
+await test('Only primary cuts advance the 38-tick chain, and a delayed confirmation never rewinds the blade', () => {
+  const { player, snapshot, hero } = fixture(9);
+  const release = new Discharge();
+  const fire = (seq: number, tick: number, alt = false) => {
+    snapshot.tick = tick;
+    player.lastShot = { tick, seq, alt, charge: 0, interval: 16, weapon: 9 };
+    release.sample(player, snapshot, dt);
+    return release.combo;
+  };
+  assert.equal(fire(1, 1), 1);
+  assert.equal(fire(2, 39), 2);
+  assert.equal(fire(3, 55, true), 2);
+  assert.equal(fire(4, 78), 1);
+  snapshot.tick = 94;
+  release.sample(player, snapshot, dt, { firing: true, fireSequence: 5, fireInterval: 8 });
+  release.sample(player, snapshot, 0.07);
+  assert.equal(release.interval, 8 / 30);
+  const phase = release.progress;
+  assert.equal(fire(5, 95), 2);
+  assert.ok(!release.fresh && release.progress > phase);
+  assert.equal(release.interval, 16 / 30);
+  hero.id += '-swapped';
+  release.sample(player, snapshot, dt);
+  assert.equal(release.progress, 0);
+  assert.equal(fire(6, 111), 1);
+});
+
+await test('Switching blades preserves the chain without treating the equip delay as a swing', () => {
+  const { player, snapshot, hero } = fixture(9);
+  const release = new Discharge();
+  const equip = (id: number) => {
+    hero.weapons[0] = id;
+    hero.fire = 6;
+    release.sample(player, snapshot, dt);
+    assert.equal(release.progress, 0);
+    assert.equal(release.number, 0);
+  };
+  const attack = (seq: number) => {
+    snapshot.tick += 20;
+    hero.fire = 13;
+    player.lastShot = {
+      tick: snapshot.tick,
+      seq,
+      weapon: hero.weapons[0],
+      alt: false,
+      charge: 0,
+      interval: hero.fire,
+    };
+    release.sample(player, snapshot, dt);
+    return release.combo;
+  };
+  release.sample(player, snapshot, dt);
+  equip(13);
+  assert.equal(attack(1), 1);
+  equip(9);
+  assert.equal(attack(2), 2);
+  equip(13);
+  assert.equal(attack(3), 3);
+});
+
+await test('A tactical map cut preserves the attack and a full block consumes it', () => {
+  const { frame, player, view, snapshot, hero, camera, draws } = fixture(13);
+  player.lastShot = { tick: snapshot.tick, seq: 4, weapon: 13, alt: false, charge: 0, interval: 13 };
+  frame();
+  for (const overhead of [true, false]) {
+    const phase = camera.release.progress;
+    view.overhead = overhead;
+    frame();
+    assert.ok(!camera.release.fresh && camera.release.progress > phase);
+  }
+  assert.equal(draws('tempered edge').length, 1);
+  hero.block = true;
+  for (let i = 0; i < 6; i++) {
+    frame();
+    assert.equal(draws('tempered edge').length, 0);
+  }
+  assert.equal(camera.release.guard, 1);
+  hero.block = false;
+  frame();
+  assert.equal(camera.release.progress, 0);
+  assert.equal(draws('tempered edge').length, 0);
+});
+
+await test('A brief guard cannot bring the interrupted sword trail back on release', () => {
+  const { player, hero, camera, snapshot, frame, draws } = fixture(13);
+  player.lastShot = { tick: snapshot.tick, seq: 4, weapon: 13, alt: false, charge: 0, interval: 13 };
+  for (let n = 0; n < 5; n++) frame();
+  assert.equal(draws('tempered edge').length, 1);
+  hero.block = true;
+  frame();
+  hero.block = false;
+  for (let n = 0; n < 12; n++) {
+    frame();
+    assert.equal(draws('tempered edge').length, 0);
+  }
+  assert.equal(camera.release.progress, 0);
+  assert.equal(camera.release.guard, 0);
+  snapshot.tick += 13;
+  player.lastShot = { ...player.lastShot, tick: snapshot.tick, seq: 17 };
+  frame();
+  assert.equal(draws('tempered edge').length, 1);
+  assert.equal(camera.release.combo, 2);
+});
+
+await test('A new connection can play input one again without replaying the old cooldown', () => {
+  const { player, snapshot, hero } = fixture(9);
+  const release = new Discharge();
+  player.ack = 101;
+  release.sample(player, snapshot, dt, { firing: true, fireSequence: 102 });
+  assert.ok(release.fresh);
+  // The local client can go straight to the new baseline, without
+  // receiving its own disconnected frame.
+  player.ack = 0;
+  hero.fire = 6;
+  snapshot.tick += 13;
+  release.sample(player, snapshot, dt, {});
+  assert.equal(release.progress, 0);
+  snapshot.tick += 6;
+  hero.fire = 0;
+  release.sample(player, snapshot, dt, { firing: true, fireSequence: 1 });
+  assert.ok(release.fresh);
+  assert.equal(release.combo, 1);
+});
+
+await test('Only a confirmed interruption on the guard tick kicks the shield back, once', () => {
+  const { game, arena, members } = testRoom(false, 2);
+  try {
+    const { id } = members[0];
+    const player = arena.members.get(id)!.view;
+    Object.assign(player, { active: 3, x: 0, y: 0, z: -8 });
+    player.deck[3].weapon = 1;
+    arena.world.phase = 'combat';
+    const foe = spawn(arena, 0, 0, -1, false, { x: 0, y: 0, z: -6.21 });
+    foe.view.tell = 14;
+    foe.view.hp = 1000;
+    assert.ok(game.input(id, { seq: 1, x: 0, z: 0, yaw: 0, pitch: 0, alt: true }));
+    game.step();
+    assert.equal(foe.view.tell, 0);
+    const snap = game.snapshot();
+    const guard = snap.effects.find((e) => e.kind === 'shield' && e.owner === id)!;
+    const spark = snap.effects.find((e) => e.kind === 'spark' && e.owner === id)!;
+    assert.ok(guard && spark);
+    for (const effects of [
+      [guard],
+      [spark],
+      [guard, { ...spark, owner: 'other' }],
+      [guard, { ...spark, start: spark.start - 1 }],
+    ]) {
+      const idle = new Discharge();
+      idle.sample(player, { ...snap, effects }, 0.1);
+      idle.sample(player, { ...snap, effects }, 0.08);
+      assert.equal(idle.parry, 0);
+    }
+    const release = new Discharge();
+    for (let i = 0; i < 6; i++) release.sample(player, snap, dt);
+    assert.ok(release.parry > 0.9 && release.guard === 1);
+    assert.equal(release.number, 0);
+    release.sample(player, snap, 0.5);
+    assert.equal(release.parry, 0);
+    assert.equal(release.guard, 1);
+  } finally {
+    game.dispose();
+  }
+});
+
+await test('A rested town sword lifts from the hip before its first cut and settles after the last', () => {
+  for (const id of [9, 13]) {
+    const { frame, rows, view, snapshot, camera } = fixture(id);
+    snapshot.map = 10;
+    snapshot.phase = 'fortress';
+    snapshot.enemies = [target({ kind: 20 })];
+    const tip = () => {
+      frame();
+      const weapon = rows.find((r) => r.key.startsWith('weapon/'))!;
+      return at(weapon.world, strikingPoint(id));
+    };
+    const rest = tip();
+    view.firing = true;
+    const opening = tip();
+    const distance = Math.hypot(...sub(opening, rest));
+    assert.ok(distance > 0.05 && distance < 1, 'The blade should start moving without snapping upright');
+    assert.ok(camera.release.fresh);
+    view.firing = false;
+    let up = opening[1];
+    for (let i = 0; i < 12; i++) up = Math.max(up, tip()[1]);
+    assert.ok(up > rest[1] + 1);
+    for (let i = 0; i < 100; i++) frame();
+    assert.ok(Math.hypot(...sub(tip(), rest)) < 0.18);
+  }
+});
+
+await test('Each trail follows the active edge, including the offhand and the paired dagger finish', () => {
+  for (const id of [9, 10, 11, 12, 13]) {
+    const { view, frame, camera, draws, rows } = fixture(id);
+    for (const combo of [1, 2, 3]) {
+      view.firing = true;
+      view.fireSequence = combo;
+      frame();
+      view.firing = false;
+      for (let n = 0; n < Math.ceil(weapons[id].interval * 0.38); n++) frame();
+      const edges = draws('tempered edge');
+      const grips = rows.filter((r) => r.key.startsWith('weapon/'));
+      const active = id !== 10 || combo === 1 ? [0] : combo === 2 ? [1] : [0, 1];
+      assert.equal(camera.release.combo, combo);
+      assert.equal(edges.length, active.length);
+      for (const [i, grip] of active.entries()) {
+        const joints = edges[i].joints!;
+        const tip = at(grips[grip].world, strikingPoint(id));
+        assert.deepEqual(position(joints[0]!), tip);
+        assert.ok(Math.hypot(...sub(position(joints.at(-1)!), tip)) > 0.03);
+      }
+      for (let n = 0; n < weapons[id].interval * 2; n++) frame();
+    }
+    view.reducedMotion = view.firing = true;
+    view.fireSequence = 4;
+    frame();
+    assert.equal(draws('tempered edge').length, 0);
+    assert.equal(draws('contact flash').length, 0);
+  }
+});
+
+await test('A confirmed heavy shock follows the downstroke and respects the attack direction and lifetime', () => {
+  for (const weapon of [9, 12]) {
+    const key = weapon === 9 ? 'ground slam' : 'hammer shockwave';
+    const { view, player, frame, snapshot, camera, draws } = fixture(weapon);
+    const start = snapshot.tick;
+    const interval = Math.round(weapons[weapon].interval * 1.8);
+    view.firing = view.fireAlt = true;
+    view.fireSequence = 1;
+    view.fireInterval = interval;
+    frame();
+    assert.ok(camera.release.fresh);
+    assert.equal(draws(key).length, 0);
+    view.firing = false;
+    player.lastShot = { tick: start, seq: 1, weapon, alt: true, interval, charge: 0 };
+    const shock: Effect = {
+      id: 937,
+      kind: 'shock',
+      owner: player.id,
+      weapon,
+      start,
+      end: start + 10,
+      x: player.x,
+      y: player.y + 1,
+      z: player.z,
+      to: { x: player.x + 7, y: player.y, z: player.z },
+      element: 0,
+      radius: 7,
+      hostile: false,
+    };
+    snapshot.effects = [shock];
+    let seen = 0,
+      previous = 0;
+    for (let i = 1; i < 20; i++) {
+      snapshot.tick = start + Math.floor(i / 2);
+      frame();
+      assert.equal(draws('wave shell').length, 0);
+      const front = draws(key)[0];
+      if (camera.release.progress < 0.32) assert.ok(!front);
+      if (!front) continue;
+      const offset = sub(at(front.world, [0, 0, 1]), position(front.world));
+      const radius = Math.hypot(...offset);
+      assert.ok(radius >= previous && radius <= shock.radius + 1e-6);
+      if (weapon === 12) assert.ok(offset[0] > 0 && Math.abs(offset[2]) < 1e-6);
+      previous = radius;
+      seen++;
+    }
+    assert.ok(seen >= 5 && previous > 6);
+    snapshot.tick = shock.end;
+    frame();
+    assert.equal(draws(key).length, 0);
+    // An unrelated shock keeps its normal effect, even on the same actor.
+    snapshot.effects = [{ ...shock, start: shock.end, end: shock.end + 10, weapon: undefined }];
+    frame();
+    assert.equal(draws(key).length, 0);
+    assert.equal(draws('wave shell').length, 1);
+    // A late remote effect still has a visible tail without a local cue.
+    snapshot.effects = [{ ...shock, start: shock.end - 8, end: shock.end + 2, owner: 'other' }];
+    frame();
+    assert.ok(draws(key)[0].opacity > 0);
+    view.reducedMotion = true;
+    frame();
+    const still = draws(key)[0].world;
+    assert.ok(Math.abs(Math.hypot(still[2], still[6], still[10]) - shock.radius) < 1e-6);
+    frame();
+    assert.deepEqual(draws(key)[0].world, still);
+  }
+});
+
+await test('The minigun barrel and flash turn together through a burst and coast to a stop at any refresh rate', () => {
+  const { player, snapshot, frame, rows, draws, view } = fixture(3);
+  const stop = [30, 60, 120].map((rate) => {
+    const release = new Discharge();
+    for (let n = 0; n <= rate; n++) {
+      const fire = n === 0 || n === rate / 10;
+      const angle = release.rotor;
+      release.sample(player, snapshot, 1 / rate, fire ? { firing: true, fireSequence: n } : {});
+      if (n > 0 && n < 0.45 * rate) assert.ok(release.rotor > angle);
+      if (n > 0.5 * rate) assert.equal(release.rotor, angle);
+    }
+    return release.rotor;
+  });
+  assert.ok(Math.max(...stop) - Math.min(...stop) < 1e-6);
+  view.firing = true;
+  view.fireSequence = 1;
+  frame();
+  view.firing = false;
+  frame();
+  const barrel = rows.find((r) => r.key.startsWith('weapon/'))!.joints![1]!;
+  const flash = position(draws('muzzle crown')[0].world);
+  assert.ok(Math.hypot(...sub(flash, at(barrel, muzzle(3)))) < 1e-6);
+});
+
 await test('All 15 weapons have a distinct family cue at the socket and prediction cannot imply a hit', () => {
   for (const [id, spec] of weapons.entries()) {
     const { view, frame, draws, rows } = fixture(id);
@@ -177,6 +563,9 @@ await test('Pellets share a shot gesture and one surface burst per victim withou
     frame();
   }
   assert.equal(draws('muzzle crown').length, 2);
+  const shotgun = draws('weapon/1/0/0')[0].world;
+  for (const [i, side] of [-1, 1].entries())
+    assert.deepEqual(position(draws('muzzle crown')[i].world), at(shotgun, muzzle(1, side)));
   assert.equal(draws('spent brass').length, 1);
   assert.equal(draws('contact flash').length, 1);
   assert.equal(draws('tracer').length, 8);

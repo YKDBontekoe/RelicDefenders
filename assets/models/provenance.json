@@ -43,7 +43,7 @@
   "sources": [
     {
       "path": "apps/client/render/actors.ts",
-      "sha256": "81258e94c78e0c15dbf47604325c297d11a31963f541c02003faa1c523451642"
+      "sha256": "27e8a627aa103675b6c51e53a0ef4111b64b18732553a3fead294371e7913da3"
     },
     {
       "path": "apps/client/render/ambient.ts",
@@ -51,7 +51,7 @@
     },
     {
       "path": "apps/client/render/api.ts",
-      "sha256": "4ca4b847d696ea893efe8241612784216846c4455b5cfa20e4c62e0bbebc77ba"
+      "sha256": "815b03facca1b5a9618e8902580539bc66038ce730b0ea77c722548c3ace8490"
     },
     {
       "path": "apps/client/render/architecture.ts",
@@ -59,7 +59,7 @@
     },
     {
       "path": "apps/client/render/arms.ts",
-      "sha256": "b4babd59be102dfdc18b43f45f042b85b280f0f972ea0c0fe77ad382f6ed13e1"
+      "sha256": "6db1bad7770847fe5c621de2d62aca5a9c0d6406a399d79d64e9368c5d2f16bb"
     },
     {
       "path": "apps/client/render/atlas.ts",
@@ -119,7 +119,7 @@
     },
     {
       "path": "apps/client/render/camera.ts",
-      "sha256": "548aaa710ab290ceed331e8ce5c57375529b2afc9fe82dbd5c9ad573a185bc04"
+      "sha256": "7f696a390962b063b335e94da7c69b24eac9a040b9b7988add84f3b97fd66076"
     },
     {
       "path": "apps/client/render/coast.ts",
@@ -187,7 +187,7 @@
     },
     {
       "path": "apps/client/render/discharge.ts",
-      "sha256": "3511cf1aa0aa44abb719e80bb1ca6278b480a4ea3163e1c2dc29a136137b8e52"
+      "sha256": "be434a7bf145740b4e39120659a7369857224a623a2f054a01523d9a2f8c2a18"
     },
     {
       "path": "apps/client/render/districts.ts",
@@ -195,7 +195,7 @@
     },
     {
       "path": "apps/client/render/effects.ts",
-      "sha256": "339d7e8abff5c1abe694770edd051aae8c3ab33cec245fc9147c3d011beca72b"
+      "sha256": "10262f5baa0a6b17a476a1f22f44c77a3e11c40f4170d557c6a89156be3f4d48"
     },
     {
       "path": "apps/client/render/errands.ts",
@@ -282,6 +282,10 @@
       "sha256": "6e6f315b6832b83f1ad46de7a9c786405c644a7e54e64e66bcdb79351770a0a6"
     },
     {
+      "path": "apps/client/render/melee-motion.ts",
+      "sha256": "a95ccff75a01cd4d2b46ccea4fc0006fb1f56c92910e1086792be4054b3aa33b"
+    },
+    {
       "path": "apps/client/render/menus.ts",
       "sha256": "bb45825db7540431ea43cdcd9fd5650615250bcf44ed46de12da6b076c3f9b10"
     },
@@ -291,7 +295,7 @@
     },
     {
       "path": "apps/client/render/mission.ts",
-      "sha256": "fd5968f4bb7d4b681bff0804c28f0b7a17dffd9c2cb96858f8534e36753f626b"
+      "sha256": "4dd7caec495f09266029c83e0161ce9fb74745f51c22209d93d0bcb59b4e24af"
     },
     {
       "path": "apps/client/render/model-bank.ts",
@@ -355,7 +359,7 @@
     },
     {
       "path": "apps/client/render/sculpt.ts",
-      "sha256": "0816b09ec6249aa80a8589d89745a4b41e3553ef03bfde1cddde229065f30737"
+      "sha256": "ff60e263fde9865e7bf83e6941da825e7cd9504645b7d5529ce2c0272a1d2730"
     },
     {
       "path": "apps/client/render/shaders.ts",
@@ -419,7 +423,7 @@
     },
     {
       "path": "apps/client/render/weapons.ts",
-      "sha256": "9d4c16ae845e8daf9b3e0674ca6a3a11303a6e8f73ea91bdcab44a9a40358626"
+      "sha256": "a81596164aa5a9e3a52cdb36ff7a096b68652ca8b0040f0b8e182d07e489d58d"
     },
     {
       "path": "apps/client/render/workdays.ts",

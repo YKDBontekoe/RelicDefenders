@@ -4,7 +4,7 @@ import type { Discharge } from './discharge';
 import type { Player } from '../../../packages/sim/types';
 import { weapons } from '../../../packages/content';
 import { halo, mote } from './ambient';
-import { elements, brass, cream, iron } from './weapons';
+import { elements, brass, cream, iron, muzzle as muzzleSocket, strikingPoint } from './weapons';
 import {
   type V,
   type M,
@@ -15,7 +15,10 @@ import {
   PI,
   TAU,
   at,
-  atan2,
+  position,
+  lerp,
+  vector,
+  max,
   cos,
   sin,
   sub,
@@ -23,6 +26,7 @@ import {
   scale,
   min,
   clamp,
+  cross,
   dot,
   unit,
   hypot,
@@ -31,7 +35,14 @@ import {
   sides,
 } from './sculpt';
 
-export type Anchor = { head: V; hand: V; muzzle: V; weaponPose: M };
+export interface Anchor {
+  head: V;
+  hand: V;
+  muzzle: V;
+  weaponPose: M;
+  secondaryPose?: M;
+  slam?: { tick: number; progress: number };
+}
 const white = 0xffffff;
 export function shotTone(id: number, element: number) {
   return element
@@ -109,28 +120,58 @@ export function haze(stage: Stage, lens: Director, p: V, r: number, c: number, o
     'translucent',
   );
 }
+const trailSteps = 12;
 function cut(s: Sculpt) {
-  // Tangentially taper both the light-catching edge and the inner wash.
-  for (let j = 0; j < 21; j++) {
-    const point = (u: number, w: number): V => {
-      const a = -u * 1.791;
-      const r = 1 - w * (0.14 * sin(PI * u) ** 0.61 + 0.017 * (1 - u));
-      return [r * sin(a), 0, r * cos(a)];
-    };
-    const u = j / 21,
-      v = (j + 1) / 21;
-    for (const [a, b, c, d] of [
-      [0, 0.243, white, 0xffe5c4],
-      [0.243, 1, 0xffcca4, 0x552146],
-    ]) {
-      s.quad(point(u, a), point(v, a), point(v, b), point(u, b), c, Mat.Mark, undefined, d);
-    }
-  }
+  // The outside seam (v=0) rides the tip; the wash tapers towards the
+  // hilt. Skin one strip instead of baking a new arc for every frame.
+  s.patch(
+    trailSteps,
+    3,
+    (u, v) => [0, v * v * (1 - u * u), 0],
+    (u, v) => blend([0xfff9ec, 0xf0bb92, 0xac4c42, 0x321229][Math.round(v * 3)], 0x110614, u * u),
+    Mat.Mark,
+    false,
+    (i) => i,
+  );
+  // A thin highlight on the same path remains legible when the player
+  // sees the stroke edge-on from over the shoulder.
+  s.patch(
+    trailSteps,
+    2,
+    (u, v) => [(v - 0.5) * 0.044 * (1 - u * u), 0, 0],
+    (u, v) => blend(v === 0.5 ? white : 0x47190e, 0x0b0211, u),
+    Mat.Mark,
+    false,
+    (i) => i,
+  );
+}
+
+interface EdgeSample {
+  tip: V;
+  grip: V;
+  age: number;
+}
+export class BladeTrails {
+  main: EdgeSample[] = [];
+  second: EdgeSample[] = [];
+}
+/** Cubic interpolation with tangents measured in seconds. Pass through
+ * the sampled edge positions even at uneven display rates. */
+function edgeAt(samples: EdgeSample[], j: number, f: number) {
+  const b = samples[j];
+  if (!j || f === 1) return b.tip;
+  const a = samples[j - 1],
+    before = samples[j - 2] ?? a,
+    after = samples[j + 1] ?? b;
+  const h = (b.age - a.age) * f * (1 - f);
+  const start = scale(sub(b.tip, before.tip), (h * (1 - f)) / (b.age - before.age));
+  const end = scale(sub(after.tip, a.tip), (h * f) / (after.age - a.age));
+  return sum(lerp(a.tip, b.tip, f * f * (3 - 2 * f)), sub(start, end));
 }
 function blade(
   stage: Stage,
   lens: Director,
-  origin: V,
+  samples: EdgeSample[],
   pose: M,
   release: Discharge,
   tone: number,
@@ -139,37 +180,67 @@ function blade(
 ) {
   const id = release.weapon,
     k = release.progress;
-  const heavy = id === 12 || (id === 9 && release.alt);
-  const tip = at(
-    pose,
-    id === 11 ? [0, 1.153, 0.796] : [0, id === 12 ? 1.041 : id === 10 ? 0.68 : id === 13 ? 1.093 : 1.393, 0],
-  );
-  const delta = sub(tip, origin);
-  const reach = hypot(...delta);
-  const yaw = atan2(delta[0], delta[2]);
-  const pitch = -atan2(delta[1], hypot(delta[0], delta[2]));
-  const opacity = clamp(k * 11) * clamp((0.71 - k) * 2.6) * (local ? 0.712 : 0.427);
+  const tip = at(pose, strikingPoint(id));
+  const opacity = clamp(k * 8 + 0.18) * clamp((0.66 - k) * 4.7) * (local ? 0.84 : 0.49);
   if (opacity < 0.003 || dot(sub(tip, lens.eye), lens.forward) < 0.594) return;
   if (e.still) {
+    samples.length = 0;
     halo(stage, lens, tip, 0.198, tone, opacity * 0.7);
     return;
   }
-  const r = min(weapons[id].range * 0.54, reach * 1.216);
-  const draw = (angle: number, roll: number, radius: number, alpha: number, reverse = false) =>
-    stage.draw(
-      'tempered edge',
-      cut,
-      T(...origin, angle, pitch, roll, reverse ? radius : -radius, radius, radius),
-      tone,
-      alpha,
-      'add',
-    );
-  const roll = heavy ? 1.479 : id === 10 ? 0.673 : id === 11 ? -0.162 : 0.396;
-  draw(yaw, roll, r, opacity);
-  if (id === 10) draw(yaw - 0.479, -0.795, r * 0.918, opacity * 0.83, true);
+  // Start with a glint on the blade. Only the cutting stroke leaves a
+  // wake. Never draw across a new action, teleport or missing frames.
+  const age = release.age;
+  const last = samples.at(-1);
+  if (
+    last &&
+    (release.fresh ||
+      k < 0.146 ||
+      age <= last.age ||
+      age - last.age > 0.079 ||
+      hypot(...sub(tip, last.tip)) > 1.94)
+  )
+    samples.length = 0;
+  const span = id === 10 ? 0.056 : id === 13 ? 0.087 : 0.108;
+  while (samples.length >= 20 || (samples.length > 1 && samples[1].age < age - span)) samples.shift();
+  const grip = position(pose);
+  samples.push({ tip, grip, age });
+  const window = min(span, age - samples[0].age);
+  const glint = vector(pose, [0.031, 0, 0]);
+  const joints: M[] = [];
+  let j = samples.length - 1;
+  for (let i = 0; i <= trailSteps; i++) {
+    const u = i / trailSteps;
+    const t = age - u * window;
+    while (j > 0 && samples[j - 1].age >= t) j--;
+    const b = samples[j],
+      a = samples[max(0, j - 1)];
+    const f = a === b ? 0 : clamp((t - a.age) / (b.age - a.age));
+    const point = sum(edgeAt(samples, j, f), scale(glint, u * (1 - window / span)));
+    const inner = scale(sub(lerp(a.grip, b.grip, f), point), id === 10 ? 0.32 : 0.234);
+    const motion = j ? sub(b.tip, a.tip) : glint;
+    // From directly behind the hero a long cut can project to a line.
+    // Widen just its glint as the wash turns edge-on to the viewer.
+    const across = unit(cross(lens.forward, motion));
+    const rim = scale(across, 1 + clamp(1 - Math.abs(dot(across, inner)) / 0.112));
+    joints.push([
+      rim[0],
+      inner[0],
+      0,
+      point[0],
+      rim[1],
+      inner[1],
+      0,
+      point[1],
+      rim[2],
+      inner[2],
+      0,
+      point[2],
+    ]);
+  }
+  stage.draw('tempered edge', cut, pose, tone, opacity, 'add', joints);
   if (!e.low && local) {
-    draw(yaw + 0.093, roll + 0.083, r * 1.096, opacity * 0.266);
-    halo(stage, lens, tip, 0.243, tone, opacity * 0.91);
+    halo(stage, lens, tip, 0.213, tone, opacity * 0.89);
     stage.light(tip, tone, 1.09, opacity * 0.95);
   }
 }
@@ -245,18 +316,26 @@ export function weaponCue(
   e: Environment,
   local: boolean,
   shells: Ejections,
+  trails: BladeTrails,
 ) {
   const h = p.deck[p.active],
     id = release.weapon,
     age = release.age;
   const magic = id === 7 || id === 8,
     archery = id === 5 || id === 6,
-    charge = h?.draw && !h.block ? clamp(h.draw / (id === 5 ? 23 : 15)) : 0;
+    charge = h?.draw && !h.block && age > 0.104 ? clamp(h.draw / (id === 5 ? 23 : 15)) : 0;
   if (!h || id < 0 || (age > 0.651 && !charge)) return;
   const tone = shotTone(id, h.elements[h.weapon]);
   if (weapons[id]?.melee) {
-    if (release.progress)
-      blade(stage, lens, [p.x, p.y + 1.072, p.z], anchor.weaponPose, release, tone, e, local);
+    if (!release.progress || release.blocking) {
+      trails.main.length = trails.second.length = 0;
+      return;
+    }
+    const both = release.alt || release.combo === 3;
+    if (id !== 10 || both || release.combo !== 2)
+      blade(stage, lens, trails.main, anchor.weaponPose, release, tone, e, local);
+    if (id === 10 && anchor.secondaryPose && (both || release.combo === 2))
+      blade(stage, lens, trails.second, anchor.secondaryPose, release, tone, e, local);
     return;
   }
   const muzzle = anchor.muzzle;
@@ -324,7 +403,7 @@ export function weaponCue(
     const length = (id === 2 ? 0.611 : thick ? 0.422 : 0.399) * (1 - k * 0.515) * size;
     const width = (thick ? 0.208 : 0.178) * (1 - 0.21 * k) * size;
     for (const side of id === 1 ? sides : [0]) {
-      const root = side ? at(anchor.weaponPose, [side * 0.067, 0.132, 0.89]) : muzzle;
+      const root = side ? at(anchor.weaponPose, muzzleSocket(id, side)) : muzzle;
       stage.draw(
         'muzzle crown',
         flare,

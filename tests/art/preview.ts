@@ -633,7 +633,7 @@ async function preview() {
       gpu.push(p.stats().gpuMs);
     }
     last = time;
-    if (++n === (profile ? 227 : resize ? 76 : views.length * 21)) {
+    if (++n === (profile ? 227 : resize ? 76 : views.length * 21 + (fire?.extraFrames ?? 0))) {
       const result = { ...p.stats(), bootMs: Math.round(bootMs) };
       if (profile)
         console.log(

@@ -15,6 +15,8 @@ import {
   mix,
   lerp,
   multiply,
+  clamp,
+  pivot,
 } from './sculpt';
 import type { Stage } from './pipeline';
 
@@ -185,6 +187,8 @@ function firearmGrip(s: Sculpt, trim: number) {
   s.rod([0, -0.072, 0.022], [0, -0.072, 0.108], 0.009, trim, Mat.Brass);
   s.rod([0, -0.072, 0.108], [0, 0.071, 0.129], 0.011, trim, Mat.Brass);
 }
+const barrelOffset = 0.098;
+const rotorRadius = 0.089;
 /** A short walnut stock and flared, paired muzzles mark the scattergun
  * even in profile. The grip and barrel centre line match the firing pose. */
 function scattergun(s: Sculpt, metal: number, gem: number, trim: number) {
@@ -243,7 +247,7 @@ function scattergun(s: Sculpt, metal: number, gem: number, trim: number) {
         s.rod([d * 0.13, 0.024, z], [d * 0.13, 0.076, z + 0.026], 0.008, ink, Mat.Wood, 0.008, 4);
       }
     }
-    const x = d * 0.098;
+    const x = d * barrelOffset;
     s.group(T(x, 0.132, 0, 0, PI / 2), () => {
       s.lathe(
         O,
@@ -297,14 +301,16 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
   s.box([0, 0.136, 0.083], [0.173, 0.202, 0.392], metal, Mat.Metal, 0.026);
   s.box([0, 0.235, 0.075], [0.144, 0.046, 0.38], trim, Mat.Brass, 0.016);
   if (!rockets && !mini && !grenade) {
-    s.group(T(0, -0.036, 0.19, 0, -0.15), () => {
-      s.box(O, [0.097, 0.24, 0.14], iron, Mat.Metal, 0.015);
-      s.box([0, -0.09, 0], [0.103, 0.035, 0.15], trim, Mat.Brass, 0.005);
-      if (s.detail)
-        for (const side of sides)
-          for (const z of [-0.037, 0, 0.037])
-            s.box([side * 0.049, 0, z], [0.005, 0.13, 0.013], ink, Mat.Metal);
-    });
+    s.bind(1, () =>
+      s.group(T(0, -0.036, 0.19, 0, -0.15), () => {
+        s.box(O, [0.097, 0.24, 0.14], iron, Mat.Metal, 0.015);
+        s.box([0, -0.09, 0], [0.103, 0.035, 0.15], trim, Mat.Brass, 0.005);
+        if (s.detail)
+          for (const side of sides)
+            for (const z of [-0.037, 0, 0.037])
+              s.box([side * 0.049, 0, z], [0.005, 0.13, 0.013], ink, Mat.Metal);
+      }),
+    );
   }
   for (const side of sides) {
     // The launcher chamber sits over the receiver and carries the dial instead.
@@ -355,7 +361,15 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
     tube(0, height, 0.1, 0.33, 0.16, metal);
     s.bind(1, () => {
       for (let i = 0; i < 6; i++)
-        tube(0.089 * sin((i * TAU) / 6), height + 0.089 * cos((i * TAU) / 6), 0.2, l, 0.035, steel, 8);
+        tube(
+          rotorRadius * sin((i * TAU) / 6),
+          height + rotorRadius * cos((i * TAU) / 6),
+          0.2,
+          l,
+          0.035,
+          steel,
+          8,
+        );
       for (const z of [0.32, 0.45, 0.74]) tube(0, height, z - 0.026, z + 0.026, 0.135, trim);
     });
     s.rod([-0.17, -0.015, 0.198], [0.17, -0.015, 0.198], 0.152, metal, Mat.Metal, 0.152, 12);
@@ -391,8 +405,18 @@ function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
     }
   }
 }
+const rail = 0.205;
+const prod = 0.368;
+const limbTip = -0.318;
+const bowPull = 0.201;
+/** The arrow runs beside the riser and above the bow hand. The crossbow
+ * assembly is already centred over its stock by the rail transform. */
+export function stringGrip(draw: number, crossbow = false): V {
+  return crossbow ? [0, 0, -0.49] : [0.049, 0.096, -0.368 - bowPull * draw];
+}
 function bow(s: Sculpt, metal: number, trim: number, gem: number, crossbow = false) {
   const l = crossbow ? 0.49 : 0.84;
+  const grip = stringGrip(0, crossbow);
   s.cylinder(O, 0.032, l * 0.306, wood, Mat.Wood, 8);
   for (const side of sides) {
     // Leaf-shaped laminations narrow into a hooked nock, with a second
@@ -405,7 +429,7 @@ function bow(s: Sculpt, metal: number, trim: number, gem: number, crossbow = fal
       [0.746, -0.079, 0.023, 0.039],
       [0.896, -0.218, 0.021, 0.029],
       [0.993, -0.271, 0.017, 0.019],
-      [0.97, -0.318, 0.011, 0.017],
+      [0.97, limbTip, 0.011, 0.017],
     ];
     const outer = cuts.map(([u, z, , d]) => [0, l * u * side, z + d] as V);
     s.loft(
@@ -447,25 +471,41 @@ function bow(s: Sculpt, metal: number, trim: number, gem: number, crossbow = fal
         s.line(trimPath, 0.006, trim, Mat.Brass, 4);
       }
     }
-    const nock: V = [0, l * 0.97 * side, -0.318];
+    const nock: V = [0, l * 0.97 * side, limbTip];
     bolt(s, nock, 0.023, trim);
-    s.bind(crossbow ? 0 : 1, () => s.rod(nock, [0, 0, -0.49], 0.004, cream, Mat.Light, 0.004, 4));
+    // Skin only the four vertices at the fingers. Both tips stay fixed
+    // and the string keeps its diameter all the way to full draw.
+    s.patch(
+      4,
+      1,
+      (u, v) => {
+        const [x, y, z] = v ? grip : nock;
+        return [x + 0.004 * cos(u * TAU), y, z + 0.004 * sin(u * TAU)];
+      },
+      cream,
+      Mat.Light,
+      true,
+      (_i, end) => end,
+    );
   }
-  s.bind(crossbow ? 0 : 2, () => {
-    s.rod([0, 0, -0.52], [0, 0, 0.52], 0.011, cream, Mat.Wood);
-    for (const d of sides) {
-      s.quad(
-        [0, 0, -0.462],
-        [0, 0.042 * d, -0.461],
-        [0, 0.039 * d, -0.36],
-        [0, 0, -0.308],
-        0xc74e35,
-        Mat.Cloth,
-      );
-      s.tri([0, 0.049 * d, 0.424], [0, 0, 0.483], [0, 0, 0.61], trim, Mat.Brass);
-    }
-    s.rod([0, 0, 0.45], [0, 0, 0.61], 0.036, gem, Mat.Crystal, 0.002, 5);
-  });
+  s.bind(2, () =>
+    s.group(T(grip[0], grip[1], 0), () => {
+      const tail = grip[2];
+      s.rod([0, 0, tail], [0, 0, 0.52], 0.011, cream, Mat.Wood);
+      for (const d of sides) {
+        s.quad(
+          [0, 0, tail + 0.028],
+          [0, 0.042 * d, tail + 0.029],
+          [0, 0.039 * d, tail + 0.13],
+          [0, 0, tail + 0.182],
+          0xc74e35,
+          Mat.Cloth,
+        );
+        s.tri([0, 0.049 * d, 0.424], [0, 0, 0.483], [0, 0, 0.61], trim, Mat.Brass);
+      }
+      s.rod([0, 0, 0.45], [0, 0, 0.61], 0.036, gem, Mat.Crystal, 0.002, 5);
+    }),
+  );
 }
 /** The fuller, ricasso, grinding bevel and edge share one continuous section.
  * This keeps the inlay on the surface as the sword tapers in two axes. */
@@ -593,22 +633,28 @@ function blade(s: Sculpt, metal: number, trim: number, gem: number, h: number, w
     });
   }
 }
+// Edge Y/Z, spine Y/Z and half thickness. The floor constraint uses the
+// same outline as the mesh, including the back point of the crescent.
+const stations = [
+  [-0.077, 0.002, 0.143, -0.032, 0.039],
+  [-0.041, 0.106, 0.183, 0.133, 0.041],
+  [0.003, 0.308, 0.209, 0.341, 0.039],
+  [0.009, 0.455, 0.182, 0.557, 0.035],
+  [-0.04, 0.614, 0.119, 0.747, 0.031],
+  [-0.148, 0.762, 0.018, 0.888, 0.023],
+  [-0.263, 0.873, -0.154, 0.976, 0.017],
+];
+const haft = 1.12;
+const back: V = [0, haft + 0.151, -0.36];
+const tip: V = [0, haft - 0.46, 1.02];
+const crescentBounds: V[] = [tip, back, ...stations.map(([, , y, z]): V => [0, haft + y, z])];
+const hammerBounds: V[] = [];
+for (const x of sides) for (const z of sides) hammerBounds.push([x * 0.196, 1.03, z * 0.349]);
 /** Follow both contours of the Reaper's crescent. Along the sweep each
  * section crosses the cutting edge, a light guide, steel, a gilded fillet
  * and a dark spine. The two sides of the blade meet at both points. */
-function crescent(s: Sculpt, h: number, metal: number, trim: number, gem: number) {
-  // edge Y/Z, spine Y/Z and half thickness.
-  const stations = [
-    [-0.077, 0.002, 0.143, -0.032, 0.039],
-    [-0.041, 0.106, 0.183, 0.133, 0.041],
-    [0.003, 0.308, 0.209, 0.341, 0.039],
-    [0.009, 0.455, 0.182, 0.557, 0.035],
-    [-0.04, 0.614, 0.119, 0.747, 0.031],
-    [-0.148, 0.762, 0.018, 0.888, 0.023],
-    [-0.263, 0.873, -0.154, 0.976, 0.017],
-  ];
-  const back: V = [0, h + 0.151, -0.36];
-  const tip: V = [0, h - 0.46, 1.02];
+function crescent(s: Sculpt, metal: number, trim: number, gem: number) {
+  const h = haft;
   for (const side of sides) {
     const bands = [0xe3f4ff, gem, 0x829cbe, blend(metal, 0x8097ad, 0.32), trim, metal, ink];
     const sections = stations.map(([ey, ez, sy, sz, r]) => {
@@ -649,7 +695,7 @@ function staff(s: Sculpt, id: number, metal: number, trim: number, gem: number) 
   const wand = id === 8,
     scythe = id === 11,
     hammer = id === 12;
-  const h = wand ? 0.44 : scythe ? 1.12 : hammer ? 0.84 : 0.99;
+  const h = wand ? 0.44 : scythe ? haft : hammer ? 0.84 : 0.99;
   const low = wand ? -0.114 : hammer ? -0.31 : -0.86;
   const r = wand ? 0.028 : 0.039;
   s.rod([0, low, 0], [0, h, 0], r * 0.85, metal, Mat.Metal, r * 1.094, 10);
@@ -679,7 +725,7 @@ function staff(s: Sculpt, id: number, metal: number, trim: number, gem: number) 
       });
     }
   } else if (scythe) {
-    crescent(s, h, metal, trim, gem);
+    crescent(s, metal, trim, gem);
   } else {
     s.group(T(0, h, 0, 0, 0, 0, wand ? 0.55 : 1), () => {
       // Swept leaves cradle a detached gem at the casting socket.
@@ -742,6 +788,15 @@ function staff(s: Sculpt, id: number, metal: number, trim: number, gem: number) 
     });
   }
 }
+/** The outer point on the moving cutting edge or hammer face, in grip space. */
+export function strikingPoint(id: number): V {
+  if (id === 11) return tip;
+  if (id === 12) return [0, 0.84, 0.349];
+  return [0, id === 9 ? 1.395 : id === 10 ? 0.63 : 1.07, 0];
+}
+export function cuttingEdge(id: number): readonly V[] {
+  return id === 11 ? crescentBounds : id === 12 ? hammerBounds : [strikingPoint(id)];
+}
 /** Local origin is the dominant hand. The projectile path is +Z. */
 export function weaponModel(s: Sculpt, id: number, element = 0, skin = 0) {
   const metal = skins[skin] ?? iron,
@@ -750,7 +805,7 @@ export function weaponModel(s: Sculpt, id: number, element = 0, skin = 0) {
   if (id < 5 || id === 14) gun(s, id, metal, gem, trim);
   else if (id === 5) bow(s, metal, trim, gem);
   else if (id === 6) {
-    s.group(T(0, 0.132, 0.368, 0, 0, PI / 2), () => bow(s, metal, trim, gem, true));
+    s.group(T(0, rail, prod, 0, 0, PI / 2), () => bow(s, metal, trim, gem, true));
     s.box([0, 0.083, 0.176], [0.103, 0.13, 0.915], wood, Mat.Wood, 0.027);
     s.box([0, 0.162, 0.22], [0.147, 0.052, 0.538], metal, Mat.Metal, 0.014);
     s.box([0, 0.06, -0.21], [0.131, 0.18, 0.085], trim, Mat.Brass, 0.017);
@@ -766,19 +821,56 @@ export function weaponModel(s: Sculpt, id: number, element = 0, skin = 0) {
     }
     s.box([0, 0.083, 0.589], [0.128, 0.132, 0.052], trim, Mat.Brass, 0.013);
   } else if ([7, 8, 11, 12].includes(id)) staff(s, id, metal, trim, gem);
-  else if (id === 9) blade(s, metal, trim, gem, 1.395, 0.154);
-  else if (id === 10) blade(s, metal, trim, gem, 0.63, 0.079);
-  else blade(s, metal, trim, gem, 1.07, 0.11);
+  else blade(s, metal, trim, gem, strikingPoint(id)[1], id === 9 ? 0.154 : id === 10 ? 0.079 : 0.11);
 }
-export function muzzle(id: number): V {
-  if (id === 7 || id === 8) return [0, id === 7 ? 1.11 : 0.52, 0.05];
-  if (id === 5) return [0, 0, 0.62];
-  if (id === 6) return [0, 0.132, 0.981];
+export function muzzle(id: number, barrel = 0, motion?: Mechanism): V {
+  if (id === 7 || id === 8) return [0, id === 7 ? 0.99 + 0.131 : 0.44 + 0.131 * 0.55, 0];
+  if (id === 3) {
+    const angle = motion?.rotor ?? 0;
+    return [-rotorRadius * sin(angle), 0.132 + rotorRadius * cos(angle), 0.87];
+  }
+  if (id === 5) {
+    const [x, y] = stringGrip(0);
+    return [x, y, 0.62 - bowPull * (motion?.draw ?? 0)];
+  }
+  if (id === 6) return [0, rail, prod + 0.613];
   return [
-    0,
+    id === 1 ? barrelOffset * barrel : 0,
     id === 4 ? 0.2 : 0.132,
-    id === 2 ? 1.2 : id === 14 ? 0.698 : id === 4 ? 0.932 : id === 3 ? 0.87 : 0.895,
+    id === 2 ? 1.2 : id === 14 ? 0.698 : id === 4 ? 0.932 : 0.895,
   ];
+}
+/** Shared slide for the magazine mesh and the palm holding it. */
+export function magazineOffset(reload: number): V {
+  const pull = sin(PI * clamp((reload - 0.266) / 0.44)) ** 2;
+  return [-0.071 * pull, -0.226 * pull, -0.034 * pull];
+}
+interface Mechanism {
+  draw: number;
+  age: number;
+  rotor: number;
+  reload: number;
+}
+function weaponJoints(root: M, id: number, { draw, age, rotor, reload }: Mechanism) {
+  if (id === 3 && rotor) return [root, multiply(root, pivot([0, 0.132, 0], 0, 0, rotor))];
+  if ((id === 0 || id === 2) && reload) return [root, multiply(root, T(...magazineOffset(reload)))];
+  if ((id === 5 || id === 6) && (draw || age < 0.235)) {
+    // The crossbow snaps forward and recocks while the next bolt seats.
+    const crossbow = id === 6;
+    const [x, y, nockZ] = stringGrip(0, crossbow);
+    const recoil = crossbow ? clamp(1 - (age - 0.061) / 0.141) : sin(age * 88) * Math.exp(-age * 24);
+    const travel = draw ? bowPull * draw : -(crossbow ? 0.15 : 0.04) * recoil;
+    const size = draw ? 1 : clamp((age - 0.129) / 0.106, 0.001, 1);
+    const nock = (crossbow ? prod : 0) + nockZ;
+    return [
+      root,
+      multiply(root, T(0, 0, -travel)),
+      multiply(
+        root,
+        T(x * (1 - size), (crossbow ? rail : y) * (1 - size), nock * (1 - size) - travel, 0, 0, 0, size),
+      ),
+    ];
+  }
 }
 export function drawWeapon(
   stage: Stage,
@@ -788,38 +880,9 @@ export function drawWeapon(
   skin = 0,
   opacity = 1,
   detail = 1,
-  drawing = 0,
-  shotAge = 2,
+  motion?: Mechanism,
 ) {
   const key = 'weapon/' + [id, element, skin].join('/');
-  const stretch = 1 + (drawing * 0.135) / 0.172;
-  const matrices =
-    id === 3 && shotAge < 0.31
-      ? [
-          root,
-          multiply(
-            root,
-            multiply(T(0, 0.132, 0, 0, 0, TAU * (1 - (1 - shotAge / 0.31) ** 2)), T(0, -0.132, 0)),
-          ),
-        ]
-      : id === 5 && (drawing || shotAge < 0.223)
-        ? [
-            root,
-            multiply(root, T(0, 0, 0.318 * (stretch - 1), 0, 0, 0, 1, 1, stretch)),
-            multiply(
-              root,
-              T(
-                0,
-                0,
-                -0.135 * drawing,
-                0,
-                0,
-                0,
-                drawing ? 1 : Math.min(1, Math.max(0.001, (shotAge - 0.123) * 10)),
-              ),
-            ),
-          ]
-        : undefined;
   stage.draw(
     key,
     (s) => weaponModel(s, id, element, skin),
@@ -827,7 +890,7 @@ export function drawWeapon(
     0xffffff,
     opacity,
     opacity < 1 ? 'translucent' : 'opaque',
-    matrices,
+    motion && weaponJoints(root, id, motion),
     detail,
   );
 }

@@ -201,6 +201,7 @@ export class Director implements CameraFrame {
   layoutKey = '';
   localOpacity = 1;
   private mode = '';
+  private overhead = false;
   private view?: View;
   private dialogueBounds?: View['preview'];
   release = new Discharge();
@@ -279,12 +280,13 @@ export class Director implements CameraFrame {
       this.speaker = -1;
     }
     const key =
-      mode === 'mission'
-        ? [mode, view.snapshot.config.runId, view.snapshot.map, view.overhead ? 'map' : 'hero', view.me].join(
-            '/',
-          )
-        : mode;
-    const instant = key !== this.mode;
+      mode === 'mission' ? [mode, view.snapshot.config.runId, view.snapshot.map, view.me].join('/') : mode;
+    // A cut to the map resets the camera springs, but the same hero's
+    // attack is still playing when we return to the shoulder.
+    const overhead = mode === 'mission' && !!view.overhead;
+    const switched = key !== this.mode;
+    const instant = switched || overhead !== this.overhead;
+    this.overhead = overhead;
     this.mode = key;
     this.entrance = undefined;
     if (instant || view.mode !== 'mission' || !view.snapshot.bossIntro) this.shotId = -1;
@@ -439,7 +441,7 @@ export class Director implements CameraFrame {
       }
       if (snap.map === 8) positionLifts(this.layout, snap.liftStep ?? liftStop(snap.state));
       const player = snap.players.find((p) => p.id === view.me) ?? snap.players[0];
-      if (instant) this.release = new Discharge();
+      if (switched) this.release = new Discharge();
       if (player) this.release.sample(player, snap, dt, view);
       const hero = player?.deck[player.active];
       const at = player ? point(player) : point(this.layout.spawn);
