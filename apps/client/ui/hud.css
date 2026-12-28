@@ -126,28 +126,85 @@
   display: flex;
   flex-direction: column;
   gap: 0.38em;
-  width: min(19%, 18em);
+  width: min(23%, 20em);
   max-height: calc(100% - 17em);
 }
 .ally {
   display: flex;
   align-items: center;
-  gap: 0.75em;
+  gap: 0.65em;
   width: 100%;
-  padding: 0.32em 0.74em 0.32em 0.48em;
-  font-size: 0.95em;
+  padding: 0.34em 0.7em 0.34em 0.45em;
+  background: linear-gradient(100deg, #102637f5, #071422e8 70%, #071422b8);
+  border-left: 2px solid var(--arc);
+  backdrop-filter: none;
 }
 .ally .art {
-  width: 2.12em;
-  height: 2.12em;
+  width: 2.8em;
+  border: 1px solid var(--brass);
   border-radius: 50%;
 }
-.ally .bar {
-  height: 0.3em;
+.allyName,
+.allyHealth {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  white-space: nowrap;
 }
-.ally b {
-  display: block;
-  font-weight: 560;
+.allyName b {
+  font-size: 1.06em;
+}
+.allyName svg,
+.allyHealth svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  color: var(--arc);
+}
+.allyName .heroLevel {
+  margin-left: auto;
+}
+.allyHealth {
+  margin-top: 0.18em;
+  color: var(--soft);
+  font: 600 1.16em/1.1 var(--compact);
+}
+.allyHealth .bar {
+  flex: 1;
+  margin: 0;
+  height: 0.54em;
+}
+.allyHealth svg {
+  width: 0.8em;
+  height: 0.8em;
+  fill: currentColor;
+  margin-right: -0.15em;
+}
+.allyHealth svg + span {
+  color: var(--paper);
+}
+.allyHealth small {
+  display: inline;
+  color: var(--soft);
+}
+.ally.urgent {
+  border-color: var(--ember);
+  background: linear-gradient(105deg, #49232af5, #1d1421eb);
+}
+.urgent .allyHealth,
+.urgent .allyHealth svg,
+.urgent .allyHealth span,
+.vital.urgent {
+  color: #ffae99;
+}
+.statusLeft:has(.ally:nth-child(4)) {
+  gap: 0.18em;
+}
+.statusLeft:has(.ally:nth-child(4)) > :is(.ally, .context) {
+  font-size: min(1em, 1.76vh);
+}
+.statusLeft:has(.ally:nth-child(4)) .ally {
+  padding-block: 0.16em;
 }
 .context {
   margin-top: 0.25em;
@@ -682,9 +739,14 @@ body:has(.hud) .notices > div {
   border-radius: 50%;
   border: 0;
 }
-.heroBar .row span {
+.heroLevel {
+  flex: none;
   color: var(--gold);
-  font-size: 0.87em;
+  font: 700 1.15em/1.1 var(--compact);
+  padding: 0 0.34em 0.06em;
+  border: 1px solid #e5bf8466;
+  background: #e5bf8414;
+  border-radius: 2px;
   white-space: nowrap;
 }
 .heroBar,
@@ -731,8 +793,12 @@ body:has(.hud) .notices > div {
   font-size: 0.92em;
   font-weight: 650;
 }
+.vital:not(.power) {
+  font-size: 1.08em;
+  white-space: nowrap;
+}
 .vital .bar {
-  height: 0.66em;
+  height: 0.74em;
   outline: 1px solid #030812cc;
 }
 .vital svg {

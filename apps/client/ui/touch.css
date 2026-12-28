@@ -395,9 +395,17 @@
 [data-touch-ui] .heroBar .vital .bar {
   height: 0.47em;
 }
-[data-touch-ui] .heroBar .vital small,
-[data-touch-ui] .heroBar .row span {
+[data-touch-ui] .heroBar .power small {
   display: none;
+}
+[data-touch-ui] .heroBar .heroLevel {
+  font-size: 1.05em;
+}
+[data-touch-ui] .heroBar .vital:not(.power) {
+  font: 600 1.12em/1.1 var(--compact);
+}
+[data-touch-ui] .heroBar .vital .hp {
+  height: 0.65em;
 }
 [data-touch-ui] .hud .heroBar h3 {
   font-size: 1.12em;
@@ -923,8 +931,7 @@
   }
 }
 @media (max-height: 334px) {
-  [data-touch-ui] .hud .residence h1,
-  [data-touch-ui] .hud .heroBar > .row {
+  [data-touch-ui] .hud .residence h1 {
     display: none;
   }
   [data-touch-ui] .hud [data-touch='move'] {
@@ -1098,9 +1105,6 @@
     left: var(--left);
     bottom: calc(var(--bottom) + var(--lift) + 2.71 * var(--button));
   }
-  [data-touch-ui] .hud .heroBar .row {
-    display: none;
-  }
   [data-touch-ui] .hud .statusTop {
     top: calc(var(--top) + var(--button) + 4.65em);
   }
@@ -1113,5 +1117,42 @@
   }
   [data-touch-ui] .hud.tactical .touchPlace {
     bottom: calc(var(--bottom) + 2.55 * var(--button));
+  }
+}
+
+@media (max-height: 334px), (orientation: portrait) and (max-height: 660px) {
+  [data-touch-ui] .heroBar {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.5em;
+  }
+  [data-touch-ui] .heroBar .row {
+    grid-row: span 2;
+  }
+  [data-touch-ui] .heroBar .row > :not(.heroLevel) {
+    display: none;
+  }
+}
+
+/* Leave space for two rows of movement controls below a full raid. */
+@media (orientation: landscape) and (min-height: 768px) {
+  [data-touch-ui] .hud:not(.placement) .statusLeft {
+    display: flex;
+    top: calc(var(--top) + var(--button) + 7.5em);
+    left: var(--left);
+    width: var(--tool-width);
+    font-size: 12px;
+    gap: 3px;
+  }
+  [data-touch-ui] .hud.flip:not(.placement) .statusLeft {
+    right: var(--right);
+    left: auto;
+  }
+  [data-touch-ui] .statusLeft:has(.ally:nth-child(4)) .ally {
+    padding-block: 0;
+    font-size: 0.96em;
+  }
+  [data-touch-ui] .statusLeft > :not(.ally) {
+    display: none;
   }
 }

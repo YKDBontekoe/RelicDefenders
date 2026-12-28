@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Director } from '../apps/client/render/camera';
+import { allyStatus, lowHealth } from '../apps/client/play/ally';
 import { bearing, compass } from '../apps/client/play/compass';
 import { focusDrop, gearChanges, pickupPreview } from '../apps/client/play/pickups';
 import { aimAngles, aimCenter, selectTarget, lockable } from '../apps/client/play/targeting';
@@ -58,6 +59,29 @@ void test('gear preview uses the active weapon, preserves the save and splits he
     ],
   );
   assert.deepEqual(gearChanges(p, next, next), []);
+});
+
+void test('party vitals flag low HP and distinguish revive, respawn and disconnected states', () => {
+  const ally = combatState().players[1];
+  const hero = ally.deck[ally.active];
+  hero.maxHp = 200;
+  hero.hp = 61;
+  assert.equal(lowHealth(hero), false);
+  hero.hp = 60;
+  assert.equal(lowHealth(hero), true);
+  assert.equal(allyStatus(ally), '');
+  ally.state = 'down';
+  ally.timer = 91;
+  assert.equal(allyStatus(ally), 'Revive · 4s');
+  ally.connected = false;
+  assert.equal(allyStatus(ally), 'Away');
+  ally.connected = true;
+  ally.state = 'dead';
+  assert.equal(allyStatus(ally), 'Respawn · 4s');
+  ally.timer = -1;
+  assert.equal(allyStatus(ally), 'Spectating');
+  ally.state = 'extracted';
+  assert.equal(allyStatus(ally), 'Extracted');
 });
 
 void test('offscreen bearings rotate with the camera, clear UI and prioritize a breached Heartstone', () => {

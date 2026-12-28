@@ -26,6 +26,7 @@ import { fieldPaths } from './fieldDrawing';
 import { hitFeedback, contact } from './feedback';
 import { drawReticle, shotNumber } from './reticle';
 import { scene } from './prediction';
+import { allyStatus, lowHealth } from './ally';
 import { compass, type Cue } from './compass';
 import { LabelSpace, attentionOrder, combineHit, miniLayout, type FloatHit } from './labelSpace';
 import { touchMini } from './touch';
@@ -47,10 +48,13 @@ const labels = document.createElement('canvas');
 labels.id = 'floating';
 document.body.insertBefore(labels, document.getElementById('app'));
 const ctx = labels.getContext('2d')!;
+function labelFont(size: number) {
+  return '620 ' + Math.max(11, size * 0.87) + 'px Manrope, sans-serif';
+}
 function text(str: string, x: number, y: number, color = cream, size = 14) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '620 ' + Math.max(11, size * 0.87) + 'px Manrope, sans-serif';
+  ctx.font = labelFont(size);
   ctx.lineWidth = 2.75;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#050916ec';
@@ -172,20 +176,23 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
     space.reserve(W / 2, H / 2, 54 * unit, 52 * unit);
     const edge = (W - Math.min(W, pref.safeWidth)) / 2;
     const statusX = pref.minimapLeft ? W - edge - 151 * unit : edge + 151 * unit;
-    const side = mobile
-      ? safeInsets.top + 111
-      : hq
-        ? 159 * unit
-        : (s.players.length - 1) * 48 * unit + 65 * unit;
+    const allies = s.players.length - 1;
+    const side = hq ? 159 * unit : (allies * (allies > 3 ? 58 : 67) + 79) * unit;
     const statusWidth = Math.min(W * 0.248, 327 * unit);
     if (mobile) {
-      space.reserve(pref.minimapLeft ? W - 90 : 90, side / 2, 180, side);
+      const tablet = W > H && H >= 768 && !building.peek();
+      const height = safeInsets.top + (tablet ? 155 + 48 * allies : H <= 334 ? 96 : 120);
+      const width = (tablet ? 226 : 180) + (pref.minimapLeft ? safeInsets.right : safeInsets.left);
+      space.reserve(pref.minimapLeft ? W - width / 2 : width / 2, height / 2, width, height);
       space.reserve(80, H - 86 - safeInsets.bottom, 162, 163);
       space.reserve(W - 90, H - 86 - safeInsets.bottom, 180, 163);
     } else space.reserve(statusX, side / 2, statusWidth, side);
     if (!hq) {
-      const meters = s.enemies.some((e) => e.boss >= 0) ? 185 : 111;
-      const top = mobile ? safeInsets.top + (W < 620 ? 202 : 96) : (s.phase === 'prep' ? 153 : meters) * unit;
+      const boss = s.enemies.some((e) => e.boss >= 0);
+      // Portrait stacks the wave below the hero. Landscape keeps it between the corner panels.
+      const top = mobile
+        ? safeInsets.top + (W <= H ? 202 : boss || s.phase === 'prep' ? 96 : 60)
+        : (s.phase === 'prep' ? 153 : boss ? 185 : 111) * unit;
       space.reserve(W / 2, top / 2, Math.min(W * 0.44, 624 * unit), top);
       space.reserve(W / 2, H - 52 * unit, W, 104 * unit);
       if (p.state === 'alive' || p.state === 'down') {
@@ -362,7 +369,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
     const anchor = focused ? Math.min(H / 2 - 22 * unit, a.y) : a.y;
     let y: number | undefined;
     if (show) {
-      ctx.font = '620 ' + Math.max(11, font * 0.87) + 'px Manrope, sans-serif';
+      ctx.font = labelFont(font);
       const free = space.place(
         a.x,
         anchor - 0.54 * font,
@@ -401,17 +408,33 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
     if (ally.id === p.id) continue;
     const hero = ally.deck[ally.active],
       down = ally.state === 'down';
-    const name = (ally.connected ? '' : '↺ ') + ally.name;
+    const compact = map || hq;
+    const name = compact ? (ally.connected ? '' : '↺ ') + ally.name : 'Lv. ' + hero.level + ' · ' + ally.name;
+    const size = compact ? unit : Math.max(0.9, unit);
+    const font = (compact ? 16 : 17) * size;
+    const width = (compact ? 58 : 116) * size;
+    ctx.font = labelFont(font);
     const y = space.place(
       a.x,
-      a.y - 7,
-      Math.max(65, (name.length + 1) * 9 * unit),
-      24 * unit,
-      down ? 65 * unit : 20 * unit,
+      a.y - 9 * size,
+      Math.max(width, ctx.measureText(name).width) + 6,
+      (compact ? 24 : 34) * size,
+      (down ? 65 : 36) * size,
     );
     if (y == null) continue;
-    text(name, a.x, y - 5, down ? red : teal, 16 * unit);
-    bar(a.x, y + 6, 58 * unit, 4 * unit, hero.hp / hero.maxHp, down ? red : teal);
+    const tint = down ? red : teal;
+    text(name, a.x, y - (compact ? 5 : 8) * size, tint, font);
+    const health = hero.hp / hero.maxHp;
+    if (compact) {
+      bar(a.x, y + 6 * size, width, 4 * size, health, tint);
+    } else {
+      const status = allyStatus(ally);
+      if (status) text(status, a.x, y + 9 * size, down ? red : cream, 15 * size);
+      else {
+        bar(a.x - 19 * size, y + 6 * size, width - 38 * size, 6 * size, health, lowHealth(hero) ? red : teal);
+        text(Math.ceil(health * 100) + '%', a.x + 41 * size, y + 9 * size, cream, 15 * size);
+      }
+    }
   }
   if (!map)
     for (const t of s.towers) {

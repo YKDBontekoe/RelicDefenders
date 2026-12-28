@@ -236,6 +236,10 @@ await scenario('Party', async (create, step) => {
   for (const p of pair) {
     await text(p.locator('.waveTitle'), maps[0].name);
     await text(p.locator('.waveTitle'), 'Preparation');
+    const ally = p.locator('.ally');
+    await text(ally, p === a ? 'Meadow' : 'Sunwarden');
+    await text(ally, 'Lv. 1');
+    assert.match(await ally.locator('.allyHealth').innerText(), /[\d,]+ \/ [\d,]+/);
   }
 
   step('restoring the reserved seat after a browser transport drop');

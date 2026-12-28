@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { allyStatus, lowHealth } from '../play/ally';
 import { upgrades } from '../play/defensePlacement';
 import {
   Castle,
@@ -219,6 +220,39 @@ function MissionStatus({ s, p }: PlayerView) {
     </>
   );
 }
+function Ally({ player, prep }: { player: Player; prep: boolean }) {
+  const hero = player.deck[player.active],
+    status = allyStatus(player),
+    down = player.connected && player.state === 'down',
+    urgent = down || (!status && lowHealth(hero));
+  return (
+    <div class={'ally glass' + (urgent ? ' urgent' : '')}>
+      <Art sheet="heroes" n={hero.classId} />
+      <div class="grow">
+        <div class="allyName">
+          {speaking.value.includes(player.id) && <Mic />}
+          <b class="truncate">{player.name}</b>
+          {prep && !status && player.ready && <Check aria-label="Ready" />}
+          <span class="heroLevel">Lv. {hero.level}</span>
+        </div>
+        <div class="allyHealth">
+          {down && <Bar val={player.revive} max={120} color="gold" />}
+          {status ? (
+            <span>{status}</span>
+          ) : (
+            <>
+              <Bar val={hero.hp} max={hero.maxHp} color={urgent ? 'hp' : ''} />
+              <Heart aria-label="Health" />
+              <span>
+                {fmt(hero.hp)} <small>/ {fmt(hero.maxHp)}</small>
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 function TopHud({ s, p }: PlayerView) {
   const hq = s.phase === 'fortress',
     prep = s.phase === 'prep';
@@ -276,24 +310,7 @@ function TopHud({ s, p }: PlayerView) {
         )}
       </div>
       <div class="statusLeft">
-        {s.players
-          .filter((m) => m.id !== p.id)
-          .map((m) => (
-            <div class="ally glass">
-              <Art sheet="heroes" n={m.deck[m.active].classId} />
-              <div class="grow">
-                <b class="truncate">
-                  {speaking.value.includes(m.id) && <Mic />} {m.name}
-                </b>
-                <Bar
-                  val={m.deck[m.active].hp}
-                  max={m.deck[m.active].maxHp}
-                  color={m.state === 'alive' ? '' : 'hp'}
-                />
-              </div>
-              <small>{!m.connected ? 'Away' : m.state !== 'alive' ? m.state : m.ready ? '✓' : ''}</small>
-            </div>
-          ))}
+        {s.players.map((m) => (m.id === p.id ? null : <Ally key={m.id} player={m} prep={prep} />))}
         {prep && !building.value && settings.value.hints && (
           <div class="context glass">
             <div class="row between">
@@ -419,7 +436,7 @@ function HeroHud({ p }: { p: Player }) {
       <div class="heroBar glass" key={h.id}>
         <div class="row between">
           <h3>{h.name}</h3>
-          <span>Lv. {h.level}</span>
+          <span class="heroLevel">Lv. {h.level}</span>
           <span class="grow" />
           <b class="dodges" title="Dodges">
             {[0, 1].map((i) => (
@@ -427,7 +444,7 @@ function HeroHud({ p }: { p: Player }) {
             ))}
           </b>
         </div>
-        <div class="vital">
+        <div class={lowHealth(h) ? 'vital urgent' : 'vital'}>
           <Heart />
           <Bar val={h.hp} max={h.maxHp} color="hp" />
           <span>
