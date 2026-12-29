@@ -314,7 +314,11 @@ export function resolveWave(a: Arena) {
     // client receiving every other tick can confirm the kill. No hazards.
     w.effects = w.effects.filter(
       (f) =>
-        !f.hostile && (f.victim != null || f.weapon != null || (f.ultimate != null && f.kind !== 'mark')),
+        !f.hostile &&
+        (f.victim != null ||
+          f.kind === 'explosion' ||
+          (f.weapon != null && f.kind !== 'mark' && f.kind !== 'dash' && f.kind !== 'shield') ||
+          (f.ultimate != null && f.kind !== 'mark')),
     );
     a.announce('Wave cleared · Prepare your defenses');
   }

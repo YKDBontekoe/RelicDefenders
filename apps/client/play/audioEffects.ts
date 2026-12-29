@@ -335,7 +335,8 @@ export function spellCast(fx: Effect) {
 export function soundFor(fx: Effect) {
   // Player trails can include pellets, chain beams or delayed volleys. The
   // actual discharge is keyed to the input sequence in the weapons mixer.
-  if (fx.weapon != null || fx.impact != null || fx.kind === 'explosion' || spellCast(fx)) return;
+  const discharge = fx.weapon != null && fx.kind !== 'shield' && fx.kind !== 'dash';
+  if (discharge || fx.impact != null || fx.kind === 'explosion' || spellCast(fx)) return;
   if (fx.hostile && (fx.kind === 'ring' || fx.kind === 'wedge' || fx.kind === 'mark')) return 'telegraph';
   return fx.crit ? 'shatter' : events[fx.kind];
 }

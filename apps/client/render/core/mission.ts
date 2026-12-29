@@ -1,4 +1,5 @@
-import { EnemyId, RegionId } from '../../../../packages/content/ids';
+import { arcanistSkill } from './arcanist';
+import { ClassId, EnemyId, RegionId } from '../../../../packages/content/ids';
 import { vistas, hasVista } from '../world/vistas';
 import { coverage, ground, markers } from './indicators';
 import { activationPhase } from '../defenses/defense-motion';
@@ -82,6 +83,8 @@ interface Motion extends Stride {
   pet?: V;
   petYaw?: number;
   petDistance?: number;
+  casting: { ability: number; progress: number };
+  ultimatePose: { id: number; progress: number };
 }
 function trackPeer(state: Motion, p: Player, snap: Mission['snapshot'], e: Environment) {
   state.release.sample(p, snap, e.dt);
@@ -176,6 +179,7 @@ export class MissionScene {
   private subTick = 0;
   private ejections = new Ejections();
   private effects = new EffectPass();
+  readonly combat = this.effects.combat;
   private shifts = new TerrainShift();
   reset(key: string) {
     this.key = key;
@@ -195,6 +199,10 @@ export class MissionScene {
     this.lastTick = snap.tick;
     const tick = snap.tick + this.subTick;
 
+    const pass = this.combat.begin(stage, camera, view, e, tick);
+    if (snap.effects.length)
+      for (const o of snap.objectives) if (o.hp > 0) pass.protect(o.x, o.y + 1.6, o.z, 1.22, true);
+    pass.pause();
     this.drawWorld(stage, view, e, camera, r);
     this.anchors.clear();
     this.drawParty(stage, view, e, camera, r, tick);
@@ -202,7 +210,7 @@ export class MissionScene {
     this.mounts.clear();
     this.drawDefenses(stage, view, e, camera, tick);
     markers(stage, camera, view, e);
-    this.effects.draw(stage, camera, view, e, tick, this.anchors, this.mounts);
+    this.effects.draw(stage, camera, view, e, tick, this.anchors, this.mounts, pass);
     if (view.ghost) {
       const g = view.ghost;
       const variant = Math.max(0, g.branch ?? 0) + 2 * Math.max(0, g.evolution ?? 0);
@@ -292,6 +300,15 @@ export class MissionScene {
         if (camera.coversEntrance(point(mob), extent, def?.height ?? 2)) continue;
       }
       const def = enemyShape(mob);
+      if (snap.effects.length && !mob.hidden && mob.hp > 0) {
+        this.combat.protect(
+          mob.x,
+          mob.y + def.height * 0.68,
+          mob.z,
+          max(def.radius * 1.12, def.height * 0.413),
+          mob.id === view.focusEnemy || mob.boss >= 0 || mob.tell > 0,
+        );
+      }
       const visible = camera.foreground(
         point(mob),
         def.radius,
@@ -338,7 +355,47 @@ export class MissionScene {
 
       this.drawPlayer(stage, view, e, camera, r, tick, index, p);
     }
-    this.ejections.draw(stage, camera, e, e.low || overhead || !!camera.entrance);
+    this.combat.resume();
+    this.ejections.draw(
+      this.combat.source(0.5),
+      camera,
+      e,
+      !this.combat.level || overhead || !!camera.entrance,
+    );
+    this.combat.pause();
+  }
+  private activeCast(
+    view: Mission,
+    p: Player,
+    tick: number,
+    state: Motion,
+    hero: DisplayHero,
+    e: Environment,
+    r: Region,
+  ) {
+    const summon = view.snapshot.effects.findLast(
+      (f) =>
+        f.owner === p.id &&
+        f.kind === 'summon' &&
+        (f.cueKind === 'ability' || f.ultimate != null) &&
+        (f.casterSlot == null || f.casterSlot === p.active) &&
+        f.start <= tick &&
+        f.end > tick,
+    );
+    state.casting.progress = state.ultimatePose.progress = 1;
+    if (!summon || view.overhead || e.still || p.state !== 'alive') return summon;
+    const skill = summon.ultimate ?? summon.ability;
+    const ultimate = summon.ultimate === p.deck[p.active].ultimate;
+    if (p.id === view.me && ultimate) e.mood = castLight(r.mood, eventTime(summon, tick));
+    const progress = clamp((tick - summon.start) / (summon.ultimate == null ? 15 : 24));
+    if (hero.classId === ClassId.Arcanist && skill != null && arcanistSkill(skill)) {
+      state.casting.ability = skill;
+      state.casting.progress = progress;
+    } else if (ultimate) {
+      state.ultimatePose.id = p.deck[p.active].ultimate;
+      state.ultimatePose.progress = progress;
+    }
+    return summon;
   }
   private drawPlayer(
     stage: Stage,
@@ -376,13 +433,7 @@ export class MissionScene {
     lowerWeapon(view, e, state, p, release, self, !!spec?.melee);
     contact(stage, shadow, 0.593, 0.511 / (1 + max(0, p.y - level)), 0.387, yaw);
     const body = cutaway(stage, visible);
-    const summon = snap.effects.findLast(
-      (f) => f.owner === p.id && f.kind === 'summon' && f.start <= tick && f.end > tick,
-    );
-    const cast = summon ? clamp((tick - summon.start) / (summon.ultimate == null ? 15 : 24)) : 0;
-    const ultimate = summon?.ultimate === h.ultimate && !overhead && !e.still && p.state === 'alive';
-    if (self && ultimate) e.mood = castLight(r.mood, eventTime(summon, tick));
-
+    const summon = this.activeCast(view, p, tick, state, hero, e, r);
     const model = poseHero(
       body,
       view,
@@ -398,15 +449,15 @@ export class MissionScene {
       yaw,
       reload,
       near,
-      ultimate,
-      cast,
     );
     if (spec?.melee) attachSlam(p, model, release);
+    if (summon) model.cast = summon.id;
     this.anchors.set(p.id, model);
     if (!overhead)
       this.drawEquipment(
         stage,
         body,
+        visible,
         camera,
         view,
         e,
@@ -419,7 +470,6 @@ export class MissionScene {
         speed,
         yaw,
         near,
-        cast,
       );
   }
   private reloadProgress(state: Motion, ticks: number, canReload: boolean) {
@@ -436,6 +486,8 @@ export class MissionScene {
       release: new Discharge(),
       trails: new BladeTrails(),
       reloadTicks: 0,
+      casting: { ability: 0, progress: 1 },
+      ultimatePose: { id: 0, progress: 1 },
       lowered: snap.map === RegionId.Headquarters ? 1 : 0,
       x: p.x,
       z: p.z,
@@ -446,6 +498,7 @@ export class MissionScene {
   private drawEquipment(
     stage: Stage,
     body: Stage,
+    visible: number,
     camera: Director,
     view: Mission,
     e: Environment,
@@ -458,12 +511,12 @@ export class MissionScene {
     speed: number,
     yaw: number,
     near: boolean,
-    cast: number,
   ) {
     const self = p.id === view.me,
       t = e.time;
+    this.combat.resume();
     weaponCue(
-      body,
+      this.combat.source(self ? 0.5 : 0.25, visible),
       camera,
       p,
       model,
@@ -475,10 +528,36 @@ export class MissionScene {
       this.ejections,
       state.trails,
     );
+    this.combat.pause();
     if (p.state !== 'alive') return;
     enchantment(body, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
 
-    if (hero.pet) followHero(stage, view, e, camera, index, p, state, hero.pet, yaw, near, cast);
+    if (hero.pet) {
+      const pet = hero.pet;
+      const tick = view.snapshot.tick + this.subTick;
+      const command = view.snapshot.effects.findLast(
+        (f) =>
+          f.owner === p.id &&
+          f.kind === 'summon' &&
+          f.pet === pet.kind &&
+          f.casterSlot === p.active &&
+          f.start <= tick &&
+          f.end > tick,
+      );
+      followHero(
+        stage,
+        view,
+        e,
+        camera,
+        index,
+        p,
+        state,
+        pet,
+        yaw,
+        near,
+        command ? eventTime(command, tick) : 0,
+      );
+    }
   }
 }
 type Player = Mission['snapshot']['players'][number];
@@ -535,8 +614,6 @@ function poseHero(
   yaw: number,
   reload: number,
   near: boolean,
-  ultimate: boolean,
-  cast: number,
 ): Anchor {
   const self = p.id === view.me,
     h = p.deck[p.active],
@@ -547,7 +624,8 @@ function poseHero(
     surface,
     time: t + index * 0.757,
     battle: true,
-    ultimate: ultimate && cast < 1 ? { id: h.ultimate, progress: cast } : undefined,
+    cast: state.casting.progress < 1 ? state.casting : undefined,
+    ultimate: state.ultimatePose.progress < 1 ? state.ultimatePose : undefined,
     lowered: state.lowered,
     pitch: self ? view.pitch : p.pitch,
     speed: state.speed,

@@ -322,6 +322,8 @@ New heroes start with **Aura** and **Trail** set to **Off**. Each [regional boss
 | Reaper    | Sweep through groups with the scythe. Kills restore Souls and health.                        |
 | Alchemist | Use launchers to cover a wide area. Elemental hits and reactions generate Catalysts.         |
 
+When playing Arcanist, look for the ice spires of **Hoarfrost**, the branches of **Forked Spark**, the gold beam of **Sun Prism** and the inward spiral of **Singularity**. **Falling Star** freezes the ground first. The meteor hits a little under a second later. Faint broken edges show the reach of your attack. Enemy warnings remain red. **Reduced effects** keeps the main shapes and cuts down on debris. **Reduced motion** holds the meteor above the impact point until it lands.
+
 Open **Skills** with **K**. Your hero starts at the center of one connected tree. You have six points at level 1 and gain one per level through level 100. Start with **Vigor** for health, **Arcanum** for abilities, **Siegecraft** for defenses, **Swift step** for movement, **Blood oath** for weapon damage or **Runesmith** for elemental damage. You can mix all six.
 
 - The label below each starting skill explains its focus. Zoom in to see labels on the outer branches. Hover over any skill to see its bonuses, penalties and equipment requirements. Tap or select a skill to keep its details open.

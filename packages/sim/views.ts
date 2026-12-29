@@ -203,6 +203,15 @@ export interface Effect extends Point {
   crit?: boolean;
   /** Catalog ID on the cast and its visual phases, independent of the current hero. */
   ultimate?: number;
+  /** Regular skill or companion tool on the confirmed action. */
+  ability?: number;
+  pet?: number;
+  /** Active deck slot at release, and the original summon ID on later phases. */
+  casterSlot?: number;
+  cast?: number;
+  /** Incoming azimuth in 1/256 turns. Beam width is a half-width in metres. */
+  heading?: number;
+  width?: number;
   /** Weapon that produced this trail. Confirmed impacts use impactOf instead. */
   weapon?: number;
   /** Direct activation only. Ricochets and secondary effects keep their own origins. */
@@ -215,6 +224,7 @@ export interface Effect extends Point {
 }
 /** Public shell pose in metres and velocity in metres per second. The server resolves collisions. */
 export interface Projectile extends Point {
+  owner?: string;
   id: number;
   kind: 'rocket' | 'grenade' | 'arrow' | 'orb' | 'shell';
   vx: number;

@@ -55,6 +55,7 @@ export function selection(args) {
     'party',
     'bench',
     'latency',
+    'spells',
     'headquarters',
     'motion',
     'play',

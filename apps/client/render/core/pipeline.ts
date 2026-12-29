@@ -1,3 +1,4 @@
+import { forms, reservedInstances } from './combat-shapes';
 import {
   addRenderDraw,
   addTask,
@@ -93,7 +94,7 @@ const vertices: GPUVertexBufferLayout[] = [
     ],
   },
 ];
-type Layer = 'opaque' | 'backdrop' | 'translucent' | 'add';
+export type Layer = 'opaque' | 'backdrop' | 'translucent' | 'add';
 export interface Mood {
   /** Direction from a surface to the sun. */
   sun: V;
@@ -148,6 +149,9 @@ export interface Environment {
   resolution: number;
   focus?: number;
   still?: boolean;
+  gpuFrameMs?: number;
+  touch?: boolean;
+  sightlines?: Float32Array;
   dialogue?: number;
   paving?: Paving;
   /** Signed menu transition. Undefined keeps the game post-process unchanged. */
@@ -277,7 +281,8 @@ async function configure(
   const { release } = passes;
   const batches = createBatches(engine, passes);
   const { active, cache, upgrades, free, draw, orderLayers } = batches;
-  const { field, light, updateLighting, resetLighting } = createLighting(engine, resources);
+  const lighting = createLighting(engine, resources);
+  const { field, light, updateLighting, resetLighting } = lighting;
   let environment: Environment;
   function reset(e: Environment) {
     if (dead) return;
@@ -318,6 +323,8 @@ async function configure(
       samples: multisample ? 4 : 1,
       mipLevels: getTextureMetadata(texture)?.mipLevelCount,
       draws: engine.drawCallCount,
+      lights: lighting.count,
+      gpuTiming: isGpuTimingSupported(engine),
       gpuMs: engine.gpuFrameTimeMs,
       adapter,
       model,
@@ -359,12 +366,13 @@ async function configure(
   };
 }
 
+const sightlinesOffset = 144 + 12 * MAX_FIELDS;
 async function allocateTargets(engine: EngineContext, multisample: boolean) {
   const maps = surfaces();
   const scene = createSceneContext(engine, { defaultRenderTask: false });
   const camera: FreeCamera = createFreeCamera({ x: 0, y: 2, z: -4 }, { x: 0, y: 1, z: 0 });
   addToScene(scene, camera);
-  const uniforms = new Float32Array(144 + 12 * MAX_FIELDS);
+  const uniforms = new Float32Array(sightlinesOffset + 4 + 8 * 4);
   const bones = new Float32Array(16 * MAX_JOINTS),
     pages = new Uint32Array(2 * MAX_BATCHES);
   const globals = createUniformBuffer(engine, uniforms);
@@ -618,7 +626,7 @@ function createBatches(engine: EngineContext, passes: Passes) {
     slots.push(b.index);
   }
   function compile(key: string, model: Model, layer: Layer, detail: number): Batch {
-    if (!slots.length) for (const [k, b] of cache) if (!b.length && b.lastFrame !== frame.clock) free(k, b);
+    if (!slots.length) for (const [k, b] of cache) if (!b.length && b.lastFrame < frame.clock) free(k, b);
     const index = slots.pop();
     if (index === undefined) throw new Error('Renderer instance page budget exceeded');
     const g = typeof model === 'function' ? build(model, detail) : model;
@@ -662,6 +670,13 @@ function createBatches(engine: EngineContext, passes: Passes) {
     return b;
   }
 
+  // Reserve shared silhouettes and streams during setup. These batches use the
+  // same passes and GPU instance buffer as the rest of the scene.
+  for (const shape of forms) {
+    const b = compile(shape.layer + '1' + shape.key, shape.mesh, shape.layer, 1);
+    b.lastFrame = Infinity;
+    b.stream = new Float32Array(16 * reservedInstances(shape));
+  }
   return {
     active,
     cache,
@@ -691,6 +706,14 @@ function batchWriter(
   active: Batch[],
   frame: { clock: number; rows: number },
 ) {
+  function requestBatch(uid: string, key: string, layer: Layer, model: Model, upgrade: DetailRecipe) {
+    const mesh = upgrades.request(uid, upgrade);
+    if (mesh === null) {
+      const distant = layer + '0' + key;
+      return cache.get(distant) ?? compile(distant, model, layer, 0);
+    }
+    if (mesh) return compile(uid, mesh, layer, 1);
+  }
   function draw(
     key: string,
     model: Model,
@@ -706,19 +729,13 @@ function batchWriter(
   ) {
     const uid = layer + detail + key;
     let b = cache.get(uid);
-    if (!b && detail === 1 && upgrade) {
-      const mesh = upgrades.request(uid, upgrade);
-      if (mesh === null) {
-        const distant = layer + '0' + key;
-        b = cache.get(distant) ?? compile(distant, model, layer, 0);
-      } else if (mesh) b = compile(uid, mesh, layer, detail);
-    }
+    if (!b && detail === 1 && upgrade) b = requestBatch(uid, key, layer, model, upgrade);
     b ??= compile(uid, model, layer, detail);
     if (frame.rows + b.joints > MAX_JOINTS) return;
     if (!b.length) {
       active.push(b);
       b.needsMask = false;
-      b.lastFrame = frame.clock;
+      if (b.lastFrame !== Infinity) b.lastFrame = frame.clock;
     }
     // One cutaway, dissolve or passing landscape opts this batch into clipping.
     b.needsMask ||= coverage < 1 || !!half || opacity < 0;
@@ -847,12 +864,17 @@ function createLighting(engine: EngineContext, { camera, uniforms, globals }: Re
       [Math.abs(slide), Math.sign(slide), 1 / Math.max(1, Math.round(lens.width * e.resolution))],
       Number(e.slide !== undefined),
     );
+    if (e.sightlines) uniforms.set(e.sightlines, sightlinesOffset);
+    else uniforms[sightlinesOffset] = 0;
     updateUniformBuffer(engine, globals, uniforms);
   }
   return {
     light,
     field,
     updateLighting,
+    get count() {
+      return lights;
+    },
     resetLighting() {
       lights = fields = 0;
     },

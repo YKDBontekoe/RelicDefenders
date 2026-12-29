@@ -23,7 +23,7 @@ import {
   toward,
   within,
 } from './arena';
-import { area, chain, damageZone, hit } from './damage';
+import { area, areaRadius, chain, damageZone, hit } from './damage';
 import { accelerate, empower, fortify, haste, heal, mend } from './party';
 import { direction, dist2, plus } from './move';
 import { improveCost, repairCost, refund, sellValue, validateOperation, validatePlacement } from './build';
@@ -477,7 +477,11 @@ const artillery: DefenseHandler = (a, structure, attack, damage, all) => {
     const guidance = Math.min(1, (stats.homing ?? 0) * 0.5);
     if (guidance && target.view.hp > 0)
       for (const axis of ['x', 'y', 'z'] as const) dest[axis] += (target.view[axis] - dest[axis]) * guidance;
-    a.fx('explosion', dest, radius, 16, { element: t.element || 1, owner: t.owner });
+    a.fx('explosion', dest, areaRadius(attack, radius), 16, {
+      element: t.element || 1,
+      owner: t.owner,
+      tower: t.id,
+    });
     area(a, attack, dest, radius, damage);
   });
 };

@@ -626,7 +626,7 @@ export function ultimateEffect(phase: Phase, still: boolean) {
 function reducedUltimate({ stage, p, f, k }: Phase, c: number) {
   const center = f.to ? up(point(f.to), 0.09) : p;
   const size = f.kind === 'shot' ? 0.86 : f.kind === 'beam' ? 1.33 : f.radius;
-  band(stage, center, size, c, 0.59 * clamp(4 * (1 - k)), true);
+  if (f.ultimate !== AbilityId.FallingStar) band(stage, center, size, c, 0.59 * clamp(4 * (1 - k)), true);
   if (f.kind !== 'shot')
     stage.draw(
       'ultimate dial',

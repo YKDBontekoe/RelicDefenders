@@ -1,4 +1,4 @@
-import { ClassId, WeaponId } from '../../../../packages/content/ids';
+import { AbilityId, ClassId, WeaponId } from '../../../../packages/content/ids';
 import { abilities } from '../../../../packages/content/abilities';
 import type { DisplayHero } from '../core/api';
 import type { Gesture } from '../core/showcase';
@@ -73,6 +73,7 @@ export interface ActionPose extends AttackPose {
   ready?: number;
   rotor?: number;
   ultimate?: { id: number; progress: number };
+  cast?: { ability: number; progress: number };
   kick?: number;
   shotAge?: number;
   /** Reload progress, 0 to 1. */
@@ -295,6 +296,41 @@ function releasePose(
     : undefined;
 }
 
+// Keep each wrist inside the two-bone reach. The grip, staff and its muzzle
+// share one pose. A shot keeps priority over the additive release gesture.
+function castPose(pose: Pose, ability: number, k: number, shot: number, weapon: number) {
+  const recover = 1 - clamp((k - 0.37) / 0.63);
+  const drive = sin((PI / 2) * clamp(k * 4.83)) * recover * recover * (3 - 2 * recover);
+  const recoil = sin(PI * clamp((k - 0.23) * 1.47)) * recover;
+  const weight = drive * (1 - 0.72 * shot);
+  const star = ability === AbilityId.FallingStar,
+    pull = ability === AbilityId.Singularity,
+    frost = ability === AbilityId.Hoarfrost,
+    prism = ability === AbilityId.SunPrism;
+  const sweep = sin(PI * k);
+  const turn = (drive * (pull ? -0.17 : 0.21) - 0.16 * recoil + 0.06 * sweep) * (1 - 0.79 * shot);
+  // An off-class weapon may occupy both hands. Keep both grips and their
+  // sockets intact while the chest and shoulders carry the gesture.
+  if (weapon !== WeaponId.Staff && weapon !== WeaponId.Wand) return turn * 0.81;
+  const left: V = star
+    ? [-0.29, 0.86, 0.23]
+    : pull
+      ? [-0.49 + 0.29 * recoil, 0.42, 0.47 - 0.27 * recoil]
+      : frost
+        ? [-0.61, 0.19, 0.34]
+        : prism
+          ? [-0.14, 0.39, 0.575]
+          : [-0.38, 0.52, 0.53];
+  pose.offhand = lerp(pose.offhand, left, drive * (1 - 0.31 * shot));
+  const tilt = (star ? -0.42 : frost ? 0.76 : pull ? 0.28 : 0.61) * drive - 0.36 * recoil;
+  const grip = pose.weapon;
+  grip[3] += weight * (frost ? 0.11 : prism ? -0.14 : 0.035);
+  grip[7] += weight * (star ? 0.49 : pull ? 0.23 : 0.17);
+  grip[11] += weight * (star ? -0.12 : 0.16) - 0.073 * recoil;
+  pose.weapon = multiply(grip, T(0, 0, 0, 0.33 * weight, tilt * (1 - shot), weight * (star ? 0.13 : -0.17)));
+  return turn;
+}
+
 function swingGrips(pose: Pose, angle: number) {
   const swing = around([0, 0.356, 0], 0, angle);
   pose.weapon = multiply(swing, pose.weapon);
@@ -386,6 +422,7 @@ class Equipment {
   pose!: Pose;
   release?: number[];
   lift = 0;
+  casting = 0;
 
   sample(
     hero: DisplayHero,
@@ -420,6 +457,24 @@ class Equipment {
     this.ranged = ranged;
     this.pitch = pitch;
     this.grips(action, idle, gesture, attack, steps);
+    this.casting = this.sampleCast(id, action, steps, attack);
+  }
+  private sampleCast(id: number, action: ActionPose, steps: Gait, attack: number) {
+    const { weapon, reload, kick, drawing } = this;
+    const { fall, dash } = steps;
+    return id === ClassId.Arcanist &&
+      action.cast &&
+      !action.reducedMotion &&
+      !fall &&
+      !dash &&
+      !steps.slide &&
+      !reload &&
+      !action.block &&
+      !action.guard &&
+      !action.parry &&
+      !action.celebrate
+      ? castPose(this.pose, action.cast.ability, action.cast.progress, clamp(attack + kick + drawing), weapon)
+      : 0;
   }
   private grips(action: ActionPose, idle: number, gesture: Gesture | undefined, attack: number, steps: Gait) {
     const { fall } = steps;
@@ -628,6 +683,7 @@ class HeroRig {
     const yaw =
       (ranged && action.battle ? -hipTurn : spine) * stanceWeight +
       (release?.[1] ?? 0) * lift +
+      this.equipment.casting +
       this.steps.bearing.twist +
       twist * (1 - lowered * 0.84) +
       (cut ? cut.chest - cut.hips : 0);
@@ -638,7 +694,7 @@ class HeroRig {
         0.098,
         0,
         yaw - pivot,
-        lean + (a.celebration === 2 ? 0.35 * cheer : 0),
+        lean + 0.43 * this.equipment.casting + (a.celebration === 2 ? 0.35 * cheer : 0),
         fall
           ? 0.271
           : -0.11 * bank -
@@ -1040,6 +1096,7 @@ class HeroRig {
       secondaryPose: secondary,
       head: position(matrices[J.head]),
       hand: position(matrices[J.handR]),
+      palm: at(matrices[J.handL], [0, 0.048, 0.093]),
     };
   }
 }

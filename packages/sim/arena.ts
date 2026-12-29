@@ -272,6 +272,8 @@ export interface EnemyState extends ReturnType<typeof enemyTimers> {
 /** Every secondary hit shares the same budget with the attack that launched it. */
 export interface Attack {
   owner: Member;
+  /** Confirmed cast root for visual phases, never used to resolve attacks. */
+  cast?: number;
   source: 'weapon' | 'defense' | 'spell' | 'pet' | 'environment';
   tower?: Structure;
   rally?: Rally;
@@ -541,6 +543,12 @@ export class Arena {
         | 'text'
         | 'ultimate'
         | 'weapon'
+        | 'ability'
+        | 'pet'
+        | 'casterSlot'
+        | 'cast'
+        | 'heading'
+        | 'width'
         | 'tower'
         | 'victim'
         | 'impact'

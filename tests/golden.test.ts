@@ -38,6 +38,20 @@ import protocolEightWaves from './golden.protocol-8.hashes.json' with { type: 'j
 
 import protocolNineEconomy from './golden.protocol-9.hashes.json' with { type: 'json' };
 
+import combatEffects from './golden.effects.hashes.json' with { type: 'json' };
+import type { Snapshot } from '../packages/sim/types';
+
+// Each changed combat stream has two independent checks. Gameplay digests
+// come from main (f63242f) before adding visual metadata. The complete wire
+// digest also covers every effect, projectile owner and their field order.
+const visualCases: Readonly<Record<string, { gameplay: string; wire: string }>> = combatEffects;
+function gameplayFrame(values: unknown[]) {
+  const snapshot = values[0] as Snapshot | undefined;
+  if (!snapshot?.effects) return values;
+  const projectiles = snapshot.projectiles.map(({ owner: _owner, ...p }) => p);
+  return [{ ...snapshot, effects: undefined, projectiles }, ...values.slice(1)];
+}
+
 // Isolate the reviewed stream and progression changes. Retain all other replay checks.
 const changes: Readonly<Record<string, string>> = protocolNineEconomy;
 const revised = new Set([
@@ -88,12 +102,20 @@ function golden(key: string, exercise: (record: RecordFrame) => void) {
   assert.ok(!registered.has(key), key);
   registered.add(key);
   void test('golden ' + key, () => {
+    const visual = visualCases[key];
     const hash = createHash('sha256');
     const wire = createHash('sha256');
     exercise((...values) => {
       wire.update(JSON.stringify(values)).update('\n');
-      hash.update(JSON.stringify(values, protocolSix)).update('\n');
+      hash
+        .update(visual ? JSON.stringify(gameplayFrame(values)) : JSON.stringify(values, protocolSix))
+        .update('\n');
     });
+    if (visual) {
+      assert.equal(hash.digest('hex'), visual.gameplay, key + ' gameplay before combat visuals');
+      assert.equal(wire.digest('hex'), visual.wire, key + ' with combat visuals');
+      return;
+    }
     if (revised.has(key)) {
       assert.equal(wire.digest('hex'), changes[key], key + ' on protocol 9');
       return;
@@ -203,6 +225,7 @@ for (const confirm of [true, false])
   });
 
 void test('every recorded scenario runs and every ability is exercised', () => {
+  for (const key of Object.keys(visualCases)) assert.ok(registered.has(key), key);
   assert.deepEqual(new Set(Object.keys(changes)), revised);
   assert.deepEqual(new Set(Object.keys(waves)), rebalanced);
   assert.deepEqual(registered, new Set(Object.keys(legacy)));

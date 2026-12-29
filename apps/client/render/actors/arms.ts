@@ -37,6 +37,8 @@ import {
 } from '../core/sculpt';
 
 export interface Anchor {
+  palm?: V;
+  cast?: number;
   head: V;
   hand: V;
   muzzle: V;

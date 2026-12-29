@@ -1,7 +1,11 @@
+import { CombatBudget } from './combat-budget';
+import { noise } from './combat-motion';
+import { surfaceAt, surfaces } from './surface-response';
+import { weaponImpact } from './weapon-impact';
 import { WeaponId } from '../../../../packages/content/ids';
 import { enemyById, maps } from '../../../../packages/content';
 import { impactOf, type ImpactSurface } from '../../../../packages/content/impact';
-import { waterAt, groundAt, floorAt, beneath } from '../../../../packages/content/layout';
+import { groundAt } from '../../../../packages/content/layout';
 import type { Effect } from '../../../../packages/sim/types';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
@@ -36,7 +40,33 @@ import {
 } from './sculpt';
 
 type Info = NonNullable<ReturnType<typeof impactOf>>;
-type Contact = { effect: Effect; info: Info; k: number; priority: number; depth: number; count: number };
+type Contact = {
+  effect: Effect;
+  info: Info;
+  k: number;
+  priority: number;
+  depth: number;
+  count: number;
+  owner?: string;
+};
+// Reuse the best 32 contacts, even in a snapshot with hundreds of pellets.
+// The compact impact is immutable across deltas. Verify its value on lookup
+// so the same id in another mission can never reuse an old material or yaw.
+class ContactPool {
+  readonly ordered: Contact[] = [];
+  private bits = new Int32Array(512).fill(-1);
+  private decoded: Info[] = [];
+  info(f: Effect) {
+    if (f.impact == null) return;
+    const index = f.id & 511;
+    if (this.bits[index] !== f.impact) {
+      this.decoded[index] = impactOf(f)!;
+      this.bits[index] = f.impact;
+    }
+    return this.decoded[index];
+  }
+}
+const contactPools = new WeakMap<Director, ContactPool>();
 const white = 0xffffff;
 const palette: Record<ImpactSurface, [number, number, number]> = {
   shield: [0x67d9ff, 0xd4faff, 0x5979ae],
@@ -111,6 +141,14 @@ function shine(stage: Stage, lens: Director, p: V, angle: number, r: number, c: 
   const m: M = [x[0], y[0], n[0], p[0], x[1], y[1], n[1], p[1], x[2], y[2], n[2], p[2]];
   stage.draw('contact flash', glint, m, c, opacity, 'add');
 }
+function fragment(pass: CombatBudget | undefined, p: V, dx: number, dy: number, dz: number, k: number): V {
+  const d = 0.023 + 1.743 * k - 0.823 * k * k;
+  const x = p[0] + dx * d,
+    y = p[1] + dy * d + k * (0.164 - 0.512 * k),
+    z = p[2] + dz * d;
+  return pass ? pass.point(x, y, z) : [x, y, z];
+}
+
 function hitBurst(
   stage: Stage,
   lens: Director,
@@ -120,9 +158,11 @@ function hitBurst(
   local: boolean,
 ) {
   const { effect: f, k, info, depth, count } = contact;
+  const pass = stage instanceof CombatBudget ? stage : undefined;
+  if (still && k >= 0.4) return;
   const n = outward(info),
     p = sum(point(f), scale(n, 0.054));
-  const [ember, hot, chip] = palette[info.surface];
+  const [ember] = palette[info.surface];
   const tone = info.guard
     ? ember
     : f.crit || info.weak
@@ -148,6 +188,9 @@ function hitBurst(
     if (full && !still) stage.light(sum(p, scale(n, 0.156)), tone, 0.832 * radius, power * 1.58);
   }
   if (still) return;
+  if (pass && info.source === 'weapon' && (full || local)) {
+    weaponImpact(pass, info.weapon, p, info.yaw, f, k, radius, tone, intensity);
+  }
   if (info.guard || info.broken || info.interrupt) {
     const r = radius * (0.206 + 0.476 * (1 - (1 - k) ** 3));
     stage.draw(
@@ -159,43 +202,74 @@ function hitBurst(
       'add',
     );
   }
+  hitFragments(stage, lens, pass, contact, p, n, tone, intensity, radius, big, full, local);
+}
+
+function hitFragments(
+  stage: Stage,
+  lens: Director,
+  pass: CombatBudget | undefined,
+  contact: Contact,
+  p: V,
+  n: V,
+  tone: number,
+  intensity: number,
+  radius: number,
+  big: boolean,
+  full: boolean,
+  local: boolean,
+) {
+  const { effect: f, k, info } = contact;
+  const [, hot, chip] = palette[info.surface];
   const right = unit(cross(abs(n[1]) > 0.94 ? [1, 0, 0] : UP, n));
   const up = cross(n, right);
   const seed = Math.imul(f.id, 18362);
-  const length = full ? (big ? 11 : 7) : 3;
-  const theta = random(seed)() * TAU;
+  const length = full ? (big ? 11 : 7) : pass?.crowded && !local ? 1 : 3;
+  const theta = noise(seed, 0) * TAU;
   for (let i = 0; i < length; i++) {
     // Independent streams keep survivors on their paths when an earlier
     // spark expires, leaves the screen or switches to a cheaper detail level.
-    const rand = random(seed ^ Math.imul(i + 1, 0x765cde8f));
-    const a = theta + i * 2.399 + rand() * 0.291;
-    const tangent = sum(scale(right, cos(a)), scale(up, sin(a)));
-    const speed = (0.471 + rand() * 0.751) * radius;
-    const v = sum(scale(tangent, speed), scale(n, radius * (0.18 + 0.678 * rand())));
-    const life = 0.514 + rand() * 0.474;
+    const id = seed ^ Math.imul(i + 1, 0x765cde8f);
+    const life = 0.514 + noise(id, 3) * 0.474;
     const t = clamp((k + 0.029) / life);
     if (t >= 1) continue;
-    const position = (x: number): V => {
-      const q = sum(p, scale(v, 0.023 + 1.743 * x - 0.823 * x * x));
-      q[1] += x * (0.164 - 0.512 * x);
-      return q;
-    };
-    const q = position(t);
-    if (dot(sub(q, lens.eye), lens.forward) < 0.497) continue;
+    const a = theta + i * 2.399 + noise(id, 0) * 0.291;
+    const speed = (0.471 + noise(id, 1) * 0.751) * radius;
+    const x = cos(a) * speed,
+      y = sin(a) * speed,
+      z = radius * (0.18 + 0.678 * noise(id, 2));
+    const dx = right[0] * x + up[0] * y + n[0] * z;
+    const dy = right[1] * x + up[1] * y + n[1] * z;
+    const dz = right[2] * x + up[2] * y + n[2] * z;
+    const q = fragment(pass, p, dx, dy, dz, t);
+    if (
+      (q[0] - lens.eye[0]) * lens.forward[0] +
+        (q[1] - lens.eye[1]) * lens.forward[1] +
+        (q[2] - lens.eye[2]) * lens.forward[2] <
+      0.497
+    )
+      continue;
     const opacity = intensity * clamp((1 - t) * 1.681);
     if (i % 3 === 2 && full) {
-      const size = radius * (0.028 + 0.026 * rand()) * clamp((1 - t) * 3);
+      const size = radius * (0.028 + 0.026 * noise(id, 4)) * clamp((1 - t) * 3);
       const h = info.surface === 'wood' ? 2.61 : 1.55;
       stage.draw(
         'cast off',
         shard,
-        T(...q, a, t * 12.7, t * 6.86, size, size * h, size),
+        T(...q, a, t * 12.7, t * 6.86, size, size * h, size, pass?.matrix()),
         i === 2 ? chip : tint(chip, 1.296),
       );
     } else {
-      const tail = position(max(0, t - 0.177));
+      const tail = fragment(pass, p, dx, dy, dz, max(0, t - 0.177));
       const size = radius * (i === 0 ? 0.024 : 0.017);
-      stage.draw('hit fleck', fleck, segment(tail, q, size), i % 2 ? tone : hot, opacity, 'add');
+      stage.draw(
+        'hit fleck',
+        fleck,
+        pass ? pass.between(tail, q, size) : segment(tail, q, size),
+        i % 2 ? tone : hot,
+        opacity,
+        'add',
+      );
     }
   }
   if (full && k > 0.06 && k < 0.791 && (info.surface === 'wood' || info.surface === 'armor' || info.broken))
@@ -261,6 +335,105 @@ function breakApart(stage: Stage, lens: Director, contact: Contact, full: boolea
   if (full) halo(stage, lens, sum(p, [0, k * height, 0]), radius * 0.432, tone, alpha * 0.374);
 }
 
+function hitPriority(f: Effect, info: Info, me: string, depth: number, k: number) {
+  const close = depth < 21;
+  return (
+    (f.owner === me ? (info.source === 'weapon' ? 31 : 15) : 0) +
+    (info.weak || f.crit ? 8 : 0) +
+    (info.broken || info.interrupt ? 11 : 0) +
+    (f.kind === 'death' ? 6 : 0) +
+    (close ? 7 : 0) -
+    k
+  );
+}
+
+function insertContact(
+  ordered: Contact[],
+  length: number,
+  maxImpacts: number,
+  f: Effect,
+  info: Info,
+  priority: number,
+  depth: number,
+  k: number,
+  owner: string | undefined,
+) {
+  let slot = 0;
+  for (; slot < length; slot++) {
+    const prev = ordered[slot],
+      p = prev.effect;
+    if (
+      (p.victim ?? p.id) === (f.victim ?? f.id) &&
+      p.start === f.start &&
+      p.kind === f.kind &&
+      prev.owner === owner &&
+      prev.info.source === info.source
+    )
+      break;
+  }
+  const matched = slot < length;
+  if (matched) {
+    const prev = ordered[slot];
+    if (f.id !== prev.effect.id) prev.count++;
+    if (prev.priority >= priority) return length;
+  } else if (length === maxImpacts) {
+    slot = length - 1;
+    if (ordered[slot].priority >= priority) return length;
+  } else length++;
+  const row = ordered[slot] ?? { effect: f, info, k, priority, depth, count: 1 };
+  if (!matched) row.count = 1;
+  row.effect = f;
+  row.info = info;
+  row.k = k;
+  row.priority = priority;
+  row.depth = depth;
+  row.owner = owner;
+  while (slot && ordered[slot - 1].priority < priority) {
+    ordered[slot] = ordered[slot - 1];
+    slot--;
+  }
+  ordered[slot] = row;
+  return length;
+}
+
+function collectContacts(
+  pool: ContactPool,
+  lens: Director,
+  effects: Effect[],
+  tick: number,
+  me: string,
+  overhead: boolean,
+  crowded: boolean,
+  maxImpacts: number,
+) {
+  let length = 0;
+  const { eye, forward, right, up } = lens;
+  const tangent = Math.tan(lens.fov * 0.5);
+  const aspect = lens.width / lens.height;
+  for (const f of effects) {
+    if ((f.kind !== 'spark' && f.kind !== 'death') || tick < f.start || tick >= f.end) continue;
+    const x = f.x - eye[0],
+      y = f.y - eye[1],
+      z = f.z - eye[2];
+    const depth = x * forward[0] + y * forward[1] + z * forward[2];
+    if (depth < 0.47 || (!overhead && depth > 59)) continue;
+    if (
+      depth > 3.1 &&
+      (abs(x * right[0] + y * right[1] + z * right[2]) > depth * tangent * aspect ||
+        abs(x * up[0] + y * up[1] + z * up[2]) > depth * tangent)
+    )
+      continue;
+    const info = pool.info(f);
+    if (!info) continue;
+    const k = clamp((tick - f.start) / max(1, f.end - f.start));
+
+    const priority = hitPriority(f, info, me, depth, k);
+    const owner = crowded && f.owner !== me && info.source !== 'weapon' ? '' : f.owner;
+    length = insertContact(pool.ordered, length, maxImpacts, f, info, priority, depth, k, owner);
+  }
+  return length;
+}
+
 /** Coalesce pellets before spending any particle budget. New, nearby player
  * hits win over peripheral volleys. All hit positions and kill decisions
  * come from the server. No prediction can produce a damage response. */
@@ -273,41 +446,28 @@ export function confirmedContacts(
   me: string,
   overhead = false,
 ) {
-  const grouped = new Map<string, Contact>();
-  for (const f of effects) {
-    if ((f.kind !== 'spark' && f.kind !== 'death') || tick < f.start || tick >= f.end) continue;
-    const info = impactOf(f);
-    if (!info) continue;
-    const k = clamp((tick - f.start) / max(1, f.end - f.start));
-    const depth = dot(sub(point(f), lens.eye), lens.forward);
-    if (depth < 0.47 || (!overhead && depth > 59)) continue;
-    if (depth > 3.1 && !lens.project(f.x, f.y, f.z).visible) continue;
-    const close = depth < 21;
-    const priority =
-      (f.owner === me ? (info.source === 'weapon' ? 31 : 15) : 0) +
-      (info.weak || f.crit ? 8 : 0) +
-      (info.broken || info.interrupt ? 11 : 0) +
-      (f.kind === 'death' ? 6 : 0) +
-      (close ? 7 : 0) -
-      k;
-    const key = [f.kind, f.owner, info.source, f.victim ?? f.id, f.start].join(':');
-    const prev = grouped.get(key);
-    if (prev && prev.priority >= priority) {
-      prev.count++;
-      continue;
-    }
-    grouped.set(key, { effect: f, k, info, depth, count: (prev?.count ?? 0) + 1, priority });
+  const pass = stage instanceof CombatBudget ? stage : undefined;
+  const low = e.low || pass?.level === 0;
+  const crowded = !!pass?.crowded;
+  const maxImpacts = overhead || e.still ? 8 : low ? (crowded ? 7 : 12) : crowded ? 12 : 32;
+  let pool = contactPools.get(lens);
+  if (!pool) {
+    pool = new ContactPool();
+    contactPools.set(lens, pool);
   }
-  const maxImpacts = overhead ? 8 : e.low ? 12 : 32;
-  const ordered = [...grouped.values()];
-  if (ordered.length > 6) ordered.sort((a, b) => b.priority - a.priority);
-  for (let i = 0; i < min(ordered.length, maxImpacts); i++) {
+  const { ordered } = pool;
+  const length = collectContacts(pool, lens, effects, tick, me, overhead, crowded, maxImpacts);
+  for (let i = 0; i < length; i++) {
     const c = ordered[i],
       f = c.effect;
-    const full = !e.low && !overhead && c.depth < 34 && i < 11;
+    const full = !low && !overhead && c.depth < 34 && i < (crowded ? (pass?.level === 1 ? 2 : 4) : 11);
+    pass?.source(
+      c.info.source === 'defense' ? 0.15 : c.info.source === 'pet' ? 0.35 : f.owner === me ? 0.5 : 0.25,
+    );
     if (f.kind === 'death') breakApart(stage, lens, c, full, !!e.still || overhead);
     else hitBurst(stage, lens, c, full, !!e.still || overhead, f.owner === me);
   }
+  pass?.source(0.5);
 }
 
 /** A terminal world contact is much smaller than a confirmed enemy hit.
@@ -315,25 +475,20 @@ export function confirmedContacts(
  * without a face nearby never produce a damage-like response. */
 export function surfaceDust(stage: Stage, lens: Director, p: V, k: number, seed: number) {
   if (k > 0.823 || dot(sub(p, lens.eye), lens.forward) < 1.17) return;
-  const [x, y, z] = p;
-  const water = waterAt(lens.layout, x, z);
-  const floor = groundAt(lens.layout, x, z, y + 0.062);
-  const splash = water && floor < water.y && abs(y - water.y) < 0.374;
-  if (
-    !splash &&
-    abs(floor - y) > 0.073 &&
-    !lens.layout.solids.some(
-      (s) => beneath(s, x, z, 0.027) && y >= s.y - 0.03 && y <= floorAt(s, x, z) + 0.05,
-    )
-  )
-    return;
-  const tone = splash ? 0x9aeaff : 0xc2a685;
-  const q: V = [x, splash ? water.y : y + 0.031, z];
-  haze(stage, lens, sum(q, [0, 0.181 * k, 0]), 0.147 + k * 0.23, tone, (1 - k) * 0.643);
+  const map = stage instanceof CombatBudget ? stage.map : Number(lens.layoutKey.split('/')[0]);
+  const hit = surfaceAt(lens.layout, map, ...p);
+  if (!hit.supported) return;
+  const preset = surfaces[hit.type];
+  const q = hit.point;
+  haze(stage, lens, sum(q, scale(hit.normal, 0.181 * k)), 0.147 + k * 0.23, preset.dust, (1 - k) * 0.643);
   for (let i = 0; i < 3; i++) {
     const a = seed * 1.671 + i * 2.398;
-    const v = sum(q, [sin(a) * k * 0.393, (0.629 + 0.21 * sin(i)) * k - 0.796 * k * k, cos(a) * k * 0.397]);
-    if (splash) mote(stage, v, 0.026, tone, (1 - k) * 0.78, 1.774, a);
-    else stage.draw('cast off', shard, T(...v, a, k * 7, 0, 0.022 * (1 - k)), tone);
+    const v = sum(q, scale(hit.normal, (0.629 + 0.21 * sin(i)) * k - 0.65 * k * k));
+    v[0] += sin(a) * k * 0.393;
+    v[2] += cos(a) * k * 0.397;
+    const w = 0.034 * (1 - k);
+    const m = T(...v, a, k * 7, 0, w, w * preset.length, w);
+    if (stage instanceof CombatBudget) stage.put(preset.debris, m, preset.chip, 1 - k);
+    else stage.draw(preset.debris.key, preset.debris.mesh, m, preset.chip, 1 - k, preset.debris.layer);
   }
 }

@@ -41,17 +41,28 @@ export async function createRenderer(
     makePipeline(canvas, onLost, multisample),
     import('../world/realms/scenery'),
   ]);
-  const scenery = new Scenery();
+  return bindRenderer(canvas, stage, multisample, new Scenery());
+}
+
+/** Share the display driver with fixed-step WebGPU captures. */
+export function bindRenderer(
+  canvas: HTMLCanvasElement,
+  stage: Awaited<ReturnType<typeof makePipeline>>,
+  multisample: boolean,
+  scenery: import('../world/realms/scenery').Scenery,
+  clock = performance.now.bind(performance),
+): Renderer {
   let targets: RealmTarget[] = [];
   const touch = matchMedia('(any-pointer: coarse)');
   const camera = new Director();
   const game = new MissionScene();
-  let last = performance.now(),
+  let inMission = false;
+  let last = clock(),
     time = 0,
     dead = false;
   const frame = (view: View) => {
     if (dead) return false;
-    const now = performance.now(),
+    const now = clock(),
       dt = clamp((now - last) * 0.001, 0.0001, 0.075);
     last = now;
     const w = canvas.clientWidth,
@@ -63,6 +74,7 @@ export async function createRenderer(
     if (stage.pending) return false;
     const low = !!view.lowEffects;
     const menu = view.mode !== 'mission';
+    inMission = !menu;
     const portrait = menu || camera.dialogueBlend > 0.019;
     const res = surfaceScale(
       w,
@@ -95,6 +107,8 @@ export async function createRenderer(
       focus,
       dialogue: camera.dialogueBlend,
       still: view.reducedMotion,
+      gpuFrameMs: stage.engine.gpuFrameTimeMs,
+      touch: touch.matches,
     };
     stage.reset(env);
     targets = [];
@@ -121,7 +135,7 @@ export async function createRenderer(
     aim: (x, y) => camera.aim(x, y),
     lineOfSight: (from, to) => camera.lineOfSight(from, to),
     fireAim: () => camera.fireAim(),
-    stats: stage.stats,
+    stats: () => ({ ...stage.stats(), combat: inMission ? { ...game.combat.stats } : undefined }),
     dispose() {
       if (dead) return;
       dead = true;

@@ -24,7 +24,7 @@ import {
   toward,
   within,
 } from './arena';
-import { area, control, damageZone, hit, hostileArea, originAttack } from './damage';
+import { area, areaRadius, control, damageZone, hit, hostileArea, originAttack } from './damage';
 import { clamp, direction, dist2, HZ, plus, slideBody } from './move';
 import { charge as chargeUltimate, haste } from './party';
 import type { Input, Projectile } from './types';
@@ -115,6 +115,14 @@ export function aimPoint(a: Arena, m: Member, range: number, ground = true) {
   if (ground && !lock && !inField(a.scene, dest.x, dest.z)) return a.nav.nearest(dest);
   return dest;
 }
+function weaponBlast(a: Arena, attack: Attack, p: Point, radius: number, life: number, x: number, z: number) {
+  a.fx('explosion', p, areaRadius(attack, radius), life, {
+    owner: attack.owner.view.id,
+    element: attack.element || 1,
+    weapon: attack.weapon,
+    heading: Math.round((Math.atan2(x, z) * 128) / Math.PI) & 255,
+  });
+}
 /**
  * Trace a shot along a unit direction, stopping at terrain. Resolve contacts in distance order and
  * reduce damage after each penetration. Range and optional blast radius use metres.
@@ -151,10 +159,14 @@ export function shoot(
     to: dest,
     owner: attack.owner.view.id,
     element: attack.element,
-    ...(attack.source === 'weapon' ? { weapon: attack.weapon } : {}),
+    ...(attack.source === 'weapon'
+      ? { weapon: attack.weapon }
+      : attack.source === 'spell'
+        ? { ability: attack.weapon, cast: attack.cast }
+        : {}),
   });
   if (radius > 0) {
-    a.fx('explosion', dest, radius, 13, { owner: attack.owner.view.id, element: attack.element || 1 });
+    weaponBlast(a, attack, dest, radius, 13, d.x, d.z);
     area(a, attack, dest, radius, damage * 0.7);
   }
 }
@@ -176,6 +188,7 @@ function launch(
     id: a.uid(),
     kind,
     ...at(attack.origin),
+    owner: attack.owner.view.id,
     vx: d.x * speed,
     vy: d.y * speed + (kind === 'grenade' ? 6 : 0),
     vz: d.z * speed,
@@ -196,7 +209,7 @@ function launch(
 }
 function detonate(a: Arena, s: Shell) {
   if (s.attack && s.radius > 0) {
-    a.fx('explosion', s.view, s.radius, 16, { element: s.view.element || 1, owner: s.attack.owner.view.id });
+    weaponBlast(a, s.attack, s.view, s.radius, 16, s.view.vx, s.view.vz);
     area(a, s.attack, s.view, s.radius, s.damage);
   } else if (s.view.hostile) hostileArea(a, s.view, s.radius, s.damage);
   s.age = s.duration;
@@ -305,7 +318,7 @@ function melee(a: Arena, attack: Attack, power: number, range: number, alt: bool
     const d = direction(p.yaw);
     slideBody(p, a.scene, d.x * 6, d.z * 6, false, { world: a.world, decor: m.decor });
     p.dodgeTicks = 6;
-    a.fx('dash', attack.origin, 1, 13, { owner: p.id, to: p });
+    a.fx('dash', attack.origin, 1, 13, { owner: p.id, weapon: id, to: p });
   }
   if (alt && id === WeaponId.Scythe) attack.drain = 25;
   const shock = alt && id === WeaponId.Hammer;
@@ -342,7 +355,11 @@ function guard(a: Arena, m: Member) {
     tool = equipped(m);
   if (!h.block) {
     h.draw = 0;
-    a.fx('shield', at(p, 1), 1.35, 12, { owner: p.id });
+    a.fx('shield', at(p, 1), 1.35, 12, {
+      owner: p.id,
+      weapon: tool.id,
+      heading: Math.round((p.yaw * 128) / Math.PI) & 255,
+    });
     for (const e of a.foes)
       if (e.view.tell > 0 && close(p, e.view, 4) && Math.abs(deltaAngle(toward(p, e.view), p.yaw)) < 1.6) {
         const attack = originAttack(m, 'weapon', tool, 0, p);
@@ -497,7 +514,7 @@ const projectilesByWeapon: CatalogTable<typeof WeaponId, ProjectileHandler | nul
     const p = attack.owner.view;
     if (useAlt) {
       const dest = aimPoint(a, attack.owner, range);
-      a.fx('mark', dest, 4.6, 14, { owner: p.id });
+      a.fx('mark', dest, areaRadius(attack, 4.6), 14, { owner: p.id, weapon: attack.weapon });
       a.after(13, () => {
         for (let k = 0; k < 8; k++) {
           const offset = plus(dest, direction((k * Math.PI) / 4), 2);
@@ -515,10 +532,9 @@ const projectilesByWeapon: CatalogTable<typeof WeaponId, ProjectileHandler | nul
     else launch(a, attack, d, damage, 'orb', 32, 2.2);
   },
   [WeaponId.Wand]: (a, attack, d, range, damage, useAlt) => {
-    const p = attack.owner.view;
     if (useAlt) {
       const dest = aimPoint(a, attack.owner, range);
-      a.fx('explosion', dest, 5, 16, { element: attack.element, owner: p.id });
+      weaponBlast(a, attack, dest, 5, 16, d.x, d.z);
       area(a, attack, dest, 5, damage * 4.6);
     } else shoot(a, attack, d, range, damage);
   },

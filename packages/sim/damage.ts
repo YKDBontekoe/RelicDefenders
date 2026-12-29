@@ -1,6 +1,6 @@
 import { exposureNames } from '../content/cues';
 import { tickEnemy } from './timers';
-import { ClassId, DefenseId, EnemyId, BossId, ModifierId, ElementId } from '../content/ids';
+import { AbilityId, ClassId, DefenseId, EnemyId, BossId, ModifierId, ElementId } from '../content/ids';
 import { reactions, defenses, enemyById } from '../content';
 import { packImpact } from '../content/impact';
 import type { Point } from '../content/layout';
@@ -413,7 +413,7 @@ function reactToElement(a: Arena, attack: Attack, e: EnemyState, amount: number,
   e.element = 0;
   e.until = 0;
   const { name: label, kind: cueKind } = reactions[index];
-  a.fx('shock', centerOf(e.view), 2.25, 18, {
+  a.fx('shock', centerOf(e.view), cueKind === 'blast' ? areaRadius(attack, 4.2) : 2.25, 18, {
     element: k,
     text: label,
     cueKind,
@@ -452,7 +452,11 @@ export function ignite(a: Arena, attack: Attack, p: Point) {
   for (const zone of a.zones)
     if (zone.kind === 'gas' && zone.effect.end > a.tick && within(zone.effect, p, zone.effect.radius)) {
       zone.effect.end = a.tick;
-      a.fx('explosion', zone.effect, 5.6, 18, { element: 1, text: 'Ignited', cueKind: 'ignited' });
+      a.fx('explosion', zone.effect, areaRadius(attack, 5.6), 18, {
+        element: 1,
+        text: 'Ignited',
+        cueKind: 'ignited',
+      });
       area(a, attack, zone.effect, 5.6, 168, 1);
     }
 }
@@ -643,7 +647,7 @@ function secondaryHits(a: Arena, attack: Attack, e: EnemyState, amount: number, 
   if (stats.echoes && v.hp > 0)
     hit(a, { ...attack, element: (attack.element % 4) + 1 }, e, amount * 0.17 * Math.min(3, stats.echoes), 1);
   if (crit && stats.critBlast) {
-    a.fx('explosion', v, 3.5, 12, { element: 1 });
+    a.fx('explosion', v, areaRadius(attack, 3.5), 12, { element: 1 });
     area(a, attack, v, 3.5, amount * 0.28 * Math.min(3, stats.critBlast), 1);
   }
   if (crit && stats.chainOnCrit) chain(a, { ...attack, element: 3 }, e, amount * 0.6, 3, 8, 1);
@@ -728,12 +732,18 @@ export function hit(
   if (depth === 0 && attack.budget.left > 0) secondaryHits(a, attack, e, amount, crit);
   return amount;
 }
+
+/** Return the splash-adjusted radius in metres shared by area damage and its visible boundary. */
+export function areaRadius(attack: Attack, radius: number) {
+  return radius * bonus(attack.stats, 'splash', 0.4, 2.2);
+}
+
 /**
  * Scale the blast radius in metres and visit foes in arena order while hit budget remains. Only a
  * primary blast can ignite gas or directly damage nearby zones.
  */
 export function area(a: Arena, attack: Attack, p: Point, radius: number, power: number, depth = 0) {
-  const r = radius * bonus(attack.stats, 'splash', 0.4, 2.2);
+  const r = areaRadius(attack, radius);
   if (attack.element === ElementId.Fire && depth === 0) ignite(a, attack, p);
   for (const e of a.foes) {
     if (!attack.budget.left) break;
@@ -771,14 +781,27 @@ export function chain(
       }
     if (!pick) break;
     used.add(pick);
-    a.fx('bolt', centerOf(prev.view), 0.12, 8, {
-      to: centerOf(pick.view),
-      element: attack.element,
-      owner: attack.owner.view.id,
-    });
+    const fork =
+      attack.cast != null &&
+      attack.source === 'spell' &&
+      attack.weapon === AbilityId.ForkedSpark &&
+      depth === 0;
+    a.fx(
+      'bolt',
+      centerOf(prev.view),
+      0.12,
+      8,
+      {
+        ...(fork ? { ability: AbilityId.ForkedSpark, cast: attack.cast } : {}),
+        to: centerOf(pick.view),
+        element: attack.element,
+        owner: attack.owner.view.id,
+      },
+      fork,
+    );
     hit(a, attack, pick, power, depth, false, { origin: centerOf(prev.view) });
     if (burst) {
-      a.fx('explosion', pick.view, 2.6, 10, { element: 3 });
+      a.fx('explosion', pick.view, areaRadius(attack, 2.6), 10, { element: 3 });
       area(a, attack, pick.view, 2.6, power * 0.3, depth + 1);
     }
     prev = pick;

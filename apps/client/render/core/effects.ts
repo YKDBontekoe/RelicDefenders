@@ -1,3 +1,9 @@
+import { arcanist, arcanistSkill } from './arcanist';
+import { CombatBudget, intensity } from './combat-budget';
+import { detonate, weaponAction } from './detonation';
+import { drawResidue } from './surface-response';
+import { tracer } from './ribbons';
+export { tracer } from './ribbons';
 import { WeaponId, DefenseId, AbilityId } from '../../../../packages/content/ids';
 import { abilities } from '../../../../packages/content/abilities';
 import type { TowerSockets } from '../defenses/fortifications';
@@ -189,47 +195,6 @@ function sparks(stage: Stage, p: V, c: number, k: number, size: number, count: n
     line(stage, at(max(0, k - 0.122)), v, max(0.007, size * 0.014), i % 4 ? c : 0xffdc83, 1 - k * 0.812);
     if (i % 3 === 0) mote(stage, v, max(0.014, size * 0.031), c, 1 - k, 1.618, a, a + 3 * k);
   }
-}
-/** A single tapered ribbon avoids the double brightness of both sides of
- * a tube. Clip in view space first so a beam passing behind the camera
- * never projects a giant triangle across the near plane. */
-export function tracer(
-  stage: Stage,
-  lens: Director,
-  from: V,
-  to: V,
-  radius: number,
-  c: number,
-  alpha: number,
-  beam = false,
-) {
-  const front = 0.25;
-  const a = sub(from, lens.eye),
-    b = sub(to, lens.eye);
-  const da = dot(a, lens.forward),
-    db = dot(b, lens.forward);
-  if (max(da, db) <= front || !(radius > 0) || alpha < 0.005) return;
-  const start = da < front ? lerp(from, to, (front - da) / (db - da)) : from;
-  const end = db < front ? lerp(to, from, (front - db) / (da - db)) : to;
-  const projected = sub(scale(b, da), scale(a, db));
-  const across = cross(projected, lens.forward);
-  if (dot(across, across) < 1e-10) return;
-  const side = unit(across);
-  const span = sub(end, start);
-  const pixelRadius = (beam ? 7.79 : 2.37) * clamp(lens.height / 842, 1, 1.56);
-  const slope = (2 * Math.tan(lens.fov / 2) * pixelRadius) / lens.height;
-  const u = scale(side, min(radius, max(front, da) * slope));
-  const v = scale(side, min(radius, max(front, db) * slope));
-  stage.draw(
-    beam ? 'energy ribbon' : 'tracer',
-    (s) => {
-      s.quad([-1, 0, 0], [1, 0, 0], [0, 1, 1], [0, 1, -1], white, beam ? Mat.Beam : Mat.Tracer);
-    },
-    [u[0], span[0], v[0], start[0], u[1], span[1], v[1], start[1], u[2], span[2], v[2], start[2]],
-    c,
-    alpha,
-    'add',
-  );
 }
 function arrow(s: Sculpt) {
   s.rod([0, 0, -0.7], [0, 0, 0.046], 0.024, wood, Mat.Wood, 0.024, 6);
@@ -489,10 +454,35 @@ function portal(
   }
 }
 
+function directed(f: Effect) {
+  if (f.hostile) return false;
+  return (
+    f.kind === 'explosion' ||
+    (f.ultimate != null && !!abilities[f.ultimate]?.ultimate) ||
+    arcanistSkill(f.ability) ||
+    (f.kind === 'shock' && f.cueKind != null) ||
+    (f.weapon != null && (f.kind === 'dash' || f.kind === 'shield' || f.kind === 'mark'))
+  );
+}
+function critical(f: Effect) {
+  return (
+    f.hostile ||
+    f.kind === 'warn' ||
+    f.kind === 'wedge' ||
+    f.kind === 'anchor' ||
+    f.kind === 'portal' ||
+    f.kind === 'loot' ||
+    f.kind === 'mana' ||
+    f.kind === 'revive' ||
+    f.kind === 'tether'
+  );
+}
+
 /** Effects consume replicated lifetimes. Predicted feedback is restricted to the
  * local muzzle, recoil and pose. Damage, explosions and hits always originate
  * from the simulation, including in an offline run. */
 export class EffectPass {
+  readonly combat = new CombatBudget();
   private readonly volleys = new Map<string, number>();
   private dust = 0;
   private arrows = 0;
@@ -524,12 +514,22 @@ export class EffectPass {
     tick: number,
     anchors: Map<string, Anchor>,
     mounts: Map<number, TowerSockets>,
+    prepared?: CombatBudget,
   ) {
     const snap = view.snapshot;
-    const low = !!view.overhead || e.low;
+    const pass = prepared ?? this.combat.begin(stage, lens, view, e, tick);
+    if (prepared) pass.resume();
+    const low = pass.level === 0;
     const time = e.time;
-    for (const s of snap.projectiles) projectile(stage, lens, s, time, low || !!e.still);
-    confirmedContacts(stage, lens, e, tick, snap.effects, view.me, !!view.overhead);
+    pass.source(0.5);
+    drawResidue(pass);
+    for (const f of snap.effects) {
+      if (!directed(f)) continue;
+      // The replicated pull owns the full gravity effect. Its simultaneous
+      // damage pulse must not take up a second density slot.
+      if (f.kind === 'shock' && f.ability === AbilityId.Singularity) continue;
+      pass.queue(f, view.me);
+    }
 
     this.dust = this.arrows = this.weight = 0;
     this.volleys.clear();
@@ -540,17 +540,57 @@ export class EffectPass {
     this.anchors = anchors;
     this.time = time;
     this.low = low;
+    this.drawPrioritized(pass, tick);
+    for (const s of snap.projectiles)
+      projectile(
+        s.hostile ? stage : pass.source(s.owner === view.me ? 0.5 : 0.25),
+        lens,
+        s,
+        time,
+        low || !!e.still,
+      );
+    confirmedContacts(pass, lens, e, tick, snap.effects, view.me, !!view.overhead);
     for (const f of snap.effects) {
+      if (directed(f) || tick < f.start) continue;
       const k = eventTime(f, tick);
       if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
-      if (f.ultimate != null && abilities[f.ultimate]?.ultimate) {
-        this.ultimate(f, k, tick);
-        continue;
-      }
+      this.stage = critical(f) ? stage : pass.source(intensity(f, view.me));
       this.prepare(f, k, mounts);
       this.event(f, k);
     }
+    pass.finish();
     if (view.drops?.length) drawEquipment(stage, lens, e, view.drops, low);
+  }
+  private drawPrioritized(pass: CombatBudget, tick: number) {
+    const { view, anchors } = this;
+    const count = pass.sort();
+    for (let i = 0; i < count; i++) {
+      const f = pass.select(i);
+      if (!f) continue;
+      const k = eventTime(f, tick);
+      const ability = f.ultimate ?? f.ability;
+      if (arcanistSkill(ability)) {
+        const anchor = f.owner ? anchors.get(f.owner) : undefined;
+        const root = f.kind === 'summon' ? f.id : f.cast;
+        arcanist(pass.source(0.5), f, k, root != null && anchor?.cast === root ? anchor : undefined);
+        if (
+          f.ultimate === AbilityId.FallingStar &&
+          f.kind === 'summon' &&
+          (!pass.crowded || f.owner === view.me)
+        ) {
+          this.stage = pass.source(pass.strength * 0.5);
+          this.ultimate(f, k, tick);
+        }
+      } else if (
+        (f.kind === 'explosion' && f.ultimate !== AbilityId.Transmutation) ||
+        (f.kind === 'shock' && f.cueKind != null)
+      ) {
+        detonate(pass.source(0.5), f, k);
+      } else if (f.ultimate != null) {
+        this.stage = pass.source(0.5 * pass.strength);
+        this.ultimate(f, k, tick);
+      } else weaponAction(pass.source(0.5), f, k);
+    }
   }
   private ultimate(f: Effect, k: number, tick: number) {
     const { stage, lens, view, e, anchors, low } = this;
@@ -567,7 +607,7 @@ export class EffectPass {
       if (++this.arrows > (low ? 12 : 32)) return;
     }
     const p = ground(lens.layout, f, 0.09);
-    const detail = !low && !e.still && near(lens, p, 38);
+    const detail = !low && !e.still && near(lens, p, 38) && (!this.combat.crowded || f.owner === view.me);
     const caster = f.kind === 'summon' && f.owner ? anchors.get(f.owner) : undefined;
     const yaw =
       caster && f.ultimate === AbilityId.Citadel
@@ -595,7 +635,12 @@ export class EffectPass {
     const r = max(f.radius, 0.12),
       fade = 1 - k;
     const inspect = near(lens, a, 24);
-    const detail = inspect && !low && !e.still && this.weight < 132;
+    const detail =
+      inspect &&
+      !low &&
+      !e.still &&
+      this.weight < 132 &&
+      (!this.combat.crowded || f.hostile || f.owner === this.view.me);
     this.weight += inspect ? 1 : 0.249;
 
     this.mount = mount;
@@ -882,6 +927,7 @@ export class EffectPass {
     const progress = slam?.tick === f.start ? slam.progress : 1;
     const u = e.still ? k : max((k - 0.59) / 0.41, min(k, (progress - 0.33) / 0.196));
     if (!e.still && u <= 0) return;
+    if (stage instanceof CombatBudget) weaponAction(stage, f, u);
     const yaw = atan2(b[0] - a[0], b[2] - a[2]);
     const hammer = f.weapon === WeaponId.Hammer;
     const reach = e.still ? r : max(0.1, r * (1 - (1 - u) ** 1.55));

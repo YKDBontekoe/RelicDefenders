@@ -12,10 +12,11 @@ import {
   alive,
   buildOf,
   bonus,
+  centerOf,
   close,
   inPlay,
 } from './arena';
-import { area, chain, controlWindow, creditControl, hit, ignite, originAttack } from './damage';
+import { area, areaRadius, chain, controlWindow, creditControl, hit, ignite, originAttack } from './damage';
 import { accelerate, charge, empower, fortify, grantResource, heal, mend, revive } from './party';
 import { direction, HZ, plus, slideBody } from './move';
 import { aimPoint, shoot } from './weapons';
@@ -52,7 +53,21 @@ function line(a: Arena, attack: Attack, range: number, width: number, damage: nu
   const p = attack.owner.view,
     dir = direction(p.yaw);
   const length = a.physics.trace(at(p, 1), dir, range)?.t ?? range;
-  a.fx('beam', at(p, 1), 0.3, 12, { owner: p.id, to: plus(at(p, 1), dir, length), element: attack.element });
+  a.fx(
+    'beam',
+    at(p, 1),
+    0.3,
+    12,
+    {
+      owner: p.id,
+      to: plus(at(p, 1), dir, length),
+      element: attack.element,
+      width,
+      cast: attack.cast,
+      ...(attack.source === 'spell' ? { ability: attack.weapon } : { pet: attack.weapon }),
+    },
+    true,
+  );
   for (const e of a.foes) {
     const x = e.view.x - p.x,
       z = e.view.z - p.z,
@@ -63,7 +78,9 @@ function line(a: Arena, attack: Attack, range: number, width: number, damage: nu
 }
 function barrage(a: Arena, attack: Attack, p: Point, count: number, radius: number, damage: number) {
   const battery = attack.weapon === AbilityId.SkyBattery;
-  const source = battery ? { ultimate: AbilityId.SkyBattery } : {};
+  const source = battery
+    ? { ultimate: AbilityId.SkyBattery, cast: attack.cast }
+    : { ability: attack.weapon, cast: attack.cast };
   a.fx('mark', p, radius, count * 4 + 10, {
     ...source,
     owner: attack.owner.view.id,
@@ -85,7 +102,14 @@ function barrage(a: Arena, attack: Attack, p: Point, count: number, radius: numb
         },
         battery,
       );
-      a.fx('explosion', dest, radius * 0.57, 12, { ...source, element: attack.element }, battery);
+      a.fx(
+        'explosion',
+        dest,
+        areaRadius(attack, radius * 0.57),
+        12,
+        { ...source, element: attack.element, owner: attack.owner.view.id },
+        true,
+      );
       area(a, attack, dest, radius * 0.57, damage);
     });
   }
@@ -104,12 +128,21 @@ function pet(a: Arena, m: Member) {
   const pack = a.foes.filter((e) => e.view.hp > 0 && close(target, e.view, 8));
   const time = Math.round(150 * bonus(stats, 'duration'));
   h.cooldowns[5] = Math.ceil((spec.cooldown * HZ) / bonus(stats, 'petCooldown'));
-  a.fx('summon', at(p, 1.8), 1.2, 18, {
-    element: attack.element,
-    text: spec.ability,
-    cueKind: 'companion',
-    owner: p.id,
-  });
+  attack.cast = a.fx(
+    'summon',
+    at(p, 1.8),
+    1.2,
+    18,
+    {
+      element: attack.element,
+      text: spec.ability,
+      cueKind: 'companion',
+      owner: p.id,
+      pet: tool.id,
+      casterSlot: p.active,
+    },
+    true,
+  ).id;
   companions[tool.id]({ a, m, p, attack, power, target, pack, time, stats });
   return null;
 }
@@ -261,22 +294,39 @@ function prepareCast(
   const near = (friend: Member) => inPlay(friend) && close(friend.view, p, r);
   const dir = direction(p.yaw);
   const friends = [...a.members.values()].filter(near);
-  const source = ult ? { ultimate: id } : {};
+  const skillId = ult ? { ultimate: id } : { ability: id };
   // Keep the cast light through the delayed meteor and final orbital strike.
   const lightTicks = id === AbilityId.FallingStar ? 44 : id === AbilityId.SkyBattery ? 58 : 32;
-  a.fx('summon', at(p, 0.6), 1, ult ? lightTicks : 15, {
-    ...source,
-    owner: p.id,
-    element: attack.element,
-    text: skill.name,
-    cueKind: 'ability',
-  });
+  const root = a.fx(
+    'summon',
+    at(p, 0.6),
+    1,
+    ult ? lightTicks : 15,
+    {
+      ...skillId,
+      casterSlot: p.active,
+      owner: p.id,
+      element: attack.element,
+      text: skill.name,
+      cueKind: 'ability',
+    },
+    true,
+  );
+  attack.cast = root.id;
+  const source = { ...skillId, cast: root.id };
   function impact(
     where: Point,
     damage = power,
     kind: 'explosion' | 'freeze' | 'shock' | 'burn' | 'ring' | 'mark' = 'explosion',
   ) {
-    a.fx(kind, where, r, ult ? 32 : 18, { ...source, element: attack.element, owner: p.id });
+    a.fx(
+      kind,
+      where,
+      areaRadius(attack, r),
+      ult ? 32 : 18,
+      { ...source, element: attack.element, owner: p.id },
+      true,
+    );
     area(a, attack, where, r, damage);
   }
   return {
@@ -296,6 +346,7 @@ function prepareCast(
     dir,
     friends,
     source,
+    root,
     impact,
   };
 }
@@ -351,19 +402,20 @@ const casts: CatalogTable<typeof AbilityId, CastHandler> = {
     attack.freeze = 78;
     impact(dest, power, 'freeze');
   },
-  [AbilityId.ForkedSpark]: ({ a, attack, r, power, dest, atTarget, impact }) => {
+  [AbilityId.ForkedSpark]: ({ a, root, attack, r, power, dest, atTarget, impact }) => {
     if (atTarget[0]) {
-      hit(a, attack, atTarget[0], power);
+      const first = centerOf(atTarget[0].view);
+      if (hit(a, attack, atTarget[0], power)) root.to = first;
       chain(a, attack, atTarget[0], power, 7, r, 0);
     } else impact(dest, power, 'shock');
   },
   [AbilityId.SunPrism]: ({ a, attack, r, power }) => {
     line(a, attack, 36, r, power);
   },
-  [AbilityId.Singularity]: ({ a, p, attack, r, power, dest, atTarget, impact }) => {
+  [AbilityId.Singularity]: ({ a, source, p, attack, r, power, dest, atTarget, impact }) => {
     for (const e of atTarget) attract(a, e, dest, 0.92);
     attack.root = 48;
-    a.fx('pull', dest, r, 40, { owner: p.id, element: 3 });
+    a.fx('pull', dest, r, 40, { ...source, owner: p.id, element: 3 });
     impact(dest, power, 'shock');
   },
   [AbilityId.ScatterCharge]: ({ dest, impact }) => {
@@ -446,7 +498,7 @@ const casts: CatalogTable<typeof AbilityId, CastHandler> = {
   },
   [AbilityId.FallingStar]: ({ source, a, p, attack, r, power, dest, impact }) => {
     area(a, { ...attack, element: 2, freeze: 48 }, dest, r, power * 0.29);
-    a.fx('mark', dest, r, 22, { ...source, element: 1 }, true);
+    a.fx('mark', dest, areaRadius(attack, r), 22, { ...source, owner: p.id, element: 1 }, true);
     a.after(22, () => {
       a.fx('beam', at(dest, 18), 1.3, 9, { ...source, to: dest, owner: p.id, element: attack.element }, true);
       attack.heavy = true;
@@ -476,7 +528,7 @@ const casts: CatalogTable<typeof AbilityId, CastHandler> = {
       a.after(1 + i * 6, () => {
         const element = ((i + attack.element + 3) % 4) + 1;
         area(a, { ...attack, element }, dest, r, power);
-        a.fx('explosion', dest, r, 16, { ...source, element, owner: p.id }, true);
+        a.fx('explosion', dest, areaRadius(attack, r), 16, { ...source, element, owner: p.id }, true);
       });
   },
 };
