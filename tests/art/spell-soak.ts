@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { cpus } from 'node:os';
-import { Director } from '../../apps/client/render/camera';
-import { CombatBudget, budgets } from '../../apps/client/render/combat-budget';
-import { effects } from '../../apps/client/render/effects';
-import { DAY, type Environment, type Stage } from '../../apps/client/render/pipeline';
+import { Director } from '../../apps/client/render/core/camera';
+import { budgets } from '../../apps/client/render/core/combat-budget';
+import { EffectPass } from '../../apps/client/render/core/effects';
+import { DAY, type Environment, type Stage } from '../../apps/client/render/core/pipeline';
 import { initPhysics } from '../../packages/sim';
 import { assignCasts, replaySockets, spellFrames } from './spells';
 
@@ -27,7 +27,8 @@ const names = [
 const scenes = names.map((name) => spellFrames(name).filter((_, i) => !(i % 2)));
 const camera = new Director();
 const env: Environment = { camera, time: 0, dt: 1 / 60, mood: DAY, resolution: 1, low: false };
-const pass = new CombatBudget();
+const effects = new EffectPass();
+const pass = effects.combat;
 const stage: Stage = {
   draw() {},
   light() {},
@@ -90,7 +91,7 @@ function sample(scene: ReturnType<typeof prepare>, i: number) {
   const start = performance.now();
   pass.begin(stage, camera, view, env, tick);
   pass.pause();
-  effects(stage, camera, view, env, tick, anchors, mounts, pass);
+  effects.draw(stage, camera, view, env, tick, anchors, mounts, pass);
   const cost = performance.now() - start;
   const s = pass.stats,
     budget = budgets[s.quality];

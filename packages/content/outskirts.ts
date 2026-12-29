@@ -219,6 +219,10 @@ function extend(t: Terrain, depth: number, plan: ReturnType<typeof survey>, path
   path.unshift(...road.reverse().map(([x, z]) => ({ x, z, y: 0 })));
 }
 
+/**
+ * Expand an outdoor scene once, after its inner lanes exist. Prepend each outer approach in place
+ * while preserving lane indices and destinations.
+ */
 export function outskirts(scene: Layout, t: Terrain, map: number) {
   const [depth, roads] = approaches[map];
   const { b } = t;

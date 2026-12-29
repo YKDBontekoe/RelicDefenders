@@ -1,4 +1,5 @@
-import { signal, effect } from '@preact/signals';
+import { signal, effect, computed } from '@preact/signals';
+import { aspects, defaultHud, hudFrame } from './play/hudLayout';
 export const defaults = {
   forward: 'KeyW',
   back: 'KeyS',
@@ -13,6 +14,7 @@ export const defaults = {
   aim: 'KeyY',
   reload: 'KeyR',
   use: 'KeyF',
+  cycleLoot: 'BracketRight',
   shoulder: 'KeyH',
   lock: 'KeyL',
   ping: 'Mouse1',
@@ -56,6 +58,7 @@ export const defaults = {
 export type Binding = keyof typeof defaults;
 export const names: Partial<Record<Binding, string>> = {
   use: 'Interact / revive',
+  cycleLoot: 'Cycle nearby loot',
   dodge: 'Dodge (double-tap forward)',
   one: 'Weapon / defense 1',
   two: 'Weapon / defense 2',
@@ -114,9 +117,7 @@ export const defaultSettings = {
   autoLock: false,
   toggleSprint: false,
   toggleAim: false,
-  hud: 1,
-  minimapLeft: false,
-  safeWidth: 1840,
+  ...defaultHud,
   hints: true,
   captions: true,
   showStats: false,
@@ -140,10 +141,21 @@ const limits: Record<string, [number, number]> = {
   smoothing: [0, 1],
   sensitivity: [0.05, 3],
   vertical: [0.05, 3],
-  hud: [0.8, 1.25],
-  safeWidth: [1200, 5120],
+  hud: [0.7, 1.5],
+  safeX: [0, 10],
+  safeY: [0, 10],
   deadzone: [0.02, 0.4],
 };
+function validPreference(name: string, value: string | number | boolean) {
+  if (name === 'hudAspect' && !aspects.some((option) => option === value)) return false;
+  if (name === 'layout' && !['Auto', 'Xbox', 'PlayStation'].some((option) => option === value)) return false;
+  if (name === 'shoulder' && ![-1, 0, 1].some((option) => option === value)) return false;
+  if (typeof value === 'number' && name !== 'shoulder') {
+    const [from, to] = limits[name] ?? [0, 100];
+    if (!Number.isFinite(value) || value < from || value > to) return false;
+  }
+  return true;
+}
 function read(): typeof defaultSettings {
   try {
     const saved = JSON.parse(localStorage.getItem('rd.settings.2') || '{}');
@@ -151,12 +163,7 @@ function read(): typeof defaultSettings {
     for (const [name, initial] of Object.entries(defaultSettings)) {
       if (typeof initial === 'object' || typeof saved?.[name] !== typeof initial) continue;
       const value = saved[name];
-      if (name === 'layout' && !['Auto', 'Xbox', 'PlayStation'].includes(value)) continue;
-      if (name === 'shoulder' && ![-1, 0, 1].includes(value)) continue;
-      if (typeof value === 'number' && name !== 'shoulder') {
-        const [from, to] = limits[name] ?? [0, 100];
-        if (!Number.isFinite(value) || value < from || value > to) continue;
-      }
+      if (!validPreference(name, value)) continue;
       Object.assign(config, { [name]: value });
     }
     for (const key of Object.keys(defaults) as Binding[]) {
@@ -179,12 +186,27 @@ function read(): typeof defaultSettings {
   }
 }
 export const settings = signal(read());
+const viewport = signal({ width: 0, height: 0 });
+export function measureHud() {
+  viewport.value = { width: innerWidth, height: innerHeight };
+}
+export const hudBounds = computed(() =>
+  hudFrame(viewport.value.width, viewport.value.height, settings.value),
+);
+effect(() => {
+  const frame = hudBounds.value;
+  const style = document.documentElement.style;
+  style.setProperty('--hud-width', frame.width + 'px');
+  style.setProperty('--hud-height', frame.height + 'px');
+  style.setProperty('--hud-top', frame.y + 'px');
+});
 export function adjust(patch: Partial<typeof defaultSettings>) {
   settings.value = { ...settings.peek(), ...patch };
 }
 export const listening = signal<Binding | number | undefined>(undefined);
 export const gamepad = signal('');
 export function pretty(code: string) {
+  if (code === 'BracketRight') return ']';
   if (code.startsWith('Arrow')) return code.slice(5);
   return code
     .replace(/^Key|^Digit/, '')

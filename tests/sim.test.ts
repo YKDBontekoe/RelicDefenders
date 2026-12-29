@@ -1,4 +1,5 @@
 import test from 'node:test';
+import ids from './golden.ids.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import { initPhysics, Mission, actionSchema, inputSchema, type Input } from '../packages/sim';
 import { bodyAt, move, dist2, HZ } from '../packages/sim/move';
@@ -34,7 +35,7 @@ void test('catalog sizes, references, lane geometry and seeded mission rotation'
   validateContent();
   assert.deepEqual(
     [classes, weapons, defenses, abilities, pets, enemies, maps, modes].map((t) => t.length),
-    [6, 15, 24, 30, 15, 20, 10, 8],
+    [6, 15, 24, 30, 15, ids.enemies.length, 10, 9],
   );
   const seen = new Set<number>();
   for (const [id, map] of maps.entries()) {
@@ -88,8 +89,8 @@ void test('catalog sizes, references, lane geometry and seeded mission rotation'
         }
       }
   }
-  assert.equal(seen.size, 20);
-  assert.equal(layout(10).facilities.length, 12);
+  assert.deepEqual(seen, new Set(enemies.map((enemy) => enemy.kind)));
+  assert.equal(layout(10).facilities.length, 13);
   assert.deepEqual(daily(21550), daily(21550));
   assert.equal(new Set(daily(21550).modifiers).size, 2);
   assert.notDeepEqual(daily(21550), daily(21551));
@@ -252,7 +253,7 @@ void test('atomic build, dual surface validation, overlap, ownership, stale upgr
     assert.equal(first.towers.length, 1);
     const t = first.towers[0];
     const before = first.players[0];
-    assert.equal(before.du, 16);
+    assert.equal(first.du, 37);
     assert.equal(before.mana, 330);
     assert.match(send('q', { ...place, requestId: 'contest' } as typeof place)!, /overlap/i);
     assert.match(send('q', { type: 'sell', id: t.id })!, /builder/);
@@ -260,7 +261,7 @@ void test('atomic build, dual surface validation, overlap, ownership, stale upgr
     assert.match(send('p', { type: 'upgrade', id: t.id, tier: 1 })!, /tier changed/);
     assert.match(send('p', { type: 'upgrade', id: t.id, tier: 2 })!, /specialization/);
     assert.equal(send('p', { type: 'upgrade', id: t.id, tier: 2, branch: 1 }), null);
-    assert.equal(game.snapshot().players[0].du, before.du);
+    assert.equal(game.snapshot().du, first.du);
     const x = { type: 'place' as const, x: 0, y: 0, z: 0, yaw: 0, slot: 0 };
     assert.match(send('p', { ...x, y: 9, z: 8 })!, /surface/);
     assert.match(send('p', { ...x, z: -14 })!, /Heartstone/);
@@ -283,44 +284,63 @@ void test('atomic build, dual surface validation, overlap, ownership, stale upgr
   }
 });
 
-void test('two defenders cannot overspend the final DU, and transfers require consent', () => {
+void test('builders share the full DU budget and cannot double-spend the last units', () => {
   const game = new Mission(config());
   try {
     for (const id of ['one', 'two']) game.join(id, id, [basicHero(), basicHero(0)]);
     const send = commands(game);
     const place = { type: 'place' as const, y: 0, yaw: 0, slot: 0 };
-    for (const [i, id] of ['one', 'two'].entries())
-      for (let j = 0; j < 4; j++) {
-        assert.equal(send(id, { ...place, x: j * 3 - 5, z: 5 + i * 4 }), null);
-      }
+    assert.equal(game.snapshot().du, 42);
+    // One builder can spend more than half the budget using only their own mana.
+    for (const x of [-5, -2, 1, 4, 7]) assert.equal(send('one', { ...place, x, z: 5 }), null);
+    const built = game.snapshot();
+    assert.equal(built.du, 17);
     assert.deepEqual(
-      game.snapshot().players.map((p) => p.du),
-      [1, 1],
+      built.players.map((p) => p.mana),
+      [90, 390],
     );
-    send('one', { type: 'switch', slot: 1 });
-    send('two', { type: 'switch', slot: 1 });
-    assert.match(send('one', { ...place, x: 10, z: 10, slot: 1 })!, /Units/);
-    assert.match(send('two', { ...place, x: 12, z: 10, slot: 1 })!, /Units/);
-    assert.equal(send('two', { type: 'offerDU', to: 'one', amount: 1 }), null);
-    assert.deepEqual(
-      game.snapshot().players.map((p) => p.du),
-      [1, 1],
-    );
-    assert.equal(send('one', { type: 'acceptDU', from: 'two', accept: true }), null);
-    assert.match(send('one', { type: 'acceptDU', from: 'two', accept: true })!, /expired/);
-    assert.equal(send('one', { ...place, x: 10, z: 10, slot: 1 }), null);
-    assert.match(send('two', { ...place, x: 12, z: 10, slot: 1 })!, /Units/);
-    const s = game.snapshot();
-    assert.deepEqual(
-      s.players.map((p) => p.du),
-      [0, 0],
-    );
+    for (const x of [-5, -2, 1]) assert.equal(send('two', { ...place, x, z: 9 }), null);
+    assert.equal(game.snapshot().du, 2);
+    for (const id of ['one', 'two']) assert.equal(send(id, { type: 'switch', slot: 1 }), null);
+    const spikes = { ...place, x: 12, z: 10, slot: 1 };
+    assert.equal(send('one', { ...spikes, x: 10 }), null);
+    assert.match(send('two', spikes)!, /Units/);
+    const full = game.snapshot();
+    assert.equal(full.du, 0);
+    assert.equal(full.players[1].mana, 210);
     assert.equal(
-      s.towers.reduce((n, t) => n + defenses[t.kind].du, 0),
+      full.towers.reduce((n, t) => n + defenses[t.kind].du, 0),
       42,
     );
-    assert.equal(send('one', { type: 'sell', id: s.towers.at(-1)!.id }), null);
-    assert.equal(game.snapshot().players[0].du, 2);
+    const id = full.towers.at(-1)!.id;
+    assert.equal(send('one', { type: 'move', id, x: 10, z: 8, y: 0, yaw: 0 }), null);
+    assert.equal(game.snapshot().du, 0);
+    assert.equal(send('one', { type: 'sell', id }), null);
+    assert.equal(game.snapshot().du, 2);
+    assert.equal(send('two', spikes), null);
+    assert.equal(game.snapshot().du, 0);
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('a deployed defense keeps its DU through party changes', () => {
+  const game = new Mission(config());
+  try {
+    game.join('one', 'Builder', [basicHero()]);
+    const send = commands(game);
+    assert.equal(send('one', { type: 'place', x: 3, z: 5, y: 0, yaw: 0, slot: 0 }), null);
+    assert.equal(game.snapshot().du, 37);
+    game.join('two', 'Ally', [basicHero()]);
+    game.disconnect('one');
+    assert.equal(game.snapshot().du, 37);
+    game.reconnect('one');
+    assert.equal(game.snapshot().du, 37);
+    game.leave('one');
+    assert.equal(game.snapshot().du, 37);
+    assert.equal(game.snapshot().towers.length, 1);
+    assert.equal(send('two', { type: 'place', x: 6, z: 5, y: 0, yaw: 0, slot: 0 }), null);
+    assert.equal(game.snapshot().du, 32);
   } finally {
     game.dispose();
   }
@@ -410,8 +430,8 @@ void test('private claims, invalid distance, one protected reward and checkpoint
   try {
     const m = addPlayer(a, 'm', 'Player', [basicHero()]);
     const other = addPlayer(a, 'other', 'Other', [basicHero()]);
-    const first = rollLoot(a),
-      second = rollLoot(a);
+    const first = rollLoot(a, m),
+      second = rollLoot(a, m);
     m.data.drops.push({ ...point(15, 15), loot: first }, { ...point(0, -8), loot: second });
     assert.match(claim(a, other, first.id)!, /unavailable/);
     assert.match(claim(a, m, first.id)!, /closer/);
@@ -430,17 +450,21 @@ void test('private claims, invalid distance, one protected reward and checkpoint
     assert.equal(m.data.secured?.lost, 1);
     assert.equal(a.rewards[0].gold, 0);
     assert.equal(JSON.stringify(a.world).includes(first.id), false);
-    other.data.risk.push(rollLoot(a));
+    other.data.risk.push(rollLoot(a, other));
     const retained = other.data.risk[0].id;
     assert.equal(protect(a, other, retained), null);
     a.world.wave = 5;
     closeWave(a, other);
     assert.equal(a.rewards[1].result, 'checkpoint');
-    assert.equal(a.rewards[1].loot.length, 1);
+    assert.deepEqual(
+      a.rewards[1].loot.filter((l) => l.source !== 'wave').map((l) => l.id),
+      [retained],
+    );
+    assert.equal(a.rewards[1].loot.filter((l) => l.source === 'wave').length, 4);
     assert.equal(a.rewards[1].protectedId, retained);
     assert.equal(other.data.protectedId, '');
     assert.equal(other.data.risk.length, 0);
-    assert.equal(other.data.banked.length, 1);
+    assert.deepEqual(other.data.banked, a.rewards[1].loot);
   } finally {
     a.dispose();
   }
@@ -460,8 +484,10 @@ void test('four-to-eight raid admission, mid-wave reservations and eight-player 
     for (let n = 4; n < 8; n++) game.join('p' + n, 'Name', [basicHero(2)]);
     assert.throws(() => game.join('p8', 'Excess', [basicHero()]), /full/);
     assert.equal(game.snapshot().players.length, 8);
+    assert.equal(game.snapshot().du, 96);
     for (let n = 0; n < 8; n++) home.join('p' + n, 'Name', [basicHero(n % 6)]);
     assert.equal(home.snapshot().phase, 'fortress');
+    assert.equal(home.snapshot().du, 480);
     assert.equal(home.snapshot().enemies.length, 4);
     home.updateDeck('p0', [basicHero(5)]);
     assert.equal(home.snapshot().players[0].deck[0].classId, 5);
@@ -498,7 +524,7 @@ void test('a barricade closing a lane is attacked and navigation recovers', () =
     }
     assert.equal(t.view.hp, 0);
     assert.ok(a.world.objectives[0].hp < a.world.objectives[0].maxHp);
-    assert.equal(m.view.du, 42);
+    assert.equal(a.world.du, 42);
   } finally {
     a.dispose();
   }

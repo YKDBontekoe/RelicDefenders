@@ -1,16 +1,64 @@
-import type { Appearance, Cost, Money, Profile, Gear } from './types';
+import { appraisalPrice, economy, tierChances } from './economy';
+import type { Appearance, Cost, Money, Profile, Gear, GearFinish, Skill } from './types';
 import type { Stat, Stats } from '../sim/types';
 
+const published = tierChances(5).map((p) => p * 100);
+/**
+ * Rarity IDs in ascending order. Each row sets the base drop weight and the limits on affixes, sockets
+ * and effects.
+ */
 export const tiers = [
-  { name: 'Common', color: '#e4e6ed', icon: '◇', chance: 10, affixes: 1, sockets: 0, effects: 0 },
-  { name: 'Uncommon', color: '#97dc86', icon: '◈', chance: 25, affixes: 2, sockets: 0, effects: 0 },
-  { name: 'Rare', color: '#76baff', icon: '✦', chance: 35, affixes: 3, sockets: 1, effects: 0 },
-  { name: 'Epic', color: '#d89aff', icon: '✧', chance: 20, affixes: 4, sockets: 2, effects: 0 },
-  { name: 'Legendary', color: '#ffb159', icon: '✶', chance: 8, affixes: 5, sockets: 3, effects: 1 },
-  { name: 'Mythic', color: '#ff687c', icon: '✹', chance: 1.8, affixes: 6, sockets: 4, effects: 1 },
-  { name: 'Ascendant', color: '#66f6f7', icon: '❖', chance: 0.19, affixes: 7, sockets: 5, effects: 2 },
-  { name: 'Divine', color: '#ffe288', icon: '✵', chance: 0.01, affixes: 8, sockets: 6, effects: 2 },
+  { name: 'Common', color: '#e4e6ed', icon: '◇', chance: published[0], affixes: 1, sockets: 0, effects: 0 },
+  { name: 'Uncommon', color: '#97dc86', icon: '◈', chance: published[1], affixes: 2, sockets: 0, effects: 0 },
+  { name: 'Rare', color: '#76baff', icon: '✦', chance: published[2], affixes: 3, sockets: 1, effects: 0 },
+  { name: 'Epic', color: '#d89aff', icon: '✧', chance: published[3], affixes: 4, sockets: 2, effects: 0 },
+  {
+    name: 'Legendary',
+    color: '#ffb159',
+    icon: '✶',
+    chance: published[4],
+    affixes: 5,
+    sockets: 3,
+    effects: 1,
+  },
+  { name: 'Mythic', color: '#ff687c', icon: '✹', chance: published[5], affixes: 6, sockets: 4, effects: 1 },
+  {
+    name: 'Ascendant',
+    color: '#66f6f7',
+    icon: '❖',
+    chance: published[6],
+    affixes: 7,
+    sockets: 5,
+    effects: 2,
+  },
+  { name: 'Divine', color: '#ffe288', icon: '✵', chance: published[7], affixes: 8, sockets: 6, effects: 2 },
 ];
+const finishes: readonly GearFinish[] = [0, 0, 0, 0, 1, 2, 3, 4];
+/** Map a rarity to its cosmetic finish. Common through Epic, missing and
+ * unknown tiers use the standard model. Legendary through Divine add trim. */
+export function gearFinish(tier = 0): GearFinish {
+  return finishes[tier] ?? 0;
+}
+/** Stable equipment slot identifiers. Keep numeric values when changing display names. */
+export const SlotId = {
+  MainHand: 0,
+  OffHand: 1,
+  Helm: 2,
+  Chest: 3,
+  Legs: 4,
+  Gloves: 5,
+  Boots: 6,
+  Necklace: 7,
+  LeftRing: 8,
+  RightRing: 9,
+  Belt: 10,
+  Cape: 11,
+  RelicI: 12,
+  RelicIi: 13,
+  RelicIii: 14,
+  RelicIv: 15,
+} as const;
+/** Labels for the ordered positions in Hero.gear, including both hands and each individual relic. */
 export const slots = [
   'Main hand',
   'Off hand',
@@ -29,7 +77,12 @@ export const slots = [
   'Relic III',
   'Relic IV',
 ];
+/**
+ * Distinct equipment categories used by loot rolls and buy orders. Repeated positions share a single
+ * category.
+ */
 export const canonicalSlots = [0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12];
+/** Item names indexed by equipment position. Repeated positions share a name within each category. */
 export const slotNames = [
   'Weapon',
   'Weapon',
@@ -48,14 +101,37 @@ export const slotNames = [
   'Relic',
   'Relic',
 ];
+/**
+ * Collapses equivalent positions to the slot stored on gear. Off hand maps to main hand, right ring to
+ * left ring, and all relics to the first relic slot.
+ */
 export function canonical(slot: number): number {
-  return slot === 1 ? 0 : slot === 9 ? 8 : slot >= 12 ? 12 : slot;
+  return slot === SlotId.OffHand ? 0 : slot === SlotId.RightRing ? 8 : slot >= SlotId.RelicI ? 12 : slot;
 }
+/** Tests slot compatibility only. The caller must still check ownership and escrow. */
 export function fits(item: Gear, slot: number): boolean {
   return item.slot === canonical(slot);
 }
+/** Stable species identifiers. Keep numeric values when changing display names. */
+export const SpeciesId = { Human: 0, Elf: 1, Dwarf: 2, Beastfolk: 3, Construct: 4 } as const;
+/** Ancestry labels keyed by the saved appearance. Species selection has no combat modifiers. */
 export const species = ['Human', 'Elf', 'Dwarf', 'Beastfolk', 'Construct'];
+/** Stable body type identifiers. Keep numeric values when changing display names. */
+export const BodyId = { Balanced: 0, Slender: 1, Broad: 2 } as const;
+/** Silhouette choices indexed by Appearance.body. Preserve the order used by saved heroes. */
 export const bodyTypes = ['Balanced', 'Slender', 'Broad'];
+/** Stable hair identifiers. Keep numeric values when changing display names. */
+export const HairId = {
+  Windswept: 0,
+  Tied: 1,
+  Spiked: 2,
+  Long: 3,
+  TwinTails: 4,
+  SweptFringe: 5,
+  Bangs: 6,
+  Bun: 7,
+} as const;
+/** Hair model names indexed by Appearance.hair. Hair color is stored separately. */
 export const hairStyles = [
   'Windswept',
   'Tied',
@@ -66,11 +142,35 @@ export const hairStyles = [
   'Bangs',
   'Bun',
 ];
+/** Stable marking identifiers. Keep numeric values when changing display names. */
+export const MarkId = { None: 0, Pigment: 1, Scar: 2, GoldStreak: 3, Glowing: 4 } as const;
+/** Face detail choices indexed by Appearance.mark. Zero leaves the face unmarked. */
 export const markings = ['None', 'Pigment', 'Scar', 'Gold streak', 'Glowing'];
-export const capes = ['None', 'Costume dye', 'Red', 'Midnight', 'Green', 'Purple'];
+/** Voice set labels keyed by the hero's saved voice index. */
 export const voices = ['Resolute', 'Radiant', 'Rugged', 'Quiet'];
+/** Idle stance names indexed by Appearance.idle for the hero preview. */
 export const poses = ['Ready', 'Watchful', 'Proud', 'Resting'];
+/** Victory pose choices in the order stored on each hero. */
 export const celebrations = ['Salute', 'Cheer', 'Bow', 'Triumph'];
+/** Stable headquarters room identifiers. Keep numeric values when changing display names. */
+export const RoomId = {
+  GreatHall: 0,
+  Blacksmith: 1,
+  ArcaneLibrary: 2,
+  RuneLaboratory: 3,
+  TrainingGrounds: 4,
+  PetSanctuary: 5,
+  TrophyHall: 6,
+  Armory: 7,
+  PortalChamber: 8,
+  Marketplace: 9,
+  Vault: 10,
+  DefenseWorkshop: 11,
+} as const;
+/**
+ * Restoration tracks indexed by Home.rooms. Keep these positions aligned with facility discounts and
+ * benefits.
+ */
 export const rooms = [
   'Great Hall',
   'Blacksmith',
@@ -85,6 +185,10 @@ export const rooms = [
   'Vault',
   'Defense Workshop',
 ];
+/**
+ * Placeable models indexed by Decoration.kind. Trophy and weapon stand variants refer to discovered
+ * content.
+ */
 export const decorations = [
   'Brazier',
   'Banner',
@@ -99,9 +203,15 @@ export const decorations = [
   'Rune circle',
   'Archway',
 ];
+/** Headquarters environment presets indexed by Home.theme for the host and visitors. */
 export const themes = ['Highland', 'Frost', 'Coral', 'Eclipse'];
+/** Time-of-day choices indexed by Home.light. These set the scene independently of the server clock. */
 export const lighting = ['Noon', 'Dusk', 'Night', 'Dawn'];
+/** Local scenery effects indexed by Home.weather for headquarters visits. */
 export const weather = ['Clear', 'Rain', 'Snow', 'Fireflies'];
+/**
+ * Crafting material names in region order. A map index addresses the same entry in Profile.materials.
+ */
 export const regions = [
   'Embersteel',
   'Heartwood',
@@ -114,6 +224,26 @@ export const regions = [
   'Black iron',
   'Riftstone',
 ];
+/** Stable armor appearance identifiers. Keep numeric values when changing display names. */
+export const ArmorSkinId = {
+  ClassRegalia: 0,
+  CinderMarshal: 1,
+  ThornRegent: 2,
+  Millbreaker: 3,
+  QuartzMaw: 4,
+  RimeMatron: 5,
+  MoltenColossus: 6,
+  TempestRoc: 7,
+  PaleAstronomer: 8,
+  ChainSovereign: 9,
+  RiftArchitect: 10,
+  AstralRegalia: 11,
+  Sunfire: 12,
+  Moonsteel: 13,
+  CrownGuard: 14,
+  Runebound: 15,
+} as const;
+/** Account cosmetic IDs used for armor unlocks and transmog. Zero selects class regalia. */
 export const armorSkins = [
   'Class regalia',
   'Cinder Marshal',
@@ -132,11 +262,45 @@ export const armorSkins = [
   'Crown guard',
   'Runebound',
 ];
+/** Stable aura and trail identifiers. Keep numeric values when changing display names. */
+export const StyleId = { Off: 0, Ember: 1, Ice: 2, Storm: 3, Grove: 4, Gold: 5 } as const;
+/**
+ * Palette IDs saved for aura and trail. Each column gives the boss armor unlock required across both
+ * realms.
+ */
+export const styleEffects = [
+  { name: 'Off', aura: 0, trail: 0 },
+  { name: 'Ember', aura: 1, trail: 6 },
+  { name: 'Ice', aura: 5, trail: 4 },
+  { name: 'Storm', aura: 7, trail: 8 },
+  { name: 'Grove', aura: 3, trail: 2 },
+  { name: 'Gold', aura: 9, trail: 10 },
+];
+/** Checks the armor unlock for one effect channel. Either channel can always be switched off. */
+export function styleUnlocked(p: Profile, kind: 'aura' | 'trail', id: number) {
+  return id === StyleId.Off || p.cosmetics.includes(styleEffects[id]?.[kind]);
+}
+/** Older heroes could select any effect. Keep those preferences dormant until earned. */
+export function availableAppearance(p: Profile, a: Appearance): Appearance {
+  return {
+    ...a,
+    aura: styleUnlocked(p, 'aura', a.aura) ? a.aura : 0,
+    trail: styleUnlocked(p, 'trail', a.trail) ? a.trail : 0,
+  };
+}
+/** Returns the effect label earned with a boss skin, or undefined for a skin without an effect. */
+export function styleReward(skin: number) {
+  const effect = styleEffects.find((e) => e.aura === skin || e.trail === skin);
+  if (skin && effect) return effect.name + (effect.aura === skin ? ' aura' : ' trail');
+}
+/** Stable weapon appearance identifiers. Keep numeric values when changing display names. */
+export const WeaponSkinId = { Plain: 0, Ivory: 1, Copper: 2, Verdant: 3, Obsidian: 4, Runic: 5 } as const;
+/** Weapon finishes indexed by Gear.skin for weapons. Zero is the plain finish. */
 export const weaponSkins = ['Plain', 'Ivory', 'Copper', 'Verdant', 'Obsidian', 'Runic'];
-export const armorPrices = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 40, 60];
-// Starter palettes mirror the six illustrated portrait cells. No species or body changes combat stats.
+const armorPrices = economy.mira.armorPrices;
+/** Default dye colors by class, matched to the starter portrait palette. */
 export const hues = ['#4062a8', '#325eb9', '#c27338', '#587233', '#513173', '#268a79'];
-const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
+const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura' | 'cape'>[] = [
   {
     species: 0,
     body: 2,
@@ -150,7 +314,6 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 0,
     idle: 2,
     celebration: 0,
-    cape: 2,
   },
   {
     species: 1,
@@ -165,7 +328,6 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 1,
     idle: 1,
     celebration: 2,
-    cape: 1,
   },
   {
     species: 0,
@@ -180,7 +342,6 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 1,
     idle: 0,
     celebration: 1,
-    cape: 0,
   },
   {
     species: 0,
@@ -195,7 +356,6 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 0,
     idle: 1,
     celebration: 0,
-    cape: 1,
   },
   {
     species: 0,
@@ -210,7 +370,6 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 3,
     idle: 3,
     celebration: 3,
-    cape: 5,
   },
   {
     species: 2,
@@ -225,9 +384,9 @@ const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura'>[] = [
     voice: 2,
     idle: 2,
     celebration: 1,
-    cape: 0,
   },
 ];
+/** Creates an editable class preset with optional effects off. Unknown classes use the first preset. */
 export function defaultAppearance(classId: number): Appearance {
   return {
     ...(defaults[classId] ?? defaults[0]),
@@ -235,8 +394,10 @@ export function defaultAppearance(classId: number): Appearance {
     armor: 0,
     trail: 0,
     aura: 0,
+    cape: 0,
   };
 }
+/** Player-facing labels for stat keys. The keys remain stable when wording changes. */
 export const statNames: Record<Stat, string> = {
   damage: 'Weapon damage',
   speed: 'Attack speed',
@@ -284,6 +445,7 @@ export const statNames: Record<Stat, string> = {
   chainOnCrit: 'Chain on crit',
   summonOnCrit: 'Conjure turret on crit',
 };
+/** Stats measured in whole activations or projectiles. Their formatted values omit the percent sign. */
 export const countStats = new Set<Stat>([
   'multishot',
   'ricochet',
@@ -295,15 +457,25 @@ export const countStats = new Set<Stat>([
   'chainOnCrit',
   'summonOnCrit',
 ]);
-export function formatStats(stats: Stats): string {
+/**
+ * Formats nonzero bonuses to at most two decimals. Ability resource bonuses describe casting
+ * efficiency.
+ */
+export function formatStats(stats: Stats, scope?: Skill['tree']): string {
   return (Object.keys(stats) as Stat[])
     .filter((key) => stats[key])
     .map((key) => {
       const v = Math.round((stats[key] ?? 0) * 100) / 100;
-      return (v >= 0 ? '+' : '') + v + (countStats.has(key) ? '' : '%') + ' ' + statNames[key];
+      // Resource on an individual ability reduces its cost instead of boosting hero regeneration.
+      const label = scope === 'ability' && key === 'resource' ? 'Casting efficiency' : statNames[key];
+      return (v >= 0 ? '+' : '') + v + (countStats.has(key) ? '' : '%') + ' ' + label;
     })
     .join(' · ');
 }
+/**
+ * Adds each source into the target in order and returns it. Each addition rounds to the nearest
+ * thousandth.
+ */
 export function addStats(target: Stats, ...sources: (Stats | undefined)[]): Stats {
   for (const source of sources)
     if (source)
@@ -312,12 +484,13 @@ export function addStats(target: Stats, ...sources: (Stats | undefined)[]): Stat
       }
   return target;
 }
-export type Effect = {
+type Effect = {
   name: string;
   stats: Stats;
   description: string;
   group: 'all' | 'weapon' | 'relic' | 'armor';
 };
+/** Set bonuses accumulate at two, four and six equipped pieces. Gear stores the row index. */
 export const sets: { name: string; bonuses: [Stats, Stats, Stats] }[] = [
   { name: 'Stormcall', bonuses: [{ damage: 8, towerDamage: 8 }, { chainOnCrit: 1 }, { summonOnCrit: 1 }] },
   {
@@ -356,6 +529,9 @@ export const sets: { name: string; bonuses: [Stats, Stats, Stats] }[] = [
 function effect(name: string, stats: Stats, group: Effect['group'] = 'all'): Effect {
   return { name, stats, description: formatStats(stats), group };
 }
+/**
+ * Gear effect IDs also index stored essences. Preserve existing positions, including boss signatures.
+ */
 export const effects: Effect[] = [
   effect('Scatter barrel', { multishot: 1, damage: -6 }, 'weapon'),
   effect('Seeking sigil', { homing: 1, weakpoint: 6 }, 'weapon'),
@@ -381,33 +557,38 @@ export const effects: Effect[] = [
   effect('Severance', { chainOnCrit: 1, execute: 10 }),
   effect('Open rift', { summonOnCrit: 1, crit: 6 }),
 ];
-export const uniqueOffset = 12;
+/**
+ * Boss equipment templates keyed by encounter ID. The template fixes slot, weapon family and element.
+ */
 export const uniques = [
-  { name: 'Ashen Oath', slot: 0, weapon: 13, element: 1 },
-  { name: 'Briar Crown', slot: 2, weapon: -1, element: 4 },
-  { name: 'Waterwheel', slot: 12, weapon: -1, element: 3 },
-  { name: 'Shardspitter', slot: 0, weapon: 2, element: 3 },
-  { name: 'Mantle of White', slot: 11, weapon: -1, element: 2 },
-  { name: 'Vulcan', slot: 0, weapon: 12, element: 1 },
-  { name: 'Skyrunner', slot: 6, weapon: -1, element: 3 },
-  { name: 'Equinox', slot: 7, weapon: -1, element: 2 },
-  { name: 'Crown Breaker', slot: 0, weapon: 11, element: 4 },
-  { name: 'Event Horizon', slot: 12, weapon: -1, element: 3 },
+  { signature: 12, name: 'Ashen Oath', slot: 0, weapon: 13, element: 1 },
+  { signature: 13, name: 'Briar Crown', slot: 2, weapon: -1, element: 4 },
+  { signature: 14, name: 'Waterwheel', slot: 12, weapon: -1, element: 3 },
+  { signature: 15, name: 'Shardspitter', slot: 0, weapon: 2, element: 3 },
+  { signature: 16, name: 'Mantle of White', slot: 11, weapon: -1, element: 2 },
+  { signature: 17, name: 'Vulcan', slot: 0, weapon: 12, element: 1 },
+  { signature: 18, name: 'Skyrunner', slot: 6, weapon: -1, element: 3 },
+  { signature: 19, name: 'Equinox', slot: 7, weapon: -1, element: 2 },
+  { signature: 20, name: 'Crown Breaker', slot: 0, weapon: 11, element: 4 },
+  { signature: 21, name: 'Event Horizon', slot: 12, weapon: -1, element: 3 },
 ];
+/** Only ordinary effects can roll freely, be extracted or replace an existing imprint. */
+export function ordinaryEffect(id: number) {
+  return !!effects[id] && !uniques.some((u) => u.signature === id);
+}
+/**
+ * Checks the effect's gear category. Extraction and imprinting rules are enforced separately by
+ * previewCraft.
+ */
 export function acceptsEffect(item: Gear, index: number): boolean {
   const group = effects[index]?.group;
-  return group === 'all' || group === (item.slot === 0 ? 'weapon' : item.slot === 12 ? 'relic' : 'armor');
+  return (
+    group === 'all' ||
+    group === (item.slot === SlotId.MainHand ? 'weapon' : item.slot === SlotId.RelicI ? 'relic' : 'armor')
+  );
 }
-export const reactions = [
-  { pair: [1, 4], name: 'Gas', description: 'Ignite the cloud for a burst.' },
-  { pair: [3, 4], name: 'Corrosion', description: 'Strip enemy armor.' },
-  { pair: [1, 2], name: 'Blast', description: 'Release an area burst.' },
-  { pair: [2, 3], name: 'Magnetic', description: 'Break shields.' },
-  { pair: [1, 3], name: 'Plasma', description: 'Chain explosions.' },
-  { pair: [2, 4], name: 'Viral', description: 'Increase damage taken.' },
-];
-export type Specialization = { name: string; stats: Stats };
-export type RuneKind = {
+type Specialization = { name: string; stats: Stats };
+type RuneKind = {
   name: string;
   element: number;
   stat: Stat;
@@ -425,6 +606,10 @@ function rune(name: string, stat: Stat, scale: Stat, specs: [string, Stats][], e
     description: statNames[stat] + ' · ' + statNames[scale],
   };
 }
+/**
+ * Rune families indexed by Rune.kind. Each defines an optional element, two stat contributions and
+ * specialization choices.
+ */
 export const runeTypes: RuneKind[] = [
   rune(
     'Cinder',
@@ -517,6 +702,10 @@ export const runeTypes: RuneKind[] = [
     ['Constellation', { echoes: 1 }],
   ]),
 ];
+/**
+ * Single-point companion talents. A negative parent marks a root, otherwise the parent must also be
+ * selected.
+ */
 export const petSkills = [
   { name: 'Bond', description: 'Grow together', parent: -1, stats: { petDamage: 8 } },
   { name: 'Vigil', description: 'Command more often', parent: 0, stats: { petCooldown: 8 } },
@@ -526,21 +715,26 @@ export const petSkills = [
   { name: 'Apex predator', description: 'Command stronger attacks', parent: 2, stats: { petDamage: 14 } },
   { name: 'Thrill', description: 'Improve critical rate', parent: 2, stats: { crit: 4 } },
 ] as const;
+/** Companion equipment bonuses keyed by Pet.gear. The starter collar contributes no stats. */
 export const petGear: { name: string; stats: Stats }[] = [
   { name: 'Plain collar', stats: {} },
   { name: 'Steel collar', stats: { armor: 4, petDamage: 6 } },
   { name: 'Silk harness', stats: { move: 4, petCooldown: 6 } },
   { name: 'Spirit bell', stats: { resource: 8, healing: 6 } },
 ];
+/** Accessories apply to any pet and use an independent index from the species. */
+export const AccessoryId = { None: 0, Scarf: 1, Circlet: 2, Goggles: 3 } as const;
+/** Cosmetic companion attachments indexed by Pet.accessory. Zero removes the attachment. */
 export const petAccessories = ['None', 'Scarf', 'Circlet', 'Goggles'];
-export const buyPrices = { egg: 90, weapon: 55, armor: 45 };
+
+/** Restoration descriptions aligned with the facility IDs in rooms and Home.rooms. */
 export const roomBenefits = [
   'Decoration space',
   'Upgrade savings',
   'Reforge savings',
   'Rune savings',
   'Weapon savings',
-  'Egg savings',
+  'Pet gear savings',
   'Additional display space',
   'Armor savings',
   'Travel reward gold',
@@ -548,44 +742,81 @@ export const roomBenefits = [
   'Bag capacity',
   'Defense relic savings',
 ];
-export const currencies: (keyof Money)[] = ['gold', 'essence', 'crystals', 'valor'];
+/** Currency keys in the order used to quote prices and apply balance changes. */
+export const currencies: (keyof Money)[] = ['gold', 'essence', 'crystals', 'valor', 'shards'];
+/** Display labels keyed by the persisted fields in Money. */
 export const currencyNames: Record<keyof Money, string> = {
   gold: 'Gold',
   essence: 'Essence',
   crystals: 'Rift Crystals',
   valor: 'Valor Tokens',
+  shards: 'Crown Shards',
 };
+/**
+ * Checks balances, materials and extracted effects without spending them. The caller validates any
+ * sacrifice item.
+ */
 export function canPay(p: Profile, cost: Cost): boolean {
   return (
-    currencies.every((c) => p.money[c] >= (cost[c] ?? 0)) &&
+    currencies.every((c) => (p.money[c] ?? 0) >= (cost[c] ?? 0)) &&
     (cost.material === undefined || p.materials[cost.material] >= (cost.quantity ?? 1)) &&
     (cost.effect === undefined || p.effects[cost.effect] > 0)
   );
 }
+/**
+ * Formats currencies, material units and an extracted effect for a quote. Sacrificed gear is described
+ * separately.
+ */
 export function formatCost(cost: Cost): string {
-  const bits = currencies.filter((c) => cost[c]).map((c) => cost[c] + ' ' + currencyNames[c]);
+  const bits = currencies
+    .filter((c) => cost[c])
+    .map((c) => cost[c]!.toLocaleString('en-US') + ' ' + currencyNames[c]);
   if (cost.material !== undefined) bits.push((cost.quantity ?? 1) + ' ' + regions[cost.material]);
   if (cost.effect !== undefined) bits.push(effects[cost.effect].name);
   return bits.join(' · ') || 'Free';
 }
+/**
+ * Bag slots available at the current Vault restoration level. Equipped and overflow gear use no bag
+ * slots.
+ */
 export function capacity(p: Profile): number {
-  return 80 + p.home.rooms[10] * 20;
+  return economy.storage.bag + p.home.rooms[RoomId.Vault] * economy.storage.vault;
 }
+/** Maximum placed decorations after Great Hall and Trophy Hall upgrades. */
 export function decorationLimit(p: Profile): number {
-  return 24 + p.home.rooms[0] * 12 + p.home.rooms[6] * 4;
+  return 24 + p.home.rooms[RoomId.GreatHall] * 12 + p.home.rooms[RoomId.TrophyHall] * 4;
 }
+/** Gold deducted from seller proceeds, rounded up after the seller's Marketplace discount. */
 export function marketFee(p: Profile, price: number): number {
-  return Math.ceil((price * (5 - p.home.rooms[9])) / 100);
+  return Math.ceil(
+    (price * (economy.trade.baseFee - economy.trade.roomFee * p.home.rooms[RoomId.Marketplace])) / 100,
+  );
 }
+/**
+ * Quotes a validated vendor selection using the relevant facility discount or the skin's Valor price.
+ */
 export function buyCost(p: Profile, kind: 'egg' | 'weapon' | 'cosmetic' | 'armor', id: number): Cost {
   if (kind === 'cosmetic') return { valor: armorPrices[id] };
-  const room = kind === 'egg' ? 5 : kind === 'weapon' ? 4 : 7;
-  return { gold: Math.round(buyPrices[kind] * (1 - 0.1 * p.home.rooms[room])) };
+  if (kind === 'egg') return { gold: economy.mira.egg };
+  const tier = economy.mira.commission;
+  const price = appraisalPrice(tier, merchantLevel(p), 50, tiers[tier].sockets);
+  return { gold: stallPrice(p, price, kind === 'weapon') };
 }
+/** Merchant offers follow the highest-level hero in the roster. */
+export function merchantLevel(p: Profile) {
+  return Math.min(economy.gear.cap, Math.max(1, ...p.heroes.map((h) => h.level)));
+}
+/** Existing Training Grounds and Armory restorations apply to stock and commissions only. */
+export function stallPrice(p: Profile, value: number, weapon: boolean) {
+  const room = weapon ? RoomId.TrainingGrounds : RoomId.Armory;
+  return Math.max(1, Math.round(value * (1 - economy.mira.room * p.home.rooms[room])));
+}
+/** Quotes the next restoration level. The caller must reject upgrades beyond the room cap. */
 export function roomCost(p: Profile, index: number): Cost {
   const level = p.home.rooms[index] + 1;
-  return { gold: level * 80, essence: (level - 1) * 15 };
+  return { gold: level * economy.rooms.gold, essence: (level - 1) * economy.rooms.essence };
 }
+/** Essence spent to craft one rune after the Rune Laboratory discount. */
 export function runeCost(p: Profile): Cost {
-  return { essence: 20 - p.home.rooms[3] * 3 };
+  return { essence: economy.rooms.rune - p.home.rooms[RoomId.RuneLaboratory] * economy.rooms.laboratory };
 }

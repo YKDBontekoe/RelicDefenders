@@ -50,7 +50,7 @@ try {
       const s = p.s!;
       const seen = new Set<number>();
       for (const f of s.effects) {
-        if (f.ability !== 25) continue;
+        if (f.ultimate !== 25) continue;
         assert.ok(!seen.has(f.id));
         seen.add(f.id);
         if (!arrivals[i].has(f.id)) arrivals[i].set(f.id, { event: f, age: s.tick - f.start });
@@ -137,6 +137,6 @@ try {
     }),
   );
 } finally {
-  await Promise.allSettled(party.map((p) => p.room?.leave()));
+  await Promise.allSettled(party.map(async (p) => p.room?.leave()));
   link.close();
 }

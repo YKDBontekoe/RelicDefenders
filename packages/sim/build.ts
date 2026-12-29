@@ -1,9 +1,16 @@
+import { ClassId } from '../content/ids';
 import { inField } from '../content/footprint';
-import { defenses, type Surface } from '../content';
-import { waterAt, beneath, floorAt, layout, type Layout, type Point } from '../content/layout';
+import { decorBoxes, defenseBox, mapProps } from '../content/props';
+import type { Decoration } from '../progression/types';
+import { defenses, modes, type Surface } from '../content';
+import { waterAt, beneath, floorAt, layout, type Layout, type Point, type Solid } from '../content/layout';
 import { clamp, dist2, distance2 } from './move';
 import type { Player, Snapshot, Tower } from './types';
 
+/**
+ * Proposed mount in metres with yaw in radians. A relocation uses the existing tower’s kind instead
+ * of the active hero’s slot. The surface still needs a geometry check.
+ */
 export interface Placement extends Point {
   yaw: number;
   slot: number;
@@ -11,8 +18,8 @@ export interface Placement extends Point {
   /** Existing defense ID when moving. */
   id?: number;
 }
-export type BuildView = Pick<Snapshot, 'towers' | 'objectives' | 'config' | 'phase' | 'map' | 'state'>;
-export const combatReach = 10;
+type BuildView = Pick<Snapshot, 'towers' | 'du' | 'objectives' | 'config' | 'phase' | 'map' | 'state'>;
+const combatReach = 10;
 const epsilon = 0.105;
 function wallFace(scene: Layout, p: Point) {
   let face: { axis: 'x' | 'z'; coordinate: number; normal: number } | undefined;
@@ -61,27 +68,44 @@ export function mountPoint(scene: Layout, hit: Point & { surface?: Surface }, ya
   }
   return p;
 }
+/** Quote whole mana for a valid defense kind. Apply the bounded percentage discount and round up. */
 export const buildPrice = (kind: number, discount = 0) =>
   Math.max(1, Math.ceil(defenses[kind].cost * clamp(1 - discount / 100, 0.35, 1.8)));
+/** Quote the next upgrade in mana using the current tier. The caller enforces the tier limit. */
 export function improveCost(tower: Tower) {
   return Math.ceil(defenses[tower.kind].cost * (0.42 + 0.18 * tower.tier));
 }
+/** Quote mana for missing health using the active class and tower repair bonus. Full HP costs zero. */
 export function repairCost(tower: Tower, player: Player) {
   return Math.ceil(
     ((1 - clamp(tower.hp / tower.maxHp, 0, 1)) *
       defenses[tower.kind].cost *
-      (player.deck[player.active]?.classId === 2 ? 0.28 : 0.4)) /
+      (player.deck[player.active]?.classId === ClassId.Engineer ? 0.28 : 0.4)) /
       clamp(1 + (tower.repair ?? 0) / 100, 0.4, 4),
   );
 }
+/** Round the 80 percent refund down separately for each contributor. */
+export const refund = (paid: number) => Math.floor(paid * 0.8);
+/** Quote the builder's share of a sale. */
 export function sellValue(tower: Tower) {
-  return Math.floor(tower.spent * 0.8);
+  return refund(tower.spent - (tower.allySpent ?? 0));
 }
-export function validateOperation(view: BuildView, p: Player, t: Tower): string | null {
+/**
+ * Members of a mission are allies. Only the original builder may sell.
+ * In combat the acting hero must be within ten metres, including elevation.
+ */
+export function validateOperation(
+  view: BuildView,
+  p: Player,
+  t: Tower,
+  operation: 'manage' | 'sell' = 'manage',
+): string | null {
   if (view.phase !== 'prep' && view.phase !== 'combat' && view.phase !== 'fortress')
     return 'This match has ended.';
+  if (!p.connected) return 'Reconnect first.';
   if (p.state !== 'alive') return 'Recover before managing defenses.';
-  if (t.owner !== p.id) return 'Only the builder can change this defense.';
+  if (operation === 'sell' && t.owner !== p.id) return 'Only the builder can sell this defense.';
+  if (t.hp <= 0) return 'This defense no longer exists.';
   if (t.temporary) return 'Summoned defenses cannot be changed.';
   if (view.phase === 'combat' && dist2(p, t) > combatReach ** 2) return 'Move within 10 m of this defense.';
   return null;
@@ -98,10 +122,11 @@ export function validatePlacement(
   p: Player,
   a: Placement,
   costs?: number[],
+  decor?: readonly Decoration[],
 ): string | null {
   if (view.phase !== 'prep' && view.phase !== 'combat' && view.phase !== 'fortress')
     return 'This match has ended.';
-  if (view.config.mode === 1) return 'Survival is weapons only.';
+  if (modes[view.config.mode].rules.weaponsOnly) return 'Survival is weapons only.';
   if (p.state !== 'alive') return 'Recover before building.';
   if (![a.x, a.y, a.z, a.yaw].every(Number.isFinite)) return 'Invalid coordinates.';
   const moving = a.id === undefined ? undefined : view.towers.find((t) => t.id === a.id);
@@ -134,13 +159,22 @@ export function validatePlacement(
     return 'Keep access to this landmark clear.';
   const error = validateAnchor(scene, a, surface, def.radius);
   if (error) return error;
+  const body = defenseBox(scene, { ...a, kind, tier: moving?.tier });
+  const intersects = (q: Solid) =>
+    q.y < body.y + body.h &&
+    body.y < q.y + q.h &&
+    Math.abs(q.x - body.x) < (q.w + body.w) / 2 &&
+    Math.abs(q.z - body.z) < (q.d + body.d) / 2;
+  if (mapProps(scene).some(intersects) || (decor && decorBoxes(decor).some(intersects)))
+    return 'Leave room for the nearby prop.';
   // A span may rotate or retract and a clear spot may be covered by returning ice.
   // The footprint must be legal after the next control activation as well.
   for (const other of arrangements(scene, view))
-    if (validateAnchor(other, a, surface, def.radius)) return 'Choose a permanent surface.';
+    if (validateAnchor(other, a, surface, def.radius) || mapProps(other).some(intersects))
+      return 'Choose a permanent surface.';
   if (view.towers.some((t) => t.id !== a.id && dist2(a, t) < (def.radius + defenses[t.kind].radius) ** 2))
     return 'Defenses overlap.';
-  if (!moving && p.du < def.du) return 'Not enough Defense Units.';
+  if (!moving && view.du < def.du) return 'Not enough Defense Units.';
   if (!moving && p.mana < (costs?.[a.slot] ?? def.cost)) return 'Not enough mana.';
   return null;
 }
@@ -153,7 +187,7 @@ function arrangements(scene: Layout, view: BuildView) {
   if (!options) {
     options = [];
     for (let state = 0; state < 2 ** scene.switches.length; state++)
-      if (state !== view.state) options.push(layout(view.map, view.config.seed, state));
+      if (state !== view.state) options.push(layout(view.map, view.config.seed, state, view.config.mode));
     variants.set(scene, options);
   }
   return options;

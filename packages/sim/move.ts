@@ -1,17 +1,26 @@
-import type { Body, Input, Mobility, Stats } from './types';
+import type { Body, Input, Mobility, Snapshot, Stats } from './types';
+import type { Decoration } from '../progression/types';
+import { box, decorBoxes, defenseBox, mapProps } from '../content/props';
 import { waterAt, beneath, floorAt, type Layout, type Point, type Solid } from '../content/layout';
 
+/** Fixed simulation steps per second, shared by authoritative movement and client prediction. */
 export const HZ = 30;
+/** Limit a numeric value to inclusive bounds. Callers must supply ordered limits and a valid number. */
 export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+/** Squared horizontal separation in square metres. Ignores height, including on stacked walkways. */
 export const distance2 = (a: Pick<Point, 'x' | 'z'>, b: Pick<Point, 'x' | 'z'>) =>
   (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+/** Squared three-dimensional separation in square metres. Compare against a squared range. */
 export const dist2 = (a: Point, b: Point) => distance2(a, b) + (a.y - b.y) ** 2;
+/** Unit look vector from yaw and pitch in radians. Zero faces positive Z and positive pitch looks up. */
 export function direction(yaw: number, pitch = 0) {
   return { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) };
 }
+/** Return p translated by v times s. With a unit direction, s is the travel distance in metres. */
 export function plus(p: Point, v: Point, s = 1): Point {
   return { x: p.x + v.x * s, y: p.y + v.y * s, z: p.z + v.z * s };
 }
+/** Create a grounded, stationary body at a valid spawn in metres with fresh input and dodge state. */
 export function bodyAt(p: Point): Body {
   return {
     x: p.x,
@@ -34,6 +43,39 @@ export function bodyAt(p: Point): Body {
 }
 const radius = 0.41;
 const height = 1.77;
+
+interface MovementObjects {
+  world: Pick<Snapshot, 'towers' | 'objectives' | 'enemies'> & Partial<Pick<Snapshot, 'tick'>>;
+  decor?: readonly Decoration[];
+}
+
+/** Gather nearby boxes once for the whole sweep. Keep them out of the
+ * terrain used for enemy routes, firing rays and construction anchors. */
+function movementSolids(scene: Layout, b: Body, travel: number, objects?: MovementObjects) {
+  let solids = scene.solids;
+  const add = (s: Solid) => {
+    if (!beneath(s, b.x, b.z, travel + radius)) return;
+    if (solids === scene.solids) solids = solids.slice();
+    solids.push(s);
+  };
+  for (const prop of mapProps(scene)) add(prop);
+  if (objects?.decor) for (const prop of decorBoxes(objects.decor)) add(prop);
+  const world = objects?.world;
+  // Two metres covers the widest upgraded chassis and the offset of a
+  // wall mount. Only nearby defenses need to resolve their ramp footing.
+  const reach2 = (travel + radius + 2) ** 2;
+  // Survival has no Heartstones. Training targets can be reset or destroyed.
+  for (const p of world?.objectives ?? scene.objectives)
+    if (distance2(p, b) <= reach2) add(box(p, 1.87, 2.77));
+  if (world) {
+    if (scene.targets.length)
+      for (const e of world.enemies)
+        if (e.hp > 0 && !e.flying && distance2(e, b) <= reach2) add(box(e, 0.83, 1.8));
+    for (const t of world.towers) if (t.hp > 0 && distance2(t, b) <= reach2) add(defenseBox(scene, t));
+  }
+  return solids;
+}
+
 /** A step can support the outer rim of the body, but where a flat
  * landing meets a grade the feet follow the actual plane at body centre.
  * Accept a join only if both solids share the edge at the same height. */
@@ -53,6 +95,7 @@ function acrossSeam(b: Body, scene: Layout, next: Solid) {
 function translate(
   b: Body,
   scene: Layout,
+  solids: Solid[],
   axis: 'x' | 'z',
   amount: number,
   standing: number,
@@ -69,7 +112,7 @@ function translate(
     const delta = start - q[axis];
     b[axis] = Math.abs(delta) >= edge ? q[axis] + Math.sign(delta) * (edge + 0.0001) : start;
   }
-  for (const s of scene.solids) {
+  for (const s of solids) {
     if (!beneath(s, b.x, b.z, radius) || s.y >= b.y + standing) continue;
     const top = floorAt(s, b.x, b.z);
     if (b.y + 0.01 >= top || (b.grounded && top <= b.y + 0.48)) continue;
@@ -101,14 +144,27 @@ function translate(
     } else b[axis] = s[axis] + Math.sign(delta) * (edge + 0.0001);
   }
 }
-export function slideBody(b: Body, scene: Layout, dx: number, dz: number, mantle = false) {
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.36));
+/**
+ * Sweep the body in place by dx and dz metres, resolving X then Z in short steps. Return the nearby
+ * solids for vertical resolution. The sweep itself advances no simulation clock.
+ */
+export function slideBody(
+  b: Body,
+  scene: Layout,
+  dx: number,
+  dz: number,
+  mantle = false,
+  objects?: MovementObjects,
+) {
+  const travel = Math.hypot(dx, dz);
+  const solids = movementSolids(scene, b, travel, objects);
+  const steps = Math.max(1, Math.ceil(travel / 0.36));
   for (let i = 0; i < steps; i++) {
-    translate(b, scene, 'x', dx / steps, b.slideTicks ? 0.94 : height, mantle);
-    translate(b, scene, 'z', dz / steps, b.slideTicks ? 0.94 : height, mantle);
+    translate(b, scene, solids, 'x', dx / steps, b.slideTicks ? 0.94 : height, mantle);
+    translate(b, scene, solids, 'z', dz / steps, b.slideTicks ? 0.94 : height, mantle);
     // A single cast can cover an entire flight of stairs. Re-anchor
     // feet on each short step, without advancing gravity or firing pads.
-    if (steps > 1 && b.grounded && b.vy <= 0) vertical(b, scene, true);
+    if (steps > 1 && b.grounded && b.vy <= 0) vertical(b, scene, solids, true);
     // Keep feet clear of stewards without blocking camera rays or conversation.
     if (b.y < height)
       for (const npc of scene.npcs) {
@@ -119,12 +175,13 @@ export function slideBody(b: Body, scene: Layout, dx: number, dz: number, mantle
         b.z = npc.z + 0.9 * (d ? (b.z - npc.z) / d : Math.cos(npc.yaw));
       }
   }
+  return solids;
 }
-function vertical(b: Body, scene: Layout, sweep = false) {
+function vertical(b: Body, scene: Layout, solids: Solid[], sweep = false) {
   const prev = b.y;
   let next = sweep ? prev : prev + b.vy / HZ;
   let floor = 0;
-  for (const s of scene.solids) {
+  for (const s of solids) {
     if (!beneath(s, b.x, b.z, radius - 0.001)) continue;
     const top = floorAt(s, b.x, b.z);
     if (top > floor && acrossSeam(b, scene, s)) continue;
@@ -140,6 +197,7 @@ function vertical(b: Body, scene: Layout, sweep = false) {
     b.vy = 0;
     b.grounded = true;
     b.jumps = 0;
+    if (b.flip) delete b.flip;
     if (sweep) return;
     for (const pad of scene.pads)
       if (distance2(pad, b) < 1.12 * 1.12 && Math.abs(b.y - pad.y) < 0.2) {
@@ -153,11 +211,32 @@ function vertical(b: Body, scene: Layout, sweep = false) {
   }
 }
 
+function takeOff(b: Body, frame: Input, stats: Stats, objects?: MovementObjects) {
+  b.vy = 10.4 * Math.sqrt(clamp(1 + (stats.jump || 0) / 100, 0.45, 2));
+  b.grounded = false;
+  b.jumps++;
+  b.slideTicks = 0;
+  if (b.jumps === 2) {
+    // Axes are already relative to the facing direction. Keep this choice
+    // through steering and replay, using forward for stationary takeoff.
+    const { x, z, seq } = frame;
+    const direction = Math.abs(x) > Math.abs(z) ? (x > 0 ? 'right' : 'left') : z < 0 ? 'backward' : 'forward';
+    b.flip = { seq, direction, tick: objects?.world.tick ?? seq };
+  }
+}
+
 /**
- * Shared fixed step, exactly 1/30 second. No world tick, render delta or random input.
+ * Shared fixed step, exactly 1/30 second. World time stamps visual events only.
  * The server computes identical motion and checks weapons against the Rapier proxies.
  */
-export function move(b: Body, frame: Input, scene: Layout, stats: Stats = {}, mobility: Mobility[] = []) {
+export function move(
+  b: Body,
+  frame: Input,
+  scene: Layout,
+  stats: Stats = {},
+  mobility: Mobility[] = [],
+  objects?: MovementObjects,
+) {
   b.yaw = frame.yaw;
   b.pitch = frame.pitch;
   const forward = direction(b.yaw);
@@ -182,12 +261,7 @@ export function move(b: Body, frame: Input, scene: Layout, stats: Stats = {}, mo
     b.dodges++;
     b.recharge = b.dodges === 2 ? 0 : Math.ceil(82 / clamp(1 + (stats.dodge || 0) / 100, 0.45, 3));
   }
-  if (pressed & 1 && (b.grounded || b.jumps < 2)) {
-    b.vy = 10.4 * Math.sqrt(clamp(1 + (stats.jump || 0) / 100, 0.45, 2));
-    b.grounded = false;
-    b.jumps++;
-    b.slideTicks = 0;
-  }
+  if (pressed & 1 && (b.grounded || b.jumps < 2)) takeOff(b, frame, stats, objects);
   const wading = b.grounded && b.y < 0.23 && waterAt(scene, b.x, b.z);
   const speed =
     (wading ? 0.62 : 1) *
@@ -243,7 +317,7 @@ export function move(b: Body, frame: Input, scene: Layout, stats: Stats = {}, mo
       }
     }
     if (active === 'teleport') {
-      slideBody(b, scene, forward.x * 9, forward.z * 9);
+      slideBody(b, scene, forward.x * 9, forward.z * 9, false, objects);
       b.skillTicks = 100;
     }
     if (active === 'slam' && !b.grounded) {
@@ -262,6 +336,6 @@ export function move(b: Body, frame: Input, scene: Layout, stats: Stats = {}, mo
     b.vx = dx * speed * 1.45;
     b.vz = dz * speed * 1.45;
   }
-  slideBody(b, scene, b.vx / HZ, b.vz / HZ, !!frame.jump);
-  vertical(b, scene);
+  const solids = slideBody(b, scene, b.vx / HZ, b.vz / HZ, !!frame.jump, objects);
+  vertical(b, scene, solids);
 }

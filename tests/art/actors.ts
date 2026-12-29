@@ -1,6 +1,6 @@
-import { makePipeline, DAY } from '../../apps/client/render/pipeline';
-import { actor } from '../../apps/client/render/actors';
-import { Mat, O, cross, unit, T, PI } from '../../apps/client/render/sculpt';
+import { makePipeline, DAY } from '../../apps/client/render/core/pipeline';
+import { actor } from '../../apps/client/render/actors/actors';
+import { Mat, O, cross, unit, T, PI } from '../../apps/client/render/core/sculpt';
 const canvas = document.querySelector('canvas')!;
 const p = await makePipeline(canvas);
 const start = performance.now();
@@ -25,6 +25,8 @@ function frame(time: number) {
       right: [1, 0, 0],
       up: cross(fwd, [1, 0, 0]),
       fov: row ? 0.69 : 0.64,
+      nearPlane: 0.045,
+      farPlane: 480,
       width: innerWidth,
       height: innerHeight,
       shadowOrigin: O,
@@ -52,7 +54,7 @@ function frame(time: number) {
     actor(
       p,
       T(row ? (k - 2.5) * 1.12 : 0, 0, 0, face),
-      { classId: n, appearance: key.includes('beast') ? { species: 3, cape: 1 } : undefined },
+      { classId: n, appearance: key.includes('beast') ? { species: 3 } : undefined },
       {
         time: t,
         battle: reverse || moving,

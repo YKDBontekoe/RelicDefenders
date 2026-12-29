@@ -19,6 +19,10 @@ import type { Gear, Hero, Listing, Pet, Profile, Rune, Trade } from '../progress
 import type { Config, Reward } from '../sim/types';
 
 const created = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull();
+/**
+ * Account-wide player identity shared by both realms. The unique friend code and public name are
+ * independent of sign-in credentials.
+ */
 export const players = pgTable('players', {
   id: uuid('id').primaryKey(),
   code: text('code').notNull().unique(),
@@ -26,6 +30,10 @@ export const players = pgTable('players', {
   cosmetics: jsonb('cosmetics').$type<number[]>().notNull(),
   created: created(),
 });
+/**
+ * Maps authentication IDs to persistent players. Converted guests retain a link record while a
+ * partial unique index permits only one active identity per player.
+ */
 export const identities = pgTable(
   'player_identities',
   {
@@ -42,6 +50,10 @@ export const identities = pgTable(
       .where(sql`${t.convertedTo} is null`),
   ],
 );
+/**
+ * Season names remain available for rollover history. The partial unique index permits at most one
+ * active season.
+ */
 export const seasons = pgTable(
   'seasons',
   {
@@ -60,6 +72,10 @@ const owner = () =>
     .notNull()
     .references(() => players.id);
 const scope = () => ({ owner: owner(), realm: text('realm').notNull() });
+/**
+ * Realm JSON stored alongside normalized entities. Ordered ID lists restore the display order
+ * independently of database row order.
+ */
 export type ProgressState = Omit<
   Profile,
   | 'id'
@@ -75,10 +91,16 @@ export type ProgressState = Omit<
   | 'cosmetics'
   | 'pets'
 > & {
+  /** Missing on legacy saves. This version covers every realm-owned JSON payload. */
+  format?: number;
   order: { heroes: string[]; items: string[]; runes: string[]; pets: string[] };
   /** Empty after rollover until the owner elects to enter another season. */
   awaitingEntry?: true;
 };
+/**
+ * One save revision and state document per owner and realm. Entity and balance rows reference this
+ * composite key.
+ */
 export const realms = pgTable(
   'realm_memberships',
   {
@@ -94,6 +116,10 @@ export const realms = pgTable(
 );
 const fk = (fields: { owner: AnyPgColumn; realm: AnyPgColumn }) =>
   foreignKey({ columns: [fields.owner, fields.realm], foreignColumns: [realms.owner, realms.realm] });
+/**
+ * Hero instances with optional active deck positions. Slots zero through three are unique within each
+ * player’s realm.
+ */
 export const heroes = pgTable(
   'heroes',
   {
@@ -108,6 +134,10 @@ export const heroes = pgTable(
     check('deck_size', sql`${t.slot} between 0 and 3`),
   ],
 );
+/**
+ * One row per gear or rune instance. Equipped gear and socketed runes require a unique parent and
+ * slot. Escrow remains owned until a transfer commits.
+ */
 export const inventory = pgTable(
   'item_instances',
   {
@@ -134,6 +164,10 @@ export const inventory = pgTable(
     ),
   ],
 );
+/**
+ * Companion instances scoped to a save. A nullable hero reference allows at most one active companion
+ * for each hero.
+ */
 export const companions = pgTable(
   'companions',
   {
@@ -144,6 +178,10 @@ export const companions = pgTable(
   },
   (t) => [fk(t), index('companion_owner').on(t.owner, t.realm), uniqueIndex('active_pet').on(t.hero)],
 );
+/**
+ * Current wallet and stack counts by owner, realm and currency key. Values must be nonnegative safe
+ * integers.
+ */
 export const balances = pgTable(
   'balances',
   {
@@ -157,6 +195,10 @@ export const balances = pgTable(
     check('balance_positive', sql`${t.amount} between 0 and 9007199254740991`),
   ],
 );
+/**
+ * Signed currency changes and resulting balances. Each operation can write at most one entry per
+ * owner, realm and currency.
+ */
 export const ledger = pgTable(
   'ledger_entries',
   {
@@ -169,6 +211,10 @@ export const ledger = pgTable(
   },
   (t) => [primaryKey({ columns: [t.owner, t.realm, t.operation, t.currency] })],
 );
+/**
+ * Committed operation IDs and resulting profile revisions. Retry checks use the owner and realm as
+ * part of the idempotency key.
+ */
 export const receipts = pgTable(
   'receipts',
   {
@@ -184,6 +230,10 @@ export const receipts = pgTable(
 /** Older manifests did not record the gameplay revision. Keep their saved
  * JSON readable without assigning them the version running during recovery. */
 export type RecordedReward = Reward & { contentRevision?: string };
+/**
+ * Original mission configuration keyed by run ID. Settlement checks the stored realm and season
+ * before accepting another checkpoint.
+ */
 export const runs = pgTable('runs', {
   id: uuid('id').primaryKey(),
   realm: text('realm').notNull(),
@@ -191,8 +241,10 @@ export const runs = pgTable('runs', {
   config: jsonb('config').$type<Config & { contentRevision?: string }>().notNull(),
   created: created(),
 });
-// Queued before attempting a settlement, then removed in the same transaction
-// as its receipt. A sequence preserves the order of rolls across restarts.
+/**
+ * Durable queue of original reward rolls. Sequence preserves replay order, and settlement removes the
+ * row in the same transaction as the receipt.
+ */
 export const pendingRewards = pgTable(
   'pending_rewards',
   {
@@ -209,6 +261,10 @@ export const pendingRewards = pgTable(
     check('pending_reward_realm', sql`${t.realm} in ('eternal', 'seasonal')`),
   ],
 );
+/**
+ * Committed reward manifests keyed by owner, realm, run and checkpoint. Distinct players in a party
+ * settle independently.
+ */
 export const checkpoints = pgTable(
   'checkpoints',
   {
@@ -222,6 +278,10 @@ export const checkpoints = pgTable(
   },
   (t) => [primaryKey({ columns: [t.owner, t.realm, t.run, t.checkpoint] })],
 );
+/**
+ * Records which checkpoint consumed each drop. The key excludes the checkpoint so a later grant
+ * cannot claim the same drop again in that run.
+ */
 export const claims = pgTable(
   'drop_claims',
   {
@@ -234,6 +294,10 @@ export const claims = pgTable(
   },
   (t) => [primaryKey({ columns: [t.owner, t.realm, t.run, t.drop] })],
 );
+/**
+ * Directed account-wide requests, accepted friendships and blocks. Check both directions before
+ * exposing information about a peer.
+ */
 export const relations = pgTable(
   'friend_edges',
   {
@@ -253,6 +317,10 @@ export const relations = pgTable(
     ),
   ],
 );
+/**
+ * Private account messages across realms. Owner is the sender. Inbox and sent indexes support
+ * retrieval by participant and creation time.
+ */
 export const messages = pgTable(
   'messages',
   {
@@ -266,6 +334,10 @@ export const messages = pgTable(
   },
   (t) => [index('inbox').on(t.target, t.created), index('sent').on(t.owner, t.created)],
 );
+/**
+ * Active two-player offers and their expiry times. The stored offer revision protects confirmations
+ * from intervening edits.
+ */
 export const trades = pgTable(
   'trade_sessions',
   {
@@ -279,6 +351,10 @@ export const trades = pgTable(
   },
   (t) => [index('active_trade').on(t.owner, t.target, t.realm), index('trade_expiry').on(t.expires)],
 );
+/**
+ * Live sales, auctions and buy orders by realm. The indexed expiration time lets idle polls test
+ * whether settlement needs the market lock.
+ */
 export const listings = pgTable(
   'market_listings',
   {
@@ -289,6 +365,10 @@ export const listings = pgTable(
   },
   (t) => [index('market_owner').on(t.owner, t.realm), index('market_expiry').on(t.expires)],
 );
+/**
+ * Completed market and trade history, including fees and original terms. Public price queries must
+ * omit party IDs and private offer details.
+ */
 export const transfers = pgTable(
   'transfers',
   {
@@ -307,6 +387,10 @@ export const transfers = pgTable(
   },
   (t) => [index('market_history').on(t.realm, t.season, t.created)],
 );
+/**
+ * One transfer record per owner and closing season. The details retain the original home design even
+ * when Eternal already has furnishings.
+ */
 export const rollovers = pgTable(
   'season_transfers',
   {
@@ -317,6 +401,10 @@ export const rollovers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.owner, t.season] })],
 );
+/**
+ * Profile invalidations written with operation receipts. Unpublished rows survive restart so online
+ * seats can reload committed changes.
+ */
 export const outbox = pgTable(
   'game_outbox',
   {

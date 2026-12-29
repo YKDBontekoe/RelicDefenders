@@ -1,0 +1,96 @@
+# Persistence
+
+Use [GameStore](../packages/db/index.ts) for durable game operations. PostgreSQL holds saves, account links, economic history and pending rewards. Redis holds short-lived online presence. A live room can disappear while a reward is pending, so recovery must work without the room, socket or original HTTP request.
+
+## Choose a transaction
+
+[GameStore](../packages/db/index.ts) owns the database handle and migration lock. Use its methods to keep the transaction boundary in one place. [Accounts](../packages/db/accounts.ts) resolve identities. [Profiles](../packages/db/profiles.ts) handle inspection and actions. [Social transactions](../packages/db/social.ts) cover polling and escrow. [Settlement](../packages/db/settlement.ts) stages and applies rewards. [Events](../packages/db/events.ts) handle publishing and maintenance.
+
+Add a member to the [action union](../packages/progression/types.ts), then register its strict schema and station in [validation](../packages/db/validation.ts). The server checks the current resident against this registry. Only salvage is portable among forge operations. For profile changes, register a [handler](../packages/progression/profile.ts) with an ownership selector. Use `on(hero, ...)` to resolve a hero from the authenticated player's roster. Use `on(self, ...)` for the whole profile and check every secondary input in the rule. For [social actions](../packages/db/market.ts), declare the ownership policy in the schema registry. Authorize the peer, trade or listing and lock every affected profile before dispatch. The compiler requires entries in both the registry and the handler table.
+
+## Trace a save
+
+The [schema](../packages/db/schema.ts) splits each profile across several tables. Follow [readProfile and writeProfiles](../packages/db/storage.ts) together when changing a field.
+
+- **Identity.** Better Auth manages login credentials and sessions. `player_identities` maps an authentication ID to a stable `players.id`. A partial unique index allows one active identity per player. The player row holds the public name, friend code and shared cosmetics.
+- **Realm.** `realm_memberships` holds one revision and JSON state per owner and realm. The state contains the season, progression, home, recent records and ordered lists of instance IDs. Reads also combine discoveries across realms. Inventory, currencies and deck membership stay scoped to the selected realm.
+- **Instances.** `heroes` carries deck slots. `item_instances` holds gear and runes. An equipped item points to its hero and a socketed rune points to its gear. `companions` records the active hero, if any. Writes validate ownership, slot compatibility and unique attachment before replacing changed rows. A transfer removes conflicting locations on both sides before inserting either side, preserving instance IDs.
+- **Balances.** `balances` stores the four wallet currencies and indexed counts for eggs, materials and extracted effects. Reads cross-check those counts against the save. Writes require nonnegative safe integers and add each changed amount and resulting balance to `ledger_entries`. Keep the old profile intact until the writer calculates the differences.
+
+### Link a guest
+
+[Account routes](../apps/server/auth-routes.ts) accept a username independently of the public player name. [The authentication handler](../apps/server/auth.ts) compares the form's guest-link intent with the current session. A missing guest cookie during an intended upgrade must stop registration. Signing in to an existing account from a guest through username or passkey also requires resolving the guest save first.
+
+The provider's linking callback calls `GameStore.link`. The game transaction takes the identity advisory lock, checks both mappings, marks the guest mapping converted and points the new login at the original player. The same completed link can be replayed. A conflicting mapping cannot replace a guest's progress. The callback deletes the old guest sessions after the mapping transaction. Even before deletion, `identify` rejects a converted mapping. Test the transition with [existing guest inventory](../tests/auth.test.ts) and a second browser profile.
+
+## Write in a consistent order
+
+Resolve the player from the session. Check the [active resident conversation](../apps/server/stations.ts) for forge, market and Cursed Merchant operations. Parse the action with the [database validators](../packages/db/validation.ts). An item UUID or friend code by itself grants no authority.
+
+Both paths take the shared season advisory lock. The lock protecting the receipt check differs by operation.
+
+- [Profile actions](../packages/db/profiles.ts) lock the player's row before checking `action:<request>` for that owner and realm. Apply [progression rules](../packages/progression/profile.ts) only for an unseen request.
+- [Social mutations](../packages/db/social.ts) take the exclusive market lock, reclaim expired escrow and check `social:<actor>:<request>`. For an unseen request, [exchange](../packages/db/market.ts) checks the current trade or listing and identifies the affected players. Lock their rows in ascending UUID order, including any counterparty and displaced bidder, before dispatch.
+
+Write affected profiles, balances, ledger rows, receipts and outbox entries in the same transaction. Pure social changes can journal an operation without advancing the profile revision. A failed transaction rolls back its changes.
+
+The [client](../apps/client/api.ts) retries `/api/act` and `/api/social` once on a transport `TypeError`, preserving the UUID, realm and action. Never reuse that UUID for different input. A replay still has to pass session and station checks. An accepted duplicate skips the original mutation and returns current state, which may have changed since the first response. For example, a social retry can settle unrelated expired escrow.
+
+[Sealed purchases](../packages/progression/merchant.ts) carry a category, band, expected profile revision and price. After locking the owner, the server rechecks the quote, gold and bag space. It draws the outcome and commits the bound item, the original price, curse IDs, the optional `lastUnseal` pointer and the gold ledger together. A lost response can be replayed under the same request ID. Two different requests using the same revision cannot charge twice. Buyback removes the original item and credits a fraction of its original price. The item and profile properties are optional JSON fields in format 1. No table backfill is required. Older profiles can retain the legacy pickup preference, which no longer triggers collection.
+
+A private roll freezes the level, target slot, boss pity, Sense and strength at drop time. Each mission seat reserves a successful boss guarantee through reconnects. Only claimed and settled loot changes the saved counter. Earlier staged grants without the optional source use the original odds, roll order and side rewards. Only an explicit pickup claims floor equipment. Wave and victory chests enter the usual settlement path automatically.
+
+The economy uses optional format 1 fields. Older profiles can omit the shard balance until credited. Existing balance and ledger rows already support named currencies. Shards transfer to Eternal at season rollover and cannot enter escrow or a regional swap. Each realm keeps its own Sense, display item, locked cost, pin and UTC swap day, personal offers and UTC refresh day. The stock seed stays out of the [delivery projection](../packages/db/profiles.ts). Victory creates fresh offers without moving the daily limit. No DDL or data rewrite is needed.
+
+The server reads the locked profile's current [loot rules](../packages/progression/recycle.ts) while applying fresh drop IDs. The old threshold expands to its original set of rarities on read. Each high rarity requires separate consent. Saved equipment is never scanned for automatic removal. The per-run recycling summary is bounded and coalesces additional returns by region and tier. Profile revision, UUID receipt, balances, gear and ledger commit in the same transaction. Batch requests check all IDs before mutation. The [database exercise](../tests/economy/database.ts) races identical and competing requests and tests replay after losing a response.
+
+Before a paired client and server update, follow the [drain procedure](Operations.md) and resolve all pending, held and unwritten rewards. The content revision fence still applies to staged grants. Do not edit a revision or a pending payload to bypass it.
+
+A status poll first probes listing and trade expiry under the season lock. If anything is due, it takes the market lock and queries again before settlement. Another poll may already have settled it. With no expiry the poll can read social data while a market writer runs. Treat that view as advisory. A purchase must check the listing again and an offer or confirmation must match the current trade revision.
+
+[Escrow](../packages/progression/trade.ts) removes offered gold and materials from spendable balances. Unique instances remain with the owner in escrow until release. Changing an offer clears both confirmations. Cancellation refunds the owners, while completed trades transfer the goods. Auction settlement pays the seller after fees and credits the winning bidder with the goods. Preserve the original party restriction on eligible gear and omit private drop information from previews.
+
+## Recover a reward
+
+The [settlement queue](../apps/server/settlements.ts) orders grants by player and realm. Multiple grants can be staged together. An unwritten grant still depends on the running process. A staged grant has its original payload in `pending_rewards`. Startup reads those rows in sequence. A duplicate insert cannot replace the original roll.
+
+`GameStore.settle` removes the pending row inside the transaction that applies the reward. It checks the receipt, ownership, season and run. It compares content revisions when both are present. The [settlement transaction](../packages/db/settlement.ts) uses the original staged payload and a `reward:<run>:<key>` receipt scoped to the owner and realm. Each drop has a separate claim by owner, realm, run and drop ID, so a later checkpoint cannot award it again. A failure during application restores the staged row on rollback.
+
+Transient failures retry. A permanent application error pauses that player's queue for the realm and leaves staged grants available for recovery. The room holds secured totals at the last confirmed values. Follow [operations](Operations.md) before restarting or rolling back. Never manually grant the items again to fix a failed notification.
+
+## Deliver the change
+
+The [outbox worker](../apps/server/outbox.ts) checks `game_outbox` every half second. It joins each event to its receipt, groups by owner and realm, and uses the highest revision in the group. When an online seat is behind, the worker reloads that owner's current profile and hands it to the private delivery queue. A published event records this handoff or that a refresh was unnecessary. It cannot prove the browser received the update. A replay is safe because the room ignores old revisions. Camp clients reconcile through status polls and offline players reload on sign-in.
+
+## Evolve the data
+
+[Save formats](../packages/db/upgrades.ts) version the realm state and all of its normalized instances together. Missing `format` means 1. This build writes 1 and ships an empty upgrade list. Both realms contribute shared discoveries, so a profile read checks both save envelopes, including versions, ordered instance lists and report IDs. An unsupported version or invalid envelope in either realm blocks the read. Only the selected realm is upgraded. Check nested gameplay data and normalized balances separately. This guard only exists in versions that include the reader. A downgrade past its introduction needs an explicit compatibility review.
+
+Append pure steps in order. Entry zero converts 1 to 2. Supply defaults for missing fields, preserve valid zeros and old catalog indexes, and leave all identities, balances and revisions intact. Each step receives the previous result. The reader applies the chain to a copy under the player lock. The writer validates the result and rewrites every hero, gear item, rune and companion, even when a step only changed realm JSON. It batches instance writes inside one transaction. The new format, revision, receipt and outbox notice commit together. A failed operation leaves the old save readable. A second reader sees the advanced format and skips the chain. Verify with [the rollback and concurrent read fixtures](../tests/progress.recovery.test.ts).
+
+The profile revision orders refreshes. The optional gameplay content revision identifies historical runs. Keep these separate from the save format.
+
+- **SQL changes.** Add a migration and journal entry under [migrations](../packages/db/migrations) alongside the schema change. Leave applied migrations intact. `GameStore.migrate` holds a connection-level advisory lock across the migrator's transaction. Better Auth applies its own migrations at startup.
+- **Growth.** Maintenance removes messages older than 30 days and outbox entries published more than seven days ago. It retains receipts, ledgers, checkpoints, claims, runs and transfer history. Measure these separately before changing retention.
+- **Season changes.** [Rollover](../packages/db/season.ts) takes the exclusive season lock and then the market lock. It refuses pending seasonal rewards, closes seasonal escrow, transfers progress to Eternal and records the transfer in one transaction. A zeroed seasonal membership keeps its history and `awaitingEntry` marker until the player re-enters. Inspection and a trade invitation must never start a new season for another player.
+
+## Measure data growth
+
+One disposable PostgreSQL account per run, first on `f4bb8fd` and again with the delivery projection, used 24 heroes and [synthetic victory rewards](../tests/progress.fixture.ts) in Eternal. Each reward had a unique run ID, ten unique drops and 3,600 seconds of combat with 360 pairs of five-digit damage values. The test ran under Node 24 on Linux with four virtual CPU cores. These are UTF-8 bytes from `JSON.stringify`, before compression, and row counts in the isolated database. They describe the fixture, independent of production load.
+
+| Completed runs | Full profile bytes | Delivered bytes | Inventory and rune rows | Ledger rows | Receipts | Drop claims |
+| -------------: | -----------------: | --------------: | ----------------------: | ----------: | -------: | ----------: |
+|              0 |             40,783 |          40,783 |                      50 |           6 |       25 |           0 |
+|              1 |             51,497 |          51,497 |                      62 |          12 |       26 |          10 |
+|             30 |            361,455 |         215,324 |                     389 |         166 |       55 |         300 |
+|             31 |            366,778 |         220,647 |                     401 |         172 |       56 |         310 |
+
+Count PostgreSQL client queries around one `GameStore.profile` call on the existing realm. Each read issued nine statements including transaction start and commit, the season fence, player lock, membership, heroes, inventory, companions and balances. Each simulated completion added one run, checkpoint, receipt and outbox row. The profile stopped adding recent records after 30. The ledger, receipts and claims continued growing.
+
+The 30 reports occupied 161,701 bytes. Timelines alone occupied 151,261 bytes. The [delivery projection](../packages/db/profiles.ts) sends the latest report in full and keeps totals for older runs with empty timelines and no deployment breakdown. At 30 runs this saved 146,131 bytes (40.4%) per full profile delivery. PostgreSQL still stores all 30 reports in the membership JSON. Never write the projected profile back to storage.
+
+### Read an archived report
+
+The [archive](../apps/client/ui/savedReport.tsx) requests `GET /api/report?realm=eternal&run=<uuid>`. The [route](../apps/server/routes/game.ts) derives the player from the session and validates the realm and run UUID. The lookup reads that owner's membership JSON for one realm, checks its format and returns the matching retained report. It neither loads inventory nor creates or upgrades a save. Missing, foreign and expired reports and unentered realms all return the same “Report unavailable.” response. Verify these boundaries with [the report tests](../tests/server.report.test.ts).
+
+Use the [local integration setup](CodeQuality.md) and run `npm run build` followed by `npm run test:integration`. Cover [concurrent transactions](../tests/progress.postgres.test.ts), [migration and replay](../tests/progress.recovery.test.ts), [outbox retries](../tests/server.outbox.test.ts) and [ownership and balance audits](../tests/progress.audit.ts). Use only disposable local accounts and databases.

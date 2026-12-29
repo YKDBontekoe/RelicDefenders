@@ -1,8 +1,148 @@
-# Starter balance
+# Combat and economy balance
+
+## Combat baseline after separating random streams
+
+These 168 trials ran on 29 December 2026 on Linux x64 and Node 24.22.3. They use the denser waves and manual pickups on main at `30d8f96`, with the stream and identity split at shared revision `cb981d830e2dd64b92c4`. Equipment density, gold and odds were still at their previous values. The [driver](../tests/sim.fixture.ts) used fresh characters on Normal, three seeds (42, 256, 1789) and the original [pilot policies](../tests/sim.balance.ts). Reproduce the matrix with `node --import tsx tests/sim.balance.ts --rows` at that revision.
+
+Cells give successful clears or planned extractions out of three. A dash means the melee-only policy does not apply.
+
+| Hero      | hybrid | guard | build | gun | support | hunt | survive | rift | sweep | deep |
+| --------- | -----: | ----: | ----: | --: | ------: | ---: | ------: | ---: | ----: | ---: |
+| Vanguard  |      3 |     3 |     2 |   0 |       3 |    3 |       0 |    3 |     3 |    3 |
+| Arcanist  |      3 |     3 |     3 |   3 |       3 |    3 |       3 |    3 |     — |    3 |
+| Engineer  |      3 |     3 |     3 |   1 |       3 |    3 |       3 |    3 |     — |    3 |
+| Huntress  |      0 |     3 |     0 |   1 |       0 |    3 |       3 |    1 |     — |    0 |
+| Reaper    |      3 |     3 |     0 |   0 |       2 |    3 |       0 |    3 |     3 |    0 |
+| Alchemist |      3 |     3 |     0 |   0 |       0 |    3 |       3 |    1 |     — |    1 |
+
+Times, floor sightings and banked items below are means for successful runs only. Floor sightings count distinct items at the start of preparation or the collection window. The pilot approaches boss gear and picks up nearby drops. An item in view is not necessarily collected.
+
+| Policy  | Successes | Combat seconds | Floor sightings | Secured |
+| ------- | --------: | -------------: | --------------: | ------: |
+| hybrid  |     15/18 |          684.1 |            11.3 |     2.5 |
+| guard   |     18/18 |          675.2 |            11.3 |     2.3 |
+| build   |      8/18 |          701.9 |            12.0 |     2.2 |
+| gun     |      5/18 |          688.6 |            11.2 |     2.2 |
+| support |     11/18 |          692.5 |            10.9 |     2.5 |
+| hunt    |     18/18 |          316.3 |             6.6 |     2.1 |
+| survive |     12/18 |          425.3 |             9.0 |     1.9 |
+| rift    |     14/18 |          407.4 |             8.8 |     1.8 |
+| sweep   |       6/6 |          581.2 |             9.0 |     4.8 |
+| deep    |     10/18 |          847.3 |            17.1 |     3.8 |
+
+The [replay check](../tests/sim.streams.test.ts) hashes the full public view at every step with pickups disabled. With zero, one and five copies per drop, the solo Indoor siege finished at tick 7,709 with the same digest (`ceccf1df2913`). Four players finished at tick 7,541 (`ce6e515f0a5d`) under all three settings. Each live Daily attempt also received a separate private reward source.
+
+## Economy calibration before UI work
+
+The first price pilot paid only 1,694 gold per hour to a new Normal hero. On Apocalypse selling all surplus Rares and Epics paid 23,941. The following tuning pass used 100,000 rolls per scenario over three Emberfall Keep fights in each difficulty and party size. Wave budgets now reward completion, with a small kill component. The sale share stays at 20% through Epic. Normal gives 3.85% per standard kill credit to keep the lower tail near 35 items. The other ranks start at 3.5%. The rank multiplier and party divisor apply after troop credit.
+
+| Solo       | Items mean | Median | P10 | P90 | Rare+ | Max Keen Eye | Gold/h | Sell all/h |
+| ---------- | ---------: | -----: | --: | --: | ----: | -----------: | -----: | ---------: |
+| Normal     |       40.0 |     40 |  35 |  45 | 21.3% |        22.1% |  3,013 |      3,973 |
+| Hard       |       49.8 |     50 |  44 |  56 | 28.1% |        30.7% |  4,947 |      7,057 |
+| Nightmare  |       62.2 |     62 |  56 |  69 | 35.2% |        39.1% |  7,910 |     11,428 |
+| Inferno    |       79.6 |     79 |  72 |  88 | 43.3% |        48.1% | 11,421 |     17,231 |
+| Chaos      |      100.7 |    101 |  92 | 110 | 53.7% |        59.1% | 16,974 |     26,715 |
+| Apocalypse |      109.0 |    109 |  99 | 119 | 61.3% |        66.6% | 18,260 |     30,467 |
+| Rift 1     |      114.8 |    115 | 104 | 125 | 61.3% |        66.6% | 18,883 |     31,752 |
+
+Item counts assume Gold chests, full collection and a rescued carrier. Rare+ excludes the separate signature roll. Guaranteed floors explain why Keen Eye's 25% chance of a second roll adds less than five points on Normal. A guaranteed Rare can improve to Epic but already counts as Rare+. Gold uses the recorded grades with Keen Eye at levels 1, 20, 40, 65, 85, 100 and 100. The model protects possible upgrades and keeps Legendary and higher. It automatically salvages other Commons and Uncommons and allocates half of remaining gear to crafting and half to sales. Sell all is a separate stress estimate that also liquidates upgrades and high tiers, disables automatic salvage and charges decision time for every item. The simulator never sells signatures.
+
+## Campaign progression after tuning
+
+On 29 December 2026 the [mission recorder](../tests/economy/record.ts) produced 531 combat traces on Linux x64 and Node 24.22.3. The [roll model](../tests/economy/model.ts) replays each scenario 100,000 times. It samples equipment at a fixed hero level on the same recorded battles. A level 1 result for Apocalypse describes reward scaling on a successful run, without implying a new player could win it. Identical successful and all-Gold traces reuse the same samples.
+
+The second pass corrected a low-level inversion between Chaos and Apocalypse. The Legendary step now costs 2,150 gold. At 1,500, a Hard player could ascend from Common in 28.5 minutes. With the new step that chain costs 2,450 gold and takes 30.2 minutes. These tables use successful solo Campaign runs with Keen Eye at the reference levels above. Each cell gives **mean / median / P10 / P90**.
+
+### Income
+
+Gold per hour includes one reforge per run when affordable. Gross combines mission awards with sales. Net deducts the reforge. The model budgets 40 seconds per transition, 20 per preparation, 0.85 per item for collection, 1.5 per manual decision and six per bulk action. These assumptions are estimates.
+
+| Difficulty |                           mission |                           sold |                             gross |                     spent |                               net |
+| ---------- | --------------------------------: | -----------------------------: | --------------------------------: | ------------------------: | --------------------------------: |
+| Normal     |     3,013 / 3,014 / 2,969 / 3,057 |                  0 / 0 / 0 / 0 |     3,013 / 3,014 / 2,969 / 3,057 |   84 / 84.1 / 82.8 / 85.3 |     2,929 / 2,930 / 2,886 / 2,971 |
+| Hard       |     4,945 / 4,957 / 4,854 / 5,021 |               2.08 / 0 / 0 / 0 |     4,947 / 4,959 / 4,857 / 5,022 | 84.1 / 84.3 / 82.5 / 85.4 |     4,863 / 4,875 / 4,775 / 4,937 |
+| Nightmare  |     6,970 / 6,979 / 6,804 / 7,128 |        940 / 932 / 602 / 1,302 |     7,911 / 7,903 / 7,549 / 8,283 | 81.3 / 81.4 / 79.4 / 83.2 |     7,829 / 7,821 / 7,468 / 8,201 |
+| Inferno    |     8,298 / 8,298 / 8,166 / 8,427 |  3,120 / 3,085 / 2,192 / 4,090 | 11,417 / 11,384 / 10,536 / 12,337 |   77.9 / 78 / 76.7 / 79.2 | 11,339 / 11,306 / 10,458 / 12,260 |
+| Chaos      | 10,560 / 10,560 / 10,360 / 10,762 |  6,037 / 6,000 / 4,611 / 7,510 | 16,597 / 16,559 / 15,237 / 17,997 |   74 / 73.9 / 72.5 / 75.4 | 16,523 / 16,486 / 15,163 / 17,923 |
+| Apocalypse | 11,105 / 11,104 / 10,882 / 11,331 |  7,719 / 7,685 / 6,071 / 9,415 | 18,825 / 18,790 / 17,251 / 20,438 | 71.3 / 71.3 / 69.9 / 72.8 | 18,753 / 18,719 / 17,179 / 20,367 |
+| Rift 1     | 11,569 / 11,568 / 11,321 / 11,819 | 8,355 / 8,316 / 6,626 / 10,144 | 19,924 / 19,887 / 18,286 / 21,626 | 70.4 / 70.4 / 68.9 / 71.9 | 19,854 / 19,816 / 18,215 / 21,556 |
+
+### Hours to the first item and all 16 positions
+
+The [time model](../tests/economy/hours.ts) uses exact-tier finds per hour and a Poisson arrival model. It redirects slot focus to the category with the most empty positions after each find. Purchases sample level 1 display case prices across slots at mean net income. Ascension starts from Common without a room discount. The slowest of gold, materials, crystals and shards sets the time at mean and median pace and at the two tail paces. These are resource budgets. They exclude travel between vendors, waiting for a particular roll, and the cost of levelling the item afterward.
+
+| Difficulty |      Tier |                         Find |                       Buy |                    Ascend |                 Find set |                   Buy set |                Ascend set |
+| ---------- | --------: | ---------------------------: | ------------------------: | ------------------------: | -----------------------: | ------------------------: | ------------------------: |
+| Normal     | Legendary | 0.89 / 0.62 / 0.09251 / 2.05 | 0.94 / 0.94 / 0.83 / 1.05 | 0.84 / 0.84 / 0.82 / 0.85 |    18 / 17.6 / 12.4 / 24 |     15 / 15 / 14.6 / 15.4 | 13.4 / 13.4 / 13.2 / 13.6 |
+| Hard       | Legendary | 0.44 / 0.31 / 0.04573 / 1.02 |  0.57 / 0.57 / 0.5 / 0.63 |    0.5 / 0.5 / 0.5 / 0.51 | 8.88 / 8.7 / 6.15 / 11.9 |  9.05 / 9.05 / 8.81 / 9.3 | 8.06 / 8.04 / 7.94 / 8.21 |
+| Nightmare  |    Mythic |    1.83 / 1.27 / 0.19 / 4.21 |  2.87 / 2.86 / 2.55 / 3.2 |    2.1 / 2.1 / 2.01 / 2.2 |  36.8 / 36 / 25.5 / 49.1 | 45.9 / 45.9 / 44.7 / 47.2 | 33.6 / 33.7 / 32.1 / 35.2 |
+| Inferno    | Ascendant |       8.64 / 6 / 0.89 / 19.9 |  7.6 / 7.56 / 6.75 / 8.52 | 5.86 / 5.88 / 5.42 / 6.35 |    174 / 170 / 120 / 232 |     122 / 122 / 118 / 125 |    93.8 / 94 / 86.7 / 102 |
+| Apocalypse |    Divine |        27.4 / 19 / 2.84 / 63 |     17 / 17 / 14.9 / 19.2 | 13.1 / 13.2 / 12.1 / 14.3 |    552 / 540 / 382 / 736 |     272 / 272 / 263 / 280 |     210 / 211 / 194 / 230 |
+| Rift 1     |    Divine |      29.1 / 20.2 / 3.02 / 67 |   16.1 / 16 / 14.1 / 18.1 | 12.4 / 12.4 / 11.4 / 13.5 |    586 / 573 / 405 / 782 |     257 / 257 / 249 / 265 |     199 / 199 / 183 / 216 |
+
+### Reproduction
+
+Run these commands from the repository root with a fresh `.artifacts/economy` output directory. The report validates coverage, compares earnings at fixed levels and writes `balance.csv`, `hours.csv`, `tables.md` and `audit.txt` there. The CSVs contain the four statistics for every measured combination of mode, seats, rank, outcome, level and Sense. A missing rate or an unreachable purchase appears as `NA` in the time estimates.
+
+```sh
+for i in 0 1 2; do node --import tsx tests/sim.economy.ts --record "$i" 3; done
+node --import tsx tests/sim.economy.ts --complete
+for i in 0 1 2; do node --import tsx tests/sim.economy.ts --roll "$i" 3 matrix; done
+node --import tsx tests/sim.economy.ts --report matrix
+```
+
+## Difficulty and the opening assault
+
+**Higher difficulties send more troops from more directions.** On Emberfall Keep, the Apocalypse opening grew from 49 troops to 294. A level 85 Engineer who built and fought on seed 256 defeated 2,150 enemies, up from 365. The maximum number seen at once rose from 20 to 95. This clear took 692 simulated seconds instead of 677, including post-match collection. Its remaining Heartstone health went from 1,200 of 1,200 to 393 of 600. XP changed from 1,954 to 1,942 and gold from 1,463 to 1,455.
+
+These [solo trials](../tests/sim.difficulty.ts) pair the same three level and seed combinations on every rank. Each build played 49 runs on 29 December 2026 on Linux x64 and Node.js 24.22.3. The starting revision was `6fe5748`, shared content `112ae58afc6ea4f83a24`. The updated simulation used shared content `484a9bd589798b0a5e0a`. Both used the same deterministic pilots with the collection and readiness behavior of their respective builds. The earlier Heartstone always started at 1,200 HP.
+
+| Difficulty | Opening before | Opening now | HP now | Peak before | Peak now | Active wins before | Active wins now | Builder wins now |
+| ---------- | -------------: | ----------: | -----: | ----------: | -------: | -----------------: | --------------: | ---------------: |
+| Normal     |             49 |         123 |   1200 |          16 |       36 |                3/3 |             3/3 |              3/3 |
+| Hard       |             49 |         147 |   1080 |          19 |       41 |                3/3 |             3/3 |              3/3 |
+| Nightmare  |             49 |         174 |    960 |          19 |       46 |                3/3 |             3/3 |              3/3 |
+| Inferno    |             49 |         206 |    840 |          19 |       60 |                3/3 |             3/3 |              0/3 |
+| Chaos      |             49 |         245 |    720 |          20 |       68 |                3/3 |             3/3 |              0/3 |
+| Apocalypse |             49 |         294 |    600 |          20 |       95 |                3/3 |             2/3 |              0/3 |
+| Rift 1     |             49 |         343 |    540 |          20 |       93 |                1/3 |             0/3 |              0/3 |
+
+The active Engineer used mortars and bolt turrets, repaired and upgraded between waves and aimed at attackers near the stone. The builder used the same construction plan without attacking. Both used the default test deck at level 50, 85 or 55 on seeds 42, 256 and 1789 respectively, with no added gear. Peak counts are maxima across the three active runs, sampled every four ticks. The builder won all nine Normal through Nightmare runs and lost the twelve higher ones in both builds. A separate idle control lost all seven ranks on both builds. Results are specific to these builds and strategies.
+
+Run `node --import tsx tests/sim.difficulty.ts` from the checkout root to reproduce the 49 trials. Copy that script to the same location in the baseline checkout for the earlier run. For the equipped and unattended checks use `node --import tsx tests/sim.difficulty.ts --geared`. See [wave scaling](Simulation.md#wave-density) for the shared forecast and [the performance guide](Performance.md#five-wave-density-benchmark) for the timed eight-seat trial.
+
+## Denser waves on Normal
+
+**Guard the Heartstone and spread damage across the approaching pack.** In Emberfall Keep, 17 of 18 fresh level-one heroes won with the original Guard plan. The Reaper lost the fourth wave on seed 256. Placing Spectral blades between Grave gate and Soul lantern in the build order gave the Reaper three wins with 57–73% Heartstone health. No character stats or equipment changed for that follow-up.
+
+These solo [simulation trials](../tests/sim.balance.ts) ran on 29 December 2026 using Node 24.22.3 and shared revision `2aa6f664a5b543fd1a19`. Each class played seeds 42, 256 and 1789 on Normal. The driver readied immediately, aimed at threats near the stone, picked up nearby gear between waves and sought boss gear after victory. The table shows ranges across wins only.
+
+| Hero      | Wins | Seconds | Heartstone | Floor drops | Secured items |
+| --------- | ---: | ------: | ---------: | ----------: | ------------: |
+| Vanguard  |  3/3 | 673–686 |    99–100% |        3–13 |           2–4 |
+| Arcanist  |  3/3 | 662–678 |       100% |        9–21 |             2 |
+| Engineer  |  3/3 | 638–665 |       100% |        9–17 |             2 |
+| Huntress  |  3/3 | 643–663 |       100% |         8–9 |             2 |
+| Reaper    |  2/3 | 685–694 |     48–71% |        8–11 |             2 |
+| Alchemist |  3/3 | 676–681 |    94–100% |        7–12 |           2–3 |
+
+Every win earned 569 XP and reached level 5, matching the [earlier Guard results](#campaign). The 17 wins produced 178 distinct private drops visible at the start of preparation or post-match collection. The driver picked up 21 of them. The 17 victory grants brought the secured total to 38. Players can use the collection window to gather more. The failed run retained 289 XP and reached level 3.
+
+The [density tests](../tests/sim.density.test.ts) also check every rank with a controlled probability sweep. Scaling up the equivalent of 500 ordinary kills preserved 500 base gold, 40 essence and 13 equipment rolls. The same test with elites preserved 2,500 base gold, 40 essence and 55 rolls. Boss credit is unchanged. See [measured pack counts and timings](history/Performance.md).
+
+```sh
+node --import tsx tests/sim.balance.ts guard --rows
+node --import tsx tests/sim.balance.ts guard 4 --slots=2,3,1 --rows
+```
+
+## Earlier trials
+
+The remaining results predate the denser waves and manual floor collection. They provide a baseline for the same policies.
 
 **Protect the Heartstone as enemies enter the keep.** All six starting classes cleared the expanded Emberfall Keep on each of three seeds with this strategy. The Huntress lost two runs in the last wave when she chased nearby enemies. Keeping her aim on threats near the stone let her defend it while her traps covered the ground approaches.
 
-These results describe 168 deterministic solo trials on 28 December 2026. Each run starts with a fresh level-one hero on Normal. The trials exercise missions directly, so they can measure starting gear in later activities. In the actual game, [Campaign wins unlock those activities](Players.md#choosing-a-mission).
+The Emberfall results describe 168 deterministic solo trials on 28 December 2026. A [separate comparison](#indoor-siege) covers 72 trials in the four smaller rooms. Each run starts with a fresh level-one hero on Normal. The trials exercise missions directly, so they can measure starting gear in later activities. [Campaign wins unlock the outdoor activities](Players.md#choosing-a-mission). All four indoor rooms are available to new heroes.
 
 ## Campaign
 
@@ -59,6 +199,25 @@ Ten of 18 longer Endless Rift attempts extracted. The ten successes lasted 701�
 | Reaper    |       0/3 |                3/4 | 623–711 |           4–6 |         20 |     3 |
 | Alchemist |       1/3 |                5/6 | 687–820 |          9–16 |          7 |     3 |
 
+## Indoor siege
+
+Six starting classes fought four [indoor battles](Players.md#indoor-siege) on each of the same three seeds. These 72 solo trials used fresh level-one profiles on Normal, no modifiers and the full kit strategy. The Vanguard, Reaper and Alchemist targeted attackers closest to the Heartstone. The other classes targeted the foe closest to the hero. All used their own defenses and weapons. The driver readied immediately and left the room switch at its starting position.
+
+| Room              |  Wins | Boss credits | Seconds | Final Heartstone health | Secured drops | Downs |
+| ----------------- | ----: | -----------: | ------: | ----------------------: | ------------: | ----: |
+| Crown Hall        | 18/18 |           18 | 244–275 |                 95–100% |          2–13 |    13 |
+| Briar Cloister    | 18/18 |           18 | 240–266 |                    100% |          2–11 |    10 |
+| Tidewheel Cistern | 16/18 |           16 | 120–264 |                   0–98% |          0–11 |     2 |
+| Prism Crypt       | 18/18 |           18 | 246–272 |                    100% |          3–10 |    27 |
+
+The table includes losses, reports the weaker Heartstone in Prism Crypt and sums downs over all 18 trials in a room.
+
+The Reaper lost in Tidewheel Cistern on wave two with seed 256 and wave four with seed 1789. In three follow-up runs, the Reaper targeted the nearest foe and added Spectral blades after Grave gate and Soul lantern. That strategy cleared the Cistern on all three seeds with 68–79% Heartstone health.
+
+These are simulated fights with accurate targeting. A player's time also includes planning, building and recovery between waves.
+
+Run the four rooms with `node --import tsx tests/sim.balance.ts indoor`. To inspect one class and seed, use `node --import tsx tests/sim.balance.ts indoor 2 256 --rows`. This batch ran on 29 December 2026 using shared revision `8af5eb50e1cfa8dc648d`, Node 24.22.3 and Linux with a four-CPU quota. The default comparison still uses Emberfall Keep.
+
 ## Reproduce
 
 Run from the repository root with dependencies installed. The first command prints a compact comparison. The second prints one JSON record per run.
@@ -73,6 +232,6 @@ node --import tsx tests/sim.balance.ts deep --rows
 node --import tsx --test --test-name-pattern='both melee' tests/sim.runs.test.ts
 ```
 
-The measured revision was `347f7fd799ad742313d2` on Node v26.7.0. All runs settled within the 1,450-second simulation limit. The [balance harness](../tests/sim.balance.ts) uses Normal difficulty on Emberfall Keep with no modifiers. Nine strategies × six classes × three seeds (42, 256, 1789) give 162 runs. Six additional melee sweep runs complete the 168. It initializes Rapier, uses the public Mission API, checks receipts against private secured totals and applies rewards through ordinary progression.
+The measured revision for Emberfall was `347f7fd799ad742313d2` on Node v26.7.0. All runs settled within the 1,450-second simulation limit. The [balance harness](../tests/sim.balance.ts) uses Normal difficulty on Emberfall Keep with no modifiers. Nine strategies × six classes × three seeds (42, 256, 1789) give 162 runs. Six additional melee sweep runs complete the 168. It initializes Rapier, uses the public Mission API, checks receipts against private secured totals and applies rewards through ordinary progression.
 
 The [driver](../tests/sim.fixture.ts) submits input every four server ticks. It attempts placements within six metres along each axis of the objective, then repairs and upgrades in preparation. Combat input uses the first weapon, the staff beam for weapon-only Arcanists and automatic casts when available. `support` skips weapon fire. `build` skips all combat input. The driver knows exact target coordinates and votes ready immediately. Timing reflects simulated combat, rounded up to whole seconds. The tests omit network latency, input errors, player judgment and social coordination.

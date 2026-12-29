@@ -1,11 +1,3 @@
-:root {
-  --safe-left: env(safe-area-inset-left, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --viewport-height: 100dvh;
-  --viewport-top: 0px;
-}
 [data-touch-ui] {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
@@ -39,6 +31,9 @@
   --button: clamp(42px, 11vmin, 54px);
   --slot: clamp(41px, 11vmin, 58px);
   --radar: clamp(64px, 18.2vmin, 128px);
+  /* Leave the whole compass rim clear, including north when facing south. */
+  --radar-height: calc(var(--radar) + 45px);
+  --below-radar: calc(var(--top) + var(--radar-height) + 2px);
   --lift: 0px;
   --flank: min(28vw, 220px);
   --tool-width: calc(4 * var(--button));
@@ -127,7 +122,8 @@
   top: calc(var(--safe-top) + 6px);
   right: calc(var(--safe-right) + 6px);
   width: calc(var(--radar) + 20px);
-  height: calc(var(--radar) + 20px);
+  height: var(--radar-height);
+  padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
@@ -137,7 +133,8 @@
   background: #061323c4;
   border-block: 1px solid #f3d9ae75;
   padding: 0.12em 0.65em;
-  font: 650 0.94em var(--cond);
+  font: 650 0.94em/1 var(--cond);
+  white-space: nowrap;
 }
 .hud.flip .touchRadar {
   right: auto;
@@ -324,8 +321,8 @@
   text-align: center;
   max-width: 44%;
   text-shadow:
-    0 2px 4px #030816,
-    0 1px 3px #030816;
+    0 2px 4px var(--night),
+    0 1px 3px var(--night);
   color: #fff8e9da;
   font-size: 0.96em;
 }
@@ -395,9 +392,17 @@
 [data-touch-ui] .heroBar .vital .bar {
   height: 0.47em;
 }
-[data-touch-ui] .heroBar .vital small,
-[data-touch-ui] .heroBar .row span {
+[data-touch-ui] .heroBar .power small {
   display: none;
+}
+[data-touch-ui] .heroBar .heroLevel {
+  font-size: 1.05em;
+}
+[data-touch-ui] .heroBar .vital:not(.power) {
+  font: 600 1.12em/1.1 var(--compact);
+}
+[data-touch-ui] .heroBar .vital .hp {
+  height: 0.65em;
 }
 [data-touch-ui] .hud .heroBar h3 {
   font-size: 1.12em;
@@ -590,32 +595,66 @@
 [data-touch-ui] .hud .downed h2 {
   font-size: 1.4em;
 }
+/* Loot uses a single tappable bar. A separate interact prompt covered the
+   item and the Ready button on short portrait screens. */
 [data-touch-ui] .hud .pickup {
   position: absolute;
+  left: var(--left);
   right: var(--right);
-  top: calc(var(--top) + var(--radar) + 1.8em);
-  left: auto;
-  bottom: auto;
-  width: max-content;
-  max-width: 24vw;
-  padding: 0.37em 0.58em;
-  gap: 0;
+  bottom: calc(var(--bottom) + var(--slot) + var(--button) + 0.96em);
+  top: auto;
+  margin-inline: auto;
+  width: min(282px, 100% - var(--left) - var(--right) - 7 * var(--button));
+  padding: 0.32em 0.52em 0.12em;
+  gap: 0.14em;
 }
-[data-touch-ui] .hud .pickup > :not(.row),
-[data-touch-ui] .hud .pickup .itemart {
+[data-touch-ui] .hud .pickup:not(.expanded) :is(.lootStats, .itemart) {
   display: none;
 }
-[data-touch-ui] .hud .pickup h3 {
+[data-touch-ui] .hud .pickup:not(.expanded) .lootHeading .grow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.54em;
+}
+[data-touch-ui] .hud .pickup:not(.expanded) .lootHeading small {
+  white-space: nowrap;
+}
+[data-touch-ui] .hud .pickup:not(.expanded) h3 {
+  font-size: 1.12em;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
 }
-[data-touch-ui] .hud .pickup .row > div {
-  max-width: 100%;
+[data-touch-ui] .hud .pickup .lootButtons button {
+  display: inline-flex;
+  position: static;
+  min-height: 36px;
+  padding: 0.18em 0.34em;
+  flex: 1 0 auto;
+  justify-content: center;
+  font-size: 1em;
+  margin: 0;
 }
-[data-touch-ui] .hud.flip .pickup {
-  right: auto;
-  left: var(--left);
+[data-touch-ui] .hud .pickup .lootButtons .collect {
+  order: 1;
+  background: #28474d;
+  color: #a0fff0;
+}
+[data-touch-ui] .hud .pickup.expanded {
+  z-index: 20;
+  top: 50%;
+  bottom: auto;
+  translate: 0 -50%;
+  width: min(340px, 100% - var(--left) - var(--right));
+  max-height: 72vh;
+  pointer-events: auto;
+  gap: 0.4em;
+  padding: 0.9em;
+  background: #0c192cf7;
+}
+[data-touch-ui] body:has(.pickup.expanded) .notices {
+  top: var(--safe-top);
+  bottom: auto;
 }
 [data-touch-ui] .hud .training {
   position: absolute;
@@ -753,11 +792,11 @@
   width: clamp(170px, 22vw, 260px);
   bottom: auto;
   right: var(--right);
-  top: calc(var(--top) + var(--radar) + 2.1em);
+  top: var(--below-radar);
   padding: 0.65em 0.8em;
   gap: 0.38em;
   font-size: 1em;
-  max-height: calc(100% - var(--top) - var(--radar) - var(--bottom) - 2.35 * var(--button) - 2em);
+  max-height: calc(100% - var(--below-radar) - var(--bottom) - 2.35 * var(--button));
   overflow: auto;
 }
 [data-touch-ui] .hud.flip > .buildInfo {
@@ -923,8 +962,7 @@
   }
 }
 @media (max-height: 334px) {
-  [data-touch-ui] .hud .residence h1,
-  [data-touch-ui] .hud .heroBar > .row {
+  [data-touch-ui] .hud .residence h1 {
     display: none;
   }
   [data-touch-ui] .hud [data-touch='move'] {
@@ -954,7 +992,7 @@
     --lift: calc(1.46 * var(--button));
   }
   [data-touch-ui] .hud .statusTop {
-    top: calc(var(--top) + max(var(--radar) + 2.2em, var(--button) + 5.85em));
+    top: max(var(--below-radar), var(--top) + var(--button) + 5.85em);
     width: min(440px, 88%);
   }
   [data-touch-ui] .hud .statusTop .waveTitle h2 {
@@ -972,7 +1010,7 @@
     width: max-content;
   }
   [data-touch-ui] .hud.exploring [data-touch='build'] {
-    top: calc(var(--top) + var(--radar) + 2.33em);
+    top: var(--below-radar);
     right: var(--right);
     padding-inline: 0.75em;
   }
@@ -1039,11 +1077,14 @@
     left: auto;
     right: var(--right);
   }
-  [data-touch-ui] .hud .pickup {
-    right: auto;
-    left: var(--left);
-    top: calc(var(--top) + var(--button) + 13.4em);
-    max-width: 42%;
+  [data-touch-ui] .hud .pickup:not(.expanded) {
+    bottom: max(50% + 9px, var(--bottom) + var(--lift) + 4.45 * var(--button));
+    width: min(340px, 100% - var(--left) - var(--right));
+  }
+  [data-touch-ui] body:has(.hud .pickup:not(.expanded)) .notices {
+    top: calc(50% + 1.75em);
+    bottom: auto;
+    max-width: min(53%, 360px);
   }
   [data-touch-ui] .hud [data-touch='use'],
   [data-touch-ui] .hud .streetReply,
@@ -1098,11 +1139,29 @@
     left: var(--left);
     bottom: calc(var(--bottom) + var(--lift) + 2.71 * var(--button));
   }
-  [data-touch-ui] .hud .heroBar .row {
+  [data-touch-ui] .hud .statusTop {
+    top: var(--below-radar);
+  }
+  [data-touch-ui] .hud .statusTop .waveTitle h2 {
     display: none;
   }
-  [data-touch-ui] .hud .statusTop {
-    top: calc(var(--top) + var(--button) + 4.65em);
+  [data-touch-ui] .hud .statusTop .waveTitle {
+    grid-template-columns: auto auto;
+  }
+  [data-touch-ui] .hud .bossMeters:has(> :nth-child(2)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-touch-ui] .hud .bossMeters .row b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  [data-touch-ui] .hud .bossMeters .row svg {
+    display: none;
+  }
+  [data-touch-ui] .hud .pickup:not(.expanded) {
+    bottom: calc(50% - 0.28em);
   }
   [data-touch-ui] .hud:not(.tactical) .buildInfo {
     top: calc(var(--top) + var(--button) + 12em);
@@ -1113,5 +1172,42 @@
   }
   [data-touch-ui] .hud.tactical .touchPlace {
     bottom: calc(var(--bottom) + 2.55 * var(--button));
+  }
+}
+
+@media (max-height: 334px), (orientation: portrait) and (max-height: 660px) {
+  [data-touch-ui] .heroBar {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.5em;
+  }
+  [data-touch-ui] .heroBar .row {
+    grid-row: span 2;
+  }
+  [data-touch-ui] .heroBar .row > :not(.heroLevel) {
+    display: none;
+  }
+}
+
+/* Leave space for two rows of movement controls below a full raid. */
+@media (orientation: landscape) and (min-height: 768px) {
+  [data-touch-ui] .hud:not(.placement) .statusLeft {
+    display: flex;
+    top: calc(var(--top) + var(--button) + 7.5em);
+    left: var(--left);
+    width: var(--tool-width);
+    font-size: 12px;
+    gap: 3px;
+  }
+  [data-touch-ui] .hud.flip:not(.placement) .statusLeft {
+    right: var(--right);
+    left: auto;
+  }
+  [data-touch-ui] .statusLeft:has(.ally:nth-child(4)) .ally {
+    padding-block: 0;
+    font-size: 0.96em;
+  }
+  [data-touch-ui] .statusLeft > :not(.ally) {
+    display: none;
   }
 }

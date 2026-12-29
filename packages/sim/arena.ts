@@ -1,9 +1,14 @@
+import { rewardBonus } from '../progression/economy';
+import type { memberTimers, enemyTimers } from './timers';
+import { DefenseId, ModeId } from '../content/ids';
+import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
-import { daily, defenses, enemies, featured, maps, modes } from '../content';
+import { battlefield, daily, defenses, enemyShape, featured, heartstoneHp, maps, modes } from '../content';
 import { layout, openingState, type Layout, type Point } from '../content/layout';
-import { random } from '../content/random';
+import { missionStreams, type RewardInputs } from './streams';
 import { buildPrice } from './build';
-import { clamp, dist2, distance2 } from './move';
+import { clamp, dist2, distance2, HZ } from './move';
+import { readySecondsSchema } from './schemas';
 import { Geometry } from './physics';
 import type {
   Config,
@@ -15,6 +20,7 @@ import type {
   Player,
   PrivateState,
   Projectile,
+  PurposeKind,
   Report,
   Reward,
   Snapshot,
@@ -23,21 +29,29 @@ import type {
   Tower,
 } from './types';
 
+/** Copy a world point, optionally offsetting its height by dy metres. Discard live entity fields. */
 export const at = (p: Point, dy = 0): Point => ({ x: p.x, y: p.y + dy, z: p.z });
+/** Return horizontal yaw from a to b in radians, measured from positive Z towards positive X. */
 export const toward = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z);
+/** Wrap the signed difference a minus b to the shortest turn in radians across the ±π seam. */
 export const deltaAngle = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+/** Convert a percentage into a bounded multiplier. A missing stat contributes zero percent. */
 export const bonus = (stats: Stats, key: Stat, min = 0.2, max = 6) =>
   clamp(1 + (stats[key] ?? 0) / 100, min, max);
+/** Add stat contributions by key into a fresh record. Apply caps after all sources are combined. */
 export function combine(...sources: (Stats | undefined)[]): Stats {
   const out: Stats = {};
   for (const s of sources)
     if (s) for (const stat of Object.keys(s) as Stat[]) out[stat] = (out[stat] ?? 0) + (s[stat] ?? 0);
   return out;
 }
+/** Look up enemy or boss dimensions in metres. Training dummies use the fallback dimensions. */
 export function geometryOf(enemy: Enemy) {
-  return enemy.boss >= 0 ? maps[enemy.boss] : (enemies[enemy.kind] ?? { height: 1.8, radius: 0.5 });
+  return enemyShape(enemy);
 }
+/** Aim just above half the target’s height using its catalog dimensions and current foot position. */
 export const centerOf = (enemy: Enemy) => at(enemy, geometryOf(enemy).height * 0.54);
+/** Create independent counters and history arrays for a newly joined player. */
 export const blankReport = (): Report => ({
   deployments: [],
   damage: 0,
@@ -52,10 +66,21 @@ export const blankReport = (): Report => ({
   revives: 0,
   timeline: [],
 });
-export type Earnings = Pick<
+type Earnings = Pick<
   Reward,
-  'xp' | 'gold' | 'essence' | 'crystals' | 'valor' | 'weapons' | 'defenses' | 'kills' | 'bosses' | 'secrets'
+  | 'xp'
+  | 'gold'
+  | 'essence'
+  | 'crystals'
+  | 'shards'
+  | 'valor'
+  | 'weapons'
+  | 'defenses'
+  | 'kills'
+  | 'bosses'
+  | 'secrets'
 >;
+/** Start a fresh set of incremental awards, leaving the previous grant’s arrays and counters intact. */
 export const earnings = (): Earnings => ({
   gold: 0,
   essence: 0,
@@ -68,31 +93,33 @@ export const earnings = (): Earnings => ({
   bosses: [],
   secrets: [],
 });
+/** Stop movement and release actions without changing the last acknowledged sequence or look angles. */
 export const still = (p: Player): Input => ({ seq: p.ack, x: 0, z: 0, pitch: p.pitch, yaw: p.yaw });
-export interface Member {
+/**
+ * Server state for one seat. Only `view` belongs in the public player list. The loot stream and
+ * request history survive a temporary disconnect. Reconnecting clears queued inputs.
+ */
+export interface Member extends ReturnType<typeof memberTimers> {
   view: Player;
+  decor?: readonly Decoration[];
   build: HeroBuild[];
   data: PrivateState;
-  auto: (loot: Loot) => boolean;
+  lootContext?: (loot?: Loot) => NonNullable<Loot['roll']>;
   queue: Input[];
   frame: Input;
   lastInput: number;
   seq: number;
   requests: Map<string, string | null>;
   earn: Earnings;
+  manaRemainder?: number;
+  waveHurt?: boolean;
+  foughtBoss?: boolean;
   recovery: boolean;
   deaths: number;
-  invuln: number;
-  hit: number;
-  slow: number;
-  boost: number;
-  power: number;
-  guard: number;
   boostFrom?: Supporter;
   powerFrom?: Supporter;
   guardFrom?: Supporter;
   cadence?: Cadence;
-  ward: number;
   combo: number;
   comboEnd: number;
   slam: boolean;
@@ -107,12 +134,20 @@ export interface Member {
   budgetTick: number;
   earned: boolean;
 }
+/** Return the live hero at the selected deck index. The deck must contain that slot. */
 export const active = (m: Member) => m.view.deck[m.view.active];
+/** Resolve the active hero’s combat build using the same index as the public deck. */
 export const buildOf = (m: Member) => m.build[m.view.active];
+/** Select the current weapon tool from the active build by slot, independent of its catalog ID. */
 export const equipped = (m: Member) => buildOf(m).weapons[active(m).weapon];
+/** Apply any active slow. Treat the result as read-only because it may alias the build’s stats. */
 export const movementStats = (m: Member) =>
   m.slow > 0 ? combine(buildOf(m).stats, { move: -45 }) : (buildOf(m).stats ?? {});
-export function defenseProfile(kind: number, stats: Stats, element = defenses[kind].element) {
+/**
+ * Resolve effective range in metres and full arc in radians for a valid defense kind. Guidance can
+ * widen directional arcs up to one complete turn.
+ */
+export function defenseProfile(kind: number, stats: Stats, element: number = defenses[kind].element) {
   const spec = defenses[kind];
   const arc =
     spec.arc === 360
@@ -120,8 +155,10 @@ export function defenseProfile(kind: number, stats: Stats, element = defenses[ki
       : Math.min(2 * Math.PI, (spec.arc * Math.PI) / 180 + Math.min(4, stats.homing ?? 0) * 0.3);
   return { kind, range: spec.range * bonus(stats, 'towerRange'), arc, element };
 }
+/** Refresh private placement, movement and per-slot reload bonuses after the active build changes. */
 export function refreshPrivate(m: Member) {
   const build = buildOf(m);
+  m.data.weaponReload = build.weapons.map((tool) => tool.stats?.reload ?? 0);
   m.data.costs = build.defenses.map((t) =>
     buildPrice(t.id, (build.stats?.towerCost ?? 0) + (t.stats?.towerCost ?? 0)),
   );
@@ -131,9 +168,15 @@ export function refreshPrivate(m: Member) {
   m.data.mobility = build.mobility ?? [];
   m.data.stats = movementStats(m);
 }
+/**
+ * Server state for a tower. Retain the builder and placement stats after a hero swap. `due` and
+ * summon expiry are absolute ticks. `boost` counts remaining ticks.
+ */
 export interface Structure {
   view: Tower;
   owner: Member;
+  /** At most four paid upgrades. Never transfer an ally's investment to the seller. */
+  contributors?: Map<string, number>;
   stats: Stats;
   due: number;
   boost: number;
@@ -141,15 +184,16 @@ export interface Structure {
   cadence?: Cadence;
   expires: number;
 }
+/** An assist can credit a player directly or a permanent defense and its owner. */
 export type Supporter = Member | Structure;
 /** A faster cooldown is an assist only if the next attack actually fires early. */
-export interface Cadence {
+interface Cadence {
   source: Supporter;
   ready: number;
   interval: number;
 }
 
-export interface Rally {
+interface Rally {
   standard: Structure;
   bonus: number;
 }
@@ -159,13 +203,21 @@ export function rallyAt(a: Arena, point: Point, base: number) {
   let best: Rally | undefined;
   for (const standard of a.structures) {
     const t = standard.view;
-    if (t === point || t.kind !== 3 || t.hp <= 0 || t.disabled > 0 || !close(t, point, t.range)) continue;
+    if (
+      t === point ||
+      t.kind !== DefenseId.RallyStandard ||
+      t.hp <= 0 ||
+      t.disabled > 0 ||
+      !close(t, point, t.range)
+    )
+      continue;
     const strength = bonus(standard.stats, 'towerDamage') * bonus(standard.stats, 'elemental');
     const power = clamp(0.65 + 0.35 * strength + 0.07 * (t.tier - 1), 0.6, 2.5) * base;
     if (!best || power > best.bonus) best = { standard, bonus: power };
   }
   return best;
 }
+/** Find or create the builder’s cumulative row by defense kind. Mutating it updates the run report. */
 export function defenseReport(t: Structure) {
   const rows = (t.owner.data.report.deployments ??= []);
   let row = rows.find((d) => d.kind === t.view.kind);
@@ -175,36 +227,30 @@ export function defenseReport(t: Structure) {
   }
   return row;
 }
-export interface EnemyState {
+/**
+ * Server AI state for a public foe. Keep navigation, cast targets and damage sources private. Status
+ * countdowns run in ticks and the linked warning belongs to the current cast.
+ */
+export interface EnemyState extends ReturnType<typeof enemyTimers> {
+  serial: number;
   view: Enemy;
   speed: number;
   reach: number;
   attack: number;
-  cd: number;
+  /** Fraction of baseline kill earnings after changing scheduled troop density. */
+  credit: number;
   waypoint: number;
   /** Target locations are recorded at windup so players can evade. */
   target: Point;
   /** Private link to this cast's area or tether. Other hazards may outlive the caster. */
   warning?: Effect;
   aimId: string | number;
+  purposeKind?: PurposeKind;
+  /** Diagnostic label only. Never dispatch an impact by this text. */
   purpose: string;
   started: number;
   air: number;
-  stunned: number;
-  rooted: number;
-  slow: number;
   chill: number;
-  wet: number;
-  burn: number;
-  poison: number;
-  marked: number;
-  corrosion: number;
-  viral: number;
-  exposed: number;
-  reveal: number;
-  magnetic: number;
-  pulls: number;
-  taunt: number;
   lure?: Member | Structure;
   burning?: Attack;
   poisoned?: Attack;
@@ -216,6 +262,7 @@ export interface EnemyState {
   phaseStart: number;
   aid: number;
   secret: boolean;
+  hunting?: boolean;
   bonusSpawn: boolean;
   disengage: number;
   /** Ground pursuers can call a short-lived breach under a stationary,
@@ -249,6 +296,10 @@ export interface Attack {
   strip?: number;
   stun?: number;
 }
+/**
+ * Server projectile state. Age and duration use ticks, splash radius uses metres and pierced tracks
+ * prior targets. Keep the originating attack for delayed attribution.
+ */
 export interface Shell {
   view: Projectile;
   attack?: Attack;
@@ -262,6 +313,7 @@ export interface Shell {
   bounces: number;
   remote: boolean;
 }
+/** Server hazard linked to a timed public effect. Its owner may disappear before the effect ends. */
 export interface Zone {
   effect: Effect;
   attack?: Attack;
@@ -271,42 +323,96 @@ export interface Zone {
   due: number;
   lane: number;
 }
+/** Queued wave entry. `due` counts ticks from the start of combat for this wave. */
 export interface Spawn {
+  carrier?: true;
   due: number;
   kind: number;
   lane: number;
   boss: number;
   elite: boolean;
 }
+/** Count participating seats, including disconnected reservations and excluding extracted players. */
 export const playerCount = (a: Arena) =>
   a.members.size - [...a.members.values()].filter((m) => m.view.state === 'extracted').length;
+/** Include downed, dead and disconnected members until they extract or leave the mission. */
 export const inPlay = (m: Member) => m.view.state !== 'extracted';
+/** Check the combat state only. The caller must separately check connection and input eligibility. */
 export const alive = (m: Member) => m.view.state === 'alive';
+/** Test inclusive three-dimensional distance against a nonnegative radius in metres. */
 export const close = (a: Point, b: Point, r: number) => dist2(a, b) <= r * r;
+/** Test inclusive horizontal distance in metres, ignoring elevation when following a lane. */
 export const within = (a: Point, b: Point, r: number) => distance2(a, b) <= r * r;
-export const wavesFor = (map: number, mode: number) =>
-  mode === 7 || mode === 6 || mode === 1
-    ? 0
-    : mode === 2
-      ? 3
-      : mode === 3
-        ? 9
-        : mode === 4
-          ? 15
-          : maps[map].waves;
+// A single owner maintains both arrays. Other systems can update an entity but
+// cannot change iteration order or forget its public view when removing it.
+class Entities<T extends { view: unknown }> {
+  private readonly items: T[] = [];
+  readonly entries: readonly T[] = this.items;
+  readonly views: T['view'][] = [];
+  constructor(private readonly expired: (item: T) => boolean) {}
+  add(item: T) {
+    this.items.push(item);
+    this.views.push(item.view);
+  }
+  clear() {
+    this.items.length = this.views.length = 0;
+  }
+  sweep() {
+    // Stable compaction keeps the original encounter and random draw order.
+    let write = 0;
+    for (let read = 0; read < this.items.length; read++) {
+      const item = this.items[read];
+      if (this.expired(item)) continue;
+      if (write !== read) {
+        this.items[write] = item;
+        this.views[write] = item.view;
+      }
+      write++;
+    }
+    if (write < this.items.length) this.items.length = this.views.length = write;
+  }
+}
+
+/**
+ * Optional server-side timing sample in milliseconds. Profiling never changes
+ * a simulation decision or enters a replicated or persisted view.
+ */
+export interface StepTiming {
+  now(): number;
+  spawn: number;
+  ai: number;
+  path: number;
+  towers: number;
+  projectiles: number;
+}
 
 /** Mutable per-room state. Public Snapshot contains only view objects and never owner links. */
 export class Arena {
+  timing?: StepTiming;
   readonly config: Config;
   readonly mode: number;
+  readonly activity: (typeof modes)[number];
   readonly featured: boolean;
-  readonly roll: () => number;
+  readonly streams: ReturnType<typeof missionStreams>;
+  readonly rewardCopies: number;
+  readonly onKill?: RewardInputs['onKill'];
+  private nextReward = 1;
+  private nextEnemy = 1;
+  rewardId() {
+    return this.nextReward++;
+  }
+  enemySerial() {
+    return this.nextEnemy++;
+  }
   readonly world: Snapshot;
   readonly members = new Map<string, Member>();
   readonly departed = new Set<string>();
-  readonly foes: EnemyState[] = [];
-  readonly structures: Structure[] = [];
-  readonly shells: Shell[] = [];
+  private readonly enemies = new Entities<EnemyState>((e) => e.view.hp <= 0);
+  private readonly towers = new Entities<Structure>((t) => t.view.hp <= 0);
+  private readonly projectiles = new Entities<Shell>((s) => s.age >= s.duration);
+  readonly foes = this.enemies.entries;
+  readonly structures = this.towers.entries;
+  readonly shells = this.projectiles.entries;
   readonly zones: Zone[] = [];
   readonly rewards: Reward[] = [];
   scene: Layout;
@@ -318,6 +424,7 @@ export class Arena {
   battleTime = 0;
   modifier = -1;
   playersAtStart = 1;
+  coreDamaged = false;
   danger = 0;
   stage = 0;
   /** Server-selected destinations shared by everyone in a multi-region run. */
@@ -330,13 +437,18 @@ export class Arena {
   bonusSummoned = false;
   respawnMana = 0;
   private next = 1;
-  constructor(config: Config, day?: number) {
+  readonly readyTicks: number;
+  constructor(config: Config, day?: number, readySeconds?: number, rewards: RewardInputs = {}) {
+    this.readyTicks = readySecondsSchema.parse(readySeconds) * HZ;
     this.config = { ...config, modifiers: [...config.modifiers] };
-    this.mode = config.mode === 5 ? daily(config.seed).mode : config.mode;
+    this.mode = config.mode === ModeId.DailyChallenge ? daily(config.seed).mode : config.mode;
+    this.activity = modes[this.mode];
     this.featured = config.map === featured(day);
-    this.roll = random(config.seed);
+    this.streams = missionStreams(config.seed, config.runId, rewards.draw);
+    this.rewardCopies = rewards.copies ?? 1;
+    this.onKill = rewards.onKill;
     const state = openingState(config.map);
-    this.scene = layout(config.map, config.seed, state);
+    this.scene = layout(config.map, config.seed, state, this.mode);
     this.physics = new Geometry(this.scene);
     this.nav = new Navigation(this.scene);
     this.world = {
@@ -348,19 +460,28 @@ export class Arena {
       tick: 0,
       map: config.map,
       state,
-      phase: this.mode === 7 ? 'fortress' : 'prep',
+      phase: this.mode === ModeId.Headquarters ? 'fortress' : 'prep',
       wave: 1,
-      waves: wavesFor(config.map, this.mode),
+      waves: this.activity.rules.waves ?? battlefield(config.map, this.mode).waves,
       remaining: -1,
       toSpawn: 0,
       forecast: [],
       bossIntro: 0,
       objectives: [],
       players: [],
-      towers: [],
-      enemies: [],
+      // Only live, permanent defenses occupy DU, even if their builder leaves.
+      get du() {
+        const mode = this.activity ?? this.config.mode;
+        const rules = modes[mode].rules;
+        if (rules.weaponsOnly) return 0;
+        let free = rules.du(this.map);
+        for (const t of this.towers) if (!t.temporary && t.hp > 0) free -= defenses[t.kind].du;
+        return free;
+      },
+      towers: this.towers.views,
+      enemies: this.enemies.views,
       effects: [],
-      projectiles: [],
+      projectiles: this.projectiles.views,
       signals: [],
       notice: '',
       heat: Array(256).fill(0),
@@ -369,13 +490,14 @@ export class Arena {
     this.setCores();
   }
   setCores() {
-    const hp = (this.mode === 4 ? 2900 : this.mode === 2 ? 1750 : 1200) + this.world.map * 70;
-    this.world.objectives =
-      this.mode === 1 ? [] : this.scene.objectives.map((p) => ({ ...p, hp, maxHp: hp, hit: 0 }));
+    const hp = heartstoneHp(this.mode, this.world.map, this.config.difficulty);
+    this.world.objectives = this.activity.rules.weaponsOnly
+      ? []
+      : this.scene.objectives.map((p) => ({ ...p, hp, maxHp: hp, hit: 0 }));
   }
   newGeometry() {
     this.physics.free();
-    this.scene = layout(this.world.map, this.config.seed, this.world.state);
+    this.scene = layout(this.world.map, this.config.seed, this.world.state, this.mode);
     this.physics = new Geometry(this.scene);
     this.nav = new Navigation(this.scene);
   }
@@ -383,21 +505,16 @@ export class Arena {
     return this.world.tick;
   }
   get risk() {
-    return modes[this.mode].risk;
+    return this.activity.risk;
   }
   get inBattle() {
     return this.world.phase === 'combat';
   }
   get training() {
-    return this.mode === 7;
+    return this.mode === ModeId.Headquarters;
   }
   get rewardBonus() {
-    return (
-      10 * this.config.modifiers.length +
-      this.danger * 20 +
-      (this.featured ? 15 : 0) +
-      (this.config.mode === 5 ? 20 : 0)
-    );
+    return rewardBonus(this.config.mode, this.config.modifiers.length, this.featured, this.danger);
   }
   get syncLevel() {
     return 5 + this.world.map * 4 + this.config.difficulty * 7;
@@ -422,7 +539,9 @@ export class Arena {
         | 'crit'
         | 'amount'
         | 'to'
+        | 'cueKind'
         | 'text'
+        | 'ultimate'
         | 'weapon'
         | 'ability'
         | 'pet'
@@ -457,17 +576,17 @@ export class Arena {
   after(ticks: number, run: () => void) {
     this.delayed.push({ at: this.tick + ticks, run });
   }
-  announce(text: string, life = 125) {
+  announce(text: string, life = 125, boss?: number) {
+    if (boss === undefined) delete this.world.noticeBoss;
+    else this.world.noticeBoss = boss;
     this.world.notice = text;
     this.lastNotice = this.tick + life;
   }
   addFoe(enemy: EnemyState) {
-    this.foes.push(enemy);
-    this.world.enemies.push(enemy.view);
+    this.enemies.add(enemy);
   }
   addTower(t: Structure) {
-    this.structures.push(t);
-    this.world.towers.push(t.view);
+    this.towers.add(t);
     if (!t.view.temporary) {
       const row = defenseReport(t);
       row.placed++;
@@ -475,26 +594,24 @@ export class Arena {
     }
   }
   addShot(s: Shell) {
-    this.shells.push(s);
-    this.world.projectiles.push(s.view);
+    this.projectiles.add(s);
   }
-  /** Do not splice arrays that other systems could be iterating until the tick boundary. */
+  clearTrainingTargets() {
+    this.enemies.clear();
+    this.clearShots();
+  }
+  clearShots() {
+    this.projectiles.clear();
+    this.delayed = [];
+  }
+  clearTowers() {
+    this.towers.clear();
+  }
+  /** Remove expired entities only at a boundary between updates. */
   sweep() {
-    for (let i = this.foes.length - 1; i >= 0; i--)
-      if (this.foes[i].view.hp <= 0) {
-        this.foes.splice(i, 1);
-        this.world.enemies.splice(i, 1);
-      }
-    for (let i = this.structures.length - 1; i >= 0; i--)
-      if (this.structures[i].view.hp <= 0) {
-        this.structures.splice(i, 1);
-        this.world.towers.splice(i, 1);
-      }
-    for (let i = this.shells.length - 1; i >= 0; i--)
-      if (this.shells[i].age >= this.shells[i].duration) {
-        this.shells.splice(i, 1);
-        this.world.projectiles.splice(i, 1);
-      }
+    this.enemies.sweep();
+    this.towers.sweep();
+    this.projectiles.sweep();
     this.world.effects = this.world.effects.filter((f) => f.end > this.tick);
     this.world.signals = this.world.signals.filter((f) => f.end > this.tick);
     for (let i = this.zones.length - 1; i >= 0; i--)

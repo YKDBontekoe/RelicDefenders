@@ -1,5 +1,6 @@
 import { effect, signal } from '@preact/signals';
 import { toast } from '../store';
+import { measureHud } from '../settings';
 
 const coarse = matchMedia('(pointer: coarse)');
 export const touchUI = signal(coarse.matches);
@@ -20,6 +21,7 @@ export async function toggleFullscreen() {
 // The visual viewport contracts for the software keyboard in browsers
 // that leave layout coordinates unchanged. Only the overlay follows it.
 function viewport() {
+  measureHud();
   const v = window.visualViewport;
   const root = document.documentElement;
   const typing = document.activeElement?.matches('input, textarea, [contenteditable]');

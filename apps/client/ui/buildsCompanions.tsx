@@ -1,3 +1,5 @@
+import { SlotId } from '../../../packages/progression/catalog';
+import { ElementId } from '../../../packages/content/ids';
 import { visitService } from '../play/visits';
 import { useState } from 'preact/hooks';
 import {
@@ -40,6 +42,7 @@ import {
   Art,
   Bar,
   Button,
+  CostLine,
   Head,
   HeroChoice,
   IconButton,
@@ -50,10 +53,13 @@ import {
   Tabs,
   useScene,
 } from './common';
-import { CostLine, GearRow, NoItems, SearchFilter, useSource, visitSource } from './buildsCommon';
+import { GearRow, NoItems, SearchFilter, useSource, visitSource } from './buildsCommon';
 
 function RuneSlot({ g, r, p }: { g: Gear; r?: Rune; p: Profile }) {
-  const incompatible = !!r && runeTypes[r.kind].element > 0 && ![0, 12].includes(g.slot);
+  const incompatible =
+    !!r &&
+    runeTypes[r.kind].element > ElementId.Physical &&
+    !([SlotId.MainHand, SlotId.RelicI] as number[]).includes(g.slot);
   const attach = (slot: number, id: string | null) => {
     const previous = g.sockets[slot];
     const before = id && socketOf(p, id);
@@ -382,7 +388,7 @@ function PetTraining({ pet, p }: { pet: Pet; p: Profile }) {
     void act({ type: 'petSkill', pet: pet.id, skills: next });
   };
   const equip = (accessory: boolean, n: number) => {
-    const cost = accessory ? accessoryCost : petGearCost;
+    const cost = accessory ? accessoryCost : petGearCost(p);
     const label = accessory ? petAccessories[n] : petGear[n].name;
     const action = () =>
       void act(
@@ -444,13 +450,13 @@ function PetTraining({ pet, p }: { pet: Pet; p: Profile }) {
           </>
         ) : tab === 1 ? (
           <>
-            <CostLine cost={petGearCost} />
+            <CostLine cost={petGearCost(p)} />
             {petGear.map((g, i) => (
               <button
                 class="buildItem"
                 type="button"
                 aria-pressed={pet.gear === i}
-                disabled={working.value || pet.gear === i || (!!i && !canPay(p, petGearCost))}
+                disabled={working.value || pet.gear === i || (!!i && !canPay(p, petGearCost(p)))}
                 onClick={() => equip(false, i)}
               >
                 <div class="grow">

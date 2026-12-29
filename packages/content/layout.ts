@@ -1,18 +1,22 @@
+import { RegionId } from './ids';
 /** Game world is left handed. Coordinates in metres relative to arena centre. */
 export interface Point {
   x: number;
   y: number;
   z: number;
 }
+/** A world position with yaw in radians measured from positive Z toward positive X. */
 export interface FacingPoint extends Point {
   yaw: number;
 }
+/** Axis-aligned plan view in metres. The centre is (x, z) and w and d are full spans along X and Z. */
 export interface Footprint {
   x: number;
   z: number;
   w: number;
   d: number;
 }
+/** A pool’s footprint and surface elevation in world metres. */
 export interface Water extends Footprint {
   y: number;
 }
@@ -29,6 +33,10 @@ export interface Solid extends Point {
   crest?: { rise: number; west: number; east: number; north: number; south: number };
   /** Matched by a fortress interior model instead of a generic wall. */
   alcove?: true;
+  /** Structural pieces shared by the castle interior and collision. */
+  castle?: CastlePiece;
+  /** Full-height chamber geometry with a matching cutaway model. */
+  indoor?: IndoorPiece;
   /** A regional structure with a matching physical footprint and buildable cap. */
   landmark?:
     | 'cliff'
@@ -50,7 +58,12 @@ export interface Solid extends Point {
   d: number;
   kind: 'platform' | 'wall' | 'bridge' | 'ramp' | 'ice' | 'roof' | 'lift';
 }
+/**
+ * Shared geometry for movement, placement, rendering and routing. Each lane uses the same index in
+ * routes to select its destination objective.
+ */
 export interface Layout {
+  indoor?: true;
   /** World and tactical frame. The floor excludes the authored cutouts. */
   bounds: number;
   cutouts: Footprint[];
@@ -74,10 +87,13 @@ export interface Layout {
   targets: Point[];
 }
 
+import { type CastlePiece, castle, extendCastle } from './castle';
+import { type IndoorPiece, indoorLayout, indoorSiege, indoorSites } from './indoor';
 import { terrain } from './terrain';
 import { outskirts } from './outskirts';
 import { missions } from './missions';
 
+/** Construct a world point from horizontal X and Z in metres, with optional elevation Y last. */
 export const point = (x: number, z: number, y = 0): Point => ({ x, y, z });
 /** Signed rise per metre along the grade axis. */
 export function gradient(s: Solid) {
@@ -86,6 +102,10 @@ export function gradient(s: Solid) {
   return g ? (g.high - g.low) / (g.axis === 'x' ? s.w : s.d) : s.h / s.d;
 }
 
+/**
+ * Sample a solid’s top elevation in metres at both horizontal coordinates. Graded surfaces clamp at
+ * their edges. Check the footprint separately for containment.
+ */
 export function floorAt(s: Solid, x: number, z: number) {
   const c = s.crest;
   if (c) {
@@ -108,6 +128,10 @@ export function floorAt(s: Solid, x: number, z: number) {
   const amount = Math.max(0, Math.min(1, t + 0.5));
   return s.y + (g ? g.low + (g.high - g.low) * amount : s.h * amount);
 }
+/**
+ * Test a horizontal point against inclusive footprint edges. A positive margin expands each edge by
+ * that many metres.
+ */
 export function beneath(s: Footprint, x: number, z: number, margin = 0) {
   return Math.abs(x - s.x) <= s.w / 2 + margin + 1e-7 && Math.abs(z - s.z) <= s.d / 2 + margin + 1e-7;
 }
@@ -117,6 +141,10 @@ export function approachHeight(scene: Layout, x: number, z: number) {
   for (const s of scene.solids) if (s.approach && beneath(s, x, z)) y = Math.max(y, floorAt(s, x, z));
   return y;
 }
+/**
+ * Find the first pool under a horizontal point, allowing a margin in metres. Returns undefined on dry
+ * ground.
+ */
 export function waterAt(scene: Layout, x: number, z: number, margin = 0) {
   return scene.water.find((w) => beneath(w, x, z, margin));
 }
@@ -132,11 +160,11 @@ export function groundAt(scene: Layout, x: number, z: number, ceiling = Infinity
 }
 /** The Nexus starts with mismatched consoles. All other mechanisms start idle. */
 export function openingState(map: number) {
-  return map === 9 ? 1 : 0;
+  return map === RegionId.RiftNexus ? 1 : 0;
 }
 /** Radius of the inner district, including its original gatehouses. */
 export function innerBounds(map: number) {
-  return [24, 25, 29, 30, 31, 34, 35, 37, 42, 45, 28][map];
+  return [24, 25, 29, 30, 31, 34, 35, 37, 42, 45, castle.court][map];
 }
 /** Entry into the inner district. Reinforcements from a secondary breach
  * meet the oncoming column here, after the outer pass. */
@@ -144,8 +172,14 @@ export function innerGate(map: number, lane: Point[]) {
   const b = innerBounds(map);
   return lane.find((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) === b)!;
 }
-export function layout(map: number, seed = 0, state = 0): Layout {
-  const bounds = innerBounds(map);
+/**
+ * Build an independent scene from a map ID, seed, switch state and chosen mode. Throws for an unknown
+ * map or a region without the requested interior.
+ */
+export function layout(map: number, seed = 0, state = 0, mode = 0): Layout {
+  const site = mode === indoorSiege ? indoorSites[map] : undefined;
+  if (mode === indoorSiege && !site) throw Error('Unknown indoor arena');
+  const bounds = site ? Math.max(site.halfWidth, site.halfDepth) : innerBounds(map);
   if (!bounds) throw Error('Unknown arena');
   const scene: Layout = {
     bounds,
@@ -168,14 +202,17 @@ export function layout(map: number, seed = 0, state = 0): Layout {
   const add = (kind: Solid['kind'], x: number, z: number, w: number, d: number, h: number, y = 0) =>
     solids.push({ ...point(x, z, y), w, d, h, kind });
   const springs = (...list: [number, number][]) => pads.push(...list.map(([x, z]) => point(x, z)));
-  if (map === 10) {
+  if (map === RegionId.Headquarters) {
     scene.spawn = point(0, -9);
     // Four groups of three open alcoves. The centre remains free for decorations.
     for (const x of [-14, 0, 14]) facilities.push(point(x, -21));
     for (const z of [-12, 0, 12]) facilities.push(point(-22, z));
     for (const x of [-14, 0, 14]) facilities.push(point(x, 21));
     for (const z of [12, 0, -12]) facilities.push(point(22, z));
-    for (const p of facilities) {
+    for (const [id, room] of facilities.entries()) {
+      // The Armory counter faces south beside the carpet, leaving a
+      // straight walk through the middle of the workshop into the keep.
+      const p = id === castle.armory ? point(3.43, room.z) : room;
       const side = Math.abs(p.x) > Math.abs(p.z);
       const dx = side ? -Math.sign(p.x) : 0,
         dz = side ? 0 : -Math.sign(p.z);
@@ -196,7 +233,7 @@ export function layout(map: number, seed = 0, state = 0): Layout {
       solids.push({ ...point(x, z), kind: 'wall', w, d, h: 4.3, alcove: true });
     for (const sign of [-1, 1]) {
       for (const x of [-14, 0, 14]) {
-        alcove(x, sign * 26.55, 11, 2.9);
+        if (sign < 0 || x !== 0) alcove(x, sign * 26.55, 11, 2.9);
         for (const side of [-1, 1]) alcove(x + side * 5.11, sign * 18.41, 0.78, 0.82);
       }
       for (const z of [-12, 0, 12]) {
@@ -208,14 +245,38 @@ export function layout(map: number, seed = 0, state = 0): Layout {
     for (const x of [-4.44, 4.44])
       for (const z of [-9.51, 9.51])
         solids.push({ ...point(x, z), kind: 'wall', w: 0.54, d: 0.54, h: 2.45, alcove: true });
+    addStall(scene);
+    extendCastle(scene);
     springs([-16, -17], [16, 17]);
     secrets.push(point(-26, 24, 4.85), point(26, -24, 4.85));
     return scene;
   }
   const survey = terrain(scene, seed, map, state);
-  missions[map](survey);
-  for (const [gate] of scene.lanes) gate.y = approachHeight(scene, gate.x, gate.z);
-  outskirts(scene, survey, map);
+  if (site) indoorLayout(scene, map, survey);
+  else {
+    missions[map](survey);
+    for (const [gate] of scene.lanes) gate.y = approachHeight(scene, gate.x, gate.z);
+    outskirts(scene, survey, map);
+  }
   for (const lane of scene.lanes) for (const p of lane) p.y = approachHeight(scene, p.x, p.z);
   return scene;
+}
+
+function addStall(scene: Layout) {
+  const { solids, facilities } = scene;
+  // A ground-level stall beyond the left stairs, tucked against the
+  // north wall. Separate from the twelve upgradable courtyard rooms.
+  const stall = point(castle.merchant.x, castle.merchant.z);
+  facilities.push(stall);
+  scene.npcs.push({ ...stall, yaw: Math.PI });
+  scene.visits.push({ ...point(stall.x, stall.z - 2.2), yaw: 0 });
+  for (const sign of [-1, 1])
+    solids.push({
+      ...point(stall.x + sign * 1.177, stall.z - 0.106),
+      kind: 'wall',
+      w: 1.174,
+      d: 0.881,
+      h: 0.93,
+      alcove: true,
+    });
 }

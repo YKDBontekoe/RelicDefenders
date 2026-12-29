@@ -1,4 +1,4 @@
-import type { PrivateState, Snapshot } from '../sim/types';
+import type { Enemy, PrivateState, Snapshot } from '../sim/types';
 
 // Both streams run over the same ordered, reliable room connection. Send full
 // baselines to new connections, after resync and when changing maps. Private
@@ -11,11 +11,22 @@ interface Edit {
   // index if insertion, removal or reordering changed the list's order.
   size?: number;
   reuse?: number[];
+  // Changed enemy rows. Each index and bitmask is followed by the exact
+  // changed values in field order. Positions retain their full precision.
+  rows?: (number | boolean)[];
 }
+/**
+ * Public snapshot edits relative to a specific simulation tick. A different baseline requires
+ * resynchronization.
+ */
 export interface Patch {
   from: number;
   fields: Edit;
 }
+/**
+ * Edits for one recipient’s ordered private stream. Keep a separate baseline per player and reset it
+ * on reconnect or map change.
+ */
 export type PrivatePatch = Edit;
 type Fields = Record<string, unknown>;
 const object = (value: unknown): value is Fields => value != null && typeof value === 'object';
@@ -38,6 +49,87 @@ function indices(before: unknown[], after: unknown[]) {
     });
   }
   return undefined;
+}
+
+// Protocol 8. Give the most frequently changing fields one-byte masks.
+// A new Enemy field must be represented before it can enter the wire.
+const enemyColumns = {
+  x: 0,
+  z: 1,
+  y: 2,
+  yaw: 3,
+  hp: 4,
+  hit: 5,
+  tell: 6,
+  shield: 7,
+  part: 8,
+  frozen: 9,
+  hidden: 10,
+  phase: 11,
+  flying: 12,
+  element: 13,
+  kind: 14,
+  elite: 15,
+  lane: 16,
+  boss: 17,
+  maxHp: 18,
+  maxPart: 19,
+} as const satisfies Record<Exclude<keyof Enemy, 'id'>, number>;
+const columns = (Object.keys(enemyColumns) as (keyof typeof enemyColumns)[]).sort(
+  (a, b) => enemyColumns[a] - enemyColumns[b],
+);
+
+function enemyEdits(before: Enemy[], after: Enemy[]) {
+  const reuse = indices(before, after);
+  const edit: Edit = {};
+  if (reuse) edit.reuse = reuse;
+  else if (before.length !== after.length) edit.size = after.length;
+  for (let i = 0; i < after.length; i++) {
+    const old = before[reuse ? reuse[i] : i],
+      current = after[i];
+    if (!old) {
+      (edit.set ??= {})[i] = current;
+      continue;
+    }
+    let mask = 0;
+    for (let j = 0; j < columns.length; j++) {
+      const field = columns[j];
+      if (!Object.is(old[field], current[field])) mask |= 1 << j;
+    }
+    if (!mask) continue;
+    const rows = (edit.rows ??= []);
+    rows.push(i, mask);
+    for (let j = 0; mask; mask >>>= 1, j++) {
+      if (mask & 1) rows.push(current[columns[j]]);
+    }
+  }
+  return edit.rows || edit.reuse || edit.set || edit.size !== undefined ? edit : undefined;
+}
+
+function applyRows(list: Enemy[], rows: (number | boolean)[]) {
+  for (let pos = 0; pos < rows.length;) {
+    const index = rows[pos++],
+      bits = rows[pos++];
+    if (
+      typeof index !== 'number' ||
+      !Number.isInteger(index) ||
+      !list[index] ||
+      typeof bits !== 'number' ||
+      !Number.isInteger(bits) ||
+      bits <= 0 ||
+      bits >= 1 << columns.length
+    )
+      throw Error('Invalid enemy patch');
+    const changed = { ...list[index] };
+    for (let mask = bits, j = 0; mask; mask >>>= 1, j++) {
+      if (!(mask & 1)) continue;
+      const field = columns[j];
+      const value = rows[pos++];
+      if (typeof value !== typeof changed[field]) throw Error('Invalid enemy field');
+      (changed as Record<keyof Enemy, number | boolean>)[field] = value;
+    }
+    list[index] = changed;
+  }
 }
 
 function compare(
@@ -91,6 +183,7 @@ function merge<T extends object>(before: T, edit: Edit): T {
   if (Array.isArray(before)) {
     const list = edit.reuse ? edit.reuse.map((index) => before[index]) : before.slice();
     if (edit.size !== undefined) list.length = edit.size;
+    if (edit.rows) applyRows(list as Enemy[], edit.rows);
     result = list;
   } else result = { ...before };
   const fields = result as Fields;
@@ -108,15 +201,33 @@ function merge<T extends object>(before: T, edit: Edit): T {
   return result as T;
 }
 
+/**
+ * Compare two snapshots of the same world. The result always names the previous tick, even when there
+ * are no field edits.
+ */
 export function delta(before: Snapshot, after: Snapshot): Patch {
-  return { from: before.tick, fields: diff(before, after) ?? {} };
+  const { enemies: old, ...prior } = before;
+  const { enemies: next, ...current } = after;
+  const fields = diff(prior, current) ?? {};
+  const changes = enemyEdits(old, next);
+  if (changes) (fields.sub ??= {}).enemies = changes;
+  return { from: before.tick, fields };
 }
+/**
+ * Return a new snapshot sharing unchanged subtrees. Returns null on a tick mismatch and throws if a
+ * nested edit has no baseline.
+ */
 export function applyDelta(before: Snapshot, patch: Patch): Snapshot | null {
   return patch.from === before.tick ? merge(before, patch.fields) : null;
 }
+/** Compare successive private states for the same recipient. A null result means no message is needed. */
 export function privateDelta(before: PrivateState, after: PrivateState): PrivatePatch | null {
   return diff(before, after) ?? null;
 }
+/**
+ * Apply a trusted private patch to that player’s previous state without mutating it. Missing nested
+ * baselines throw and require a fresh full state.
+ */
 export function applyPrivateDelta(before: PrivateState, patch: PrivatePatch): PrivateState {
   return merge(before, patch);
 }

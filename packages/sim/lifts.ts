@@ -1,3 +1,4 @@
+import { RegionId } from '../content/ids';
 import { beneath, type Point, type Solid } from '../content/layout';
 import { liftHeight, liftStop } from '../content/lifts';
 import type { Arena } from './arena';
@@ -10,7 +11,7 @@ function aboard(s: Solid, p: Point) {
 /** Riders can work the winch locally, even in a solo preparation round.
  * The central switch remains available for a teammate on the ground. */
 export function cageAt(a: Arena, p: Point) {
-  if (a.world.map !== 8) return;
+  if (a.world.map !== RegionId.CrownOfChains) return;
   return a.scene.solids.find((q) => q.kind === 'lift' && aboard(q, p));
 }
 

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Director, atlas } from '../apps/client/render/camera';
-import type { Lens, View } from '../apps/client/render/api';
-import { at, build, ID, type Geometry, type V } from '../apps/client/render/sculpt';
-import { showHero } from '../apps/client/render/menus';
-import { NIGHT } from '../apps/client/render/regions';
-import { defenses, maps } from '../packages/content';
-import { cycleTicks } from '../apps/client/render/defense-motion';
+import { Director, atlas } from '../apps/client/render/core/camera';
+import type { Lens, View } from '../apps/client/render/core/api';
+import { at, build, ID, type Geometry, type V } from '../apps/client/render/core/sculpt';
+import { showHero } from '../apps/client/render/core/menus';
+import { NIGHT } from '../apps/client/render/world/regions';
+import { defenses, indoorMaps, indoorSiege, maps } from '../packages/content';
+import { cycleTicks } from '../apps/client/render/defenses/defense-motion';
 
 // The unobstructed rectangles include a notched phone in either orientation,
 // a small landscape screen, a portrait tablet and an off-center safe area.
@@ -41,10 +41,13 @@ await test('Compact previews keep all camp heroes visible on rotation and restor
     assert.ok(Math.abs(pivot.x - x - width / 2) < 0.001 && Math.abs(pivot.y - y - height / 2) < 0.001);
     for (let n = 1; n <= 4; n++) {
       const heroes = Array.from({ length: n }, (_, classId) => ({ classId }));
-      c.update({ mode: 'camp', heroes, preview }, w, h, dt);
-      for (const [cx, , cz] of c.campSlots.slice(0, n)) {
-        fit(c, preview, [cx, 0, cz]);
-        fit(c, preview, [cx, 2, cz]);
+      for (let selected = -1; selected < n; selected++) {
+        c.update({ mode: 'camp', heroes, preview, selected, reducedMotion: true }, w, h, dt);
+        for (const [cx, , cz] of c.campSlots.slice(0, n)) {
+          fit(c, preview, [cx, 0, cz]);
+          fit(c, preview, [cx, 2, cz]);
+          fit(c, preview, [cx, 2.19, cz]);
+        }
       }
     }
   }
@@ -67,29 +70,40 @@ await test('Each scout gate stays over its portal and inside the available space
   const c = new Director();
   for (const [w, h, x, y, width, height] of [[1280, 720, 263, 55, 575, 575], ...windows]) {
     const preview = { x, y, width, height };
-    for (const [selected, map] of maps.entries()) {
-      for (let i = 0; i < 24; i++) {
-        const yaw = (i * Math.PI) / 12;
-        for (const pitch of [-0.55, 0, 0.47]) {
-          c.update(
-            { mode: 'world', selected, scout: { gate: 0, state: 0, survival: false }, preview, pitch, yaw },
-            w,
-            h,
-            dt,
-          );
-          const pins = c.worldPins();
-          assert.equal(pins.length, map.gates);
-          for (const [i, [p]] of c.layout.lanes.entries()) {
-            const k = c.tableScale;
-            const pos: V = [p.x * k, (p.y + 5.25) * k, p.z * k];
-            assert.deepEqual(pins[i], c.project(...pos));
-            fit(c, preview, pos);
+    for (const [activity, sites] of [
+      [0, maps],
+      [indoorSiege, indoorMaps],
+    ] as const)
+      for (const [selected, map] of sites.entries()) {
+        for (let i = 0; i < 24; i++) {
+          const yaw = (i * Math.PI) / 12;
+          for (const pitch of [-0.55, 0, 0.47]) {
+            c.update(
+              {
+                mode: 'world',
+                selected,
+                scout: { activity, gate: 0, state: 0, survival: false },
+                preview,
+                pitch,
+                yaw,
+              },
+              w,
+              h,
+              dt,
+            );
+            const pins = c.worldPins();
+            assert.equal(pins.length, map.gates);
+            for (const [i, [p]] of c.layout.lanes.entries()) {
+              const k = c.tableScale;
+              const pos: V = [p.x * k, (p.y + 5.25) * k, p.z * k];
+              assert.deepEqual(pins[i], c.project(...pos));
+              fit(c, preview, pos);
+            }
+            for (const p of c.layout.objectives)
+              fit(c, preview, [p.x * c.tableScale, p.y * c.tableScale, p.z * c.tableScale]);
           }
-          for (const p of c.layout.objectives)
-            fit(c, preview, [p.x * c.tableScale, p.y * c.tableScale, p.z * c.tableScale]);
         }
       }
-    }
   }
   c.update({ mode: 'world', selected: 0 }, 1280, 720, dt);
   assert.equal(c.worldPins().length, atlas.length);

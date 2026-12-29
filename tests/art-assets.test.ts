@@ -5,14 +5,14 @@ import { createHash } from 'node:crypto';
 import { NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
-import { brushPixels } from '../apps/client/render/texture';
-import { decodeTexture } from '../apps/client/render/model-bank';
+import { brushPixels } from '../apps/client/render/core/texture';
+import { decodeTexture } from '../apps/client/render/core/model-bank';
 import {
   type ModelCatalog,
   type FileRecord,
   relicParts,
   relicDuration,
-} from '../apps/client/render/reliquary';
+} from '../apps/client/render/world/reliquary';
 import {
   at,
   T,
@@ -25,27 +25,33 @@ import {
   point,
   sum,
   scale,
-} from '../apps/client/render/sculpt';
-import { drawEnemy } from '../apps/client/render/bestiary';
-import { Director, castSolid } from '../apps/client/render/camera';
+} from '../apps/client/render/core/sculpt';
+import { drawEnemy } from '../apps/client/render/bestiary/bestiary';
+import { Director, castSolid } from '../apps/client/render/core/camera';
 import { layout, approachHeight } from '../packages/content/layout';
 import { bodyAt, move } from '../packages/sim/move';
-import { causeway } from '../apps/client/render/crossings';
-import { showCamp } from '../apps/client/render/menus';
-import { staff, eyeHeight } from '../apps/client/render/portraits';
-import { staffModel } from '../apps/client/render/uniforms';
-import { routine, staffPose } from '../apps/client/render/people';
-import { heroModel, J } from '../apps/client/render/costumes';
-import { actor } from '../apps/client/render/actors';
-import { tracer } from '../apps/client/render/effects';
-import { interactables } from '../apps/client/render/shrines';
-import { MissionScene } from '../apps/client/render/mission';
-import { DetailQueue, trimModels, type DetailJob } from '../apps/client/render/details';
-import { muzzle } from '../apps/client/render/weapons';
-import { regionStyle } from '../apps/client/render/regions';
-import type { View } from '../apps/client/render/api';
-import { advanceStride, footCycle, strideLength, steps, walkSurface } from '../apps/client/render/locomotion';
-import type { Stage } from '../apps/client/render/pipeline';
+import { causeway } from '../apps/client/render/world/crossings';
+import { showCamp } from '../apps/client/render/core/menus';
+import { staff, eyeHeight } from '../apps/client/render/actors/portraits';
+import { staffModel } from '../apps/client/render/actors/uniforms';
+import { routine, staffPose } from '../apps/client/render/world/people';
+import { heroModel, J } from '../apps/client/render/actors/costumes';
+import { actor } from '../apps/client/render/actors/actors';
+import { tracer } from '../apps/client/render/core/effects';
+import { interactables } from '../apps/client/render/world/shrines';
+import { MissionScene } from '../apps/client/render/core/mission';
+import { DetailQueue, trimModels, type DetailJob } from '../apps/client/render/core/details';
+import { muzzle } from '../apps/client/render/actors/weapons';
+import { regionStyle } from '../apps/client/render/world/regions';
+import type { View } from '../apps/client/render/core/api';
+import {
+  advanceStride,
+  footCycle,
+  strideLength,
+  steps,
+  walkSurface,
+} from '../apps/client/render/actors/locomotion';
+import type { Stage } from '../apps/client/render/core/pipeline';
 import { defaultAppearance } from '../packages/progression/catalog';
 import { npcs, classes, maps } from '../packages/content';
 import { combatState, target } from './client.fixture';
@@ -453,7 +459,7 @@ await test('The entrance lens holds the boss above the caption and immediately r
     }
   }
 });
-await test('Approach all twelve artisans on either shoulder and frame their eyes in conversation', () => {
+await test('Approach all thirteen artisans on either shoulder and frame their eyes in conversation', () => {
   const snapshot = combatState(),
     fort = layout(10);
   snapshot.map = 10;

@@ -3,14 +3,14 @@
  * bestiary-boss-size2250x900 and bestiary-hit-size1800x1440. The turntable is the codex renderer
  * with a tighter lens to fit five subjects across a contact sheet.
  */
-import { makePipeline } from '../apps/client/render/pipeline';
-import { NIGHT } from '../apps/client/render/regions';
-import { Director } from '../apps/client/render/camera';
-import { showHero } from '../apps/client/render/menus';
-import { enemies, maps } from '../packages/content';
-import { drawEnemy, drawFallen, prepareBestiary } from '../apps/client/render/bestiary';
-import { exhibitEnemy } from '../apps/client/render/exhibits';
-import { turntable } from '../apps/client/render/sanctuary';
+import { makePipeline } from '../apps/client/render/core/pipeline';
+import { NIGHT } from '../apps/client/render/world/regions';
+import { Director } from '../apps/client/render/core/camera';
+import { showHero } from '../apps/client/render/core/menus';
+import { enemies, enemyById, maps } from '../packages/content';
+import { drawEnemy, drawFallen, prepareBestiary } from '../apps/client/render/bestiary/bestiary';
+import { exhibitEnemy } from '../apps/client/render/world/exhibits';
+import { turntable } from '../apps/client/render/world/sanctuary';
 import { sampleFrame, sampleImpact } from './sim.impact.fixture';
 
 const key = new URLSearchParams(location.search).get('scene') ?? '';
@@ -18,11 +18,11 @@ const boss = key.includes('boss');
 const hit = key.includes('hit');
 const subjects = [0, 1, 8, 7];
 const actions = ['Windup', 'Stagger', 'Release', 'Fall', 'Dissolve'];
-const names = hit
-  ? subjects.flatMap((id) => actions.map((label) => enemies[id].name + ' · ' + label))
+const tiles = hit
+  ? subjects.flatMap((id) => actions.map((label) => ({ id, name: enemyById[id].name + ' · ' + label })))
   : boss
-    ? maps.map((m) => m.boss)
-    : enemies.map((e) => e.name);
+    ? maps.map((m, id) => ({ id, name: m.boss }))
+    : enemies.map(({ kind, name }) => ({ id: kind, name }));
 const canvas = document.querySelector('canvas')!;
 canvas.style.cssText = 'position:absolute;width:664px;height:664px';
 const stage = await makePipeline(canvas);
@@ -31,8 +31,7 @@ gallery.style.cssText =
   'position:relative;display:grid;grid-template-columns:repeat(5,1fr);height:100%;background:#12182f;gap:2px';
 document.body.append(gallery);
 const camera = new Director();
-for (const [n, name] of names.entries()) {
-  const id = hit ? subjects[Math.floor(n / 5)] : n;
+for (const [n, { id, name }] of tiles.entries()) {
   const wings = id === (boss ? 6 : 7);
   const wide = boss ? [2, 3, 8].includes(id) : [6, 9, 10, 12, 16].includes(id);
   const yaw = key.includes('back') ? 3.64 : wings ? 1.091 : 0.493;
@@ -74,7 +73,7 @@ for (const [n, name] of names.entries()) {
         camera.fov = wings ? 0.79 : 0.477;
         turntable(stage, env, camera);
         prepareBestiary(packet, camera, tick);
-        if (col < 2) drawEnemy(stage, foe, env, camera, { scale: 1.82 / enemies[id].height });
+        if (col < 2) drawEnemy(stage, foe, env, camera, { scale: 1.82 / enemyById[id].height });
         drawFallen(stage, packet, env, camera);
       } else showHero(stage, view, env, camera);
       stage.submit();
@@ -97,4 +96,4 @@ for (const [n, name] of names.entries()) {
     }),
   );
 }
-console.log('READY', JSON.stringify({ subjects: names.length, ...stage.stats() }));
+console.log('READY', JSON.stringify({ subjects: tiles.length, ...stage.stats() }));

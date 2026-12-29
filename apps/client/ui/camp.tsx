@@ -21,13 +21,22 @@ import {
   BookMarked,
   ShieldHalf,
 } from 'lucide-preact';
-import { abilities, classes, defenses, featured, maps, modes, weapons } from '../../../packages/content';
+import {
+  nativeTools,
+  abilities,
+  classes,
+  defenses,
+  featured,
+  maps,
+  modes,
+  weapons,
+} from '../../../packages/content';
 import {
   campaignAccess,
   nextCampaign,
   armorSkins,
+  availableAppearance,
   bodyTypes,
-  capes,
   celebrations,
   defaultAppearance,
   hairStyles,
@@ -36,13 +45,17 @@ import {
   poses,
   species,
   starterPets,
+  styleEffects,
+  styleUnlocked,
   voices,
   xpRequired,
   type Appearance,
   type Hero,
+  type Profile,
 } from '../../../packages/progression';
 import {
   act,
+  ask,
   back,
   canLinkAccount,
   destination,
@@ -80,7 +93,8 @@ import {
 } from './common';
 import { Insignia, type Hall } from './insignia';
 import './camp.css';
-import { Preview } from './preview';
+import { RealmWindow } from './realmWindow';
+import { Preview, previewBounds } from './preview';
 
 export const editId = signal('');
 const palette = [
@@ -98,8 +112,7 @@ const palette = [
   '#1a1930',
 ];
 const skinColors = ['#f9d1ab', '#edb183', '#d79971', '#bd805b', '#874f34', '#623925', '#482a24', '#86a7a5'];
-const glow = ['Off', 'Ember', 'Ice', 'Storm', 'Grove', 'Gold'];
-export function startHero(id = '') {
+function startHero(id = '') {
   editId.value = id;
   go('create');
 }
@@ -146,14 +159,36 @@ export function Pins({
     </div>
   );
 }
+// Keep a draft for each class while the player compares starting heroes.
+// The only way to discard a draft here is the explicit confirmation below.
+function useLook(original: Hero | undefined) {
+  const [c, setClass] = useState(original?.classId ?? 2);
+  const [drafts, setDrafts] = useState(() =>
+    classes.map((_, i) =>
+      original?.classId === i ? availableAppearance(me(), original.appearance) : defaultAppearance(i),
+    ),
+  );
+  const setAppearance = (appearance: Appearance) =>
+    setDrafts((existing) => existing.map((draft, i) => (i === c ? appearance : draft)));
+  const reset = () =>
+    ask(
+      'Reset appearance?',
+      'Restore the default ' +
+        classes[c].name +
+        ' appearance, armor and style? Your hero’s name and equipment will stay the same.',
+      'Reset appearance',
+      () => {
+        setAppearance(defaultAppearance(c));
+        orbit.yaw = orbit.pitch = 0;
+      },
+    );
+  return { c, setClass, a: drafts[c], setAppearance, reset };
+}
 export function CreateHero() {
   const p = me(),
     original = p.heroes.find((h) => h.id === editId.value);
-  const [c, setClass] = useState(original?.classId ?? 2);
+  const { c, setClass, a, setAppearance, reset } = useLook(original);
   const [name, setName] = useState(original?.name ?? '');
-  const [a, setAppearance] = useState<Appearance>(() =>
-    original ? { ...original.appearance } : defaultAppearance(c),
-  );
   const [step, setStep] = useState(0);
   const [closeup, focusFace] = useState(false);
   const hero = classes[c];
@@ -169,6 +204,33 @@ export function CreateHero() {
       }}
     />
   );
+  const effect = (label: string, kind: 'aura' | 'trail') => {
+    const choices = styleEffects
+      .map((style, id) => ({ id, name: style.name, skin: style[kind], locked: !styleUnlocked(p, kind, id) }))
+      .sort((a, b) => a.skin - b.skin);
+    const next = choices.find((choice) => choice.locked);
+    return (
+      <div class="stack tight">
+        <label class="row between">
+          {label}
+          <select value={a[kind]} onChange={(e) => patch({ [kind]: +e.currentTarget.value })}>
+            {choices.map(({ id, name, skin, locked }) => (
+              <option key={id} value={id} disabled={locked}>
+                {name}
+                {locked && ' · Defeat ' + armorSkins[skin]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {next && (
+          <small class="row tight">
+            <LockKeyhole class="honey" size={14} />
+            Defeat {armorSkins[next.skin]} for the {next.name} {kind}.
+          </small>
+        )}
+      </div>
+    );
+  };
   const color = (label: string, k: keyof Appearance, paletteList = palette) => (
     <div class="dyeRow">
       <div class="row between">
@@ -244,10 +306,7 @@ export function CreateHero() {
                     aria-label={h.name}
                     title={h.name}
                     aria-pressed={i === c}
-                    onClick={() => {
-                      setClass(i);
-                      setAppearance(defaultAppearance(i));
-                    }}
+                    onClick={() => setClass(i)}
                   >
                     <Art sheet="heroes" n={i} />
                     <span>{h.name}</span>
@@ -268,7 +327,7 @@ export function CreateHero() {
             <div class="kicker classLabel">Starting weapons</div>
             {hero.weapons.map((i) => (
               <div class="row classGun">
-                <Art sheet="equipment" n={i} />
+                <Art sheet="equipment" n={weapons[i].icon} />
                 <div>
                   <b>{weapons[i].name}</b>
                   <small>
@@ -279,8 +338,8 @@ export function CreateHero() {
             ))}
             <div class="kicker classLabel">Defenses</div>
             <div class="row startingDefenses">
-              {[0, 1, 2, 3].map((i) => (
-                <Art sheet="defenses" n={c * 4 + i} title={defenses[c * 4 + i].name} />
+              {nativeTools('defense', c).map((id) => (
+                <Art sheet="defenses" n={id} title={defenses[id].name} />
               ))}
             </div>
             {!p.heroes.length && (
@@ -367,7 +426,6 @@ export function CreateHero() {
                     ))}
                   </select>
                 </label>
-                {option('Cape', 'cape', capes)}
                 {color('Armor dye', 'dye')}
                 {color('Trim', 'trim')}
               </>
@@ -376,19 +434,12 @@ export function CreateHero() {
                 {option('Voice', 'voice', voices)}
                 {option('Idle pose', 'idle', poses)}
                 {option('Victory', 'celebration', celebrations)}
-                {option('Aura', 'aura', glow)}
-                {option('Trail', 'trail', glow)}
+                {effect('Aura', 'aura')}
+                {effect('Trail', 'trail')}
               </>
             )}
           </div>
-          <Button
-            accent="bare"
-            class="resetLook"
-            onClick={() => {
-              setAppearance(defaultAppearance(c));
-              orbit.yaw = orbit.pitch = 0;
-            }}
-          >
+          <Button accent="bare" class="resetLook" onClick={reset}>
             <RotateCcw />
             Reset look
           </Button>
@@ -405,6 +456,16 @@ const hall: [Hall, string][] = [
   ['runes', 'Runes'],
   ['pets', 'Companions'],
 ];
+// Compact layouts share a short 3D viewport with the deck below it.
+// Keep the invisible hero selectors off the scenery above their heads
+// and off the adjacent controls, even when the hit areas are enlarged.
+function heroClip() {
+  const box = previewBounds.value;
+  if (!box) return;
+  const top = box.y + box.height * 0.27;
+  return `inset(${top}px calc(100% - ${box.x + box.width}px) calc(100% - ${box.y + box.height}px) ${box.x}px)`;
+}
+
 function CampHeader() {
   const p = me();
   return (
@@ -415,6 +476,7 @@ function CampHeader() {
           Relic<small>Defenders</small>
         </div>
       </div>
+      <RealmWindow />
       <div class="row rightActions">
         <HeaderPurse />
         <button class="accountBadge" aria-label="Account" title="Account" onClick={() => go('account')}>
@@ -431,6 +493,11 @@ function CampHeader() {
     </header>
   );
 }
+function campChallenges(p: Profile) {
+  return p.pinned.length
+    ? p.challenges.filter((c) => p.pinned.includes(c.id))
+    : p.challenges.filter((c) => c.category === 'daily').slice(0, 2);
+}
 export function Camp() {
   const p = me(),
     deck = p.deck.map((id) => p.heroes.find((h) => h.id === id)!);
@@ -439,9 +506,7 @@ export function Camp() {
   const event = featured();
   const other = previousRoom.value;
   const q = invitation();
-  const challenges = p.pinned.length
-    ? p.challenges.filter((c) => p.pinned.includes(c.id))
-    : p.challenges.filter((c) => c.category === 'daily').slice(0, 2);
+  const challenges = campChallenges(p);
   useScene({
     mode: 'camp',
     heroes: Array.from({ length: 4 }, (_, i) => (deck[i] ? display(p, deck[i]) : null)),
@@ -542,7 +607,7 @@ export function Camp() {
             </div>
           </aside>
         </div>
-        <div class="campPins">
+        <div class="campPins" style={{ clipPath: heroClip() }}>
           {deck.map((h, i) => (
             <button
               aria-label={'Select ' + h.name}

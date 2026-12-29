@@ -208,14 +208,18 @@ void test('only confirmed enemy contacts get material, critical, interrupt and k
   const trail = contact({}, { kind: 'shot', weapon: 1, impact: undefined });
   assert.equal(soundFor(trail), undefined);
   assert.deepEqual(heard(trail), []);
-  const cast = contact({}, { kind: 'summon', text: 'Frost', element: 2, impact: undefined });
+  const cast = contact(
+    {},
+    { kind: 'summon', cueKind: 'ability', text: 'Frost', element: 2, impact: undefined },
+  );
   const blast = contact({}, { kind: 'explosion', element: 2, impact: undefined });
   assert.deepEqual(heard(cast, blast, contact({ source: 'spell' }, { element: 2 })), ['flesh', 'frost']);
   assert.deepEqual(heard({ ...cast, kind: 'bolt' }), ['lightning']);
   assert.deepEqual(heard({ ...blast, element: 1 }), ['blast']);
   assert.equal(soundFor(cast), undefined);
   assert.equal(soundFor(blast), undefined);
-  assert.equal(soundFor({ ...cast, text: undefined }), 'magic');
+  assert.equal(soundFor({ ...cast, text: undefined }), undefined);
+  assert.equal(soundFor({ ...cast, cueKind: undefined, text: undefined }), 'magic');
 });
 
 void test('distant personal impacts stay audible, turrets, pets and allies stay in the world', () => {

@@ -2,7 +2,7 @@
 
 The [shared layout](../packages/content/layout.ts) defines playable bounds, lane knots, portal sockets, crossings, ramps, landings and water in metres. X and Z span the floor. Y is elevation. Keep collision and movement in [the simulation](../packages/sim/move.ts) and cosmetic details in [the renderer](../apps/client/render/). For the rendering pipeline, model export and hardware requirements see [Rendering](Rendering.md).
 
-## The ten battlefields
+## The ten outdoor battlefields
 
 Use **Play → Scout map** to trace any of the 55 gate routes before a run. The world view shows the starting formation. Each preview uses the same [opening switch state](../packages/content/layout.ts) as combat. Activate **Preview switches** to inspect another formation without changing the saved mission. The [handbook](Players.md#choosing-a-mission) explains Campaign access.
 
@@ -25,34 +25,55 @@ The span is the width of the bounding frame. The area comparison counts unblocke
 
 ![Frostveil Pass looking across the open saddle at the high gates](images/frostveil-saddle.jpg)
 
+## Indoor siege
+
+Each [interior](../packages/content/indoor.ts) has its own enclosure, gates, secrets, switch, approach geometry and pack formations. Open **Play → Indoor siege** for a roofless [Scout](../apps/client/render/world/scout.ts) view and use **Trace gate** to follow any of the fourteen routes. In the mission, the roof and the crypt gallery block normal sightlines. Overhead targeting ignores the surfaces removed by the cutaway.
+
+| Site              | Floor     | Ceiling | Gates / stones | Attack pattern                                                                                                 |
+| ----------------- | --------- | ------: | -------------: | -------------------------------------------------------------------------------------------------------------- |
+| Crown Hall        | 28 × 40 m |    14 m |          3 / 1 | Columns descend the stairs between flanking pushes. The west lane can turn into the centre early.              |
+| Briar Cloister    | 34 × 34 m |    13 m |          3 / 1 | The north gate feeds one of two stairways around the tree. The side gates can send a split pack.               |
+| Tidewheel Cistern | 38 × 30 m |    11 m |          4 / 1 | A circuit of the island precedes attacks from opposite banks. The wheel switch controls cooling and lightning. |
+| Prism Crypt       | 32 × 42 m |    15 m |          4 / 2 | Crossed lanes share targets with straight ones. The ore cart travels along one of the two outer tracks.        |
+
+[Indoor traversal tests](../tests/indoor.test.ts) exercise both travel directions and both switch states, including mid-wave rerouting and reinforcement packs. [Complete runs](../tests/sim.runs.test.ts) cover wave four, the regional boss and private rewards.
+
+## Headquarters castle
+
+The [castle](../packages/content/castle.ts) extends north from the Armory. The enlarged bounding square includes empty corners. Use `inField` and `floorSections` for the actual courtyard, passage and hall. The old rear wall opens onto an aisle. Two signed grades ascend from the throne end to the gallery, which connects to the Armory roof. Keep the floor under the balcony usable for both travel directions. [Headquarters tests](../tests/sim.fortress.test.ts) walk the full route.
+
+Approach the throne to see **Plan an indoor siege**. The simulation tests range and line of sight to the seat's front edge and sends the prompt privately. Interacting opens the usual mission picker with Crown Hall selected. Pressing Back returns to the hall. Starting a mission follows the existing party vote. The [controller test](../tests/browser.controller.ts) exercises remapped controls and the [mobile test](../tests/browser.mobile.ts) checks that the original tap cannot also submit the proposal.
+
 ## Terrain and travel
 
 - [The inner districts](../packages/content/missions.ts) and [strongholds](../packages/content/strongholds.ts) place cores, original gatehouses, crossings and switch variants. [Outskirts](../packages/content/outskirts.ts) extend every lane through its gatehouse. [Side routes](../packages/content/districts.ts) connect ridges, add shortcuts or open a second front. Use metre-scale doors and stairways throughout.
-- [The field footprint](../packages/content/footprint.ts) removes bays and ravines from the bounding frame. Use `inField` for containment, `floorSections` for Rapier and [rendered floors](../apps/client/render/roads.ts), and `fieldEdges` for exposed edges. Avoid creating a strip of ground where two cutouts touch. The [tactical map and heatmap](../apps/client/play/fieldDrawing.ts) clip to this same outline.
+- [The field footprint](../packages/content/footprint.ts) removes bays and ravines from the bounding frame. Use `inField` for containment, `floorSections` for Rapier and [rendered floors](../apps/client/render/world/roads.ts), and `fieldEdges` for exposed edges. Avoid creating a strip of ground where two cutouts touch. The [tactical map and heatmap](../apps/client/play/fieldDrawing.ts) clip to this same outline.
 - [Terrain](../packages/content/terrain.ts) stores signed grades along either horizontal axis. Pass both world coordinates to `floorAt`. A bridge can have a route below it. Use the surface appropriate to the moving body. The camera and [Rapier hulls](../packages/sim/physics.ts) must agree on the slope, summit and four shoulders of a crag or gable. The opening layouts include 192 graded surfaces and 71 crests.
-- [Paving](../apps/client/render/paving.ts) follows the lane graph. The [material shader](../apps/client/render/shaders.ts) projects horizontal paving in world XZ and upright stone faces in XY or ZY. Neighbouring road sections share the same scale and offset. Check vertical edges and junctions in a low camera view.
-- [Crossings](../apps/client/render/crossings.ts) build each bridge in local space. The walking surface is at `q.h` there and `q.y + q.h` in the arena. Preserve the open space below raised spans. A timber plank runs across the direction of travel. Use `Mat.DeckZ` for east–west spans and `Mat.DeckX` for north–south spans. Local wood elsewhere uses its own projection.
-- Stair treads sample the ramp at each tread centre. The last tread meets the landing at full height. Keep the tread count and foot contact in [locomotion](../apps/client/render/locomotion.ts) in sync. End lanterns mark the crossing and stair corners with emissive panes. They share the structure's draw call and leave the dynamic light budget available for gameplay.
+- [Paving](../apps/client/render/world/paving.ts) follows the lane graph. The [material shader](../apps/client/render/core/shaders.ts) projects horizontal paving in world XZ and upright stone faces in XY or ZY. Neighbouring road sections share the same scale and offset. Check vertical edges and junctions in a low camera view.
+- [Crossings](../apps/client/render/world/crossings.ts) build each bridge in local space. The walking surface is at `q.h` there and `q.y + q.h` in the arena. Preserve the open space below raised spans. A timber plank runs across the direction of travel. Use `Mat.DeckZ` for east–west spans and `Mat.DeckX` for north–south spans. Local wood elsewhere uses its own projection.
+- Stair treads sample the ramp at each tread centre. The last tread meets the landing at full height. Keep the tread count and foot contact in [locomotion](../apps/client/render/actors/locomotion.ts) in sync. End lanterns mark the crossing and stair corners with emissive panes. They share the structure's draw call and leave the dynamic light budget available for gameplay.
 - Launch pads share the movement trigger's centre. Keep the 1.126 m outer plate clear of the canal and its 0.22 m coping on every seed. In Emberfall the pads sit at X ±12 m, Z −2.35 m.
-- [Machinery](../apps/client/render/machinery.ts) follows the map state. In Ashen Foundry the thin blue overlay marks the active cooling side and leaves routes and range previews visible. Keep [distant scenery](../apps/client/render/vistas.ts) clear of the actual outer approaches. Include the reach of the base and tilt when moving ridges near gateways.
+- [Machinery](../apps/client/render/world/machinery.ts) follows the map state. In Ashen Foundry the thin blue overlay marks the active cooling side and leaves routes and range previews visible. Keep [distant scenery](../apps/client/render/world/vistas.ts) clear of the actual outer approaches. Include the reach of the base and tilt when moving ridges near gateways.
 
 ![The final Emberfall bridge approach, with an unobstructed launch plate to the right](images/emberfall-crossing.jpg)
 
 ## Gates, switches and construction
 
-[Portal gateways](../apps/client/render/portals.ts) face their outgoing lane. The arch, recessed vortex, spinning details and motes share the gate transform, including on an elevated start. Check the view from the landing as well as from below the stairs. The portal frame sits 1.72 m back from its spawn point. Its threshold extends beneath both piers and the lit arch leaves at least 0.4 m of clearance behind the field edge. The local positive Z direction always points down the lane.
+[Portal gateways](../apps/client/render/world/portals.ts) face their outgoing lane. The arch, recessed vortex, spinning details and motes share the gate transform, including on an elevated start. The vortex picks up the region’s roof and metal colors and fades into the same distance fog as its frame. Check the view from the landing as well as from below the stairs. The portal frame sits 1.72 m back from its spawn point. Its threshold extends beneath both piers and the lit arch leaves at least 0.4 m of clearance behind the field edge. The local positive Z direction always points down the lane.
 
 ![A portal on the upper landing with routes down the stairs and across the bridge](images/portal.jpg)
 
-[Launch plates, levers and caches](../apps/client/render/devices.ts) use the layout positions and replicated map state. Keep route changes local. Grass and flowers away from the changed path should remain still when a lever switches. In [Brasswater Mill](../apps/client/render/mill.ts), the west hoist must clear the gate. Use the same channel surface for wet-floor shading and range projections so players can see a placement across the water.
+[Launch plates, levers and caches](../apps/client/render/world/devices.ts) use the layout positions and replicated map state. Keep route changes local. Seeded grass fans follow the slope at each root. The shader fades fine blade detail with distance. Grass and flowers away from the changed path should remain still when a lever switches. In [Brasswater Mill](../apps/client/render/world/mill.ts), the west hoist must clear the gate. Use the same channel surface for wet-floor shading and range projections so players can see a placement across the water.
 
-[The construction preview](../apps/client/render/defense-site.ts) fits the base to the incline. Test both sides of each ramp and check that a moved tower keeps its tier, range and firing arc. [Landmark checks](../tests/art-landmarks.test.ts) cover state changes and clearances. [Defense checks](../tests/art-fortifications.test.ts) cover the surface and firing coordinates.
+[Shared prop boxes](../packages/content/props.ts) give heroes the same clearance during prediction and server movement. They follow defense mounts, bridge and stair lights, switches, caches and visible headquarters furnishings. Keep the space under raised crossings and between arch posts open. Enemy routes and firing rays use their existing collision rules.
+
+[The construction preview](../apps/client/render/defenses/defense-site.ts) fits the base to the incline. Test both sides of each ramp and check that a moved tower keeps its tier, range and firing arc. [Landmark checks](../tests/art-landmarks.test.ts) cover state changes and clearances. [Defense checks](../tests/art-fortifications.test.ts) cover the surface and firing coordinates.
 
 ### Moving terrain
 
 [Encounter changes](../packages/sim/encounters.ts) relocate grounded actors, drops and temporary summons with the altered surface, then recover the route of each active attacker. The ground beneath a jumping player can change while they are airborne. Siege weapons, placement validity and the walkable graph must agree on which routes remain open. [Transition tests](../tests/terrain-transitions.test.ts) exercise both directions of the switches, including both Nexus consoles.
 
-The [Crown lifts](../packages/sim/lifts.ts) take one second to travel between 0.45 and 5 metres. Interact while standing on a cage or at the switch below the walkway. The two platforms move in opposite directions and carry grounded riders. The simulation refits both colliders. Prediction interpolates the shared travel step and the rider height. [The hoist model](../apps/client/render/hoist.ts) drives its gear train from that same travel. [Lift tests](../tests/lifts.test.ts) cover boarding, jumping off and walking onto the upper span.
+The [Crown lifts](../packages/sim/lifts.ts) take one second to travel between 0.45 and 5 metres. Interact while standing on a cage or at the switch below the walkway. The two platforms move in opposite directions and carry grounded riders. The simulation refits both colliders. Prediction interpolates the shared travel step and the rider height. [The hoist model](../apps/client/render/world/hoist.ts) drives its gear train from that same travel. [Lift tests](../tests/lifts.test.ts) cover boarding, jumping off and walking onto the upper span.
 
 ![From a raised Crown lift, looking along the bridge to a portal](images/crown-lift.jpg)
 
@@ -60,7 +81,7 @@ The [Crown lifts](../packages/sim/lifts.ts) take one second to travel between 0.
 
 The canal surface sits at the layout's water height. Two drifting currents break up repeated highlights. The normal quality setting adds screen-space reflections. Objects outside the view may disappear from the reflection. The low setting keeps the animated surface and skips that reflection pass.
 
-[Bank details](../apps/client/render/banks.ts) use a deterministic seed per region, water body, edge and block. In local space positive Z points into the water. Continuous coping runs under the bridge. Leave room around approaches for feet, range previews and sightlines. Keep details in the existing canal batch and use `s.detail` to trim small parts.
+[Bank details](../apps/client/render/core/banks.ts) use a deterministic seed per region, water body, edge and block. In local space positive Z points into the water. Continuous coping runs under the bridge. Leave room around approaches for feet, range previews and sightlines. Keep details in the existing canal batch and use `s.detail` to trim small parts.
 
 | Region                                         | Shoreline cues                                                              |
 | ---------------------------------------------- | --------------------------------------------------------------------------- |
@@ -81,6 +102,9 @@ ART_JPEG=1 node --import tsx tests/art/capture.ts arena0outpost0still arena3vist
 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena0ground arena0stairs arena0stairsmid arena0upper arena0bridge arena0bridgemid arena0water
 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena1bridge arena2bridge arena3bridge arena4bridge arena4bridgelow arena5bridge arena6bridge arena7bridge arena8bridge arena9bridge top5 top5alt
 ART_JPEG=1 node --import tsx tests/art/capture.ts arena0gatewayitem1still arena0devicestill arena0deviceleverflankthrow arena0devicestashstill build2millwidealtstill
+node --import tsx --test tests/indoor.test.ts tests/art-scenery.test.ts tests/sim.fortress.test.ts
+ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena10gatehousestill arena10thronestill arena10gallerystill
+ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena0indoorstill arena1indoorstill arena2indoorstill arena3indoorstill scout2indoorlane0still
 ART_SIZE=2560x1080 node --import tsx tests/art/capture.ts build0bridge build0stairs top0 top9
 ```
 

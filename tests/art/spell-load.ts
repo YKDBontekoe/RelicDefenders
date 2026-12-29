@@ -1,10 +1,10 @@
 /** Synthetic load and limit probes. This uses the real tower, projectile,
  * command and effect paths with stationary targets. No database or live room. */
 import assert from 'node:assert/strict';
-import { Director } from '../../apps/client/render/camera';
-import { CombatBudget, budgets } from '../../apps/client/render/combat-budget';
-import { effects } from '../../apps/client/render/effects';
-import { DAY, type Environment, type Stage } from '../../apps/client/render/pipeline';
+import { Director } from '../../apps/client/render/core/camera';
+import { budgets } from '../../apps/client/render/core/combat-budget';
+import { EffectPass } from '../../apps/client/render/core/effects';
+import { DAY, type Environment, type Stage } from '../../apps/client/render/core/pipeline';
 import { defenses } from '../../packages/content';
 import { approachHeight, point } from '../../packages/content/layout';
 import { initPhysics } from '../../packages/sim';
@@ -12,7 +12,7 @@ import { cast } from '../../packages/sim/abilities';
 import { Arena, still } from '../../packages/sim/arena';
 import { ageEnemy } from '../../packages/sim/damage';
 import { build, runDefenses } from '../../packages/sim/defenses';
-import { addPlayer, clockMember, duBudget } from '../../packages/sim/party';
+import { addPlayer, clockMember } from '../../packages/sim/party';
 import { spawn } from '../../packages/sim/spawn';
 import { fire, projectiles } from '../../packages/sim/weapons';
 import { basicHero, config } from '../sim.fixture';
@@ -34,7 +34,8 @@ const counters = [
 
 function cameraProbe(view: CombatView) {
   const camera = new Director();
-  const pass = new CombatBudget();
+  const effects = new EffectPass();
+  const pass = effects.combat;
   const env: Environment = { camera, time: 0, dt: 1 / 30, mood: DAY, resolution: 1, low: false };
   let warnings = 0;
   const stage: Stage = {
@@ -59,7 +60,7 @@ function cameraProbe(view: CombatView) {
       assignCasts(anchors, view);
       pass.begin(stage, camera, view, env, t);
       pass.pause();
-      effects(stage, camera, view, env, t, anchors, mounts, pass);
+      effects.draw(stage, camera, view, env, t, anchors, mounts, pass);
       assert.ok(warnings, 'The hostile warning was lost');
       const s = pass.stats;
       assert.equal(s.quality, quality);
@@ -91,7 +92,7 @@ function stress(trenches: boolean) {
     const origin = party[0].view;
     if (trenches) {
       // Fill the largest supported DU pool with the cheapest defense.
-      const count = duBudget(arena) / defenses[1].du;
+      const count = arena.world.du / defenses[1].du;
       assert.equal(count, 240);
       const step = 2.51;
       for (let r = 1; r < 32 && arena.structures.length < count; r++)
@@ -115,7 +116,7 @@ function stress(trenches: boolean) {
             arena.structures[n].due = 100 + (n % defenses[1].interval);
           }
       assert.equal(arena.structures.length, count);
-      assert.ok(party.every((m) => m.view.du === 0));
+      assert.equal(arena.world.du, 0);
     } else {
       arena.world.phase = 'combat';
       for (const [i, m] of party.entries()) {

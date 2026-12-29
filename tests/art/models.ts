@@ -1,15 +1,15 @@
-import { makePipeline, DAY } from '../../apps/client/render/pipeline';
-import { Director } from '../../apps/client/render/camera';
-import { T, multiply } from '../../apps/client/render/sculpt';
+import { makePipeline, DAY } from '../../apps/client/render/core/pipeline';
+import { Director } from '../../apps/client/render/core/camera';
+import { T, multiply } from '../../apps/client/render/core/sculpt';
 import {
   animatedStone,
   readCatalog,
   checkedFile,
   decodeTexture,
   fetchStone,
-} from '../../apps/client/render/model-bank';
-import { generatedPose, relicParts } from '../../apps/client/render/reliquary';
-import { pedestal } from '../../apps/client/render/shrines';
+} from '../../apps/client/render/core/model-bank';
+import { generatedPose, relicParts } from '../../apps/client/render/world/reliquary';
+import { pedestal } from '../../apps/client/render/world/shrines';
 
 const canvas = document.querySelector('canvas')!;
 const stage = await makePipeline(canvas);

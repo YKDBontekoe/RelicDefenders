@@ -1,10 +1,12 @@
+import { exerciseEconomy } from './economy/database';
+import { marketLock } from '../packages/db/storage';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { GameStore } from '../packages/db';
 import type { Action, Realm, SocialAction } from '../packages/progression';
-import { marketFee, previewLoot } from '../packages/progression';
+import { marketFee, previewLoot, resale, sealQuote } from '../packages/progression';
 import { drop, reward } from './progress.fixture';
 import { audit } from './progress.audit';
 
@@ -37,11 +39,51 @@ void test(
     const a = await s.identify(one, 'Mira'),
       b = await s.identify('guest-' + randomUUID(), 'Bram'),
       c = await s.identify('guest-' + randomUUID(), 'Iris');
+    await t.test('a status poll without expiries does not wait behind market writers', async () => {
+      const writer = await pool.connect();
+      try {
+        await writer.query('BEGIN');
+        await writer.query('select pg_advisory_xact_lock($1)', [marketLock]);
+        const timer = setTimeout(() => void writer.query('ROLLBACK'), 5000);
+        try {
+          await s.status(a, 'eternal');
+          const held = await writer.query(
+            "SELECT 1 FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid() AND objid=$1",
+            [marketLock],
+          );
+          assert.equal(held.rowCount, 1);
+        } finally {
+          clearTimeout(timer);
+        }
+      } finally {
+        await writer.query('ROLLBACK');
+        writer.release();
+      }
+    });
     const act = (id: string, action: Action, realm: Realm = 'eternal') =>
       s.act(id, realm, randomUUID(), action);
     const interact = (id: string, action: SocialAction, realm: Realm = 'eternal') =>
       s.interact(id, realm, randomUUID(), action);
     const self = (id = a, realm: Realm = 'eternal') => s.profile(id, realm);
+    const clear = async (id: string, realm: Realm = 'eternal') => {
+      const p = await self(id, realm);
+      const win = reward(p, {
+        config: { ...reward(p).config, runId: randomUUID() },
+        loot: [],
+        xp: 0,
+        gold: 0,
+        essence: 0,
+        crystals: 0,
+        valor: 0,
+        shards: 0,
+        bosses: [],
+        secrets: [],
+        kills: {},
+        weapons: {},
+        defenses: {},
+      });
+      await s.settle(id, realm, win);
+    };
     await t.test('simultaneous profile creation, account linking and conflict rollback', async () => {
       assert.deepEqual(
         new Set(await Promise.all(Array.from({ length: 16 }, () => s.identify(one)))),
@@ -161,6 +203,14 @@ void test(
       await interact(a, { type: 'message', player: b, body: 'https://example.test/?room=example' });
       assert.equal((await s.social(b, 'eternal')).messages[0].from.id, a);
       assert.equal((await s.social(c, 'eternal')).messages.length, 0);
+      await pool.query(
+        "insert into messages(id,owner,target,body) select gen_random_uuid(), $1, $2, 'Recent' from generate_series(1,29)",
+        [a, b],
+      );
+      await assert.rejects(
+        interact(a, { type: 'message', player: b, body: 'Over the limit' }),
+        /Too many messages/,
+      );
       await pool.query("update messages set created_at=now()-interval '31 days' where owner=$1", [a]);
       assert.equal((await s.social(b, 'eternal')).messages.length, 0);
       await s.maintenance();
@@ -172,6 +222,27 @@ void test(
       await assert.rejects(s.inspect(a, 'eternal', b), /unavailable/);
       await assert.rejects(interact(a, { type: 'trade', player: b }), /unavailable/);
       await interact(b, { type: 'unblock', player: a });
+    });
+    await t.test('fresh guests cannot transfer their starting grant in either direction', async () => {
+      await assert.rejects(interact(b, { type: 'trade', player: a }), /Campaign/);
+      await assert.rejects(interact(a, { type: 'trade', player: b }), /Campaign/);
+      await assert.rejects(
+        interact(b, { type: 'order', order: { kind: 'rune', id: 0 }, price: 400 }),
+        /Campaign/,
+      );
+      await assert.rejects(
+        interact(b, { type: 'list', offer: { rune: (await self(b)).runes[0].id }, price: 1 }),
+        /Campaign/,
+      );
+      const listing = (
+        await interact(a, { type: 'list', offer: { material: 0, quantity: 1 }, price: 400, reserve: 1 })
+      ).listings[0];
+      await assert.rejects(interact(b, { type: 'bid', listing: listing.id, amount: 300 }), /Campaign/);
+      await assert.rejects(interact(b, { type: 'purchase', listing: listing.id }), /Campaign/);
+      assert.equal((await self(b)).money.gold, 400);
+      await interact(a, { type: 'withdraw', listing: listing.id });
+      await clear(b);
+      await clear(c);
     });
     await t.test(
       'two-sided revisions invalidate stale confirmations, settle once and preserve ownership',
@@ -404,11 +475,26 @@ void test(
         assert.ok(temp.collection?.includes('Bosses-0'));
         assert.ok(!temp.discovered.includes('Bosses-0'));
         assert.equal(temp.stats.bossesSeen, 0);
+        await clear(a, 'seasonal');
+        await s.settle(
+          a,
+          'seasonal',
+          reward(temp, {
+            key: 'crown',
+            result: 'checkpoint',
+            config: { ...reward(temp).config, difficulty: 5, runId: randomUUID() },
+            shards: 2,
+            loot: [],
+            gold: 0,
+          }),
+        );
         const v = await act(a, { type: 'buy', kind: 'armor', id: 8 }, 'seasonal');
         const item = v.items.at(-1)!;
         await interact(a, { type: 'list', offer: { item: item.id }, price: 100 }, 'seasonal');
         await assert.rejects(interact(a, { type: 'trade', player: b }, 'seasonal'), /not entered/);
         await self(b, 'seasonal');
+        await assert.rejects(interact(a, { type: 'trade', player: b }, 'seasonal'), /Campaign/);
+        await clear(b, 'seasonal');
         const trade = (await interact(a, { type: 'trade', player: b }, 'seasonal')).trades[0];
         await interact(
           a,
@@ -424,11 +510,13 @@ void test(
         await audit(pool);
         const after = await self();
         assert.equal(after.money.gold, initial.money.gold + v.money.gold);
+        assert.equal(after.money.shards, (initial.money.shards ?? 0) + 2);
         assert.equal(after.items.find((i) => i.id === item.id)!.location, 'season');
         assert.equal(after.heroes.length, initial.heroes.length + 1);
         assert.equal(after.runes.find((r) => r.id === v.runes[0].id)!.escrow, false);
         const reset = await self(a, 'seasonal');
         assert.equal(reset.items.length, 0);
+        assert.equal(reset.money.shards, 0);
         assert.equal(reset.heroes.length, 0);
         assert.equal(reset.season, 'Storm tide');
         assert.ok(reset.cosmetics.includes(1));
@@ -469,6 +557,71 @@ void test(
         );
         assert.equal(mismatch.rowCount, 0);
       },
+    );
+    await t.test('a seal survives a lost response and restart, even with concurrent requests', async () => {
+      const observed: string[] = [];
+      const tracked = () =>
+        new GameStore(pool, (_before, _after, kind) => {
+          if (kind === 'unseal' || kind === 'vend') observed.push(kind);
+        });
+      s = tracked();
+      const prior = await s.merchantTotals();
+      async function verifyTotals(issued: number, sold: number) {
+        assert.deepEqual(await s.merchantTotals(), {
+          merchant_issued: prior.merchant_issued + issued,
+          merchant_sold: prior.merchant_sold + sold,
+          merchant_held: prior.merchant_held + issued - sold,
+        });
+      }
+      const buyer = await s.identify('guest-' + randomUUID(), 'Violet');
+      const start = await act(buyer, { type: 'create', classId: 2, name: 'Garnet' });
+      const { request: quote } = sealQuote(start, 1, 0);
+      const request = randomUUID();
+      const buy = () => s.act(buyer, 'eternal', request, quote);
+      const tries = await Promise.all(Array.from({ length: 6 }, buy));
+      const first = tries[0];
+      assert.equal(first.revision, start.revision + 1);
+      assert.equal(first.money.gold, start.money.gold - quote.price);
+      const item = first.items.find((i) => i.id === first.lastUnseal)!;
+      assert.ok(item.merchant && item.bound);
+      for (const result of tries) assert.deepEqual(result.items, first.items);
+      const extra = await Promise.allSettled(Array.from({ length: 3 }, () => act(buyer, quote)));
+      assert.ok(extra.every((r) => r.status === 'rejected'));
+      assert.deepEqual(observed, ['unseal']);
+      await verifyTotals(1, 0);
+      await pool.end();
+      pool = factory();
+      s = tracked();
+      const restored = await self(buyer);
+      assert.equal(restored.lastUnseal, item.id);
+      assert.deepEqual(restored.items, first.items);
+      assert.deepEqual((await buy()).money, first.money);
+      await assert.rejects(act(a, { type: 'vend', item: item.id }), /Unknown/);
+      const sale = { type: 'vend', item: item.id } as const;
+      const sold = await Promise.allSettled([act(buyer, sale), act(buyer, sale)]);
+      assert.equal(sold.filter((r) => r.status === 'fulfilled').length, 1);
+      const after = await self(buyer);
+      assert.equal(after.money.gold, first.money.gold + resale(item));
+      assert.equal(after.lastUnseal, undefined);
+      assert.deepEqual(after.items, start.items);
+      assert.deepEqual((await buy()).items, after.items, 'replayed purchase cannot restore a sold item');
+      assert.deepEqual(observed, ['unseal', 'vend']);
+      await verifyTotals(1, 1);
+      const twice = sealQuote(after, 2, 0).request;
+      const race = await Promise.allSettled([act(buyer, twice), act(buyer, twice)]);
+      assert.equal(race.filter((r) => r.status === 'fulfilled').length, 1);
+      const balance = await self(buyer);
+      assert.equal(balance.money.gold, after.money.gold - twice.price);
+      const invalid = sealQuote(balance, 1, 2).request;
+      await assert.rejects(act(buyer, invalid), /Requires/);
+      assert.deepEqual((await self(buyer)).items, balance.items);
+      assert.equal((await self(buyer)).money.gold, balance.money.gold);
+      assert.deepEqual(observed, ['unseal', 'vend', 'unseal']);
+      await verifyTotals(2, 1);
+      await audit(pool);
+    });
+    await t.test('private shop, automatic salvage, bulk actions and reward storage', () =>
+      exerciseEconomy(s, pool),
     );
     await t.test(
       'the outbox publishes revision hints and cleans expired hints without removing receipts',

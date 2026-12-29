@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { classes, weapons } from '../packages/content';
+import { canonicalSlots } from '../packages/progression/catalog';
 import { starterPets } from '../packages/progression/profile';
-import { Director } from '../apps/client/render/camera';
-import { J } from '../apps/client/render/costumes';
-import { showHero } from '../apps/client/render/menus';
-import { NIGHT } from '../apps/client/render/regions';
-import { at, build, type Geometry, type M, type V } from '../apps/client/render/sculpt';
-import type { View } from '../apps/client/render/api';
-import type { Stage } from '../apps/client/render/pipeline';
+import { Director } from '../apps/client/render/core/camera';
+import { J } from '../apps/client/render/actors/costumes';
+import { showHero } from '../apps/client/render/core/menus';
+import { NIGHT } from '../apps/client/render/world/regions';
+import { at, build, type Geometry, type M, type V } from '../apps/client/render/core/sculpt';
+import type { View } from '../apps/client/render/core/api';
+import type { Stage } from '../apps/client/render/core/pipeline';
 
 type Display = Extract<View, { mode: 'hero' | 'inspect' }>;
 const dt = 1 / 60;
@@ -63,6 +64,42 @@ await test('Switching camp focus fades between real party slots and the companio
   assert.equal(c.showcase.weight(1), 0);
   const frozen = c.showcase.gesture(0, 5.17, 1);
   assert.ok([frozen.look, frozen.dip, frozen.answer, frozen.lift, frozen.nod].every((value) => value === 0));
+});
+
+await test('Camp opens wide, moves toward the chosen slot and resets on return or solo play', () => {
+  const heroes = [{ classId: 2 }, { classId: 2 }, null, null];
+  for (const hz of [30, 60, 120]) {
+    const c = new Director();
+    const select = (selected: number, reducedMotion = false) => {
+      c.update({ mode: 'camp', heroes, selected, reducedMotion }, 1280, 720, 1 / hz);
+      const [x, , z] = c.campSlots[1];
+      return c.project(x, 0, z).y - c.project(x, 2, z).y;
+    };
+    const wide = select(0);
+    assert.equal(select(0), wide);
+    const first = select(1);
+    for (let i = 1; i < hz / 2; i++) select(1);
+    const close = select(1);
+    assert.ok(wide < first && first < close && close > wide * 1.08 && close < wide * 1.15);
+    assert.ok(c.eye[0] > 0);
+    const switching = select(0);
+    assert.ok(wide < switching && switching < close && c.eye[0] > 0);
+    const still = select(0, true);
+    assert.ok(still >= close && c.eye[0] < 0);
+    assert.equal(select(0, true), still);
+    assert.equal(select(1, true), still);
+    assert.ok(c.eye[0] > 0);
+    assert.equal(select(3), wide);
+    select(1, true);
+    c.update({ mode: 'title' }, 1280, 720, dt);
+    assert.equal(select(1), wide);
+    select(0, true);
+    const solo = { mode: 'camp' as const, heroes: [heroes[0]] };
+    c.update({ ...solo, selected: 0 }, 1280, 720, dt);
+    const eye = c.eye;
+    c.update(solo, 1280, 720, dt);
+    assert.deepEqual(c.eye, eye);
+  }
 });
 
 /** Inspect the same bind vertices and joint matrices submitted to the GPU.
@@ -176,6 +213,46 @@ await test('All Codex weapons clear the plinth, retain their element and show th
         assert.ok(bottom > 0.08 && top < 2.51, spec.name + ' vertical bounds ' + bottom + ' .. ' + top);
       });
       assert.equal(count, id === 10 || id === 13 ? 2 : 1);
+    }
+  }
+});
+
+await test('ornamented Codex pieces fit a compact gallery and ultrawide preview through a full turn', () => {
+  const visit = bounds();
+  const cases = [
+    ...weapons.map((_, id) => ({ kind: 'weapon' as const, id })),
+    ...canonicalSlots.slice(1).map((id) => ({ kind: 'equipment' as const, id })),
+  ];
+  for (const [w, h, preview] of [
+    [320, 568, { x: 8, y: 48, width: 304, height: 211 }],
+    [844, 390, { x: 8, y: 47, width: 316, height: 329 }],
+    [2560, 1080, { x: 827, y: 98, width: 891, height: 851 }],
+  ] as const) {
+    const c = new Director();
+    for (const entry of cases) {
+      for (let step = 0; step < 12; step++) {
+        const yaw = (step * Math.PI) / 6;
+        const view: Display = { mode: 'inspect', ...entry, yaw, tier: 7, preview, reducedMotion: true };
+        c.update(view, w, h, dt);
+        let parts = 0;
+        frame(c, view, 0, (key, model, root, _color, _opacity, _layer, joints, detail = 1) => {
+          if (!key.startsWith('weapon/') && !key.startsWith('codex/')) return;
+          parts++;
+          let margin = Infinity;
+          visit(key, model, root!, joints, detail, (p) => {
+            const { x, y } = c.project(...p);
+            margin = Math.min(
+              margin,
+              x - preview.x,
+              y - preview.y,
+              preview.x + preview.width - x,
+              preview.y + preview.height - y,
+            );
+          });
+          assert.ok(margin >= 4, key + ' at ' + w + ' yaw ' + yaw + ' margin ' + margin);
+        });
+        assert.ok(parts > 0);
+      }
     }
   }
 });

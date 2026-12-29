@@ -1,7 +1,17 @@
 import type { HeroBuild, Mobility, Stat, Stats, Report } from '../sim/types';
 
+/** Saved choice of one deck-wide treasure speciality. */
+export type Sense = 'keen' | 'seeker' | 'artisan' | 'prospector';
+/** Independent progression scopes for one account. Exchange participants must share a realm. */
 export type Realm = 'eternal' | 'seasonal';
-export type Money = { gold: number; essence: number; crystals: number; valor: number };
+/** Cosmetic metalwork, derived from rarity. Independent of skin and combat element. */
+export type GearFinish = 0 | 1 | 2 | 3 | 4;
+/** Whole spendable currency balances for one realm. Reserved gold has already been deducted. */
+export type Money = { gold: number; essence: number; crystals: number; valor: number; shards?: number };
+/**
+ * Saved visual and voice selections. Palette fields use color strings, while model and effect fields
+ * use catalog IDs.
+ */
 export interface Appearance {
   species: number;
   body: number;
@@ -19,8 +29,13 @@ export interface Appearance {
   aura: number;
   trail: number;
   armor: number;
+  /** Legacy appearance field retained for saved heroes. */
   cape: number;
 }
+/**
+ * One persistent headquarters placement in world metres with yaw in radians. The variant depends on
+ * the model.
+ */
 export interface Decoration {
   id: string;
   kind: number;
@@ -30,6 +45,7 @@ export interface Decoration {
   yaw: number;
   variant: number;
 }
+/** Headquarters settings and placements for one realm. Room levels are stored in facility order. */
 export interface Home {
   theme: number;
   light: number;
@@ -39,6 +55,7 @@ export interface Home {
   rooms: number[];
   secrets: number[];
 }
+/** Owned companion with lifetime XP and a derived growth stage. Its kind indexes the pet catalog. */
 export interface Pet {
   id: string;
   kind: number;
@@ -49,6 +66,10 @@ export interface Pet {
   accessory: number;
   rare: boolean;
 }
+/**
+ * Reusable build of item and companion references plus catalog IDs. Restoring it requires current
+ * ownership and skill eligibility.
+ */
 export interface Loadout {
   name: string;
   gear: (string | null)[];
@@ -58,6 +79,10 @@ export interface Loadout {
   defenses: number[];
   ultimate: number;
 }
+/**
+ * Roster entry with an active build and saved presets. The deck refers to its instance ID, so
+ * duplicate classes are distinct.
+ */
 export interface Hero extends Loadout {
   id: string;
   classId: number;
@@ -68,6 +93,10 @@ export interface Hero extends Loadout {
   prestige: number;
   loadouts: Loadout[];
 }
+/**
+ * One rolled stat and its original bounds. Locking protects it from rerolls and masterwork increases
+ * its effective magnitude.
+ */
 export interface Affix {
   stat: Stat;
   value: number;
@@ -76,10 +105,25 @@ export interface Affix {
   locked: boolean;
   masterwork: number;
 }
-export type Location = 'equipped' | 'bag' | 'vault' | 'overflow' | 'season' | 'escrow';
+type Location = 'equipped' | 'bag' | 'vault' | 'overflow' | 'season' | 'escrow';
+/**
+ * Owned equipment with one location, a canonical slot and optional drop provenance. Sockets reference
+ * rune instances by ID.
+ */
 export interface Gear {
   id: string;
   sourceDrop?: string;
+  /** Historical contribution of the frozen Treasure Sense, independent of subsequent forge work. */
+  discovery?: string;
+  /** Server-issued seal receipt. Stored with the item and never supplied by a buyer. */
+  merchant?: {
+    outcome: number;
+    price: number;
+    category: number;
+    band: number;
+    curses: number[];
+    baseFactor: number;
+  };
   name: string;
   /** Canonical slot. Weapons=0, rings=8, defense relics=12. */
   slot: number;
@@ -103,6 +147,10 @@ export interface Gear {
   location: Location;
   region: number;
 }
+/**
+ * Owned rune with XP toward its next level. Gear sockets hold references to this instance, and escrow
+ * prevents reassignment.
+ */
 export interface Rune {
   id: string;
   kind: number;
@@ -113,6 +161,10 @@ export interface Rune {
   favorite: boolean;
   escrow: boolean;
 }
+/**
+ * Sparse quote in whole currency and material units. A material defaults to one unit. An optional
+ * sacrifice names a gear instance.
+ */
 export interface Cost extends Partial<Money> {
   material?: number;
   quantity?: number;
@@ -120,12 +172,19 @@ export interface Cost extends Partial<Money> {
   /** Index into effects, consumed from extracted essences. */
   effect?: number;
 }
+/**
+ * A node in a progression branch. Saved selections reference its numeric ID. Parent alternatives and
+ * exclusions constrain valid builds.
+ */
 export interface Skill {
   id: number;
   tree: 'shared' | 'class' | 'ability' | 'defense';
   /** Subtree by class, ability or defense ID, -1 if shared. */
   subject: number;
+  /** Stable skill ID of this branch's root. The branch label can change independently. */
+  branchId: number;
   branch: string;
+  icon?: 'sun' | 'moon' | 'focus' | 'balance' | 'blood' | 'vantage' | 'medicine' | 'sharpshooter';
   name: string;
   description: string;
   /** Any parent opens this node. */
@@ -141,6 +200,10 @@ export interface Skill {
   weapon?: number;
   element?: number;
 }
+/**
+ * One realm objective with a metric, capped progress and a separately claimed payout. Daily expiry
+ * uses a UTC date.
+ */
 export interface Challenge {
   id: string;
   name: string;
@@ -163,6 +226,10 @@ export interface Challenge {
   claimed: boolean;
   expires?: string;
 }
+/**
+ * Terminal run summary with elapsed seconds and an ISO settlement timestamp. Older entries may lack
+ * the shared content revision.
+ */
 export interface RecordEntry {
   runId: string;
   contentRevision?: string;
@@ -177,6 +244,10 @@ export interface RecordEntry {
   date: string;
   stats: Report;
 }
+/**
+ * Codex entry keyed by category and catalog index. Its source is a display hint for where players can
+ * find it.
+ */
 export interface Discovery {
   id: string;
   category:
@@ -197,11 +268,38 @@ export interface Discovery {
   source: string;
   map: number;
 }
+/**
+ * Chapters cleared by all participants and chapters each can enter. Gaps in older saves can make these
+ * sets noncontiguous.
+ */
 export interface CampaignAccess {
   /** Intersection of victories and enterable chapters for the party. */
   cleared: number[];
   available: number[];
 }
+/** All enabled filters intersect. Slot IDs use the canonical equipment categories. */
+export interface LootRules {
+  tiers: number[];
+  slots?: number[];
+  minLevel?: number;
+  maxLevel?: number;
+  minQuality?: number;
+  maxQuality?: number;
+}
+/** Personal receipt for one automatic salvage. It never contains an item or seed. */
+export interface Recycled {
+  name: string;
+  level: number;
+  tier: number;
+  region: number;
+  reason: string;
+  count: number;
+}
+
+/**
+ * One player's mutable realm state. Revisions order refreshes. The deck references owned heroes and
+ * each gear ID has one location.
+ */
 export interface Profile {
   id: string;
   code: string;
@@ -209,6 +307,15 @@ export interface Profile {
   realm: Realm;
   season: string;
   revision: number;
+  /** The latest seal result remains retrievable after a disconnect. */
+  lastUnseal?: string;
+  sense?: Sense;
+  lootRules?: LootRules;
+  /** Current personal stock. The private seed is stripped at every delivery boundary. */
+  mira?: { seed?: number; stock: Gear[]; refreshed?: number };
+  display?: { item: Gear; price: Cost; pinned: boolean };
+  caseDay?: number;
+  recycled?: { run: string; items: Recycled[] };
   heroes: Hero[];
   /** Ordered, no holes. */
   deck: string[];
@@ -243,14 +350,18 @@ export interface Profile {
   stats: Record<string, number>;
   records: RecordEntry[];
   bests: Record<string, number>;
-  /** -1 disables auto-salvage, otherwise lowest tiers up to this tier inclusive. */
+  /** Legacy auto-salvage threshold, interpreted only when lootRules is absent. */
   salvage: number;
-  /** Rarity threshold for automatic item pickup, 8 disables. */
+  /** Legacy threshold retained for save compatibility. All equipment pickups are now explicit. */
   pickup: number;
   /** Desired slot for targeted drops, -1 is any. */
   target: number;
   shop: string;
 }
+/**
+ * Supported forge verbs. Keep request validation, recipes, quotes and mutations aligned when adding
+ * one.
+ */
 export type CraftOperation =
   | 'upgrade'
   | 'reforge'
@@ -263,6 +374,10 @@ export type CraftOperation =
   | 'transmog'
   | 'salvage'
   | 'infuse';
+/**
+ * Forge request for an owned item. Option meanings depend on the operation, and indices refer to the
+ * current item state.
+ */
 export type CraftAction = {
   type: 'craft';
   item: string;
@@ -271,10 +386,18 @@ export type CraftAction = {
   option?: number;
   /** Imprint replacement index. */
   replace?: number;
+  /** Explicit single-item confirmation for Legendary or better salvage. */
+  confirmTier?: number;
   /** Infusion sacrifice. */
   sacrifice?: string;
 };
+/**
+ * Requested change to one player's profile. The server validates the payload and authorizes station
+ * access before applying it.
+ */
 export type Action =
+  | { type: 'unseal'; category: number; band: number; price: number; revision: number }
+  | { type: 'vend'; item: string }
   | { type: 'name'; name: string }
   | { type: 'create'; classId: number; name: string; appearance?: Partial<Appearance> }
   | { type: 'appearance'; hero: string; appearance: Partial<Appearance>; name?: string }
@@ -304,13 +427,29 @@ export type Action =
   | { type: 'map'; map: number }
   | { type: 'track'; id: string }
   | { type: 'challenge'; op: 'claim' | 'pin' | 'reroll'; id: string }
-  | { type: 'options'; salvage?: number; pickup?: number; target?: number }
+  | { type: 'options'; salvage?: number; target?: number; sense?: Sense }
+  | { type: 'restock'; revision: number }
+  | { type: 'display'; tier: number; slot: number; weapon?: number; level: number; revision: number }
+  | { type: 'pin'; item: string; pinned: boolean }
+  | { type: 'purchase'; item: string; revision: number }
+  | { type: 'exchange'; from: number; to: number; quantity: number; revision: number }
+  | { type: 'lootRules'; rules: LootRules; confirmTier?: number }
+  | { type: 'salvage'; items: string[]; revision: number }
+  | { type: 'sell'; items: string[]; revision: number; confirmTier?: number }
   | { type: 'shop'; name: string };
+/**
+ * Public social identity. The player ID, display name and friend code are independent of sign-in
+ * credentials.
+ */
 export interface Person {
   id: string;
   name: string;
   code: string;
 }
+/**
+ * Public roster and headquarters projection. Equipped gear omits private instance references and party
+ * restrictions.
+ */
 export interface Inspection extends Person {
   realm: Realm;
   deck: HeroBuild[];
@@ -335,6 +474,10 @@ export interface Inspection extends Person {
   display: HeroBuild[];
   shop: string;
 }
+/**
+ * Proposed gold, gear, rune and material transfers. Instance IDs are resolved against the offering
+ * player's inventory.
+ */
 export interface Offer {
   gold?: number;
   item?: string;
@@ -342,10 +485,15 @@ export interface Offer {
   material?: number;
   quantity?: number;
 }
+/** Preview of one escrow asset. Gold is handled separately and transferred as a balance. */
 export type Tradable =
   | { kind: 'gear'; gear: Gear }
   | { kind: 'rune'; rune: Rune }
   | { kind: 'material'; material: number; quantity: number };
+/**
+ * Two-party escrow with offers and confirmations in party order. Changes invalidate prior
+ * confirmations. Expiry is Unix milliseconds.
+ */
 export interface Trade {
   id: string;
   parties: [Person, Person];
@@ -355,12 +503,17 @@ export interface Trade {
   confirmed: [boolean, boolean];
   expires: number;
 }
+/** Buy criteria use catalog IDs. Gear tiers are minimums and material quantities are exact. */
 export type Order = {
   kind: 'weapon' | 'armor' | 'rune' | 'material';
   id: number;
   tier?: number;
   quantity?: number;
 };
+/**
+ * A sale or funded buy order in whole gold. Timed sales also carry auction terms. Expiry is Unix
+ * milliseconds.
+ */
 export interface Listing {
   id: string;
   owner: Person;
@@ -371,6 +524,16 @@ export interface Listing {
   shop: string;
   expires: number;
 }
+/** Anonymous market summary, scoped to one slot, weapon family, tier and level band. */
+export interface PriceHint {
+  category: string;
+  pairs: number;
+  median: number;
+}
+/**
+ * Viewer-specific friends, messages, escrow and marketplace data. Message and sale times are Unix
+ * milliseconds.
+ */
 export interface Social {
   friends: Person[];
   incoming: Person[];
@@ -379,15 +542,24 @@ export interface Social {
   messages: { from: Person; to: Person; body: string; time: number }[];
   trades: Trade[];
   listings: Listing[];
+  hints?: PriceHint[];
   history: { name: string; price: number; time: number }[];
 }
+/**
+ * Request involving other players or the market. Offer edits and confirmations carry the expected
+ * trade revision.
+ */
 export type SocialAction =
   | { type: 'request'; code: string }
-  | { type: 'accept' | 'remove' | 'block' | 'unblock'; player: string }
+  | { type: 'accept'; player: string }
+  | { type: 'remove'; player: string }
+  | { type: 'block'; player: string }
+  | { type: 'unblock'; player: string }
   | { type: 'message'; player: string; body: string }
   | { type: 'trade'; player: string }
   | { type: 'offer'; trade: string; revision: number; offer: Offer }
-  | { type: 'confirm' | 'cancel'; trade: string; revision: number }
+  | { type: 'confirm'; trade: string; revision: number }
+  | { type: 'cancel'; trade: string; revision: number }
   | { type: 'list'; offer: Offer; price: number; reserve?: number; hours?: number }
   | { type: 'bid'; listing: string; amount: number }
   | { type: 'order'; order: Order; price: number }

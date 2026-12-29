@@ -1,0 +1,240 @@
+.login {
+  background:
+    linear-gradient(90deg, #060d18ec 0%, #060b18bf 24%, #050e1861 39%, transparent 56%),
+    linear-gradient(0deg, #050b19cc, transparent 21% 79%, #050b1940);
+  inset: 0;
+  position: fixed;
+  display: flex;
+  align-items: center;
+}
+.sign {
+  position: relative;
+  width: min(36vw, 66vh);
+  margin-left: max(5.1vw, (45vw - 66vh)/2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3.6vh;
+  animation: appear 0.48s var(--ease);
+}
+.brand {
+  filter: drop-shadow(0 4px 1px #040615b0) drop-shadow(0 12px 30px #030816ab);
+  width: 100%;
+  text-align: center;
+}
+.wings {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1vw;
+}
+.brand:not(.short)::before {
+  content: '';
+  position: absolute;
+  width: 112%;
+  top: 46%;
+  left: 50%;
+  translate: -50% -50%;
+  aspect-ratio: 1;
+  opacity: 0.23;
+  background: url('../astrolabe.svg') center/contain no-repeat;
+  mask-image: linear-gradient(180deg, black, var(--shade) 35%, transparent 78%);
+  pointer-events: none;
+  animation: alignDial 1.4s var(--ease);
+}
+.wings:before,
+.wings:after {
+  content: '';
+  height: 4px;
+  width: 28%;
+  border-top: 1px solid #fadd9d85;
+  border-bottom: 1px solid #cb955b9c;
+  mask-image: linear-gradient(90deg, transparent, black);
+}
+.wings:after {
+  transform: rotate(180deg);
+}
+.brand .crest {
+  width: 23%;
+  margin-bottom: 0.55%;
+  filter: drop-shadow(0 0 10px #ffc96752);
+  animation: revealCrest 0.84s var(--ease) both;
+}
+.brand h1 {
+  font: 580 min(8.2vw, 14.55vh)/0.98 var(--roman);
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  letter-spacing: 0.044em;
+  flex-direction: column;
+}
+.brand h1 span {
+  display: block;
+  width: 110%;
+  padding: 0 0.04em 0.015em 0;
+  white-space: nowrap;
+  background: linear-gradient(#fffdf1 16%, #faedcf 58%, #e6bb7c);
+  color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 1px #84502f);
+}
+.brand h1 span + span {
+  font-size: 0.5em;
+  letter-spacing: 0.092em;
+  padding: 0.19em 0;
+}
+.brand .rule {
+  background: url('/flourish.svg') center/contain no-repeat;
+  height: clamp(22px, 3.8vh, 64px);
+  width: 87%;
+  margin: 0.12vh auto 0;
+  animation: etch 0.64s 0.16s var(--ease) both;
+}
+.brand .rule > *,
+.brand .rule:before,
+.brand .rule:after {
+  display: none;
+}
+.brand.short {
+  width: 68%;
+}
+.brand.short h1 {
+  font-size: min(5.9vw, 10.84vh);
+}
+.brand.short .wings {
+  display: none;
+}
+.brand.short .rule {
+  display: none;
+}
+.loginActions,
+.authForm,
+.callout {
+  width: 76%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.45vh;
+}
+.guestNotice {
+  font-size: clamp(13px, min(1.09vw, 1.9vh), 18px);
+  text-align: center;
+  text-wrap: balance;
+  color: #f5e8d0;
+  text-shadow:
+    0 1px 5px #090e1f,
+    0 0 12px var(--slate);
+  line-height: 1.55;
+}
+.login .check {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 76%;
+  text-align: center;
+  color: #fff3da;
+  text-shadow: 0 2px 6px var(--night);
+}
+.login .check:not(:has(button))::before {
+  content: '';
+  width: 2rem;
+  height: 2rem;
+  background: url('../astrolabe.svg') center/contain no-repeat;
+  animation: rotate 3s linear infinite;
+}
+.loginActions .kicker {
+  text-align: center;
+}
+.loginActions {
+  animation: appear 0.42s 0.1s var(--ease) backwards;
+}
+
+.authForm,
+.callout {
+  padding: 1.3rem;
+  background: var(--pane);
+  backdrop-filter: var(--frost);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  max-height: 62vh;
+  overflow: auto;
+}
+.authForm h2 {
+  font-size: 1.7rem;
+}
+.authForm input,
+.authForm > .btn {
+  min-height: 3rem;
+}
+.corner {
+  position: fixed;
+  right: 2.4vw;
+  top: 3.2vh;
+  display: flex;
+  gap: var(--space-3);
+}
+.corner .icon {
+  width: 2.95rem;
+  height: 2.95rem;
+  border-color: transparent;
+  color: var(--gold);
+  background: #09121c84;
+  backdrop-filter: var(--frost);
+}
+.login footer {
+  position: fixed;
+  bottom: 2.7vh;
+  left: 2.45vw;
+  right: 2.45vw;
+  display: flex;
+  justify-content: space-between;
+  text-transform: uppercase;
+  font: 600 0.95rem var(--cond);
+  letter-spacing: 0.12em;
+  color: #e3ddcf;
+  text-shadow: 0 2px 4px var(--black);
+}
+.login footer span {
+  margin-left: auto;
+  align-self: center;
+}
+.login footer button {
+  gap: 0.64rem;
+  min-height: 2.2rem;
+  font-size: 1.05rem;
+  color: var(--paper);
+  text-shadow: 0 1px 5px #030715;
+}
+.login footer button:hover {
+  color: var(--gold);
+}
+.login footer svg {
+  color: var(--gold);
+}
+@media (min-aspect-ratio: 22/9) {
+  .sign {
+    margin-left: 7vw;
+    width: 60vh;
+  }
+  .brand h1 {
+    font-size: 14.5vh;
+  }
+  .brand.short h1 {
+    font-size: 9.85vh;
+  }
+}
+@media (max-aspect-ratio: 13/10) {
+  .sign {
+    width: 52vw;
+    margin-left: 4vw;
+  }
+  .brand h1 {
+    font-size: 12vw;
+  }
+}
+@media (max-height: 760px) {
+  .sign {
+    gap: 2.8vh;
+  }
+}

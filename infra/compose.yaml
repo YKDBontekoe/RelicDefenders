@@ -1,5 +1,8 @@
 name: relic-hosted
 
+# Never forward private scrapes, diagnostics or dashboard queries to a host HTTP proxy.
+x-private-destinations: &private-destinations 'localhost,127.0.0.1,game,postgres,redis,prometheus,loki,tempo,grafana'
+
 x-runtime: &runtime
   restart: unless-stopped
   security_opt: ['no-new-privileges:true']
@@ -12,9 +15,13 @@ x-runtime: &runtime
 services:
   gateway:
     <<: *runtime
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     image: caddy:2@sha256:0c994536bddb66445885237f1a5dcc1916bccea922661c76b4e9fc24061f9b52
     read_only: true
     environment:
+      NO_PROXY: &gateway-destinations 'localhost,127.0.0.1,game,web'
+      no_proxy: *gateway-destinations
       RELIC_HOST: ${RELIC_HOST:?Set the host name}
       RELIC_ORIGIN: ${RELIC_ORIGIN:?Set a canonical HTTPS origin}
     volumes:
@@ -29,7 +36,7 @@ services:
       game: { condition: service_healthy }
       web: { condition: service_healthy }
     healthcheck:
-      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8081/']
+      test: ['CMD', 'wget', '-Y', 'off', '-q', '--spider', 'http://127.0.0.1:8081/']
       interval: 10s
       timeout: 4s
       retries: 6
@@ -42,7 +49,7 @@ services:
     cap_drop: [ALL]
     networks: [front]
     healthcheck:
-      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/release-manifest.json']
+      test: ['CMD', 'wget', '-Y', 'off', '-q', '--spider', 'http://127.0.0.1:8080/release-manifest.json']
       interval: 10s
       timeout: 4s
       retries: 6
@@ -57,8 +64,12 @@ services:
     stop_grace_period: 120s
     environment:
       NODE_ENV: production
+      NO_PROXY: *private-destinations
+      no_proxy: *private-destinations
+      RELIC_TELEMETRY_EXPORT: '${RELIC_TELEMETRY_EXPORT:-false}'
       PORT: '4210'
       ORIGIN: ${RELIC_ORIGIN:?Set a canonical HTTPS origin}
+      READY_COUNTDOWN_SECONDS: ${READY_COUNTDOWN_SECONDS:-45}
       RECONNECT_GRACE_SECONDS: ${RECONNECT_GRACE_SECONDS:-75}
       AUTH_SECRET: ${RELIC_AUTH_SECRET:?Run infra/ops.sh init}
       DATABASE_URL: postgres://relic:${RELIC_DB_PASSWORD:?Run infra/ops.sh init}@postgres:5432/relic
@@ -81,6 +92,8 @@ services:
 
   postgres:
     <<: *runtime
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     image: postgres:17-alpine@sha256:d5daad18926b71c3d663f358af0aea798670cb79fb550c106d19662a9d1627ef
     environment:
       POSTGRES_DB: relic
@@ -125,8 +138,12 @@ services:
 
   prometheus:
     <<: *runtime
+    cap_drop: [ALL]
     profiles: [observability]
     image: prom/prometheus:v3.5.1@sha256:38c3b05c3bc744ff1b0b7b4eb82196026442845e62a1e2073795565da506d7a2
+    environment:
+      NO_PROXY: *private-destinations
+      no_proxy: *private-destinations
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -139,11 +156,42 @@ services:
     networks: [monitoring, management]
     ports: ['127.0.0.1:${RELIC_PROM_PORT:-49090}:9090']
 
+  loki:
+    <<: *runtime
+    cap_drop: [ALL]
+    profiles: [observability]
+    image: grafana/loki:3.6.4@sha256:be31579ac047e9f78b81e48f3b69d3af709e7299b431d5aa78bcda43382f9511
+    command: ['-config.file=/etc/loki/relic.yaml']
+    read_only: true
+    tmpfs: ['/tmp:size=32m,mode=1777']
+    volumes:
+      - ./monitoring/loki.yaml:/etc/loki/relic.yaml:ro
+      - loki-data:/loki
+    networks: [monitoring]
+    stop_grace_period: 60s
+
+  tempo:
+    <<: *runtime
+    cap_drop: [ALL]
+    profiles: [observability]
+    image: grafana/tempo:2.9.0@sha256:65a5789759435f1ef696f1953258b9bbdb18eb571d5ce711ff812d2e128288a4
+    command: ['-config.file=/etc/tempo.yaml']
+    read_only: true
+    tmpfs: ['/tmp:size=32m,mode=1777']
+    volumes:
+      - ./monitoring/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    networks: [monitoring]
+    stop_grace_period: 60s
+
   grafana:
     <<: *runtime
+    cap_drop: [ALL]
     profiles: [observability]
     image: grafana/grafana:12.3.2@sha256:ba93c9d192e58b23e064c7f501d453426ccf4a85065bf25b705ab1e98602bfb1
     environment:
+      NO_PROXY: *private-destinations
+      no_proxy: *private-destinations
       GF_SECURITY_ADMIN_USER: operator
       GF_SECURITY_ADMIN_PASSWORD: ${RELIC_GRAFANA_PASSWORD:?Run infra/ops.sh init}
       GF_SECURITY_SECRET_KEY: ${RELIC_GRAFANA_KEY:?Run infra/ops.sh init}
@@ -159,7 +207,7 @@ services:
       - ./monitoring/grafana/dashboards:/etc/grafana/relic:ro
       - grafana-data:/var/lib/grafana
     networks: [monitoring, management]
-    depends_on: [prometheus]
+    depends_on: [prometheus, loki, tempo]
     ports: ['127.0.0.1:${RELIC_GRAFANA_PORT:-43000}:3000']
 
 networks:
@@ -178,3 +226,5 @@ volumes:
   gateway-config:
   prometheus-data:
   grafana-data:
+  loki-data:
+  tempo-data:

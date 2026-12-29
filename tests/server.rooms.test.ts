@@ -1,18 +1,23 @@
+import { unpackPrivate, type PrivateFrame } from '../packages/contracts/private';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setImmediate as turn } from 'node:timers/promises';
 import { CloseCode, type Client } from '@colyseus/core';
 import { decode } from '@msgpack/msgpack';
-import { Siege, active, rooms, requireStation } from '../apps/server/rooms';
+import { indoorMaps, indoorSiege } from '../packages/content';
+import { Siege, active, rooms, requireStation, validateChoice } from '../apps/server/rooms';
 import { metrics } from '../apps/server/metrics';
 import { SettlementQueue } from '../apps/server/settlements';
 import { initPhysics, Mission, type PrivateState, type Reward, type Snapshot } from '../packages/sim';
 import type { Arena } from '../packages/sim/arena';
+import { hit, originAttack } from '../packages/sim/damage';
 import { rollLoot } from '../packages/sim/rewards';
+import { spawn } from '../packages/sim/spawn';
+import { finish } from '../packages/sim/waves';
 import type { Party } from '../packages/contracts';
 import { applyPrivateDelta, type PrivatePatch } from '../packages/contracts/patch';
-import { applyReward, type Profile, type Social } from '../packages/progression';
+import { applyReward, economy, type Profile, type Social } from '../packages/progression';
 import { fixture, reward, source } from './progress.fixture';
 
 await initPhysics();
@@ -29,13 +34,16 @@ function socket() {
   const packets: { kind: string; body: unknown }[] = [];
   const fail = new Set<string>();
   const client = {
+    sessionId: randomUUID(),
+    leave() {},
     send(kind: string, body: unknown) {
       if (fail.delete(kind)) throw Error('Closed transport');
       packets.push({ kind, body: structuredClone(body) });
     },
     sendBytes(kind: string, body: Uint8Array) {
       if (fail.delete(kind)) throw Error('Closed transport');
-      packets.push({ kind, body: decode(body) });
+      const value = decode(body);
+      packets.push({ kind, body: kind === 'p' ? unpackPrivate(value as PrivateFrame) : value });
     },
   } as unknown as Client;
   const all = (type: string) => packets.filter((packet) => packet.kind === type);
@@ -70,12 +78,14 @@ function harness(t: TestContext, mode = 7, save?: (id: string, r: Reward) => Pro
   });
   let step!: (tick: number) => void;
   let stops = 0;
+  const maintenance = { draining: false, writing: false };
   const room = new Siege(
     {
       store,
       settlements,
       authenticate: async () => ({ authId: 'guest', playerId: a.id }),
-      draining: () => false,
+      draining: () => maintenance.draining,
+      writing: () => maintenance.writing,
     },
     (run) => {
       step = run;
@@ -118,8 +128,154 @@ function harness(t: TestContext, mode = 7, save?: (id: string, r: Reward) => Pro
     await settlements.close();
     assert.equal(stops, 1);
   });
-  return { room, a, b, join, ticket, config, send, action, tick, settlements, store };
+  return { room, a, b, join, ticket, config, send, action, tick, settlements, store, maintenance, players };
 }
+
+void test('only the leader can change discovery and current invitations work in all three modes', async (t) => {
+  const { room, a, b, join, ticket, send } = harness(t);
+  const leader = await join(a),
+    member = await join(b);
+  const outsider = defender('Finch');
+  const link = ticket(outsider);
+  const direct = { ...link, invite: undefined };
+  const alone = { friends: [], blocked: [] };
+  const known = { friends: [{ id: a.id }], blocked: [] };
+  send(member, 'privacy', { visibility: 'public' });
+  assert.match(member.last<string>('reject'), /leader/);
+  assert.equal(room.info().visibility, 'private');
+  assert.throws(() => room.checkEntry(direct, known), /invitation/);
+  room.checkEntry(link, alone);
+  send(leader, 'privacy', { visibility: 'public', name: 'Keep Watch' });
+  assert.equal(member.last<Party>('party').visibility, 'public');
+  assert.equal(member.last<Party>('party').name, 'Keep Watch');
+  assert.equal(room.info().size, 2);
+  assert.ok(!JSON.stringify(room.info()).includes(link.invite));
+  room.checkEntry(direct, alone);
+  send(leader, 'privacy', { visibility: 'friends' });
+  assert.equal(member.last<Party>('party').visibility, 'friends');
+  assert.throws(() => room.checkEntry(direct, alone), /friends/);
+  room.checkEntry(direct, known);
+  room.checkEntry(link, alone);
+  assert.throws(() => room.checkEntry(link, { ...known, blocked: [{ id: a.id }] }), /unavailable/);
+  for (const bad of [{ visibility: 'any' }, { name: '\n<bad>' }, { leader: b.id }])
+    send(leader, 'privacy', bad);
+  assert.equal(room.info().visibility, 'friends');
+  assert.equal(room.info().leader, a.id);
+  assert.equal(room.info().name, 'Keep Watch');
+  send(leader, 'privacy', { name: '' });
+  assert.equal(member.last<Party>('party').name, a.name + '’s party');
+});
+
+void test('switches preserve the old seat through revalidation and transfer leadership exactly once', async (t) => {
+  const old = harness(t);
+  const other = harness(t);
+  const third = harness(t);
+  const captain = await old.join(old.a);
+  const friend = await old.join(old.b);
+  const invite = old.room.invite;
+  for (const target of [other, third]) {
+    target.players.set(old.a.id, old.a);
+    await target.join(target.a);
+  }
+  const from = { room: old.room.roomId, seat: captain.client.sessionId };
+  const transfer = (target: typeof other) => ({ ...target.ticket(old.a), from });
+  const wrong = { ...transfer(other), invite: 'expired' };
+  await assert.rejects(other.room.onJoin(socket().client, wrong), /invitation/);
+  const stale = { ...transfer(other), from: { ...from, seat: 'wrong-seat' } };
+  await assert.rejects(other.room.onJoin(socket().client, stale), /connection/);
+  assert.equal(active.get(old.a.id), old.room);
+  assert.equal(old.room.members.get(old.a.id)?.client, captain.client);
+  assert.equal(old.room.info().leader, old.a.id);
+  assert.equal(old.room.invite, invite);
+  const race = await Promise.allSettled(
+    [other, third].map((target) => target.room.onJoin(socket().client, transfer(target))),
+  );
+  assert.equal(race.filter((r) => r.status === 'fulfilled').length, 1);
+  const next = active.get(old.a.id)!;
+  assert.ok([other.room, third.room].includes(next));
+  assert.equal([old, other, third].filter((h) => h.room.members.has(old.a.id)).length, 1);
+  assert.equal(friend.last<Party>('party').leader, old.b.id);
+  assert.notEqual(old.room.invite, invite);
+  assert.equal(old.room.info().size, 1);
+  old.room.onLeave(captain.client, CloseCode.CONSENTED);
+  old.send(captain, 'privacy', { visibility: 'public' });
+  assert.equal(old.room.info().visibility, 'private');
+  assert.equal(active.get(old.a.id), next);
+});
+
+void test('two transfers competing for the last seat leave the unsuccessful player in their original party', async (t) => {
+  const first = harness(t),
+    second = harness(t),
+    destination = harness(t, 0);
+  const captain = await first.join(first.a),
+    visitor = await second.join(second.a);
+  await destination.join(destination.a);
+  await destination.join(destination.b);
+  const extra = defender('Third');
+  for (const p of [first.a, second.a, extra]) destination.players.set(p.id, p);
+  await destination.join(extra);
+  assert.equal(destination.room.info().joinable, true);
+  const candidates = [
+    [first, captain],
+    [second, visitor],
+  ] as const;
+  const results = await Promise.allSettled(
+    candidates.map(([old, connection]) =>
+      destination.room.onJoin(socket().client, {
+        ...destination.ticket(old.a),
+        from: { room: old.room.roomId, seat: connection.client.sessionId },
+      }),
+    ),
+  );
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  for (const [i, result] of results.entries()) {
+    const [old, connection] = candidates[i];
+    if (result.status === 'rejected') {
+      assert.match(String(result.reason), /full/);
+      assert.equal(active.get(old.a.id), old.room);
+      assert.equal(old.room.members.get(old.a.id)?.client, connection.client);
+    } else {
+      assert.equal(active.get(old.a.id), destination.room);
+      assert.equal(old.room.members.size, 0);
+      assert.throws(() => old.room.checkEntry(old.ticket(old.a), { friends: [], blocked: [] }), /expired/);
+    }
+  }
+  assert.equal(destination.room.info().joinable, false);
+  assert.equal(destination.room.info().size, destination.room.info().limit);
+});
+
+void test('leaving a mission closes its listing to that player without granting another starting budget', async (t) => {
+  const { room, join, a, b, ticket } = harness(t, 0);
+  await join(a);
+  const guest = await join(b);
+  room.onLeave(guest.client, CloseCode.CONSENTED);
+  assert.equal(room.info(b.id).joinable, false);
+  assert.equal(room.info(randomUUID()).joinable, true);
+  assert.throws(() => room.checkEntry(ticket(b), { friends: [], blocked: [] }), /left this mission/);
+  await assert.rejects(join(b), /left this mission/);
+  assert.equal(room.info().size, 1);
+});
+
+void test('a wave starting during a switch keeps the player and towers with the active mission', async (t) => {
+  const old = harness(t, 0),
+    target = harness(t);
+  const captain = await old.join(old.a);
+  await target.join(target.a);
+  target.players.set(old.a.id, old.a);
+  const incoming = target.room.onJoin(socket().client, {
+    ...target.ticket(old.a),
+    from: { room: old.room.roomId, seat: captain.client.sessionId },
+  });
+  old.action(captain, { type: 'place', x: 5, y: 0, z: 19, yaw: 0, slot: 0 });
+  old.action(captain, { type: 'ready', wave: 1, choice: true });
+  old.tick(1);
+  await assert.rejects(incoming, /Finish/);
+  old.tick(2);
+  assert.equal(captain.last<Snapshot>('s').towers.length, 1);
+  assert.equal(captain.last<Snapshot>('s').phase, 'combat');
+  assert.equal(active.get(old.a.id), old.room);
+  assert.equal(target.room.info().size, 1);
+});
 
 void test('re-entry binds the same authenticated player and repairs only the reconnecting streams', async (t) => {
   const { room, a, b, join, ticket, send, tick } = harness(t);
@@ -165,6 +321,65 @@ void test('re-entry binds the same authenticated player and repairs only the rec
   assert.equal(restored.last<Profile>('profile').id, a.id);
 });
 
+void test('one boss kill gives each defender a private pile even at the same spot', async (t) => {
+  const { room, a, b, join, tick, action, send } = harness(t, 0, async (id, r) => {
+    const player = id === a.id ? a : b;
+    applyReward(player, r, { ...source(), uuid: randomUUID });
+    return player;
+  });
+  // Legacy auto-loot preferences must never collect on a player's behalf.
+  a.pickup = 0;
+  b.pickup = 8;
+  const first = await join(a);
+  const second = await join(b);
+  for (const client of [first, second]) action(client, { type: 'ready', wave: 1, choice: true });
+  tick(1);
+  const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+  const killer = arena.members.get(a.id)!;
+  const boss = spawn(arena, -1, 0, 0, false, killer.view);
+  arena.world.bossIntro = 0;
+  boss.view.phase = 3;
+  boss.view.hp = 1;
+  hit(arena, originAttack(killer, 'weapon', { id: 0 }, 0, killer.view), boss, 50);
+  tick(2);
+  await turn();
+  const manual = second.last<PrivateState>('p');
+  assert.equal(manual.prompt, 'Collect loot');
+  for (const { drops } of [manual, first.last<PrivateState>('p')]) {
+    const ordinary = drops.filter(({ loot }) => !loot.roll?.signature);
+    assert.equal(ordinary.length, economy.boss.count);
+    assert.ok(ordinary.every(({ loot }) => loot.source === 'boss' && loot.minimum === 2));
+    assert.equal(drops.filter(({ loot }) => loot.boss === 0).length, 1);
+  }
+  const drop = manual.drops[0].loot;
+  const own = first.last<PrivateState>('p').drops[0].loot.id;
+  assert.notEqual(own, drop.id);
+  assert.equal(
+    a.items.some((item) => item.sourceDrop),
+    false,
+  );
+  assert.equal(first.all('receipt').length, 0);
+  assert.equal(first.last<PrivateState>('p').drops[0].loot.id, own);
+  assert.equal(second.all('receipt').length, 0);
+  action(first, { type: 'claim', id: drop.id });
+  assert.match(first.last<string>('reject'), /unavailable/);
+  action(first, { type: 'claim', id: own });
+  send(second, 'i', { seq: 1, x: 0, z: 0, pitch: 0, yaw: 0, interact: true });
+  tick(3);
+  await turn();
+  tick(4);
+  action(second, { type: 'claim', id: drop.id });
+  assert.match(second.last<string>('reject'), /unavailable/);
+  assert.deepEqual(
+    b.items.flatMap((item) => item.sourceDrop ?? []),
+    [drop.id],
+  );
+  assert.equal(first.all('receipt').length, 1);
+  assert.equal(second.all('receipt').length, 1);
+  assert.ok(!JSON.stringify(first.packets).includes(drop.id));
+  assert.ok(!JSON.stringify(second.packets).includes(own));
+});
+
 void test('a dropped connection restores private loot and only the protected roll survives expiry', async (t) => {
   const receipts: Reward[] = [];
   const { room, a, b, join, tick, action, settlements } = harness(t, 6, async (id, r) => {
@@ -183,9 +398,9 @@ void test('a dropped connection restores private loot and only the protected rol
   const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
   const owner = arena.members.get(a.id)!;
   const { x, y, z } = owner.view;
-  const keep = { ...rollLoot(arena), seed: 7 },
-    held = rollLoot(arena),
-    ground = rollLoot(arena);
+  const keep = { ...rollLoot(arena, owner), seed: 7 },
+    held = rollLoot(arena, owner),
+    ground = rollLoot(arena, owner);
   owner.data.drops.push({ x, y, z, loot: keep }, { x, y, z, loot: held }, { x: x + 7, y, z, loot: ground });
   action(peer, { type: 'claim', id: keep.id });
   assert.match(peer.last<string>('reject'), /unavailable/);
@@ -566,6 +781,37 @@ void test('a party leader cannot bring an uncleared player through a vote or an 
   assert.deepEqual(first.last<Party>('party').campaign?.cleared, [0]);
   assert.ok(!('campaign' in room.info()));
 });
+void test('fresh private parties may vote for any indoor map and rejoin without Campaign credit', async (t) => {
+  const challenge = { mode: indoorSiege, difficulty: 0, modifiers: [] };
+  assert.throws(() => validateChoice({ ...challenge, map: indoorMaps.length }));
+  for (const [map, site] of indoorMaps.entries()) {
+    const { room, a, b, join, send, tick } = harness(t);
+    const first = await join(a),
+      guest = await join(b);
+    const choice = { ...challenge, map };
+    assert.equal(validateChoice(choice).map, map);
+    send(guest, 'propose', choice);
+    assert.equal(first.last<Party>('party').proposal?.choice.map, map);
+    send(first, 'vote', true);
+    await turn();
+    assert.equal(room.info().choice.mode, indoorSiege);
+    assert.equal(room.info().choice.map, map);
+    tick(2);
+    const world = first.last<Snapshot>('s');
+    assert.equal(world.waves, 4);
+    assert.equal(world.objectives.length, site.objectives);
+    assert.deepEqual(guest.last<Party>('party').campaign?.cleared, []);
+    room.onLeave(guest.client, CloseCode.WITH_ERROR);
+    const back = await join(b);
+    tick(4);
+    const resumed = back.last<Snapshot>('s');
+    assert.equal(resumed.config.mode, indoorSiege);
+    assert.equal(resumed.map, map);
+    assert.equal(resumed.config.runId, world.config.runId);
+    assert.deepEqual(back.last<Party>('party').campaign?.available, [0]);
+  }
+});
+
 void test('travel rechecks every saved campaign victory after the last vote', async (t) => {
   const { room, a, b, join, send } = harness(t);
   a.bests['0-0-1'] = b.bests['0-0-0'] = 512;
@@ -613,4 +859,304 @@ void test('the last saved Campaign victory opens travel without a reconnect or a
     assert.deepEqual(client.last<Party>('party').campaign, { cleared: [0], available: [0, 1] });
     assert.equal(client.all('receipt').length, 1);
   }
+});
+
+void test('a visitor only collides with furnishings they can see', async (t) => {
+  const { room, a, b, join, tick, send } = harness(t);
+  a.home.decor.push({ id: randomUUID(), kind: 4, variant: 0, x: -1.7, y: 0, z: -6, yaw: 0 });
+  await join(a);
+  const visitor = await join(b);
+  const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+  const hero = arena.members.get(b.id)!.view;
+  let seq = 0;
+  function walk(n: number) {
+    for (let i = 0; i < n; i++) {
+      send(visitor, 'i', { seq: ++seq, x: 0, z: 1, yaw: 0, pitch: 0 });
+      tick(seq);
+    }
+  }
+  walk(20);
+  assert.ok(hero.z > -7 && hero.z < -6.8, String(hero.z));
+  room.updateBlocks(a.id, [b.id]);
+  assert.equal(visitor.last<Party>('party').home, undefined);
+  walk(10);
+  assert.ok(hero.z > -6);
+});
+
+void test('drain cancels outstanding votes, admission and travel racing profile loads', async (t) => {
+  const { room, a, b, join, maintenance, send, tick } = harness(t);
+  const first = await join(a);
+  const pending = join(b);
+  maintenance.draining = true;
+  await assert.rejects(pending, /unavailable/);
+  maintenance.draining = false;
+  const second = await join(b);
+  const mission = { mode: 0, map: 0, difficulty: 0, modifiers: [] };
+  send(first, 'propose', mission);
+  maintenance.draining = true;
+  tick(2);
+  assert.equal(first.last<Party>('party').proposal, undefined);
+  send(second, 'vote', true);
+  send(first, 'propose', mission);
+  assert.match(first.last<string>('reject'), /Update pending/);
+  maintenance.draining = false;
+  tick(4);
+  send(first, 'propose', mission);
+  send(second, 'vote', true);
+  maintenance.draining = true;
+  tick(6);
+  maintenance.draining = false;
+  tick(8);
+  await turn();
+  assert.equal(room.info().choice.mode, 7);
+  assert.equal(first.last<Party>('party').maintenance, undefined);
+  send(first, 'propose', mission);
+  send(second, 'vote', true);
+  await turn();
+  assert.equal(room.info().choice.mode, 0);
+});
+
+void test('drain pauses first-wave ready votes and automatic starts but allows safe return', async (t) => {
+  const { room, a, join, maintenance, tick, send, action } = harness(t, 0);
+  const first = await join(a);
+  const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+  arena.world.remaining = 1;
+  action(first, { type: 'ready', wave: 1, choice: true });
+  maintenance.draining = true;
+  tick(2);
+  action(first, { type: 'ready', wave: 1, choice: true });
+  assert.match(first.last<string>('reject'), /Update pending/);
+  assert.equal(room.info().phase, 'prep');
+  send(first, 'propose', { mode: 7, map: 10, difficulty: 0, modifiers: [] });
+  await turn();
+  assert.equal(room.info().choice.mode, 7);
+});
+
+void test('AFK headquarters respects grace, disconnected seats and outstanding saves', async (t) => {
+  const { room, a, b, join, maintenance, tick, settlements } = harness(t);
+  const first = await join(a);
+  room.onLeave((await join(b)).client, CloseCode.WITH_ERROR);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const close = t.mock.method(room, 'disconnect', async () => room.onDispose());
+  maintenance.draining = true;
+  tick(2);
+  assert.equal(first.last<Party>('party').maintenance?.seconds, 60);
+  now += 59999;
+  tick(4);
+  assert.equal(close.mock.callCount(), 0);
+  now++;
+  maintenance.writing = true;
+  tick(6);
+  maintenance.writing = false;
+  const blocked = t.mock.method(settlements, 'blocked', (id: string) => id === b.id);
+  tick(8);
+  assert.equal(close.mock.callCount(), 0);
+  blocked.mock.restore();
+  tick(10);
+  await turn();
+  assert.equal(close.mock.callCount(), 1);
+  assert.ok(!active.has(a.id) && !active.has(b.id));
+});
+
+void test('combat retains reconnect during drain and starts grace only after the terminal grant', async (t) => {
+  const saved: Reward[] = [];
+  const { room, a, join, maintenance, tick, action } = harness(t, 0, async (_, grant) => {
+    saved.push(grant);
+    return a;
+  });
+  const first = await join(a);
+  action(first, { type: 'ready', wave: 1, choice: true });
+  tick(2);
+  assert.equal(room.info().phase, 'combat');
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  maintenance.draining = true;
+  tick(4);
+  room.onLeave(first.client, CloseCode.WITH_ERROR);
+  now += 61000;
+  tick(6);
+  const restored = await join(a);
+  assert.deepEqual(restored.last<Party>('party').maintenance, { seconds: undefined });
+  const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+  arena.world.objectives[0].hp = 0;
+  tick(8);
+  await turn();
+  tick(10);
+  tick(12);
+  assert.equal(room.info().phase, 'defeat');
+  assert.equal(restored.last<Party>('party').maintenance?.seconds, 60);
+  assert.deepEqual(
+    saved.map((g) => g.result),
+    ['defeat'],
+  );
+  await room.onDispose();
+  assert.equal(saved.length, 1);
+});
+
+void test('a disconnect while victory saves preserves the grant, clears readiness and permits equipment on return', async (t) => {
+  const grants: Reward[] = [];
+  let release!: () => void;
+  const saving = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { room, a, b, players, join, action, tick } = harness(t, 0, async (id, grant) => {
+    if (id === a.id) await saving;
+    const p = players.get(id)!;
+    grants.push(grant);
+    applyReward(p, grant, { ...source(), uuid: randomUUID });
+    return p;
+  });
+  const first = await join(a),
+    second = await join(b);
+  const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+  const w = arena.world;
+  w.phase = 'combat';
+  w.wave = w.waves;
+  arena.queue.length = 0;
+  tick(2);
+  const ready = { type: 'ready', phase: 'postmatch', wave: w.wave, choice: true };
+  try {
+    assert.equal(w.phase, 'postmatch');
+    assert.equal(room.info().joinable, false);
+    const late = defender('Late');
+    players.set(late.id, late);
+    await assert.rejects(join(late), /unavailable/);
+    action(first, ready);
+    assert.ok(w.remaining > 0);
+    room.onLeave(first.client, CloseCode.WITH_ERROR);
+    assert.equal(w.remaining, -1);
+    assert.equal(room.canEquipAfterVictory(a.id), false);
+  } finally {
+    release();
+  }
+  await turn();
+  const restored = await join(a);
+  tick(4);
+  assert.equal(restored.last<Snapshot>('s').phase, 'postmatch');
+  assert.equal(restored.all('receipt').length, 1);
+  assert.equal(w.players.find((p) => p.id === a.id)?.ready, false);
+  assert.equal(room.canEquipAfterVictory(a.id), true);
+  const updated = structuredClone(a);
+  updated.revision++;
+  const gear = updated.heroes[0].gear;
+  [gear[0], gear[1]] = [gear[1], gear[0]];
+  const previous = arena.members.get(a.id)!.view.deck[0].weapons;
+  room.refresh(updated);
+  assert.deepEqual(arena.members.get(a.id)!.view.deck[0].weapons, [previous[1], previous[0]]);
+  for (const client of [restored, second]) action(client, ready);
+  tick(6);
+  tick(8);
+  assert.equal(w.phase, 'victory');
+  assert.equal(room.canEquipAfterVictory(a.id), false);
+  assert.equal(grants.length, 2);
+  for (const p of [a, b]) {
+    const personal = grants.filter((g) => g.playerId === p.id);
+    assert.deepEqual(
+      personal.map((g) => g.result),
+      ['victory'],
+    );
+    assert.equal(p.items.filter((i) => i.sourceDrop === personal[0].loot[0].id).length, 1);
+  }
+});
+
+for (const result of ['victory', 'defeat'] as const) {
+  void test('the party returns together from ' + result + ' only after unanimous approval', async (t) => {
+    const saved: Reward[] = [];
+    const { room, config, a, b, join, action, send, tick } = harness(t, 0, async (id, grant) => {
+      saved.push(grant);
+      return id === a.id ? a : b;
+    });
+    const leader = await join(a);
+    const visitor = await join(b);
+    const members = [leader, visitor];
+    send(leader, 'privacy', { visibility: 'friends', name: 'Sky Keep' });
+    const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+    const w = arena.world;
+    w.phase = 'combat';
+    w.wave = w.waves;
+    arena.queue.length = 0;
+    if (result === 'defeat') w.objectives[0].hp = 0;
+    tick(2);
+    await turn();
+    const home = { mode: 7, map: 10, modifiers: [], difficulty: 0, scaling: config.scaling ?? 'open' };
+    if (result === 'victory') {
+      assert.equal(w.phase, 'postmatch');
+      send(leader, 'propose', home);
+      assert.match(leader.last<string>('reject'), /Finish/);
+      for (const p of members) action(p, { type: 'ready', phase: 'postmatch', wave: w.wave, choice: true });
+    }
+    tick(4);
+    assert.equal(room.info().phase, result);
+    send(leader, 'propose', home);
+    assert.deepEqual(visitor.last<Party>('party').proposal?.yes, [a.id]);
+    send(visitor, 'vote', false);
+    assert.equal(leader.last<Party>('party').proposal, undefined);
+    assert.equal(room.info().phase, result);
+    send(visitor, 'propose', home);
+    assert.equal(leader.last<Party>('party').proposal?.by, b.id);
+    send(visitor, 'vote', true);
+    assert.equal(room.info().phase, result);
+    send(leader, 'vote', true);
+    send(leader, 'vote', true);
+    await turn();
+    tick(6);
+    assert.equal(room.info().phase, 'fortress');
+    assert.equal(room.info().leader, a.id);
+    assert.equal(room.info().visibility, 'friends');
+    assert.equal(room.info().name, 'Sky Keep');
+    assert.equal(room.info().size, 2);
+    assert.notEqual(room.host.config.runId, config.runId);
+    for (const p of members) {
+      assert.equal(p.last<Party>('party').home?.id, a.id);
+      assert.equal(p.last<Snapshot>('s').phase, 'fortress');
+      assert.equal(p.all('receipt').length, 1);
+    }
+    assert.deepEqual(
+      saved.map((g) => g.result),
+      [result, result],
+    );
+    assert.equal(new Set(saved.map((g) => g.playerId)).size, 2);
+  });
+}
+
+void test('later waves continue through maintenance and victory loot commits once before grace', async (t) => {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const grants: Reward[] = [];
+  const { room, a, join, maintenance, tick, action } = harness(t, 0, async (_, grant) => {
+    await wait;
+    grants.push(grant);
+    applyReward(a, grant, { ...source(), uuid: randomUUID });
+    return a;
+  });
+  const first = await join(a);
+  const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+  arena.world.wave = arena.world.waves;
+  action(first, { type: 'ready', wave: arena.world.wave, choice: true });
+  maintenance.draining = true;
+  tick(2);
+  assert.equal(room.info().phase, 'combat');
+  finish(arena, true);
+  tick(4);
+  assert.equal(room.info().phase, 'postmatch');
+  assert.equal(room.canEquipAfterVictory(a.id), true);
+  const pending = first.last<Party>('party').maintenance;
+  release();
+  await turn();
+  assert.equal(pending?.seconds, undefined);
+  action(first, { type: 'ready', wave: arena.world.wave, phase: 'postmatch', choice: true });
+  tick(6);
+  tick(8);
+  assert.equal(room.info().phase, 'victory');
+  assert.equal(room.canEquipAfterVictory(a.id), false);
+  assert.equal(first.last<Party>('party').maintenance?.seconds, 60);
+  assert.equal(first.all('receipt').length, 1);
+  await room.onDispose();
+  assert.equal(grants.length, 1);
+  assert.equal(grants[0].result, 'victory');
+  const drop = grants[0].loot[0].id;
+  assert.equal(a.items.filter((item) => item.sourceDrop === drop).length, 1);
 });

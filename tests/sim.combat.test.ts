@@ -5,6 +5,7 @@ import { impactOf } from '../packages/content/impact';
 import { groundAt, point, waterAt, type Point } from '../packages/content/layout';
 import { initPhysics, type Config, type HeroBuild, type Input } from '../packages/sim';
 import { active, Arena, at, still, type Member } from '../packages/sim/arena';
+import { resolveWave } from '../packages/sim/waves';
 import { cast } from '../packages/sim/abilities';
 import { ageEnemy, area, hit, hurtTower, originAttack } from '../packages/sim/damage';
 import { build, runDefenses } from '../packages/sim/defenses';
@@ -524,9 +525,9 @@ void test('all 192 defense upgrade paths pay for five tiers and resolve a full a
           (a, m) => {
             const ceiling = id === 14;
             const site = ceiling ? point(-3, 20, 4.3) : point(0, -6);
-            const du = m.view.du;
+            const du = a.world.du;
             const t = place(a, m, 0, site, ceiling ? 'ceiling' : 'ground');
-            assert.equal(m.view.du, du - spec.du, label);
+            assert.equal(a.world.du, du - spec.du, label);
             const v = t.view;
             const e = target(a, point(site.x, site.z + (id === 10 ? 5 : 1.75)));
             const other = target(a, point(site.x + 0.1, site.z + (id === 10 ? 6 : 1.95)));
@@ -546,7 +547,7 @@ void test('all 192 defense upgrade paths pay for five tiers and resolve a full a
                 label,
               );
               assert.equal(v.tier, tier + 1, label);
-              assert.equal(m.view.du, du - spec.du, label);
+              assert.equal(a.world.du, du - spec.du, label);
               assert.ok(v.maxHp > hp && v.hp === v.maxHp && v.spent > spent, label);
               if (tier === 3) assert.ok(v.range > range, label);
               hp = v.maxHp;
@@ -598,17 +599,17 @@ void test('all 192 defense upgrade paths pay for five tiers and resolve a full a
 void test('a lethal fractional hit destroys a decoy, refunds DU and detonates just once', () => {
   const hero = basicHero(3);
   scenario(hero, (a, m) => {
-    const du = m.view.du;
+    const du = a.world.du;
     const t = place(a, m, 3);
     const e = target(a);
     hurtTower(a, t, t.view.hp - 0.2, e);
     assert.equal(t.view.hp, 0);
-    assert.equal(m.view.du, du);
+    assert.equal(a.world.du, du);
     assert.ok(e.view.hp < e.view.maxHp);
     const damaged = e.view.hp;
     hurtTower(a, t, 20, e);
     assert.equal(e.view.hp, damaged);
-    assert.equal(m.view.du, du);
+    assert.equal(a.world.du, du);
     assert.ok(m.earn.defenses[15] > 0);
   });
 });
@@ -788,9 +789,11 @@ void test('wet chains, heavy shatters, damage-over-time ownership and proc limit
       3,
       m.view,
     );
+    const du = a.world.du;
     area(a, proc, e.view, 8, 90);
     assert.equal(proc.budget.left, 0);
     assert.equal(a.structures.filter((t) => t.view.temporary).length, 1);
+    assert.equal(a.world.du, du);
     const damage = m.data.report.damage;
     area(a, proc, e.view, 8, 90);
     assert.equal(m.data.report.damage, damage);
@@ -798,7 +801,47 @@ void test('wet chains, heavy shatters, damage-over-time ownership and proc limit
     runDefenses(a);
     a.sweep();
     assert.equal(a.structures.length, 0);
+    assert.equal(a.world.du, du);
   });
+});
+
+void test('larger parties change the kill threshold alone and a teammate’s cache and join order never shift rolls', () => {
+  function rolls(ids: string[], cache = false) {
+    const a = new Arena(config());
+    try {
+      const members = ids.map((id) => addPlayer(a, id, id, [basicHero()]));
+      const killer = members[0];
+      a.playersAtStart = members.length;
+      if (cache) foundSecret(a, killer, 0);
+      for (const m of members) closeWave(a, m);
+      a.world.wave++;
+      const attack = originAttack(killer, 'weapon', { id: 0 }, 0, killer.view);
+      const drops = members.map(() => new Map<number, number>());
+      for (let i = 0; i <= 64; i++) {
+        const foe = i === 64 ? spawn(a, -1, 0, 0) : spawn(a, 0, 0, -1, i % 2 === 0);
+        creditKill(a, foe, attack);
+        for (const [index, m] of members.entries()) {
+          const drop = m.data.drops.pop();
+          if (drop) drops[index].set(i, drop.loot.seed);
+        }
+      }
+      return drops;
+    } finally {
+      a.dispose();
+    }
+  }
+  const [first, second] = rolls(['first', 'second']);
+  assert.ok(first.has(64) && second.has(64));
+  assert.notEqual(first.get(64), second.get(64));
+  assert.notDeepEqual([...first.keys()], [...second.keys()]);
+  assert.deepEqual(rolls(['first', 'second'], true)[1], second);
+  assert.deepEqual(rolls(['second', 'first']), [second, first]);
+  const larger = rolls(['first', 'second', 'third', 'fourth']);
+  for (const [n, pair] of [first, second].entries()) {
+    assert.equal(larger[n].get(64), pair.get(64));
+    for (const [serial, seed] of larger[n]) assert.equal(seed, pair.get(serial));
+  }
+  assert.ok(larger[0].size + larger[1].size < first.size + second.size);
 });
 
 void test('private drops land on a playable floor after elevated and airborne kills', () => {
@@ -830,14 +873,17 @@ void test('a secret claim survives risk waves exactly once and survival rejects 
       for (let i = 1; i < 5; i++) {
         a.world.wave = i;
         closeWave(a, m);
-        assert.equal(m.data.risk.length, 1);
+        assert.equal(m.data.risk.filter((l) => l.source === 'cache').length, 1);
+        assert.equal(m.data.risk.filter((l) => l.source === 'wave').length, 4 * i);
       }
       a.world.wave = 5;
       closeWave(a, m);
       assert.equal(m.data.risk.length, 0);
       assert.equal(a.rewards.length, 1);
-      assert.equal(a.rewards[0].loot.length, 1);
+      assert.equal(a.rewards[0].loot.filter((l) => l.source === 'cache').length, 1);
+      assert.equal(a.rewards[0].loot.filter((l) => l.source === 'wave').length, 20);
       assert.equal(m.view.mana, 0);
+      assert.equal(a.world.du, 0);
       const e = target(a);
       const proc = originAttack(m, 'weapon', { id: 1, stats: { crit: 100, summonOnCrit: 1 } }, 3, m.view);
       for (let i = 0; i < 5; i++) hit(a, proc, e, 25);
@@ -939,5 +985,70 @@ void test('Mortars hold fire inside the blind zone and shells converge on the ma
     assert.ok(shot && mark);
     assert.deepEqual(shot.to, at(mark));
     assert.equal(shot.end, mark.end);
+  });
+});
+
+void test('Delayed ultimate visuals follow actual strikes, including hybrid builds', () => {
+  for (const id of [25, 26, 29]) {
+    const hero = basicHero(0);
+    hero.ultimate.id = id;
+    scenario(hero, (a, m) => {
+      active(m).charge = 100;
+      target(a);
+      for (let i = 0; i < 220; i++) a.fx('warn', point(0, -2), 0.5, 65, { hostile: true });
+      assert.equal(cast(a, m, 4), null);
+      const strikes = [];
+      for (let tick = 0; tick <= 60; tick++) {
+        for (const f of a.world.effects) {
+          if (f.ultimate !== id || f.start !== a.tick || f.kind !== 'explosion') continue;
+          strikes.push(tick);
+          if (id === 29) assert.equal(f.element, [4, 1, 2, 3][strikes.length - 1]);
+          else
+            assert.ok(
+              a.world.effects.some(
+                (b) =>
+                  b.ultimate === id &&
+                  b.kind === 'beam' &&
+                  b.start === f.start &&
+                  b.to?.x === f.x &&
+                  b.to.z === f.z,
+              ),
+            );
+        }
+        advance(a, 1);
+      }
+      assert.deepEqual(
+        strikes,
+        id === 25 ? [22] : id === 26 ? Array.from({ length: 12 }, (_, i) => 10 + i * 4) : [1, 7, 13, 19],
+      );
+    });
+  }
+});
+void test('Wild hunt still hits the entire pack when only a small volley can be sent', () => {
+  scenario(basicHero(3), (a, m) => {
+    active(m).charge = 100;
+    const pack = Array.from({ length: 20 }, () => target(a));
+    for (let i = 0; i < 220; i++) a.fx('warn', point(0, -2), 0.5, 65, { hostile: true });
+    assert.equal(cast(a, m, 4), null);
+    const shots = a.world.effects.filter((f) => f.ultimate === 27 && f.kind === 'shot');
+    assert.equal(shots.length, 8);
+    assert.ok(pack.every((e) => e.view.hp < e.view.maxHp && e.marked > 0));
+  });
+});
+
+void test('A wave-ending ultimate keeps its release and clears unspent targeting marks', () => {
+  scenario(basicHero(1), (a, m) => {
+    active(m).charge = 100;
+    target(a).view.hp = 1;
+    assert.equal(cast(a, m, 4), null);
+    a.sweep();
+    assert.equal(a.foes.length, 0);
+    resolveWave(a);
+    assert.equal(a.world.phase, 'prep');
+    assert.deepEqual(
+      a.world.effects.filter((f) => f.ultimate === 25).map((f) => f.kind),
+      ['summon'],
+    );
+    assert.equal(a.delayed.length, 0);
   });
 });

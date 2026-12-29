@@ -1,11 +1,26 @@
-import { createRenderer, type View, type DisplayHero } from '../../apps/client/render/index';
+import { createRenderer, type View, type DisplayHero } from '../../apps/client/render/core/index';
 import { liftHeight, liftTicks } from '../../packages/content/lifts';
+import { indoorSiege } from '../../packages/content/indoor';
+import { gearFinish } from '../../packages/progression/catalog';
 import { layout, approachHeight, gradient, openingState } from '../../packages/content/layout';
 const key = new URLSearchParams(location.search).get('scene') || 'camp';
 const canvas = document.querySelector('canvas')!;
 const lowEffects = key.includes('low'),
   reducedMotion = key.includes('still');
 const yaw = key.includes('back') ? Math.PI - 0.235 : key.includes('side') ? Math.PI * 0.489 : undefined;
+function menuRealm(key: string) {
+  const index = key.match(/realm([0-5])/);
+  if (!index) return;
+  const secret = key.match(/secret(\d)?/);
+  return {
+    index: Number(index[1]),
+    slide: key.includes('passage') ? 0.5 : 0,
+    x: 0,
+    y: 0,
+    seed: 39,
+    reaction: secret ? { age: 0.53, target: Number(secret[1] ?? 0) } : undefined,
+  };
+}
 async function scene(key: string): Promise<View> {
   const id = Number(key.match(/\d+/)?.[0] ?? 0);
   const hero: DisplayHero = { classId: id % 6 };
@@ -13,13 +28,32 @@ async function scene(key: string): Promise<View> {
     const { initPhysics, Mission } = await import('../../packages/sim');
     const { classes, defenses } = await import('../../packages/content');
     await initPhysics();
+    const ultimate = key.match(/ult(\d+)/);
+    if (ultimate) {
+      const remote = key.includes('remote');
+      const snapshot = (await import('./ultimates')).ultimateScene(
+        Number(ultimate[1]),
+        Number(key.match(/age(\d+)/)?.[1] ?? 7),
+        remote,
+      );
+      return {
+        mode: 'mission',
+        snapshot,
+        me: remote ? 'peer' : 'caster',
+        yaw: 0,
+        pitch: -0.085,
+        distance: 4.7,
+        fov: 66,
+        overhead: key.startsWith('top'),
+      };
+    }
     const map = id,
       classId = Number(key.match(/class(\d+)/)?.[1] ?? (key.includes('melee') ? 0 : 2));
     const m = new Mission({
       runId: 'art',
       seed: 714,
       map,
-      mode: map === 10 ? 7 : 0,
+      mode: map === 10 ? 7 : key.includes('indoor') ? indoorSiege : 0,
       difficulty: 0,
       modifiers: [],
     });
@@ -37,9 +71,9 @@ async function scene(key: string): Promise<View> {
     ]);
     const snapshot = m.snapshot();
     m.dispose();
-    const { exhibitEnemy, exhibitTower } = await import('../../apps/client/render/exhibits');
+    const { exhibitEnemy, exhibitTower } = await import('../../apps/client/render/world/exhibits');
     snapshot.state ^= Number(key.includes('alt'));
-    const arena = layout(map, 714, snapshot.state);
+    const arena = layout(map, 714, snapshot.state, snapshot.config.mode);
     if (key.includes('stress')) {
       // Draw a consistent, intentionally crowded synthetic snapshot. These are
       // visual fixtures, independent of the per-mode caps on enemies and DU.
@@ -235,12 +269,25 @@ async function scene(key: string): Promise<View> {
       const scene = layout(10);
       const room = key.match(/hall(\d+)/)?.[1];
       if (room) {
-        const p = scene.facilities[Number(room)];
+        const p = scene.npcs[Number(room)];
         if (key.includes('talk')) housing.talkingTo = Number(room);
         look = Math.abs(p.x) > Math.abs(p.z) ? (Math.sign(p.x) * Math.PI) / 2 : p.z < 0 ? Math.PI : 0;
         me.x = p.x - Math.sin(look) * (key.includes('entry') ? -0.31 : 2.319);
         me.z = p.z - Math.cos(look) * (key.includes('entry') ? -0.31 : 2.319);
         pitch = -0.034;
+      }
+      if (key.includes('gatehouse')) {
+        me.z = 10.2;
+        pitch = 0.052;
+      }
+      if (key.includes('throne')) {
+        me.z = 38.75;
+        pitch = 0.12;
+      }
+      if (key.includes('gallery')) {
+        me.z = 35;
+        me.y = 4.85;
+        pitch = -0.15;
       }
       const theme = Number(key.match(/theme(\d)/)?.[1] ?? 0),
         light = Number(key.match(/light(\d)/)?.[1] ?? 1);
@@ -434,7 +481,7 @@ async function scene(key: string): Promise<View> {
       look = 0.438;
       pitch = 0.034;
     }
-    if (key.includes('gatehouse')) {
+    if (map !== 10 && key.includes('gatehouse')) {
       Object.assign(me, { x: -16.3, y: 0, z: -6.9 });
       look = -3.094;
       pitch = 0.104;
@@ -491,16 +538,18 @@ async function scene(key: string): Promise<View> {
       ...housing,
     };
   }
-  if (key.startsWith('title')) return { mode: 'title' };
+  if (key.startsWith('title')) return { mode: 'title', realm: menuRealm(key) };
   if (key.startsWith('campfour'))
     return {
       mode: 'camp',
+      realm: menuRealm(key),
       heroes: [{ classId: 2, pet: { kind: 1 } }, { classId: 0 }, { classId: 1 }, { classId: 3 }],
       selected: 0,
     };
   if (key.startsWith('camp'))
     return {
       mode: 'camp',
+      realm: menuRealm(key),
       heroes: [id % 6, (id + 1) % 6, (id + 2) % 6, (id + 3) % 6].map((classId, i) =>
         key.includes('solo') && i > 0
           ? null
@@ -514,6 +563,7 @@ async function scene(key: string): Promise<View> {
       selected: id,
       yaw,
       scout: {
+        activity: key.includes('indoor') ? indoorSiege : 0,
         gate: Number(key.match(/lane(\d+)/)?.[1] ?? -1),
         state: openingState(id) ^ Number(key.includes('alt')),
         survival: key.includes('survival'),
@@ -527,6 +577,7 @@ async function scene(key: string): Promise<View> {
     'enemy',
     'defense',
     'weapon',
+    'equipment',
     'decor',
     'map',
     'rune',
@@ -544,6 +595,11 @@ async function scene(key: string): Promise<View> {
         stage: key.includes('grown') ? 2 : 0,
         rare: key.includes('rare'),
       };
+  }
+  const held = key.match(/held(\d+)/);
+  if (held) {
+    hero.weapon = Number(held[1]);
+    hero.finish = gearFinish(Number(key.match(/tier(\d+)/)?.[1] ?? 0));
   }
   if (key.includes('pet')) hero.pet = { kind: Number(key.match(/pet(\d+)/)?.[1] ?? 0) };
   return { mode: 'hero', hero, yaw, closeup: key.includes('portrait') };
@@ -572,8 +628,16 @@ async function preview() {
         'camp0solopet',
       ]
     : [key];
+  // Use a fixed resolution just above 1 to bypass the renderer's auto
+  // supersampling for compact portraits. Capture the warmed, stationary pose.
+  const plate = key.includes('stillplate');
   const views = await Promise.all(
-    tour.map(async (sceneKey) => ({ ...(await scene(sceneKey)), lowEffects, reducedMotion })),
+    tour.map(async (sceneKey) => ({
+      ...(await scene(sceneKey)),
+      lowEffects,
+      reducedMotion,
+      ...(plate && { scale: 1.01 }),
+    })),
   );
   const walk = key.includes('walk');
   if (key.includes('shoulder') && views[0].mode === 'mission')
@@ -583,7 +647,9 @@ async function preview() {
       ? (await import('./firing')).firingSequence(views[0], key)
       : undefined;
   const run =
-    views[0].mode === 'mission' && (key.includes('run') || walk) ? layout(views[0].snapshot.map, 714) : null;
+    views[0].mode === 'mission' && (key.includes('run') || walk)
+      ? layout(views[0].snapshot.map, 714, views[0].snapshot.state, views[0].snapshot.config.mode)
+      : null;
   const profile = key.includes('measure'),
     resize = key.includes('resize');
   const times: number[] = [],
@@ -633,7 +699,7 @@ async function preview() {
       gpu.push(p.stats().gpuMs);
     }
     last = time;
-    if (++n === (profile ? 227 : resize ? 76 : views.length * 21)) {
+    if (++n === (profile ? 227 : resize ? 76 : plate ? 3 : views.length * 21 + (fire?.extraFrames ?? 0))) {
       const result = { ...p.stats(), bootMs: Math.round(bootMs) };
       if (profile)
         console.log(
@@ -654,7 +720,7 @@ async function preview() {
       if (!key.includes('fallback') && (result.model !== 'meshopt' || result.surface !== 'ktx2'))
         throw Error('Compressed assets failed to load');
       console.log('READY', JSON.stringify(result));
-      if (fire) return;
+      if (fire || plate) return;
       const pins = view.mode === 'camp' ? p.campPins() : view.mode === 'world' ? p.worldPins() : null;
       if (pins)
         console.log(
@@ -668,7 +734,8 @@ async function preview() {
   }
   requestAnimationFrame(frame);
 }
-if (key.startsWith('row') || key.startsWith('close')) await import('./actors');
+if (key.startsWith('cast-')) await import('./cast');
+else if (key.startsWith('row') || key.startsWith('close')) await import('./actors');
 else if (key.startsWith('zoo')) await import('./gallery');
 else if (key.startsWith('models')) await import('./models');
 else if (key.startsWith('fortifications')) await import('./defenses');

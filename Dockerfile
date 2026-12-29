@@ -1,6 +1,6 @@
 ARG NODE_IMAGE=node:24-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
 ARG CADDY_IMAGE=caddy:2@sha256:0c994536bddb66445885237f1a5dcc1916bccea922661c76b4e9fc24061f9b52
-FROM ${NODE_IMAGE} AS builder
+FROM ${NODE_IMAGE} AS manifests
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/server/package.json ./apps/server/
@@ -11,8 +11,10 @@ COPY packages/content/package.json ./packages/content/
 COPY packages/db/package.json ./packages/db/
 COPY packages/progression/package.json ./packages/progression/
 COPY scripts/quality/package.json ./scripts/quality/
+
+FROM manifests AS builder
 RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
-COPY tsconfig.json ./
+COPY tsconfig*.json ./
 COPY apps ./apps
 COPY packages ./packages
 COPY scripts ./scripts
@@ -21,8 +23,8 @@ COPY infra/manifest.ts ./infra/
 ARG RELIC_BUILD
 RUN RELIC_BUILD=${RELIC_BUILD} npm run build
 
-FROM builder AS production-deps
-RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+FROM manifests AS production-deps
+RUN npm ci --workspace @relic/server --omit=dev --ignore-scripts --no-audit --no-fund
 
 FROM ${CADDY_IMAGE} AS web
 # The static server listens on 8080. Remove the low-port file capability so

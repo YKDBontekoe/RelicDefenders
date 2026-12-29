@@ -1,6 +1,8 @@
-import { defenses, mortarDeadZone, supportDefenses } from '../content';
+import { type CatalogTable, ClassId, DefenseId, RegionId } from '../content/ids';
+import { defenses, mortarDeadZone } from '../content';
 import type { Action, Tower } from './types';
 import {
+  type Zone,
   type Arena,
   type Member,
   type Attack,
@@ -24,14 +26,18 @@ import {
 import { area, areaRadius, chain, damageZone, hit } from './damage';
 import { accelerate, empower, fortify, haste, heal, mend } from './party';
 import { direction, dist2, plus } from './move';
-import { improveCost, repairCost, sellValue, validateOperation, validatePlacement } from './build';
+import { improveCost, repairCost, refund, sellValue, validateOperation, validatePlacement } from './build';
 import { attract, provoke } from './abilities';
 
 type BuildAction = Extract<Action, { type: 'place' | 'sell' | 'move' | 'upgrade' | 'repair' | 'target' }>;
+/**
+ * Apply a placement or management command. Return the failed rule or null on success. A move keeps
+ * the existing build stats and clears the previous activation at the old location.
+ */
 export function build(a: Arena, m: Member, c: BuildAction): string | null {
   const v = m.view;
   if (c.type === 'place') {
-    const err = validatePlacement(a.scene, a.world, v, c, m.data.costs);
+    const err = validatePlacement(a.scene, a.world, v, c, m.data.costs, m.decor);
     if (err) return err;
     const tool = buildOf(m).defenses[c.slot],
       def = defenses[tool.id];
@@ -40,7 +46,11 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
     const hp = Math.round(def.hp * bonus(stats, 'towerHealth'));
     const profile = defenseProfile(tool.id, stats, tool.element);
     const { element } = profile;
-    if (element && m.build.some((h) => h.classId === 1) && m.build.some((h) => h.classId === 2))
+    if (
+      element &&
+      m.build.some((h) => h.classId === ClassId.Arcanist) &&
+      m.build.some((h) => h.classId === ClassId.Engineer)
+    )
       stats.towerSpeed = (stats.towerSpeed ?? 0) + 15;
     const t: Tower = {
       id: a.uid(),
@@ -56,7 +66,7 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       tier: 1,
       branch: -1,
       evolution: -1,
-      priority: tool.id === 9 ? 4 : 0,
+      priority: tool.id === DefenseId.DroneNest ? 4 : 0,
 
       damage: 0,
       kills: 0,
@@ -65,7 +75,6 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       temporary: false,
       repair: stats.repair,
     };
-    v.du -= def.du;
     if (!a.training) v.mana -= cost;
     a.addTower({ view: t, owner: m, stats, due: a.tick + 8, boost: 0, expires: 0 });
     a.fx('summon', t, 1, 16, { element: t.element, owner: v.id });
@@ -74,11 +83,11 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
   const tower = a.structures.find((t) => t.view.id === c.id);
   if (!tower) return 'This defense no longer exists.';
   const t = tower.view;
-  const error = validateOperation(a.world, v, t);
+  const error = validateOperation(a.world, v, t, c.type === 'sell' ? 'sell' : 'manage');
   if (error) return error;
   switch (c.type) {
     case 'move': {
-      const err = validatePlacement(a.scene, a.world, v, { ...c, slot: 0 });
+      const err = validatePlacement(a.scene, a.world, v, { ...c, slot: 0 }, m.data.costs, m.decor);
       if (err) return err;
       Object.assign(t, at(c), { yaw: c.yaw, aim: c.yaw, surface: c.surface ?? 'ground' });
       delete t.activated;
@@ -86,45 +95,19 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       break;
     }
     case 'sell': {
-      if (!a.training) v.mana += sellValue(t);
-      v.du += defenses[t.kind].du;
+      if (!a.training) {
+        v.mana += sellValue(t);
+        for (const [id, paid] of tower.contributors ?? []) {
+          const ally = a.members.get(id);
+          if (ally) ally.view.mana += refund(paid);
+        }
+      }
       t.hp = 0;
       a.sweep();
       break;
     }
-    case 'upgrade': {
-      if (c.tier !== t.tier) return 'The tier changed. Check this defense again.';
-      if (t.tier >= 5) return 'Already at maximum level.';
-      if (t.tier === 2 && (c.branch === undefined || c.branch >= 2)) return 'Choose a specialization.';
-      if (t.tier === 4 && c.branch === undefined) return 'Choose a final evolution.';
-      const price = improveCost(t);
-      if (!a.training && v.mana < price) return 'Not enough mana.';
-      if (!a.training) v.mana -= price;
-      t.spent += price;
-      defenseReport(tower).spent += price;
-      t.tier++;
-      if (t.tier === 3) {
-        t.branch = c.branch!;
-        if (supportDefenses.includes(t.kind)) {
-          if (t.branch === 1) t.range *= 1.35;
-          else tower.stats.towerDamage = (tower.stats.towerDamage ?? 0) + 32;
-        } else if (t.branch === 0) tower.stats.pierce = (tower.stats.pierce ?? 0) + 2;
-        else tower.stats.multishot = (tower.stats.multishot ?? 0) + 1;
-      }
-      if (t.tier === 4) t.range *= 1.22;
-      if (t.tier === 5) {
-        t.evolution = c.branch!;
-        if (t.evolution === 0) {
-          if (supportDefenses.includes(t.kind)) t.maxHp = Math.round(t.maxHp * 1.6);
-          tower.stats.bossDamage = (tower.stats.bossDamage ?? 0) + 100;
-        }
-        if (t.evolution === 2) t.element = 3;
-      }
-      t.maxHp = Math.round(t.maxHp * 1.31);
-      t.hp = t.maxHp;
-      a.fx('summon', t, 1.4, 21, { element: t.element, owner: v.id });
-      break;
-    }
+    case 'upgrade':
+      return upgrade(a, m, tower, c);
     case 'repair': {
       const price = repairCost(t, v);
       if (!price) return 'Already at full health.';
@@ -138,6 +121,54 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       break;
   }
   return null;
+}
+
+function upgrade(a: Arena, m: Member, tower: Structure, c: Extract<BuildAction, { type: 'upgrade' }>) {
+  const v = m.view,
+    t = tower.view;
+  if (c.tier !== t.tier) return 'The tier changed. Check this defense again.';
+  if (t.tier >= 5) return 'Already at maximum level.';
+  if (t.tier === 2 && (c.branch === undefined || c.branch >= 2)) return 'Choose a specialization.';
+  if (t.tier === 4 && c.branch === undefined) return 'Choose a final evolution.';
+  const price = improveCost(t);
+  if (!a.training && v.mana < price) return 'Not enough mana.';
+  if (!a.training) {
+    v.mana -= price;
+    if (v.id !== t.owner) {
+      const contributors = (tower.contributors ??= new Map());
+      contributors.set(v.id, (contributors.get(v.id) ?? 0) + price);
+      t.allySpent = (t.allySpent ?? 0) + price;
+    }
+  }
+  t.spent += price;
+  defenseReport(tower).spent += price;
+
+  evolve(tower, c.branch);
+  a.fx('summon', t, 1.4, 21, { element: t.element, owner: v.id });
+  return null;
+}
+function evolve(tower: Structure, branch?: number) {
+  const t = tower.view;
+  t.tier++;
+  if (t.tier === 3) {
+    t.branch = branch!;
+    if (defenses[t.kind].support) {
+      if (t.branch === 1) t.range *= 1.35;
+      else tower.stats.towerDamage = (tower.stats.towerDamage ?? 0) + 32;
+    } else if (t.branch === 0) tower.stats.pierce = (tower.stats.pierce ?? 0) + 2;
+    else tower.stats.multishot = (tower.stats.multishot ?? 0) + 1;
+  }
+  if (t.tier === 4) t.range *= 1.22;
+  if (t.tier === 5) {
+    t.evolution = branch!;
+    if (t.evolution === 0) {
+      if (defenses[t.kind].support) t.maxHp = Math.round(t.maxHp * 1.6);
+      tower.stats.bossDamage = (tower.stats.bossDamage ?? 0) + 100;
+    }
+    if (t.evolution === 2) t.element = 3;
+  }
+  t.maxHp = Math.round(t.maxHp * 1.31);
+  t.hp = t.maxHp;
 }
 
 function score(a: Arena, t: Tower, e: EnemyState) {
@@ -169,27 +200,26 @@ function targets(a: Arena, structure: Structure) {
   }
   const list = a.foes.filter((e) => {
     const v = e.view;
-    if (v.hp <= 0 || (v.hidden && ![1, 4, 7, 13, 20, 22, 23].includes(t.kind)) || !close(v, t, t.range))
-      return false;
-    if (t.kind === 10 && within(t, v, mortarDeadZone)) return false;
-    if (v.flying && [0, 1, 7, 13, 15, 16, 19, 20, 22, 23].includes(t.kind)) return false;
+    if (v.hp <= 0 || (v.hidden && !spec.seesHidden) || !close(v, t, t.range)) return false;
+    if (t.kind === DefenseId.Mortar && within(t, v, mortarDeadZone)) return false;
+    if (v.flying && spec.groundOnly) return false;
     if (spec.arc < 360 && Math.abs(deltaAngle(t.yaw, toward(t, v))) > arc) return false;
-    if ([2, 5, 6, 8, 12, 14, 21].includes(t.kind) && !a.physics.clear(from, centerOf(v))) return false;
+    if (spec.needsLineOfSight && !a.physics.clear(from, centerOf(v))) return false;
     return true;
   });
   return list.sort((x, y) => score(a, t, x) - score(a, t, y));
 }
 function volley(a: Arena, attack: Attack, t: Tower, targets: EnemyState[], damage: number) {
   const origin = attack.origin;
-  const beam = t.kind === 6;
+  const beam = t.kind === DefenseId.PrismBeam;
   const pierce = Math.min(5, (attack.stats.pierce ?? 0) + (beam ? 3 : 0));
-  const shots = 1 + Math.min(4, attack.stats.multishot ?? 0) + (t.kind === 9 ? 1 : 0);
+  const shots = 1 + Math.min(4, attack.stats.multishot ?? 0) + (t.kind === DefenseId.DroneNest ? 1 : 0);
   for (let n = 0; n < shots; n++) {
     const target = targets[n % targets.length];
     if (target.view.hp <= 0) continue;
     const amount = n ? damage * 0.67 : damage;
     const to = centerOf(target.view);
-    if (t.kind === 9) {
+    if (t.kind === DefenseId.DroneNest) {
       const perch = plus(at(origin, 1.36), direction(a.tick * 0.05 + n * 2.85), 1.85);
       a.fx('bolt', perch, 0.12, 7, { to, element: t.element, owner: t.owner, tower: t.id });
     } else {
@@ -220,7 +250,7 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
   let used = false;
   let healing = 0,
     repairs = 0;
-  if (t.kind === 11) {
+  if (t.kind === DefenseId.RepairStation) {
     for (const friend of a.members.values())
       if (close(friend.view, t, t.range)) {
         healing += heal(a, structure.owner, friend, power * 0.66 * bonus(attack.stats, 'healing'));
@@ -229,7 +259,7 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
       if (close(tower.view, t, t.range)) {
         repairs += mend(a, structure.owner, tower, power * bonus(attack.stats, 'repair'));
       }
-  } else if (t.kind === 3) {
+  } else if (t.kind === DefenseId.RallyStandard) {
     for (const friend of a.members.values())
       if (alive(friend) && close(friend.view, t, t.range)) {
         if (t.branch === 0 || crit) empower(friend, structure, 39);
@@ -258,23 +288,31 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
   if (used || t.evolution === 2 || t.evolution === 3 || t.element) t.activated = a.tick;
   if (used) a.fx('ring', t, t.range, 14, { owner: t.owner, tower: t.id, element: t.element });
 }
+function readyToFire(a: Arena, structure: Structure) {
+  const t = structure.view;
+  if (t.hp <= 0) return false;
+  if (t.temporary && a.tick >= structure.expires) {
+    t.hp = 0;
+    return false;
+  }
+  if (structure.boost > 0 && --structure.boost === 0) structure.boostFrom = undefined;
+  if (structure.cadence && structure.cadence.ready <= a.tick) structure.cadence = undefined;
+  if (t.disabled > 0) {
+    t.disabled--;
+    return false;
+  }
+  return structure.due <= a.tick;
+}
+/**
+ * Advance defense timers, expire summons and resolve due attacks and services in placement order.
+ * Leave destroyed structures for the arena sweep.
+ */
 export function runDefenses(a: Arena) {
   for (const structure of a.structures) {
     const t = structure.view;
-    if (t.hp <= 0) continue;
-    if (t.temporary && a.tick >= structure.expires) {
-      t.hp = 0;
-      continue;
-    }
-    if (structure.boost > 0 && --structure.boost === 0) structure.boostFrom = undefined;
-    if (structure.cadence && structure.cadence.ready <= a.tick) structure.cadence = undefined;
-    if (t.disabled > 0) {
-      t.disabled--;
-      continue;
-    }
-    if (structure.due > a.tick) continue;
-    const spec = defenses[t.kind];
-    const support = t.kind === 3 || t.kind === 11;
+    if (!readyToFire(a, structure)) continue;
+    const handler = activations[t.kind];
+    const support = handler === service;
     const all = support ? [] : targets(a, structure);
     const hazard =
       !support &&
@@ -290,191 +328,252 @@ export function runDefenses(a: Arena) {
       structure.due = a.tick + 4;
       continue;
     }
-    const stats = structure.stats;
-    const cooled = a.world.map === 2 && !(a.world.state & 1) && [2, 8, 10, 12].includes(t.kind);
-    const speed =
-      bonus(stats, 'towerSpeed') *
-      (cooled ? 1.35 : 1) *
-      (t.tier >= 4 ? 1.21 : 1) *
-      (t.evolution === 1 ? 1.65 : 1);
-    const interval = spec.interval / speed;
-    const delay = Math.max(3, Math.round(interval / (structure.boost ? 1.4 : 1)));
-    structure.due = a.tick + delay;
-    const origin = at(t, t.surface === 'ground' ? 1 : t.surface === 'ceiling' ? -0.25 : 0);
-    const attack: Attack = {
-      owner: structure.owner,
-      source: 'defense',
-      tower: structure,
-      hero: Math.max(
-        0,
-        structure.owner.build.findIndex((h) => h.id === t.hero),
-      ),
-      weapon: -1,
-      origin,
-      stats,
-      element: t.element,
-      budget: { left: 42 },
-      haste: haste(a, structure, Math.max(3, Math.round(interval)), delay),
-    };
-    if (t.evolution === 3) {
-      attack.strip = 150;
-      if (supportDefenses.includes(t.kind)) attack.slow = 65;
-    }
-    let damage = spec.damage * bonus(stats, 'towerDamage') * [0, 1, 1.42, 1.69, 2.1, 2.55][t.tier];
-    attack.rally = rallyAt(a, t, 0.18);
-    if (attack.rally) damage *= 1 + attack.rally.bonus;
-    if (support) {
-      pulse(a, structure, attack, damage, a.roll() < 0.05 + (stats.crit ?? 0) / 100);
-      continue;
-    }
-    t.activated = a.tick;
-    if (
-      hazard &&
-      (!all.length || hazard.kind === 'anchor' || hazard.kind === 'tether' || hazard.kind === 'roots')
-    ) {
-      a.fx('shot', origin, 0.07, 6, { to: hazard.effect, owner: t.owner, tower: t.id, element: t.element });
-      damageZone(a, attack, hazard, damage);
-      if (!all.length || t.kind !== 1) continue;
-    }
-    const target = all[0];
-    t.aim = toward(t, target.view);
-    if (![6, 8, 9, 12].includes(t.kind))
-      damage *= 1 + 0.12 * Math.min(4, stats.pierce ?? 0) + 0.17 * Math.min(4, stats.multishot ?? 0);
-    if (t.evolution === 2) chain(a, attack, target, damage * 0.74, 3, 7, 1);
-    switch (t.kind) {
-      case 0:
-      case 16:
-        hit(a, attack, target, damage);
-        a.fx('strike', origin, 1.8, 9, { to: target.view, owner: t.owner, tower: t.id });
-        if (t.kind === 16)
-          defenseReport(structure).repairs += mend(a, structure.owner, structure, damage * 0.3);
-        break;
-      case 1:
-      case 4:
-      case 13:
-      case 14:
-      case 19:
-      case 20:
-      case 21:
-      case 22:
-      case 23:
-        if (t.kind === 13) attack.root = 48;
-        if (t.kind === 4 || t.kind === 22) attack.slow = 55;
-        if (t.kind === 22) attack.strip ??= 125;
-        for (const foe of all) hit(a, attack, foe, damage);
-        a.fx(
-          t.kind === 4
-            ? 'freeze'
-            : t.kind === 23
-              ? 'explosion'
-              : t.kind === 20
-                ? 'gas'
-                : t.kind === 21
-                  ? 'burn'
-                  : t.kind === 19
-                    ? 'strike'
-                    : 'ring',
-          t,
-          t.range,
-          14,
-          { to: target.view, owner: t.owner, tower: t.id, element: t.element },
-        );
-        if (t.kind === 14)
-          for (const e of all.slice(0, 6))
-            a.fx('shot', t, 0.08, 6, { to: e.view, owner: t.owner, tower: t.id, element: t.element });
-        break;
-      case 2:
-      case 10: {
-        const dest = at(target.view);
-        const delay = t.kind === 2 ? 5 : 21;
-        const radius = t.kind === 2 ? 3.9 : 5.2;
-        if (t.kind === 2) {
-          attack.stun = 12;
-          attack.heavy = true;
-        }
-        a.fx('shot', origin, 0.18, delay, {
-          tower: t.id,
-          to: at(dest),
-          element: t.element,
-          owner: t.owner,
-        });
-        a.fx('mark', dest, radius, delay, { owner: t.owner, element: t.element });
-        a.after(delay, () => {
-          // Guidance follows a moving target partway toward its new position.
-          const guidance = Math.min(1, (stats.homing ?? 0) * 0.5);
-          if (guidance && target.view.hp > 0)
-            for (const axis of ['x', 'y', 'z'] as const)
-              dest[axis] += (target.view[axis] - dest[axis]) * guidance;
-          a.fx('explosion', dest, areaRadius(attack, radius), 16, {
-            element: t.element || 1,
-            owner: t.owner,
-            tower: t.id,
-          });
-          area(a, attack, dest, radius, damage);
-        });
-        break;
-      }
-      case 5:
-        a.fx('bolt', origin, 0.15, 9, {
-          to: centerOf(target.view),
-          owner: t.owner,
-          tower: t.id,
-          element: t.element,
-        });
-        hit(a, attack, target, damage);
-        chain(a, attack, target, damage, 3, 8, 0);
-        break;
-      case 6:
-      case 8:
-      case 9:
-      case 12:
-        if (t.kind === 12) attack.strip ??= 48;
-        volley(a, attack, t, all, damage);
-        break;
-      case 7:
-        attack.slow = 38;
-        for (const e of all) {
-          attract(a, e, t, 0.74);
-          hit(a, attack, e, damage);
-        }
-        a.fx('pull', t, t.range, 30, { element: t.element, owner: t.owner, tower: t.id });
-        break;
-      case 15: {
-        let held = 0;
-        for (const e of all) {
-          held += Math.max(0, 59 - e.taunt);
-          provoke(a, e, structure, 59);
-        }
-        const xp = structure.owner.earn.defenses;
-        if (held) xp[t.kind] = (xp[t.kind] ?? 0) + held / 30;
-        a.fx('ring', t, t.range, 18, { element: t.element, owner: t.owner, tower: t.id });
-        if (t.branch === 0 || t.evolution === 2 || t.evolution === 3)
-          area(a, attack, t, t.range, damage * 0.45);
-        break;
-      }
-      case 17:
-        for (const e of all.slice(0, 4)) {
-          hit(a, attack, e, damage);
-          a.fx('tether', t, 0.13, 12, { to: e.view, owner: t.owner, tower: t.id, element: t.element });
-        }
-        for (const friend of a.members.values())
-          if (close(t, friend.view, t.range)) {
-            defenseReport(structure).healing += heal(
-              a,
-              structure.owner,
-              friend,
-              damage * 0.36 * bonus(stats, 'healing'),
-            );
-          }
-        break;
-      case 18: {
-        const flank = plus(target.view, direction(target.view.yaw + Math.PI), 1);
-        attack.origin = flank;
-        attack.stun = 9;
-        a.fx('summon', flank, 1, 24, { owner: t.owner, tower: t.id, element: t.element });
-        area(a, attack, flank, 3.3, damage);
-        break;
-      }
-    }
+    const attack = beginAttack(a, structure);
+    const damage = attackPower(a, structure, attack);
+    if (support) service(a, structure, attack, damage, all);
+    else engage(a, structure, attack, damage, all, hazard, handler);
   }
 }
+function beginAttack(a: Arena, structure: Structure) {
+  const t = structure.view,
+    spec = defenses[t.kind];
+  const stats = structure.stats;
+  const cooled = a.world.map === RegionId.BrasswaterMill && !(a.world.state & 1) && !!spec.cooledByMill;
+  const speed =
+    bonus(stats, 'towerSpeed') *
+    (cooled ? 1.35 : 1) *
+    (t.tier >= 4 ? 1.21 : 1) *
+    (t.evolution === 1 ? 1.65 : 1);
+  const interval = spec.interval / speed;
+  const delay = Math.max(3, Math.round(interval / (structure.boost ? 1.4 : 1)));
+  structure.due = a.tick + delay;
+  const origin = at(t, t.surface === 'ground' ? 1 : t.surface === 'ceiling' ? -0.25 : 0);
+  const attack: Attack = {
+    owner: structure.owner,
+    source: 'defense',
+    tower: structure,
+    hero: Math.max(
+      0,
+      structure.owner.build.findIndex((h) => h.id === t.hero),
+    ),
+    weapon: -1,
+    origin,
+    stats,
+    element: t.element,
+    budget: { left: 42 },
+    haste: haste(a, structure, Math.max(3, Math.round(interval)), delay),
+  };
+  if (t.evolution === 3) {
+    attack.strip = 150;
+    if (defenses[t.kind].support) attack.slow = 65;
+  }
+  return attack;
+}
+function attackPower(a: Arena, structure: Structure, attack: Attack) {
+  const t = structure.view,
+    spec = defenses[t.kind],
+    stats = attack.stats;
+  let damage = spec.damage * bonus(stats, 'towerDamage') * [0, 1, 1.42, 1.69, 2.1, 2.55][t.tier];
+  attack.rally = rallyAt(a, t, 0.18);
+  if (attack.rally) damage *= 1 + attack.rally.bonus;
+  return damage;
+}
+function engage(
+  a: Arena,
+  structure: Structure,
+  attack: Attack,
+  damage: number,
+  all: EnemyState[],
+  hazard: Zone | false | undefined,
+  handler: DefenseHandler,
+) {
+  const t = structure.view,
+    { origin, stats } = attack;
+  t.activated = a.tick;
+  if (
+    hazard &&
+    (!all.length || hazard.kind === 'anchor' || hazard.kind === 'tether' || hazard.kind === 'roots')
+  ) {
+    a.fx('shot', origin, 0.07, 6, { to: hazard.effect, owner: t.owner, tower: t.id, element: t.element });
+    damageZone(a, attack, hazard, damage);
+    if (!all.length || t.kind !== DefenseId.SpikeTrench) return;
+  }
+  const target = all[0];
+  t.aim = toward(t, target.view);
+  if (handler !== shootVolley)
+    damage *= 1 + 0.12 * Math.min(4, stats.pierce ?? 0) + 0.17 * Math.min(4, stats.multishot ?? 0);
+  if (t.evolution === 2) chain(a, attack, target, damage * 0.74, 3, 7, 1);
+  handler(a, structure, attack, damage, all);
+}
+
+type DefenseHandler = (
+  a: Arena,
+  structure: Structure,
+  attack: Attack,
+  damage: number,
+  all: EnemyState[],
+) => void;
+const service: DefenseHandler = (a, structure, attack, damage) => {
+  pulse(a, structure, attack, damage, a.streams.combat() < 0.05 + (attack.stats.crit ?? 0) / 100);
+};
+const strike: DefenseHandler = (a, structure, attack, damage, all) => {
+  const t = structure.view;
+  const origin = attack.origin;
+  const target = all[0];
+  hit(a, attack, target, damage);
+  a.fx('strike', origin, 1.8, 9, { to: target.view, owner: t.owner, tower: t.id });
+  if (t.kind === DefenseId.BoneGuard)
+    defenseReport(structure).repairs += mend(a, structure.owner, structure, damage * 0.3);
+};
+const trap: DefenseHandler = (a, structure, attack, damage, all) => {
+  const t = structure.view;
+  const target = all[0];
+  if (t.kind === DefenseId.Snare) attack.root = 48;
+  if (t.kind === DefenseId.FrostAura || t.kind === DefenseId.AcidBath) attack.slow = 55;
+  if (t.kind === DefenseId.AcidBath) attack.strip ??= 125;
+  for (const foe of all) hit(a, attack, foe, damage);
+  a.fx(
+    t.kind === DefenseId.FrostAura
+      ? 'freeze'
+      : t.kind === DefenseId.VolatileMine
+        ? 'explosion'
+        : t.kind === DefenseId.PoisonVent
+          ? 'gas'
+          : t.kind === DefenseId.FlameJet
+            ? 'burn'
+            : t.kind === DefenseId.SpectralBlades
+              ? 'strike'
+              : 'ring',
+    t,
+    t.range,
+    14,
+    { to: target.view, owner: t.owner, tower: t.id, element: t.element },
+  );
+  if (t.kind === DefenseId.CeilingVolley)
+    for (const e of all.slice(0, 6))
+      a.fx('shot', t, 0.08, 6, { to: e.view, owner: t.owner, tower: t.id, element: t.element });
+};
+const artillery: DefenseHandler = (a, structure, attack, damage, all) => {
+  const t = structure.view;
+  const origin = attack.origin;
+  const stats = attack.stats;
+  const target = all[0];
+  const dest = at(target.view);
+  const delay = t.kind === DefenseId.SiegeCannon ? 5 : 21;
+  const radius = t.kind === DefenseId.SiegeCannon ? 3.9 : 5.2;
+  if (t.kind === DefenseId.SiegeCannon) {
+    attack.stun = 12;
+    attack.heavy = true;
+  }
+  a.fx('shot', origin, 0.18, delay, {
+    tower: t.id,
+    to: at(dest),
+    element: t.element,
+    owner: t.owner,
+  });
+  a.fx('mark', dest, radius, delay, { owner: t.owner, element: t.element });
+  a.after(delay, () => {
+    // Guidance follows a moving target partway toward its new position.
+    const guidance = Math.min(1, (stats.homing ?? 0) * 0.5);
+    if (guidance && target.view.hp > 0)
+      for (const axis of ['x', 'y', 'z'] as const) dest[axis] += (target.view[axis] - dest[axis]) * guidance;
+    a.fx('explosion', dest, areaRadius(attack, radius), 16, {
+      element: t.element || 1,
+      owner: t.owner,
+      tower: t.id,
+    });
+    area(a, attack, dest, radius, damage);
+  });
+};
+const lightning: DefenseHandler = (a, structure, attack, damage, all) => {
+  const t = structure.view;
+  const origin = attack.origin;
+  const target = all[0];
+  a.fx('bolt', origin, 0.15, 9, {
+    to: centerOf(target.view),
+    owner: t.owner,
+    tower: t.id,
+    element: t.element,
+  });
+  hit(a, attack, target, damage);
+  chain(a, attack, target, damage, 3, 8, 0);
+};
+const shootVolley: DefenseHandler = (a, structure, attack, damage, all) => {
+  const t = structure.view;
+  if (t.kind === DefenseId.Ballista) attack.strip ??= 48;
+  volley(a, attack, t, all, damage);
+};
+const pull: DefenseHandler = (a, structure, attack, damage, all) => {
+  const t = structure.view;
+  attack.slow = 38;
+  for (const e of all) {
+    attract(a, e, t, 0.74);
+    hit(a, attack, e, damage);
+  }
+  a.fx('pull', t, t.range, 30, { element: t.element, owner: t.owner, tower: t.id });
+};
+const decoy: DefenseHandler = (a, structure, attack, damage, all) => {
+  const t = structure.view;
+  let held = 0;
+  for (const e of all) {
+    held += Math.max(0, 59 - e.taunt);
+    provoke(a, e, structure, 59);
+  }
+  const xp = structure.owner.earn.defenses;
+  if (held) xp[t.kind] = (xp[t.kind] ?? 0) + held / 30;
+  a.fx('ring', t, t.range, 18, { element: t.element, owner: t.owner, tower: t.id });
+  if (t.branch === 0 || t.evolution === 2 || t.evolution === 3) area(a, attack, t, t.range, damage * 0.45);
+};
+const lantern: DefenseHandler = (a, structure, attack, damage, all) => {
+  const t = structure.view;
+  const stats = attack.stats;
+  for (const e of all.slice(0, 4)) {
+    hit(a, attack, e, damage);
+    a.fx('tether', t, 0.13, 12, { to: e.view, owner: t.owner, tower: t.id, element: t.element });
+  }
+  for (const friend of a.members.values())
+    if (close(t, friend.view, t.range)) {
+      defenseReport(structure).healing += heal(
+        a,
+        structure.owner,
+        friend,
+        damage * 0.36 * bonus(stats, 'healing'),
+      );
+    }
+};
+const grave: DefenseHandler = (a, structure, attack, damage, all) => {
+  const t = structure.view;
+  const target = all[0];
+  const flank = plus(target.view, direction(target.view.yaw + Math.PI), 1);
+  attack.origin = flank;
+  attack.stun = 9;
+  a.fx('summon', flank, 1, 24, { owner: t.owner, tower: t.id, element: t.element });
+  area(a, attack, flank, 3.3, damage);
+};
+
+const activations: CatalogTable<typeof DefenseId, DefenseHandler> = {
+  [DefenseId.RallyStandard]: service,
+  [DefenseId.RepairStation]: service,
+  [DefenseId.IronWall]: strike,
+  [DefenseId.BoneGuard]: strike,
+  [DefenseId.SpikeTrench]: trap,
+  [DefenseId.FrostAura]: trap,
+  [DefenseId.Snare]: trap,
+  [DefenseId.CeilingVolley]: trap,
+  [DefenseId.SpectralBlades]: trap,
+  [DefenseId.PoisonVent]: trap,
+  [DefenseId.FlameJet]: trap,
+  [DefenseId.AcidBath]: trap,
+  [DefenseId.VolatileMine]: trap,
+  [DefenseId.SiegeCannon]: artillery,
+  [DefenseId.Mortar]: artillery,
+  [DefenseId.LightningSpire]: lightning,
+  [DefenseId.PrismBeam]: shootVolley,
+  [DefenseId.BoltTurret]: shootVolley,
+  [DefenseId.DroneNest]: shootVolley,
+  [DefenseId.Ballista]: shootVolley,
+  [DefenseId.GravityWell]: pull,
+  [DefenseId.Decoy]: decoy,
+  [DefenseId.SoulLantern]: lantern,
+  [DefenseId.GraveGate]: grave,
+};

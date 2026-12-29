@@ -276,7 +276,7 @@ export class Navigation {
     }
     return true;
   }
-  steer(e: EnemyState, dest: Point) {
+  steer(e: { view: Point & { flying?: boolean }; disengage: number }, dest: Point) {
     const v = e.view;
     if (v.flying) return dest;
     // At a long detour (e.g. behind a raised aqueduct) the next metre
@@ -335,6 +335,10 @@ export class Navigation {
     return dest;
   }
 }
+/**
+ * Resume at the end of the nearest horizontal lane segment. Ties prefer the later segment. With no
+ * assigned lane, leave pursuit state unchanged.
+ */
 export function recoverLane(scene: Layout, e: EnemyState) {
   const lane = scene.lanes[e.view.lane];
   if (!lane) return;

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decode, encode } from '@msgpack/msgpack';
-import { actor } from '../apps/client/render/actors';
-import { Director } from '../apps/client/render/camera';
-import { AdaptiveQuality, CombatBudget, budgets, intensity } from '../apps/client/render/combat-budget';
-import { forms } from '../apps/client/render/combat-shapes';
-import { effects } from '../apps/client/render/effects';
-import { DAY, type Environment, type Stage } from '../apps/client/render/pipeline';
-import { ID, T, type M, type V } from '../apps/client/render/sculpt';
-import { boundary, surfaceAt } from '../apps/client/render/surface-response';
+import { actor } from '../apps/client/render/actors/actors';
+import { Director } from '../apps/client/render/core/camera';
+import { AdaptiveQuality, CombatBudget, budgets, intensity } from '../apps/client/render/core/combat-budget';
+import { forms } from '../apps/client/render/core/combat-shapes';
+import { EffectPass } from '../apps/client/render/core/effects';
+import { DAY, type Environment, type Stage } from '../apps/client/render/core/pipeline';
+import { ID, T, type M, type V } from '../apps/client/render/core/sculpt';
+import { boundary, surfaceAt } from '../apps/client/render/core/surface-response';
 import { applyDelta, delta, type Patch } from '../packages/contracts/patch';
 import { impactOf } from '../packages/content/impact';
 import { floorAt, layout, type Solid } from '../packages/content/layout';
@@ -23,7 +23,8 @@ await initPhysics();
 
 function recorder() {
   const lens = new Director();
-  const pass = new CombatBudget();
+  const effects = new EffectPass();
+  const pass = effects.combat;
   const rows: { key: string; m: M; color: number; alpha: number }[] = [];
   let lights = 0;
   let fields = 0;
@@ -50,7 +51,7 @@ function recorder() {
     if (inside) lens.eye = [2, 0.87, -3.4];
     rows.length = lights = fields = 0;
     pass.begin(stage, lens, view, env, t);
-    effects(stage, lens, view, env, t, new Map(), new Map(), pass);
+    effects.draw(stage, lens, view, env, t, new Map(), new Map(), pass);
     const s = pass.stats,
       limit = budgets[s.quality];
     for (const key of [
@@ -91,7 +92,7 @@ await test('The moving first wave casts while firing and renders confirmed kills
     [4, 5],
   );
   assert.ok(casts[1].snapshot.projectiles.length);
-  assert.ok(casts[1].snapshot.effects.some((f) => f.kind === 'death' && f.owner === casts[1].me));
+  assert.ok(casts[0].snapshot.effects.some((f) => f.kind === 'death' && f.owner === casts[0].me));
   const { render } = recorder();
   for (const view of casts) {
     const before = structuredClone(view.snapshot);
@@ -138,7 +139,9 @@ await test('Arcanist silhouettes survive low detail, reduced motion and a mid-ef
       const snapshot = structuredClone(view.snapshot);
       const { rows, stats } = recorder().render(current);
       assert.ok(
-        rows.some((r) => r.key === 'vfx/' + key),
+        rows.some(
+          (r) => r.key === (key === 'cinder' && !current.reducedMotion ? 'falling star' : 'vfx/' + key),
+        ),
         JSON.stringify({ id, t, changes, key }),
       );
       assert.ok(!rows.some((r) => r.key.startsWith('band') || r.key === 'burst' || r.key === 'decal'));
@@ -153,11 +156,11 @@ await test('Chain links, beam width and the 22-tick meteor delay survive snapsho
     const frames = spellFrames('spell' + id);
     const release = frames[8].snapshot;
     const root = release.effects.find((f) => f.kind === 'summon')!;
-    assert.equal(root.ability, id);
+    assert.equal(root.ultimate ?? root.ability, id);
     assert.equal(root.casterSlot, 0);
     const children = release.effects.filter((f) => f.cast === root.id);
     assert.ok(children.length);
-    assert.ok(children.every((f) => f.owner === root.owner && f.ability === id));
+    assert.ok(children.every((f) => f.owner === root.owner && (f.ultimate ?? f.ability) === id));
     if (id === 5) {
       assert.ok(root.to);
       assert.equal(children.length, 7);
@@ -165,8 +168,8 @@ await test('Chain links, beam width and the 22-tick meteor delay survive snapsho
     }
     if (id === 6) assert.equal(children[0].width, 2.4);
     if (id === 25) {
-      assert.ok(!frames[29].snapshot.effects.some((f) => f.kind === 'explosion' && f.ability === 25));
-      const meteor = frames[30].snapshot.effects.find((f) => f.kind === 'explosion' && f.ability === 25)!;
+      assert.ok(!frames[29].snapshot.effects.some((f) => f.kind === 'explosion' && f.ultimate === 25));
+      const meteor = frames[30].snapshot.effects.find((f) => f.kind === 'explosion' && f.ultimate === 25)!;
       assert.equal(meteor.start - root.start, 22);
       assert.equal(meteor.cast, root.id);
       assert.equal(meteor.radius, 10);
@@ -196,7 +199,7 @@ await test('Rejected and interrupted spells do not predict hits or leave a pendi
     assert.equal(a.world.effects.length, 0);
     active(player).charge = 100;
     assert.equal(cast(a, player, 4), null);
-    const mark = a.world.effects.find((f) => f.ability === 25 && f.kind === 'mark')!;
+    const mark = a.world.effects.find((f) => f.ultimate === 25 && f.kind === 'mark')!;
     assert.ok(mark.cast);
     const before = a.world.effects.length;
     assert.ok(cast(a, player, 4));
@@ -209,7 +212,7 @@ await test('Rejected and interrupted spells do not predict hits or leave a pendi
     const waiting = render(view);
     assert.equal(waiting.stats.blasts, 0);
     for (const { run } of a.delayed) run();
-    const explosion = a.world.effects.find((f) => f.kind === 'explosion' && f.ability === 25)!;
+    const explosion = a.world.effects.find((f) => f.kind === 'explosion' && f.ultimate === 25)!;
     assert.equal(explosion.cast, mark.cast);
     assert.equal(explosion.z, mark.z);
     const detached = structuredClone(view);
@@ -249,12 +252,14 @@ await test('A lost impact delta waits for a new baseline and resumes at its curr
   assert.equal(applyDelta(next, patch(28)), null);
   const missing = structuredClone(at(26));
   for (const f of missing.snapshot.effects) {
+    delete f.ultimate;
     delete f.ability;
     delete f.cast;
     delete f.heading;
   }
   assert.equal(recorder().render(missing).stats.blasts, 1);
-  assert.equal(peer.render(at(43)).stats.blasts, 0);
+  const end = baseline.effects.find((f) => f.kind === 'explosion' && f.ultimate === 25)!.end;
+  assert.equal(peer.render(at(end - at(0).snapshot.tick)).stats.blasts, 0);
 });
 
 await test('Companion commands retain their original pet and slot when the owner switches', () => {
@@ -352,19 +357,19 @@ await test('Sustained overlapping casts keep enemy warnings outside the cosmetic
   for (const scene of ['battery', 'stars', 'mixed', 'crowd', 'crowdstill']) {
     const frames = spellFrames(scene);
     if (scene === 'stars') {
-      const strikes = frames[30].snapshot.effects.filter((f) => f.kind === 'explosion' && f.ability === 25);
+      const strikes = frames[30].snapshot.effects.filter((f) => f.kind === 'explosion' && f.ultimate === 25);
       assert.equal(strikes.length, 8);
       assert.equal(new Set(strikes.map((f) => f.cast)).size, 8);
     }
     if (scene === 'mixed') {
       const casts = frames[8].snapshot.effects.filter((f) => f.kind === 'summon');
       assert.equal(casts.length, 8);
-      assert.equal(new Set(casts.map((f) => f.ability)).size, 6);
+      assert.equal(new Set(casts.map((f) => f.ultimate)).size, 6);
     }
     if (scene === 'battery') {
       const strikes = new Set(
         frames.flatMap((v) =>
-          v.snapshot.effects.filter((f) => f.ability === 26 && f.kind === 'explosion').map((f) => f.id),
+          v.snapshot.effects.filter((f) => f.ultimate === 26 && f.kind === 'explosion').map((f) => f.id),
         ),
       );
       assert.equal(strikes.size, 96);
@@ -384,8 +389,8 @@ await test('Sustained overlapping casts keep enemy warnings outside the cosmetic
 await test('Only identical, simultaneous landing sites share a falling meteor', () => {
   const view = spellFrames('stars')[8 + 19];
   const { render } = recorder();
-  const bodies = () => render(view).rows.filter((row) => row.key === 'vfx/cinder');
-  const group = view.snapshot.effects.filter((f) => f.kind === 'mark' && f.ability === 25);
+  const bodies = () => render(view).rows.filter((row) => row.key === 'falling star');
+  const group = view.snapshot.effects.filter((f) => f.kind === 'mark' && f.ultimate === 25);
   assert.equal(group.length, 8);
   assert.equal(bodies().length, 1);
   group[0].x += 2.5;
@@ -495,7 +500,7 @@ await test('The frame controller drops on sustained pressure and needs longer he
 
 await test('Source hierarchy, visibility and translated poses stay independent of gameplay', () => {
   const f = spellFrames('spell25')[8].snapshot.effects[0];
-  const base = { ...f, ability: undefined, owner: 'self' };
+  const base = { ...f, ability: undefined, ultimate: undefined, owner: 'self' };
   assert.deepEqual(
     [
       intensity({ ...base, tower: 0 }, 'self'),
@@ -504,8 +509,8 @@ await test('Source hierarchy, visibility and translated poses stay independent o
       intensity(base, 'self'),
       intensity({ ...base, ability: 4 }, 'peer'),
       intensity({ ...base, ability: 4 }, 'self'),
-      intensity({ ...base, ability: 25 }, 'peer'),
-      intensity({ ...base, ability: 25 }, 'self'),
+      intensity({ ...base, ultimate: 25 }, 'peer'),
+      intensity({ ...base, ultimate: 25 }, 'self'),
     ],
     [0.15, 0.25, 0.35, 0.5, 0.55, 0.75, 0.8, 1],
   );

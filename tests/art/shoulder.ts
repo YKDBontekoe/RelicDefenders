@@ -1,7 +1,7 @@
 import { maps, classes, weapons } from '../../packages/content';
-import { exhibitEnemy, exhibitTower } from '../../apps/client/render/exhibits';
-import { Director } from '../../apps/client/render/camera';
-import type { View } from '../../apps/client/render/api';
+import { exhibitEnemy, exhibitTower } from '../../apps/client/render/world/exhibits';
+import { Director } from '../../apps/client/render/core/camera';
+import type { View } from '../../apps/client/render/core/api';
 type MissionView = Extract<View, { mode: 'mission' }>;
 /** Packed front line at the last bend on the route to Emberfall's crystal.
  * The player advanced 3.25 m from the fourth seat. Reproduce the Marshal

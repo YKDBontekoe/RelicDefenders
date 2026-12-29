@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { button, origin, scenario } from './browser.session';
+import { compactCamp, touchRealms } from './browser.realms';
 
 const output = process.env.OUTPUT || '.artifacts/browser';
 const upright = { width: 390, height: 844 },
@@ -67,6 +68,13 @@ async function usable(p: Page, margins: Insets) {
       const r = element.getBoundingClientRect();
       if (!r.width || !r.height || getComputedStyle(element).visibility === 'hidden') continue;
       const name = element.dataset.touch ?? element.getAttribute('aria-label') ?? element.className;
+      if (name === 'map' && element.classList.contains('touchRadar')) {
+        const diameter = Math.max(64, Math.min(128, Math.min(width, height) * 0.182));
+        const label = element.querySelector('span')!.getBoundingClientRect();
+        // North can point straight down. Reserve the rim and the full badge.
+        if (label.top < top + 16 + diameter + 13) report.push('compass under map label');
+        if (label.bottom > r.bottom + 1) report.push('map label outside button');
+      }
       if (
         r.left < left - 1 ||
         r.right > width - right + 1 ||
@@ -120,6 +128,7 @@ await scenario('Mobile', async (create, step) => {
   await button(p, 'Play as guest').waitFor();
   assert.ok(await p.locator('html[data-touch-ui]').count());
   await shot('title');
+  await touchRealms(p, cdp);
   await tap('Play as guest');
   await p.locator('.classes').waitFor();
   await shot('classes');
@@ -132,6 +141,7 @@ await scenario('Mobile', async (create, step) => {
   await tap('Enter camp');
   await p.locator('.campnav').waitFor();
   await shot('camp');
+  await compactCamp(p);
   step('replaying a tier-five defense in the portrait Codex');
   await tap('Codex');
   await p.getByLabel('Codex category').selectOption('Defenses');
@@ -164,11 +174,29 @@ await scenario('Mobile', async (create, step) => {
   await pointers('touchStart', stick);
   await pointers('touchMove', { ...stick, y: stick.y - 42 });
   await p.locator('[data-touch="move"][data-sprint]').waitFor();
+  const throne = button(p, 'Plan an indoor siege');
+  await throne.waitFor();
   await rotate({ width: 1024, height: 768 }, tablet);
   await pointers('touchCancel');
   assert.equal(await p.locator('[data-held],[data-sprint]').count(), 0);
   await usable(p, tablet);
   await shot('tablet');
+
+  step('opening Indoor siege at the throne without tapping through to Propose mission');
+  const flush = { top: 0, bottom: 0, left: 0, right: 0 };
+  await rotate({ width: 320, height: 568 }, flush);
+  await usable(p, flush);
+  await touchTarget(throne, 'Plan an indoor siege');
+  const throneRoom = p.getByLabel('Indoor map');
+  await throneRoom.waitFor();
+  assert.equal(await throneRoom.inputValue(), '0');
+  await throneRoom.selectOption('2');
+  await button(p, 'Propose mission').waitFor();
+  await tap('Choose activity');
+  await tap('Campaign');
+  await tap('Back');
+  await throne.waitFor();
+  await rotate({ width: 1024, height: 768 }, tablet);
   await action('pause');
   await tap('Return to camp');
   await p.locator('.campnav').waitFor();
@@ -187,7 +215,6 @@ await scenario('Mobile', async (create, step) => {
   await touchTarget(p.locator('.worldPins button').first(), 'Scout first gate');
   assert.equal(await gate.inputValue(), '0');
   await tap('Previous map');
-  const flush = { top: 0, bottom: 0, left: 0, right: 0 };
   for (const [view, safe] of [
     [upright, portrait],
     [{ width: 320, height: 568 }, flush],
@@ -224,6 +251,23 @@ await scenario('Mobile', async (create, step) => {
   }
   await tap('Next map');
   await tap('All regions');
+  await tap('Choose activity');
+  await tap('Indoor siege');
+  const rooms = p.getByLabel('Indoor map');
+  await rotate({ width: 320, height: 568 }, flush);
+  await rooms.selectOption('3');
+  await touchTarget(p.locator('.worldPins button').last(), 'Indoor fourth gate');
+  assert.equal(await gate.inputValue(), '3');
+  await shot('crypt-portrait');
+  await rotate({ width: 568, height: 320 }, flush);
+  await tap('Preview console 1');
+  assert.equal(await button(p, 'Preview console 1').getAttribute('aria-pressed'), 'true');
+  await shot('crypt-landscape');
+  await tap('Next map');
+  assert.equal(await rooms.inputValue(), '0');
+  await rotate(wide, landscape);
+  await tap('Choose activity');
+  await tap('Campaign');
   await tap('Start mission');
   await p.locator('.ready').waitFor();
   await shot('prepare');

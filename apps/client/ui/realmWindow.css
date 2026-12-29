@@ -1,0 +1,123 @@
+.camp,
+.login {
+  touch-action: pan-y pinch-zoom;
+  overscroll-behavior-x: contain;
+}
+.camp {
+  pointer-events: auto;
+}
+.realmWindow {
+  pointer-events: none;
+  z-index: 2;
+  container-type: inline-size;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 540px;
+  text-align: center;
+}
+.login .realmWindow {
+  position: absolute;
+  width: 33vw;
+  transform: translateX(-50%);
+  left: 66%;
+  top: auto;
+  bottom: max(3vh, var(--safe-bottom));
+}
+.realmName {
+  padding: 0.6em 0.9em 0.81em;
+  color: #fff1cf;
+  font: 500 clamp(16px, min(8cqw, 3.8vh), 48px)/1.08 var(--serif);
+  text-shadow:
+    0 2px 6px #030816,
+    0 1px 3px #030816;
+  background: radial-gradient(ellipse at center, #040b18d4 5%, #0a1426a8 42%, transparent 71%);
+  animation: realmFade 3.25s var(--ease) both;
+}
+.realmName small {
+  display: block;
+  color: var(--gold);
+  font: 550 clamp(13px, min(4.5cqw, 1.9vh), 24px)/1.5 var(--cond);
+  letter-spacing: 0.04em;
+}
+.realmDots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.36em;
+  margin-bottom: 0.35em;
+}
+.realmDots::before,
+.realmDots::after {
+  content: '';
+  width: 1.75em;
+  height: 1px;
+  background: linear-gradient(to right, transparent, #f5c984);
+}
+.realmDots::after {
+  transform: rotate(180deg);
+}
+.realmDots i {
+  width: 0.17em;
+  height: 0.17em;
+  border-radius: 50%;
+  background: #e9dfcc9c;
+  box-shadow: 0 1px 3px #0e1020;
+}
+.realmDots .current {
+  border-radius: 0;
+  transform: rotate(45deg) scale(1.48);
+  background: #ffdf98;
+  box-shadow: 0 0 6px #f7bd4c;
+}
+@keyframes realmFade {
+  0%,
+  8% {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+  24%,
+  78% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-0.2em);
+  }
+}
+.still .realmName {
+  animation: none;
+}
+@media (pointer: coarse), (max-width: 899px), (max-height: 640px) {
+  .realmWindow {
+    position: absolute;
+    transform: translateX(-50%);
+    left: 50%;
+    top: var(--header);
+    width: min(42vw, 340px);
+  }
+  .login .realmWindow {
+    left: 72%;
+    width: min(42vw, 340px);
+    bottom: 35px;
+  }
+  .realmName {
+    font-size: clamp(16px, 2.7vw, 22px);
+  }
+}
+@media (max-width: 519px),
+  (max-width: 899px) and (max-aspect-ratio: 11/10),
+  (pointer: coarse) and (orientation: portrait) {
+  .realmWindow,
+  .login .realmWindow {
+    width: min(90vw, 360px);
+    left: 50%;
+  }
+  .login .realmWindow {
+    top: 42%;
+    bottom: auto;
+  }
+  .realmName {
+    font-size: 20px;
+  }
+}

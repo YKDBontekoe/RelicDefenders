@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Director } from '../apps/client/render/camera';
+import { routeArrows } from '../apps/client/play/tacticalMarkers';
+import { Director } from '../apps/client/render/core/camera';
+import { allyStatus, lowHealth } from '../apps/client/play/ally';
 import { bearing, compass } from '../apps/client/play/compass';
 import { focusDrop, gearChanges, pickupPreview } from '../apps/client/play/pickups';
 import { aimAngles, aimCenter, selectTarget, lockable } from '../apps/client/play/targeting';
 import { previewLoot, rollItem } from '../packages/progression';
 import { combatState, target } from './client.fixture';
-import { dropDistance, mapItems, markerFor, toggleTrack } from '../apps/client/play/lootMap';
+import { dropDistance, mapItems, markerFor, toggleTrack, visibleGear } from '../apps/client/play/lootMap';
 import { fixture, drop } from './progress.fixture';
 import {
   LabelSpace,
@@ -16,6 +18,63 @@ import {
   type FloatHit,
 } from '../apps/client/play/labelSpace';
 
+void test('A player standing over the core cannot hide its tactical health meter', () => {
+  const space = new LabelSpace();
+  for (const y of [360, 384]) {
+    space.reset(1024, 656);
+    space.reserve(512, y, 17, 17);
+    const meter = space.objective(512, 384, 0.81, true);
+    assert.ok(meter != null && Math.abs(meter - 384) <= 30);
+    assert.ok(Math.abs(meter - y) > 21);
+    assert.equal(space.place(512, meter, 6, 6), undefined);
+  }
+});
+
+void test('Loot labels can contract to a high-tier glyph without obscuring a pickup or a hero', () => {
+  const space = new LabelSpace();
+  space.reset(640, 480);
+  space.reserve(300, 240, 110, 211);
+  space.reserve(394, 218, 30, 30);
+  assert.equal(space.loot(394, 218, 1, 7, 1), undefined);
+  assert.equal(space.loot(195, 220, 1, 3, 1), undefined);
+  assert.deepEqual(space.loot(195, 220, 1, 4, 1), { y: 220, compact: true });
+  assert.equal(space.loot(195, 220, 1, 4, 1), undefined);
+  assert.deepEqual(space.loot(87, 220, 1, 6, 1), { y: 220, compact: false });
+  assert.deepEqual(space.loot(195, 144, 1, 5, 12), { y: 144, compact: true });
+  assert.equal(space.loot(209, 144, 1, 5, 1), undefined);
+});
+
+void test('tactical arrows leave switch labels and allies clear without shifting the remaining route', () => {
+  for (const compact of [false, true]) {
+    const space = new LabelSpace();
+    space.reset(640, 480);
+    const step = compact ? 58 : 86;
+    const first = compact ? 25 : 38;
+    const corner = first + step;
+    const lane = [
+      { x: 0, y: 1, z: 120 },
+      { x: corner, y: 0, z: 120 },
+      { x: corner, y: 0, z: 120 + 3.5 * step },
+    ];
+    space.reserve(corner, 120, 84, 23);
+    space.reserve(corner, 120 + step * 2, 17, 17);
+    const arrows: number[][] = [];
+    for (let copy = 0; copy < 2; copy++)
+      routeArrows(
+        lane,
+        (p) => ({ x: p.x, y: p.z }),
+        compact,
+        space,
+        (x, y, yaw, down) => arrows.push([x, y, yaw, +down]),
+      );
+    assert.deepEqual(arrows, [
+      [first, 120, Math.PI / 2, 1],
+      [corner, 120 + step, Math.PI, 0],
+      [corner, 120 + step * 3, Math.PI, 0],
+    ]);
+  }
+});
+
 void test('loot prompt agrees with server interaction order including height, switches and priority revives', () => {
   const { p } = fixture();
   const here = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -24,13 +83,13 @@ void test('loot prompt agrees with server interaction order including height, sw
     { x: 0, y: 0, z: -2, loot: drop(p) },
     { x: 1, y: 0, z: 1, loot: drop(p) },
   ];
-  assert.equal(focusDrop(here, items, 'Collect loot'), items[1]);
-  assert.equal(focusDrop(here, items, 'Hold to revive Mira'), undefined);
-  assert.equal(focusDrop(here, items, 'Lower gate'), undefined);
-  assert.equal(focusDrop(here, items, ''), undefined);
+  assert.equal(focusDrop(here, items, 'loot'), items[1]);
+  assert.equal(focusDrop(here, items, 'revive'), undefined);
+  assert.equal(focusDrop(here, items, 'control'), undefined);
+  assert.equal(focusDrop(here, items, undefined), undefined);
   items.push({ x: 0, y: 0, z: 5, loot: drop(p) });
-  assert.equal(focusDrop(here, items, ''), items[3]);
-  assert.equal(focusDrop({ ...here, yaw: Math.PI }, items, ''), items[1]);
+  assert.equal(focusDrop(here, items, undefined), items[3]);
+  assert.equal(focusDrop({ ...here, yaw: Math.PI }, items, undefined), items[1]);
 });
 
 void test('gear preview uses the active weapon, preserves the save and splits hero and tower effects', () => {
@@ -58,6 +117,29 @@ void test('gear preview uses the active weapon, preserves the save and splits he
     ],
   );
   assert.deepEqual(gearChanges(p, next, next), []);
+});
+
+void test('party vitals flag low HP and distinguish revive, respawn and disconnected states', () => {
+  const ally = combatState().players[1];
+  const hero = ally.deck[ally.active];
+  hero.maxHp = 200;
+  hero.hp = 61;
+  assert.equal(lowHealth(hero), false);
+  hero.hp = 60;
+  assert.equal(lowHealth(hero), true);
+  assert.equal(allyStatus(ally), '');
+  ally.state = 'down';
+  ally.timer = 91;
+  assert.equal(allyStatus(ally), 'Revive · 4s');
+  ally.connected = false;
+  assert.equal(allyStatus(ally), 'Away');
+  ally.connected = true;
+  ally.state = 'dead';
+  assert.equal(allyStatus(ally), 'Respawn · 4s');
+  ally.timer = -1;
+  assert.equal(allyStatus(ally), 'Spectating');
+  ally.state = 'extracted';
+  assert.equal(allyStatus(ally), 'Extracted');
 });
 
 void test('offscreen bearings rotate with the camera, clear UI and prioritize a breached Heartstone', () => {
@@ -147,6 +229,36 @@ void test('unclaimed loot markers belong to one player and clear when the item d
   assert.ok(!compass(s, hero, 1280, 720, 1, () => true, marker).some((c) => c.kind === 'loot'));
   toggleTrack(upper.loot.id);
   assert.equal(markerFor(floor), undefined);
+});
+
+void test('stacked arrivals display one model per floor while every item remains selectable', () => {
+  const { p } = fixture();
+  const stack = Array.from({ length: 1024 }, (_, i) => ({
+    x: 1,
+    y: 0,
+    z: 3,
+    loot: drop(p, { id: 'item-' + i, seed: 95607 * (i + 1) }),
+  }));
+  const items = mapItems(p, stack, 0);
+  const rare = items[0].drop;
+  const ordinary = items.at(-1)!.drop;
+  assert.ok(items[0].gear.tier > items.at(-1)!.gear.tier);
+  const upper = { ...rare, y: 3, loot: { ...rare.loot, id: 'on the bridge' } };
+  const floor = [...stack, upper];
+  const initial = visibleGear(p, floor, 0);
+  assert.equal(initial.length, 2);
+  assert.equal(initial.find((d) => d.y === 0)?.loot, rare.loot);
+  toggleTrack(ordinary.loot.id);
+  try {
+    assert.equal(markerFor(visibleGear(p, floor, 0))?.loot, ordinary.loot);
+    const chosen = visibleGear(p, floor, 0, rare.loot.id);
+    assert.equal(chosen.length, 2);
+    assert.equal(chosen.find((d) => d.targeted)?.loot, rare.loot);
+    assert.equal(visibleGear(p, floor, 0, rare.loot.id), chosen);
+    assert.equal(mapItems(p, floor, 0).length, 1025);
+  } finally {
+    toggleTrack(ordinary.loot.id);
+  }
 });
 
 void test('combat labels avoid the reticle, HUD, other labels and both minimap positions', () => {

@@ -1,0 +1,189 @@
+import { wireProfile } from '../../../packages/db/profiles';
+import { ModeId } from '../../../packages/content/ids';
+import { RuleError } from '../../../packages/progression/loot';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { fromNodeHeaders } from 'better-auth/node';
+import { z } from 'zod';
+import { protocol } from '../../../packages/contracts';
+import type { GameStore } from '../../../packages/db';
+import type { Action, Realm, SocialAction } from '../../../packages/progression';
+import { identifyRequest } from '../observability/tracing';
+import { content } from '../config';
+import type { Availability } from '../availability';
+import { requireStation } from '../stations';
+import { admit, partySettings } from '../admission';
+import { active, rooms, type Service } from '../registry';
+
+type Dependencies = {
+  store: GameStore;
+  session: (headers: Headers) => Promise<{ user: { id: string; name: string } } | null>;
+  redis: {
+    set(key: string, value: string, options: { EX: number }): Promise<unknown>;
+    mGet(keys: string[]): Promise<unknown[]>;
+  };
+  state: Availability;
+  game: Service;
+};
+function failure(msg: string, status = 400) {
+  return new RuleError(msg, status, status === 401 ? 'SIGN_IN' : status === 409 ? 'REFRESH' : 'RULE');
+}
+const realm = z.enum(['eternal', 'seasonal']);
+const common = z.object({ realm });
+const report = z.strictObject({ realm, run: z.uuid() });
+const action = common.extend({
+  request: z.uuid(),
+  action: z.looseObject({ type: z.string().min(1).max(28) }),
+});
+const admission = common.extend({
+  version: z.number(),
+  content: z.string(),
+  choice: z
+    .object({
+      mode: z.int(),
+      map: z.int(),
+      modifiers: z.array(z.int()),
+      difficulty: z.int(),
+      scaling: z.enum(['sync', 'mentor', 'open']).optional(),
+    })
+    .optional(),
+  room: z.string().max(80).optional(),
+  ...partySettings.shape,
+  from: z
+    .strictObject({
+      room: z.string().min(1).max(80),
+      seat: z.string().min(1).max(80).optional(),
+    })
+    .optional(),
+  invite: z.string().max(80).optional(),
+});
+
+async function presence(
+  redis: Dependencies['redis'],
+  id: string,
+  r: Realm,
+  friends: string[],
+  blocked: string[],
+) {
+  const available = [...rooms.values()]
+    .filter((s) => s.visibleTo(id, blocked))
+    .map((s) => s.info(id))
+    .filter(
+      (room) =>
+        room.size &&
+        room.realm === r &&
+        (room.visibility === 'public' || (room.visibility === 'friends' && friends.includes(room.leader))),
+    );
+  const online = friends.length ? await redis.mGet(friends.map((f) => 'here:' + f)) : [];
+  return { rooms: available, online: friends.filter((f, i) => online[i] || active.has(f)) };
+}
+
+/** Resolve identity from the cookie on every protected request. Share room and settlement dependencies with socket admission. */
+export function registerGameRoutes(
+  app: FastifyInstance,
+  { store, session, redis, state, game }: Dependencies,
+) {
+  const { settlements } = game;
+  async function identity(req: FastifyRequest) {
+    const who = await session(fromNodeHeaders(req.headers));
+    if (!who) throw failure('Sign in to continue.', 401);
+    const { id: authId, name } = who.user;
+    identifyRequest(authId);
+    const id = await store.identify(authId, name);
+    return { id, authId };
+  }
+  const heartbeat = (id: string) => redis.set('here:' + id, '1', { EX: 65 });
+  app.register(
+    async (api) => {
+      api.addHook('onRequest', app.rateLimit());
+      api.get('/report', async (req) => {
+        const { id } = await identity(req);
+        const { realm, run } = report.parse(req.query);
+        return store.report(id, realm, run);
+      });
+      api.post('/session', async (req) => {
+        const { id } = await identity(req);
+        const { realm } = common.parse(req.body);
+        await settlements.wait(id, realm, true);
+        const p = await store.profile(id, realm);
+        await heartbeat(id);
+        return {
+          profile: wireProfile(p),
+          active: active.get(id)?.info(),
+          settlementPending: settlements.blocked(id, realm),
+        };
+      });
+      api.post('/status', async (req) => {
+        const { id } = await identity(req);
+        await heartbeat(id);
+        const { realm, revision } = common
+          .extend({ revision: z.int().nonnegative().optional() })
+          .parse(req.body);
+        const { social, profile } = await store.status(id, realm, revision);
+        return {
+          social,
+          profile: profile && wireProfile(profile),
+          ...(await presence(
+            redis,
+            id,
+            realm,
+            social.friends.map((p) => p.id),
+            social.blocked.map((p) => p.id),
+          )),
+        };
+      });
+      api.post('/act', async (req) => {
+        const { id } = await identity(req);
+        const data = action.parse(req.body);
+        await settlements.wait(id, data.realm);
+        requireStation(id, data.realm, 'act', data.action);
+        const room = active.get(id);
+        if (
+          room &&
+          room.host.realm === data.realm &&
+          room.host.config.mode !== ModeId.Headquarters &&
+          !(data.action.type === 'equip' && room.canEquipAfterVictory(id)) &&
+          ['equip', 'deck', 'skills', 'pet', 'tool', 'prestige', 'loadout', 'create'].includes(
+            data.action.type,
+          )
+        )
+          throw failure('Change the active deck at camp or headquarters.');
+        const profile = await state.mutate(() =>
+          store.act(id, data.realm, data.request, data.action as Action),
+        );
+        active.get(id)?.refresh(profile);
+        return wireProfile(profile);
+      });
+      api.post('/social', async (req) => {
+        const { id } = await identity(req);
+        const data = action.parse(req.body);
+        requireStation(id, data.realm, 'social', data.action);
+        const social = await state.mutate(() =>
+          store.interact(id, data.realm, data.request, data.action as SocialAction),
+        );
+        active.get(id)?.updateBlocks(
+          id,
+          social.blocked.map((p) => p.id),
+        );
+        const profile = await store.profile(id, data.realm);
+        active.get(id)?.refresh(profile);
+        return { social, profile: wireProfile(profile) };
+      });
+      api.post('/inspect', async (req) => {
+        const { id } = await identity(req);
+        const { realm, player } = common.extend({ player: z.uuid() }).parse(req.body);
+        return store.inspect(id, realm, player);
+      });
+      api.post('/admit', async (req) => {
+        const opts = admission.parse(req.body);
+        if (opts.version !== protocol || opts.content !== content)
+          throw failure('The game has changed. Refresh this page.', 409);
+        const { id, authId } = await identity(req);
+        if (state.draining && (!opts.room || active.get(id)?.roomId !== opts.room))
+          throw failure('Server is restarting. Try again shortly.', 503);
+        await heartbeat(id);
+        return admit(game, authId, id, opts.realm, opts);
+      });
+    },
+    { prefix: '/api' },
+  );
+}

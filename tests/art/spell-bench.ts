@@ -4,11 +4,11 @@ import { cpus } from 'node:os';
 import { encode } from '@msgpack/msgpack';
 import { delta } from '../../packages/contracts/patch';
 import { initPhysics } from '../../packages/sim';
-import { Director } from '../../apps/client/render/camera';
-import { effects } from '../../apps/client/render/effects';
-import type { Stage, Environment } from '../../apps/client/render/pipeline';
-import { regionStyle } from '../../apps/client/render/regions';
-import { build } from '../../apps/client/render/sculpt';
+import { Director } from '../../apps/client/render/core/camera';
+import { EffectPass } from '../../apps/client/render/core/effects';
+import type { Stage, Environment } from '../../apps/client/render/core/pipeline';
+import { regionStyle } from '../../apps/client/render/world/regions';
+import { build } from '../../apps/client/render/core/sculpt';
 import { assignCasts, replaySockets, spellFrames } from './spells';
 
 await initPhysics();
@@ -33,6 +33,7 @@ console.log(
 );
 function makeReplay(key: string) {
   const frames = spellFrames(key);
+  const effects = new EffectPass();
   const lens = new Director();
   const env: Environment = {
     camera: lens,
@@ -89,7 +90,7 @@ function makeReplay(key: string) {
         env.time = frame.snapshot.tick / 30;
         assignCasts(anchors, frame);
         const start = performance.now();
-        effects(stage, lens, frame, env, frame.snapshot.tick, anchors, mounts);
+        effects.draw(stage, lens, frame, env, frame.snapshot.tick, anchors, mounts);
         ms.push(performance.now() - start);
         peakInstances = Math.max(instances, peakInstances);
         peakBatches = Math.max(peakBatches, batches.size);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sceneSource } from '../apps/client/render/shaders';
-import { surfaceScale } from '../apps/client/render/resolution';
+import { sceneSource } from '../apps/client/render/core/shaders';
+import { surfaceScale } from '../apps/client/render/core/resolution';
 
 await test('Render density follows screen density without changing desktop CSS pixels', () => {
   assert.equal(surfaceScale(1280, 720, 1, 1, false, false, false, true), 1);
@@ -35,6 +35,15 @@ await test('WebGPU render targets remain bounded at 4K, tablet, ultrawide and ex
   }
 });
 
+await test('Opaque instance opacity stays exact across triangles in both scene passes', () => {
+  for (const masked of [false, true])
+    assert.match(sceneSource(masked), /@interpolate\(flat\)\s+tint:\s*vec4f/);
+});
+
+await test('Thin MSAA silhouettes keep vertex pigment in the UNORM range before lighting', () => {
+  for (const masked of [false, true]) assert.match(sceneSource(masked), /saturate\(f\.surface\.rgb\)/);
+});
+
 await test('The opaque shader permits early depth rejection while the masked path clips cutaways and dissolves', () => {
   const count = (masked: boolean) =>
     (
@@ -44,4 +53,10 @@ await test('The opaque shader permits early depth rejection while the masked pat
     ).length;
   assert.equal(count(false), 0);
   assert.equal(count(true), 2);
+  const mask = sceneSource(true);
+  assert.doesNotMatch(sceneSource(false), /u\.passage|threshold\s*>=\s*f\.coverage/);
+  assert.match(mask, /var hidden\s*=\s*threshold\s*>=\s*f\.coverage/);
+  assert.match(mask, /hidden\s*=\s*entering\s*!=\s*\(f\.coverage\s*>\s*2\.5\)/);
+  assert.match(mask, /if\(hidden\)\s*\{discard;/);
+  assert.match(mask, /if\(margin<0\.\)\s*\{discard;/);
 });

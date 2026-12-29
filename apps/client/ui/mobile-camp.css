@@ -54,7 +54,7 @@
   }
   .login :is(.authForm, .check, .callout) {
     overflow: auto;
-    padding: 0.75rem;
+    padding: var(--space-3);
     max-height: none;
   }
   .login :is(.loginActions, .authForm, .check, .callout) > * {
@@ -133,6 +133,13 @@
     min-height: 0;
     min-width: 0;
   }
+  /* The bottom edge of a hero hit area can be outside the clipped
+     preview. Show keyboard focus along both visible sides as well. */
+  .campPins button:focus-visible {
+    box-shadow:
+      inset 2px 0 var(--brass),
+      inset -2px 0 var(--brass);
+  }
   .campStage .campr {
     grid-area: journal;
     width: 100%;
@@ -185,8 +192,8 @@
   }
   .campStage .friendsButton {
     min-height: 38px;
-    gap: 0.5rem;
-    font-size: 1rem;
+    gap: var(--space-2);
+    font-size: var(--text-body);
     white-space: nowrap;
   }
   .campJournal .eventCopy {
@@ -196,7 +203,7 @@
   .campJournal .eventCopy h3 {
     font-size: 1.56rem;
     line-height: 1;
-    margin: 0.25rem 0;
+    margin: var(--space-1) 0;
   }
   .campJournal .eventCopy .kicker {
     font-size: 0.7rem;
@@ -206,7 +213,7 @@
     font-size: 0.88rem;
   }
   .campJournal .campTasks {
-    padding: 0.75rem;
+    padding: var(--space-3);
     gap: 0.58rem;
   }
   .campTasks .taskTitle {
@@ -216,7 +223,7 @@
   .campTasks .challenge {
     gap: 0.45rem;
     min-height: 37px;
-    font-size: 0.9rem;
+    font-size: var(--text-small);
   }
   .campStage .deckStrip {
     position: relative;
@@ -265,7 +272,7 @@
   .campFooter button {
     min-height: 40px;
     gap: 5px;
-    font-size: 0.94rem;
+    font-size: var(--text-label);
   }
 }
 
@@ -328,7 +335,7 @@
     font-size: 13px;
   }
   .camp {
-    background: linear-gradient(#050b17bc, transparent 21% 34%, #06101da3 55%, #060e1eed 79%, #030816);
+    background: linear-gradient(#050b17bc, transparent 21% 34%, #06101da3 55%, #060e1eed 79%, var(--night));
   }
   .camp .wordmark {
     font-size: 1.31rem;
@@ -518,7 +525,7 @@
     grid-column: span 2;
   }
   .campStage .campTasks {
-    padding-top: 0.5rem;
+    padding-top: var(--space-2);
   }
   .campTasks .challenge {
     font-size: 0.81rem;

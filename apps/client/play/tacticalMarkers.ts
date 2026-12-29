@@ -1,6 +1,8 @@
+import { DefenseId } from '../../../packages/content/ids';
 import { defenses, mortarDeadZone } from '../../../packages/content';
 import type { Tower } from '../../../packages/sim/types';
-import type { Ghost } from '../render/api';
+import type { LabelSpace } from './labelSpace';
+import type { Ghost } from '../render/core/api';
 import type { Point } from '../../../packages/content/layout';
 
 const tau = 2 * Math.PI;
@@ -13,6 +15,34 @@ type Pair = { x: number; y: number };
 type Target = Tower | Ghost;
 type Paint = CanvasRenderingContext2D;
 
+/** Scout uses numbered garnet seals. Give a high gate a pointed top,
+ * matching the raised-gate symbol on the compass. */
+export function gateBadge(c: Paint, x: number, y: number, radius: number, number: number, high: boolean) {
+  c.save();
+  c.translate(x, y);
+  c.beginPath();
+  if (high) {
+    c.moveTo(-radius, radius * 0.1);
+    c.lineTo(-radius, -radius * 0.53);
+    c.lineTo(0, -radius * 1.13);
+    c.lineTo(radius, -radius * 0.53);
+    c.lineTo(radius, radius * 0.1);
+    c.arc(0, radius * 0.1, radius, 0, Math.PI);
+  } else c.arc(0, 0, radius, 0, tau);
+  c.closePath();
+  c.fillStyle = '#551f29';
+  c.fill();
+  c.lineWidth = 1.5;
+  c.strokeStyle = high ? gold : '#ffb595';
+  c.stroke();
+  c.fillStyle = '#fff4dd';
+  c.font = '700 ' + Math.round(radius * 1.24) + 'px Manrope';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(String(number), 0, 0.5);
+  c.restore();
+}
+
 export function mapSector(t: Pick<Target, 'yaw' | 'arc' | 'kind' | 'range'>, scale: number) {
   // The overhead lens is north-up (+Z). Canvas angles grow clockwise from +X.
   const forward = t.yaw - Math.PI / 2;
@@ -23,7 +53,7 @@ export function mapSector(t: Pick<Target, 'yaw' | 'arc' | 'kind' | 'range'>, sca
     end: forward + arc * 0.5,
     directional: arc < tau - 0.001,
     outer: t.range * scale,
-    inner: t.kind === 10 ? mortarDeadZone * scale : 0,
+    inner: t.kind === DefenseId.Mortar ? mortarDeadZone * scale : 0,
   };
 }
 
@@ -89,9 +119,13 @@ function pointer(c: Paint, yaw: number, offset: number, color: string, size: num
   c.closePath();
   c.strokeStyle = charcoal;
   c.lineWidth = 1.8;
-  c.stroke();
   c.fillStyle = color;
-  c.fill();
+  // Paths are composited behind labels. Paint the bright face first
+  // in that pass so the outline cannot swallow a compact arrow.
+  const behind = c.globalCompositeOperation === 'destination-over';
+  if (behind) c.fill();
+  c.stroke();
+  if (!behind) c.fill();
   c.restore();
 }
 
@@ -142,43 +176,66 @@ export function mapReticle(c: Paint, p: Pair, active: boolean) {
   c.restore();
 }
 
-export function pathMarkers(c: Paint, lane: Point[], project: (p: Point) => Pair, small: boolean) {
+/** Keep the spacing on the original path when a label covers a turn.
+ * Never move a chevron off its route or stack arrows on a shared approach. */
+export function routeArrows(
+  lane: Point[],
+  project: (p: Point) => Pair,
+  small: boolean,
+  space: LabelSpace,
+  draw: (x: number, y: number, yaw: number, descending: boolean) => void,
+) {
   if (lane.length < 2) return;
-  c.save();
-  c.setLineDash([5, 4]);
-  c.strokeStyle = '#ffcb96e0';
-  c.lineWidth = small ? 1.3 : 1.9;
   let a = project(lane[0]);
-  c.beginPath();
-  c.moveTo(a.x, a.y);
-  for (let j = 1; j < lane.length; j++) {
-    const b = project(lane[j]);
-    c.lineTo(b.x, b.y);
-  }
-  c.stroke();
-  c.setLineDash([]);
   let next = small ? 25 : 38;
   const interval = small ? 58 : 86;
+  const width = small ? 10 : 12;
   for (let j = 1; j < lane.length; j++) {
     const b = project(lane[j]);
     const dx = b.x - a.x,
       dy = b.y - a.y,
       len = Math.hypot(dx, dy);
     while (next < len) {
-      c.save();
-      c.translate(a.x + (dx * next) / len, a.y + (dy * next) / len);
-      pointer(
-        c,
-        Math.atan2(dx, -dy),
-        0,
-        lane[j - 1].y > lane[j].y + 0.02 ? '#ffe098' : '#ffb383',
-        small ? 4.1 : 5,
-      );
-      c.restore();
+      const x = a.x + (dx * next) / len,
+        y = a.y + (dy * next) / len;
+      if (space.place(x, y, width, width) != null)
+        draw(x, y, Math.atan2(dx, -dy), lane[j - 1].y > lane[j].y + 0.02);
       next += interval;
     }
     next -= len;
     a = b;
   }
+}
+
+export function pathMarkers(
+  c: Paint,
+  lanes: Point[][],
+  project: (p: Point) => Pair,
+  small: boolean,
+  space: LabelSpace,
+) {
+  // All tower, player and map labels have claimed their screen area. Keep
+  // the dotted routes underneath them, even on a crowded tactical map.
+  c.save();
+  c.globalCompositeOperation = 'destination-over';
+  const arrow = (x: number, y: number, yaw: number, descending: boolean) => {
+    c.save();
+    c.translate(x, y);
+    pointer(c, yaw, 0, descending ? '#ffe098' : '#ffb383', small ? 4.5 : 5);
+    c.restore();
+  };
+  for (const lane of lanes) routeArrows(lane, project, small, space, arrow);
+  c.setLineDash([5, 4]);
+  c.strokeStyle = '#ffcb96e0';
+  c.lineWidth = small ? 1.3 : 1.9;
+  c.beginPath();
+  for (const lane of lanes) {
+    for (let j = 0; j < lane.length; j++) {
+      const p = project(lane[j]);
+      if (j === 0) c.moveTo(p.x, p.y);
+      else c.lineTo(p.x, p.y);
+    }
+  }
+  c.stroke();
   c.restore();
 }

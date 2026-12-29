@@ -1,8 +1,9 @@
+import { chromeOptions, configureDebugGraphics } from './browser.chrome';
 import assert from 'node:assert/strict';
 import { chromium, type BrowserContextOptions, type Locator, type Page } from 'playwright-core';
 
 type Scenario = (
-  create: (options?: BrowserContextOptions) => Promise<Page>,
+  create: (options?: BrowserContextOptions, nativeGraphics?: boolean) => Promise<Page>,
   step: (label: string) => void,
 ) => Promise<void>;
 
@@ -17,26 +18,26 @@ if (
   throw Error('Use npm run test:browser:accounts to start a private test server.');
 
 export async function scenario(label: string, run: Scenario) {
-  const browser = await chromium.launch({
-    channel: process.env.CHROME_CHANNEL || 'chrome',
-    headless: true,
-    args: [
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-      ...(process.env.DEBUG_WEBGPU ? ['--enable-unsafe-webgpu'] : []),
-    ],
-  });
+  const browser = await chromium.launch(chromeOptions());
+  const browsers = [browser];
   let checkpoint = 'starting browser';
   let faults = 0;
   const statuses: number[] = [];
-  const create = async (options?: BrowserContextOptions) => {
-    const p = await browser.newPage({
+  const create = async (options?: BrowserContextOptions, nativeGraphics = false) => {
+    // A busy software GPU queue in headquarters can starve the next guest's
+    // adapter request. Give simultaneous software players independent queues.
+    let instance = browser;
+    if (process.env.DEBUG_WEBGPU === 'swiftshader' && browser.contexts().length) {
+      instance = await chromium.launch(chromeOptions());
+      browsers.push(instance);
+    }
+    const p = await instance.newPage({
       viewport: { width: 1280, height: 720 },
       ...options,
       acceptDownloads: false,
     });
     p.setDefaultTimeout(15500);
+    await configureDebugGraphics(p, nativeGraphics);
     p.on('pageerror', (error) => {
       faults++;
       const kind =
@@ -90,7 +91,7 @@ export async function scenario(label: string, run: Scenario) {
       `${label} failed while ${checkpoint} (${category ?? name}, ${at ?? 'no source'}, ${faults} page errors, HTTP failures ${statuses.join(',') || 'none'}).`,
     );
   } finally {
-    await browser.close();
+    await Promise.all(browsers.map((b) => b.close()));
   }
 }
 export const button = (container: Page | Locator, name: string | RegExp) =>

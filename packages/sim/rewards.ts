@@ -1,3 +1,18 @@
+import { EnemyId, ModeId } from '../content';
+import {
+  balance,
+  chestCounts,
+  chestGrade,
+  crownShards,
+  economy,
+  killChance,
+  roundedDropCount,
+  senseEffects,
+  waveGold,
+} from '../progression/economy';
+import { clearPrompt } from './cues';
+import { assault } from '../content/assault';
+import { ModifierId } from '../content/ids';
 import {
   at,
   defenseReport,
@@ -13,7 +28,7 @@ import {
 } from './arena';
 import { groundAt, type Point } from '../content/layout';
 import { clamp, dist2, HZ } from './move';
-import type { Loot, Reward } from './types';
+import type { Drop, Loot, Reward } from './types';
 
 function rollId(a: Arena, n: number) {
   // Rotate a unique run UUID suffix. A deterministic fixture can replay the
@@ -23,24 +38,128 @@ function rollId(a: Arena, n: number) {
   const suffix = ((parseInt(text.slice(24), 16) + n) >>> 0).toString(16).padStart(8, '0');
   return a.config.runId.slice(0, -8) + suffix;
 }
-export function rollLoot(a: Arena, boss = -1, extra = 0): Loot {
-  const serial = a.uid();
-  return {
+/**
+ * Derive the samples for one recipient and event. Record the wave, region and eligible party at drop
+ * time. Extra adds percentage points to the rarity bonus.
+ */
+export function rollLoot(
+  a: Arena,
+  m: Member,
+  boss = -1,
+  extra = 0,
+  purpose = 'fixture',
+  event?: number,
+  index = 0,
+  tags: Pick<Loot, 'source' | 'minimum' | 'grade'> = { source: boss >= 0 ? 'boss' : 'enemy' },
+): Loot {
+  const serial = a.rewardId();
+  const loot: Loot = {
+    ...tags,
     id: rollId(a, serial),
-    seed: Math.floor(a.roll() * 0x100000000),
+    seed: a.streams.equipment(purpose, m.view.id, event ?? serial, index),
+    secondarySeed: a.streams.secondary(purpose, m.view.id, event ?? serial, index),
     map: a.world.map,
     wave: a.world.wave,
     boss,
     bonus: a.rewardBonus + extra,
     party: [...a.members.values()].filter(inPlay).map((m) => m.view.id),
   };
+  if (m.lootContext) loot.roll = m.lootContext(loot);
+  return loot;
 }
+
+/** Choose one existing melee troop. The choice cannot change a queue, path, stat or combat draw. */
+export function markCarrier(a: Arena) {
+  const c = economy.carrier;
+  const limit = a.world.waves || c.endlessWindow;
+  const wave =
+    c.firstWave + Math.floor((a.streams.carrier('wave', '', 0) / 2 ** 32) * (limit - c.firstWave + 1));
+  if (a.world.wave !== wave || a.training) return;
+  const candidates = a.queue.filter((e) => e.kind === EnemyId.Grunt && e.boss < 0);
+  const event = candidates[Math.floor((a.streams.carrier('troop', '', wave) / 2 ** 32) * candidates.length)];
+  if (event) event.carrier = true;
+}
+
+/** Check physical arrival even when the carrier is stunned, taunted or busy winding up. */
+export function checkCarrier(a: Arena, e: EnemyState) {
+  if (a.activity.rules.weaponsOnly) return;
+  const core = a.world.objectives[a.scene.routes[e.view.lane]];
+  if (core && dist2(e.view, core) <= economy.carrier.reach ** 2) {
+    delete a.world.carrier;
+    a.announce('The carrier reached the Heartstone. Treasure lost.');
+  }
+}
+
+function waveBudget(a: Arena) {
+  const { map, wave, waves } = a.world;
+  return waveGold(a.mode, map, a.config.difficulty, wave, waves, a.rewardBonus);
+}
+
+function modifiers(m: Member) {
+  const roll = m.lootContext?.();
+  return senseEffects(roll?.sense, roll?.strength);
+}
+
+function groundRewards(a: Arena, m: Member, e: EnemyState) {
+  const { difficulty } = a.config;
+  const { boss, elite, id } = e.view;
+  const who = m.view.id;
+  const result: Loot[] = [];
+  if (boss >= 0) {
+    const extra = (e.secret ? economy.boss.echo : 0) + (a.mode === ModeId.BossHunt ? economy.boss.hunt : 0);
+    for (let copy = 0; copy < a.rewardCopies; copy++) {
+      // Only the designated roll can advance pity. A signature is additional
+      // to the three ordinary Rare+ rolls, never a replacement for one.
+      const first = rollLoot(a, m, boss, extra, 'signature', e.serial, copy, { source: 'boss', minimum: 2 });
+      result.push(first);
+      for (let j = first.roll?.signature ? 0 : 1; j < economy.boss.count; j++)
+        result.push(rollLoot(a, m, -1, extra, 'boss-' + copy, e.serial, j, { source: 'boss', minimum: 2 }));
+    }
+  } else if (
+    a.streams.equipment('chance', who, e.serial) / 2 ** 32 <
+    killChance(difficulty, elite, a.playersAtStart, e.credit)
+  ) {
+    for (let i = 0; i < a.rewardCopies; i++) result.push(rollLoot(a, m, -1, 0, 'enemy', e.serial, i));
+  }
+  if (a.world.carrier === id) {
+    const count = roundedDropCount(
+      economy.carrier.count * balance(difficulty).density * modifiers(m).carrier,
+      a.streams.carrier('quantity', who, e.serial) / 2 ** 32,
+    );
+    for (let i = 0; i < count * a.rewardCopies; i++)
+      result.push(rollLoot(a, m, -1, 0, 'carrier', e.serial, i, { source: 'carrier', minimum: 1 }));
+  }
+  if (!result.length) return;
+  const point = landing(a, e.view);
+  for (const loot of result) m.data.drops.push({ ...point, loot });
+}
+
+function waveChest(a: Arena, m: Member) {
+  const { wave, waves } = a.world;
+  if (wave === waves) return;
+  const survival = a.activity.rules.weaponsOnly;
+  const grade = chestGrade(survival, m.deaths > 0, survival ? !!m.waveHurt : a.coreDamaged);
+  const counts = chestCounts(a.config.difficulty, grade);
+  for (const [minimum, n] of counts.entries()) {
+    if (!n) continue;
+    const count = roundedDropCount(n, a.streams.equipment('chest-count', m.view.id, wave, minimum) / 2 ** 32);
+    for (let i = 0; i < count * a.rewardCopies; i++)
+      m.data.risk.push(
+        rollLoot(a, m, -1, economy.chest.waveBonus * wave, 'chest-' + minimum, wave, i, {
+          source: 'wave',
+          minimum,
+          grade,
+        }),
+      );
+  }
+}
+
 function bank(a: Arena, m: Member, result: Reward['result'], loot: Loot[]) {
   // Pickup receipts avoid sharing pending earnings with the next checkpoint.
   const awards = result === 'pickup' ? earnings() : m.earn;
   if (result !== 'pickup') m.earn = earnings();
   if (a.training) awards.secrets = m.earn.secrets.splice(0);
-  const key = result + '-' + a.uid();
+  const key = result + '-' + a.rewardId();
   for (const table of [awards.weapons, awards.defenses]) {
     for (const id of Object.keys(table)) table[Number(id)] = Math.max(1, Math.round(table[Number(id)]));
   }
@@ -48,6 +167,7 @@ function bank(a: Arena, m: Member, result: Reward['result'], loot: Loot[]) {
   awards.xp = Math.round(awards.xp);
   const secured = m.data.secured!;
   secured.count += loot.length;
+  if (awards.shards) secured.shards = (secured.shards ?? 0) + awards.shards;
   for (const key of ['xp', 'gold', 'essence', 'crystals', 'valor'] as const) secured[key] += awards[key];
   a.rewards.push({
     key,
@@ -67,8 +187,13 @@ function bank(a: Arena, m: Member, result: Reward['result'], loot: Loot[]) {
   });
   m.data.banked.push(...loot);
   // Older receipts are in durable inventory and no longer needed in room patches.
-  if (m.data.banked.length > 96) m.data.banked.splice(0, m.data.banked.length - 96);
+  if (m.data.banked.length > economy.storage.receipts)
+    m.data.banked.splice(0, m.data.banked.length - economy.storage.receipts);
 }
+/**
+ * Credit a cache once per seat and location. Training banks the discovery immediately. Combat holds
+ * it for wave completion. Return false on a repeat visit.
+ */
 export function foundSecret(a: Arena, m: Member, index: number) {
   const key = a.training ? index : a.world.map * 10 + index;
   if (m.secrets.has(key)) return false;
@@ -78,21 +203,48 @@ export function foundSecret(a: Arena, m: Member, index: number) {
     bank(a, m, 'pickup', []);
   } else {
     m.pendingCaches++;
-    if (a.mode !== 1) m.view.mana += 40;
+    if (!a.activity.rules.weaponsOnly) m.view.mana += 40;
     a.announce('A sealed cache answers. An echo stirs beyond the gate.');
   }
   return true;
 }
-export function claim(a: Arena, m: Member, id: string): string | null {
-  const i = m.data.drops.findIndex((d) => d.loot.id === id);
-  if (i < 0) return 'This drop is unavailable.';
-  const drop = m.data.drops[i];
-  if (dist2(m.view, drop) > 12.25) return 'Move closer to collect the drop.';
-  m.data.drops.splice(i, 1);
-  if (a.risk) m.data.risk.push(drop.loot);
-  else bank(a, m, 'pickup', [drop.loot]);
+/**
+ * Collect a private drop within 3.5 metres. Bank safe pickups or hold risky ones for settlement.
+ * Return null on success or a message if the drop is unavailable or too far away.
+ */
+export function claim(a: Arena, m: Member, id: string, nearby = false): string | null {
+  const data = m.data;
+  const drop = data.drops.find((d) => d.loot.id === id);
+  if (!drop) return 'This drop is unavailable.';
+  if (!reachableDrop(a, m, drop)) return 'Move closer with a clear path to collect the drop.';
+  const picks = new Set([id]);
+  const loot = [drop.loot];
+  if (nearby) {
+    // Use the last prompt as a ceiling. Never sweep up a fresh arrival or
+    // grant anything the player has since moved away from or lost sight of.
+    for (const key of data.pickupIds ?? []) {
+      if (picks.size >= economy.storage.pickup) break;
+      if (picks.has(key)) continue;
+      const next = data.drops.find((d) => d.loot.id === key);
+      if (next && reachableDrop(a, m, next)) {
+        picks.add(key);
+        loot.push(next.loot);
+      }
+    }
+  }
+  data.drops = data.drops.filter((d) => !picks.has(d.loot.id));
+  if (data.pickupIds) {
+    data.pickupIds = data.pickupIds.filter((key) => !picks.has(key));
+    if (!data.pickupIds.length) clearPrompt(data);
+  }
+  if (a.risk && a.world.phase !== 'postmatch') data.risk.push(...loot);
+  else bank(a, m, 'pickup', loot);
   return null;
 }
+/**
+ * Move loss protection to one collected at-risk roll. Return a rejection without changing the
+ * selection for a safe activity or unknown item, otherwise return null.
+ */
 export function protect(a: Arena, m: Member, id: string) {
   if (!a.risk) return 'This activity already secures your rewards.';
   if (!m.data.risk.some((l) => l.id === id)) return 'Collect that item before protecting it.';
@@ -114,6 +266,20 @@ export function landing(a: Arena, where: Point) {
   return y <= 0.23 && a.nav.blocked(x, z) ? a.nav.nearest({ x, y, z }) : { x, y, z };
 }
 
+// A density such as 3× gives a third of a kill's credit. Floating-point
+// drift near an integer must neither delay a mana point nor mint extra gold.
+const creditTolerance = 1e-8;
+
+function grantMana(m: Member, mana: number, credit: number) {
+  // Carry fractional mana privately so larger parties still receive the same
+  // construction budget without granting one whole mana for every extra kill.
+  const value = Math.max(1, Math.round(mana * bonus(buildOf(m).stats ?? {}, 'mana')));
+  const accrued = value * credit + (m.manaRemainder ?? 0);
+  const whole = Math.floor(accrued + creditTolerance);
+  m.view.mana += whole;
+  m.manaRemainder = Math.max(0, accrued - whole);
+}
+
 /** Kills grant team XP once. Only the credited source earns proficiency. */
 export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
   if (a.training) return;
@@ -129,59 +295,72 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
   a.world.heat[coord(foe.z) * 16 + coord(foe.x)]++;
   // Summoned enemies are valid kill/assist targets but cannot farm more drops.
   if (e.bonusSpawn) return;
-  const group = Math.pow(Math.max(1, a.playersAtStart), 0.43);
+  a.onKill?.(a.world.wave, foe.boss, foe.elite);
+  const group = Math.pow(Math.max(1, a.playersAtStart), economy.kill.partyExponent);
+  const killGold = boss ? 0 : (waveBudget(a).kill * e.credit) / group;
   const worth = boss ? 42 : foe.elite ? 5 : 1;
   // Preserve a modest co-op bonus while offsetting extra spawns in larger parties.
-  const share = boss ? 1 : Math.pow(1 + 0.23 * (a.playersAtStart - 1), -0.72);
-  const mana = ((boss ? 40 : foe.elite ? 11 : 4) / group) * (a.has(1) ? 0.7 : 1);
-  if (a.mode !== 1) a.fx('mana', at(foe, 0.7), 0.4, 11, { to: at(caster.view, 0.9) });
+  const share = boss ? 1 : Math.pow(1 + assault.additionalSeat * (a.playersAtStart - 1), -0.72) * e.credit;
+  const mana = ((boss ? 40 : foe.elite ? 11 : 4) / group) * (a.has(ModifierId.Drought) ? 0.7 : 1);
+  if (!a.activity.rules.weaponsOnly) a.fx('mana', at(foe, 0.7), 0.4, 11, { to: at(caster.view, 0.9) });
   for (const m of a.members.values()) {
     if (!inPlay(m)) continue;
-    if (a.mode !== 1) m.view.mana += Math.max(1, Math.round(mana * bonus(buildOf(m).stats ?? {}, 'mana')));
+    if (!a.activity.rules.weaponsOnly) {
+      grantMana(m, mana, e.credit);
+    }
     m.earn.xp += worth * share * (1 + Math.min(3, a.config.difficulty * 0.22));
-    m.earn.gold += worth * share;
+    m.earn.gold += killGold * modifiers(m).gold;
     m.earned = true;
     if (boss) {
       m.earn.bosses.push(foe.boss);
-      m.earn.crystals += a.config.difficulty >= 2 ? 2 : 1;
-      m.earn.essence += 10;
+      if (!e.secret) m.foughtBoss = true;
+      const b = economy.boss;
+      m.earn.crystals += a.config.difficulty >= b.crystalFrom ? b.hardCrystals : b.crystals;
+      m.earn.essence += b.essence;
     } else {
       m.earn.kills[foe.kind] = (m.earn.kills[foe.kind] ?? 0) + 1;
-      if (a.roll() < 0.08) m.earn.essence++;
+      if (a.streams.secondary('essence', m.view.id, e.serial) / 2 ** 32 < economy.kill.essence * e.credit)
+        m.earn.essence++;
     }
-    const dropRate = (foe.elite ? 0.11 : 0.026) / group;
-    if (boss || a.roll() < dropRate) {
-      m.data.drops.push({
-        ...landing(a, foe),
-        loot: rollLoot(a, foe.boss, (e.secret ? 50 : 0) + (a.mode === 2 ? 20 : 0)),
-      });
-    }
+    groundRewards(a, m, e);
   }
+  if (a.world.carrier === foe.id) delete a.world.carrier;
 }
 
-/** Invisible private rolls are not exposed to the public snapshot. */
-export function collectNearby(a: Arena, m: Member) {
-  for (let i = m.data.drops.length - 1; i >= 0; i--) {
-    const d = m.data.drops[i];
-    if (dist2(m.view, d) <= 10 && m.auto(d.loot)) claim(a, m, d.loot.id);
-  }
+/** Use the same body-to-item trace for the private prompt and both collection paths. */
+export function reachableDrop(a: Arena, m: Member, drop: Drop) {
+  return dist2(m.view, drop) <= 3.5 ** 2 && a.physics.clear(at(m.view, 1.3), at(drop, 0.53));
 }
+/**
+ * Bank only collected equipment and wave earnings. Risky runs checkpoint after each fifth wave.
+ * The final wave leaves its earnings for the victory grant.
+ */
 export function closeWave(a: Arena, m: Member) {
-  if (a.mode !== 1) m.view.mana += Math.round((a.has(1) ? 56 : 80) * bonus(buildOf(m).stats ?? {}, 'mana'));
+  if (!a.activity.rules.weaponsOnly)
+    m.view.mana += Math.round((a.has(ModifierId.Drought) ? 56 : 80) * bonus(buildOf(m).stats ?? {}, 'mana'));
   m.earn.xp += 16;
-  m.earn.gold += 12;
-  m.earn.essence += 3;
+  m.earn.gold += waveBudget(a).clear * modifiers(m).gold;
+  m.earn.essence += economy.rewards.waveEssence;
+  const shards = m.foughtBoss ? crownShards(a.config.difficulty) : 0;
+  if (shards) m.earn.shards = (m.earn.shards ?? 0) + shards;
+  waveChest(a, m);
   // Only defeating the echo and completing its wave opens a sealed cache.
   for (let n = 0; n < m.pendingCaches; n++) {
     m.earn.secrets.push(a.world.map);
-    m.earn.essence += 12;
-    m.data.risk.push(rollLoot(a, -1, 35));
+    m.earn.essence += economy.rewards.secretEssence;
+    for (let i = 0; i < a.rewardCopies; i++)
+      m.data.risk.push(
+        rollLoot(a, m, -1, economy.chest.cacheBonus, 'cache-' + n, a.world.wave, i, { source: 'cache' }),
+      );
   }
   m.pendingCaches = 0;
-  m.data.risk.push(...m.data.drops.splice(0).map((d) => d.loot));
-  if (a.risk && a.world.wave % 5 !== 0) return;
+  if (a.risk && a.world.wave % a.activity.rules.checkpointEvery !== 0) return;
   if (a.world.wave !== a.world.waves) settle(a, m, 'checkpoint');
 }
+/**
+ * Apply loss or success rules once to this seat’s outstanding earnings and enqueue a grant. A risky
+ * loss preserves only the protected roll. Database staging and credit happen later.
+ */
 export function settle(
   a: Arena,
   m: Member,
@@ -191,22 +370,33 @@ export function settle(
   const success = result === 'victory' || result === 'extract' || result === 'checkpoint';
   const loss = a.risk && !success;
   if (result === 'leave' && !m.earned && m.data.drops.length + m.data.risk.length === 0) return;
-  m.data.risk.push(...m.data.drops.splice(0).map((d) => d.loot));
-  const total = m.data.risk.length;
+  const total = m.data.risk.length + m.data.drops.length;
+  // Empty ground stays empty on defeat or extraction. Victory keeps the room
+  // open so players can still choose equipment after the settlement commits.
+  if (!success || result === 'extract') {
+    m.data.drops.length = 0;
+    clearPrompt(m.data);
+  }
   const loot = m.data.risk.splice(0).filter((l) => !loss || m.data.protectedId === l.id);
   if (loss) {
     m.earn = earnings();
     m.data.secured!.lost += total - loot.length;
   }
   if (result === 'victory') {
-    m.earn.gold += 65;
     m.earn.xp += 90;
-    m.earn.essence += 15;
-    m.earn.valor += a.config.mode === 5 ? 5 : 3;
-    loot.push(rollLoot(a, -1, 30));
+    m.earn.essence += economy.rewards.victoryEssence;
+    m.earn.valor +=
+      a.config.mode === ModeId.DailyChallenge ? economy.rewards.dailyValor : economy.rewards.valor;
+    for (let i = 0; i < a.rewardCopies * economy.chest.victory; i++)
+      loot.push(
+        rollLoot(a, m, -1, economy.chest.victoryBonus, 'victory', a.world.wave, i, {
+          source: 'victory',
+          minimum: 1,
+        }),
+      );
   }
-  m.earn.gold = Math.ceil(m.earn.gold * (1 + (a.rewardBonus + Math.min(90, a.config.difficulty * 10)) / 100));
-  if (a.config.scaling === 'mentor' && m.build.some((h) => h.level > a.syncLevel) && success) m.earn.valor++;
+  if (a.config.scaling === 'mentor' && m.build.some((h) => h.level > a.syncLevel) && success)
+    m.earn.valor += economy.mission.mentorValor;
   bank(a, m, result, loot);
   m.data.protectedId = '';
 }

@@ -1,6 +1,7 @@
+import { Scenery } from '../../apps/client/render/world/realms/scenery';
 import { getRenderTaskGpuTimings, setRenderTaskGpuTimingEnabled, waitForGpuIdle } from '@babylonjs/lite';
-import { bindRenderer } from '../../apps/client/render/index';
-import { makePipeline } from '../../apps/client/render/pipeline';
+import { bindRenderer } from '../../apps/client/render/core/index';
+import { makePipeline } from '../../apps/client/render/core/pipeline';
 import { initPhysics } from '../../packages/sim';
 import { spellFrames, type CombatView } from './spells';
 
@@ -17,7 +18,7 @@ const stage = await makePipeline(
 await initPhysics();
 let frames: CombatView[] = [];
 let time = 0;
-const renderer = bindRenderer(canvas, stage, multisample, () => time);
+const renderer = bindRenderer(canvas, stage, multisample, new Scenery(), () => time);
 const profile = params.has('profile');
 if (profile) await setRenderTaskGpuTimingEnabled(stage.engine, true);
 // Optional production labels, using only the disposable local fixture.
@@ -44,10 +45,10 @@ async function render(tick: number, save: boolean) {
   const prior = profile ? getRenderTaskGpuTimings(stage.engine).frameIndex : 0;
   time += 1000 / 30;
   const start = performance.now();
-  renderer.frame(view);
+  if (!renderer.frame(view)) throw Error('Skipped capture frame');
   const cpu = performance.now() - start;
   labels?.(view);
-  if (labels && save) await waitForGpuIdle(stage.engine);
+  if (stage.pending || (labels && save)) await waitForGpuIdle(stage.engine);
   const image = save && !labels ? canvas.toDataURL('image/png').split(',')[1] : '';
   if (!profile) return { image, cpu, ...renderer.stats() };
   await waitForGpuIdle(stage.engine);

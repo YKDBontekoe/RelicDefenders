@@ -1,11 +1,20 @@
-import { ColyseusSDK, type Room, type SeatReservation } from '@colyseus/sdk';
+import { unpackPrivate, type PrivateFrame } from '../../packages/contracts/private';
+import { telemetry } from './telemetry';
+import { ServiceError } from './serviceError';
+import { ModeId, RegionId } from '../../packages/content/ids';
+import { isParty, isChat } from './validate';
+import { countdown } from './maintenance';
+import { CloseCode, ColyseusSDK, type Room, type SeatReservation } from '@colyseus/sdk';
 import { decode } from '@msgpack/msgpack';
 import { batch } from '@preact/signals';
 import {
   protocol,
+  canTravel,
+  switchedParty,
   type Admission,
-  type Intent,
   type Party,
+  type PartySettings,
+  type Intent,
   type Receipt,
   type RunChoice,
 } from '../../packages/contracts';
@@ -25,6 +34,7 @@ import {
   notices,
   page,
   party,
+  partyName,
   pingMs,
   pocket,
   previousRoom,
@@ -42,13 +52,27 @@ import {
   wheelOpen,
 } from './store';
 import { predict, receive, resetPrediction } from './play/prediction';
+import { staleCast } from './play/feedback';
 import { setVoiceRoom, stopVoice, syncVoice } from './play/voice';
 
 declare const __CONTENT__: string;
 let room: Room | undefined,
+  switching: Room | undefined,
   reconnecting = false,
   generation = 0;
 let pingTimer = 0;
+type MissionEvents = { run: () => void; wave: () => void };
+let events: MissionEvents | undefined;
+export function onMissionChange(callbacks: MissionEvents) {
+  events = callbacks;
+}
+function notifyRoster(prev: Snapshot, s: Snapshot) {
+  if (prev.players.length === s.players.length && prev.players.every((p, i) => p.id === s.players[i].id))
+    return;
+  for (const p of prev.players) if (!s.players.some((m) => p.id === m.id)) toast(p.name + ' left the party.');
+  for (const p of s.players)
+    if (!prev.players.some((m) => p.id === m.id)) toast(p.name + ' joined the party.');
+}
 function publish(s: Snapshot) {
   const prev = snap.peek();
   if (!prev || prev.config.runId !== s.config.runId) {
@@ -58,12 +82,15 @@ function publish(s: Snapshot) {
     mapView.value = chatOpen.value = wheelOpen.value = false;
     status.value = '';
     go('play', true);
-    window.dispatchEvent(new Event('rd-run'));
-  }
+    events?.run();
+  } else notifyRoster(prev, s);
   if (prev && prev.wave !== s.wave) mapView.value = false;
-  if (prev?.phase === 'prep' && s.phase === 'combat') {
+  const secured = s.phase === 'postmatch' && prev?.phase !== s.phase;
+  if (secured) notices.value = notices.peek().filter((n) => !staleCast(s.phase, n.text));
+  if (secured || (prev?.phase === 'prep' && s.phase === 'combat')) {
     mapView.value = false;
-    window.dispatchEvent(new Event('rd-wave'));
+    wheelOpen.value = false;
+    events?.wave();
   }
   receive(s);
   snap.value = s;
@@ -76,37 +103,33 @@ function publish(s: Snapshot) {
     }
   }
 }
-async function connect(admission: Partial<Admission>, key: number) {
-  const ticket = await request<SeatReservation>('admit', {
-    ...admission,
-    realm: realm.peek(),
-    content: __CONTENT__,
-    version: protocol,
-  });
-  const sdk = new ColyseusSDK(location.origin);
-  const client = await sdk.consumeSeatReservation(ticket);
-  if (key !== generation) {
-    void client.leave();
-    return;
+function receiveParty(data: Party) {
+  const prior = party.peek();
+  if (prior?.id !== data.id) {
+    if (profile.peek()?.id !== data.leader) toast('You joined ' + data.host + '’s party.');
+  } else {
+    if (prior.leader !== data.leader)
+      toast(
+        data.leader === profile.peek()?.id
+          ? 'You are now the party leader.'
+          : data.host + ' now leads the party.',
+      );
+    if (prior.visibility !== data.visibility)
+      toast(
+        'Party privacy · ' +
+          (data.visibility === 'friends'
+            ? 'Friends only'
+            : data.visibility === 'public'
+              ? 'Public'
+              : 'Private'),
+      );
   }
-  room = client;
-  client.reconnection.enabled = false;
-  client.onError((_, reason) => toast(reason || 'Room connection interrupted.', true));
-  client.onLeave(() => {
-    if (key !== generation || room !== client) return;
-    room = undefined;
-    connected.value = false;
-    stopVoice();
-    clearInterval(pingTimer);
-    void restore(client.roomId, key);
-  });
-  resetPrediction();
-  client.onMessage('party', (data: Party) => {
-    party.value = data;
-    syncVoice(data.voice);
-    if (!destination.peek() || page.peek() !== 'world') destination.value = data.choice;
-  });
-  client.onMessage('profile', apply);
+  party.value = data;
+  countdown(data.maintenance?.seconds);
+  syncVoice(data.voice);
+  if (!destination.peek() || page.peek() !== 'world') destination.value = data.choice;
+}
+function subscribeFrames(client: Room, current: () => boolean) {
   // Frames are ordered, but a client without a valid baseline must wait for a
   // keyframe. Never apply subsequent index patches against the wrong array.
   let publicGap = false,
@@ -116,10 +139,11 @@ async function connect(admission: Partial<Admission>, key: number) {
     const now = performance.now();
     if (now - lastRequest < 300) return;
     lastRequest = now;
+    telemetry.event('sync_failure');
     client.send('resync');
   }
   function frame(kind: 's' | 'd' | 'p' | 'q', data: Uint8Array) {
-    if (key !== generation || room !== client) return;
+    if (!current()) return;
     if ((kind === 'd' && publicGap) || (kind === 'q' && privateGap)) {
       recover();
       return;
@@ -133,7 +157,7 @@ async function connect(admission: Partial<Admission>, key: number) {
       } else if (kind === 'q') {
         const prev = pocket.peek();
         decoded = prev && applyPrivateDelta(prev, value as PrivatePatch);
-      } else decoded = value as Snapshot | PrivateState;
+      } else decoded = kind === 'p' ? unpackPrivate(value as PrivateFrame) : (value as Snapshot);
     } catch {
       // A missing subtree or undecodable payload also invalidates the baseline.
       decoded = undefined;
@@ -150,18 +174,89 @@ async function connect(admission: Partial<Admission>, key: number) {
   }
   for (const kind of ['s', 'd', 'p', 'q'] as const)
     client.onMessage(kind, (data: Uint8Array) => frame(kind, data));
+}
+async function connect(admission: Partial<Admission>, key: number) {
+  const ticket = await request<SeatReservation>('admit', {
+    ...admission,
+    realm: realm.peek(),
+    content: __CONTENT__,
+    version: protocol,
+  });
+  if (key !== generation) return;
+  const sdk = new ColyseusSDK(location.origin);
+  const client = await sdk.consumeSeatReservation(ticket);
+  if (key !== generation) {
+    void client.leave();
+    return;
+  }
+  const previous = party.peek();
+  if (admission.from || (previous && previous.id !== client.roomId)) {
+    // Keep the original room running until the new server has accepted the seat.
+    // Neither chat history nor replication baselines may cross party boundaries.
+    batch(() => {
+      snap.value = undefined;
+      pocket.value = undefined;
+      party.value = undefined;
+      messages.value = [];
+      receipts.value = [];
+      previousRoom.value = undefined;
+      mapView.value = chatOpen.value = wheelOpen.value = false;
+      go('play', true);
+    });
+  }
+  room = client;
+  if (!admission.room) partyName.value = '';
+  pingMs.value = 0;
+  const current = () => room === client && key === generation;
+  client.reconnection.enabled = false;
+  client.onError((_, reason) => {
+    if (current()) toast(reason || 'Room connection interrupted.', true);
+  });
+  client.onLeave((code) => {
+    if (key !== generation || room !== client) return;
+    room = undefined;
+    connected.value = false;
+    stopVoice();
+    clearInterval(pingTimer);
+    if (switching === client || code === switchedParty) return;
+    if (code === CloseCode.SERVER_SHUTDOWN && party.peek()?.maintenance) void leave();
+    else {
+      telemetry.event('interrupted');
+      void restore(client.roomId, key);
+    }
+  });
+  resetPrediction();
+  client.onMessage('party', (data: unknown) => {
+    if (current() && isParty(data)) receiveParty(data);
+  });
+  client.onMessage('profile', (p) => {
+    if (current()) apply(p);
+  });
+  subscribeFrames(client, current);
   client.onMessage('receipt', (r: Receipt) => {
+    if (!current()) return;
     if (!receipts.peek().some((entry) => entry.key === r.key)) receipts.value = [...receipts.peek(), r];
     if (r.result === 'checkpoint' || r.result === 'extract')
       toast('Rewards banked · ' + r.count + ' items · ' + r.gold + ' gold');
   });
-  client.onMessage('reject', (msg: string) =>
-    toast(msg, true, page.peek() === 'play' && snap.peek()?.phase === 'combat'),
-  );
-  client.onMessage('chat', (entry) => (messages.value = [...messages.peek().slice(-60), entry]));
+  client.onMessage('reject', (msg: string) => {
+    const phase = snap.peek()?.phase;
+    if (current() && !staleCast(phase, msg)) toast(msg, true, page.peek() === 'play' && phase === 'combat');
+  });
+  client.onMessage('chat', (entry: unknown) => {
+    if (current() && isChat(entry)) messages.value = [...messages.peek().slice(-60), entry];
+  });
   setVoiceRoom(client);
   clearInterval(pingTimer);
-  pingTimer = window.setInterval(() => client.ping((ms) => (pingMs.value = Math.round(ms))), 2800);
+  pingTimer = window.setInterval(
+    () =>
+      client.ping((ms) => {
+        if (!current()) return;
+        telemetry.ping(ms);
+        pingMs.value = Math.round(ms);
+      }),
+    2800,
+  );
   client.send('resync');
   connected.value = true;
   status.value = '';
@@ -177,11 +272,14 @@ async function restore(roomId: string, key: number) {
       await new Promise((resolve) => setTimeout(resolve, Math.min(3000, 350 + i * 350)));
       if (generation !== key) return;
       try {
+        telemetry.event('retry');
         await connect({ room: roomId }, key);
+        if (key !== generation || !room) return;
+        telemetry.event('restored');
         toast('Party connection restored');
         return;
       } catch (e) {
-        if (i > 2 && e instanceof Error && /expired|different realm|Sign in/.test(e.message)) break;
+        if (i > 2 && e instanceof ServiceError && e.admissionEnded) break;
       }
     }
     if (generation === key) {
@@ -193,27 +291,53 @@ async function restore(roomId: string, key: number) {
   }
 }
 export async function join(roomId?: string, token?: string, choice = destination.peek()) {
-  if (room) {
-    if (roomId && roomId !== room.roomId) {
-      toast('Leave this party before joining another.', true);
-      return;
-    }
-    propose(choice);
+  if (room && (!roomId || roomId === room.roomId)) {
+    if (!roomId) propose(choice);
     go(['victory', 'defeat'].includes(snap.peek()?.phase || '') ? 'results' : 'play', true);
     return;
   }
-  const key = ++generation;
+  if (reconnecting) return;
   await run('Opening the portal', async () => {
+    const source = party.peek() ?? previousRoom.peek();
+    const from =
+      roomId && source && source.id !== roomId ? { room: source.id, seat: room?.sessionId } : undefined;
+    if (from && source && !canTravel(snap.peek() ?? source))
+      throw Error('Finish this encounter before switching parties.');
+    const key = room ? generation : ++generation;
+    switching = room;
     try {
-      await connect(roomId ? { room: roomId, invite: token } : { choice, visibility: privacy.peek() }, key);
+      await connect(
+        roomId
+          ? { room: roomId, invite: token, from }
+          : { choice, visibility: privacy.peek(), name: partyName.peek() },
+        key,
+      );
     } catch (e) {
-      void refresh().catch(fail);
+      // The response can disappear between server commit and socket acceptance.
+      // Re-admit the server's surviving reservation, never guess which side won.
+      if (switching && !room && key === generation) {
+        await refresh().catch(fail);
+        const saved = previousRoom.peek();
+        if (saved) void restore(saved.id, key);
+        else await leave();
+      } else if (!room) void refresh().catch(fail);
       throw e;
+    } finally {
+      switching = undefined;
     }
   });
 }
+export function changeParty(update: PartySettings) {
+  room?.send('privacy', update);
+}
 export function headquarters() {
-  const choice: RunChoice = { mode: 7, map: 10, difficulty: 0, modifiers: [], scaling: 'open' };
+  const choice: RunChoice = {
+    mode: ModeId.Headquarters,
+    map: RegionId.Headquarters,
+    difficulty: 0,
+    modifiers: [],
+    scaling: party.peek()?.choice.scaling ?? 'open',
+  };
   return join(undefined, undefined, choice);
 }
 export function propose(choice: RunChoice) {

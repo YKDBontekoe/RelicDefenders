@@ -7,6 +7,9 @@ import { tmpdir } from 'node:os';
 import { Pool } from 'pg';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { GameStore } from '../packages/db';
+import { wireProfile } from '../packages/db/profiles';
+import { fence, lockPlayers, readProfile } from '../packages/db/storage';
+import { saveFormat, type Upgrade } from '../packages/db/upgrades';
 import { SettlementQueue } from '../apps/server/settlements';
 import { Metrics } from '../apps/server/metrics';
 import { drop, reward } from './progress.fixture';
@@ -140,5 +143,102 @@ void test(
     assert.equal((await store.pendingRewards()).length, 1);
     assert.equal((await store.profile(id, 'seasonal')).money.gold, seasonal.money.gold);
     await assert.rejects(store.rollover(seasonal.season, 'Next'), /Settle all seasonal rewards/);
+    await t.test('archived timelines stay private and are loaded without modifying the save', async () => {
+      const original = await store.profile(id, 'eternal');
+      const run = reward(original, { config: { ...a.config, runId: randomUUID() }, loot: [] });
+      const updated = await store.settle(id, 'eternal', run);
+      const projected = wireProfile(updated);
+      assert.deepEqual(projected.records[0], updated.records[0]);
+      assert.ok(updated.records[1].stats.timeline.length > 0);
+      assert.deepEqual(projected.records[1].stats.timeline, []);
+      const previous = await store.report(id, 'eternal', updated.records[1].runId);
+      assert.deepEqual(previous, updated.records[1]);
+      const other = await store.identify(randomUUID());
+      await store.profile(other, 'eternal');
+      await assert.rejects(store.report(other, 'eternal', run.config.runId), /Report unavailable/);
+      await assert.rejects(store.report(id, 'seasonal', run.config.runId), /Report unavailable/);
+      await assert.rejects(store.report(id, 'eternal', randomUUID()), /Report unavailable/);
+      assert.deepEqual((await store.profile(id, 'eternal')).records, updated.records);
+    });
+
+    await t.test(
+      'legacy formats upgrade every row once, roll back atomically and reject older builds',
+      async () => {
+        const legacy = await store.act(await store.identify(randomUUID()), 'eternal', randomUUID(), {
+          type: 'create',
+          classId: 0,
+          name: 'Willow',
+        });
+        const owner = legacy.id;
+        const readState = async () =>
+          (
+            await pool.query(
+              "select state,revision from realm_memberships where owner=$1 and realm='eternal'",
+              [owner],
+            )
+          ).rows[0];
+        const rowVersions = async () =>
+          (
+            await pool.query(
+              `
+         select id,xmin::text as version from heroes where owner=$1
+         union all select id,xmin::text from item_instances where owner=$1
+         union all select id,xmin::text from companions where owner=$1 order by id`,
+              [owner],
+            )
+          ).rows;
+        assert.equal((await readState()).state.format, 1);
+        await pool.query("update realm_memberships set state=state-'format' where owner=$1", [owner]);
+        const original = await readState(),
+          oldRows = await rowVersions();
+        assert.equal(
+          oldRows.length,
+          legacy.heroes.length + legacy.items.length + legacy.runes.length + legacy.pets.length,
+        );
+        assert.deepEqual((await store.profile(owner, 'eternal')).heroes, legacy.heroes);
+        const steps: readonly Upgrade[] = [
+          (p) => ({
+            ...p,
+            shop: p.shop + 'first',
+            heroes: p.heroes.map((h) => ({ ...h, name: h.name + ' II' })),
+          }),
+          (p) => ({ ...p, shop: p.shop + ' second' }),
+        ];
+        const load = (fail = false) =>
+          store.db.transaction(async (tx) => {
+            await fence(tx);
+            const [player] = await lockPlayers(tx, [owner]);
+            const p = await readProfile(tx, player, 'eternal', Date.now(), true, steps);
+            if (fail) throw Error('Interrupted after migration.');
+            return p;
+          });
+        await assert.rejects(load(true), /Interrupted/);
+        assert.deepEqual(await readState(), original);
+        assert.deepEqual(await rowVersions(), oldRows);
+        const [one, two] = await Promise.all([load(), load()]);
+        assert.equal(one.shop, 'first second');
+        assert.equal(two.shop, one.shop);
+        assert.equal(two.heroes[0].name, 'Willow II');
+        assert.equal(two.revision, legacy.revision + 1);
+        const current = await readState(),
+          rewritten = await rowVersions();
+        assert.equal(current.state.format, 3);
+        assert.deepEqual(
+          rewritten.map((r) => r.id),
+          oldRows.map((r) => r.id),
+        );
+        for (const [index, row] of rewritten.entries()) assert.notEqual(row.version, oldRows[index].version);
+        assert.equal((await load()).revision, one.revision);
+        assert.deepEqual(await rowVersions(), rewritten);
+        await assert.rejects(
+          store.act(owner, 'eternal', randomUUID(), { type: 'name', name: 'Older' }),
+          /newer than/,
+        );
+        await assert.rejects(store.profile(owner, 'seasonal'), /newer than/);
+        assert.deepEqual(await readState(), current);
+        for (const bad of [0, null, '1', 1.25, -1])
+          assert.throws(() => saveFormat({ ...current.state, format: bad }), /Malformed/);
+      },
+    );
   },
 );

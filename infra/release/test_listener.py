@@ -207,5 +207,86 @@ esac
         self.attempt(has_login=True)
 
 
+class Maintenance(unittest.TestCase):
+    """Drive the installer with fake Docker, clock and loopback gateway."""
+
+    def run_release(self, scenario):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            release = root / "infra/release"
+            release.mkdir(parents=True)
+            source = pathlib.Path(__file__).with_name("apply.sh").read_text()
+            # Exercise the real timeout path without waiting 45 minutes.
+            (release / "apply.sh").write_text(source.replace(">= 2700", ">= 0"))
+            (release / "check.mjs").touch()
+            state = root / ".production"
+            state.mkdir()
+            old = "c" * 40
+            previous = "ghcr.io/ykdbontekoe/relicdefenders@sha256:" + "d" * 64 + " " + old + "\n"
+            (state / "current").write_text(previous)
+            for name, script in {
+                "docker": """
+case "$*" in
+  *"image inspect"*) echo "$NEW" ;;
+  "run "*) echo preflight >> events; [ "$CASE" != preflight ] ;;
+  *"exec -T game node "*"-e "*)
+    if [ "$CASE" = legacy ]; then
+      if [ -f signaled ]; then echo "1 0 0 0 0 0 0 0"; else echo "0 1 1 0 0 0 0 0"; fi
+    elif grep -qs '^drain ' .production/admission/state; then
+      if [ "$CASE" = timeout ]; then echo "1 1 2 3 4 5 6 1"; else echo "1 0 0 0 0 0 0 1"; fi
+    else echo "0 1 2 0 0 0 0 1"; fi ;;
+  *"ps -q game") echo game ;;
+  "kill --signal SIGUSR2 game") touch signaled ;;
+  *pg_dump*) echo backup >> events; echo dump ;;
+  *pg_restore*) grep -q dump ;;
+  *"up -d "*" game")
+    case "$RELIC_IMAGE" in
+      *@sha256:dd*) echo restore >> events; echo "$OLD" > live ;;
+      *) echo replace >> events; echo "$NEW" > live ;;
+    esac ;;
+  *"exec -T game node "*) echo validate >> events; [ "$CASE" != rollback ] ;;
+  *"config --quiet"*|--config*|*" gateway") exit 0 ;;
+  *) exit 99 ;;
+esac
+""",
+                "curl": """printf '{"build":"%s"}' "$(cat live)" """,
+                "sleep": "exit 0",
+            }.items():
+                stub = root / name
+                stub.write_text("#!/bin/sh\n" + script + "\n")
+                stub.chmod(0o700)
+            (root / "live").write_text(old)
+            result = subprocess.run(
+                ["bash", str(release / "apply.sh"), "sha256:" + "b" * 64, SHA],
+                cwd=root, capture_output=True, timeout=10,
+                env={"PATH": f"{root}:/usr/bin:/bin", "NEW": SHA, "OLD": old, "CASE": scenario})
+            events = (root / "events").read_text().splitlines()
+            gate = state / "admission/state"
+            if scenario in ("success", "legacy"):
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(events, ["preflight", "backup", "replace", "validate"])
+                self.assertEqual((state / "previous").read_text(), previous)
+                self.assertEqual(gate.read_text(), "open " + SHA + "\n")
+            else:
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual((state / "current").read_text(), previous)
+                if scenario == "preflight":
+                    self.assertFalse(gate.exists())
+                    return
+                self.assertEqual(gate.read_text(), "open " + old + "\n")
+                self.assertIn(b"Previous build accepting parties", result.stderr)
+                if scenario == "timeout":
+                    self.assertEqual(events, ["preflight"])
+                    self.assertIn(b'"event":"drain_timeout"', result.stderr)
+                    self.assertIn(b'"pending":3,"held":4,"unwritten":5,"writes":6', result.stderr)
+                else:
+                    self.assertEqual(events, ["preflight", "backup", "replace", "validate", "restore"])
+
+    def test_installer(self):
+        for scenario in ("success", "legacy", "preflight", "timeout", "rollback"):
+            with self.subTest(scenario=scenario):
+                self.run_release(scenario)
+
+
 if __name__ == "__main__":
     unittest.main()

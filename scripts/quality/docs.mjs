@@ -1,13 +1,20 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
+import { inspectApi } from './api-docs.mjs';
 
 const guides = readdirSync('docs')
   .filter((name) => name.endsWith('.md'))
   .map((name) => 'docs/' + name);
-const files = ['README.md', 'AGENTS.md', ...guides];
+const decisions = ['decisions', 'history'].flatMap((dir) =>
+  readdirSync('docs/' + dir)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => 'docs/' + dir + '/' + name),
+);
+const files = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', ...guides, ...decisions];
 const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts;
 const broken = [];
-let count = 0;
+let links = 0;
+let commands = 0;
 const read = (file) => readFileSync(file, 'utf8');
 const readme = read('README.md');
 for (const guide of guides) {
@@ -16,13 +23,14 @@ for (const guide of guides) {
 for (const file of files) {
   const prose = read(file);
   for (const [, command] of prose.matchAll(/\bnpm run ([a-z0-9][a-z0-9:-]*)/gi)) {
+    commands++;
     if (!Object.hasOwn(scripts, command)) broken.push(file + ' → unknown npm script ' + command);
   }
   for (const [, href] of prose
     .replace(/^\x60\x60\x60[^]*?^\x60\x60\x60/gm, '')
     .matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^https?:\/\//i.test(href)) continue;
-    count++;
+    links++;
     const [path, fragment] = decodeURIComponent(href).split('#');
     const target = relative('.', path ? resolve(dirname(file), path) : resolve(file))
       .split(sep)
@@ -47,5 +55,8 @@ for (const file of files) {
     if (!anchors.includes(fragment)) broken.push(file + ' → missing heading ' + href);
   }
 }
+const api = inspectApi(process.cwd());
+broken.push(...api.missing);
 if (broken.length) throw Error(broken.join('\n'));
-console.log('Verified', count, 'relative links and npm commands in', files.length, 'documents.');
+console.log('Checked JSDoc for', api.count, 'public declarations.');
+console.log('Verified', links, 'relative links and', commands, 'npm commands in', files.length, 'documents.');

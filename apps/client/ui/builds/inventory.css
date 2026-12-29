@@ -1,0 +1,163 @@
+.buildScreen .bagGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.9rem, 1fr));
+  align-content: start;
+  gap: 0.48rem;
+  padding: 4px;
+  margin: -4px;
+  min-height: 6rem;
+}
+.bagSlot,
+.rackSlot {
+  position: relative;
+  border-radius: 4px;
+}
+.bagSlot {
+  --strip: 1.18rem;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.bagSlot .itemart {
+  display: block;
+  width: 100%;
+  aspect-ratio: auto;
+  padding-bottom: var(--strip);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rarity) 15%, #070d1d), #090f1d);
+}
+.bagSlot .itemart > .equipment {
+  display: block;
+  position: relative;
+  border-bottom: 1px solid color-mix(in srgb, var(--rarity) 36%, transparent);
+}
+.bagSlot .itemart > .rarityMark {
+  left: 0.16rem;
+  bottom: 0.1rem;
+  width: 0.98rem;
+  background: none;
+  padding: 0;
+}
+.bagSlot:hover,
+.rackSlot:hover {
+  filter: brightness(1.12);
+}
+.bagSlot[aria-pressed='true'],
+.rackSlot[aria-pressed='true'] .itemart {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+  box-shadow: 0 0 10px #ffc56562;
+}
+.bagSlot > svg,
+.gearLevel {
+  position: absolute;
+  bottom: 1px;
+  height: var(--strip);
+  pointer-events: none;
+}
+.bagSlot > svg {
+  right: 0.22rem;
+  width: 0.94rem;
+  color: var(--arc);
+  stroke-width: 2.4;
+}
+.bagSlot > svg.lucide-lock-keyhole {
+  color: var(--gold);
+}
+.gearLevel {
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  color: var(--paper);
+  font: 700 0.98rem/1 var(--compact);
+  font-variant-numeric: tabular-nums;
+}
+.bagSlot:focus-visible,
+.rackSlot:focus-visible {
+  outline: 2px solid var(--arc);
+  outline-offset: 2px;
+}
+.heroFit {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.heroBuildTitle,
+.rotateBuild {
+  position: absolute;
+  text-align: center;
+  text-shadow: 0 2px 6px #050810;
+  color: var(--paper);
+}
+.heroBuildTitle {
+  top: 2%;
+  left: 18%;
+  right: 18%;
+  overflow-wrap: anywhere;
+}
+.rotateBuild {
+  bottom: 0.45rem;
+  background: #0a1027a6;
+  padding: 0.34rem 0.9rem;
+  border-radius: 2rem;
+}
+.gearRack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.rackColumn {
+  display: grid;
+  grid-template-rows: repeat(8, 1fr);
+  height: 100%;
+  max-height: 52rem;
+  gap: var(--space-2);
+}
+.rackSlot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.39rem;
+  min-height: 0;
+  color: #f9edd7;
+  width: clamp(4.5rem, 5.1vw, 7.1rem);
+  background: transparent;
+}
+.rackSlot > .art,
+.rackSlot > .itemart {
+  width: min(6vh, 4.4rem);
+  border-radius: 2px;
+  outline: 1px solid #ebc78661;
+  outline-offset: 2px;
+  box-shadow: 0 4px 13px #060e1a58;
+}
+.rackSlot > .art {
+  filter: grayscale(0.8) brightness(0.77);
+  opacity: 0.71;
+}
+.rackSlot:is(:hover, [aria-pressed='true']) > .art,
+.rackSlot:is(:hover, [aria-pressed='true']) > .itemart {
+  outline-color: #f2d394;
+  filter: none;
+  opacity: 1;
+  box-shadow: 0 0 24px #f4c98555;
+}
+.rackSlot > span:last-child {
+  text-shadow:
+    0 1px 3px #040716,
+    0 0 6px #03071b;
+}
+
+.rackSlot > span:last-child {
+  font: 600 var(--text-small)/1.1 var(--cond);
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  white-space: nowrap;
+}

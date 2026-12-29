@@ -1,33 +1,66 @@
+import { weapons, defenses, pets as species } from '../content';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, sql, type AnyColumn } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool, PoolClient } from 'pg';
-import { currencies, fits } from '../progression/catalog';
+import { currencies, fits, effects, regions } from '../progression/catalog';
 import { freshProfile, type Source } from '../progression/profile';
 import { requireRule } from '../progression/loot';
 import { refreshChallenges, updateCollection } from '../progression/collection';
 import type { Gear, Profile, Realm, Rune } from '../progression/types';
 import * as db from './schema';
+import { saveFormat, upgradeProfile, upgrades } from './upgrades';
 import { parseId, parseRealm, displayName } from './validation';
 
+/**
+ * Bind Drizzle to a PostgreSQL pool or a checked-out client. The caller retains responsibility for
+ * closing or releasing the supplied resource.
+ */
 export const connect = (pool: Pool | PoolClient) => drizzle(pool);
+/**
+ * Drizzle handle for operations that can open a transaction. Pass the transaction handle down through
+ * all writes in a single operation.
+ */
 export type Database = ReturnType<typeof connect>;
+/** Transaction-scoped database handle. Queries using it share locks and commit or roll back together. */
 export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+const secureRoll = () => randomInt(0x100000000) / 0x100000000;
+/**
+ * Capture Unix time in milliseconds once per progression operation and provide fresh UUIDs and random
+ * draws in the half-open interval [0, 1).
+ */
 export const context = (): Source => ({
   now: Date.now(),
   uuid: randomUUID,
-  rand: () => randomInt(0x100000000) / 0x100000000,
+  rand: secureRoll,
+  merchant: secureRoll,
+  crafting: secureRoll,
 });
+/** Project a profile to the player ID, public display name and friend code used in social responses. */
 export const person = (p: Pick<Profile, 'id' | 'name' | 'code'>) => ({
   id: p.id,
   name: p.name,
   code: p.code,
 });
+/**
+ * PostgreSQL advisory key shared by ordinary profile transactions and held exclusively through season
+ * rollover.
+ */
 export const seasonLock = 530011;
+/**
+ * Exclusive advisory key for escrow and social mutations. Acquire it after the season fence and
+ * before locking player rows.
+ */
 export const marketLock = 530012;
+/** Transaction advisory key serializing identity creation with guest conversion. */
 export const authLock = 530013;
+/**
+ * Session advisory key held across migration transactions. Release it before returning the client to
+ * the pool.
+ */
 export const schemaLock = 530014;
-export const newCode = () => randomBytes(5).toString('hex').toUpperCase();
+const newCode = () => randomBytes(5).toString('hex').toUpperCase();
+/** Return the active season name or reject the operation if no season is open. */
 export async function activeSeason(tx: Tx) {
   const [row] = await tx.select().from(db.seasons).where(eq(db.seasons.active, true));
   requireRule(row, 'No active season.');
@@ -40,6 +73,10 @@ export async function fence(tx: Tx, market = false) {
   await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(${seasonLock})`);
   if (market) await tx.execute(sql`SELECT pg_advisory_xact_lock(${marketLock})`);
 }
+/**
+ * Validate and deduplicate player UUIDs, then lock rows in stable ID order to prevent opposing trades
+ * from deadlocking. Reject missing players.
+ */
 export async function lockPlayers(tx: Tx, ids: string[]) {
   const keys = [...new Set(ids.map(parseId))];
   const rows = await tx
@@ -51,6 +88,10 @@ export async function lockPlayers(tx: Tx, ids: string[]) {
   requireRule(rows.length === keys.length, 'Player not found.');
   return rows;
 }
+/**
+ * Under the identity lock, resolve an active sign-in or create its player and mapping atomically.
+ * Reject converted guests to protect the linked save.
+ */
 export async function ensureIdentity(tx: Tx, authId: string, name?: string) {
   requireRule(typeof authId === 'string' && authId.length > 0 && authId.length <= 256, 'Invalid identity.');
   const [row] = await tx.select().from(db.identities).where(eq(db.identities.authId, authId));
@@ -63,11 +104,18 @@ export async function ensureIdentity(tx: Tx, authId: string, name?: string) {
   await tx.insert(db.identities).values({ player: id, authId });
   return id;
 }
+/** Match both owner and realm when selecting or updating a player’s private rows. */
 export const scope = (table: { owner: AnyColumn; realm: AnyColumn }, owner: string, realm: Realm) =>
   and(eq(table.owner, owner), eq(table.realm, realm));
-// A closed seasonal save keeps its membership row for ledger and receipt
-// continuity. Older active saves have no marker and remain active.
+/**
+ * SQL predicate for active membership. Legacy rows count as entered. A closed Seasonal save waits for
+ * explicit re-entry before receiving a starter allowance.
+ */
 export const enteredRealm = sql`coalesce(${db.realms.state}->>'awaitingEntry','false') <> 'true'`;
+/**
+ * Check a scoped operation receipt inside the transaction that guards the change. A positive result
+ * means the mutation already committed.
+ */
 export async function seen(tx: Tx, owner: string, realm: Realm, operation: string) {
   const [row] = await tx
     .select({ revision: db.receipts.revision })
@@ -75,6 +123,10 @@ export async function seen(tx: Tx, owner: string, realm: Realm, operation: strin
     .where(and(scope(db.receipts, owner, realm), eq(db.receipts.operation, operation)));
   return !!row;
 }
+/**
+ * Write a receipt at the resulting profile revision and enqueue its invalidation in the same
+ * transaction. The operation must be unique for this player and realm.
+ */
 export async function journal(
   tx: Tx,
   p: Profile,
@@ -129,16 +181,34 @@ function snapshot(p: Profile) {
     },
   };
 }
+function checkBalances(p: Profile, index: Map<string, number>) {
+  for (const [key, value] of Object.entries(balances(p)))
+    requireRule((index.get(key) ?? 0) === value, 'Inventory and ledger disagree.');
+  // A pre-expansion save has no counters for the newly appended IDs.
+  // Never truncate an existing balance or infer an unlock from a missing row.
+  const counters = { weapons, defenses, effects, eggs: species, materials: regions, pity: regions };
+  for (const field of Object.keys(counters) as (keyof typeof counters)[])
+    while (p[field].length < counters[field].length) p[field].push(0);
+}
+
+/**
+ * Reassemble a locked player’s realm in saved order and check balances. Time is Unix milliseconds.
+ * Disable initialization for inspection so missing or closed saves fail without creating progress.
+ */
 export async function readProfile(
   tx: Tx,
   player: Player,
   realm: Realm,
   now: number,
   init = true,
+  steps = upgrades,
 ): Promise<Profile> {
   const { id, name, code, cosmetics } = player;
   parseRealm(realm);
   const rows = await tx.select().from(db.realms).where(eq(db.realms.owner, id));
+  // Cosmetics and discoveries span realms. Refuse an incompatible peer
+  // before creating, upgrading or modifying either side of the account.
+  for (const entry of rows) saveFormat(entry.state, steps);
   const row = rows.find((r) => r.realm === realm);
   const collection = rows.find((r) => r.realm !== realm)?.state.discovered ?? [];
   if (!row) {
@@ -152,7 +222,7 @@ export async function readProfile(
     await writeProfiles(tx, [{ after: p }], operation, 'create');
     return p;
   }
-  const { order, awaitingEntry, ...state } = row.state;
+  const { order, awaitingEntry, format = 1, ...state } = row.state;
   requireRule(!awaitingEntry || init, 'This player has not entered this realm.');
   const heroRows = await tx
     .select()
@@ -170,13 +240,16 @@ export async function readProfile(
     .select()
     .from(db.balances)
     .where(scope(db.balances, id, realm));
-  const wallet = { gold: 0, essence: 0, crystals: 0, valor: 0 };
+  const wallet: Profile['money'] = { gold: 0, essence: 0, crystals: 0, valor: 0 };
   const index = new Map(money.map((v) => [v.currency, v.amount]));
   for (const key of currencies) {
+    // Existing realms have no shard row. The first grant creates its balance and
+    // ledger entry together. Other missing balances still indicate corruption.
+    if (key === 'shards' && !index.has(key)) continue;
     requireRule(index.has(key), 'Missing account balance.');
     wallet[key] = index.get(key)!;
   }
-  const p: Profile = {
+  let p: Profile = {
     ...state,
     id,
     realm,
@@ -207,8 +280,19 @@ export async function readProfile(
     ),
     money: wallet,
   };
-  for (const [key, value] of Object.entries(balances(p)))
-    requireRule((index.get(key) ?? 0) === value, 'Inventory and ledger disagree.');
+  const latest = steps.length + 1;
+  if (format < latest) {
+    const before = p;
+    p = upgradeProfile(p, format, steps);
+    await writeProfiles(
+      tx,
+      [{ before, after: p, awaitingEntry, upgradeTo: latest }],
+      'upgrade:' + p.season + ':' + latest,
+      'upgrade',
+      { from: format, to: latest },
+    );
+  }
+  checkBalances(p, index);
   if (awaitingEntry) {
     requireRule(
       realm === 'seasonal' &&
@@ -230,16 +314,21 @@ export async function readProfile(
   updateCollection(p);
   return p;
 }
+/**
+ * Lock distinct players in stable order, then load or initialize their realm saves at one Unix time
+ * in milliseconds. Results follow caller order and repeated IDs share a profile.
+ */
 export async function openProfiles(tx: Tx, ids: string[], realm: Realm, now: number) {
   const players = await lockPlayers(tx, ids);
   const profiles = new Map<string, Profile>();
   for (const player of players) profiles.set(player.id, await readProfile(tx, player, realm, now));
   return ids.map((id) => profiles.get(id)!);
 }
-export interface Change {
+interface Change {
   before?: Profile;
   after: Profile;
   awaitingEntry?: true;
+  upgradeTo?: number;
 }
 type RowSet = {
   heroes: (typeof db.heroes.$inferInsert)[];
@@ -315,7 +404,15 @@ function normalise(p: Profile): RowSet {
   });
   return { heroes, inventory, companions };
 }
-function diff<T extends Indexed>(previous: T[], next: T[]) {
+// Full upgrades and rollovers can exceed PostgreSQL's parameter count
+// limit. The widest instance row binds eight values.
+function* batches<T>(rows: T[]) {
+  const size = 1000;
+  for (let i = 0; i < rows.length; i += size) yield rows.slice(i, i + size);
+}
+
+function diff<T extends Indexed>(previous: Indexed[], next: T[], rewrite = false) {
+  if (rewrite) return { remove: previous.map((v) => v.id), insert: next };
   const before = new Map(previous.map((v) => [v.id, JSON.stringify(v)]));
   const insert = next.filter((v) => {
     if (before.get(v.id) === JSON.stringify(v)) {
@@ -326,8 +423,44 @@ function diff<T extends Indexed>(previous: T[], next: T[]) {
   });
   return { remove: [...before.keys()], insert };
 }
+async function collectInstances(
+  tx: Tx,
+  pending: RowSet,
+  p: Profile,
+  before: Profile | undefined,
+  rewrite: boolean,
+) {
+  // Older payloads may lack fields that current equipment validation
+  // needs. For a full rewrite only their original IDs are needed.
+  const prev = !before
+    ? { heroes: [], inventory: [], companions: [] }
+    : rewrite
+      ? { heroes: before.heroes, inventory: [...before.items, ...before.runes], companions: before.pets }
+      : normalise(before);
+  const next = normalise(p);
+  const hero = diff(prev.heroes, next.heroes, rewrite);
+  const inventory = diff(prev.inventory, next.inventory, rewrite);
+  const pets = diff(prev.companions, next.companions, rewrite);
+  const owner = p.id,
+    realm = p.realm;
+  for (const removed of batches(hero.remove))
+    await tx.delete(db.heroes).where(and(scope(db.heroes, owner, realm), inArray(db.heroes.id, removed)));
+  for (const removed of batches(inventory.remove))
+    await tx
+      .delete(db.inventory)
+      .where(and(scope(db.inventory, owner, realm), inArray(db.inventory.id, removed)));
+  for (const removed of batches(pets.remove))
+    await tx
+      .delete(db.companions)
+      .where(and(scope(db.companions, owner, realm), inArray(db.companions.id, removed)));
+  for (const row of hero.insert) pending.heroes.push(row);
+  for (const row of inventory.insert) pending.inventory.push(row);
+  for (const row of pets.insert) pending.companions.push(row);
+}
+
 /** Delete changed locations on both sides before inserting either side. Each
- * row retains its UUID. Unchanged payloads stay in place, even on large saves. */
+ * row retains its UUID. Ordinary saves skip unchanged payloads. Format
+ * changes rewrite every owned JSON row before the transaction commits. */
 export async function writeProfiles(
   tx: Tx,
   changes: Change[],
@@ -336,32 +469,13 @@ export async function writeProfiles(
   details: Record<string, unknown> = {},
 ) {
   const pending: RowSet = { heroes: [], inventory: [], companions: [] };
-  for (const { before, after: p, awaitingEntry } of changes) {
+  for (const { before, after: p, awaitingEntry, upgradeTo } of changes) {
     updateCollection(p);
-    const prev = before ? normalise(before) : { heroes: [], inventory: [], companions: [] };
-    const next = normalise(p);
-    const hero = diff(prev.heroes, next.heroes);
-    const inventory = diff(prev.inventory, next.inventory);
-    const pets = diff(prev.companions, next.companions);
+    await collectInstances(tx, pending, p, before, upgradeTo !== undefined);
     const owner = p.id,
       realm = p.realm;
-    if (hero.remove.length)
-      await tx
-        .delete(db.heroes)
-        .where(and(scope(db.heroes, owner, realm), inArray(db.heroes.id, hero.remove)));
-    if (inventory.remove.length)
-      await tx
-        .delete(db.inventory)
-        .where(and(scope(db.inventory, owner, realm), inArray(db.inventory.id, inventory.remove)));
-    if (pets.remove.length)
-      await tx
-        .delete(db.companions)
-        .where(and(scope(db.companions, owner, realm), inArray(db.companions.id, pets.remove)));
-    pending.heroes.push(...hero.insert);
-    pending.inventory.push(...inventory.insert);
-    pending.companions.push(...pets.insert);
     p.revision = (before?.revision ?? 0) + 1;
-    const state: db.ProgressState = snapshot(p);
+    const state: db.ProgressState = { ...snapshot(p), format: upgradeTo ?? upgrades.length + 1 };
     if (awaitingEntry) state.awaitingEntry = true;
     await tx
       .insert(db.realms)
@@ -406,7 +520,7 @@ export async function writeProfiles(
     }
     await journal(tx, p, operation, kind, details);
   }
-  if (pending.heroes.length) await tx.insert(db.heroes).values(pending.heroes);
-  if (pending.inventory.length) await tx.insert(db.inventory).values(pending.inventory);
-  if (pending.companions.length) await tx.insert(db.companions).values(pending.companions);
+  for (const rows of batches(pending.heroes)) await tx.insert(db.heroes).values(rows);
+  for (const rows of batches(pending.inventory)) await tx.insert(db.inventory).values(rows);
+  for (const rows of batches(pending.companions)) await tx.insert(db.companions).values(rows);
 }

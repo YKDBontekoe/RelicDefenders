@@ -1,6 +1,6 @@
 # Relic Defenders
 
-![An Engineer and companion exploring the headquarters courtyard](docs/images/headquarters.jpg)
+![An Engineer and companion on the arrival bridge facing the Headquarters castle](docs/images/headquarters.jpg)
 
 [**Play Relic Defenders**](https://relicdefenders.ykdbonte.dev/) · [Player handbook](docs/Players.md) · [Owner deployment](docs/Deploy.md)
 
@@ -12,12 +12,14 @@ Missions bring enemies through ground portals and high gates, down staircases an
 
 The server resolves hits, validates placement, settles individual rewards and saves progress in PostgreSQL. The browser renders the 3D world, predicts movement at display refresh, and mixes audio. This build requires WebGPU.
 
+Follow the [extension recipes](docs/Extending.md), explore the [browser client](docs/Client.md), follow a [simulation tick](docs/Simulation.md) or trace a [saved reward](docs/Persistence.md). See the [glossary and design decisions](docs/Glossary.md), [CI guide](docs/CI.md), [golden test guide](docs/Golden.md), [security review checklist](docs/Security.md) and [private reporting guidance](SECURITY.md).
+
 ## Local game
 
 Use Node.js 24 or later, npm and Docker Compose. Use a browser with WebGPU and hardware acceleration. Localhost is a secure browser context. Other hosts require HTTPS.
 
 ```sh
-npm ci
+npm ci --include=dev --ignore-scripts
 npm run db
 npm run build
 npm start
@@ -30,6 +32,8 @@ The local server listens on loopback. PostgreSQL and Redis use ports 55473 and 5
 For development run `npm run dev` after the databases start. Restart after shared content or server changes. The client and server compare a build fingerprint before joining. Browser and server must come from the same origin.
 
 ## Headquarters
+
+Walk from the arrival bridge, pass under the Heartstone and follow the carpet through the clock tower. Beyond Sera's Armory, the throne hall has two staircases up to a gallery overlooking the courtyard. Press **F** at the throne or tap **Plan an indoor siege** to scout a defense with your party.
 
 The forge and marketplace are run by **Brann Copperhand** and **Mira Goldleaf**. Approach either one and press **F**. For a shortcut, open **Residents & rooms** or press **Tab** and choose a resident. Each of the twelve residents offers a service and two conversation topics. Twenty other visitors patrol, shop, perform or run errands. You can greet them as they pass.
 
@@ -46,7 +50,9 @@ The forge and marketplace are run by **Brann Copperhand** and **Mira Goldleaf**.
 
 Start with **Play → Campaign → Emberfall Keep**. A victory on any difficulty opens the next chapter and lets you revisit that region in the other modes. In co-op, choose a map everyone has unlocked. Expedition and Raid need three shared clears. [Campaign progress](docs/Players.md#choosing-a-mission) explains guest saves, group access and Daily challenges.
 
-Select **Scout map** to orbit a region, trace a portal to its Heartstone and preview switch routes. The ten [battlefields](docs/Environment.md) span 96–160 metres, including outer roads, high approaches, bridges and shortcuts.
+For a shorter battle, **Play → Indoor siege** opens four [indoor maps](docs/Players.md#indoor-siege) immediately. Defend the castle aisle, guard the cloister stairs, hold a waterwheel island or split your team between two crypt vaults. Each takes four waves with a regional boss at the end. Campaign progress is separate.
+
+Select **Scout map** to orbit a region, trace a portal to its Heartstone and preview switch routes. The ten [outdoor battlefields](docs/Environment.md) span 96–160 metres, including outer roads, high approaches, bridges and shortcuts.
 
 ![A four-player defense in the lower courtyard of Emberfall Keep](docs/images/emberfall.png)
 
@@ -88,7 +94,7 @@ These captures use the live WebGPU renderer in the mission viewer with the HUD h
 
 ## Verification
 
-- `npm run quality` checks lint, formatting, import boundaries, TypeScript types, documentation and audio files.
+- `npm run quality` checks lint, formatting, import boundaries, unused exports, TypeScript types, documentation and audio files.
 - `npm test` runs the deterministic gameplay and progression tests, including lane traversal, campaign, boss, raid and extraction scenarios. Database and browser fixtures require opt-in test settings.
 - `npm run test:integration` creates disposable local databases, runs the test suite with PostgreSQL and checks multiplayer room behavior. Start the databases and build first.
 - `npm run test:browser` uses installed Chrome with WebGPU for accounts, co-op, controller input, inventory, trading, headquarters, movement, graphics, combat, screen layouts and multitouch input on a temporary local game.
@@ -116,11 +122,11 @@ These captures use the live WebGPU renderer in the mission viewer with the HUD h
 | I want to…                                          | Read                                                                                                                                                                               |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Learn the controls, bosses, classes and progression | [Player handbook](docs/Players.md) and [balance observations](docs/Balance.md)                                                                                                     |
-| Contribute a change                                 | [Contributor instructions](AGENTS.md), [architecture](docs/Architecture.md) and [checks](docs/CodeQuality.md)                                                                      |
+| Contribute a change                                 | [First contribution](CONTRIBUTING.md), [instructions](AGENTS.md), [architecture](docs/Architecture.md) and [checks](docs/CodeQuality.md)                                           |
 | Understand how the game runs                        | [Network protocol](docs/Replication.md), [3D rendering](docs/Rendering.md), [model review](docs/Models.md), [mission environments](docs/Environment.md) and [sound](docs/Audio.md) |
 | Reproduce the results                               | [Validation](docs/Validation.md) and [performance](docs/Performance.md)                                                                                                            |
 | Update the live game or run a separate host         | [Production deployment](docs/Deploy.md) or [standalone hosting and recovery](docs/Operations.md)                                                                                   |
 
-Use the [manual workflow](https://github.com/YKDBontekoe/RelicDefenders/actions/workflows/deploy.yml) for production releases. Commits and pull requests run checks only.
+Use the [manual workflow](https://github.com/YKDBontekoe/RelicDefenders/actions/workflows/deploy.yml) for production releases. Pull requests and pushes to `main` run checks only.
 
 Each production build includes `/release-manifest.json` with content hashes, dependency notices at `/licenses/client.md` and font licenses under `/licenses/`.

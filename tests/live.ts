@@ -1,8 +1,44 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
+import { verifyVesper } from './network.vesper';
 import { Bot, origin, waitFor } from './network';
 import { unlockCampaign } from './campaign.fixture';
-import { defend, engage } from './party.driver';
+import { collectBoss, defend, engage, equipAfterVictory } from './party.driver';
+import { ModeId, RegionId } from '../packages/content/ids';
+
+async function returnTogether(party: Bot[]) {
+  const [host, member] = party;
+  const current = host.party!;
+  const home = {
+    mode: ModeId.Headquarters,
+    map: RegionId.Headquarters,
+    modifiers: [],
+    difficulty: 0,
+    scaling: current.choice.scaling ?? 'open',
+  };
+  host.room!.send('propose', home);
+  await waitFor(() => member.party?.proposal?.by === host.profile.id, 'leader proposes headquarters');
+  member.room!.send('vote', false);
+  await waitFor(() => party.every((p) => !p.party?.proposal), 'declined trip');
+  assert.ok(party.every((p) => p.s?.phase === 'victory'));
+  member.room!.send('propose', home);
+  await waitFor(
+    () => party.every((p) => p.party?.proposal?.by === member.profile.id),
+    'member proposes headquarters',
+  );
+  for (const p of party) if (p !== member) p.room!.send('vote', true);
+  await waitFor(
+    () => party.every((p) => p.s?.phase === 'fortress' && p.party?.home?.id === current.leader),
+    'returning to headquarters',
+  );
+  for (const p of party) {
+    assert.equal(p.party!.id, current.id);
+    assert.equal(p.party!.visibility, current.visibility);
+    assert.equal(p.party!.size, party.length);
+    assert.equal(p.s!.players.length, party.length);
+  }
+  console.log('Verified leader and teammate votes, decline and unanimous return to Headquarters');
+}
 
 const count = Number(process.argv[2] || 4),
   mode = Number(process.argv[3] || 2);
@@ -47,6 +83,11 @@ try {
       });
       await defend(party);
       party.forEach((p) => p.action({ type: 'ready', wave, choice: true }));
+    } else if (s.phase === 'postmatch') {
+      await collectBoss(party);
+      await equipAfterVictory(a);
+      party.forEach((p) => p.action({ type: 'ready', phase: 'postmatch', wave: s.wave, choice: true }));
+      await waitFor(() => party.every((p) => p.s?.phase === 'victory'), 'everyone ready for victory', 10000);
     } else if (s.phase === 'combat') {
       engage(party);
     }
@@ -84,11 +125,15 @@ try {
     10000,
   );
   assert.equal(a.s!.phase, 'victory');
+  if (party.length > 1) await returnTogether(party);
+  if (party.length > 1) await verifyVesper(party[1], party[0]);
   const items = new Set<string>();
   for (const p of party) {
     const { profile } = await p.api('session', {});
     assert.equal(profile.records.filter((r: { runId: string }) => r.runId === runId).length, 1);
-    assert.ok(profile.items.length >= 3);
+    assert.ok(profile.items.length >= 4);
+    assert.equal(p.receipts.filter((r) => r.result === 'victory').length, 1);
+    assert.ok(p.receipts.some((r) => r.result === 'pickup'));
     for (const g of profile.items) {
       assert.ok(!items.has(g.id));
       items.add(g.id);

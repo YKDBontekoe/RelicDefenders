@@ -2,5 +2,11 @@
   "name": "@relic/progression",
   "version": "0.1.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@relic/content": "0.1.0"
+  },
+  "devDependencies": {
+    "@relic/sim": "0.1.0"
+  }
 }

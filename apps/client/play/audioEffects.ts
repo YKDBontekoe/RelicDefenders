@@ -5,7 +5,12 @@ import { transition } from './soundtrack';
 import { WeaponAudio } from './weaponAudio';
 
 export type Cue =
+  | 'seal'
+  | 'crack'
+  | 'reveal'
   | 'click'
+  | 'bell'
+  | 'passage'
   | 'step'
   | 'footpad'
   | 'hammer'
@@ -49,6 +54,40 @@ type Part = [
 // Short, aperiodic impact envelopes. Noise, material resonances and pitch
 // sweeps provide fast audio feedback without downloading banks of variations.
 const shapes: Record<Cue, Part[]> = {
+  seal: [
+    ['noise', 129, 1173, 0.88, 0.114, 0, 0.49],
+    ['sine', 82, 249, 1.28, 0.116, 0.041, 0.65],
+    ['triangle', 481, 126, 0.86, 0.036, 0.189],
+  ],
+  crack: [
+    ['noise', 3786, 481, 0.239, 0.21],
+    ['noise', 6591, 1487, 0.258, 0.089, 0.147],
+    ['sine', 1492, 411, 0.414, 0.059, 0.027],
+    ['sine', 57, 31, 0.492, 0.142],
+  ],
+  reveal: [
+    ['noise', 973, 4708, 0.486, 0.064],
+    ['sine', 231, 82, 0.742, 0.106],
+    ['sine', 1282, 1280, 1.67, 0.081, 0.017, 0.24],
+    ['sine', 2384, 2314, 1.06, 0.044, 0.086, 0.16],
+  ],
+  bell: [
+    ['noise', 5210, 410, 0.054, 0.074],
+    ['sine', 198, 197, 3.11, 0.062, 0.023, 0.74],
+    ['sine', 402, 401, 2.74, 0.061, 0, 0.56],
+    ['sine', 404.6, 403.6, 2.1, 0.025, 0.019, 0.46],
+    ['sine', 476, 474, 2.11, 0.044, 0.012, 0.44],
+    ['sine', 611, 609, 1.82, 0.032, 0.009, 0.24],
+    ['sine', 829, 827, 1.28, 0.036, 0, 0.215],
+    ['sine', 1319, 1316, 0.875, 0.029, 0.004, 0.116],
+    ['sine', 1742, 1741, 0.47, 0.019],
+  ],
+  passage: [
+    ['noise', 198, 2883, 0.55, 0.08, 0, 0.19],
+    ['noise', 3197, 217, 0.483, 0.034, 0.244, 0.134],
+    ['sine', 552, 1285, 0.65, 0.016, 0.053, 0.21],
+    ['sine', 1568, 2177, 0.493, 0.007, 0.173, 0.11],
+  ],
   click: [
     ['noise', 2800, 980, 0.043, 0.095],
     ['sine', 1250, 625, 0.062, 0.047],
@@ -287,10 +326,11 @@ const events: Partial<Record<Effect['kind'], Cue>> = {
   dash: 'wind',
   revive: 'restore',
 };
-// Active skills and pet commands carry their name. Silent construction
-// metadata and ordinary hero swaps use the ambient summon effect instead.
+// Construction and ordinary hero swaps use the ambient summon effect instead.
 export function spellCast(fx: Effect) {
-  return fx.kind === 'bolt' || (fx.kind === 'summon' && !!fx.text);
+  return (
+    fx.kind === 'bolt' || (fx.kind === 'summon' && (fx.cueKind === 'ability' || fx.cueKind === 'companion'))
+  );
 }
 export function soundFor(fx: Effect) {
   // Player trails can include pellets, chain beams or delayed volleys. The

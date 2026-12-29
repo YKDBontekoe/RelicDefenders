@@ -34,7 +34,6 @@ export function testRoom(hq = false, count = 8) {
   const members = participants(count);
   for (const m of members) {
     game.join(m.id, m.name, m.deck);
-    game.setAutoPickup(m.id, () => false);
   }
   // Only fixtures can seed a fight and stage loot without a full mission.
   const arena = (game as unknown as { a: Arena }).a;
@@ -63,7 +62,7 @@ export function* raidFrames(frames: number, foes: number, count = 8, receipts = 
     for (const [i, p] of members.entries()) {
       const m = arena.members.get(p.id)!;
       if (receipts) {
-        for (let n = 0; n < receipts; n++) m.data.risk.push(rollLoot(arena, n % 11 === 0 ? 9 : -1));
+        for (let n = 0; n < receipts; n++) m.data.risk.push(rollLoot(arena, m, n % 11 === 0 ? 9 : -1));
         settle(arena, m, 'checkpoint');
       }
       send(p.id, { type: 'place', x: i * 3 - 10.5, y: 0, z: -5, yaw: 0, slot: i % 3 });
@@ -118,7 +117,7 @@ export function* raidFrames(frames: number, foes: number, count = 8, receipts = 
           });
         if (i % 90 === 22) send(p.id, { type: 'weapon', slot: Math.floor(i / 90) % 2 });
         if (i === 80) send(p.id, { type: 'switch', slot: 1 + (index % 3) });
-        if (i % 90 === index * 3 + 5) m.data.drops.push({ ...at(m.view), loot: rollLoot(arena, 9) });
+        if (i % 90 === index * 3 + 5) m.data.drops.push({ ...at(m.view), loot: rollLoot(arena, m, 9) });
         if (i % 90 === index * 3 + 7 && m.data.drops.length) {
           const id = m.data.drops[0].loot.id;
           send(p.id, { type: 'claim', id });

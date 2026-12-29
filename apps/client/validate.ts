@@ -1,0 +1,106 @@
+import type { Party, RunChoice, Session } from '../../packages/contracts';
+
+type Fields = Record<string, unknown>;
+const fields = (data: unknown): data is Fields =>
+  typeof data === 'object' && data !== null && !Array.isArray(data);
+const text = (value: unknown): value is string => typeof value === 'string' && value.length <= 512;
+const names = (value: unknown) => Array.isArray(value) && value.length <= 8 && value.every(text);
+const number = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
+const numbers = (value: unknown) => Array.isArray(value) && value.every(number);
+const oneOf = (value: unknown, ...values: string[]) => text(value) && values.includes(value);
+
+export function isSession(data: unknown): data is Session | null {
+  if (data === null) return true;
+  if (!fields(data) || !fields(data.user)) return false;
+  const u = data.user;
+  return (
+    text(u.id) &&
+    text(u.name) &&
+    [u.username, u.displayUsername].every((v) => v == null || text(v)) &&
+    [u.isAnonymous, u.twoFactorEnabled].every((v) => v === undefined || typeof v === 'boolean')
+  );
+}
+export type ReleaseState = {
+  providers: string[];
+  username: boolean;
+  passkey: boolean;
+  ice: string;
+  build?: string;
+  protocol: number;
+  content: string;
+  maintenance?: 'open' | 'draining' | 'validating';
+  healthy?: boolean;
+};
+
+export function isRelease(data: unknown): data is ReleaseState {
+  return (
+    fields(data) &&
+    number(data.protocol) &&
+    text(data.content) &&
+    !!data.content &&
+    names(data.providers) &&
+    typeof data.username === 'boolean' &&
+    typeof data.passkey === 'boolean' &&
+    text(data.ice) &&
+    (data.build === undefined || text(data.build)) &&
+    (data.maintenance === undefined || oneOf(data.maintenance, 'open', 'draining', 'validating')) &&
+    (data.healthy === undefined || typeof data.healthy === 'boolean')
+  );
+}
+function choice(data: unknown): data is RunChoice {
+  return (
+    fields(data) &&
+    number(data.mode) &&
+    number(data.map) &&
+    number(data.difficulty) &&
+    numbers(data.modifiers) &&
+    (data.scaling === undefined || oneOf(data.scaling, 'open', 'sync', 'mentor'))
+  );
+}
+function partyDetails(data: Fields) {
+  const { proposal, maintenance, campaign, home } = data;
+  return (
+    (proposal == null ||
+      (fields(proposal) &&
+        text(proposal.by) &&
+        choice(proposal.choice) &&
+        names(proposal.yes) &&
+        number(proposal.expires))) &&
+    (maintenance == null ||
+      (fields(maintenance) && (maintenance.seconds === undefined || number(maintenance.seconds)))) &&
+    (campaign == null || (fields(campaign) && numbers(campaign.available) && numbers(campaign.cleared))) &&
+    (home == null ||
+      (fields(home) &&
+        text(home.name) &&
+        text(home.id) &&
+        fields(home.home) &&
+        Array.isArray(home.home.decor) &&
+        numbers(home.home.rooms) &&
+        numbers(home.home.secrets) &&
+        [home.deck, home.display, home.pets, home.gear].every(Array.isArray)))
+  );
+}
+export function isParty(data: unknown): data is Party {
+  if (!fields(data)) return false;
+  return (
+    text(data.id) &&
+    text(data.host) &&
+    (data.name === undefined || text(data.name)) &&
+    (data.currentMap === undefined || number(data.currentMap)) &&
+    (data.joinable === undefined || typeof data.joinable === 'boolean') &&
+    text(data.leader) &&
+    text(data.invite) &&
+    number(data.size) &&
+    number(data.limit) &&
+    number(data.wave) &&
+    names(data.voice) &&
+    oneOf(data.realm, 'eternal', 'seasonal') &&
+    oneOf(data.visibility, 'public', 'private', 'friends') &&
+    oneOf(data.phase, 'prep', 'combat', 'postmatch', 'victory', 'defeat', 'fortress') &&
+    choice(data.choice) &&
+    partyDetails(data)
+  );
+}
+export function isChat(data: unknown): data is { id: string; name: string; text: string } {
+  return fields(data) && text(data.id) && text(data.name) && text(data.text) && data.text.length <= 230;
+}

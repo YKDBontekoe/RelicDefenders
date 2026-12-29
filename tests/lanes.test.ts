@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { maps } from '../packages/content';
+import { castle } from '../packages/content/castle';
+import { FacilityId, maps, ModeId, RegionId } from '../packages/content';
 import { approachHeight, beneath, groundAt, layout, point, waterAt } from '../packages/content/layout';
 import { initPhysics, Mission } from '../packages/sim';
 import { Arena } from '../packages/sim/arena';
@@ -277,12 +278,14 @@ void test('all fortress interiors admit heroes, stop projectiles and check decor
       assert.equal(groundAt(a.scene, tree.x, tree.z), 2.45);
     }
     const walls = a.scene.solids.filter((s) => s.alcove && s.h === 4.3);
-    assert.equal(walls.length, 36);
-    for (const s of walls) {
+    assert.equal(walls.length, 35);
+    const jambs = a.scene.solids.filter((s) => s.castle === 'jamb');
+    assert.equal(jambs.length, 2);
+    for (const s of [...walls, ...jambs]) {
       assert.equal(s.h, 4.3);
       assert.equal(decor(s.x, s.z), 'Clear the wall.');
     }
-    for (const [i, f] of a.scene.facilities.entries()) {
+    for (const [i, f] of a.scene.npcs.entries()) {
       const side = Math.abs(f.x) === 22;
       const dx = side ? Math.sign(f.x) : 0,
         dz = side ? 0 : Math.sign(f.z);
@@ -291,13 +294,16 @@ void test('all fortress interiors admit heroes, stop projectiles and check decor
       const visit = a.scene.visits[i];
       assert.equal(decor(visit.x, visit.z), 'Leave this area clear.');
       assert.equal(decor(visit.x - dx, visit.z - dz), 'Leave this area clear.');
+      // The ground-level merchant has a counter instead of a workshop and roof.
+      if (i === FacilityId.CursedMerchant) continue;
       const interior = p(24.55);
       assert.equal(decor(interior.x, interior.z), '');
       assert.equal(decor(f.x, f.z, 4.85), '');
       const body = bodyAt(p(16)),
         bypass = bodyAt(p(16));
       // Take the side of the door opposite the courtyard launch pads.
-      bypass.x -= 1.25 * dz;
+      if (i === castle.armory) bypass.x = 0;
+      else bypass.x -= 1.25 * dz;
       bypass.z -= 1.25 * dx;
       const yaw = Math.atan2(dx, dz);
       for (let seq = 0; seq < 80; seq++) {
@@ -307,10 +313,54 @@ void test('all fortress interiors admit heroes, stop projectiles and check decor
       }
       assert.ok(Math.abs(Math.hypot(body.x - f.x, body.z - f.z) - 0.9) < 0.001);
       const travel = bypass.x * dx + bypass.z * dz;
-      assert.ok(travel > 24 && travel < 25.1);
+      if (i === castle.armory) assert.ok(travel > castle.hall);
+      else assert.ok(travel > 24 && travel < 25.1);
       assert.ok(body.grounded && body.y === 0);
       const ray = a.physics.trace(p(16, 1.3), point(dx, dz), 14);
       assert.ok(ray && Math.abs(ray.t - 9.1) < 0.01);
+    }
+    const throne = a.scene.solids.find((q) => q.castle === 'throne')!;
+    const central = a.physics.trace(point(0, 16, 1.3), point(0, 1), 44);
+    assert.ok(central && Math.abs(central.point.z - (throne.z - throne.d / 2)) < 0.01);
+    assert.ok(!a.physics.trace(point(0, 20, castle.gallery + 1.3), point(0, 1), 22));
+    for (const stair of a.scene.solids.filter((q) => q.castle === 'stair')) {
+      const hit = a.physics.trace(point(stair.x, stair.z, 9), point(0, 0, -1), 10);
+      assert.ok(hit && Math.abs(hit.point.y - stair.h / 2) < 0.01);
+    }
+    assert.equal(decor(15, 35), 'Choose a location inside the fortress.');
+    assert.equal(decor(35, 0), 'Choose a location inside the fortress.');
+    assert.equal(decor(0, 40), '');
+    assert.equal(decor(0, 35, castle.gallery), '');
+    assert.equal(decor(0, throne.z), 'Clear the wall.');
+  } finally {
+    a.dispose();
+  }
+});
+
+void test('the Veiled Alcove has an open approach between two solid counters inside the hall', () => {
+  const a = new Arena(config({ map: RegionId.Headquarters, mode: ModeId.Headquarters }));
+  try {
+    const visit = a.scene.visits[FacilityId.CursedMerchant];
+    const f = a.scene.npcs[FacilityId.CursedMerchant];
+    assert.equal(f.z, castle.merchant.z);
+    assert.equal(f.x, castle.merchant.x);
+    assert.ok(visit.z > castle.foot && visit.z < f.z);
+    const counters = a.scene.solids.filter((s) => s.alcove && s.z > castle.foot);
+    assert.equal(counters.length, 2);
+    const advance = (x: number) => {
+      const body = bodyAt(point(x, visit.z));
+      for (let seq = 0; seq < 30; seq++) move(body, { seq, x: 0, z: 1, yaw: 0, pitch: 0 }, a.scene);
+      assert.ok(body.grounded && body.y === 0);
+      return body.z;
+    };
+    assert.ok(Math.abs(advance(visit.x) - (f.z - 0.9)) < 0.001);
+    const wall = a.physics.trace(point(visit.x, visit.z, 1.3), point(0, 1), 8);
+    assert.ok(wall && wall.point.z > f.z && wall.point.z < castle.north);
+    for (const counter of counters) {
+      const front = counter.z - counter.d / 2;
+      assert.ok(advance(counter.x) < front);
+      const ray = a.physics.trace(point(counter.x, visit.z, 0.6), point(0, 1), 8);
+      assert.ok(ray && Math.abs(ray.point.z - front) < 0.01);
     }
   } finally {
     a.dispose();

@@ -1,0 +1,105 @@
+.tactical {
+  --dock-width: clamp(245px, min(23%, (100vw - 97vh)/2), 24.5em);
+}
+.hud .mapLeft,
+.mapDock {
+  top: var(--space);
+  bottom: var(--space);
+  width: var(--dock-width);
+}
+.mapLeft {
+  left: var(--space);
+}
+.mapDock {
+  right: var(--space);
+  display: flex;
+  flex-direction: column;
+  gap: 0.92em;
+  pointer-events: auto;
+}
+.tactical .mapPanel {
+  padding: 1.26em;
+  gap: 0.84em;
+  background: linear-gradient(130deg, #28384d69, #0c172557), #0b1525ad;
+}
+.tactical .mapPanel .btn {
+  padding: 0.49em 0.54em;
+}
+.tactical .mapPanel .scroll {
+  flex: 1;
+}
+.tactical .mapPanel h2,
+.training h2 {
+  font-size: 1.75em;
+}
+.tactical .mapRight {
+  flex: 1;
+}
+.tactical .wave {
+  background: none;
+  box-shadow: none;
+  padding: 0.76em 0;
+  border: none;
+  border-block: 1px solid var(--line);
+  border-radius: 0;
+  backdrop-filter: none;
+}
+.tactical .wave h2,
+.tactical .wave:before,
+.tactical .wave:after {
+  display: none;
+}
+.tactical .waveTitle {
+  grid-template-columns: 1fr 1fr;
+}
+.tactical .objectives {
+  flex-direction: column;
+  gap: 0.45em;
+  margin-top: 0.61em;
+}
+.tactical .readyGroup,
+.tactical .ready {
+  width: 100%;
+  flex-shrink: 0;
+  min-height: auto;
+}
+.tactical .ready {
+  padding: 0.67em;
+}
+.tactical .readyGroup:has(.stack) {
+  max-height: 30%;
+  overflow-y: auto;
+}
+.mapDock .buildInfo {
+  flex-shrink: 0;
+  max-height: 43%;
+  overflow: auto;
+}
+.mapTools {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1.18em;
+  padding: 1em;
+}
+.mapTools .buildTray {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.67em;
+  padding-bottom: 0;
+  margin: 0;
+}
+.mapTools .buildTray button .art {
+  width: 100%;
+  height: auto;
+}
+.mapTools .buildTray button {
+  margin-bottom: 1.6em;
+}
+.mapTools .buildTray button small {
+  font-size: 0.77em;
+  bottom: -2em;
+  left: -0.52em;
+  right: -0.52em;
+  background: none;
+}

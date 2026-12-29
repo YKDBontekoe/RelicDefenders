@@ -44,12 +44,69 @@
 }
 @media (max-width: 1100px) {
   .partyMain .btn.cta {
-    font-size: 1rem;
+    font-size: var(--text-body);
   }
   .partyScreen .panel {
     padding: 12px;
   }
   .partyMain h2 {
     font-size: 1.4rem;
+  }
+}
+.partyBrowser .serverPing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+  font: 600 var(--text-caption) var(--cond);
+  color: var(--arc);
+}
+.partyBrowser .playerCard {
+  overflow-wrap: anywhere;
+}
+.partyBrowser .playerCard small {
+  display: block;
+}
+.partyFilters {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.partyFilters > * {
+  min-width: 0;
+  grid-column: span 2;
+  width: 100%;
+  padding-inline: var(--space-2);
+}
+.partyFilters > :nth-child(-n + 2) {
+  grid-column: span 3;
+}
+.partySettings {
+  flex-wrap: wrap;
+}
+.partySettings .grow {
+  min-width: 8rem;
+}
+.partyMain .playerCard,
+.partyBrowser > :not(.scroll) {
+  flex-shrink: 0;
+}
+@media (max-width: 600px), (max-height: 580px) {
+  .partyMain {
+    overflow-y: auto;
+  }
+  .partyBrowser.stack {
+    flex: none;
+    min-height: 16rem;
+  }
+  .partyBrowser > .scroll {
+    flex: none;
+    overflow: visible;
+  }
+  .partyBrowser .playerCard > :first-child {
+    display: none;
+  }
+  .partyMain .partySettings select {
+    max-width: 50%;
   }
 }

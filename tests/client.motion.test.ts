@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { castle } from '../packages/content/castle';
 import { bodyAt, dist2, HZ, move } from '../packages/sim/move';
 import type { Input } from '../packages/sim/types';
 import { combatState, target } from './client.fixture';
@@ -42,6 +43,50 @@ void test('the camera and hero move every frame, with identical speed at 60, 90,
     assert.equal(game.predict(cmd, s).seq, 38, 'display sampling sent extra inputs');
   }
 });
+void test('short and long display frames preserve partial movement and send at most three inputs', () => {
+  const { s } = street();
+  const cmd = { x: 0, z: 1, yaw: 0, pitch: 0 };
+  for (let i = 0; i < 7; i++) game.predict(cmd, s);
+  const start = game.localPlayer(game.renderState(s, 0, 0, 0))!.z;
+  let fraction = 0,
+    sent = 0,
+    time = 0;
+  for (const ms of [29, 96, 5, 95, 4, 17, 100, 8, 2, 33, 22, 65, 77]) {
+    const due = game.advanceInputs(fraction, ms);
+    fraction = due.fraction;
+    assert.ok(due.count <= 3 && fraction >= 0 && fraction < 1);
+    for (let j = 0; j < due.count; j++) game.predict(cmd, s);
+    sent += due.count;
+    time += ms;
+    assert.ok(Math.abs(sent + fraction - (time * HZ) / 1000) < 1e-8);
+    const frame = game.renderState(s, ms, 0, 0, { fraction, input: cmd });
+    assert.ok(Math.abs(game.localPlayer(frame)!.z - start - (time * 6.7) / 1000) < 0.002);
+  }
+  for (const carry of [0, 0.75, 1 - Number.EPSILON / 2]) {
+    assert.deepEqual(game.advanceInputs(carry, 12000), { count: 3, fraction: carry });
+  }
+});
+
+void test('a delayed correction cannot turn into a one-frame camera jump on the next fast frame', () => {
+  const { s, p } = street();
+  const ack = structuredClone(s);
+  ack.tick += 2;
+  const player = ack.players[0];
+  player.z += 0.26;
+  game.receive(ack);
+  assert.ok(Math.abs(game.corrections.at(-1)! - 0.26) < 1e-6);
+  let z = p.z;
+  for (const ms of [84, 4, 17, 7, 90, 2]) {
+    const next = game.localPlayer(game.renderState(ack, ms, 0, 0))!.z;
+    assert.ok(next >= z && next <= player.z);
+    const speed = ((next - z) * 1000) / ms;
+    assert.ok(speed < 6.7, `correction moved the camera at ${speed} m/s in ${ms} ms`);
+    z = next;
+  }
+  assert.ok(Math.abs(z - player.z) < 0.004);
+  assert.equal(ack.players[0].z, p.z + 0.26);
+});
+
 void test('render previews preserve jump and dodge edges, run the shared collision code, and obey an ack', () => {
   for (const kind of ['jump', 'dodge', 'slide'] as const) {
     const { s, p } = street();
@@ -74,7 +119,9 @@ void test('a wall-limited sprint and a discontinuous visit cannot carry a render
   const { s, p } = street();
   const next = structuredClone(s);
   next.tick++;
-  const edge = game.scene(next).bounds - 0.41;
+  // The east edge of the square is now a cutout in the larger castle
+  // footprint. A cutout leaves the same tiny contact gap as a solid.
+  const edge = castle.court - 0.41 - 0.0001;
   Object.assign(next.players[0], bodyAt({ x: edge - 0.01, y: 0, z: -5 }));
   game.receive(next);
   const input = { x: 1, z: 0, yaw: 0, pitch: 0, sprint: true };
@@ -116,6 +163,39 @@ void test('remote movement follows simulation time when snapshots arrive in alte
   next.players[1].z = -12;
   game.receive(next, 5410);
   assert.equal(game.renderState(next, 16, 0, 0, undefined, 5420).players[1].z, -12);
+});
+
+void test('crowd interpolation retains identity, shortest turns and teleports as rows change order', () => {
+  const { s } = street();
+  game.resetPrediction();
+  s.tick = 0;
+  s.enemies = [
+    target({ id: 1, x: 1 }),
+    target({ id: 2, x: -3 }),
+    target({ id: 3, x: 2, yaw: Math.PI - 0.1 }),
+    target({ id: 4, x: -20 }),
+  ];
+  game.receive(structuredClone(s), 0);
+  s.tick = 2;
+  s.enemies = [
+    target({ id: 1, x: 3 }),
+    target({ id: 3, x: 4, yaw: -Math.PI + 0.1 }),
+    target({ id: 4, x: 20 }),
+    target({ id: 5, x: -9 }),
+  ];
+  const copy = structuredClone(s);
+  game.receive(s, 2000 / HZ);
+  const frame = game.renderState(s, 16, 0, 0, undefined, 5000 / HZ);
+  assert.deepEqual(
+    frame.enemies.map((row) => row.id),
+    [1, 3, 4, 5],
+  );
+  assert.deepEqual(
+    frame.enemies.map((row) => Math.round(row.x * 100)),
+    [200, 300, 2000, -900],
+  );
+  assert.ok(Math.abs(frame.enemies[1].yaw - Math.PI) < 1e-6);
+  assert.deepEqual(s, copy);
 });
 
 void test('the locked shoulder view orbits the interpolated target, preserving the submitted aim', () => {

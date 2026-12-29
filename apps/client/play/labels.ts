@@ -1,11 +1,14 @@
-import { enemies, facilities, maps, npcs } from '../../../packages/content';
+import { EnemyId, RegionId } from '../../../packages/content/ids';
+import { FacilityId, battlefield, enemyById, facilities, maps, npcs } from '../../../packages/content';
+import { castle } from '../../../packages/content/castle';
 import { type Point } from '../../../packages/content/layout';
-import { mappedItem, markerFor, dropDistance, trackedLoot } from './lootMap';
+import { visibleGear, markerFor, dropDistance, trackedLoot, selectedLoot } from './lootMap';
 import { tiers } from '../../../packages/progression';
-import type { Snapshot } from '../../../packages/sim/types';
+import { dropBounds, type Renderer, type Projection } from '../render/core/api';
+import type { Snapshot, Player, Enemy } from '../../../packages/sim/types';
 import { clamp, distance2 } from '../../../packages/sim/move';
 import { graphics, localPlayer, mapView, me, page, pocket } from '../store';
-import { settings, padActive } from '../settings';
+import { settings, padActive, hudBounds } from '../settings';
 import {
   aiming,
   selectTower,
@@ -21,16 +24,26 @@ import {
   training,
   practicingUntil,
 } from './controls';
-import { mapReticle, pathMarkers, reachMarker, towerBadge } from './tacticalMarkers';
+import { gateBadge, mapReticle, pathMarkers, reachMarker, towerBadge } from './tacticalMarkers';
 import { fieldPaths } from './fieldDrawing';
 import { hitFeedback, contact } from './feedback';
 import { drawReticle, shotNumber } from './reticle';
 import { scene } from './prediction';
+import { allyStatus, lowHealth } from './ally';
 import { compass, type Cue } from './compass';
-import { LabelSpace, attentionOrder, combineHit, miniLayout, type FloatHit } from './labelSpace';
-import { touchMini } from './touch';
+import {
+  LabelSpace,
+  gateBadgeDiameter,
+  attentionOrder,
+  radarFrame,
+  combineHit,
+  miniLayout,
+  type FloatHit,
+} from './labelSpace';
+import { touchMapFrame, touchMini } from './touch';
 import { safeInsets, touchUI } from './touchViewport';
 
+type Project = (v: Point, height?: number) => Projection;
 const colors = ['#ffd499', '#fd8767', '#70dafe', '#cd9bff', '#c6ff8c'];
 const teal = '#69fff5',
   red = '#ff765d',
@@ -38,19 +51,22 @@ const teal = '#69fff5',
   gold = '#ffd483';
 // The engine and the HUD share a single per-frame list of this player's drops.
 export function ratedDrops(s: Snapshot) {
-  return (
-    pocket.peek()?.drops.map((d) => ({ ...d, rarity: mappedItem(me(), d, s.config.difficulty).tier })) ?? []
-  );
+  const info = pocket.peek();
+  if (!info?.drops.length) return [];
+  return visibleGear(me(), info.drops, s.config.difficulty, selectedLoot(info));
 }
 type RatedDrops = ReturnType<typeof ratedDrops>;
 const labels = document.createElement('canvas');
 labels.id = 'floating';
 document.body.insertBefore(labels, document.getElementById('app'));
 const ctx = labels.getContext('2d')!;
+function labelFont(size: number) {
+  return '620 ' + Math.max(11, size * 0.87) + 'px Manrope, sans-serif';
+}
 function text(str: string, x: number, y: number, color = cream, size = 14) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '620 ' + Math.max(11, size * 0.87) + 'px Manrope, sans-serif';
+  ctx.font = labelFont(size);
   ctx.lineWidth = 2.75;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#050916ec';
@@ -61,7 +77,15 @@ function text(str: string, x: number, y: number, color = cream, size = 14) {
 // Reserve the full label area before drawing. Raise an occluded name by one
 // line at a time so map controls, switches and gates never print into each other.
 const space = new LabelSpace();
-function plate(label: string, x: number, y: number, color: string, size: number, line = '') {
+function plate(
+  label: string,
+  x: number,
+  y: number,
+  color: string,
+  size: number,
+  line = '',
+  gate?: { northbound: boolean; frame?: ReturnType<typeof touchMapFrame> },
+) {
   size = Math.max(size, 12);
   const large = line.length > 0;
   ctx.save();
@@ -72,16 +96,19 @@ function plate(label: string, x: number, y: number, color: string, size: number,
   const h = size * (large ? 3.12 : 1.9);
   x = clamp(x, w / 2 + 6, innerWidth - w / 2 - 6);
   y = Math.min(y, innerHeight - h / 2 - 3);
-  const free = space.place(x, y, w, h, 4 * h);
+  const free = gate ? space.gate(x, y, w, h, gate.northbound, gate.frame) : space.place(x, y, w, h, 4 * h);
   if (free == null) {
     ctx.restore();
     return;
   }
+  const below = free > y;
   y = free;
   const bg = ctx.createLinearGradient(x - w / 2, y, x + w / 2, y);
   bg.addColorStop(0, '#06101c00');
-  bg.addColorStop(0.17, '#08101dba');
-  bg.addColorStop(0.83, '#08101dba');
+  const backing = mapView.peek() ? '#08101de8' : '#08101dba';
+  const fringe = Math.min(0.17, (size * 0.88) / w);
+  bg.addColorStop(fringe, backing);
+  bg.addColorStop(1 - fringe, backing);
   bg.addColorStop(1, '#06101c00');
   ctx.fillStyle = bg;
   ctx.fillRect(x - w / 2, y - h / 2, w, h);
@@ -94,7 +121,7 @@ function plate(label: string, x: number, y: number, color: string, size: number,
     ctx.fillStyle = cream;
     ctx.fillText(line, x, y + size * 0.7);
   }
-  ctx.translate(x, y + h / 2);
+  ctx.translate(x, y + (below ? -h : h) / 2);
   ctx.rotate(Math.PI / 4);
   ctx.fillStyle = color;
   ctx.fillRect(-2, -2, 4, 4);
@@ -122,6 +149,14 @@ let oldW = 0,
 export function clearLabels() {
   if (!labels.hidden) labels.hidden = true;
 }
+function positionPin(pin: HTMLElement, a: { visible: boolean; x: number; y: number }) {
+  pin.style.visibility = a.visible ? 'visible' : 'hidden';
+  pin.style.left = Math.round(a.x) + 'px';
+  pin.style.top = Math.round(a.y) + 'px';
+}
+function residentHeight(id: number) {
+  return id === FacilityId.Blacksmith || id === FacilityId.TrophyHall ? 2.4 : 2.72;
+}
 export function drawLabels(s: Snapshot, drops: RatedDrops) {
   const r = graphics.peek(),
     p = localPlayer(s);
@@ -129,13 +164,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
     clearLabels();
     return;
   }
-  if (
-    s.bossIntro > 0 &&
-    !mapView.peek() &&
-    !building.peek() &&
-    !settings.peek().fixed &&
-    !settings.peek().reducedMotion
-  ) {
+  if (hideForIntro(s)) {
     clearLabels();
     return;
   }
@@ -163,332 +192,30 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
   const d = layout.bounds;
   const now = performance.now();
   hitFeedback.ingest(s, p.id, now);
-  if (!map) {
-    const mobile = touchUI.peek();
-    const { cx, cy, radius } = mobile
-      ? touchMini(W, H, pref.minimapLeft, safeInsets)
-      : miniLayout(W, H, unit, pref.hud, pref.minimapLeft, pref.safeWidth);
-    space.reserve(cx, cy, radius * 2 + 16, radius * 2 + 16);
-    space.reserve(W / 2, H / 2, 54 * unit, 52 * unit);
-    const edge = (W - Math.min(W, pref.safeWidth)) / 2;
-    const statusX = pref.minimapLeft ? W - edge - 151 * unit : edge + 151 * unit;
-    const side = mobile
-      ? safeInsets.top + 111
-      : hq
-        ? 159 * unit
-        : (s.players.length - 1) * 48 * unit + 65 * unit;
-    const statusWidth = Math.min(W * 0.248, 327 * unit);
-    if (mobile) {
-      space.reserve(pref.minimapLeft ? W - 90 : 90, side / 2, 180, side);
-      space.reserve(80, H - 86 - safeInsets.bottom, 162, 163);
-      space.reserve(W - 90, H - 86 - safeInsets.bottom, 180, 163);
-    } else space.reserve(statusX, side / 2, statusWidth, side);
-    if (!hq) {
-      const meters = s.enemies.some((e) => e.boss >= 0) ? 185 : 111;
-      const top = mobile ? safeInsets.top + (W < 620 ? 202 : 96) : (s.phase === 'prep' ? 153 : meters) * unit;
-      space.reserve(W / 2, top / 2, Math.min(W * 0.44, 624 * unit), top);
-      space.reserve(W / 2, H - 52 * unit, W, 104 * unit);
-      if (p.state === 'alive' || p.state === 'down') {
-        const feet = point(p),
-          head = point(p, p.slideTicks > 0 || p.state === 'down' ? 1.1 : 2.04);
-        if (head.depth > 0.9 && feet.depth > 0.9) {
-          const high = Math.min(H * 0.6, Math.abs(feet.y - head.y));
-          space.reserve((feet.x + head.x) / 2, (feet.y + head.y) / 2, high * 0.51, high);
-        }
-      }
-    }
-  }
-  if (map) {
-    if (heatmap.peek()) {
-      ctx.save();
-      const transform = ctx.getTransform();
-      const center = r.project(0, 0.1, 0);
-      const ne = r.project(d, 0.1, d);
-      ctx.translate(center.x, center.y);
-      ctx.scale((ne.x - center.x) / d, (center.y - ne.y) / d);
-      ctx.clip(fieldPaths(layout).floor);
-      ctx.setTransform(transform);
-      const peak = Math.max(1, ...s.heat);
-      s.heat.forEach((value, i) => {
-        if (!value) return;
-        const x = (((i % 16) - 8) * d) / 8,
-          z = ((Math.floor(i / 16) - 8) * d) / 8;
-        const a = r.project(x, 0.1, z),
-          b = r.project(x + d / 8, 0.1, z + d / 8);
-        ctx.fillStyle = 'rgba(255,73,28,' + Math.min(0.8, 0.16 + (value / peak) * 0.62) + ')';
-        ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-        text(String(value), (a.x + b.x) / 2, (a.y + b.y) / 2, cream, 12);
-      });
-      ctx.restore();
-    }
-    const compact = touchUI.peek() || H < 600;
-    for (const lane of layout.lanes) pathMarkers(ctx, lane, point, compact);
-    const ghost = placementPreview();
-    const selected = selectTower.peek();
-    const scaleAt = (q: Point, a: { x: number }) => Math.abs(r.project(q.x + 1, q.y, q.z).x - a.x);
-    if (coverage.peek())
-      for (const t of s.towers) {
-        if (t.id === selected || t.id === moveTower.peek()) continue;
-        const a = point(t);
-        reachMarker(ctx, t, a, scaleAt(t, a), false);
-      }
-    for (const t of s.towers) {
-      const a = point(t);
-      if (!a.visible) continue;
-      const focus = t.id === selected;
-      if (focus) reachMarker(ctx, t, a, scaleAt(t, a), true);
-      towerBadge(ctx, t, a, t.owner === p.id, focus, compact);
-      space.reserve(a.x, a.y, focus ? 34 : 18, focus ? 34 : 18);
-      if (heatmap.peek()) text(Math.round(t.damage) + ' dmg', a.x, a.y + 17, cream, 13);
-    }
-    if (ghost) {
-      const a = point(ghost);
-      reachMarker(ctx, ghost, a, scaleAt(ghost, a), true);
-      towerBadge(ctx, ghost, a, true, true, compact);
-      space.reserve(a.x, a.y, 42, 42);
-    }
-    for (const sig of [...s.signals, { points: stroke }]) {
-      if (!sig.points.length) continue;
-      ctx.strokeStyle = gold;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      for (const q of sig.points) {
-        const a = r.project(q.x, 0.3, q.z);
-        ctx.lineTo(a.x, a.y);
-      }
-      ctx.stroke();
-    }
-    if (padActive.peek() || (touchUI.peek() && (building.peek() || decor.peek())))
-      mapReticle(ctx, cursor, !!ghost || selected != null);
-  }
-  if (map)
-    for (const ally of s.players) {
-      const a = point(ally);
-      space.reserve(a.x, a.y, 17, 17);
-    }
-  for (const sig of s.signals) {
-    const q = sig.points[0],
-      a = r.project(q.x, 1.4, q.z);
-    if (a.visible) {
-      dot(a.x, a.y, 8, gold);
-      text('!', a.x, a.y, cream, 14);
-    }
-  }
-  for (const [index, o] of s.objectives.entries()) {
-    const a = point(o, map ? 0.45 : 3.85);
-    if (!a.visible) continue;
-    const dist = Math.sqrt(distance2(o, p));
-    if (!map && dist < 4) continue;
-    const title =
-      '◆ ' +
-      (s.objectives.length > 1 ? String.fromCharCode(index + 65) + ' ' : '') +
-      (map ? Math.ceil((o.hp / o.maxHp) * 100) + '%' : 'Heartstone · ' + Math.round(dist) + ' m');
-    const mid = space.place(a.x, a.y - 6, (map ? 84 : 165) * unit, Math.max(24, 27 * unit), 30 * unit);
-    if (mid == null) continue;
-    text(title, a.x, mid - 5, teal, 15 * unit);
-    bar(a.x, mid + 6, 78 * unit, 4 * unit, o.hp / o.maxHp, teal);
-  }
-  if (hq) {
-    const pins = map ? document.querySelectorAll<HTMLElement>('.residentPin') : null;
-    for (const [i, q] of layout.npcs.entries()) {
-      const a = point(q, map ? 0.6 : [1, 6].includes(i) ? 2.4 : 2.72);
-      const pin = pins?.[i];
-      if (pin) {
-        pin.style.visibility = a.visible ? 'visible' : 'hidden';
-        pin.style.left = Math.round(a.x) + 'px';
-        pin.style.top = Math.round(a.y) + 'px';
-        continue;
-      }
-      if (!a.visible || (!map && (a.depth > 27 || a.depth < 3.6))) continue;
-      const size = map ? 14 : clamp(20 - a.depth * 0.28, 13, 18) * unit;
-      plate(
-        map ? facilities[i].name : npcs[i].name,
-        a.x,
-        a.y,
-        gold,
-        size,
-        !map && a.depth < 16 ? npcs[i].role : '',
-      );
-    }
-  }
-  for (const [i, q] of layout.switches.entries()) {
-    const a = point(q, map ? 0.4 : 2.55);
-    if (!a.visible) continue;
-    if (map || a.depth < 16 || s.phase === 'prep')
-      plate(maps[s.map]?.choices[((s.state >> i) & 1) ^ 1] || 'Switch', a.x, a.y, gold, 13 * unit);
-  }
-  if (s.phase === 'prep' || map)
-    for (const [i, lane] of layout.lanes.entries()) {
-      const a = point(lane[0], map ? 0.5 : 4.15);
-      if (a.visible)
-        plate((lane[0].y > 0 ? 'High gate ' : 'Gate ') + (i + 1), a.x, a.y, '#ffb595', 14 * unit);
-    }
-  const targets = [];
-  const selected = locked.peek();
-  for (const enemy of s.enemies) {
-    if (enemy.hidden || (hq && !map && enemy.kind === 20 && distance2(p, enemy) > 128)) continue;
-    const boss = enemy.boss >= 0;
-    const def = boss ? maps[enemy.boss] : enemies[enemy.kind];
-    const a = point(enemy, map ? 0.5 : (def?.height || 1.8) + 0.31);
-    if (!a.visible) continue;
-    if (map) {
-      dot(a.x, a.y, boss ? 8 : enemy.elite ? 5 : 3.8, enemy.elite ? gold : red);
-      continue;
-    }
-    const distance = Math.hypot(a.x - W / 2, a.y - H / 2);
-    const focused = enemy.id === selected;
-    const near = distance < Math.max(145, 164 * unit);
-    if (!boss && !near && !focused && !enemy.elite && enemy.hp >= enemy.maxHp && a.depth > 20 && !enemy.tell)
-      continue;
-    targets.push({
-      enemy,
-      boss,
-      a,
-      near,
-      focused,
-      priority: attentionOrder(enemy, selected, distance, a.depth),
-    });
-  }
-  targets.sort((a, b) => a.priority - b.priority);
-  let named = 0;
-  for (const { enemy: e, boss, a, near, focused } of targets) {
-    const sz = clamp(1.38 - a.depth * 0.026, 0.65, 1.1) * unit;
-    const type = boss ? maps[e.boss].boss : enemies[e.kind]?.name || 'Target';
-    const tint = e.frozen ? '#86eaff' : e.shield ? '#b8c5ff' : e.elite ? '#ffc869' : red;
-    const show = e.tell > 0 || boss || e.elite || focused || (near && named < 2);
-    const w = (boss ? 110 : 52) * sz;
-    const name = (e.tell ? '! ' : '') + (e.elite ? 'ELITE ' : '') + (e.shield ? '▱ ' : '') + type;
-    const font = Math.max(13, 15 * sz);
-    const anchor = focused ? Math.min(H / 2 - 22 * unit, a.y) : a.y;
-    let y: number | undefined;
-    if (show) {
-      ctx.font = '620 ' + Math.max(11, font * 0.87) + 'px Manrope, sans-serif';
-      const free = space.place(
-        a.x,
-        anchor - 0.54 * font,
-        Math.max(w, ctx.measureText(name).width) + 6,
-        1.66 * font,
-        focused || boss || e.tell ? 64 * unit : 14 * unit,
-      );
-      if (free != null) {
-        y = free + 0.54 * font;
-        text(name, a.x, y - 0.87 * font, tint, font);
-        named++;
-      }
-    }
-    y ??= space.place(a.x, anchor, w + 3, 7 * sz);
-    if (y == null) continue;
-    bar(a.x, y, w, 4.5 * sz, e.hp / e.maxHp, tint);
-    if (focused) {
-      // Small brackets leave the reticle and the exposed weak point clear.
-      ctx.strokeStyle = cream;
-      ctx.lineWidth = Math.max(1, unit * 1.6);
-      for (const d of [-1, 1]) {
-        const end = a.x + d * (w / 2 + 4 * unit);
-        ctx.beginPath();
-        ctx.moveTo(end - d * 4 * unit, y - 3 * unit);
-        ctx.lineTo(end, y - 3 * unit);
-        ctx.lineTo(end, y + 7 * unit);
-        ctx.lineTo(end - d * 4 * unit, y + 7 * unit);
-        ctx.stroke();
-      }
-    }
-  }
-  for (const ally of s.players) {
-    const a = point(ally, map ? 0 : 2.62);
-    if (!a.visible) continue;
-    if (map) dot(a.x, a.y, 7, ally.id === p.id ? gold : teal);
-    if (ally.id === p.id) continue;
-    const hero = ally.deck[ally.active],
-      down = ally.state === 'down';
-    const name = (ally.connected ? '' : '↺ ') + ally.name;
-    const y = space.place(
-      a.x,
-      a.y - 7,
-      Math.max(65, (name.length + 1) * 9 * unit),
-      24 * unit,
-      down ? 65 * unit : 20 * unit,
-    );
-    if (y == null) continue;
-    text(name, a.x, y - 5, down ? red : teal, 16 * unit);
-    bar(a.x, y + 6, 58 * unit, 4 * unit, hero.hp / hero.maxHp, down ? red : teal);
-  }
-  if (!map)
-    for (const t of s.towers) {
-      const a = point(t, t.surface === 'ceiling' ? -1.5 : 2.1);
-      if (!a.visible || a.depth > 33) continue;
-      if (building.peek() || t.hp < t.maxHp * 0.92 || t.disabled > 0) {
-        const y = space.place(a.x, a.y - 7, (t.disabled ? 83 : 54) * unit, 24 * unit, 33 * unit);
-        if (y == null) continue;
-        text(t.disabled > 0 ? 'DISABLED' : '◆ ' + t.tier, a.x, y - 4, t.disabled > 0 ? red : teal, 14 * unit);
-        bar(a.x, y + 6, 48 * unit, 3 * unit, t.hp / t.maxHp, teal);
-      }
-    }
+  reserveHud(s, p, point, W, H, map, hq, unit, pref);
+  drawTacticalOverlay(s, p, r, point, H, map, layout, d);
+  drawSignalsAndObjectives(s, p, r, point, map, unit);
+  drawResidents(p, point, map, hq, unit, layout);
+  drawRoutes(s, point, W, H, map, unit, layout);
+  drawTargets(s, p, point, W, H, map, hq, unit);
+  drawPartyLabels(s, p, point, map, hq, unit);
+
   const tracked = markerFor(drops);
-  for (const d of drops) {
-    const a = point(d, 1.05);
-    if (!a.visible) continue;
-    const tier = tiers[d.rarity];
-    if (map) {
-      lootDiamond(a.x, a.y, unit * 5.2, tier.color, d === tracked);
-    } else if (a.depth < 15 && d !== tracked) {
-      const free = space.place(a.x, a.y, 108 * unit, Math.max(14, 17 * unit), 18 * unit);
-      if (free != null) text(tier.icon + ' ' + tier.name, a.x, free, tier.color, 14 * unit);
-    }
-    if (d === tracked) {
-      const offset = map ? 22 : 14;
-      plate('Loot · ' + dropDistance(p, d), a.x, a.y - offset * unit, tier.color, 14 * unit);
-    }
-  }
-  if (!map && cfg.motionNumbers) {
-    for (const hit of hitFeedback.strikes.slice(-10).reverse()) {
-      const a = point(hit.point);
-      if (a.visible) shotNumber(ctx, space, hit, a.x, a.y, now, unit, pref.reducedMotion);
-    }
-    const hits: FloatHit[] = [];
-    for (const fx of s.effects) {
-      if (!fx.amount || fx.hostile || fx.owner !== p.id || (fx.victim != null && contact(fx))) continue;
-      const age = clamp((s.tick - fx.start) / Math.max(1, fx.end - fx.start), 0, 1);
-      const a = point(fx, 1.65 + (pref.reducedMotion ? 0 : age * 0.58));
-      if (!a.visible) continue;
-      combineHit(
-        hits,
-        {
-          x: a.x,
-          y: a.y - 23,
-          amount: fx.amount,
-          age,
-          color: fx.crit ? gold : colors[fx.element] || cream,
-          crit: !!fx.crit,
-        },
-        unit,
-      );
-    }
-    for (const hit of hits) {
-      const font = (hit.crit ? 24 : 17) * unit;
-      const caption = (hit.crit ? '✦ ' : '') + Math.round(hit.amount);
-      const y = space.place(hit.x, hit.y, (caption.length + 1) * font * 0.63, font * 1.06, 72 * unit);
-      if (y == null) continue;
-      ctx.globalAlpha = clamp((1 - hit.age) * 3.1, 0, 1);
-      text(caption, hit.x, y, hit.color, font);
-      ctx.globalAlpha = 1;
-    }
-  }
+  drawDrops(p, point, map, unit, drops, tracked);
+
+  if (map) pathMarkers(ctx, layout.lanes, point, touchUI.peek() || H < 600, space);
+  drawHitNumbers(s, p, point, map, unit, pref, cfg, now);
+
   if (!map) {
     drawMini(s, W, H, unit, drops);
-    if (
-      !building.peek() &&
-      !decor.peek() &&
-      (p.state === 'alive' || p.state === 'down') &&
-      (!hq || training.peek() || practicingUntil.peek() >= s.tick || locked.peek() != null || aiming())
-    )
+    if (showReticle(s, p, hq))
       drawReticle(ctx, p, now, unit, pref.reducedMotion || pref.steady, cfg.motionNumbers);
     if (!building.peek()) {
       const cues = compass(
         s,
         p,
-        Math.min(W, pref.safeWidth),
-        H,
+        touchUI.peek() ? W : hudBounds.peek().width,
+        touchUI.peek() ? H : hudBounds.peek().height,
         unit,
         (target, h) => point(target, h).visible,
         tracked,
@@ -533,13 +260,46 @@ function lootDiamond(x: number, y: number, r: number, c: string, pinned: boolean
   }
   ctx.restore();
 }
+function castleRoute(radar: ReturnType<typeof radarFrame>, yaw: number, outside: boolean) {
+  const { scale, crownZ, icon } = radar;
+  const width = Math.max(3, scale * 3.2);
+  const length = (castle.foot - castle.entry) * scale;
+  ctx.save();
+  ctx.fillStyle = '#ffdb87cb';
+  ctx.fillRect(-width / 2, -castle.foot * scale, width, length);
+  ctx.fillStyle = '#2c68a7';
+  ctx.fillRect(-width * 0.29, -castle.foot * scale, width * 0.58, length);
+  if (outside) {
+    ctx.translate(0, -crownZ * scale);
+    ctx.rotate(yaw);
+    ctx.scale(icon, icon);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#050d1c';
+    ctx.lineWidth = 2.4;
+    ctx.fillStyle = gold;
+    ctx.beginPath();
+    ctx.moveTo(-6, -3.4);
+    ctx.lineTo(-2.2, -0.5);
+    ctx.lineTo(0, -4.5);
+    ctx.lineTo(2.2, -0.5);
+    ctx.lineTo(6, -3.4);
+    ctx.lineTo(4.5, 3.3);
+    ctx.lineTo(-4.5, 3.3);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    ctx.fillStyle = '#b15b2c';
+    ctx.fillRect(-4.5, 1.4, 9, 0.86);
+  }
+  ctx.restore();
+}
 function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrops) {
   const p = localPlayer(s)!,
     l = scene(s),
     me = settings.peek();
   const { cx, cy, radius } = touchUI.peek()
     ? touchMini(w, h, me.minimapLeft, safeInsets)
-    : miniLayout(w, h, u, me.hud, me.minimapLeft, me.safeWidth);
+    : miniLayout(w, h, u, me.hud, me.minimapLeft, hudBounds.peek().width, hudBounds.peek().y);
   ctx.save();
   ctx.translate(cx, cy);
   ctx.strokeStyle = '#d5bc8dd4';
@@ -568,46 +328,15 @@ function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrop
   ctx.lineWidth = 1.3 * u;
   ctx.stroke();
   ctx.clip();
-  const f = radius / (l.bounds * 1.28);
-  ctx.rotate(-p.yaw);
-  const shore = fieldPaths(l);
-  ctx.save();
-  ctx.scale(f, f);
-  ctx.fillStyle = '#2942589e';
-  ctx.fill(shore.floor);
-  ctx.lineWidth = (1.08 * u) / f;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#accee599';
-  ctx.stroke(shore.edge);
-  ctx.restore();
-  for (const q of l.water) {
-    ctx.fillStyle = '#3987afaa';
-    ctx.fillRect((q.x - q.w / 2) * f, (-q.z - q.d / 2) * f, q.w * f, q.d * f);
-  }
-  for (const q of l.solids) {
-    ctx.fillStyle = q.approach === 'crossing' ? '#ffdabca3' : q.approach ? '#c0886480' : '#b8c7d229';
-    ctx.fillRect((q.x - q.w / 2) * f, (-q.z - q.d / 2) * f, q.w * f, q.d * f);
-  }
-  for (const path of l.lanes) {
-    ctx.beginPath();
-    ctx.strokeStyle = '#f59b72a6';
-    ctx.lineWidth = 2.3 * u;
-    for (const q of path) ctx.lineTo(q.x * f, -q.z * f);
-    ctx.stroke();
-    dot(path[0].x * f, -path[0].z * f, 3.8 * u, red, true);
-    if (path[0].y > 0) text('▲', path[0].x * f, -path[0].z * f + 10 * u, cream, 11 * u);
-  }
-  for (const q of l.facilities) {
-    ctx.save();
-    ctx.translate(q.x * f, -q.z * f);
-    ctx.rotate(Math.PI / 4);
-    dot(0, 0, 3.1 * u, '#f9d999', true);
-    ctx.restore();
-  }
-  for (const q of l.switches) dot(q.x * f, -q.z * f, 3.6 * u, gold, true);
+  const radar = radarFrame(radius, s.map, l, u);
+  const f = radar.scale;
+  drawRadarTerrain(s, l, p, radar, u, f);
   for (const t of s.towers) dot(t.x * f, -t.z * f, 2 * u, teal, true);
   for (const e of s.enemies)
-    if (!e.hidden) dot(e.x * f, -e.z * f, (e.boss >= 0 ? 5 : 2.4) * u, e.elite ? gold : red);
+    if (!e.hidden) {
+      if (e.id === s.carrier) lootDiamond(e.x * f, -e.z * f, 4 * u, gold, true);
+      else dot(e.x * f, -e.z * f, (e.boss >= 0 ? 5 : 2.4) * u, e.elite ? gold : red);
+    }
   for (const o of s.objectives) {
     dot(o.x * f, -o.z * f, 5.6 * u, o.hit > 0 ? red : teal, true);
     if (o.hit > 0) {
@@ -645,5 +374,619 @@ function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrop
   ctx.fillStyle = 'white';
   ctx.fill();
   ctx.restore();
-  text('N', cx - Math.sin(p.yaw) * (radius - 9), cy - Math.cos(p.yaw) * (radius - 9), gold, 12 * u);
+  // Set north on the rim so it cannot hide a gate on a short approach.
+  const { north, badge } = radar;
+  const x = cx - Math.sin(p.yaw) * north,
+    y = cy - Math.cos(p.yaw) * north;
+  ctx.beginPath();
+  ctx.arc(x, y, badge, 0, 2 * Math.PI);
+  ctx.strokeStyle = '#d5bc8d';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#0c182b';
+  ctx.fill();
+  ctx.stroke();
+  text('N', x, y, gold, 12 * radar.mark);
+}
+
+function reserveHud(
+  s: Snapshot,
+  p: Player,
+  point: Project,
+  W: number,
+  H: number,
+  map: boolean,
+  hq: boolean,
+  unit: number,
+  pref: typeof settings.value,
+) {
+  if (!map) {
+    const mobile = touchUI.peek();
+    const { cx, cy, radius } = mobile
+      ? touchMini(W, H, pref.minimapLeft, safeInsets)
+      : miniLayout(W, H, unit, pref.hud, pref.minimapLeft, hudBounds.peek().width, hudBounds.peek().y);
+    space.reserve(cx, cy, radius * 2 + 16, radius * 2 + 16);
+    space.reserve(W / 2, H / 2, 54 * unit, 52 * unit);
+    const { x: edge, y: inset, width } = hudBounds.peek();
+    const statusX = pref.minimapLeft ? W - edge - 151 * unit : edge + 151 * unit;
+    const allies = s.players.length - 1;
+    const side = hq ? 159 * unit : (allies * (allies > 3 ? 58 : 67) + 79) * unit;
+    const statusWidth = Math.min(width * 0.248, 327 * unit);
+    if (mobile) reserveMobile(W, H, pref, allies, cx, cy, radius);
+    else space.reserve(statusX, side / 2 + inset, statusWidth, side);
+    if (!hq) {
+      const boss = s.enemies.some((e) => e.boss >= 0);
+      // Portrait stacks the wave below the hero. Landscape keeps it between the corner panels.
+      const top = mobile
+        ? safeInsets.top + (W <= H ? 202 : boss || s.phase === 'prep' ? 96 : 60)
+        : (s.phase === 'prep' ? 153 : boss ? 185 : 111) * unit;
+      space.reserve(W / 2, top / 2 + (mobile ? 0 : inset), Math.min(width * 0.44, 624 * unit), top);
+      space.reserve(W / 2, H - 52 * unit - (mobile ? 0 : inset), mobile ? W : width, 104 * unit);
+      if (p.state === 'alive' || p.state === 'down') {
+        const feet = point(p),
+          head = point(p, p.slideTicks > 0 || p.state === 'down' ? 1.1 : 2.04);
+        if (head.depth > 0.9 && feet.depth > 0.9) {
+          const high = Math.min(H * 0.6, Math.abs(feet.y - head.y));
+          space.reserve((feet.x + head.x) / 2, (feet.y + head.y) / 2, high * 0.51, high);
+        }
+      }
+    }
+  }
+}
+function drawTacticalOverlay(
+  s: Snapshot,
+  p: Player,
+  r: Renderer,
+  point: Project,
+  H: number,
+  map: boolean,
+  layout: ReturnType<typeof scene>,
+  d: ReturnType<typeof scene>['bounds'],
+) {
+  if (map) {
+    if (heatmap.peek()) {
+      ctx.save();
+      const transform = ctx.getTransform();
+      const center = r.project(0, 0.1, 0);
+      const ne = r.project(d, 0.1, d);
+      ctx.translate(center.x, center.y);
+      ctx.scale((ne.x - center.x) / d, (center.y - ne.y) / d);
+      ctx.clip(fieldPaths(layout).floor);
+      ctx.setTransform(transform);
+      const peak = Math.max(1, ...s.heat);
+      s.heat.forEach((value, i) => {
+        if (!value) return;
+        const x = (((i % 16) - 8) * d) / 8,
+          z = ((Math.floor(i / 16) - 8) * d) / 8;
+        const a = r.project(x, 0.1, z),
+          b = r.project(x + d / 8, 0.1, z + d / 8);
+        ctx.fillStyle = 'rgba(255,73,28,' + Math.min(0.8, 0.16 + (value / peak) * 0.62) + ')';
+        ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        text(String(value), (a.x + b.x) / 2, (a.y + b.y) / 2, cream, 12);
+      });
+      ctx.restore();
+    }
+    const compact = touchUI.peek() || H < 600;
+    const ghost = placementPreview();
+    const selected = selectTower.peek();
+    const scaleAt = (q: Point, a: { x: number }) => Math.abs(r.project(q.x + 1, q.y, q.z).x - a.x);
+    if (coverage.peek())
+      for (const t of s.towers) {
+        if (t.id === selected || t.id === moveTower.peek()) continue;
+        const a = point(t);
+        reachMarker(ctx, t, a, scaleAt(t, a), false);
+      }
+    for (const t of s.towers) {
+      const a = point(t);
+      if (!a.visible) continue;
+      const focus = t.id === selected;
+      if (focus) reachMarker(ctx, t, a, scaleAt(t, a), true);
+      towerBadge(ctx, t, a, t.owner === p.id, focus, compact);
+      space.reserve(a.x, a.y, focus ? 34 : 18, focus ? 34 : 18);
+      if (heatmap.peek()) text(Math.round(t.damage) + ' dmg', a.x, a.y + 17, cream, 13);
+    }
+    if (ghost) {
+      const a = point(ghost);
+      reachMarker(ctx, ghost, a, scaleAt(ghost, a), true);
+      towerBadge(ctx, ghost, a, true, true, compact);
+      space.reserve(a.x, a.y, 42, 42);
+    }
+    for (const sig of [...s.signals, { points: stroke }]) {
+      if (!sig.points.length) continue;
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (const q of sig.points) {
+        const a = r.project(q.x, 0.3, q.z);
+        ctx.lineTo(a.x, a.y);
+      }
+      ctx.stroke();
+    }
+    if (padActive.peek() || (touchUI.peek() && (building.peek() || decor.peek())))
+      mapReticle(ctx, cursor, !!ghost || selected != null);
+  }
+}
+function drawSignalsAndObjectives(
+  s: Snapshot,
+  p: Player,
+  r: Renderer,
+  point: Project,
+  map: boolean,
+  unit: number,
+) {
+  if (map)
+    for (const ally of s.players) {
+      const a = point(ally);
+      space.reserve(a.x, a.y, 17, 17);
+    }
+  for (const sig of s.signals) {
+    const q = sig.points[0],
+      a = r.project(q.x, 1.4, q.z);
+    if (a.visible) {
+      dot(a.x, a.y, 8, gold);
+      text('!', a.x, a.y, cream, 14);
+    }
+  }
+  for (const [index, o] of s.objectives.entries()) {
+    const a = point(o, map ? 0.45 : 3.85);
+    if (!a.visible) continue;
+    const dist = Math.sqrt(distance2(o, p));
+    if (!map && dist < 4) continue;
+    const title =
+      '◆ ' +
+      (s.objectives.length > 1 ? String.fromCharCode(index + 65) + ' ' : '') +
+      (map ? Math.ceil((o.hp / o.maxHp) * 100) + '%' : 'Heartstone · ' + Math.round(dist) + ' m');
+    const mid = space.objective(a.x, a.y, unit, map);
+    if (mid == null) continue;
+    text(title, a.x, mid - 5, teal, 15 * unit);
+    bar(a.x, mid + 6, 78 * unit, 4 * unit, o.hp / o.maxHp, teal);
+  }
+}
+function drawResidents(
+  p: Player,
+  point: Project,
+  map: boolean,
+  hq: boolean,
+  unit: number,
+  layout: ReturnType<typeof scene>,
+) {
+  if (hq) {
+    const pins = map ? document.querySelectorAll<HTMLElement>('.residentPin') : null;
+    if (map) {
+      const hall = point({ x: 0, y: 0, z: (castle.balcony + castle.foot) / 2 });
+      if (hall.visible) plate('Castle', hall.x, hall.y, gold, 14, 'Indoor siege');
+    } else if (settings.peek().hints && p.z >= castle.hall && p.y < 3 && !pocket.peek()?.promptKind) {
+      const crown = point(castle.throne, 3.58);
+      if (crown.visible && crown.depth > 7) plate('Indoor siege', crown.x, crown.y, gold, 14 * unit);
+    }
+    for (const [i, q] of layout.npcs.entries()) {
+      const a = point(q, map ? 0.6 : residentHeight(i));
+      const pin = pins?.[i];
+      if (pin) {
+        positionPin(pin, a);
+        continue;
+      }
+      if (
+        !a.visible ||
+        (!map && (p.z >= castle.hall !== (i === FacilityId.CursedMerchant) || a.depth > 27 || a.depth < 3.6))
+      )
+        continue;
+      const size = map ? 14 : clamp(20 - a.depth * 0.28, 13, 18) * unit;
+      plate(
+        map ? facilities[i].name : npcs[i].name,
+        a.x,
+        a.y,
+        gold,
+        size,
+        !map && a.depth < 16 ? npcs[i].role : '',
+      );
+    }
+  }
+}
+function drawRoutes(
+  s: Snapshot,
+  point: Project,
+  W: number,
+  H: number,
+  map: boolean,
+  unit: number,
+  layout: ReturnType<typeof scene>,
+) {
+  for (const [i, q] of layout.switches.entries()) {
+    const a = point(q, map ? 0.4 : 2.55);
+    if (!a.visible) continue;
+    if (map || a.depth < 16 || s.phase === 'prep')
+      plate(
+        battlefield(s.map, s.config.mode)?.choices[((s.state >> i) & 1) ^ 1] || 'Switch',
+        a.x,
+        a.y,
+        gold,
+        13 * unit,
+      );
+  }
+  if (s.phase === 'prep' || map) {
+    const frame =
+      map && touchUI.peek() ? touchMapFrame(W, H, safeInsets, building.peek() || !!decor.peek()) : undefined;
+    const pins = layout.lanes.map(([gate]) => point(gate, map ? 0.5 : 4.15));
+    const size = Math.max(12, 14 * unit);
+    const diameter = map ? gateBadgeDiameter(pins, size) : 0;
+    for (const [i, lane] of layout.lanes.entries()) {
+      const a = pins[i];
+      if (!a.visible) continue;
+      const northbound = lane[1].z > lane[0].z;
+      if (diameter) {
+        const mid = space.gate(a.x, a.y, diameter, diameter, northbound, frame);
+        if (mid != null) gateBadge(ctx, a.x, mid, diameter / 2 - 1, i + 1, lane[0].y > 0);
+      } else
+        plate(
+          (lane[0].y > 0 ? 'High gate ' : 'Gate ') + (i + 1),
+          a.x,
+          a.y,
+          '#ffb595',
+          size,
+          '',
+          map ? { northbound, frame } : undefined,
+        );
+    }
+  }
+}
+function carrierMark(a: Projection, unit: number, map: boolean) {
+  lootDiamond(a.x, a.y, 6 * unit, gold, true);
+  const free = space.place(a.x, a.y - 23 * unit, 140 * unit, 21 * unit, 24 * unit);
+  if (free != null) plate('Treasure carrier', a.x, free, gold, 14 * unit);
+  return map;
+}
+function drawTargets(
+  s: Snapshot,
+  p: Player,
+  point: Project,
+  W: number,
+  H: number,
+  map: boolean,
+  hq: boolean,
+  unit: number,
+) {
+  const targets = [];
+  const selected = locked.peek();
+  for (const enemy of s.enemies) {
+    if (enemy.hidden || (hq && !map && enemy.kind === EnemyId.TrainingDummy && distance2(p, enemy) > 128))
+      continue;
+    const boss = enemy.boss >= 0;
+    const def = boss ? maps[enemy.boss] : enemyById[enemy.kind];
+    const a = point(enemy, map ? 0.5 : (def?.height || 1.8) + 0.31);
+    if (!a.visible) continue;
+    if (enemy.id === s.carrier && carrierMark(a, unit, map)) continue;
+    if (map) {
+      dot(a.x, a.y, boss ? 8 : enemy.elite ? 5 : 3.8, enemy.elite ? gold : red);
+      continue;
+    }
+    const distance = Math.hypot(a.x - W / 2, a.y - H / 2);
+    const focused = enemy.id === selected;
+    const near = distance < Math.max(145, 164 * unit);
+    if (!boss && !near && !focused && !enemy.elite && enemy.hp >= enemy.maxHp && a.depth > 20 && !enemy.tell)
+      continue;
+    targets.push({
+      enemy,
+      boss,
+      a,
+      near,
+      focused,
+      priority: attentionOrder(enemy, selected, distance, a.depth),
+    });
+  }
+  targets.sort((a, b) => a.priority - b.priority);
+  drawRankedTargets(targets, unit, H);
+}
+function drawPartyLabels(s: Snapshot, p: Player, point: Project, map: boolean, hq: boolean, unit: number) {
+  for (const ally of s.players) {
+    const a = point(ally, map ? 0 : 2.62);
+    if (!a.visible) continue;
+    if (map) dot(a.x, a.y, 7, ally.id === p.id ? gold : teal);
+    if (ally.id === p.id) continue;
+    const hero = ally.deck[ally.active],
+      down = ally.state === 'down';
+    const compact = map || hq;
+    const name = compact ? (ally.connected ? '' : '↺ ') + ally.name : 'Lv. ' + hero.level + ' · ' + ally.name;
+    const size = compact ? unit : Math.max(0.9, unit);
+    const font = (compact ? 16 : 17) * size;
+    const width = (compact ? 58 : 116) * size;
+    ctx.font = labelFont(font);
+    const y = space.place(
+      a.x,
+      a.y - 9 * size,
+      Math.max(width, ctx.measureText(name).width) + 6,
+      (compact ? 24 : 34) * size,
+      (down ? 65 : 36) * size,
+    );
+    if (y == null) continue;
+    const tint = down ? red : teal;
+    text(name, a.x, y - (compact ? 5 : 8) * size, tint, font);
+    const health = hero.hp / hero.maxHp;
+    if (compact) {
+      bar(a.x, y + 6 * size, width, 4 * size, health, tint);
+    } else {
+      const status = allyStatus(ally);
+      if (status) text(status, a.x, y + 9 * size, down ? red : cream, 15 * size);
+      else {
+        bar(a.x - 19 * size, y + 6 * size, width - 38 * size, 6 * size, health, lowHealth(hero) ? red : teal);
+        text(Math.ceil(health * 100) + '%', a.x + 41 * size, y + 9 * size, cream, 15 * size);
+      }
+    }
+  }
+  drawTowerLabels(s, point, map, unit);
+}
+function groupLabel(d: RatedDrops[number], compact = false) {
+  const tier = tiers[d.rarity];
+  const count = d.count > 1 ? ' ×' + d.count : '';
+  if (compact) return tier.icon + count;
+  if (d.rarity < 3) return count ? tier.icon + count : '';
+  return tier.icon + ' ' + tier.name + count;
+}
+function drawDrops(
+  p: Player,
+  point: Project,
+  map: boolean,
+  unit: number,
+  drops: RatedDrops,
+  tracked: ReturnType<typeof markerFor>,
+) {
+  let remaining = touchUI.peek() ? 4 : 9;
+  const draw = (d: RatedDrops[number]) => {
+    const scale = d.targeted ? dropBounds.focusScale : 1;
+    const a = point(d, map ? 1.05 : dropBounds.hover * scale + 0.1);
+    if (!a.visible) return;
+    // The mesh tilts up toward the lens. Project its radius in the image
+    // plane so even a steep downward view leaves the top of the item clear.
+    if (!map) {
+      const margin = (d.targeted ? 16 : 10) * unit;
+      a.y = Math.max(margin, a.y - (dropBounds.radius * scale + 0.09) * a.pixelsPerMeter - margin);
+    }
+    const tier = tiers[d.rarity];
+    if (map) {
+      lootDiamond(a.x, a.y, unit * 5.2, tier.color, d === tracked);
+    } else if (d.targeted) {
+      lootDiamond(a.x, a.y, unit * 5, tier.color, true);
+      space.reserve(a.x, a.y, 30 * unit, 30 * unit);
+    } else if (d !== tracked && a.depth < (d.rarity >= 4 ? 30 : 14) && remaining > 0) {
+      const label = groupLabel(d);
+      if (!label) return;
+      const free = space.loot(a.x, a.y, unit, d.rarity, d.count);
+      if (free) {
+        text(free.compact ? groupLabel(d, true) : label, a.x, free.y, tier.color, 14 * unit);
+        remaining--;
+      }
+    }
+    if (d === tracked) {
+      const offset = map ? 22 : 14;
+      plate('Loot · ' + dropDistance(p, d), a.x, a.y - offset * unit, tier.color, 14 * unit);
+    }
+  };
+  // The selected item may be less rare than an adjacent one. Reserve
+  // its marker first while preserving the map's normal drawing order.
+  const focus = map ? undefined : drops.find((d) => d.targeted);
+  if (focus) draw(focus);
+  for (const d of drops) if (d !== focus) draw(d);
+}
+function drawHitNumbers(
+  s: Snapshot,
+  p: Player,
+  point: Project,
+  map: boolean,
+  unit: number,
+  pref: typeof settings.value,
+  cfg: typeof settings.value,
+  now: number,
+) {
+  if (!map && cfg.motionNumbers) {
+    for (const hit of hitFeedback.strikes.slice(-10).reverse()) {
+      const a = point(hit.point);
+      if (a.visible) shotNumber(ctx, space, hit, a.x, a.y, now, unit, pref.reducedMotion);
+    }
+    const hits: FloatHit[] = [];
+    for (const fx of s.effects) {
+      if (!fx.amount || fx.hostile || fx.owner !== p.id || (fx.victim != null && contact(fx))) continue;
+      const age = clamp((s.tick - fx.start) / Math.max(1, fx.end - fx.start), 0, 1);
+      const a = point(fx, 1.65 + (pref.reducedMotion ? 0 : age * 0.58));
+      if (!a.visible) continue;
+      combineHit(
+        hits,
+        {
+          x: a.x,
+          y: a.y - 23,
+          amount: fx.amount,
+          age,
+          color: fx.crit ? gold : colors[fx.element] || cream,
+          crit: !!fx.crit,
+        },
+        unit,
+      );
+    }
+    for (const hit of hits) {
+      const font = (hit.crit ? 24 : 17) * unit;
+      const caption = (hit.crit ? '✦ ' : '') + Math.round(hit.amount);
+      const y = space.place(hit.x, hit.y, (caption.length + 1) * font * 0.63, font * 1.06, 72 * unit);
+      if (y == null) continue;
+      ctx.globalAlpha = clamp((1 - hit.age) * 3.1, 0, 1);
+      text(caption, hit.x, y, hit.color, font);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+function hideForIntro(s: Snapshot) {
+  return (
+    s.bossIntro > 0 &&
+    !mapView.peek() &&
+    !building.peek() &&
+    !settings.peek().fixed &&
+    !settings.peek().reducedMotion
+  );
+}
+
+function reserveMobile(
+  W: number,
+  H: number,
+  pref: typeof settings.value,
+  allies: number,
+  cx: number,
+  cy: number,
+  radius: number,
+) {
+  const tablet = W > H && H >= 768 && !building.peek();
+  const height = safeInsets.top + (tablet ? 155 + 48 * allies : H <= 334 ? 96 : 120);
+  const width = (tablet ? 226 : 180) + (pref.minimapLeft ? safeInsets.right : safeInsets.left);
+  space.reserve(pref.minimapLeft ? W - width / 2 : width / 2, height / 2, width, height);
+  space.reserve(cx, cy + radius + 25, radius * 2 + 20, 24);
+  space.reserve(80, H - 86 - safeInsets.bottom, 162, 163);
+  space.reserve(W - 90, H - 86 - safeInsets.bottom, 180, 163);
+}
+
+function drawRadarTerrain(
+  s: Snapshot,
+  l: ReturnType<typeof scene>,
+  p: Player,
+  radar: ReturnType<typeof radarFrame>,
+  u: number,
+  f: number,
+) {
+  ctx.rotate(-p.yaw);
+  if (radar.centerZ) ctx.translate(0, radar.centerZ * f);
+  const shore = fieldPaths(l);
+  ctx.save();
+  ctx.scale(f, f);
+  ctx.fillStyle = '#2942589e';
+  ctx.fill(shore.floor);
+  ctx.lineWidth = (1.08 * u) / f;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#accee599';
+  ctx.stroke(shore.edge);
+  ctx.restore();
+  for (const q of l.water) {
+    ctx.fillStyle = '#3987afaa';
+    ctx.fillRect((q.x - q.w / 2) * f, (-q.z - q.d / 2) * f, q.w * f, q.d * f);
+  }
+  for (const q of l.solids) {
+    if ((q.castle && q.y >= 4.3) || (q.indoor && q.kind === 'roof')) continue;
+    ctx.fillStyle = q.approach === 'crossing' ? '#ffdabca3' : q.approach ? '#c0886480' : '#b8c7d229';
+    ctx.fillRect((q.x - q.w / 2) * f, (-q.z - q.d / 2) * f, q.w * f, q.d * f);
+  }
+  for (const path of l.lanes) {
+    ctx.beginPath();
+    ctx.strokeStyle = '#f59b72a6';
+    ctx.lineWidth = 2.3 * u;
+    for (const q of path) ctx.lineTo(q.x * f, -q.z * f);
+    ctx.stroke();
+    const gate = path[0];
+    if (gate.y > 0) {
+      // As on the tactical map, a peak marks a raised gate. Keep it
+      // upright and centered on the breach at every compass heading.
+      ctx.save();
+      ctx.translate(gate.x * f, -gate.z * f);
+      ctx.rotate(p.yaw);
+      ctx.scale(radar.mark, radar.mark);
+      ctx.beginPath();
+      ctx.moveTo(0, -5.8);
+      ctx.lineTo(-5.3, 4);
+      ctx.lineTo(5.3, 4);
+      ctx.closePath();
+      ctx.strokeStyle = '#0c1123';
+      ctx.lineWidth = 1.8;
+      ctx.fillStyle = red;
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    } else dot(gate.x * f, -gate.z * f, 3.8 * radar.mark, red, true);
+  }
+  if (s.map === RegionId.Headquarters) castleRoute(radar, p.yaw, p.z < castle.entry);
+  for (const q of l.npcs) {
+    ctx.save();
+    ctx.translate(q.x * f, -q.z * f);
+    ctx.rotate(Math.PI / 4);
+    dot(0, 0, 3.1 * radar.mark, '#f9d999', true);
+    ctx.restore();
+  }
+  for (const q of l.switches) dot(q.x * f, -q.z * f, 3.6 * u, gold, true);
+}
+
+function drawTowerLabels(s: Snapshot, point: Project, map: boolean, unit: number) {
+  if (!map)
+    for (const t of s.towers) {
+      const a = point(t, t.surface === 'ceiling' ? -1.5 : 2.1);
+      if (!a.visible || a.depth > 33) continue;
+      if (building.peek() || t.hp < t.maxHp * 0.92 || t.disabled > 0) {
+        const y = space.place(a.x, a.y - 7, (t.disabled ? 83 : 54) * unit, 24 * unit, 33 * unit);
+        if (y == null) continue;
+        text(t.disabled > 0 ? 'DISABLED' : '◆ ' + t.tier, a.x, y - 4, t.disabled > 0 ? red : teal, 14 * unit);
+        bar(a.x, y + 6, 48 * unit, 3 * unit, t.hp / t.maxHp, teal);
+      }
+    }
+}
+
+type TargetLabel = {
+  enemy: Enemy;
+  boss: boolean;
+  a: Projection;
+  near: boolean;
+  focused: boolean;
+  priority: number;
+};
+function drawRankedTargets(targets: TargetLabel[], unit: number, H: number) {
+  let named = 0;
+  for (const { enemy: e, boss, a, near, focused } of targets) {
+    const sz = clamp(1.38 - a.depth * 0.026, 0.65, 1.1) * unit;
+    const type = targetName(e, boss),
+      tint = targetTint(e);
+    const show = e.tell > 0 || boss || e.elite || focused || (near && named < 2);
+    const w = (boss ? 110 : 52) * sz;
+    const name = (e.tell ? '! ' : '') + (e.elite ? 'ELITE ' : '') + (e.shield ? '▱ ' : '') + type;
+    const font = Math.max(13, 15 * sz);
+    const anchor = focused ? Math.min(H / 2 - 22 * unit, a.y) : a.y;
+    let y: number | undefined;
+    if (show) {
+      ctx.font = labelFont(font);
+      const free = space.place(
+        a.x,
+        anchor - 0.54 * font,
+        Math.max(w, ctx.measureText(name).width) + 6,
+        1.66 * font,
+        focused || boss || e.tell ? 64 * unit : 14 * unit,
+      );
+      if (free != null) {
+        y = free + 0.54 * font;
+        text(name, a.x, y - 0.87 * font, tint, font);
+        named++;
+      }
+    }
+    y ??= space.place(a.x, anchor, w + 3, 7 * sz);
+    if (y == null) continue;
+    bar(a.x, y, w, 4.5 * sz, e.hp / e.maxHp, tint);
+    if (focused) {
+      // Small brackets leave the reticle and the exposed weak point clear.
+      ctx.strokeStyle = cream;
+      ctx.lineWidth = Math.max(1, unit * 1.6);
+      for (const d of [-1, 1]) {
+        const end = a.x + d * (w / 2 + 4 * unit);
+        ctx.beginPath();
+        ctx.moveTo(end - d * 4 * unit, y - 3 * unit);
+        ctx.lineTo(end, y - 3 * unit);
+        ctx.lineTo(end, y + 7 * unit);
+        ctx.lineTo(end - d * 4 * unit, y + 7 * unit);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function targetName(e: Enemy, boss: boolean) {
+  return boss ? maps[e.boss].boss : enemyById[e.kind]?.name || 'Target';
+}
+function targetTint(e: Enemy) {
+  return e.frozen ? '#86eaff' : e.shield ? '#b8c5ff' : e.elite ? '#ffc869' : red;
+}
+
+function showReticle(s: Snapshot, p: Player, hq: boolean) {
+  return (
+    !building.peek() &&
+    !decor.peek() &&
+    (p.state === 'alive' || p.state === 'down') &&
+    (!hq || training.peek() || practicingUntil.peek() >= s.tick || locked.peek() != null || aiming())
+  );
 }

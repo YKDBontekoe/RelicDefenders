@@ -44,6 +44,7 @@ import {
 } from '../settings';
 import { ask, back, go, graphics, profile, snap, user } from '../store';
 import { canFullscreen, fullscreen, toggleFullscreen, touchUI } from '../play/touchViewport';
+import { aspects, defaultHud, type HudAspect } from '../play/hudLayout';
 import { Button, Head, Panel, Rule, Shell, Tabs } from './common';
 import './settings.css';
 const binds = Object.keys(defaults) as Binding[];
@@ -103,6 +104,32 @@ function Range({
 }
 const groups = ['Graphics', 'Camera & controls', 'Interface', 'Audio', 'Keyboard & mouse', 'Controller'];
 const icons = [Monitor, SlidersHorizontal, Eye, Volume2, Keyboard, Gamepad2];
+function HudPreferences() {
+  const p = settings.value;
+  return (
+    <>
+      {' '}
+      <Range name="HUD scale" id="hud" from={0.7} to={1.5} step={0.05} factor={100} />
+      <label class="pref">
+        HUD aspect ratio
+        <select
+          value={p.hudAspect}
+          onChange={(e) => adjust({ hudAspect: e.currentTarget.value as HudAspect })}
+        >
+          {aspects.map((name) => (
+            <option value={name}>{name}</option>
+          ))}
+        </select>
+      </label>
+      <Range name="Horizontal safe zone" id="safeX" to={10} />
+      <Range name="Vertical safe zone" id="safeY" to={10} />
+      <Toggle name="Minimap on left" id="minimapLeft" />
+      <Button onClick={() => adjust(defaultHud)}>
+        <RotateCcw /> Reset HUD
+      </Button>
+    </>
+  );
+}
 export function Settings() {
   const [tab, set] = useState(0),
     [filter, search] = useState('');
@@ -227,15 +254,13 @@ export function Settings() {
             </>
           ) : tab === 2 ? (
             <>
-              <Range name="HUD size" id="hud" from={0.8} to={1.25} step={0.05} factor={100} />
-              <Range name="HUD maximum width" id="safeWidth" from={1200} to={5120} step={40} suffix=" px" />
-              <Toggle name="Minimap on left" id="minimapLeft" />
+              <HudPreferences />
               <Toggle name="Contextual hints" id="hints" />
               <Toggle name="Damage numbers" id="motionNumbers" />
               <Toggle name="Captions" id="captions" />
               <p>
-                The minimap and party status move together. On ultrawide displays you can keep both inside
-                your central field of view.
+                Safe zones move the HUD inward from each edge. Native uses the full screen width. Touch
+                controls follow your device’s safe area.
               </p>
             </>
           ) : tab === 3 ? (
@@ -353,7 +378,7 @@ const tips = (touch: boolean) => [
   ],
   [
     'Stretch your budget',
-    'Mana pays for construction, upgrades and repairs. Defense Units limit your deployed defenses. Stand near the tower during combat, or select it remotely during preparation. Offer spare units to an ally from the map.',
+    'Your party shares Defense Units (DU). Selling or losing a defense frees its DU for everyone. Spend your own mana to build, upgrade and repair. Manage your defenses remotely during preparation or within 10 m during combat.',
   ],
   [
     'Take the field',
@@ -377,8 +402,12 @@ const tips = (touch: boolean) => [
     'Recruit up to four active heroes. Switch in preparation or every 30 seconds in combat. Each gets XP and recovers while off the field. A tower keeps the stats of the hero who built it.',
   ],
   [
+    'Try a shorter defense',
+    'Choose Indoor siege under Play. Scout the gates and try the switch before you fight. All four rooms open immediately. The regional boss arrives on wave four. Wins count toward indoor best times.',
+  ],
+  [
     'Grow your fortress',
-    'Train with any enemy in headquarters. Restore rooms to unlock discounts and space. Find gear in the world map’s Loot tab and search the Codex for its source.',
+    'In Headquarters, walk beneath the clock and through the Armory to the throne hall. Interact at the throne to plan an indoor siege. Take either staircase to the roof. Train with any enemy in the yard. Restore rooms to unlock discounts and space. Find gear in the world map’s Loot tab and search the Codex for its source.',
   ],
 ];
 const touchGuide = [

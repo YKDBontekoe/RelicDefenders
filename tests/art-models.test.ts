@@ -2,19 +2,58 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { classes } from '../packages/content';
 import { defaultAppearance } from '../packages/progression/catalog';
-import { drawEnemy } from '../apps/client/render/bestiary';
-import { Joint } from '../apps/client/render/bestiary-sculpt';
-import { Director } from '../apps/client/render/camera';
-import { exhibitEnemy } from '../apps/client/render/exhibits';
-import { NIGHT } from '../apps/client/render/regions';
-import { muzzle, weaponModel } from '../apps/client/render/weapons';
-import { landmark } from '../apps/client/render/atlas';
-import { burrower } from '../apps/client/render/bestiary-oddities';
-import { heroModel, J } from '../apps/client/render/costumes';
-import { staffPose } from '../apps/client/render/people';
-import { staff } from '../apps/client/render/portraits';
-import { at, build, Mat, T } from '../apps/client/render/sculpt';
-import { staffModel } from '../apps/client/render/uniforms';
+import { drawEnemy } from '../apps/client/render/bestiary/bestiary';
+import { knight } from '../apps/client/render/bestiary/bestiary-knights';
+import { occult } from '../apps/client/render/bestiary/bestiary-occult';
+import { Joint } from '../apps/client/render/bestiary/bestiary-sculpt';
+import { Director } from '../apps/client/render/core/camera';
+import { exhibitEnemy } from '../apps/client/render/world/exhibits';
+import { NIGHT } from '../apps/client/render/world/regions';
+import { muzzle, weaponModel } from '../apps/client/render/actors/weapons';
+import { landmark } from '../apps/client/render/core/atlas';
+import { burrower } from '../apps/client/render/bestiary/bestiary-oddities';
+import { heroModel, J } from '../apps/client/render/actors/costumes';
+import { staffPose } from '../apps/client/render/world/people';
+import { staff } from '../apps/client/render/actors/portraits';
+import { at, build, Mat, type Recipe, T } from '../apps/client/render/core/sculpt';
+import { staffModel } from '../apps/client/render/actors/uniforms';
+
+await test('Saved cape colors leave hero models and Beastfolk tails unchanged', () => {
+  for (const id of classes.keys()) {
+    const appearance = defaultAppearance(id);
+    assert.equal(appearance.cape, 0);
+    for (const species of [appearance.species, 3]) {
+      const model = (cape: number) => build((s) => heroModel(s, { ...appearance, species, cape }, id), 1);
+      const plain = model(0);
+      const saved = model(1 + (id % 5));
+      assert.deepEqual(saved.indices, plain.indices);
+      assert.deepEqual(saved.vertices, plain.vertices);
+    }
+  }
+});
+
+await test('Knights and casters have no back capes and keep their standards and robes', () => {
+  for (const detail of [0, 1]) {
+    function check(recipe: Recipe, expectStandard: boolean, expectRobe: boolean) {
+      const { vertices: v } = build(recipe, detail);
+      const bits = new Uint32Array(v.buffer);
+      let standard = false;
+      let robe = false;
+      for (let i = 0; i < v.length; i += 8) {
+        if (v[i + 7] === Joint.robe) robe = true;
+        if (((bits[i + 6] >>> 24) & 127) !== Mat.Banner) continue;
+        assert.equal(v[i + 7], Joint.chest);
+        standard = true;
+      }
+      assert.equal(standard, expectStandard);
+      assert.equal(robe, expectRobe);
+    }
+    for (const role of ['guard', 'frost', 'standard', 'marshal', 'king'] as const)
+      check((s) => knight(s, role), role === 'standard', false);
+    for (const order of ['shade', 'shaman', 'necromancer', 'rift', 'queen', 'astronomer'] as const)
+      check((s) => occult(s, order), false, order !== 'shade');
+  }
+});
 
 await test('Full robes cover the knee and cuff throughout the attendant idle cycle', () => {
   for (const id of [2, 3, 6, 8]) {

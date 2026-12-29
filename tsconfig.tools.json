@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "tests/**/*.ts",
+    "tests/**/*.tsx",
+    "scripts/**/*.ts",
+    "*.ts",
+    "apps/client/vite.config.ts",
+    "infra/**/*.ts"
+  ],
+  "exclude": ["scripts/quality/shared.d.ts"]
+}

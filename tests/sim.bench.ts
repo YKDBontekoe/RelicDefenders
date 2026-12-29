@@ -5,6 +5,7 @@
  * Admission, physics initialization, database and real sockets are outside the timer.
  */
 import { encode } from '@msgpack/msgpack';
+import { packPrivate } from '../packages/contracts/private';
 import { initPhysics, Mission, HZ, type PrivateState } from '../packages/sim';
 import type { Arena } from '../packages/sim/arena';
 import { spawn } from '../packages/sim/spawn';
@@ -120,8 +121,8 @@ function run(count: number, size: number) {
           }
           const before = complete ? undefined : cached.get(pilot.id);
           const payload = before && update ? update : (frame ??= encode(current));
-          const privateState = m.privateState(pilot.id);
-          const change = before ? privateDelta(before, privateState) : privateState;
+          const privateState = m.privateState(pilot.id, before);
+          const change = before ? privateDelta(before, privateState) : packPrivate(privateState);
           const size = payload.byteLength + (change ? encode(change).byteLength : 0);
           if (i > warm) {
             bytes += size;

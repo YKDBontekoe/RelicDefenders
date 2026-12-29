@@ -60,6 +60,49 @@ async function leave(p: Page) {
   await p.locator('.campnav').waitFor();
 }
 
+async function switchCastles(host: Page, guest: Page) {
+  for (const p of [host, guest]) {
+    await click(p, 'Party & friends');
+    await field(p, 'Party visibility').selectOption(p === host ? 'friends' : 'private');
+    await field(p, 'Party name').fill(p === host ? 'Sun Watch' : 'Moon Watch');
+    await click(p, 'Headquarters');
+    await p.locator('.hud').waitFor();
+    await click(p, 'Party');
+  }
+  await click(guest, 'Browse');
+  const listing = guest.locator('.partyBrowser');
+  await click(listing, 'Refresh parties');
+  await text(listing, 'Sun Watch');
+  await field(guest, 'Find a party').fill('Missing party');
+  await text(listing, 'No matching parties');
+  await field(guest, 'Find a party').fill('sunwarden');
+  await field(guest, 'Map').selectOption('Headquarters');
+  await field(guest, 'Available slots').selectOption('1');
+  await text(listing, 'Sun Watch');
+  await field(host, 'Party visibility').selectOption('private');
+  await text(host, 'Party privacy · Private');
+  await click(listing, 'Refresh parties');
+  await text(listing, 'No matching parties');
+  await field(host, 'Party visibility').selectOption('public');
+  await text(host, 'Party privacy · Public');
+  await click(listing, 'Refresh parties');
+  await text(listing, 'Sun Watch');
+  await click(listing, 'Switch');
+  await text(guest.locator('.residence'), 'Sunwarden');
+  await text(host.locator('.partyMain'), 'Meadow');
+  await click(guest, 'Party');
+  assert.equal(await field(guest, 'Party visibility').count(), 0);
+  await field(host, 'Party visibility').selectOption('friends');
+  await guest.locator('.partyMain .kicker').filter({ hasText: 'Friends only' }).first().waitFor();
+  await click(host, 'Leave party');
+  await click(host.locator('.modal'), 'Leave');
+  await host.locator('.campnav').waitFor();
+  await field(guest, 'Party visibility').waitFor();
+  assert.equal(await field(guest, 'Party visibility').inputValue(), 'friends');
+  await click(guest, 'Return');
+  await leave(guest);
+}
+
 async function exerciseResidents(p: Page, step: (label: string) => void) {
   const screens = [
     'Party & friends',
@@ -74,6 +117,7 @@ async function exerciseResidents(p: Page, step: (label: string) => void) {
     'Marketplace',
     'Inventory',
     null,
+    'Cursed Merchant',
   ];
   assert.equal(screens.length, npcs.length);
   await click(p, 'Headquarters');
@@ -86,7 +130,8 @@ async function exerciseResidents(p: Page, step: (label: string) => void) {
     await click(p, 'Visit ' + npc.name);
     await click(p, 'Talk to ' + npc.name);
     const dialog = p.getByRole('dialog', { name: npc.name });
-    await text(dialog, npc.greeting);
+    if (npc.greetings) assert.ok(npc.greetings.includes(await dialog.locator('blockquote').innerText()));
+    else await text(dialog, npc.greeting);
     for (const topic of npc.topics) {
       await click(dialog, topic.question);
       await text(dialog, topic.reply);
@@ -236,6 +281,10 @@ await scenario('Party', async (create, step) => {
   for (const p of pair) {
     await text(p.locator('.waveTitle'), maps[0].name);
     await text(p.locator('.waveTitle'), 'Preparation');
+    const ally = p.locator('.ally');
+    await text(ally, p === a ? 'Meadow' : 'Sunwarden');
+    await text(ally, 'Lv. 1');
+    assert.match(await ally.locator('.allyHealth').innerText(), /[\d,]+ \/ [\d,]+/);
   }
 
   step('restoring the reserved seat after a browser transport drop');
@@ -264,5 +313,7 @@ await scenario('Party', async (create, step) => {
   await click(b, 'Return');
   await leave(b);
   await leave(a);
+  step('browsing another castle, switching directly and inheriting leadership');
+  await switchCastles(a, b);
   await exerciseResidents(a, step);
 });

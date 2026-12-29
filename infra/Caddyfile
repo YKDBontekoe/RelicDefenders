@@ -19,6 +19,7 @@ http://{$RELIC_HOST} {
 https://{$RELIC_HOST} {
 	header {
 		-Server
+		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy no-referrer
@@ -26,13 +27,18 @@ https://{$RELIC_HOST} {
 	}
 	# Avoid access logs that would record private invitations or connection tickets.
 	route {
-		@internal path /metrics /metrics/* /live /ready
+		@internal path /matchmake /matchmake/* /metrics /metrics/* /live /ready
 		respond @internal 404
 		@socket {
-			header Upgrade websocket
-			header Connection *Upgrade*
+			method GET
+			path_regexp room ^/[A-Za-z0-9_-]{9}/[A-Za-z0-9_-]{9}$
+			query sessionId=*
+			header_regexp Upgrade (?i)^websocket$
+			header_regexp Connection (?i)(^|,)[[:space:]]*upgrade[[:space:]]*(,|$)
 		}
+		@otherUpgrade header Upgrade *
 		reverse_proxy @socket game:4210
+		respond @otherUpgrade 404
 		reverse_proxy /api/* game:4210
 		encode zstd gzip
 		reverse_proxy web:8080

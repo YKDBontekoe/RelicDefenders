@@ -1,0 +1,35 @@
+import type { LaunchOptions, Page } from 'playwright-core';
+
+/** Match the optional software WebGPU benchmark in a disposable gameplay tab. */
+export async function configureDebugGraphics(page: Page, native = false) {
+  // SwiftShader can spend a minute compiling and submitting the first scene.
+  // Leave gameplay timing assertions and ordinary browser settings unchanged.
+  if (process.env.DEBUG_WEBGPU === 'swiftshader') page.setDefaultTimeout(native ? 180000 : 90000);
+  if (native || process.env.BENCH_LOW !== '1') return;
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('rd.settings.2'))
+      localStorage.setItem(
+        'rd.settings.2',
+        JSON.stringify({ scale: 0.5, lowEffects: true, multisample: false }),
+      );
+  });
+}
+
+/** Explicitly opt in for a headless software-adapter run. These switches are
+ * test-only. Never enable them in a player session or the production client. */
+export function chromeOptions(): LaunchOptions {
+  return {
+    channel: process.env.CHROME_CHANNEL || 'chrome',
+    executablePath: process.env.CHROME_EXECUTABLE_PATH,
+    headless: true,
+    args: [
+      '--disable-background-timer-throttling',
+      '--disable-renderer-backgrounding',
+      '--disable-backgrounding-occluded-windows',
+      ...(process.env.DEBUG_WEBGPU ? ['--enable-unsafe-webgpu'] : []),
+      ...(process.env.DEBUG_WEBGPU === 'swiftshader'
+        ? ['--enable-features=Vulkan,WebGPU', '--use-vulkan=swiftshader', '--use-angle=swiftshader']
+        : []),
+    ],
+  };
+}

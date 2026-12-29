@@ -1,8 +1,9 @@
+import { RegionId } from '../../../packages/content/ids';
 import { liftHeight, liftStop, positionLifts } from '../../../packages/content/lifts';
 import { layout, beneath, type Layout } from '../../../packages/content/layout';
-import { move, clamp, distance2, dist2 } from '../../../packages/sim/move';
+import { move, clamp, distance2, dist2, HZ } from '../../../packages/sim/move';
 import type { Snapshot, Player, Input, PrivateState } from '../../../packages/sim/types';
-import { localPlayer, pocket, profile } from '../store';
+import { localPlayer, party, pocket, profile } from '../store';
 import { RemoteClock } from './remoteClock';
 import { aimAngles } from './targeting';
 
@@ -18,12 +19,12 @@ let cache: Layout,
   cacheKey = '';
 export const corrections: number[] = [];
 export function scene(s: Snapshot) {
-  const key = s.map + ':' + s.config.seed + ':' + s.state;
+  const key = [s.map, s.config.mode, s.config.seed, s.state].join(':');
   if (key !== cacheKey) {
     cacheKey = key;
-    cache = layout(s.map, s.config.seed, s.state);
+    cache = layout(s.map, s.config.seed, s.state, s.config.mode);
   }
-  if (s.map === 8) positionLifts(cache, s.liftStep ?? liftStop(s.state));
+  if (s.map === RegionId.CrownOfChains) positionLifts(cache, s.liftStep ?? liftStop(s.state));
   return cache;
 }
 export function resetPrediction() {
@@ -36,7 +37,11 @@ export function resetPrediction() {
   errorX = errorZ = errorY = 0;
 }
 function integrate(p: Player, frame: Input, s: Snapshot, data?: PrivateState) {
-  if (p.state === 'alive') move(p, frame, scene(s), data?.stats, data?.mobility);
+  if (p.state === 'alive')
+    move(p, frame, scene(s), data?.stats, data?.mobility, {
+      world: s,
+      decor: s.map === RegionId.Headquarters ? party.peek()?.home?.home.decor : undefined,
+    });
 }
 export function predict(frame: Omit<Input, 'seq'>, s: Snapshot): Input {
   const next = { ...frame, seq: ++seq };
@@ -72,7 +77,7 @@ export function receive(s: Snapshot, t = performance.now()) {
       // A platform carries the player, so its vertical travel isn't a
       // prediction error. Interpolate the deck and passenger together.
       if (
-        s.map === 8 &&
+        s.map === RegionId.CrownOfChains &&
         (last?.liftStep != null || s.liftStep != null) &&
         me.grounded &&
         scene(s).solids.some((q) => q.kind === 'lift' && beneath(q, me.x, me.z))
@@ -96,18 +101,38 @@ function interpolate<T extends { id: number | string; x: number; y: number; z: n
   next: T[],
   f: number,
 ): T[] {
-  const lookup = new Map(old.map((e) => [e.id, e]));
-  return next.map((b) => {
-    const a = lookup.get(b.id);
-    if (!a || distance2(a, b) > 30) return b;
+  if (old === next || !old.length) return next;
+  // Patches retain row order until a unit leaves the field. Avoid allocating
+  // three sets of key/value pairs per frame just to interpolate a moving pack.
+  let lookup: Map<number | string, T> | undefined;
+  return next.map((b, i) => {
+    let a: T | undefined = old[i];
+    if (a?.id !== b.id) {
+      if (!lookup) {
+        lookup = new Map();
+        for (const row of old) lookup.set(row.id, row);
+      }
+      a = lookup.get(b.id);
+    }
+    if (!a || a === b || distance2(a, b) > 30) return b;
     const c = { ...b, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
-    if (a.yaw !== undefined && b.yaw !== undefined) {
+    if (a.yaw !== b.yaw && a.yaw !== undefined && b.yaw !== undefined) {
       const diff = b.yaw - a.yaw;
       c.yaw = a.yaw + Math.atan2(Math.sin(diff), Math.cos(diff)) * f;
     }
     return c;
   });
 }
+/** Count new commands in simulation ticks. Cap the elapsed time, preserving
+ * the fraction already shown at the end of the last display frame. */
+export function advanceInputs(fraction: number, ms: number) {
+  const elapsed = (Math.max(0, ms) * HZ) / 1000;
+  if (elapsed >= 3) return { count: 3, fraction };
+  const ticks = fraction + elapsed;
+  const count = Math.floor(ticks);
+  return { count, fraction: ticks - count };
+}
+
 export type MotionFrame = { fraction: number; input: Omit<Input, 'seq'>; focusEnemy?: number };
 
 /** Advance a throwaway body through the same walls, ramps and floor checks as
@@ -138,8 +163,8 @@ export function renderState(
   pitch: number,
   step?: MotionFrame,
   now = performance.now(),
-): Snapshot {
-  let next = s;
+): Snapshot & { remoteTick?: number } {
+  let next: Snapshot & { remoteTick?: number } = s;
   const t = clock.read(samples, now);
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1],
@@ -148,11 +173,12 @@ export function renderState(
     const f = clamp((t - a.s.tick) / Math.max(1, b.s.tick - a.s.tick), 0, 1);
     next = {
       ...s,
+      remoteTick: t,
       enemies: interpolate(a.s.enemies, b.s.enemies, f),
       projectiles: interpolate(a.s.projectiles, b.s.projectiles, f),
       players: interpolate(a.s.players, b.s.players, f),
     };
-    if (s.map === 8) {
+    if (s.map === RegionId.CrownOfChains) {
       const start = a.s.liftStep ?? liftStop(a.s.state),
         end = b.s.liftStep ?? liftStop(b.s.state);
       next.liftStep = start + (end - start) * f;
@@ -160,7 +186,12 @@ export function renderState(
     break;
   }
   if (!predicted) return next;
+  // Apply this frame's time to this frame's correction. Applying the decay
+  // after sampling made a short frame inherit the entire previous hitch.
   const d = Math.exp(-dt * 0.022);
+  errorX *= d;
+  errorY *= d;
+  errorZ *= d;
   const local = localPose(predicted, s, step, yaw, pitch);
   if (next.liftStep != null && local.grounded) {
     const cage = scene(s).solids.find((q) => q.kind === 'lift' && beneath(q, local.x, local.z));
@@ -172,9 +203,6 @@ export function renderState(
     const foe = next.enemies.find((e) => e.id === step.focusEnemy && !e.hidden && e.hp > 0);
     if (foe) Object.assign(local, aimAngles(local, foe));
   }
-  errorX *= d;
-  errorY *= d;
-  errorZ *= d;
   return {
     ...next,
     players: s.players.map((m) =>

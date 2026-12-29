@@ -1,8 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { maps } from '../packages/content';
-import { Paving, pavingFor } from '../apps/client/render/terrain-shader';
+import { indoorMaps, indoorSiege, maps } from '../packages/content';
+import { Paving, pavingFor } from '../apps/client/render/core/terrain-shader';
 import { sampleFrame } from './sim.impact.fixture';
+
+await test('Interior paving matches Scout, including quartz in the crypt instead of quarry shale', () => {
+  for (const [map, site] of indoorMaps.entries()) {
+    const snapshot = { ...sampleFrame(10), map };
+    snapshot.config.mode = indoorSiege;
+    const finish = pavingFor({ mode: 'mission', snapshot, me: 'player' });
+    if (map === 3) assert.equal(finish, Paving.amethyst);
+    for (let gate = -1; gate < site.gates; gate++)
+      assert.equal(
+        pavingFor({
+          mode: 'world',
+          selected: map,
+          scout: { activity: indoorSiege, gate, state: 1, survival: false },
+        }),
+        finish,
+      );
+  }
+});
 
 await test('The scouting table and tactical camera keep the mission paving on every gate selection', () => {
   const finishes = new Set<number>();

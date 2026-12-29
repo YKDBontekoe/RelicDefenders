@@ -1,58 +1,8 @@
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
+import { ChevronLeft, ChevronRight, ChevronsUpDown, Minus, Plus, RotateCcw, Search, X } from 'lucide-preact';
+import { weapons, abilities, defenses } from '../../../packages/content';
 import {
-  Check,
-  ChevronRight,
-  Crown,
-  Minus,
-  Plus,
-  RotateCcw,
-  Sun,
-  MoonStar,
-  Heart,
-  ArrowUpFromLine,
-  Scale,
-  ScanEye,
-  Hourglass,
-  Shield,
-  Swords,
-  Droplet,
-  Feather,
-  Bird,
-  Crosshair,
-  Castle,
-  Gem,
-  HeartPulse,
-  Orbit,
-  WandSparkles,
-  PawPrint,
-  Target,
-  Skull,
-  Bomb,
-  PackageOpen,
-  Wind,
-  ShieldCheck,
-  Dices,
-  Cross,
-  Hammer,
-  Clock,
-  Eye,
-  Bolt,
-  Flame,
-  Zap,
-  ArrowUpRight,
-  Axe,
-  Sprout,
-  RefreshCw,
-  Move,
-  Hand,
-  LockKeyholeOpen,
-  Shell as ShellIcon,
-  CircleDot,
-  Waypoints,
-} from 'lucide-preact';
-import type { Stat } from '../../../packages/sim/types';
-import { abilities, classes, defenses, weapons } from '../../../packages/content';
-import {
+  buildHero,
   masteryRequired,
   proficiency,
   resetUnavailable,
@@ -65,216 +15,27 @@ import {
   type Hero,
   type Skill,
 } from '../../../packages/progression';
+import { touchUI } from '../play/touchViewport';
 import { act, ask, me, selectedHero, working } from '../store';
-import { Art, Bar, Button, Head, HeroChoice, IconButton, Panel, Shell, Tabs, Tool } from './common';
-import { NoItems, SearchFilter, Training, useSource } from './buildsCommon';
+import { Art, Bar, Button, Header, HeroChoice, IconButton, Panel } from './common';
+import { Training, useSource } from './buildsCommon';
+import {
+  isBranchTitle,
+  findSkills,
+  layoutSkills,
+  pathBonuses,
+  planSkill,
+  type Branch,
+  type Star,
+} from './skillPaths';
+import { SkillEffect, SkillPrice, points } from './skillDetails';
+import { SkillTree } from './skillMap';
+import { glyph } from './skillIcons';
+import './skillWeb.css';
 
-const trees: Skill['tree'][] = ['shared', 'class', 'ability', 'defense'];
-type Branch = { tree: Skill['tree']; subject: number; name: string; nodes: Skill[]; title: string };
-const branches: Branch[] = [];
-for (const n of skillTree) {
-  const key = n.branch;
-  let branch = branches.at(-1);
-  if (!branch || branch.name !== key || branch.tree !== n.tree || branch.subject !== n.subject) {
-    const c = n.tree === 'class' ? n.subject : n.subject >= 24 ? n.subject - 24 : Math.floor(n.subject / 4);
-    branch = {
-      tree: n.tree,
-      subject: n.subject,
-      name: key,
-      nodes: [],
-      title: n.tree === 'shared' ? (n.weapon === undefined ? 'Shared' : 'Weapon') : classes[c].name,
-    };
-    branches.push(branch);
-  }
-  branch.nodes.push(n);
-}
-function pathTo(n: Skill, from: number[]): number[] {
-  if (from.includes(n.id)) return from;
-  let path = from;
-  if (n.parents.length && !n.parents.some((id) => from.includes(id))) {
-    const choices = n.parents
-      .map((id) => pathTo(skillTree[id], from))
-      .sort((a, b) => skillCost(a) - skillCost(b));
-    path = choices[0];
-  }
-  return [...path.filter((id) => !n.excludes?.includes(id)), n.id];
-}
-function removeSkill(n: Skill, from: number[]): number[] {
-  let path = from.filter((id) => id !== n.id);
-  for (;;) {
-    const valid = path.filter(
-      (id) => !skillTree[id].parents.length || skillTree[id].parents.some((key) => path.includes(key)),
-    );
-    if (valid.length === path.length) return valid;
-    path = valid;
-  }
-}
-const emblems: Partial<Record<Stat, typeof Heart>> = {
-  health: Heart,
-  armor: Shield,
-  damage: Swords,
-  move: Feather,
-  jump: Bird,
-  crit: Crosshair,
-  towerDamage: Castle,
-  mana: Gem,
-  healing: Cross,
-  elemental: Orbit,
-  abilityDamage: WandSparkles,
-  petDamage: PawPrint,
-  eliteDamage: Skull,
-  splash: Bomb,
-  reload: PackageOpen,
-  range: Target,
-  regen: Sprout,
-  dodge: Wind,
-  weakpoint: Eye,
-  lifesteal: Droplet,
-  towerHealth: ShieldCheck,
-  repair: Hammer,
-  towerSpeed: Bolt,
-  towerRange: ScanEye,
-  towerCost: Gem,
-  magazine: ShellIcon,
-  duration: Hourglass,
-  speed: Zap,
-  resource: Flame,
-  cooldown: Clock,
-  petCooldown: RefreshCw,
-  ultimate: Crown,
-  bossDamage: Skull,
-  pierce: ArrowUpRight,
-  critDamage: Dices,
-  execute: Axe,
-  knockback: Hand,
-  split: Waypoints,
-  echoes: CircleDot,
-};
-function glyph(n: Skill) {
-  if (n.name.endsWith(' · Sun')) return Sun;
-  if (n.name.endsWith(' · Moon')) return MoonStar;
-  if (n.name === 'Focus') return ScanEye;
-  if (n.name === 'Balance') return Scale;
-  if (n.name === 'Blood oath') return Droplet;
-  if (n.name === 'Vantage') return Target;
-  if (n.name === 'Field medicine') return HeartPulse;
-  if (n.name === 'Sharpshooter') return Crosshair;
-  if (n.unlock) return LockKeyholeOpen;
-  if (n.mobility) return n.mobility === 'glide' ? Bird : n.mobility === 'wallRun' ? ArrowUpFromLine : Move;
-  return emblems[Object.keys(n.stats)[0] as Stat] || Orbit;
-}
-function BranchIcon({ b }: { b: Branch }) {
-  if (b.tree === 'ability') return <Art sheet="abilities" n={b.subject} />;
-  if (b.tree === 'defense') return <Art sheet="defenses" n={b.subject} />;
-  if (b.tree === 'class') return <Art sheet="heroes" n={b.subject} />;
-  if (b.nodes[0].weapon !== undefined) return <Art sheet="equipment" n={b.nodes[0].weapon} />;
-  const Icon = glyph(b.nodes[0]);
-  return (
-    <span class="pathEmblem">
-      <Icon />
-    </span>
-  );
-}
-const columns = [50, 31, 69, 25, 75, 50, 30, 70, 24, 76, 29, 71];
-const rows = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6];
-function Tree({
-  b,
-  node,
-  select,
-  draft,
-}: {
-  b: Branch;
-  node: Skill;
-  select: (n: Skill) => void;
-  draft: number[];
-}) {
-  const height = rows[b.nodes.length - 1] + 1;
-  const y = (i: number) => ((rows[i] + 0.43) * 100) / height;
-  const preview = pathTo(node, draft);
-  return (
-    <div class="skillScroll scroll grow">
-      <div class="skillTree" style={{ minHeight: height * 5.57 + 'rem' }}>
-        <svg class="orrery" aria-hidden="true" viewBox="-200 -200 400 400">
-          <g fill="none" stroke="currentColor">
-            {[92, 127, 137, 182, 187].map((r) => (
-              <circle r={r} strokeWidth=".7" />
-            ))}
-            <circle r={133} strokeWidth="4" strokeDasharray=".75 14.19" />
-            <circle r={179} strokeWidth="3" strokeDasharray="1 9" />
-            {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-              <g transform={'rotate(' + a + ')'}>
-                <path d="M0 -196 L8 -182 0 -162 -8 -182 Z M0 -172 V-139 M0 -124 V-89" />
-                <path d="M0 -190 L3 -182 0 -176 -3 -182 Z" fill="currentColor" />
-              </g>
-            ))}
-            <path d="M0 -138 97 97 -138 0 97 -97 0 138 -97 -97 138 0 -97 97Z" opacity=".51" />
-          </g>
-        </svg>
-        <svg class="constellation" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {b.nodes.flatMap((n, i) =>
-            n.parents.map((parent) => {
-              const j = parent - b.nodes[0].id;
-              return (
-                <line
-                  x1={columns[i]}
-                  y1={y(i)}
-                  x2={columns[j]}
-                  y2={y(j)}
-                  vector-effect="non-scaling-stroke"
-                  class={
-                    draft.includes(n.id) && draft.includes(parent)
-                      ? 'lit'
-                      : preview.includes(n.id) && preview.includes(parent)
-                        ? 'planned'
-                        : ''
-                  }
-                />
-              );
-            }),
-          )}
-        </svg>
-        {b.nodes.map((n, i) => {
-          const active = draft.includes(n.id);
-          const Emblem = glyph(n);
-          return (
-            <button
-              type="button"
-              data-open-pane="2"
-              class={'skillNode ' + (active ? 'active ' : '') + (n.excludes?.length ? 'keystone' : '')}
-              aria-label={
-                n.name +
-                ' · ' +
-                n.cost +
-                ' ' +
-                (n.cost === 1 ? 'point' : 'points') +
-                (active ? ' · learned' : '')
-              }
-              aria-pressed={node.id === n.id}
-              title={n.description}
-              onClick={() => select(n)}
-              style={{ left: columns[i] + '%', top: y(i) + '%' }}
-            >
-              <span class="constellationGem">
-                <Emblem />
-                {active ? (
-                  <b>
-                    <Check />
-                  </b>
-                ) : (
-                  <b>{n.cost}</b>
-                )}
-              </span>
-              <span class="nodeTitle truncate">{n.name}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 function Assign({ h, b }: { h: Hero; b: Branch }) {
   const defense = b.tree === 'defense';
-  const ult = b.tree === 'ability' && b.subject >= 24;
+  const ult = b.tree === 'ability' && abilities[b.subject].ultimate;
   const kind = defense ? 'defense' : ult ? 'ultimate' : 'ability';
   const tools = defense ? h.defenses : ult ? [h.ultimate] : h.abilities;
   const [slot, pick] = useState(0);
@@ -283,8 +44,7 @@ function Assign({ h, b }: { h: Hero; b: Branch }) {
   const item = defense ? defenses[b.subject] : abilities[b.subject];
   return (
     <div class="stack tight">
-      <Tool kind={defense ? 'defenses' : 'abilities'} n={b.subject} />
-      <p>{item.description}</p>
+      <small>{'du' in item ? item.cost + ' mana · ' + item.du + ' DU' : item.cooldown + 's cooldown'}</small>
       {available ? (
         <div class="row">
           <select
@@ -310,7 +70,9 @@ function Assign({ h, b }: { h: Hero; b: Branch }) {
           </Button>
         </div>
       ) : (
-        <small>Commit the first node to equip this tool.</small>
+        <small class="honey">
+          Learn {b.nodes[0].name} and apply skills to equip {b.name}.
+        </small>
       )}
     </div>
   );
@@ -318,32 +80,36 @@ function Assign({ h, b }: { h: Hero; b: Branch }) {
 function SkillEditor({ hero: h }: { hero: Hero }) {
   const p = me(),
     entry = useSource();
-  const [category, choose] = useState(0),
-    [filter, setFilter] = useState(entry?.category === 'Defenses' ? entry.name : ''),
-    [id, pick] = useState(0);
-  const [draft, setDraft] = useState<number[]>(h.skills);
-  const term = filter.trim().toLowerCase();
-  const visible = branches.filter(
-    (b) =>
-      (b.tree !== 'class' || b.subject === h.classId) &&
-      (term
-        ? b.nodes.some((n) =>
-            [n.name, n.description, n.branch, b.title].join(' ').toLowerCase().includes(term),
-          )
-        : b.tree === trees[category]),
+  const map = useMemo(() => layoutSkills(h.classId), [h.classId]);
+  const [filter, setFilter] = useState(entry?.category === 'Defenses' ? entry.name : '');
+  const matches = useMemo(() => findSkills(map, filter), [map, filter]);
+  const [n, pick] = useState<Skill>(() => matches[0] ?? skillTree[h.skills.at(-1) ?? 0]);
+  const [focus, setFocus] = useState<Star | undefined>(() =>
+    matches.length || h.skills.length ? map.stars.get(n.id) : undefined,
   );
-  const b = visible.find((v) => v.nodes.some((n) => n.id === id)) ?? visible[0];
-  const n =
-    b?.nodes.find((v) => v.id === id) ??
-    b?.nodes.find((v) => term && [v.name, v.description].join(' ').toLowerCase().includes(term)) ??
-    b?.nodes[0];
-  const active = n && draft.includes(n.id);
-  const next = n ? (active ? removeSkill(n, draft) : pathTo(n, draft)) : draft;
+  const [expanded, expand] = useState(false);
+  const [draft, setDraft] = useState<number[]>(h.skills);
+  const selected = map.stars.get(n.id)!;
+  const b = selected.branch;
+  const Icon = glyph(n);
+  const current = matches.indexOf(n);
+  const jump = (node: Skill) => {
+    pick(node);
+    setFocus({ ...map.stars.get(node.id)! });
+  };
+  const search = (s: string) => {
+    setFilter(s);
+    const match = findSkills(map, s)[0];
+    if (match) jump(match);
+  };
+  const step = (by: number) =>
+    jump(matches[((current < 0 && by < 0 ? 0 : current) + by + matches.length) % matches.length]);
+  const plan = planSkill(h, draft, n);
+  const { active, next, delta, price, shortfall, extra } = plan;
   const validation = skillPreview(h, next);
   const cost = skillCost(draft),
     total = skillPoints(h);
   const revision = skillDelta(h.skills, draft);
-  const delta = skillDelta(draft, next);
   const changed = revision.gain.length + revision.loss.length > 0;
   const preview = { ...h, skills: draft, abilities: [...h.abilities], defenses: [...h.defenses] };
   resetUnavailable(preview);
@@ -353,17 +119,15 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
     ...(h.ultimate === preview.ultimate ? [] : [abilities[h.ultimate].name]),
   ];
   const commit = () => {
-    const report =
-      'Spend ' +
-      cost +
-      ' of ' +
-      total +
-      ' points. Add ' +
-      revision.gain.length +
-      ' skills and refund ' +
-      revision.loss.length +
-      '.' +
-      (resets.length ? '\nReplace locked tools with native ones · ' + resets.join(', ') : '');
+    const count = (skills: Skill[]) => skills.length + (skills.length === 1 ? ' skill' : ' skills');
+    const report = [
+      'This build uses ' + cost + ' of ' + total + ' points.',
+      revision.gain.length && 'Learn ' + count(revision.gain) + '.',
+      revision.loss.length && 'Refund ' + count(revision.loss) + '.',
+      resets.length && '\nReplace locked tools with native ones · ' + resets.join(', '),
+    ]
+      .filter(Boolean)
+      .join(' ');
     ask(
       'Apply ' + h.name + '’s build?',
       report,
@@ -382,165 +146,219 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
         </h4>
         {values.map((node) => (
           <div>
-            <b>{node.name}</b>
-            <small>
-              {node.branch} · {node.description}
-            </small>
+            <b>{isBranchTitle(node) ? node.name : node.branch + ' · ' + node.name}</b>
+            <small>{node.description}</small>
           </div>
         ))}
       </div>
     ) : null;
+  const learn = (layout: string) => (
+    <Button
+      class={layout}
+      accent={active ? undefined : 'teal'}
+      disabled={!!validation}
+      onClick={() => setDraft(next)}
+    >
+      {active ? <Minus /> : <Plus />}
+      {active ? 'Refund' : delta.loss.length ? 'Swap' : 'Learn'} · {points(Math.abs(price))}
+    </Button>
+  );
+  const refund = (layout: string) => (
+    <Button class={layout} disabled={!draft.length} onClick={() => setDraft([])}>
+      Refund all
+    </Button>
+  );
+  const status = active
+    ? h.skills.includes(n.id)
+      ? 'Learned'
+      : 'In your plan'
+    : n.excludes?.length
+      ? 'Keystone'
+      : selected.tier === 0 && !n.parents.length
+        ? 'Starting skill'
+        : b.title;
   return (
-    <div class="buildColumns skillsColumns">
-      <Panel>
-        <Head
-          extra={
-            <small>
-              {visible.length} {visible.length === 1 ? 'path' : 'paths'}
-            </small>
-          }
-        >
-          {classes[h.classId].name}
-        </Head>
-        <Tabs
-          value={term ? -1 : category}
-          tabs={['Shared', 'Class', 'Abilities', 'Defenses']}
-          onChange={(i) => {
-            choose(i);
-            setFilter('');
-            pick(-1);
-          }}
-        />
-        <SearchFilter
-          value={filter}
-          label="Search all skills and stats"
-          change={(s) => {
-            setFilter(s);
-            pick(-1);
-          }}
-        />
-        <div class="scroll stack tight grow">
-          {visible.map((branch) => {
-            const count = branch.nodes.filter((v) => draft.includes(v.id)).length;
-            return (
-              <button
-                type="button"
-                class="buildItem"
-                data-open-pane="1"
-                aria-pressed={branch === b}
-                onClick={() => pick(branch.nodes[0].id)}
-              >
-                <BranchIcon b={branch} />
-                <div class="grow">
-                  <b>{branch.name}</b>
-                  <small>
-                    {branch.title} · {count} / {branch.nodes.length} nodes
-                  </small>
-                </div>
-                {count ? <Check class="leaf" /> : <ChevronRight />}
-              </button>
-            );
-          })}
-        </div>
-        <div class="row between">
-          <b>Mastery {p.mastery}</b>
-          <small>
-            {p.masteryXp} / {masteryRequired} XP
-          </small>
-        </div>
-        <Bar val={p.masteryXp} max={masteryRequired} />
-        <small>
-          +{Math.min(10, p.mastery * 0.25)}% health, weapon and defense damage. Bonus caps at mastery 40.
-        </small>
-      </Panel>
-      <Panel>
-        {b ? (
-          <>
-            <div class="treeHeading">
-              <span class="kicker">{b.title}</span>
-              <h2>{b.name}</h2>
-            </div>
-            {b.tree === 'ability' || b.tree === 'defense' ? (
-              <Assign h={h} b={b} key={b.name} />
-            ) : b.nodes[0].weapon !== undefined ? (
-              <small>
-                Only applies to {weapons[b.nodes[0].weapon].name} · Proficiency{' '}
-                {proficiency(p.weapons[b.nodes[0].weapon])} / 50
-              </small>
-            ) : (
-              <small>Choose a skill to trace its path. Pick one of two keystones.</small>
-            )}
-            <Tree b={b} node={n} select={(s) => pick(s.id)} draft={draft} />
-            <div class="row between">
-              <small class="aqua">
-                <Check /> Learned
-              </small>
-              <small>
-                <Crown /> Keystone
-              </small>
-              <small class="honey">Gold path · Preview</small>
-            </div>
-          </>
-        ) : (
-          <NoItems title="No matching paths">
-            <Button onClick={() => setFilter('')}>Clear search</Button>
-          </NoItems>
-        )}
-      </Panel>
-      <Panel>
-        <Head
-          extra={
-            <IconButton
-              title="Discard pending changes"
-              disabled={!changed}
-              onClick={() => setDraft(h.skills)}
-            >
-              <RotateCcw />
-            </IconButton>
-          }
-        >
-          {total - cost} / {total} points left
-        </Head>
-        <Bar val={cost} max={total} color="gold" />
-        <div class="scroll grow stack">
-          {n && (
+    <div class={'skillsColumns' + (expanded ? ' expanded' : '')}>
+      <div class="mapWindow">
+        <div class="skillSearch">
+          <Search />
+          <input
+            aria-label="Search all skills and stats"
+            placeholder="Find a skill, stat or tool"
+            value={filter}
+            onInput={(e) => search(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && matches.length) step(e.shiftKey ? -1 : 1);
+            }}
+          />
+          {filter && (
             <>
-              <div class="skillDetail stack">
-                <div class="kicker">{n.excludes?.length ? 'Keystone' : n.branch}</div>
-                <h2>{n.name}</h2>
-                <b>{n.description}</b>
-                {!!n.excludes?.length && <small>Exclusive with {skillTree[n.excludes[0]].name}</small>}
-                {delta.gain.length + delta.loss.length > 1 && (
-                  <>
-                    {changes('Gain', delta.gain, 'leaf')}
-                    {changes('Lose', delta.loss, 'warn')}
-                  </>
-                )}
-                {validation && <small class="warn">{validation}</small>}
-                <Button accent="teal" disabled={!!validation} onClick={() => setDraft(next)}>
-                  {active ? <Minus /> : <Plus />}
-                  {active ? 'Refund' : 'Learn'} · {Math.abs(skillCost(next) - cost)} pts
-                </Button>
-              </div>
+              <small>
+                {matches.length ? (current >= 0 ? current + 1 + ' / ' : '') + matches.length : 'No matches'}
+              </small>
+              {matches.length > 1 && (
+                <>
+                  <IconButton title="Previous match" onClick={() => step(-1)}>
+                    <ChevronLeft />
+                  </IconButton>
+                  <IconButton title="Next match" onClick={() => step(1)}>
+                    <ChevronRight />
+                  </IconButton>
+                </>
+              )}
+              <IconButton title="Clear search" onClick={() => search('')}>
+                <X />
+              </IconButton>
             </>
+          )}
+        </div>
+        <SkillTree
+          hero={h}
+          map={map}
+          draft={draft}
+          selected={selected}
+          select={pick}
+          focus={focus}
+          preview={active ? draft : next}
+          matches={matches}
+        />
+        <small class="mapHint">
+          {touchUI.value ? 'Drag to move · Pinch to zoom' : 'Drag to move · Scroll to zoom'}
+        </small>
+      </div>
+      <Panel class="skillInspector">
+        <div class="pointHeader">
+          <div class="grow">
+            <h3>
+              {total - cost} / {total} points left
+            </h3>
+            <Bar val={total - cost} max={total} color="gold" />
+          </div>
+          <IconButton title="Discard pending changes" disabled={!changed} onClick={() => setDraft(h.skills)}>
+            <RotateCcw />
+          </IconButton>
+          <IconButton
+            title="Toggle skill details"
+            class="icon toggleDetails"
+            aria-expanded={expanded}
+            onClick={() => expand(!expanded)}
+          >
+            <ChevronsUpDown />
+          </IconButton>
+        </div>
+        <div class="scroll grow stack" key={n.id}>
+          <div class="skillDetail stack">
+            <div class="skillHeading" style={{ '--tone': selected.color }}>
+              <span class="skillGem">
+                {b.tree === 'ability' || b.tree === 'defense' ? (
+                  <Art sheet={b.tree === 'defense' ? 'defenses' : 'abilities'} n={b.subject} />
+                ) : b.tree === 'weapon' ? (
+                  <Art sheet="equipment" n={weapons[b.subject].icon} />
+                ) : (
+                  <Icon />
+                )}
+              </span>
+              <div>
+                <div class="kicker">{status}</div>
+                <h2>{n.name}</h2>
+              </div>
+            </div>
+            <div class="branchFocus">
+              <b>{isBranchTitle(n) ? b.focus : b.name}</b> · {b.summary}
+            </div>
+            <SkillEffect star={selected} hero={h} plan={plan} />
+            {!active && (extra.length > 0 || delta.loss.length > 0) && (
+              <SkillPrice star={selected} plan={plan} />
+            )}
+            {extra.length > 0 && (
+              <details>
+                <summary tabIndex={0}>
+                  {active ? 'Also refunds ' : 'Includes '}
+                  {extra.length} {active ? 'dependent' : 'earlier'} {extra.length === 1 ? 'skill' : 'skills'}
+                </summary>
+                <div class="stack tight">
+                  {extra.map((skill) => (
+                    <small>
+                      <b>{isBranchTitle(skill) ? skill.name : skill.branch + ' · ' + skill.name}</b> ·{' '}
+                      {skill.description}
+                    </small>
+                  ))}
+                </div>
+              </details>
+            )}
+            {validation && (
+              <small class="warn">
+                {shortfall > 0
+                  ? 'You need ' + shortfall + (shortfall === 1 ? ' more point.' : ' more points.')
+                  : validation}
+              </small>
+            )}
+            {learn('fullAction')}
+          </div>
+          {b.tree === 'shared' || b.tree === 'class' ? null : (
+            <div class="stack tight">
+              {b.tree === 'ability' || b.tree === 'defense' ? (
+                <Assign h={h} b={b} key={b.name} />
+              ) : b.tree === 'weapon' ? (
+                <small>
+                  {buildHero(p, h).weapons.some((w) => w.id === b.subject) ? 'Equipped' : 'Not equipped'} ·
+                  Proficiency {proficiency(p.weapons[b.subject])} / 50
+                </small>
+              ) : null}
+            </div>
           )}
           {changed ? (
-            <>
-              <Head>Pending changes</Head>
+            <details class="skillChanges">
+              <summary tabIndex={0}>Pending changes · {revision.gain.length + revision.loss.length}</summary>
               {changes('Gain', revision.gain, 'leaf')}
               {changes('Lose', revision.loss, 'warn')}
-              {resets.length > 0 && <p class="warn">Unavailable after refund · {resets.join(', ')}</p>}
-            </>
+            </details>
           ) : (
-            <small>
-              Learn and refund freely. Your current build stays active until you apply the changes.
+            <small class="skillHelp">
+              Select any skill to preview its route. <b>Learn</b> adds the gold route to your plan.{' '}
+              <b>Apply skills</b> saves it.
             </small>
           )}
+          {resets.length > 0 && <p class="warn">Unavailable after refund · {resets.join(', ')}</p>}
+          {draft.length > 0 && (
+            <details>
+              <summary tabIndex={0}>
+                My build · {draft.length} {draft.length === 1 ? 'skill' : 'skills'}
+              </summary>
+              {map.branches.flatMap((branch) => {
+                const nodes = branch.nodes.filter((v) => draft.includes(v.id));
+                return nodes.length
+                  ? [
+                      <button type="button" class="buildItem" onClick={() => jump(nodes[nodes.length - 1])}>
+                        <span class="grow">
+                          <b>{branch.name}</b>
+                          <small>{pathBonuses(nodes)}</small>
+                        </span>
+                        <ChevronRight />
+                      </button>,
+                    ]
+                  : [];
+              })}
+            </details>
+          )}
+          {!!draft.length && refund('compactAction')}
+          <details>
+            <summary tabIndex={0}>Account mastery · {p.mastery}</summary>
+            <div class="stack tight">
+              <small>
+                {p.masteryXp} / {masteryRequired} XP
+              </small>
+              <Bar val={p.masteryXp} max={masteryRequired} />
+              <small>
+                +{Math.min(10, p.mastery * 0.25)}% health, weapon and defense damage. Bonus caps at mastery
+                40.
+              </small>
+            </div>
+          </details>
         </div>
         <div class="row">
-          <Button disabled={!draft.length} onClick={() => setDraft([])}>
-            Refund all
-          </Button>
+          {learn('compactAction')}
+          {refund('fullAction')}
           <Button
             class="grow"
             accent="gold"
@@ -557,18 +375,12 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
 export function Skills() {
   const h = selectedHero();
   return (
-    <Shell
-      title="Skills"
-      panes={['Paths', 'Skill tree', 'Plan']}
-      class="dark buildScreen"
-      tools={
-        <>
-          <HeroChoice />
-          <Training />
-        </>
-      }
-    >
+    <main class="shell dark skillScreen">
+      <Header title="Skills">
+        <HeroChoice />
+        <Training />
+      </Header>
       <SkillEditor key={h.id} hero={h} />
-    </Shell>
+    </main>
   );
 }

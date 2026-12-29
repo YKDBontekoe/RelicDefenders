@@ -1,0 +1,344 @@
+import type { BuffKind, CueKind, PromptKind } from './cues';
+import type { Appearance, GearFinish } from '../progression/types';
+import type { Point } from '../content/layout';
+import type { Mobility, Stats } from './builds';
+import type { Config } from './schemas';
+import type { Loot, Report } from './grants';
+
+/**
+ * Shared movement state for simulation and prediction. Positions use metres, velocities metres per
+ * second and angles radians. Preserve held flags across steps to detect new presses.
+ */
+export interface Body extends Point {
+  yaw: number;
+  pitch: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  grounded: boolean;
+  jumps: number;
+  /** One edge per second jump. Rendering owns the animation clock and rotation. */
+  flip?: {
+    seq: number;
+    tick: number;
+    direction: 'forward' | 'backward' | 'left' | 'right';
+  };
+  dodges: number;
+  dodgeTicks: number;
+  recharge: number;
+  slideTicks: number;
+  skillTicks: number;
+  /** Edge flags retained for held buttons. */
+  held: number;
+}
+/**
+ * Public deck entry. The weapon index selects matching ammo and capacity slots. Reload, fire and
+ * draw are tick counters. A missing companion uses pet ID −1.
+ */
+export interface Hero {
+  id: string;
+  name: string;
+  classId: number;
+  level: number;
+  appearance?: Appearance;
+  weapons: number[];
+  skins: number[];
+  /** Same slot order as weapons. Omitted when both have the standard finish. */
+  finishes?: GearFinish[];
+  elements: number[];
+  defenses: number[];
+  abilities: number[];
+  ultimate: number;
+  pet: number; // -1 when none
+  stage: number;
+  rare: boolean;
+  accessory: number;
+  hp: number;
+  maxHp: number;
+  resource: number;
+  charge: number;
+  /** Cooldowns in ticks, 0-3 active skills, 4 ultimate, 5 pet */
+  cooldowns: number[];
+  weapon: number;
+  ammo: number[];
+  capacity: number[];
+  reload: number;
+  fire: number;
+  draw: number;
+  block: boolean;
+}
+/**
+ * Public seat state. `active` indexes the deck and `ack` identifies the last consumed input.
+ * Connection status is independent of being alive, down, dead or extracted.
+ */
+export interface Player extends Body {
+  id: string;
+  name: string;
+  connected: boolean;
+  ack: number;
+  deck: Hero[];
+  active: number;
+  mana: number;
+  ready: boolean;
+  swap: number;
+  state: 'alive' | 'down' | 'dead' | 'extracted';
+  timer: number;
+  revive: number;
+  /** Status IDs and their display labels share the same order. */
+  buffKinds: BuffKind[];
+  buffs: string[];
+  /** Latest confirmed discharge. Charge and effective fire interval are in ticks. */
+  lastShot?: {
+    tick: number;
+    seq: number;
+    weapon: number;
+    alt: boolean;
+    charge: number;
+    interval: number;
+  };
+}
+/**
+ * Placed defense in world metres. `owner` identifies the player and `hero` the original builder.
+ * Placement yaw and live aim use radians. `spent` tracks mana for the sale refund.
+ */
+export interface Tower extends Point {
+  id: number;
+  owner: string;
+  /** Stored only after the builder leaves the roster. */
+  ownerName?: string;
+  /** Portion of spent refundable to other contributors on sale. */
+  allySpent?: number;
+  hero: string;
+  kind: number;
+  yaw: number; // placement angle
+  aim: number; // live turret angle
+  /** Last server tick that started an attack, service or reflection. */
+  activated?: number;
+  surface: 'ground' | 'wall' | 'ceiling';
+  hp: number;
+  maxHp: number;
+  tier: number; // 1..5
+  branch: number; // -1 until tier 3
+  evolution: number; // -1 until tier 5
+  priority: number;
+  range: number;
+  /** Full targeting angle including guidance, in radians. Defaults to the catalog angle. */
+  arc?: number;
+  damage: number; // cumulative
+  kills: number;
+  disabled: number;
+  element: number;
+  spent: number;
+  repair?: number;
+  temporary: boolean;
+}
+/**
+ * Public foe state. `kind` and `boss` select separate catalogs. `tell` counts windup ticks
+ * remaining, while `hit` is a transient flash timer. Neither counter establishes damage dealt.
+ */
+export interface Enemy extends Point {
+  id: number;
+  kind: number; // -1 for bosses, 20 training dummy
+  boss: number; // -1 except bosses
+  lane: number;
+  elite: boolean;
+  yaw: number;
+  hp: number;
+  maxHp: number;
+  phase: number; // 0..3
+  part: number; // remaining breakable part health
+  maxPart: number;
+  shield: boolean;
+  flying: boolean;
+  hidden: boolean;
+  frozen: boolean;
+  element: number;
+  tell: number; // windup ticks left
+  hit: number; // hit flash ticks left
+}
+/**
+ * A timed visual cue in world metres. Start and end are absolute ticks. A warning can be cancelled.
+ * Read victim and packed impact on confirmed contacts before showing hit feedback.
+ */
+export interface Effect extends Point {
+  id: number;
+  kind:
+    | 'shot'
+    | 'beam'
+    | 'strike'
+    | 'heal'
+    | 'spark'
+    | 'explosion'
+    | 'warn'
+    | 'wedge'
+    | 'freeze'
+    | 'mark'
+    | 'pull'
+    | 'summon'
+    | 'death'
+    | 'loot'
+    | 'mana'
+    | 'shock'
+    | 'burn'
+    | 'ring'
+    | 'soak'
+    | 'bolt'
+    | 'tether'
+    | 'shield'
+    | 'portal'
+    | 'anchor'
+    | 'gas'
+    | 'jump'
+    | 'dash'
+    | 'revive';
+  to?: Point;
+  radius: number;
+  element: number;
+  hostile: boolean;
+  /** Created and expiration tick. */
+  start: number;
+  end: number;
+  owner?: string;
+  amount?: number;
+  crit?: boolean;
+  /** Catalog ID on the cast and its visual phases, independent of the current hero. */
+  ultimate?: number;
+  /** Regular skill or companion tool on the confirmed action. */
+  ability?: number;
+  pet?: number;
+  /** Active deck slot at release, and the original summon ID on later phases. */
+  casterSlot?: number;
+  cast?: number;
+  /** Incoming azimuth in 1/256 turns. Beam width is a half-width in metres. */
+  heading?: number;
+  width?: number;
+  /** Weapon that produced this trail. Confirmed impacts use impactOf instead. */
+  weapon?: number;
+  /** Direct activation only. Ricochets and secondary effects keep their own origins. */
+  tower?: number;
+  /** Enemy id and compact contact details on confirmed hit sparks and deaths. */
+  victim?: number;
+  impact?: number;
+  cueKind?: CueKind;
+  text?: string;
+}
+/** Public shell pose in metres and velocity in metres per second. The server resolves collisions. */
+export interface Projectile extends Point {
+  owner?: string;
+  id: number;
+  kind: 'rocket' | 'grenade' | 'arrow' | 'orb' | 'shell';
+  vx: number;
+  vy: number;
+  vz: number;
+  element: number;
+  hostile: boolean;
+}
+/** A Heartstone in the current region. A hit starts a flash in ticks. Zero HP ends the defense. */
+export interface Objective extends Point {
+  hp: number;
+  maxHp: number;
+  hit: number;
+}
+/** Party ping or drawing. Points lie on the XZ plane in metres and end is the expiration tick. */
+export interface Signal {
+  owner: string;
+  points: { x: number; z: number }[];
+  end: number;
+}
+/**
+ * Public baseline for one mission tick. `map` follows region changes and `activity`
+ * resolves Daily rules. Keep private drops and account data out. Apply patches
+ * without mutating earlier render samples.
+ */
+export interface Snapshot {
+  previousMaps?: { map: number; state: number; heat: number[] }[];
+  activity?: number;
+  routeOptions?: number[];
+  routeVotes?: number[];
+  modifier?: number;
+  bossCount?: number;
+  /** Public ID of the living gilded enemy while it still carries treasure. */
+  carrier?: number;
+  config: Config;
+  tick: number;
+  /** Current stage, may change in expeditions, raids. */
+  map: number;
+  /** Counterweight position during travel. When absent, state selects the parked end. */
+  liftStep?: number;
+  /** Bit mask for map switches. */
+  state: number;
+  phase: 'prep' | 'combat' | 'postmatch' | 'victory' | 'defeat' | 'fortress';
+  wave: number; // 1-based
+  waves: number; // 0 endless
+  remaining: number; // readiness ticks in prep or postmatch, -1 when nobody is ready
+  toSpawn: number;
+  forecast: number[]; // next enemy count by kind
+  bossIntro: number; // ticks left
+  objectives: Objective[];
+  players: Player[];
+  /** Defense Units available to all builders in this region. */
+  readonly du: number;
+  towers: Tower[];
+  enemies: Enemy[];
+  effects: Effect[];
+  projectiles: Projectile[];
+  signals: Signal[];
+  /** Boss catalog ID when the current notice duplicates the entrance or phase hint. */
+  noticeBoss?: number;
+  notice: string;
+  /** Counts of enemies killed in 16x16 map cells indexed by (z*16+x). */
+  heat: number[];
+  reports: Record<string, Report>;
+}
+/** An uncollected private roll at a world position in metres. Only its recipient may claim `loot.id`. */
+export interface Drop extends Point {
+  loot: Loot;
+}
+/** Describe the range in metres, full firing arc and element of an equipped defense before placement. */
+export interface DefenseProfile {
+  kind: number;
+  range: number;
+  /** Full firing angle in radians. */
+  arc: number;
+  element: number;
+}
+/**
+ * Replicate to the owning seat only. Costs and placement follow the active defense slots. `risk`
+ * holds unbanked rolls. `banked` is a bounded list, so read `secured` for cumulative totals.
+ */
+export interface PrivateState {
+  /** Authoritative totals. Unlike client receipts, these survive a socket reconnect. */
+  secured?: {
+    xp: number;
+    gold: number;
+    essence: number;
+    crystals: number;
+    shards?: number;
+    valor: number;
+    count: number;
+    lost: number;
+  };
+  pending?: { xp: number; gold: number; essence: number; crystals: number; shards?: number; valor: number };
+  stats: Stats;
+  mobility: Mobility[];
+  /** Additional reload percent per active hero weapon slot, excluding the hero’s own stats. */
+  weaponReload?: number[];
+  costs: number[];
+  /** Active deck slots only. Other players see these properties on placed towers. */
+  placement?: DefenseProfile[];
+  drops: Drop[];
+  /** Ordered by camera alignment and distance. Only unobstructed, reachable private drops. */
+  pickupIds?: string[];
+  risk: Loot[];
+  banked: Loot[];
+  protectedId: string;
+  bonuses: string[];
+  promptKind?: PromptKind;
+  /** Resident index on a talk offer, distinct from an open conversation. */
+  promptResident?: number;
+  prompt: string;
+  /** Private server-confirmed conversation. Zero denotes the Great Hall captain. */
+  talkingTo?: number;
+  route?: boolean;
+  report: Report;
+}

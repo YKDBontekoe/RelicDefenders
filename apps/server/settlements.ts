@@ -1,3 +1,5 @@
+import { log } from './log';
+import { RuleError } from '../../packages/progression/loot';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { GameStore, QueuedReward } from '../../packages/db';
 import type { Profile, Realm } from '../../packages/progression';
@@ -135,7 +137,7 @@ export class SettlementQueue {
         const { code, retry } = failure(error);
         this.counters.writeFailures++;
         if (applying && !retry) queue.paused = true;
-        console.error('Reward settlement deferred', applying ? 'apply' : 'journal', code);
+        log(applying ? 'apply_deferred' : 'journal_deferred', { code });
         this.hold(queue);
         return;
       }
@@ -162,9 +164,7 @@ export class SettlementQueue {
     for (let worker = this.queues.get(key)?.worker; worker; worker = this.queues.get(key)?.worker)
       await worker;
     if (!readOnly && this.blocked(id, realm))
-      throw Object.assign(Error('Previous rewards are awaiting recovery. Try again shortly.'), {
-        statusCode: 503,
-      });
+      throw new RuleError('Previous rewards are awaiting recovery. Try again shortly.', 503, 'RECOVERING');
   }
   async close() {
     this.stopping = true;

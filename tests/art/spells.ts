@@ -1,6 +1,6 @@
-import type { View } from '../../apps/client/render/api';
-import type { Anchor } from '../../apps/client/render/arms';
-import { T } from '../../apps/client/render/sculpt';
+import type { View } from '../../apps/client/render/core/api';
+import type { Anchor } from '../../apps/client/render/actors/arms';
+import { T } from '../../apps/client/render/core/sculpt';
 import { point } from '../../packages/content/layout';
 import { Mission } from '../../packages/sim';
 import { cast } from '../../packages/sim/abilities';
@@ -115,7 +115,7 @@ export function spellFrames(key: string) {
     }
     a.world.effects.length = 0;
     const frames: CombatView[] = [];
-    for (let t = -8; t <= (battery || mixed ? 70 : weapon === 14 ? 99 : 53); t++) {
+    for (let t = -8; t <= (battery || mixed ? 70 : weapon === 14 ? 99 : 60); t++) {
       a.world.tick = 100 + t;
       for (const m of party) clockMember(a, m);
       for (const e of a.foes) ageEnemy(a, e);

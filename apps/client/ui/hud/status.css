@@ -1,0 +1,275 @@
+#floating {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.glass,
+.keytip,
+.ready,
+.hud .btn.services {
+  background: var(--pane);
+  border: 1px solid #ddd7bf33;
+  box-shadow: var(--shine);
+  border-radius: 2px;
+  backdrop-filter: var(--frost);
+  padding: 0.8em 1em;
+}
+.hud {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  --space: clamp(16px, 2.7vh, 46px);
+  --flank: min(24%, 22em);
+  font-size: calc(var(--text-body) * var(--hud));
+  line-height: 1.28;
+}
+.hud:before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 52% 32% at 50% -6%, #060e1cd4, transparent),
+    linear-gradient(#06101e66, transparent 31% 68%, #050c17b8);
+  pointer-events: none;
+}
+.hud .art {
+  width: 3.2em;
+  aspect-ratio: 1;
+}
+.hud .glass h3 {
+  font-size: 1.06em;
+}
+.hud .glass small {
+  font-size: 0.89em;
+}
+.hud .glass p {
+  font-size: 0.96em;
+}
+.hud .bar {
+  margin-top: 0.34em;
+  height: 0.5em;
+  border: 0;
+  background: #030a13a3;
+  border-radius: 0;
+}
+.hud .bar i {
+  background: linear-gradient(90deg, #4cbcac, #a8fae8);
+  box-shadow: inset 0 1px #fff3;
+  border-radius: inherit;
+}
+.hud .bar.hp i {
+  background: linear-gradient(90deg, #d35c5a, #ffa287);
+}
+.hud .bar.gold i {
+  background: linear-gradient(90deg, #c9945d, #ffe4a8);
+}
+.hud .btn,
+.vote .btn {
+  font-size: 1em;
+  min-height: 2.33em;
+}
+.hud .quick,
+.statusLeft,
+.statusTop,
+.heroHud,
+.abilitiesWrap,
+.weaponHud,
+.notice,
+.downed,
+.interact,
+.cross,
+.hud > .buildInfo,
+.chatbox,
+.hud .mapLeft,
+.hud .mapDock,
+.hud .training {
+  position: absolute;
+}
+.hud .quick {
+  top: var(--space);
+  left: var(--space);
+  display: flex;
+  align-items: center;
+  gap: 0.12em;
+  padding: 0.1em 0.33em;
+  border-radius: 0;
+  border: 0;
+  backdrop-filter: none;
+  background: linear-gradient(90deg, #0514279e, #0714226e 68%, transparent);
+  border-block: 1px solid;
+  border-image: linear-gradient(90deg, #fde0a961, transparent) 1;
+  box-shadow: none;
+}
+.hud .quick .icon {
+  min-width: 2.32em;
+  min-height: 2.32em;
+  font-size: 1em;
+  background: none;
+  border: none;
+  color: #f5ebd6;
+}
+.hud .quick .lootCount {
+  width: auto;
+  padding-inline: 0.45em;
+  gap: 0.35em;
+  color: #ffdfa2;
+  font-variant-numeric: tabular-nums;
+}
+.hud .quick .icon:hover {
+  background: #ffdf9724;
+}
+.statusLeft {
+  top: calc(var(--space) + 3.4em);
+  left: var(--space);
+  display: flex;
+  flex-direction: column;
+  gap: 0.38em;
+  width: min(23%, 20em);
+  max-height: calc(100% - 17em);
+}
+.ally {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  width: 100%;
+  padding: 0.34em 0.7em 0.34em 0.45em;
+  background: linear-gradient(100deg, #102637f5, #071422e8 70%, #071422b8);
+  border-left: 2px solid var(--arc);
+  backdrop-filter: none;
+}
+.ally .art {
+  width: 2.8em;
+  border: 1px solid var(--brass);
+  border-radius: 50%;
+}
+.allyName,
+.allyHealth {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  white-space: nowrap;
+}
+.allyName b {
+  font-size: 1.06em;
+}
+.allyName svg,
+.allyHealth svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  color: var(--arc);
+}
+.allyName .heroLevel {
+  margin-left: auto;
+}
+.allyHealth {
+  margin-top: 0.18em;
+  color: var(--soft);
+  font: 600 1.16em/1.1 var(--compact);
+}
+.allyHealth .bar {
+  flex: 1;
+  margin: 0;
+  height: 0.54em;
+}
+.allyHealth svg {
+  width: 0.8em;
+  height: 0.8em;
+  fill: currentColor;
+  margin-right: -0.15em;
+}
+.allyHealth svg + span {
+  color: var(--paper);
+}
+.allyHealth small {
+  display: inline;
+  color: var(--soft);
+}
+.ally.urgent {
+  border-color: var(--ember);
+  background: linear-gradient(105deg, #49232af5, #1d1421eb);
+}
+.urgent .allyHealth,
+.urgent .allyHealth svg,
+.urgent .allyHealth span,
+.vital.urgent {
+  color: #ffae99;
+}
+.statusLeft:has(.ally:nth-child(4)) {
+  gap: 0.18em;
+}
+.statusLeft:has(.ally:nth-child(4)) > :is(.ally, .context) {
+  font-size: min(1em, 1.76vh);
+}
+.statusLeft:has(.ally:nth-child(4)) .ally {
+  padding-block: 0.16em;
+}
+.context {
+  margin-top: 0.25em;
+  font-size: 1em;
+  padding: 0.83em 1.9em 0.95em 1.18em;
+  border: 0;
+  border-left: 1px solid #ffdfa87a;
+  box-shadow: none;
+  background: linear-gradient(90deg, #061021d4, #08172ba3 81%, transparent);
+  backdrop-filter: none;
+  text-shadow: 0 1px 3px var(--slate);
+}
+.context .kicker {
+  font: 600 1.02em var(--roman);
+  color: var(--gold);
+}
+.context .row {
+  margin-bottom: 0.54em;
+}
+.context strong,
+.incomingBoss {
+  font: 625 1em var(--cond);
+  color: #ffce99;
+  white-space: nowrap;
+}
+.context svg {
+  vertical-align: -0.15em;
+  width: 1.12em;
+  height: 1.12em;
+}
+.incomingBoss {
+  display: block;
+  margin-top: 0.6em;
+  white-space: normal;
+}
+.context small {
+  color: #f3f5f7;
+  line-height: 1.55;
+}
+.context hr {
+  margin: 0.75em 0;
+}
+.context p {
+  color: #e0e6ea;
+}
+.flip .quick,
+.flip .statusLeft {
+  left: auto;
+  right: var(--space);
+  align-items: flex-end;
+}
+.hud .statusTop,
+.abilitiesWrap,
+.notice,
+.interact,
+.downed,
+.vote {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.statusTop {
+  top: var(--space);
+  width: min(44%, 36em);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0.64em;
+}

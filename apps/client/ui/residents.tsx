@@ -1,32 +1,60 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ArrowUpRight, CornerDownLeft, MessageCircle, MoveRight } from 'lucide-preact';
-import { npcs } from '../../../packages/content';
-import { rooms } from '../../../packages/progression';
+import { facilities, npcs, FacilityId } from '../../../packages/content';
+import { type Prompt, compactPrompt, promptResident } from '../play/prompts';
 import { facility, interactOnce } from '../play/controls';
 import { dismiss, visit } from '../play/visits';
 import { cancelKey, key, padActive, padKey } from '../settings';
 import { residentLine } from '../play/sound';
 import './residents.css';
+import { economy, regions } from '../../../packages/progression';
 import { Preview } from './preview';
 
+// These two field notes are text only. Keep all recorded topics and cue indices intact.
+function materialsAdvice(index: number) {
+  const ratio = economy.mira.exchange;
+  if (index === FacilityId.Blacksmith)
+    return {
+      question: 'Which metal do I bring?',
+      reply:
+        'Look at the region stamped on your gear. I need its own material to work it. Short of ' +
+        regions[0] +
+        '? Salvage a spare from the Keep, or trade ' +
+        ratio +
+        ' spare materials for one at Mira’s.',
+    };
+  if (index === FacilityId.Marketplace)
+    return {
+      question: 'How do I swap materials?',
+      reply:
+        'Bring me ' +
+        ratio +
+        ' materials from the same region and pick one from another. Brann needs the material from your gear’s home region. Crown Shards stay in your wallet.',
+    };
+}
 export function Conversation({ index }: { index: number }) {
   const npc = npcs[index];
   const [topic, choose] = useState(-1);
+  const [opening] = useState(() => Math.floor(Math.random() * (npc.greetings?.length ?? 1)));
+  const cue = topic === -1 ? opening : topic + (npc.greetings?.length ?? 1);
+  const note = materialsAdvice(index);
+  const topics = note ? [...npc.topics, note] : npc.topics;
+  const voiced = topic < npc.topics.length;
   const first = useRef<HTMLButtonElement>(null);
   // Set focus before the next gamepad frame can move it to a topic.
   useLayoutEffect(() => {
     first.current?.focus({ preventScroll: true });
   }, [index]);
-  useEffect(() => residentLine(index, topic), [index, topic]);
-  const line = topic === -1 ? npc.greeting : npc.topics[topic].reply;
+  useEffect(() => (voiced ? residentLine(index, cue) : undefined), [index, cue, voiced]);
+  const line = topic === -1 ? (npc.greetings?.[opening] ?? npc.greeting) : topics[topic].reply;
   return (
     <div class="conversation" role="dialog" aria-modal="true" aria-label={npc.name}>
       <Preview />
       <div class="speech">
         <div class="speakerTitle">
-          <span>{rooms[index]}</span>
+          <span>{facilities[index].name}</span>
           <h1>{npc.name}</h1>
-          {npc.role !== rooms[index] && <small>{npc.role}</small>}
+          {npc.role !== facilities[index].name && <small>{npc.role}</small>}
         </div>
         <blockquote key={topic} aria-live="polite">
           {line}
@@ -37,7 +65,7 @@ export function Conversation({ index }: { index: number }) {
             <span>{npc.action}</span>
             {padActive.value ? <kbd>{padKey(0)}</kbd> : <CornerDownLeft />}
           </button>
-          {npc.topics.map((choice, i) => (
+          {topics.map((choice, i) => (
             <button onClick={() => choose(i === topic ? -1 : i)} aria-pressed={i === topic}>
               <MessageCircle />
               <span>{choice.question}</span>
@@ -57,23 +85,35 @@ export function VisitFade() {
   const trip = visit.value;
   return trip ? (
     <div class="visitFade" role="status">
-      <span>{rooms[trip.index]}</span>
+      <span>{facilities[trip.index].name}</span>
     </div>
   ) : null;
 }
-export function MeetPrompt({ prompt }: { prompt: string }) {
-  const person = npcs.find((n) => prompt.startsWith('Talk to ' + n.name + ' ·'));
+export function MeetPrompt({ prompt: info }: { prompt: Prompt }) {
+  const person = promptResident(info);
+  const { prompt, promptKind } = info;
+  if (promptKind === 'siege')
+    return (
+      <button class="interact meet" aria-label={prompt} onClick={interactOnce}>
+        <kbd>{key('use')}</kbd>
+        <span>
+          {prompt}
+          <small>Four maps · Four waves</small>
+        </span>
+      </button>
+    );
   if (!person)
     return (
       <div class="interact glass">
         <kbd>{key('use')}</kbd> {prompt}
       </div>
     );
+  const label = compactPrompt(info);
   return (
-    <button class="interact meet" aria-label={'Talk to ' + person.name} onClick={interactOnce}>
+    <button class="interact meet" aria-label={label} onClick={interactOnce}>
       <kbd>{key('use')}</kbd>
       <span>
-        Talk to {person.name}
+        {label}
         <small>{person.role}</small>
       </span>
     </button>

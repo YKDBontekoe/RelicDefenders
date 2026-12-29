@@ -2,5 +2,11 @@
   "name": "@relic/sim",
   "version": "0.1.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "@relic/content": "0.1.0",
+    "@relic/progression": "0.1.0",
+    "zod": "4.6.7"
+  }
 }

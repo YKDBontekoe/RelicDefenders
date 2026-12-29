@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { classes, maps, modes } from '../packages/content';
+import { classes, indoorMaps, maps, modes } from '../packages/content';
 import { base, out, browser, faults, createPage, button, shot, start } from './browser.driver';
+import { desktopRealms } from './browser.realms';
 
 const p = await createPage('layout');
 async function measure(label: string) {
@@ -48,6 +49,7 @@ async function measure(label: string) {
 }
 try {
   await start(p, base, 'Vale');
+  await desktopRealms(p);
   await button(p, 'Add hero').click();
   for (const hero of classes) {
     const option = button(p, hero.name);
@@ -56,6 +58,17 @@ try {
     await p.getByRole('heading', { name: hero.name, exact: true }).waitFor();
   }
   await measure('Recruit a hero');
+  const complexion = p.getByLabel('Skin', { exact: true });
+  await complexion.fill('#653647');
+  await button(p, classes.at(-1)!.name).click();
+  assert.equal(await complexion.inputValue(), '#653647');
+  await button(p, classes[0].name).click();
+  await button(p, classes.at(-1)!.name).click();
+  assert.equal(await complexion.inputValue(), '#653647');
+  await button(p, 'Reset look').click();
+  await p.getByRole('dialog', { name: 'Reset appearance?' }).waitFor();
+  await p.keyboard.press('Escape');
+  assert.equal(await complexion.inputValue(), '#653647');
   await button(p, 'Back').click();
   await p.locator('.campnav').waitFor();
   const routes = [
@@ -103,6 +116,20 @@ try {
     if (name === 'Play') {
       await p.getByText('Keep pickups', { exact: true }).waitFor();
       assert.match(await p.locator('.sceneCard .kicker').innerText(), /96 m across/i);
+      const challenge = p.getByLabel('Difficulty', { exact: true });
+      const health = (n: string) => p.getByText('Heartstone · ' + n + ' HP', { exact: true }).waitFor();
+      const opening = (n: number) => p.getByText('Wave 1 · ' + n + ' troops', { exact: true }).waitFor();
+      await health('1,200');
+      await opening(123);
+      await challenge.selectOption('5');
+      await health('600');
+      await opening(294);
+      await shot(p, 'heartstone-apocalypse');
+      await challenge.selectOption('6');
+      await health('540');
+      await opening(343);
+      await challenge.selectOption('0');
+      await health('1,200');
       await button(p, 'Scout map').click();
       const gate = p.getByLabel('Trace gate');
       await gate.waitFor();
@@ -138,6 +165,7 @@ try {
       }
       await button(p, 'Survival').click();
       await p.getByText('Survival enemies pursue you').waitFor();
+      assert.equal(await p.getByText(/Heartstone · [0-9,]+ HP/).count(), 0);
       await shot(p, 'scout-survival');
       await button(p, 'All regions').click();
       assert.equal(await p.locator('.facts [title="Heartstones"]').count(), 0);
@@ -150,10 +178,42 @@ try {
       await p.getByRole('heading', { name: 'Today · Expedition' }).waitFor();
       await p.getByText('Loot at risk', { exact: true }).waitFor();
       await p.locator('.facts').getByText(modes[3].duration).waitFor();
+      await button(p, 'Indoor siege').click();
+      const rooms = p.getByLabel('Indoor map');
+      assert.equal(await rooms.locator('option').count(), indoorMaps.length);
+      for (const [id, room] of indoorMaps.entries()) {
+        await rooms.selectOption(String(id));
+        await p.getByRole('heading', { name: room.name, exact: true }).waitFor();
+        await p.getByText(room.briefing, { exact: true }).waitFor();
+        await measure(room.name);
+        await button(p, 'Start mission').waitFor();
+        assert.equal(await p.locator('.sceneCard .interiors').count(), 1);
+        assert.equal(await gate.locator('option').count(), room.gates + 1);
+        await p.locator('.scoutLine').getByText('Choose a gate to trace its route').waitFor();
+        await gate.selectOption(String(room.gates - 1));
+        await button(p, 'Preview console 1').click();
+        assert.equal(await button(p, 'Preview console 1').getAttribute('aria-pressed'), 'true');
+        await shot(p, 'indoor-' + id);
+      }
+      await button(p, 'Next map').click();
+      assert.equal(await rooms.inputValue(), '0');
+      await button(p, 'Campaign').click();
+      await button(p, 'Scout map').waitFor();
+      await button(p, 'Find map').click();
+      await p.getByPlaceholder('Map, boss, loot…').fill('castle');
+      await button(p, indoorMaps[0].name).click();
+      assert.equal(await rooms.inputValue(), '0');
+      await button(p, 'Start mission').waitFor();
     }
     await button(p, 'Back').click();
     await p.locator('.campnav').waitFor();
   }
+  await button(p, 'Codex').click();
+  await p.getByLabel('Codex category').selectOption('Maps');
+  await p.getByLabel('Search names, sources or maps').fill(indoorMaps[3].name);
+  await button(p, indoorMaps[3].name).click();
+  await p.getByRole('heading', { name: indoorMaps[3].name, exact: true }).waitFor();
+  assert.equal(await p.getByLabel('Indoor map').inputValue(), '3');
   assert.deepEqual(faults, []);
 } catch (e) {
   console.error((await p.locator('body').innerText()).slice(0, 260));

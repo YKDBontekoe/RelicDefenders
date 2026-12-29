@@ -16,11 +16,14 @@ Start immediately as a guest or choose **Create account**. You can [keep your gu
 2. Select **Play** and choose **Campaign**. Use **Find map** to pick **Emberfall Keep**. Set the difficulty to **Normal**, leave **Modifiers** empty and choose **Start mission**. The first preparation has no time limit.
 3. Press **Tab**. Follow the dotted routes from all three gates to the Heartstone. Select **Remote build**. As the Engineer, choose **1** for a **Bolt turret**. Place one beside a bend, then check **Range** to see how much of the approach it covers. Cover each route before doubling up.
 4. Close the map and press **Enter** when ready. Click in the world to aim. Hold the left mouse button to fire, try the right button for a different attack and use your abilities to break up groups. Watch for enemies slipping past the towers.
-5. After each wave, you have 45 seconds to repair, upgrade and reposition. Open the map and check **Kills**. A quiet turret may be more useful at the next junction. On wave five, flank the Cinder Marshal's shield and finish the remaining enemies to earn the victory chest.
+5. After each wave, take as long as you like to repair, upgrade and reposition before anyone readies up. Open the map and check **Kills**. A quiet turret may be more useful at the next junction. On wave five, flank the Cinder Marshal's shield and finish the remaining enemies to earn the victory chest.
+6. When **Victory Secured** appears, collect any equipment you want to keep. Open **Inventory** to inspect and equip it. Choose **Ready to Finish** to go to the results. Uncollected gear stays behind.
+
+Leave a path for your team when building. Turrets, walls, Heartstones, switches, chests and bridge lanterns block your hero. You can jump onto defenses and step across low traps. Moving or selling a defense clears its old spot.
 
 Check the mission summary before travelling. **Loot at risk** warns you when losing can cost unprotected gear. In battle the weapon panel shows the rounds remaining and the full magazine size. A reload prompt appears with about a fifth of a magazine left. While reloading, watch the countdown. Open the radial menu and check the center caption to see which action is selected.
 
-**Mana** pays for construction, upgrades and repairs. **Defense Units (DU)** limit how much you can have deployed. Only the builder can change a defense. You can manage it remotely during preparation. During combat, get within 10 metres. Choose a final evolution when upgrading to tier five. Selling returns 80% of the mana invested, rounded down.
+**Mana** pays for construction, upgrades and repairs. **Defense Units (DU)** limit how much you can have deployed. Select any teammate's defense in Build mode to see the builder, change its target priority, relocate it, repair it or buy the next tier with your mana. During preparation you can manage defenses remotely. During combat, get within 10 metres of the defense and its new location. Choose a final evolution when upgrading to tier five. Only the builder can sell. Each contributor still in the party gets back 80% of their own construction and upgrade costs, rounded down.
 
 **When the boss arrives, keep an eye on the Heartstone.** If you play Huntress, leave traps on the ground route and use your bow against flying enemies. Chasing a straggler far up the road can leave the stone exposed.
 
@@ -42,6 +45,8 @@ To try things without a wave timer, enter **Headquarters** and visit Kael or Tam
 
 These are the defaults. The game continues while you're reading menus, including the pause menu.
 
+On the second jump, your hero flips in the direction you are moving. A diagonal uses the stronger input. A stationary jump turns forward. You can keep steering, aiming, shooting and casting through the turn. **Reduced motion** keeps the hero upright.
+
 ### Keyboard and mouse
 
 | Action                                    | Controls                                                              |
@@ -53,6 +58,7 @@ These are the defaults. The game continues while you're reading menus, including
 | Switch weapon, switch hero                | **1** or **2**, **F1–F4** or **Numpad 1–4**                           |
 | Abilities, ultimate, pet command          | **Q E C V**, **Z**, **X**                                             |
 | Interact, collect, revive                 | **F** near the target, hold to revive                                 |
+| Cycle nearby equipment                    | **]** or mouse wheel when several drops are in reach                  |
 | Ready, tactical map, build                | **Enter**, **Tab**, **B**                                             |
 | Choose defense, rotate, toggle snapping   | **1–4**, mouse wheel or **J**, **G**                                  |
 | Place, cancel                             | Left click, right click                                               |
@@ -110,10 +116,10 @@ Press a button with the game in focus. Choose **Auto**, **Xbox** or **PlayStatio
 
 ![World map showing the ten regions and the mission details for Emberfall Keep](images/world-map.jpg)
 
-**Start at Emberfall Keep.** Win a Campaign chapter on any difficulty to open the next one and make the region you just defended available in the other modes. A loss, checkpoint, early extraction or victory outside Campaign doesn't count. The victory screen offers **Next chapter** when there is another chapter to play.
+**Start the Campaign at Emberfall Keep.** Win a Campaign chapter on any difficulty to open the next one and make the region you just defended available in the other modes. A loss, checkpoint, early extraction or victory outside Campaign doesn't count. The victory screen offers **Next chapter** when there is another chapter to play.
 
 - **Check the gates on the world map.** The Campaign counter tracks your victories out of ten. A check marks a clear and a lock shows an unmet requirement. Select a locked activity for the reason, then use **Go to Campaign**. You can scout any region before unlocking it.
-- **Play together.** Everyone must be eligible for the selected chapter. In other modes, everyone must have won that map in Campaign. To help a new player, replay their next Campaign chapter with them. Both players get credit if they finish. An invite never skips a lock.
+- **Play together.** Everyone must be eligible for the selected chapter. Outdoor activities beyond Campaign require everyone to have won that map in Campaign. New parties can play all four [indoor maps](#indoor-siege) together immediately. To help a new player, replay their next Campaign chapter with them. Both players get credit if they finish. An invite never skips a lock.
 - **Choose a route.** Expedition and Raid visit three distinct regions. Your group needs at least three Campaign clears in common. Both route choices use that shared pool. With one region left, the risk and reward can differ even when the destination is the same. A Daily challenge follows its featured activity and region.
 - **Keep your progress.** Clears are shared by all your heroes in that realm. Older Campaign wins still count, even outside the last 30 matches. Previous out-of-order victories keep that chapter and its successor open. [Link your guest save](#keeping-your-save) to take the same progress to another device on that server.
 
@@ -128,6 +134,7 @@ On the world map, **Mission** shows the region's special mechanism, enemy roster
 | Activity        | Players | What to expect                                                                                                              |
 | --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Campaign        | 1–4     | Defend every Heartstone for 5–15 waves. Pickups are secure.                                                                 |
+| Indoor siege    | 1–4     | Hold a smaller room against four waves, including a boss. Pickups are secure.                                               |
 | Boss hunt       | 1–4     | Fight three waves for a shot at a particular boss's signature item. Pickups are secure.                                     |
 | Survival        | 1–4     | Endure endless waves with weapons only. No defenses or ability casts. Losing the whole team ends the run.                   |
 | Expedition      | 1–4     | Cross three regions in nine waves. Vote for a safe or dangerous route. A tie takes the safe route.                          |
@@ -135,11 +142,63 @@ On the world map, **Mission** shows the region's special mechanism, enemy roster
 | Daily challenge | 1–4     | Play the day's chosen activity with two modifiers. Check that activity's loot rules.                                        |
 | Endless Rift    | 1–4     | Build against increasingly difficult waves and decide how long to stay.                                                     |
 
+Check **Wave 1** in the mission briefing for the opening troop count at the displayed party size. A solo player at Emberfall Keep faces 123 troops on Normal, 147 on Hard and 294 on Apocalypse. On Nightmare and above, watch for simultaneous attacks from three gates. Cover the side paths and save area attacks for the rush.
+
+The briefing also shows the starting HP of each Heartstone. On **Hard** each stone has 90% of its Normal health. **Nightmare** has 80%, **Inferno** 70%, **Chaos** 60% and **Apocalypse** 50%. All **Rift** ranks have 45%. Enemy damage continues to rise in higher Rifts. More players bring more enemies without increasing Heartstone HP.
+
 **Normal** is a good starting point. **Hard** adds elites, **Nightmare** gives elites elemental resistance, **Inferno** adds boss attacks and **Chaos** changes conditions each wave. **Apocalypse** brings simultaneous bosses. Numbered **Rift** difficulties scale enemies and loot levels further. You can also choose individual modifiers. Read them before voting, especially **Hardcore**, which disables respawns during a wave.
+
+### Indoor siege
+
+Choose **Play → Indoor siege** at camp. On a small screen, use **Choose activity** first. The roof lifts away in the preview so you can trace the gates. Change the **Indoor map** or use the arrows. Start alone or bring up to three friends. All four sites are open from your first visit. You can also search for a room by name in **Find map** or open it from its region or boss in the **Codex**.
+
+![Crown Hall in Indoor siege with three routes, the west aisle switch and the mission selector](images/crown-hall.jpg)
+
+| Map               | Floor     | Tactic                                                                                                                                 |
+| ----------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Crown Hall        | 28 × 40 m | Watch the high gate above the red carpet. The lion lever sends the west guard down the outside aisle or through your central defenses. |
+| Briar Cloister    | 34 × 34 m | Guard the two stairs up to the Heartstone. Route the northern group around the flowering tree toward your stronger side.               |
+| Tidewheel Cistern | 38 × 30 m | Cover the island from all four directions. Switch between quicker artillery fire and electric strikes on both channels.                |
+| Prism Crypt       | 32 × 42 m | Straight and flanking squads can strike the same Heartstone. Send the ore cart along the west or east track to help that side.         |
+
+**Try Crown Hall as an Engineer.** On the tactical map, put two **Bolt turrets** to the right of the red carpet and two **Mortars** to the left. Place one pair level with the Heartstone and the other about three metres ahead. Leave about three metres between the carpet’s center and each defense. This costs 350 mana and 28 DU. The turrets cover the Mortars’ blind spots. Watch the side gates when the third pack arrives.
+
+The regional boss arrives on wave four. Each room has its own best time per difficulty. The region's loot table and favorite star apply inside and outside. Only a Campaign win advances the chapter sequence.
 
 ## Keeping your loot
 
-Each player sees personal drops. Select the diamond counter or press **Tab**. Track a floor item to see its direction and height. Move close and press **F**. You can change which nearby drops you pick up automatically in **Inventory → Loot rules**. The game collects remaining floor drops at wave end.
+**Only you can see and pick up your drops.** Everyone gets a separate roll, whoever lands the killing blow. Each boss drops three Rare or better items per defender. A signature is an extra item. The fifteenth eligible roll guarantees it if you missed the previous fourteen. Daily challenges repeat the battlefield, with fresh treasure every attempt.
+
+**Check World map → Loot before launching.** It estimates your share with the current party, difficulty and Treasure Sense. From wave two, watch for one gilded carrier. Defeat it before it reaches the Heartstone for a pile of Uncommon or better gear. The carrier, ordinary enemies and wave chests give more gear at higher difficulties. Nightmare raises the minimum bonus roll to 10%, Inferno to 20% and Chaos or higher to 30%. Inferno and up also take the better of two socket rolls.
+
+**Wave chests open automatically.** Each nonfinal wave gives two items on Normal. Keep the Heartstone unharmed or stay on your feet for a third item of at least Uncommon quality. Do both to get a fourth item of at least Rare quality. Each defender's downs count separately. In Survival, stay up for Silver and take no health damage for Gold. Victory adds three Uncommon or better items.
+
+**Read the inventory grid.** Each tile shows the item above its rarity symbol and level. The mark at the bottom right identifies a locked, equipped, vaulted or listed item. A green arrow at the top left means the item could be an upgrade.
+
+**Preview a finish.** In **Codex → Weapons** or **Armor**, use **Model variant** to compare the standard finish with Legendary, Mythic, Ascendant and Divine. Drag the model to see both faces. Your teammates see the finish on your equipped weapon.
+
+![A Legendary sword and shield, Divine daggers, an Ascendant staff and a Mythic bow equipped on four heroes](images/equipped-weapons.jpg)
+
+**Pick up equipment yourself.** Point at an item for a comparison against your current gear. The card shows the item's stats and the change to your build, including set bonuses. Green means a gain and red means a loss. Approach within 3.5 metres with a clear path, then press **F** or tap the interaction button. Use **]**, the wheel or **Next** to cycle overlapping items. On touch screens, **Inspect** expands the card. The highlighted item is the one you will collect.
+
+Select the diamond counter or press **Tab** to track a drop. The marker shows its direction and height. Piles share a marker. **Collect nearby** takes up to 24 reachable items together. Equipment stays on the ground between waves and through the victory interval. Unclaimed gear follows you to the next arrival point on multi-region runs. Collect it before extraction or finishing the mission.
+
+The bag holds 120 items. When it fills, collected gear goes to **Inventory → Storage → Overflow & season**. Reaching 400 in overflow blocks the next mission until you get below 400. You keep earning gear in your current run and can visit headquarters to clear space.
+
+### Treasure Sense and loot rules
+
+Choose one Sense in **Inventory → Loot rules**. The highest-level hero in the active deck sets its strength. At level 100 you get the full effects below. A prestiged hero keeps full strength. Changing your deck, Sense or target affects future rolls only.
+
+| Sense              | At full strength                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| Keen Eye (default) | A quarter of drops roll rarity twice and keep the better result.                          |
+| Seeker             | Choose a target slot to raise its chance from 55% to 75%.                                 |
+| Artisan            | A quarter of drops are Pristine. Every bonus on them starts in the top half of its range. |
+| Prospector         | The chances of materials, runes and eggs increase by half.                                |
+
+**Automatic salvage** starts off. Tick each rarity you want to recycle when the server saves incoming rewards. Legendary and higher each require confirmation. Your existing gear stays put. A **Possible upgrade** can fill an empty slot on a deck hero or improve rarity or level without lowering the other. The rules always keep possible upgrades, signature gear, your protected drop, locked gear and saved builds. Check the results for what was recycled, the matching rules and the returns.
+
+### Securing risk rewards
 
 **Survival, Expedition, Raid and Endless Rift put rewards at risk.** Open **Tab → Run rewards** to see what is banked, protected and still at risk.
 
@@ -172,16 +231,24 @@ For a specific upgrade, choose **Loot → Target equipment** on the world map. T
 
 ## Playing together
 
-Get everyone on the same server and in the same [realm](#keeping-your-save). For a public game, open **Party & friends → Join a party**, search for a host or map and select **Join**.
+Get everyone on the same server and in the same [realm](#keeping-your-save). Open **Party & friends** in camp, or press **P** and choose **Browse** in the castle. Search by party or leader and narrow the list by activity, map, difficulty and free seats. **Refresh parties** updates the list immediately. The connection time in milliseconds applies to every party on this server.
 
-1. **Host a party.** In **Party & friends**, choose **Invite only**, **Friends only** or **Public** before opening **Headquarters** or the **World map**. Headquarters can hold eight players. Check the destination's limit before inviting everyone.
-2. **Share the link.** Once inside, press **P** and choose **Copy party link**. Share a current invite-only link privately. Anyone who receives it can request a seat. The usual realm, Campaign and party size checks still apply. Links change every 30 minutes and when the leader changes. **Friends only** checks friendship with the leader. A localhost link works on the same computer. Use a separate browser profile for the second player.
-3. **Add a friend.** Ask for their friend code and enter it under **Requests → Add friend**. The recipient accepts under **Requests**. From **Friends**, use **Message**, **Invite** or **Trade**. You can also inspect another player's heroes and equipped gear.
+1. **Host a party.** Give the group an optional name. **Public** lets everyone find and join it. **Friends only** limits discovery and direct joins to the leader's friends. **Private** hides the group and requires an invitation. The leader can change the name or visibility under **Members** at any time. Current members stay in the group. Headquarters can hold eight players.
+2. **Share the link.** In any visibility mode, press **P** and choose **Copy party link**. Share it privately. Current links let guests request a seat even in friends-only and private parties. The usual realm, Campaign, block and capacity checks apply. Links change every 30 minutes and when leadership changes. A localhost link works on the same computer. Use a separate browser profile for the second player.
+3. **Add a friend.** Ask for their friend code and enter it under **Friends → Add friend**. The recipient accepts under **Requests**. From **Friends**, use **Message**, **Invite** or **Trade**. You can inspect another player's heroes and equipped gear or join a friend's listed party directly.
 4. **Travel together.** Choose a destination and select **Propose mission**. Everyone must **Accept** to travel. The leader controls **Hero scaling**. **Unrestricted** uses full builds, **Synchronized** scales core stats to the encounter while keeping unique effects, and **Mentor** scales higher-level heroes down.
 
-**Ready** works differently from travel. A wave can start as soon as more than half of the connected defenders are ready. In a party of two, that means both players. Tell the group before you press **Enter**.
+Select **Join** or **Switch** in the party browser. You can switch directly from headquarters, before the first wave or from results. A failed transfer keeps your seat. If you leave an active mission, wait until the party starts its next run to rejoin. When the leader leaves, another member takes over. An empty party disappears.
 
-Divide the gates in **Party chat**. Ping a lane or use **Draw route** on the tactical map to leave a line for five seconds. Use **Offer DU** to give a builder more capacity. They must accept the offer.
+**Ready up** with **Enter** when you want to begin. The first ready player starts a shared timer, normally 45 seconds. **Cancel Ready** withdraws your vote. When the last vote is withdrawn the timer resets. If everyone is ready, including when you play solo, the wave starts immediately. Otherwise it starts when the timer expires. The first raid wave still needs four connected defenders. Open the party or tactical map to see who's ready. Disconnected and extracted players don't count, and reconnecting players return unready.
+
+After the final wave, **Ready to Finish** uses the same votes and countdown. Your victory rewards are secured even if you disconnect before results. You can still explore, operate bridges and lifts, collect drops and change equipment. Finish collecting before the party goes to results.
+
+On the victory or defeat report, any party member can choose **Return to Headquarters**. The proposer votes yes automatically. Once everyone accepts, the whole party returns to the leader's castle together with the same privacy setting. Declining cancels the trip and keeps the report open. **Return to camp** leaves the party on your own.
+
+Divide the gates in **Party chat**. When the gate names would overlap, the tactical map shows the same numbers as the preview. A pointed badge marks a high gate. Ping a lane or use **Draw route** on the tactical map to leave a line for five seconds. Check **Shared DU** on the map before you build.
+
+**Your party shares Defense Units (DU).** Anyone can spend the remaining DU. Selling a defense or losing it in combat frees its DU for everyone. A teammate can maintain your defenses while you're disconnected. The original hero keeps ownership, damage and kill credit.
 
 **Revive a teammate** within 20 seconds of them going down. Stand within three metres and hold **F** for four uninterrupted seconds. Solo players get one automatic recovery per wave unless **Hardcore** is active.
 
@@ -190,6 +257,10 @@ Divide the gates in **Party chat**. Ping a lane or use **Draw route** on the tac
 ## Headquarters
 
 Choose **Headquarters** at camp. Walk up to a resident and press **F**. For a shortcut, open **Residents & rooms**, select a room and choose **Visit**, or press **Tab** and pick a resident. At their station, interact and choose a service. You can also greet people passing through the courtyard.
+
+**Walk into the castle.** Cross the arrival bridge, walk beneath the floating Heartstone and head for the clock between the two towers. Follow the blue carpet through the Armory, past Sera Flint, and through the open doors to the throne. At the throne, press **F** to open Crown Hall. If your cursor is free, you can also click **Plan an indoor siege**. On a touch screen, tap it. You can scout any of the four rooms and use **Propose mission** to travel with your party. Back out to stay in the castle. Take either side staircase up to the gallery. You can step out onto the Armory roof and return the same way. To start closer, use **Residents & rooms → Armory → Visit**.
+
+![The Plan an indoor siege prompt in front of the throne](images/throne.jpg)
 
 | Room             | Resident         | What you can do                              |
 | ---------------- | ---------------- | -------------------------------------------- |
@@ -205,8 +276,17 @@ Choose **Headquarters** at camp. Walk up to a resident and press **F**. For a sh
 | Marketplace      | Mira Goldleaf    | Buy supplies, list gear and bid on auctions. |
 | Vault            | Ledger           | Manage stored items.                         |
 | Defense Workshop | Tamsin Bolt      | Test defenses.                               |
+| Veiled Alcove    | Vesper           | Purchase sealed gear and sell it back.       |
 
 Brann and Mira handle forge work and market transactions in person. If a shortcut takes you to the workshop or stall, press **F** and select **Work the forge** or **Browse the market**.
+
+### The Cursed Merchant
+
+Find Vesper behind the left staircase inside the castle, or choose **Veiled Alcove → Visit** in the resident directory. Press **F** and choose **Inspect the seals**. You need one free bag slot. Select a category or take a discount on **Any equipment**. Wax, Silver and Obsidian set the level range based on your highest-level hero. Each shows its price in earned gold. The outcome odds are the same for every band.
+
+The purchase is saved before the seal breaks. **Skip reveal** or **Reduced motion** shows the result immediately. If you lose your connection, return to Vesper to see the last purchase still in your bag. **Keep** leaves it there. **Equip** replaces the item in the comparison slot for the selected hero. **Sell** asks for confirmation and returns part of the price. Unlock the item and remove runes and saved build references before selling. Purchases stay bound to your account.
+
+Exceptional gear carries one curse. Forbidden and Exalted outcomes carry two. New seals can reach Ascendant. Existing Divine gear keeps its stats. Read each purple entry for both the bonus and the penalty. A named curse applies once across your equipped gear. Unequip the item to remove its effects.
 
 ### Make the fortress yours
 
@@ -220,6 +300,19 @@ Visitors can use services for their own heroes. The owner controls the fortress 
 
 Use **Add hero** at camp to recruit into a roster of up to 24 heroes. Open **Heroes** to choose up to four for your active deck. Switch freely during preparation or once every 30 seconds in combat. Each hero in the deck earns XP and recovers off the field. A defense keeps its builder's stats after a switch.
 
+With two or more heroes at camp, select another hero or their portrait to zoom in slightly. Select the same hero again to open the roster. **Reduced motion** skips the camera movement.
+
+<details>
+<summary>A secret in the scenery</summary>
+
+On the title screen or at camp, drag an open part of the landscape sideways with a mouse or finger. A horizontal trackpad scroll also works. The dots track your position among six landscapes. Try ringing the bell in the Kingdom, then look for something to touch in each of the others. **Reduced motion** changes the view immediately. **Sound effects** controls the atmosphere. Your last view and discoveries stay in this browser.
+
+</details>
+
+**Reset look** asks for confirmation before replacing your appearance, armor colors and style with the class defaults. Cancel or press **Esc** to keep your draft. Switching classes also keeps each draft while you’re choosing a hero. For an existing hero, **Save appearance** commits the change.
+
+New heroes start with **Aura** and **Trail** set to **Off**. Each [regional boss](#regions-and-bosses) unlocks one effect alongside its armor for all your heroes in both realms. The Cinder Marshal unlocks the Ember aura and the Thorn Regent unlocks the Grove trail. Previous boss rewards count. Check **Loot** on the world map for each boss's effect, then go to **Heroes → Customize → Style** to equip it or turn it off.
+
 | Hero      | How to play                                                                                  |
 | --------- | -------------------------------------------------------------------------------------------- |
 | Vanguard  | Fight up close with a greatsword or sword and shield. Taking and dealing damage builds Rage. |
@@ -231,7 +324,14 @@ Use **Add hero** at camp to recruit into a roster of up to 24 heroes. Open **Her
 
 When playing Arcanist, look for the ice spires of **Hoarfrost**, the branches of **Forked Spark**, the gold beam of **Sun Prism** and the inward spiral of **Singularity**. **Falling Star** freezes the ground first. The meteor hits a little under a second later. Faint broken edges show the reach of your attack. Enemy warnings remain red. **Reduced effects** keeps the main shapes and cuts down on debris. **Reduced motion** holds the meteor above the impact point until it lands.
 
-In **Skills**, preview paths and refunds, then choose **Apply skills**. Review any abilities or defenses you'll lose access to. Using weapons and defenses builds proficiency.
+Open **Skills** with **K**. Your hero starts at the center of one connected tree. You have six points at level 1 and gain one per level through level 100. Start with **Vigor** for health, **Arcanum** for abilities, **Siegecraft** for defenses, **Swift step** for movement, **Blood oath** for weapon damage or **Runesmith** for elemental damage. You can mix all six.
+
+- The label below each starting skill explains its focus. Zoom in to see labels on the outer branches. Hover over any skill to see its bonuses, penalties and equipment requirements. Tap or select a skill to keep its details open.
+- **Skill cost** covers that skill alone. **Total to reach** includes the cheapest route from your current plan and subtracts any refund for swapping keystones. A skill already in your plan costs zero extra points.
+- Drag to pan and scroll or pinch to zoom. **Show whole tree** reveals every branch. **Center on hero** takes you back. Search by skill, stat or tool and use the arrows to cycle through matches. With the tree focused, use the arrow keys or D-pad to move between skills. Use Tab or a bumper to leave the tree.
+- Select a skill to preview its effects and the cheapest route in gold. Either side of a junction opens the way out. **Learn** adds the route for the total shown. Expand the list of earlier skills to see each bonus. You can take only one of each pair of diamond-shaped keystones.
+- Review your bonuses in **My build**, then choose **Apply skills** to save. Refunds are free and also remove skills that lose their last connection. Previously saved builds keep their independent starting skills until you refund them or save a connecting route.
+- Weapon, ability and defense bonuses apply to that specific tool when equipped. To use another class’s ability or defense, learn its first skill, apply your plan, then select a slot and choose **Equip**. Using weapons and defenses builds proficiency.
 
 At hero level 100, extra XP goes toward **Account mastery**. You can choose **Prestige** to reset that hero to level one, refund skills and restore their starting abilities and defenses. You keep equipment, companions, mastery and proficiencies. Saved builds need enough skill points before you can apply them again.
 
@@ -241,7 +341,9 @@ At hero level 100, extra XP goes toward **Account mastery**. You can choose **Pr
 
 Use **Loadouts → Save current build** to keep up to eight builds per hero. Applying one can move gear from another hero. Selling or dismantling an item can remove saved loadouts that depend on it.
 
-At the Blacksmith, read the preview and cost before confirming.
+Open **Inventory → Resources** to see where to earn each currency and regional material. **Clear out gear** in Inventory or results lets you filter by rarity, review a selection and confirm up to 200 pieces at once. **Select spare** skips possible upgrades. Sell at Mira's stall for gold or salvage for Essence, regional materials and a Rift Crystal per Legendary or higher item. Those high rarities require individual confirmations. If you choose to visit Mira from results, review the party exit prompt first.
+
+Brann groups the eleven Blacksmith services under **Power**, **Bonuses**, **Appearance** and **Recycle**. Compare what you have with the cost and follow the links for anything you lack. Ascension uses materials from the gear's original region.
 
 - **Upgrade** raises level while keeping rolls. **Ascend** raises rarity. **Infuse** consumes a higher-level donor.
 - Lock individual bonuses before **Reforge** to preserve them. **Masterwork** improves one bonus and permanently binds the item.
@@ -258,13 +360,17 @@ Your first hero starts with a companion, two runes and an egg. Try these before 
 
 ## Trading and the Marketplace
 
-Trade within your realm. Gold pays for purchases and improvements, Essence helps craft runes, Rift Crystals support advanced forge work and Valor Tokens buy cosmetics. Mana and DU stay in the mission.
+Win one Campaign mission in this realm to unlock direct trade and the player market. Both players need a win. You can shop with Mira from the start. Gold pays for purchases and improvements, Essence helps craft runes, Rift Crystals support advanced forge work and Valor Tokens buy cosmetics. Mana and DU stay in the mission.
+
+**Crown Shards** come from completed boss fights. Chaos gives one, Apocalypse and Rift give two. A pair of bosses in one fight pays once. Cache echoes give none. Buying or ascending to Divine costs 30 shards in addition to the other costs. A natural Divine drop costs none. You cannot trade, sell or exchange shards.
+
+**Mira’s stock** offers eight personal items with visible stats. Check **Price breakdown** for the effects of rolls, sockets and level. A victory refreshes the stock. You also get one manual refresh per UTC day. In **Display case**, choose a slot and a rarity from Legendary to Divine. Pin the offer to results to track your savings. The item and price stay fixed until you buy or swap it. You can swap once per UTC day. Room discounts apply to stock and commissions. In **Quartermaster**, commission a Rare item with hidden rolls or buy eggs and Valor styles at fixed prices. **Swap materials** trades three of one region's material for one of another.
 
 **Check the item first.** Unequip it, unlock it and remove socketed runes. Starter gear and masterworked items are bound. Mythic and Ascendant items bind on equip. Unbound Divine gear and boss signature items can only go to eligible members of the party that earned them.
 
 **Direct trade.** Choose **Trade** on a friend or open **Trades → New trade** for a party member. Use **Edit offer → Update offer**. The game reserves the offered goods. Check both sides, including the gold amount, before choosing **Confirm**. Changing an offer resets confirmations. The exchange is final once both players confirm. Cancelling an unfinished trade releases the goods.
 
-**Marketplace.** Use Mira's **Quartermaster** for stock or **Player exchange** for other players' listings. Compare **Price history**, then use **New listing** for a sale, auction or buy order. Manage listings in **My shop**. The seller's fee starts at 5% and drops by one percentage point per Marketplace upgrade. A bid reserves gold until you're outbid or the auction settles. A seller can no longer withdraw an auction once someone bids.
+**Marketplace.** Open **Player exchange** for other players' listings. Compare **Price history**, then use **New listing** for a sale, auction or buy order. The suggested gear price uses similar sales from at least three different trading pairs. Otherwise you see Mira's appraisal. Manage listings in **My shop**. The seller's fee starts at 5% and drops by one percentage point per Marketplace upgrade. A bid reserves gold until you're outbid or the auction settles. A seller can no longer withdraw an auction once someone bids.
 
 ## Keeping your save
 
@@ -297,15 +403,17 @@ Keep your password in a safe place. **Change password** requires the current pas
 
 Settings and bindings are saved in this browser. Check them again when changing devices or profiles.
 
-| Problem                                 | What to try                                                                                                                                                                                                                                                                                        |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lost connection                         | Let the game reconnect. If you're back at camp, open **Party & friends → Rejoin** with the same account and realm. The default reservation lasts 75 seconds. Hosts can change it. Voluntarily leaving releases the seat.                                                                           |
-| Can't join a friend                     | Check the server address, realm, party size and visibility. Ask for a fresh invitation. If the game reports a build mismatch, reload the page to get the host's current client.                                                                                                                    |
-| Can't place a defense                   | Check mana and DU. Leave space around gates, Heartstones, other defenses and controls. Choose a permanent surface and check whether your defense needs a floor or ceiling.                                                                                                                         |
-| Can't find a reward                     | Look in **Run history**, check **Inventory → Storage → Overflow & season** and review **Loot rules → Salvage automatically**. Lower rarities may have become materials. Check **Trades** and **My shop** for reserved goods.                                                                       |
-| Game won't start                        | Check that the host is online. Use an up-to-date browser and device with WebGPU, hardware acceleration and HTTPS or localhost.                                                                                                                                                                     |
-| Low frame rate                          | In **Settings → Graphics**, enable **Show performance**. Try **Reduced effects** first. **4× anti-aliasing** smooths edges. Turn it off or lower **Render resolution** if needed. The interface stays sharp. See [performance measurements](Performance.md) for the machines and scenarios tested. |
-| Camera or interface feels uncomfortable | Try **Reduced motion**, **Disable recoil shake**, a centered shoulder or **Camera smoothing**. Under **Interface**, adjust **HUD size** and **HUD maximum width** or enable **Captions**. Toggle sprint and aim are under **Camera & controls**.                                                   |
-| Voice isn't working                     | Check browser microphone permission, voice participation, **Audio → Party voice** and push to talk. Some networks prevent a direct connection. Party chat and map pings are available without voice.                                                                                               |
+| Problem                                 | What to try                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Lost connection                         | Let the game reconnect. If you're back at camp, open **Party & friends → Rejoin** with the same account and realm. The default reservation lasts 75 seconds. Hosts can change it. Voluntarily leaving releases the seat.                                                                                                 |
+| Can't join a friend                     | Check the server address, realm, party size and visibility. Ask for a fresh invitation. If the game reports a build mismatch, reload the page to get the host's current client.                                                                                                                                          |
+| Can't place a defense                   | Check mana and DU. Leave space around gates, Heartstones, other defenses and controls. Choose a permanent surface and check whether your defense needs a floor or ceiling.                                                                                                                                               |
+| Can't find a reward                     | Look in **Run history**, check **Inventory → Storage → Overflow & season** and review **Loot rules → Automatic salvage**. Lower rarities may have become materials. Check **Trades** and **My shop** for reserved goods.                                                                                                 |
+| Game won't start                        | Check that the host is online. Use an up-to-date browser and device with WebGPU, hardware acceleration and HTTPS or localhost.                                                                                                                                                                                           |
+| Low frame rate                          | In **Settings → Graphics**, enable **Show performance**. Try **Reduced effects** first. **4× anti-aliasing** smooths edges. Turn it off or lower **Render resolution** if needed. The interface stays sharp. See [performance measurements](history/Performance.md) for the machines and scenarios tested.               |
+| Camera or interface feels uncomfortable | Try **Reduced motion**, **Disable recoil shake**, a centered shoulder or **Camera smoothing**. Under **Interface**, set **HUD scale** (70–150%), adjust both safe zones or choose **16:9**, **21:9** or **Native**. **Reset HUD** restores the centered defaults. Toggle sprint and aim are under **Camera & controls**. |
+| Voice isn't working                     | Check browser microphone permission, voice participation, **Audio → Party voice** and push to talk. Some networks prevent a direct connection. Party chat and map pings are available without voice.                                                                                                                     |
+
+During a game update, finish your current mission normally. You can reconnect to it. New missions and vault edits pause. Before the first wave, in headquarters, after victory or on the results screen, a banner counts down 60 seconds before the party closes. You may return to camp sooner. The game waits for saves and refreshes when the new build is ready. If maintenance is cancelled, you can play on the current version. Re-form any closed party from camp.
 
 If a reward is still missing after reconnecting, tell the host which realm, map and time to check. Leave private links and account secrets out of the report. Hosts can follow the [reward recovery guide](Operations.md#recovering-pending-rewards).

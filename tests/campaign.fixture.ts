@@ -7,6 +7,28 @@ import { campaignAccess, type Profile } from '../packages/progression';
 import { blankReport } from '../packages/sim/arena';
 import { reward } from './progress.fixture';
 
+/** A prerequisite that pays nothing and mints no equipment. */
+export function campaignWin(p: Profile, map = 0) {
+  const runId = randomUUID();
+  return reward(p, {
+    key: 'win-' + runId,
+    config: { ...reward(p).config, runId, map, difficulty: 0 },
+    loot: [],
+    xp: 0,
+    gold: 0,
+    crystals: 0,
+    essence: 0,
+    valor: 0,
+    weapons: {},
+    defenses: {},
+    kills: {},
+    bosses: [],
+    secrets: [],
+    stats: blankReport(),
+    partySize: 1,
+  });
+}
+
 /** Seed only the prerequisites of non-Campaign test scenarios. Use the
  * ordinary settlement path in the disposable integration database. */
 export async function unlockCampaign(players: Profile[], maps: number[]) {
@@ -21,24 +43,7 @@ export async function unlockCampaign(players: Profile[], maps: number[]) {
       const cleared = campaignAccess(p).cleared;
       for (const map of maps) {
         if (cleared.includes(map)) continue;
-        const runId = randomUUID();
-        const prior = reward(p, {
-          key: 'win-' + runId,
-          config: { ...reward(p).config, runId, map, difficulty: 0 },
-          loot: [],
-          xp: 0,
-          gold: 0,
-          crystals: 0,
-          essence: 0,
-          valor: 0,
-          weapons: {},
-          defenses: {},
-          kills: {},
-          bosses: [],
-          secrets: [],
-          stats: blankReport(),
-          partySize: 1,
-        });
+        const prior = campaignWin(p, map);
         const saved = await store.settle(p.id, p.realm, prior);
         assert.ok(campaignAccess(saved).cleared.includes(map));
         assert.equal(saved.items.length, p.items.length);

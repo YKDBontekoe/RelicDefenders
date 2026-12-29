@@ -55,3 +55,62 @@ groups:
         annotations:
           summary: The game has been draining for more than 30 minutes.
           description: Confirm whether the maintenance window is still active.
+      - alert: RelicHttpErrors
+        expr: increase(relic_http_server_errors_total[5m]) > 5 and relic_draining == 0
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: Repeated HTTP server errors outside maintenance.
+          description: Check HTTP and account error events, storage health and the current release.
+      - alert: RelicSignInFailures
+        expr: increase(relic_sign_in_failures_total[5m]) > 20
+        labels: { severity: warning }
+        annotations:
+          summary: The server rejected more than twenty sign-in attempts in five minutes.
+          description: Check provider health, origin configuration and rate limits without collecting login names.
+      - alert: RelicRateLimits
+        expr: increase(relic_http_rate_limits_total[5m]) + increase(relic_socket_rate_limits_total[5m]) > 50
+        labels: { severity: warning }
+        annotations:
+          summary: HTTP or room message limits are rejecting repeated traffic.
+          description: Compare rejection counts to active players and recent client releases.
+      - alert: RelicPoolContention
+        expr: relic_pool_waiting > 0 or (relic_pool_wait_p95_ms > 250 and increase(relic_pool_checkouts_total[2m]) > 10)
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: PostgreSQL connection acquisition is slow.
+          description: Inspect lock contention, query durations and connection capacity before changing the pool limit.
+      - alert: RelicEventLoopDelay
+        expr: relic_event_loop_delay_p99_ms > 50
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: The game event loop repeatedly stalls beyond one tick.
+          description: Compare CPU, memory, dropped ticks and simulation timing across rooms.
+      - alert: RelicDiskSpace
+        expr: relic_disk_available_bytes / relic_disk_total_bytes < 0.1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: The game filesystem has less than ten percent free space.
+          description: Check host and database volumes separately. Protect backups and pending rewards before freeing space.
+      - alert: RelicCollectorLoss
+        expr: sum by (signal) (increase(relic_export_drops_total[5m])) > 0
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: Logs or traces were discarded by the bounded exporter.
+          description: Check Loki, Tempo, the internal network and volume capacity. Gameplay continues.
+      - alert: RelicDatabaseErrors
+        expr: sum by (stage) (increase(relic_database_failures_total[5m])) > 3
+        labels: { severity: warning }
+        annotations:
+          summary: Repeated database failures.
+          description: Inspect query latency, connection capacity and the database logs privately.
+      - alert: RelicSyncFailures
+        expr: increase(relic_client_events_total{event="sync_failure"}[5m]) > 20
+        labels: { severity: warning }
+        annotations:
+          summary: Clients repeatedly reported an invalid synchronization baseline.
+          description: Compare client and server versions and inspect the match timeline for socket interruptions.

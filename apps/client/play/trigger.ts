@@ -1,5 +1,12 @@
-import { weapons } from '../../../packages/content';
-import { clamp } from '../../../packages/sim/move';
+import { WeaponId } from '../../../packages/content/ids';
+import {
+  weapons,
+  drawTicks,
+  weaponDelay,
+  shotInterval,
+  ammoCost,
+  reloadTicks,
+} from '../../../packages/content';
 import type { Input, Player, PrivateState, Snapshot } from '../../../packages/sim/types';
 
 export type Shot = Omit<NonNullable<Player['lastShot']>, 'tick'>;
@@ -9,6 +16,7 @@ interface Chamber {
   draw: number;
   fire: number;
   reload: number;
+  reloadBonus: number;
   block: boolean;
   ammo: number;
   capacity: number;
@@ -18,16 +26,7 @@ interface Chamber {
 function delay(weapon: number, alt: boolean, p: Player, speed: number) {
   const prior = p.lastShot;
   if (prior?.weapon === weapon && prior.alt === alt) return prior.interval;
-  const w = weapons[weapon];
-  let ticks = w.interval;
-  if (w.melee && alt) ticks *= 1.8;
-  if (weapon === 0 && alt) ticks = 7;
-  if (weapon === 3 && alt) ticks = 1.5;
-  if (weapon === 5 && !alt) ticks = 4;
-  if (weapon === 7 && alt) ticks = 3;
-  if (weapon === 8 && alt) ticks = 32;
-  const rate = clamp(1 + speed / 100, 0.2, 6);
-  return Math.max(1, Math.round(ticks / rate / (p.buffs.includes('Overclock') ? 1.45 : 1)));
+  return shotInterval(weaponDelay(weapon, alt, speed), p.buffKinds.includes('overclock'));
 }
 
 // Project only local trigger timing onto a throwaway copy of the active chamber.
@@ -44,10 +43,10 @@ function advance(
   if (chamber.fire > 0) chamber.fire--;
   if (chamber.reload > 0 && --chamber.reload === 0) chamber.ammo = chamber.capacity;
   if (frame.reload && !chamber.reload && chamber.ammo < chamber.capacity && w.ammo) {
-    chamber.reload = w.reload;
+    chamber.reload = reloadTicks(weapon, chamber.reloadBonus);
     chamber.draw = 0;
   }
-  if (weapon === 14 && alt) {
+  if (weapon === WeaponId.GrenadeLauncher && alt) {
     const pressed = !chamber.remote;
     chamber.remote = true;
     if (pressed) return { kind: 'detonate', weapon };
@@ -55,7 +54,7 @@ function advance(
   }
   chamber.remote = false;
   if (chamber.reload) return;
-  if (weapon === 13 && alt) {
+  if (weapon === WeaponId.SwordAndShield && alt) {
     if (chamber.block) return;
     chamber.block = true;
     return { kind: 'guard', weapon };
@@ -65,8 +64,8 @@ function advance(
     chamber.draw = 0;
   }
   if (chamber.fire > 0) return;
-  const drawing = (weapon === 5 && !alt && frame.fire) || (weapon === 0 && alt);
-  if (drawing && ++chamber.draw <= (weapon === 5 ? 22 : 14)) {
+  const drawing = drawTicks(weapon, !!frame.fire, alt);
+  if (drawing && ++chamber.draw <= drawing) {
     if (chamber.draw === 1 && (!w.ammo || chamber.ammo > 0)) return { kind: 'draw', weapon };
     return;
   }
@@ -74,20 +73,20 @@ function advance(
   const charge = chamber.draw;
   chamber.draw = 0;
   if (w.ammo && chamber.ammo <= 0) {
-    chamber.reload = w.reload;
+    chamber.reload = reloadTicks(weapon, chamber.reloadBonus);
     return;
   }
-  const alternate = alt || (weapon === 0 && charge > 0);
-  if (w.ammo) chamber.ammo = Math.max(0, chamber.ammo - (weapon === 3 && alternate ? 2 : 1));
+  const alternate = alt || (weapon === WeaponId.AssaultRifle && charge > 0);
+  if (w.ammo) chamber.ammo = Math.max(0, chamber.ammo - ammoCost(weapon, alternate));
   chamber.fire = delay(weapon, alternate, p, speed);
   return { kind: 'shot', seq: frame.seq, weapon, alt: alternate, charge, interval: chamber.fire };
 }
 
-export function predictTrigger(
+function predictTrigger(
   p: Player,
   queue: readonly Input[],
-  speed = 0,
-  remote = false,
+  data: PrivateState | undefined,
+  remote: boolean,
 ): Trigger | undefined {
   const h = p.deck[p.active],
     weapon = h.weapons[h.weapon];
@@ -95,11 +94,13 @@ export function predictTrigger(
     draw: h.draw,
     fire: h.fire,
     reload: h.reload,
+    reloadBonus: (data?.stats.reload ?? 0) + (data?.weaponReload?.[h.weapon] ?? 0),
     block: h.block,
     ammo: h.ammo[h.weapon],
     capacity: h.capacity[h.weapon],
     remote,
   };
+  const speed = data?.stats.speed ?? 0;
   let event: Trigger | undefined;
   for (const cmd of queue) event = advance(chamber, cmd, p, weapon, speed);
   return event;
@@ -139,7 +140,7 @@ export class TriggerQueue {
     }
     if (s.phase === 'fortress' && input.interact && !(p.held & 16)) return;
     this.frames.push(input);
-    const trigger = predictTrigger(p, this.frames, data?.stats.speed, this.remote);
+    const trigger = predictTrigger(p, this.frames, data, this.remote);
     if (trigger?.kind === 'shot') {
       this.launches.push(trigger);
       if (this.launches.length > 45) this.launches.shift();

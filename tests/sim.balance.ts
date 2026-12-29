@@ -1,10 +1,10 @@
 /**
  * Solo policy comparison. Run with node --import tsx tests/sim.balance.ts
- * [policy or *] [class number or *] [seed or *] [--rows].
+ * [policy, indoor or *] [class number or *] [seed or *] [--rows] [--slots=2,3,1].
  * Uses fresh profiles and public commands. No injected combat or equipment state.
  */
 import assert from 'node:assert/strict';
-import { classes } from '../packages/content';
+import { classes, indoorMaps, indoorSiege } from '../packages/content';
 import { applyReward, toLoadout } from '../packages/progression';
 import { HZ, initPhysics } from '../packages/sim';
 import { revision } from '../scripts/revision';
@@ -24,6 +24,7 @@ interface Policy {
   name: string;
   style: Driver['style'];
   mode: number;
+  map?: number;
   extractAt?: number;
   sweep?: boolean;
 }
@@ -45,7 +46,7 @@ function simulate(policy: Policy, id: number, seed: number) {
     ...driver(0, policy.style),
     deck: toLoadout(p),
     id: p.id,
-    blueprint: plans[id],
+    blueprint: slots ?? plans[id],
     guardCore: policy.name === 'guard' || id === 0 || id === 4 || id === 5,
     extractAt: policy.extractAt,
   };
@@ -54,10 +55,23 @@ function simulate(policy: Policy, id: number, seed: number) {
     pilot.alternate = true;
   }
   const bosses = new Set<number>();
-  const { result, rewards, pockets } = play(config({ seed, mode: policy.mode }), [pilot], HZ * 1450, (s) => {
-    for (const enemy of s.enemies) if (enemy.boss >= 0) bosses.add(enemy.id);
-  });
-  const last = rewards.at(-1),
+  const floor = new Set<string>();
+  let lastInterval = '';
+  const { result, rewards, pockets } = play(
+    config({ seed, mode: policy.mode, map: policy.map ?? 0 }),
+    [pilot],
+    HZ * 1450,
+    (s, session) => {
+      for (const enemy of s.enemies) if (enemy.boss >= 0) bosses.add(enemy.id);
+      if (s.phase !== 'prep' && s.phase !== 'postmatch') return;
+      const interval = s.phase + s.wave;
+      if (interval === lastInterval) return;
+      lastInterval = interval;
+      for (const drop of session.privateState(p.id).drops) floor.add(drop.loot.id);
+    },
+  );
+  // Timed victory credit precedes manual post-match pickup receipts.
+  const last = rewards.findLast((reward) => reward.result !== 'pickup'),
     secured = pockets[0].secured!;
   assert.ok(last, 'expected at least one receipt');
   assert.ok(
@@ -92,6 +106,7 @@ function simulate(policy: Policy, id: number, seed: number) {
     xp: secured.xp,
     level: h.level,
     loot: secured.count,
+    floor: floor.size,
     lost: secured.lost,
     checkpoints: rewards.filter((x) => x.result === 'checkpoint').map((x) => x.wave),
   };
@@ -125,17 +140,26 @@ function summary(policy: Policy, id: number, runs: Run[]) {
     level: values((r) => r.level),
     xp: values((r) => r.xp),
     loot: values((r) => r.loot),
+    floor: values((r) => r.floor),
     lost: total((r) => r.lost),
   };
 }
 await initPhysics();
 const args = process.argv.slice(2);
-const [task = '*', hero = '*', seed = '*'] = args.filter((x) => x !== '--rows');
+const [task = '*', hero = '*', seed = '*'] = args.filter((x) => !x.startsWith('--'));
+const order = args.find((x) => x.startsWith('--slots='))?.slice(8);
+if (order !== undefined) assert.match(order, /^[0-3](,[0-3]){0,11}$/, 'Use 1–12 defense slots from 0 to 3');
+const slots = order?.split(',').map(Number);
 const results: ReturnType<typeof summary>[] = [];
 const rows = args.includes('--rows');
 if (!rows) console.log({ revision: revision(), node: process.version });
-for (const policy of policies) {
-  if (task !== '*' && task !== policy.name) continue;
+// Keep the original Emberfall matrix comparable. Run the same hybrid
+// plan in every compact room only when requested.
+const selected: Policy[] =
+  task === 'indoor'
+    ? indoorMaps.map((site, map) => ({ name: site.name, style: 'hybrid', mode: indoorSiege, map }))
+    : policies.filter((policy) => task === '*' || task === policy.name);
+for (const policy of selected) {
   for (const id of classes.keys()) {
     if (hero !== '*' && Number(hero) !== id) continue;
     if (policy.sweep && id !== 0 && id !== 4) continue;

@@ -27,7 +27,7 @@ void test('occupied shortcuts, ore beds and snowfields carry their riders and pr
       const p = point(x, z, a.nav.height(x, z));
       Object.assign(m.view, p);
       Object.assign(high.view, p, { y: 8, vy: 1.55, grounded: false });
-      const loot = rollLoot(a);
+      const loot = rollLoot(a, m);
       m.data.drops.push({ ...p, loot });
       const addresses = [p.y, approachHeight(layout(map, 256, 1), x, z)];
       assert.ok(Math.abs(addresses[0] - addresses[1]) > 1);

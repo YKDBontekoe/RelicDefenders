@@ -1,22 +1,25 @@
-import { maps, modifiers } from '../content';
+import { ModifierId } from '../content/ids';
+import { enemies, battlefield, indoorMaps, indoorSiege, maps, modifiers } from '../content';
 import { openingState } from '../content/layout';
-import { random } from '../content/random';
-import { type Arena, type Spawn, alive, buildOf, inPlay, playerCount } from './arena';
-import { allocate, initialMana, resetHeroes, spawnPlayer } from './party';
+import { type Arena, type Spawn, alive, at, buildOf, inPlay, playerCount } from './arena';
+import { clearPrompt } from './cues';
+import { initialMana, resetHeroes, spawnPlayer } from './party';
 import { bodyAt, HZ } from './move';
-import { closeWave, settle } from './rewards';
+import { closeWave, markCarrier, settle } from './rewards';
 import { spawn } from './spawn';
+import { assault, rank, wavePlan } from '../content/assault';
+import { troops } from './density';
 
+const forecastSize = 1 + Math.max(...enemies.map((entry) => entry.kind));
+
+/** Return connected participants eligible for readiness, excluding players who extracted. */
 export function voters(a: Arena) {
   return [...a.members.values()].filter((m) => m.view.connected && inPlay(m));
 }
 function finale(a: Arena) {
   const w = a.world;
-  return (
-    w.wave === w.waves ||
-    (a.mode === 3 && w.wave % 3 === 0) ||
-    ((a.mode === 4 || a.mode === 6 || a.mode === 1) && w.wave % 5 === 0)
-  );
+  const { bossEvery } = a.activity.rules;
+  return w.wave === w.waves || (bossEvery > 0 && w.wave % bossEvery === 0);
 }
 /** Prefer the seeded route when it is cleared. Never send a party back
  * to a previous stage. With just one destination left the vote still
@@ -34,10 +37,14 @@ function nextRegion(a: Arena, preferred: number, avoid?: number) {
   return fallback;
 }
 
+/**
+ * Build seeded safe and risky Expedition choices from shared clears. Reset votes if choices change.
+ * Throws when a required unvisited region is unavailable.
+ */
 export function planRoutes(a: Arena) {
   const w = a.world;
-  if (a.mode === 3 && a.stage < 2) {
-    const next = random(a.config.seed ^ ((a.stage + 1) * 283));
+  if (a.activity.rules.route === 'vote' && a.stage < 2) {
+    const next = a.streams.route(a.stage);
     const safe = nextRegion(a, w.map + 1 + Math.floor(next() * 4));
     const risky = nextRegion(a, w.map + 5 + Math.floor(next() * 5), safe);
     if (w.routeOptions?.[0] !== safe || w.routeOptions?.[1] !== risky)
@@ -49,83 +56,75 @@ export function planRoutes(a: Arena) {
     w.routeVotes = [0, 0];
   }
 }
+// Hardcore remains opt-in. Preserve this order for seeded Chaos draws.
+const waveModifiers = [
+  ModifierId.Haste,
+  ModifierId.Drought,
+  ModifierId.Volatile,
+  ModifierId.Vanguard,
+  ModifierId.Twins,
+];
+
+/** A sealed cache summons the previous region's boss both in combat and in the next forecast. */
+export const echoBoss = (map: number) => (map + maps.length - 1) % maps.length;
+
 /** Seeded forecasts are rebuilt on roster changes, never after combat starts. */
 export function prepare(a: Arena) {
   const w = a.world;
   if (w.phase !== 'prep') return;
-  const scene = maps[w.map],
+  const scene = battlefield(w.map, a.mode),
     size = Math.max(1, playerCount(a));
-  const rand = random((a.config.seed + 583 * w.wave + 61 * w.map) >>> 0);
-  a.modifier = a.config.difficulty >= 4 ? [0, 1, 2, 3, 5][Math.floor(rand() * 5)] : -1;
+  const rand = a.streams.forecast(w.wave, w.map);
+  a.modifier = a.config.difficulty >= 4 ? waveModifiers[Math.floor(rand() * waveModifiers.length)] : -1;
   w.modifier = a.modifier;
   planRoutes(a);
-  const boss = finale(a);
-  const hunt = a.mode === 2;
-  const raid = a.mode === 4;
-  const endless = a.mode === 1 || a.mode === 6;
-  const expedition = a.mode === 3;
-  const duration = hunt
-    ? [72, 86, 139][w.wave - 1]
-    : raid
-      ? 112 + w.wave * 2
-      : expedition
-        ? 109 + w.wave * 3
-        : endless
-          ? Math.min(96, 44 + w.wave * 3)
-          : (scene.waves === 5 ? 98 : scene.waves === 7 ? 78 : scene.waves === 10 ? 57 : 35) +
-            w.wave * (scene.waves === 5 ? 10 : scene.waves === 7 ? 3 : scene.waves === 10 ? 2 : 1.6);
-  const strength = Math.min(w.wave, 23);
-  const pace = hunt
-    ? 0.43
-    : raid
-      ? 0.74
-      : endless
-        ? 0.5 + strength * 0.052
-        : 0.41 + strength * 0.047 + w.map * 0.013;
-  const amount = Math.max(8, Math.round(duration * pace * (1 + (size - 1) * 0.23)));
+  const formation = a.mode === indoorSiege ? indoorMaps[w.map].formation : undefined;
   const roster = scene.roster.slice(
     0,
     Math.min(scene.roster.length, 2 + Math.floor(w.wave * 1.3) + a.config.difficulty),
   );
   // Fifteen raid waves share one time budget. Release the same packs
   // a little closer together to allow for their march from the new passes.
-  const dispatch = raid ? duration - 13 : duration;
-  const list: Spawn[] = [];
-  w.forecast = Array(20).fill(0);
-  for (let n = 0; n < amount; n++) {
-    // Release in small packs so area control and lane switching both matter.
-    const group = 2 + Math.min(4, Math.floor(w.wave / 3));
-    const groupNo = Math.floor(n / group);
-    const lane = (groupNo + Math.floor(rand() * 2)) % scene.gates;
-    const kind = n < 2 && w.wave === 1 ? 0 : rand() < 0.4 ? 0 : roster[Math.floor(rand() * roster.length)];
-    const chance =
-      (a.has(3) ? 0.19 : 0) +
-      (a.config.difficulty ? Math.min(0.4, 0.055 * a.config.difficulty) : 0) +
-      a.danger * 0.045;
-    const due =
-      8 + Math.round(((dispatch - 8) * HZ * groupNo) / Math.ceil(amount / group)) + (n % group) * 14;
-    list.push({ kind, due, lane, boss: -1, elite: rand() < chance });
-    w.forecast[kind]++;
-  }
-  w.bossCount = boss ? (a.has(5) || a.config.difficulty >= 5 ? 2 : 1) : 0;
-  for (let i = 0; i < w.bossCount; i++) {
-    const lane = (w.wave + i * Math.ceil(scene.gates / 2)) % scene.gates;
-    list.push({
-      kind: -1,
-      boss: w.map,
-      lane,
-      due: Math.round(dispatch * HZ * (hunt ? 0.43 : 0.74)),
-      elite: false,
-    });
-  }
-  if (a.bonusSummoned) {
-    list.push({ kind: -1, boss: (w.map + 9) % 10, lane: 0, due: 3 * HZ, elite: false });
-    w.bossCount++;
-  }
+  const { count, dispatch } = wavePlan(a.mode, w.map, w.wave, a.config.difficulty, size);
+  w.forecast = Array(forecastSize).fill(0);
+  const list = troops(a, {
+    size,
+    gates: scene.gates,
+    roster,
+    formation,
+    dispatch,
+    count,
+    rand,
+  });
+  appendBosses(a, list, scene.gates, dispatch);
   a.queue = list.sort((x, y) => x.due - y.due);
   w.toSpawn = list.length;
   if (a.modifier >= 0) a.announce('Wave modifier · ' + modifiers[a.modifier].name);
 }
+function appendBosses(a: Arena, list: Spawn[], gates: number, dispatch: number) {
+  const w = a.world,
+    rules = a.activity.rules,
+    boss = finale(a);
+  w.bossCount = boss ? (a.has(ModifierId.Twins) || a.config.difficulty >= 5 ? 2 : 1) : 0;
+  for (let i = 0; i < w.bossCount; i++) {
+    const lane = (w.wave + i * Math.ceil(gates / 2)) % gates;
+    list.push({
+      kind: -1,
+      boss: w.map,
+      lane,
+      due: Math.round(dispatch * HZ * rules.bossArrival),
+      elite: false,
+    });
+  }
+  if (a.bonusSummoned) {
+    list.push({ kind: -1, boss: echoBoss(w.map), lane: 0, due: 3 * HZ, elite: false });
+    w.bossCount++;
+  }
+}
+/**
+ * Publish safe then risky vote counts. Retain votes from disconnected seats until they leave or
+ * extract. An undecided player contributes to neither count.
+ */
 export function voteRoutes(a: Arena) {
   const votes = [0, 0];
   for (const m of a.members.values())
@@ -137,6 +136,8 @@ function start(a: Arena) {
   w.phase = 'combat';
   w.remaining = 0;
   a.waveTime = 0;
+  a.coreDamaged = false;
+  markCarrier(a);
   a.playersAtStart = Math.max(1, playerCount(a));
   a.bonusSummoned = false;
   for (const m of a.members.values()) m.view.ready = false;
@@ -147,22 +148,54 @@ function start(a: Arena) {
       (a.modifier >= 0 ? ' · ' + modifiers[a.modifier].name : ''),
   );
 }
-export function checkReady(a: Arena) {
+/** Re-evaluate the clock on roster or vote changes, including while every seat is offline. */
+export function syncCountdown(a: Arena, online = voters(a)) {
   const w = a.world;
-  if (w.phase !== 'prep') return;
-  const online = voters(a);
-  if (!online.length || (a.mode === 4 && w.wave === 1 && online.length < 4)) return;
-  if (w.remaining > 0) w.remaining--;
-  if (w.remaining === 0 || online.filter((m) => m.view.ready).length > online.length / 2) start(a);
+  if (w.phase !== 'prep' && w.phase !== 'postmatch') return false;
+  const gathering = w.phase === 'prep' && w.wave === 1 && online.length < a.activity.min;
+  if (gathering || !online.some((m) => m.view.ready)) {
+    w.remaining = -1;
+    return false;
+  }
+  if (w.remaining < 0) w.remaining = a.readyTicks;
+  return true;
 }
+/** Only this step advances the shared clock. Return true when the terminal snapshot is ready. */
+export function checkReady(a: Arena, online = voters(a)) {
+  if (!syncCountdown(a, online)) return false;
+  if (!online.every((m) => m.view.ready) && --a.world.remaining > 0) return false;
+  if (a.world.phase === 'postmatch') {
+    showResults(a);
+    return true;
+  }
+  start(a);
+  return false;
+}
+function showResults(a: Arena) {
+  a.world.phase = 'victory';
+  a.world.remaining = 0;
+  for (const m of a.members.values()) {
+    m.view.ready = false;
+    m.data.drops.length = 0;
+    clearPrompt(m.data);
+  }
+}
+/**
+ * Advance wave and battle clocks one tick. Spawn due entries in queue order up to the foe limit,
+ * leaving excess entries queued for later steps.
+ */
 export function spawnWave(a: Arena) {
   a.waveTime++;
   a.battleTime++;
   const w = a.world;
   if (w.bossIntro > 0) w.bossIntro--;
-  while (a.queue.length && a.queue[0].due <= a.waveTime && a.foes.length < 240) {
+  while (
+    a.queue.length &&
+    a.queue[0].due <= a.waveTime &&
+    a.foes.length < assault.maxActive - assault.reserves
+  ) {
     const event = a.queue.shift()!;
-    spawn(
+    const foe = spawn(
       a,
       event.kind,
       event.lane,
@@ -171,23 +204,50 @@ export function spawnWave(a: Arena) {
       undefined,
       false,
       event.boss >= 0 && event.boss !== w.map,
+      event.boss < 0 ? rank(a.config.difficulty) : undefined,
     );
+    if (event.carrier) {
+      w.carrier = foe.view.id;
+      a.announce('Treasure carrier spotted! Look for the gilded enemy.');
+    }
   }
   w.toSpawn = a.queue.length;
   for (const o of w.objectives) if (o.hit > 0) o.hit--;
 }
+/**
+ * Settle once on victory, before players explore or disconnect. A completed extraction
+ * has no participants left to vote and goes straight to results.
+ */
 export function finish(a: Arena, victory: boolean) {
-  if (a.world.phase === 'victory' || a.world.phase === 'defeat') return;
-  a.world.phase = victory ? 'victory' : 'defeat';
-  a.world.remaining = 0;
-  a.world.bossIntro = 0;
-  for (const m of a.members.values()) if (inPlay(m)) settle(a, m, victory ? 'victory' : 'defeat');
+  const w = a.world;
+  if (w.phase === 'victory' || w.phase === 'defeat') return;
+  if (w.phase === 'postmatch') {
+    if (!playerCount(a)) showResults(a);
+    return;
+  }
+  w.phase = victory ? 'postmatch' : 'defeat';
+  w.remaining = victory ? -1 : 0;
+  w.bossIntro = 0;
+  if (victory) {
+    a.queue.length = 0;
+    w.toSpawn = 0;
+    a.clearShots();
+    a.zones.length = 0;
+    w.effects = w.effects.filter((f) => !f.hostile);
+    delete w.routeOptions;
+    delete w.routeVotes;
+  }
+  for (const m of a.members.values()) {
+    m.view.ready = false;
+    if (inPlay(m)) settle(a, m, victory ? 'victory' : 'defeat');
+  }
+  if (victory && !playerCount(a)) showResults(a);
   a.announce(victory ? 'Heartstone secured' : 'The defense has fallen');
 }
 function advanceRegion(a: Arena) {
   const w = a.world;
   w.previousMaps!.push({ map: w.map, state: w.state, heat: [...w.heat] });
-  if (a.mode === 3) {
+  if (a.activity.rules.route === 'vote') {
     voteRoutes(a);
     const risky = w.routeVotes![1] > w.routeVotes![0];
     w.map = w.routeOptions![Number(risky)];
@@ -201,26 +261,33 @@ function advanceRegion(a: Arena) {
   w.state = openingState(w.map);
   delete w.liftStep;
   w.heat.fill(0);
-  a.structures.length = 0;
-  w.towers = [];
+  a.clearTowers();
   a.newGeometry();
   a.setCores();
-  allocate(a);
   let index = 0;
   for (const m of a.members.values())
     if (inPlay(m)) {
       m.data.route = undefined;
       m.view.mana = Math.max(m.view.mana, initialMana(a, buildOf(m)));
       Object.assign(m.view, bodyAt(spawnPlayer(a, index++)));
+      // Re-home remaining personal rolls at the arrival point, preserving their source region.
+      for (const drop of m.data.drops) Object.assign(drop, at(m.view));
+      clearPrompt(m.data);
     }
   a.lastControl = -Infinity;
 }
+/**
+ * Check defeat before victory. Wait for queued foes, portals and corpses before closing a wave.
+ * Settle the final wave or prepare the next one, changing region when required.
+ */
 export function resolveWave(a: Arena) {
+  if (!a.inBattle) return;
   const w = a.world;
   if (
     w.objectives.some((o) => o.hp <= 0) ||
     !playerCount(a) ||
-    (a.mode === 1 && ![...a.members.values()].some((m) => alive(m) || m.view.state === 'down'))
+    (a.activity.rules.weaponsOnly &&
+      ![...a.members.values()].some((m) => alive(m) || m.view.state === 'down'))
   ) {
     finish(a, false);
     return;
@@ -236,11 +303,9 @@ export function resolveWave(a: Arena) {
     finish(a, true);
     return;
   }
-  a.delayed = [];
-  a.shells.length = 0;
-  w.projectiles = [];
+  a.clearShots();
   a.zones.length = 0;
-  if ((a.mode === 3 && w.wave % 3 === 0) || (a.mode === 4 && w.wave % 5 === 0)) {
+  if (a.activity.rules.route !== 'none' && finale(a)) {
     w.effects = [];
     advanceRegion(a);
   } else {
@@ -252,13 +317,14 @@ export function resolveWave(a: Arena) {
         !f.hostile &&
         (f.victim != null ||
           f.kind === 'explosion' ||
-          (f.weapon != null && f.kind !== 'mark' && f.kind !== 'shield' && f.kind !== 'dash')),
+          (f.weapon != null && f.kind !== 'mark' && f.kind !== 'dash' && f.kind !== 'shield') ||
+          (f.ultimate != null && f.kind !== 'mark')),
     );
     a.announce('Wave cleared · Prepare your defenses');
   }
   w.phase = 'prep';
   w.wave++;
-  w.remaining = 45 * HZ;
+  w.remaining = -1;
   for (const m of a.members.values()) m.view.ready = false;
   // Traps and support devices recharge between waves.
   for (const t of a.structures) {

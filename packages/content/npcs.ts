@@ -1,16 +1,34 @@
+/** A resident’s optional dialogue exchange. Reading a reply grants no service access. */
 export interface Topic {
   question: string;
   reply: string;
 }
+/**
+ * A resident’s presentation, two conversation choices and service label. The facility index
+ * determines which interaction the server permits.
+ */
 export interface Npc {
   name: string;
   role: string;
   classId: number;
   color: string;
   greeting: string;
+  greetings?: readonly string[];
   action: string;
   topics: [Topic, Topic];
 }
+
+/** Short opening lines sampled once on entering Vesper’s conversation. */
+const merchantLines = [
+  'Fortune favours the foolish.',
+  'Every blessing comes at a price.',
+  'Even I don’t know what lies within.',
+  'Feeling lucky, adventurer?',
+  'No refunds. No exceptions.',
+  'The last owner didn’t need it anymore.',
+  'Power is rarely free.',
+  'Some treasures are better left buried.',
+];
 
 /** Keep these in facility order. The server selects a steward by proximity.
  * The client may present either conversation topic without a round trip. */
@@ -29,8 +47,7 @@ export const npcs: Npc[] = [
       },
       {
         question: 'How do we split the work?',
-        reply:
-          'Give each gate a name in chat. If a builder runs short, open the tactical map and offer them spare Defense Units. They’ll need to accept.',
+        reply: 'Give each gate a name in chat.',
       },
     ],
   },
@@ -247,6 +264,26 @@ export const npcs: Npc[] = [
         question: 'How should I aim a ballista?',
         reply:
           'Look down the length of a lane. Pick Piercing at tier three and one bolt can catch a whole line. A crowded corner calls for Multishot.',
+      },
+    ],
+  },
+  {
+    name: 'Vesper',
+    role: 'Cursed Merchant',
+    classId: 4,
+    color: '#65337e',
+    greeting: merchantLines[0],
+    greetings: merchantLines,
+    action: 'Inspect the seals',
+    topics: [
+      {
+        question: 'How do the seals work?',
+        reply:
+          'Choose a seal and pay in gold. Break it, and the item is yours. I’ll buy it back for a fraction of the price.',
+      },
+      {
+        question: 'Can I lift a curse?',
+        reply: 'Take the item off. A curse binds only while worn. Two copies of the same curse count once.',
       },
     ],
   },

@@ -1,3 +1,5 @@
+import { canonical } from '../packages/progression/catalog';
+import { registerActions } from '../packages/progression/dispatch';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classes, maps, pets, weapons } from '../packages/content';
@@ -31,20 +33,23 @@ import {
   skillCost,
   skillPoints,
   skillPreview,
+  skillRoute,
   skillTree,
   socketOf,
+  styleEffects,
+  styleReward,
+  styleUnlocked,
   tiers,
   toLoadout,
   tradeRule,
   uniqueChance,
-  uniqueOffset,
   uniques,
   updateCollection,
   validateProgression,
   xpRequired,
 } from '../packages/progression';
-import type { CraftAction, Skill } from '../packages/progression';
-import { parseAction, parseSocial } from '../packages/db/validation';
+import type { Appearance, CraftAction } from '../packages/progression';
+import { parseAction, parseSocial, requiredStation } from '../packages/db/validation';
 import { drop, fixture, reward } from './progress.fixture';
 
 void test('all skill paths are reachable and alter the active build in their scope', () => {
@@ -53,10 +58,10 @@ void test('all skill paths are reachable and alter the active build in their sco
   const f = fixture(),
     { p, h } = f;
   h.level = 100;
-  const path = (n: Skill): number[] => (n.parents.length ? [...path(skillTree[n.parents[0]]), n.id] : [n.id]);
   for (const node of skillTree) {
     h.classId = node.tree === 'class' ? node.subject : 2;
-    const selected = path(node);
+    h.skills = [];
+    const selected = skillRoute(h, [], node);
     assert.equal(skillPreview(h, selected), '', node.branch + ' ' + node.name);
     if (node.tree === 'ability') {
       if (node.subject >= 24) h.ultimate = node.subject;
@@ -82,6 +87,7 @@ void test('all skill paths are reachable and alter the active build in their sco
 
 void test('cross-class disciplines unlock and refund abilities, defenses and ultimates safely', () => {
   const { p, act, h } = fixture(0);
+  h.level = 100;
   for (const [kind, id] of [
     ['defense', 8],
     ['ability', 7],
@@ -92,7 +98,8 @@ void test('cross-class disciplines unlock and refund abilities, defenses and ult
     const node = skillTree.find(
       (n) => n.tree === (kind === 'defense' ? 'defense' : 'ability') && n.subject === id && n.unlock,
     )!;
-    act({ type: 'skills', hero: h.id, skills: [...h.skills, node.id] });
+    assert.throws(() => act({ type: 'skills', hero: h.id, skills: [node.id] }), /Connect/);
+    act({ type: 'skills', hero: h.id, skills: skillRoute(h, h.skills, node) });
     act(command);
   }
   let build = toLoadout(p)[0];
@@ -146,6 +153,58 @@ void test('all classes, duplicates, four-hero deck, reserve roster, private insp
   assert.equal(proficiency(proficiencyXP(50) * 4), 50);
 });
 
+void test('each boss unlocks one aura or trail for both new and existing heroes', () => {
+  const { p, act, h, ctx } = fixture();
+  const change = (appearance: Partial<Appearance>) => act({ type: 'appearance', hero: h.id, appearance });
+  const create = (appearance: Partial<Appearance>) =>
+    act({ type: 'create', classId: 0, name: 'Rook', appearance });
+  for (const kind of ['aura', 'trail'] as const) {
+    assert.equal(h.appearance[kind], 0);
+    for (let id = 1; id < styleEffects.length; id++) {
+      assert.throws(() => create({ [kind]: id }), /locked/);
+      assert.throws(() => change({ [kind]: id }), /locked/);
+    }
+  }
+  assert.equal(p.heroes.length, 1);
+  assert.deepEqual(h.appearance, defaultAppearance(h.classId));
+  applyReward(p, reward(p, { bosses: [0, 1], loot: [] }), ctx);
+  change({ aura: 1, trail: 4 });
+  assert.throws(() => change({ trail: 1 }), /trail is locked/);
+  create({ aura: 1, trail: 4 });
+  for (const hero of toLoadout(p)) {
+    assert.equal(hero.appearance?.aura, 1);
+    assert.equal(hero.appearance?.trail, 4);
+  }
+  change({ aura: 0, trail: 0 });
+  assert.deepEqual(h.appearance, defaultAppearance(h.classId));
+});
+
+void test('every regional boss grants exactly its advertised effect, even out of order', () => {
+  const rewards = new Set<string>();
+  for (const boss of maps.keys()) {
+    const { p, ctx } = fixture();
+    applyReward(p, reward(p, { bosses: [boss], loot: [] }), ctx);
+    const unlocked: string[] = [];
+    for (const kind of ['aura', 'trail'] as const)
+      for (const [id, effect] of styleEffects.entries())
+        if (id && styleUnlocked(p, kind, id)) unlocked.push(effect.name + ' ' + kind);
+    assert.deepEqual(unlocked, [styleReward(boss + 1)]);
+    rewards.add(unlocked[0]);
+  }
+  assert.equal(rewards.size, 2 * (styleEffects.length - 1));
+});
+
+void test('old selections stay hidden until earned and never block other appearance edits', () => {
+  const { p, act, h, ctx } = fixture();
+  h.appearance.aura = 1;
+  h.appearance.trail = 1;
+  assert.deepEqual(inspection(p).deck[0].appearance, defaultAppearance(h.classId));
+  applyReward(p, reward(p), ctx);
+  assert.deepEqual(toLoadout(p)[0].appearance, { ...defaultAppearance(h.classId), aura: 1 });
+  act({ type: 'appearance', hero: h.id, appearance: { hair: 3 } });
+  assert.deepEqual(h.appearance, { ...defaultAppearance(h.classId), aura: 1, hair: 3 });
+});
+
 void test('each rarity, gear slot, weapon and boss has a valid roll and published source', () => {
   const { p, ctx, h, act } = fixture();
   const chance = dropOdds(5);
@@ -178,7 +237,7 @@ void test('each rarity, gear slot, weapon and boss has a valid roll and publishe
     const item = previewLoot(p, drop(p, { boss: i, map: i }), 6);
     assert.equal(item.name, uniques[i].name);
     assert.equal(item.unique, i);
-    assert.equal(item.effects[0], uniqueOffset + i);
+    assert.equal(item.effects[0], 12 + i);
     assert.ok(item.tier >= 4);
     assert.ok(codex.find((c) => c.id === 'Uniques-' + i)?.source.includes(map.boss));
     applyReward(p, reward(p, { loot: [drop(p, { boss: i, map: i })] }), ctx);
@@ -221,8 +280,8 @@ void test('gear eligibility, party binding, favorite protection and mixed six-pi
 
 void test('ascension previews predict binding and party eligibility at the destination rarity', () => {
   const { p, ctx, h, act } = fixture();
-  p.money = { gold: 100000, essence: 10000, crystals: 1000, valor: 100 };
-  p.materials.fill(100);
+  p.money = { gold: 400000, essence: 10000, crystals: 1000, valor: 100, shards: 30 };
+  p.materials.fill(300);
   for (const tier of [3, 4, 5, 6]) {
     const item = rollItem(ctx.uuid(), ctx.rand, 0, 1, tier, 1, 0, -1, [p.id, 'friend']);
     p.items.push(item);
@@ -259,7 +318,14 @@ void test('eleven forge services preview costs, preserve locks and remove sacrif
   const sacrifice = rollItem(ctx.uuid(), ctx.rand, 0, 2, 3, 31, 0);
   p.items.push(gear, sacrifice);
   const perform = (op: CraftAction['op'], option?: number, target = gear) => {
-    const action: CraftAction = { type: 'craft', item: target.id, op, option, sacrifice: sacrifice.id };
+    const action: CraftAction = {
+      type: 'craft',
+      item: target.id,
+      op,
+      option,
+      sacrifice: sacrifice.id,
+      confirmTier: target.tier,
+    };
     const preview = previewCraft(p, action);
     assert.ok(formatCost(preview.cost).length && preview.description.length);
     const gold = p.money.gold;
@@ -366,6 +432,15 @@ void test('explicit protection overrides automatic salvage for that drop only', 
   const keep = drop(p, { seed: 7 }),
     dismantle = drop(p, { id: ctx.uuid(), seed: 7 });
   assert.equal(previewLoot(p, keep, 1).tier, 0);
+  // Neither roll is an upgrade. Empty slots have an independent keep rule.
+  for (const id of p.heroes[0].gear) if (id) p.items.find((x) => x.id === id)!.level = 100;
+  const slot = previewLoot(p, keep, 1).slot;
+  for (const [index, id] of p.heroes[0].gear.entries())
+    if (!id && canonical(index) === slot) {
+      const worn = rollItem(ctx.uuid(), ctx.rand, slot, 0, 3, 100, 0);
+      p.items.push(worn);
+      act({ type: 'equip', hero: p.deck[0], slot: index, item: worn.id });
+    }
   const initial = p.items.length;
   applyReward(p, reward(p, { result: 'checkpoint', protectedId: keep.id, loot: [keep, dismantle] }), ctx);
   assert.equal(p.items.length, initial + 1);
@@ -417,6 +492,8 @@ void test('strict request validation rejects arbitrary identity, credit, negativ
     { type: 'name', name: 'Mira', money: { gold: 900 } },
     { type: 'create', name: 'Bad', classId: 6 },
     { type: 'create', name: 'Bad', classId: 0, appearance: { armor: 18 } },
+    { type: 'create', name: 'Bad', classId: 0, appearance: { aura: 6 } },
+    { type: 'create', name: 'Bad', classId: 0, appearance: { trail: -1 } },
     { type: 'equip', hero: 'none', slot: 0, item: null },
     { type: 'options', salvage: 7 },
     { type: 'decorate', decor: { kind: 1, x: Infinity, y: 0, z: 0, yaw: 0, variant: 0 } },
@@ -428,4 +505,32 @@ void test('strict request validation rejects arbitrary identity, credit, negativ
     { type: 'list', offer: { material: 0, quantity: -10 }, price: 42 },
   ])
     assert.throws(() => parseSocial(raw));
+});
+
+void test('station rules follow the validated routes, including portable salvage', () => {
+  for (const type of ['lock', 'craft']) assert.equal(requiredStation('act', { type }), 'smith');
+  assert.equal(requiredStation('act', { type: 'craft', op: 'salvage' }), undefined);
+  for (const type of ['buy', 'shop']) assert.equal(requiredStation('act', { type }), 'market');
+  for (const type of ['list', 'bid', 'order', 'purchase', 'withdraw'])
+    assert.equal(requiredStation('social', { type }), 'market');
+  for (const type of ['trade', 'confirm', 'cancel', 'message', 'offer'])
+    assert.equal(requiredStation('social', { type }), undefined);
+  for (const type of ['toString', '__proto__', 'constructor', 'unknown']) {
+    assert.throws(() => parseAction({ type }));
+    assert.throws(() => parseSocial({ type }));
+  }
+});
+
+void test('action dispatch accepts only own registrations before mutating a profile', () => {
+  const handlers: Record<string, () => number> = { listed: () => 1 };
+  const actionHandler = registerActions(handlers);
+  assert.equal(actionHandler('listed')(), 1);
+  const { act, p } = fixture();
+  const before = structuredClone(p);
+  for (const type of ['toString', '__proto__', 'constructor', 'unknown']) {
+    assert.throws(() => actionHandler(type), /Unknown action/);
+    // Exercise the runtime check independently of the strict request parser.
+    assert.throws(() => act({ type } as Parameters<typeof act>[0]), /Unknown action/);
+  }
+  assert.deepEqual(p, before);
 });

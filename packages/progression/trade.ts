@@ -1,8 +1,12 @@
+import { campaignAccess } from './campaign';
+import { economy } from './economy';
+import { appraise } from './mira';
 import { weapons } from '../content';
 import { canonicalSlots, regions, runeTypes, slotNames, tiers } from './catalog';
-import { canTrade, findById, loose, receive, requireRule, socketOf } from './loot';
-import type { Offer, Order, Profile, Tradable } from './types';
+import { canTrade, findById, forgetLoadouts, loose, receive, requireRule, socketOf } from './loot';
+import type { Offer, Order, Profile, Tradable, Gear, PriceHint } from './types';
 
+/** Formats a trade preview with item quality and level or the quantity of regional material. */
 export function describeGoods(asset: Tradable): string {
   switch (asset.kind) {
     case 'gear':
@@ -13,6 +17,7 @@ export function describeGoods(asset: Tradable): string {
       return regions[asset.material] + ' × ' + asset.quantity;
   }
 }
+/** Formats the requested category, minimum gear tier or exact material count for the market. */
 export function describeOrder(order: Order): string {
   switch (order.kind) {
     case 'material':
@@ -25,6 +30,10 @@ export function describeOrder(order: Order): string {
       return tiers[order.tier ?? 0].name + '+ ' + slotNames[order.id];
   }
 }
+/**
+ * Checks catalog membership and field combinations after request validation has bounded amounts and
+ * tiers.
+ */
 export function validOrder(order: Order): boolean {
   switch (order.kind) {
     case 'weapon':
@@ -37,6 +46,7 @@ export function validOrder(order: Order): boolean {
       return !!regions[order.id] && !order.tier;
   }
 }
+/** Matches gear at or above the requested tier, a rune family or an exact stack of material. */
 export function matchesOrder(asset: Tradable, order: Order): boolean {
   switch (order.kind) {
     case 'weapon':
@@ -51,6 +61,10 @@ export function matchesOrder(asset: Tradable, order: Order): boolean {
       );
   }
 }
+/**
+ * Recovers the offer from a listing so settlement can transfer the reserved goods or refund the
+ * seller.
+ */
 export function saleOffer(asset: Tradable): Offer {
   switch (asset.kind) {
     case 'gear':
@@ -61,7 +75,7 @@ export function saleOffer(asset: Tradable): Offer {
       return { material: asset.material, quantity: asset.quantity };
   }
 }
-export function previewOffer(p: Profile, offer: Offer, recipient?: string): Tradable[] {
+function previewOffer(p: Profile, offer: Offer, recipient?: string): Tradable[] {
   const values: Tradable[] = [];
   requireRule(p.money.gold >= (offer.gold ?? 0), 'Insufficient gold.');
   if (offer.item) {
@@ -101,6 +115,10 @@ export function reserve(p: Profile, offer: Offer, recipient?: string): Tradable[
   p.money.gold -= offer.gold ?? 0;
   return preview;
 }
+/**
+ * Returns reserved goods to the owner or transfers them to a recipient. Call once under the trade
+ * transaction. Missing escrowed instances raise RuleError.
+ */
 export function release(p: Profile, offer: Offer, recipient?: Profile) {
   const target = recipient ?? p;
   if (offer.item) {
@@ -112,7 +130,7 @@ export function release(p: Profile, offer: Offer, recipient?: Profile) {
       // An unrestricted sale may go to a stranger. Never reveal the original
       // mission roster to them, or make them eligible if they ascend the item.
       if (!gear.party.includes(recipient.id)) gear.party = [];
-      for (const h of p.heroes) h.loadouts = h.loadouts.filter((l) => !l.gear.includes(gear.id));
+      forgetLoadouts(p, gear.id);
     }
     p.items.splice(p.items.indexOf(gear), 1);
     receive(target, gear);
@@ -127,6 +145,32 @@ export function release(p: Profile, offer: Offer, recipient?: Profile) {
   if (offer.material !== undefined) target.materials[offer.material] += offer.quantity ?? 1;
   target.money.gold += offer.gold ?? 0;
 }
+/** Lowest acceptable whole-gold bid, respecting the reserve and strictly exceeding the current bid. */
 export function auctionMinimum(auction: { reserve: number; bid: number }): number {
   return Math.max(auction.reserve, auction.bid + 1);
+}
+
+/** Read the permanent Campaign victory record in this realm, including old and out-of-order clears. */
+export function tradingUnlocked(p: Pick<Profile, 'bests'>) {
+  return campaignAccess(p).cleared.length >= economy.trade.winCount;
+}
+
+/** Comparable sales share a tier, a slot, a weapon family and a ten-level band. */
+export function priceCategory(i: Pick<Gear, 'tier' | 'slot' | 'weapon' | 'level'>) {
+  return [i.slot, i.weapon, i.tier, Math.floor((i.level - 1) / economy.price.similarLevels)].join('/');
+}
+
+/** A thin market shows the appraisal. A median is guidance only and never modifies a payment. */
+export function priceHint(i: Gear, hints: PriceHint[] = []) {
+  const price = appraise(i),
+    category = priceCategory(i);
+  const recent = hints.find((h) => h.category === category && h.pairs >= economy.price.marketPairs);
+  if (!recent) return { gold: price, pairs: 0 };
+  return {
+    gold: Math.max(
+      Math.ceil(price * economy.price.marketMin),
+      Math.min(Math.floor(price * economy.price.marketMax), Math.round(recent.median)),
+    ),
+    pairs: recent.pairs,
+  };
 }

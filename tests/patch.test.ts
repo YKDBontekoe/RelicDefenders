@@ -4,8 +4,11 @@ import { decode, encode } from '@msgpack/msgpack';
 import { applyDelta, applyPrivateDelta, delta, privateDelta } from '../packages/contracts/patch';
 import { random } from '../packages/content/random';
 import { impactOf } from '../packages/content/impact';
-import { canTrade, previewLoot } from '../packages/progression';
-import { initPhysics, type PrivateState, type Snapshot } from '../packages/sim';
+import { displayHero } from '../apps/client/render/actors/actors';
+import { ModeId, RegionId } from '../packages/content/ids';
+import { basicHero, commands, config } from './sim.fixture';
+import { canTrade, previewLoot, toLoadout } from '../packages/progression';
+import { initPhysics, Mission, type PrivateState, type Snapshot } from '../packages/sim';
 import { at } from '../packages/sim/arena';
 import { rollLoot, settle } from '../packages/sim/rewards';
 import { spawn } from '../packages/sim/spawn';
@@ -36,6 +39,59 @@ function privateStep(before: PrivateState, after: PrivateState, base = wire(befo
   assert.deepEqual(next, wire(after));
   return next;
 }
+
+void test('weapon finishes follow the equipped slots across updates, swaps and reconnects without exposing gear', () => {
+  const { p, h } = fixture();
+  const game = new Mission(config({ map: RegionId.Headquarters, mode: ModeId.Headquarters }));
+  try {
+    game.join(p.id, p.name, toLoadout(p));
+    game.join('peer', 'Rune', [basicHero(1)]);
+    const snapshot = () => structuredClone(game.snapshot());
+    const before = snapshot();
+    assert.ok(!('finishes' in before.players[0].deck[0]));
+    const one = p.items.find((g) => g.id === h.gear[0])!,
+      two = p.items.find((g) => g.id === h.gear[1])!;
+    two.tier = 7;
+    two.element = 3;
+    two.skin = 2;
+    const change = () => {
+      game.updateDeck(p.id, toLoadout(p));
+      game.step();
+      return snapshot();
+    };
+    const first = change();
+    const seen = publicStep(before, first);
+    assert.deepEqual(seen.players[0].deck[0].finishes, [0, 4]);
+    assert.ok(!('finishes' in seen.players[1].deck[0]));
+    one.tier = 4;
+    const both = change();
+    const pair = publicStep(first, both, seen);
+    const hero = pair.players[0].deck[0];
+    assert.deepEqual(hero.finishes, [1, 4]);
+    assert.equal(displayHero(hero).finish, 1);
+    for (const gear of p.items) assert.ok(!JSON.stringify(pair).includes(gear.id));
+    assert.deepEqual(hero.capacity, before.players[0].deck[0].capacity);
+    assert.equal(commands(game)(p.id, { type: 'weapon', slot: 1 }), null);
+    game.step();
+    const swapped = snapshot();
+    const active = displayHero(publicStep(both, swapped, pair).players[0].deck[0]);
+    assert.equal(active.weapon, two.weapon);
+    assert.equal(active.skin, two.skin);
+    assert.equal(active.element, two.element);
+    assert.equal(active.finish, 4);
+    game.disconnect(p.id);
+    game.reconnect(p.id);
+    const rejoined = snapshot();
+    assert.deepEqual(displayHero(wire(rejoined).players[0].deck[0]), active);
+    one.tier = 2;
+    two.tier = 3;
+    const plain = publicStep(rejoined, change());
+    assert.ok(!('finishes' in plain.players[0].deck[0]));
+    assert.equal(displayHero(plain.players[0].deck[0]).finish, undefined);
+  } finally {
+    game.dispose();
+  }
+});
 
 void test('the final kill and firing sequence survive a wave transition and patch after the target is gone', () => {
   const { game, arena, members } = testRoom(false, 1);
@@ -216,12 +272,19 @@ void test('the captain at index zero and route false survive private encoding, t
     const pocket = privateStep(begin, open);
     assert.equal(pocket.talkingTo, 0);
     assert.equal(pocket.prompt, '');
+    assert.equal(pocket.promptKind, undefined);
+    assert.equal(pocket.promptResident, undefined);
     assert.equal(privateDelta(other, game.privateState(ally)), null);
     assert.equal(send(id, { type: 'dismiss' }), null);
     const closed = game.privateState(id);
     const exit = privateStep(open, closed, pocket);
     assert.ok(!Object.hasOwn(exit, 'talkingTo'));
     assert.match(exit.prompt, /Aveline/);
+    assert.equal(exit.promptKind, 'talk');
+    assert.equal(exit.promptResident, 0);
+    const reopened = privateStep(closed, open, exit);
+    assert.ok(!Object.hasOwn(reopened, 'promptKind'));
+    assert.ok(!Object.hasOwn(reopened, 'promptResident'));
     const changes = structuredClone(closed);
     changes.route = false;
     delete changes.pending;
@@ -253,9 +316,9 @@ void test('loot reuse tracks nested drop IDs, protection and the original party 
       other = members[1].id,
       leaver = members[2].id;
     const pc = arena.members.get(id)!;
-    const first = rollLoot(arena, 9),
-      second = rollLoot(arena),
-      third = rollLoot(arena, 6);
+    const first = rollLoot(arena, pc, 9),
+      second = rollLoot(arena, pc),
+      third = rollLoot(arena, pc, 6);
     const before = game.privateState(id);
     const publicBefore = game.snapshot();
     const otherBefore = game.privateState(other);
@@ -275,13 +338,24 @@ void test('loot reuse tracks nested drop IDs, protection and the original party 
     assert.equal(pending.risk[0].id, second.id);
     assert.equal(pending.protectedId, second.id);
     game.leave(leaver);
-    const next = rollLoot(arena, 9);
+    const next = rollLoot(arena, pc, 9);
     pc.data.drops.unshift({ ...at(pc.view), loot: next });
     const rotated = game.privateState(id);
     const reordered = privateStep(claimed, rotated, pending);
     assert.equal(reordered.drops[1], pending.drops[0]);
     assert.ok(reordered.drops[1].loot.party.includes(leaver));
     assert.ok(!reordered.drops[0].loot.party.includes(leaver));
+    settle(arena, pc, 'checkpoint');
+    const checkpoint = game.privateState(id);
+    assert.deepEqual(
+      checkpoint.drops.map((d) => d.loot.id),
+      [next.id, first.id, third.id],
+    );
+    assert.deepEqual(
+      checkpoint.banked.map((l) => l.id),
+      [second.id],
+    );
+    for (const { loot } of checkpoint.drops) assert.equal(send(id, { type: 'claim', id: loot.id }), null);
     settle(arena, pc, 'checkpoint');
     const secured = game.privateState(id);
     const banked = privateStep(rotated, secured, reordered);
@@ -307,12 +381,13 @@ void test('loot reuse tracks nested drop IDs, protection and the original party 
 void test('rolling 96-receipt windows retain item identity and patch one changed party list in place', () => {
   const { game, arena, members } = testRoom();
   try {
-    const initial = game.privateState(members[0].id);
-    initial.banked = Array.from({ length: 96 }, () => rollLoot(arena, 4));
+    const owner = arena.members.get(members[0].id)!;
+    const initial = game.privateState(owner.view.id);
+    initial.banked = Array.from({ length: 96 }, () => rollLoot(arena, owner, 4));
     const wireInitial = wire(initial),
       after = structuredClone(initial);
     after.banked.shift();
-    after.banked.push(rollLoot(arena, 8));
+    after.banked.push(rollLoot(arena, owner, 8));
     after.banked[15].party.splice(2, 1);
     after.banked[21].party.reverse();
     after.banked[39].bonus = 54.25;
@@ -455,6 +530,36 @@ void test('Changing heroes updates only the builder’s private defense profiles
     game.disconnect(player.id);
     game.reconnect(player.id);
     assert.deepEqual(wire(game.privateState(player.id)).placement, changed.placement);
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('protocol 7 carries stable cues through label changes and clears them on expiry', () => {
+  const { game, arena } = testRoom(false, 1);
+  try {
+    const before = game.snapshot();
+    arena.announce('Fixture', 50, 0);
+    const player = arena.world.players[0];
+    player.buffs = ['Fixture'];
+    player.buffKinds = ['overclock'];
+    arena.fx('warn', player, 3, 50, { hostile: true, text: 'Fixture', cueKind: 'slam' });
+    arena.world.tick++;
+    const active = game.snapshot();
+    const seen = publicStep(before, active);
+    assert.equal(seen.noticeBoss, 0);
+    assert.equal(seen.effects.at(-1)?.cueKind, 'slam');
+    assert.deepEqual(seen.players[0].buffKinds, ['overclock']);
+    const translated = structuredClone(active);
+    translated.tick++;
+    translated.notice = 'Avis';
+    translated.effects.at(-1)!.text = 'Danger';
+    translated.players[0].buffs = ['Surcharge'];
+    const renamed = publicStep(active, translated, seen);
+    assert.equal(renamed.players[0].buffKinds, seen.players[0].buffKinds);
+    const expired = publicStep(translated, { ...before, tick: translated.tick + 1 }, renamed);
+    assert.ok(!Object.hasOwn(expired, 'noticeBoss'));
+    assert.deepEqual(expired.players[0].buffKinds, []);
   } finally {
     game.dispose();
   }

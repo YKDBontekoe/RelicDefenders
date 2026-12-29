@@ -8,14 +8,16 @@
 !scripts/revision.ts
 !scripts/quality
 !scripts/quality/package.json
+!scripts/quality/*.d.ts
 !infra
 !infra/manifest.ts
 !infra/Webfile
 !tests
 !tests/**/*.ts
+!tests/**/*.json
 !package.json
 !package-lock.json
-!tsconfig.json
+!tsconfig*.json
 **/node_modules
 **/dist
 **/.vite

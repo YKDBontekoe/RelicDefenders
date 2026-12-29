@@ -1,11 +1,22 @@
+import { mappedItem } from './lootMap';
+import { SlotId } from '../../../packages/progression/catalog';
 import type { Point } from '../../../packages/content/layout';
-import type { Drop, Hero, Stat } from '../../../packages/sim/types';
+import type { Drop, Hero, PromptKind, Stat } from '../../../packages/sim/types';
 import { dist2 } from '../../../packages/sim/move';
-import { fits, itemStats, previewLoot, type Profile, type Gear } from '../../../packages/progression';
+import { fits, itemStats, buildHero, type Profile, type Gear } from '../../../packages/progression';
 
 /** Match the authoritative interaction order. At a distance, preview the drop in the reticle. */
-export function focusDrop(player: Point & { yaw: number }, drops: Drop[], prompt: string) {
-  if (prompt) return prompt === 'Collect loot' ? drops.find((d) => dist2(player, d) <= 3.5 ** 2) : undefined;
+export function focusDrop(
+  player: Point & { yaw: number },
+  drops: Drop[],
+  kind: PromptKind | undefined,
+  selected?: string,
+  visible?: (from: Point, to: Point) => boolean,
+) {
+  if (kind)
+    return kind === 'loot'
+      ? drops.find((d) => (selected ? d.loot.id === selected : dist2(player, d) <= 3.5 ** 2))
+      : undefined;
   let best: Drop | undefined;
   let score = Infinity;
   for (const drop of drops) {
@@ -16,7 +27,11 @@ export function focusDrop(player: Point & { yaw: number }, drops: Drop[], prompt
     const projection = Math.sin(player.yaw) * dx + Math.cos(player.yaw) * dz;
     if (projection < Math.sqrt(d) * 0.82) continue;
     const cost = d + 6 * (d - projection ** 2);
-    if (cost < score) {
+    if (
+      cost < score &&
+      (!visible ||
+        visible({ x: player.x, y: player.y + 1.3, z: player.z }, { x: drop.x, y: drop.y + 0.53, z: drop.z }))
+    ) {
       best = drop;
       score = cost;
     }
@@ -27,6 +42,9 @@ export function focusDrop(player: Point & { yaw: number }, drops: Drop[], prompt
 export function gearChanges(profile: Profile, gear: Gear, worn?: Gear) {
   const next = itemStats(profile, gear),
     prior = worn ? itemStats(profile, worn) : {};
+  return differences(next, prior);
+}
+function differences(next: Partial<Record<Stat, number>>, prior: Partial<Record<Stat, number>>) {
   const stats = new Set([...Object.keys(next), ...Object.keys(prior)] as Stat[]);
   return [...stats]
     .map((stat) => ({
@@ -45,16 +63,36 @@ export function pickupPreview(
   drop: Drop,
   difficulty: number,
 ) {
-  const gear = previewLoot(profile, drop.loot, difficulty);
+  return compareGear(profile, hero, mappedItem(profile, drop, difficulty));
+}
+export function compareGear(profile: Profile, hero: Pick<Hero, 'id' | 'weapon'>, gear: Gear) {
   const owned = profile.heroes.find((h) => h.id === hero.id);
   if (!owned) return;
   const slots = owned.gear.flatMap((id, slot) =>
     fits(gear, slot) ? [{ slot, worn: id ? profile.items.find((it) => it.id === id) : undefined }] : [],
   );
   const target =
-    gear.slot === 0
+    gear.slot === SlotId.MainHand
       ? slots.find((s) => s.slot === hero.weapon)
       : slots.sort((a, b) => (a.worn?.level ?? 0) - (b.worn?.level ?? 0))[0];
   if (!target) return;
-  return { gear, ...target, changes: gearChanges(profile, gear, target.worn) };
+  // Project the whole build so a replaced set piece, proficiency or socket
+  // is reflected without copying unrelated account history or changing gear.
+  const projected = { ...owned, gear: owned.gear.slice() };
+  projected.gear[target.slot] = gear.id;
+  const before = buildHero(profile, owned);
+  const items = profile.items.includes(gear) ? profile.items : [...profile.items, gear];
+  const after = buildHero({ ...profile, items }, projected);
+  const bonuses = (build: typeof before) => {
+    const stats = { ...build.stats };
+    const tool =
+      target.slot <= SlotId.OffHand
+        ? build.weapons[target.slot]
+        : build.defenses[target.slot - SlotId.RelicI];
+    if (tool?.stats)
+      for (const key of Object.keys(tool.stats) as Stat[])
+        stats[key] = (stats[key] ?? 0) + (tool.stats[key] ?? 0);
+    return stats;
+  };
+  return { gear, ...target, changes: differences(bonuses(after), bonuses(before)) };
 }
