@@ -1,3 +1,5 @@
+import { ClassId } from '../../../packages/content/ids';
+import { FacilityId } from '../../../packages/content/facilities';
 import { SpeciesId, ArmorSkinId, HairId, BodyId, MarkId } from '../../../packages/progression/catalog';
 import type { Appearance } from '../../../packages/progression/types';
 import {
@@ -69,7 +71,7 @@ function features(a: Appearance, id: number): Features {
     elf: a.species === SpeciesId.Elf,
     dwarf: a.species === SpeciesId.Dwarf,
     beast: a.species === SpeciesId.Beastfolk,
-    masked: id === 4,
+    masked: id === ClassId.Reaper,
     tone,
     lips: blend(tone, 0xac383b, slim ? 0.56 : 0.33),
     iris: color(a.eyes),
@@ -84,6 +86,36 @@ function features(a: Appearance, id: number): Features {
     age: Math.floor(f / 4),
   };
 }
+function cheekMark(
+  s: Sculpt,
+  a: Appearance,
+  F: Features,
+  side: number,
+  faceZ: (x: number, y: number) => number,
+) {
+  const tone = F.tone;
+  if (a.mark && (a.mark !== MarkId.Scar || side === 1)) {
+    const mark =
+      a.mark === MarkId.Pigment
+        ? tint(tone, 0.36)
+        : a.mark === MarkId.Scar
+          ? 0x9c302a
+          : a.mark === MarkId.GoldStreak
+            ? F.gold
+            : F.iris;
+    const etched = a.mark === MarkId.Glowing ? Mat.Light : Mat.Skin;
+    for (let j = 0; j < (a.mark === MarkId.Scar ? 1 : 2); j++) {
+      const pts: V[] = [];
+      for (let i = 0; i < 6; i++) {
+        const x = side * (0.035 + 0.0065 * i),
+          y = -0.015 - 0.009 * j - 0.004 * i;
+        pts.push([x, y, faceZ(x, y) + 0.001]);
+      }
+      flute(s, pts, (t) => 0.0003 + 0.0026 * sin(PI * t), mark, etched, 0.45);
+    }
+  }
+}
+
 /** A single smooth facial surface, including eye sockets, nasolabial and cheek planes. */
 function portrait(s: Sculpt, a: Appearance, F: Features, voice = false) {
   const { tone, slim, beard, jaw, dwarf, bridge, beast, expression } = F;
@@ -337,26 +369,7 @@ function portrait(s: Sculpt, a: Appearance, F: Features, voice = false) {
     };
     if (voice) s.bind(side < 0 ? expressionKeys.left : expressionKeys.right, brow);
     else brow();
-    if (a.mark && (a.mark !== MarkId.Scar || side === 1)) {
-      const mark =
-        a.mark === MarkId.Pigment
-          ? tint(tone, 0.36)
-          : a.mark === MarkId.Scar
-            ? 0x9c302a
-            : a.mark === MarkId.GoldStreak
-              ? F.gold
-              : F.iris;
-      const etched = a.mark === MarkId.Glowing ? Mat.Light : Mat.Skin;
-      for (let j = 0; j < (a.mark === MarkId.Scar ? 1 : 2); j++) {
-        const pts: V[] = [];
-        for (let i = 0; i < 6; i++) {
-          const x = side * (0.035 + 0.0065 * i),
-            y = -0.015 - 0.009 * j - 0.004 * i;
-          pts.push([x, y, faceZ(x, y) + 0.001]);
-        }
-        flute(s, pts, (t) => 0.0003 + 0.0026 * sin(PI * t), mark, etched, 0.45);
-      }
-    }
+    cheekMark(s, a, F, side, faceZ);
     if (s.detail && slim)
       for (let i = 0; i < 12; i++) {
         const x = side * (0.007 + 0.046 * freckles()),
@@ -620,14 +633,8 @@ function beard(s: Sculpt, F: Features, steward = false) {
     );
   }
 }
-function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
-  const style = a.hair,
-    c = F.hair;
-  const hood = id === 3 || id === 4;
-  const long = style === HairId.Long || style === HairId.SweptFringe || style === HairId.Bangs;
-  const spiked = style === HairId.Spiked || style === HairId.Windswept;
-  const r = random(736 + style);
-  const tone = () => tint(c, 0.906 + r() * 0.236);
+function hairCap(s: Sculpt, F: Features, hood: boolean) {
+  const c = F.hair;
   const front = (p: number) => max(0, cos(p));
   const hairline = (p: number) => {
     const peak = p + 0.211;
@@ -652,6 +659,17 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
     Mat.Fur,
     true,
   );
+}
+
+function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
+  const style = a.hair,
+    c = F.hair;
+  const hood = id === ClassId.Huntress || id === ClassId.Reaper;
+  const long = style === HairId.Long || style === HairId.SweptFringe || style === HairId.Bangs;
+  const spiked = style === HairId.Spiked || style === HairId.Windswept;
+  const r = random(736 + style);
+  const tone = () => tint(c, 0.906 + r() * 0.236);
+  hairCap(s, F, hood);
   for (const d of sides) {
     const center =
       style === HairId.Spiked
@@ -684,7 +702,7 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
         side[0] *= 0.84;
         fork[0] *= 0.805;
         tip[0] *= 0.709;
-      } else if (id === 2) {
+      } else if (id === ClassId.Engineer) {
         peak[2] -= 0.032;
         peak[1] -= 0.004;
         side[1] += 0.019;
@@ -1273,13 +1291,84 @@ function retreatingHair(s: Sculpt, F: Features, elder: boolean) {
       );
   }
 }
+function serviceLocks(s: Sculpt, F: Features, id: number) {
+  const c = F.hair,
+    lion = id === FacilityId.TrainingGrounds;
+  if (id === FacilityId.GreatHall || lion) {
+    s.oval([0, 0.164, -0.117], [0.079, 0.078, 0.099], c, Mat.Fur, 16, 8);
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * TAU;
+      lock(
+        s,
+        [
+          [0.068 * sin(a), 0.12, -0.112 + 0.071 * cos(a)],
+          [0.085 * sin(a), 0.176, -0.112 + 0.096 * cos(a)],
+          [0.059 * sin(a), 0.236, -0.108 + 0.073 * cos(a)],
+          [0.02 * sin(a), 0.214, -0.11 + 0.024 * cos(a)],
+        ],
+        0.024,
+        tint(c, 0.91 + 0.19 * cos(a * 3)),
+        [0, 1, 0],
+        0.621,
+        i,
+      );
+    }
+    s.hoop([0, 0.138, -0.114], 0.081, 0.008, F.gold, Mat.Brass, 21);
+  }
+  if (id === FacilityId.Armory) {
+    for (let i = 0; i < 5; i++) {
+      const k = i * 0.006;
+      lock(
+        s,
+        [
+          [0.052, 0.101, 0.032],
+          [0.033, 0.126, 0.069],
+          [0.006, 0.095 + k, 0.088],
+          [-0.053, 0.068 + k, 0.083],
+          [-0.083, 0.022 + k, 0.054],
+          [-0.092, -0.041 + k, 0.045],
+        ],
+        0.018,
+        tint(c, 1.118 - 0.07 * i),
+        [0, 0, 1],
+        0.528,
+        i,
+      );
+    }
+  }
+  if (id === FacilityId.ArcaneLibrary || id === FacilityId.PortalChamber) {
+    for (const d of sides)
+      for (let i = 0; i < 4; i++) {
+        const z = 0.067 - i * 0.021;
+        lock(
+          s,
+          [
+            [d * 0.016, 0.096, z],
+            [d * 0.046, 0.121, z + 0.01],
+            [d * 0.079, 0.091, 0.045 - i * 0.023],
+            [d * 0.107, 0.041, -0.044 - i * 0.01],
+            [d * 0.061, 0.018, -0.133],
+          ],
+          0.019,
+          tint(c, 1.075),
+          [0, 1, 0],
+          0.577,
+          2 * i + d,
+        );
+      }
+    s.group(T(0, 0.026, -0.148, 0, PI / 2), () => s.hoop(O, 0.061, 0.008, F.gold, Mat.Brass));
+  }
+}
+
 function serviceCut(s: Sculpt, F: Features, id: number) {
   const c = F.hair;
-  const swept = id === 0 || id === 2 || id === 8,
-    lion = id === 4,
-    bob = id === 7 || id === 11;
-  const out = id === 0 ? 0.104 : id === 4 ? 0.123 : 0.108;
-  const front = id === 2 ? 0.376 : id === 8 ? 0.492 : lion ? 0.553 : 0.329;
+  const swept =
+      id === FacilityId.GreatHall || id === FacilityId.ArcaneLibrary || id === FacilityId.PortalChamber,
+    lion = id === FacilityId.TrainingGrounds,
+    bob = id === FacilityId.Armory || id === FacilityId.DefenseWorkshop;
+  const out = id === FacilityId.GreatHall ? 0.104 : id === FacilityId.TrainingGrounds ? 0.123 : 0.108;
+  const front =
+    id === FacilityId.ArcaneLibrary ? 0.376 : id === FacilityId.PortalChamber ? 0.492 : lion ? 0.553 : 0.329;
   s.patch(
     38,
     13,
@@ -1298,7 +1387,7 @@ function serviceCut(s: Sculpt, F: Features, id: number) {
     const sections = 8;
     for (let i = 0; i < sections; i++) {
       const k = i / (sections - 1);
-      const part = id === 7 ? 0.058 : id === 8 ? -0.028 : 0;
+      const part = id === FacilityId.Armory ? 0.058 : id === FacilityId.PortalChamber ? -0.028 : 0;
       const x = d * (0.012 + 0.087 * k);
       const path: V[] = [
         [x * 0.742 + part * 0.411, 0.073 - 0.056 * k, 0.068 - 0.05 * k],
@@ -1308,7 +1397,8 @@ function serviceCut(s: Sculpt, F: Features, id: number) {
         [x * 1.089, 0.099 - 0.101 * k, -0.104],
       ];
       if (swept || lion) {
-        if (id === 0 || lion) path.push([d * 0.046, 0.122, -0.158], [d * 0.023, 0.176, -0.183]);
+        if (id === FacilityId.GreatHall || lion)
+          path.push([d * 0.046, 0.122, -0.158], [d * 0.023, 0.176, -0.183]);
         else
           path.push(
             [x * 1.021, -0.11, -0.129],
@@ -1352,7 +1442,7 @@ function serviceCut(s: Sculpt, F: Features, id: number) {
         ];
         lock(s, strand, 0.026, tint(c, 0.92 + 0.23 * sin(j * 2.112)), [d, 0, 0], 0.55, 3 * j);
       }
-    } else if (id === 2) {
+    } else if (id === FacilityId.ArcaneLibrary) {
       const path: V[] = [
         [d * 0.049, 0.113, 0.039],
         [d * 0.078, 0.066, 0.056],
@@ -1373,7 +1463,7 @@ function serviceCut(s: Sculpt, F: Features, id: number) {
         0.688,
       );
       s.cylinder(path[4], 0.025, 0.016, F.gold, Mat.Brass, 14);
-    } else if (id === 8 || lion) {
+    } else if (id === FacilityId.PortalChamber || lion) {
       for (let j = 0; j < 6; j++) {
         const u = j / 5;
         const fork: V[] = [
@@ -1403,70 +1493,7 @@ function serviceCut(s: Sculpt, F: Features, id: number) {
           );
     }
   }
-  if (id === 0 || lion) {
-    s.oval([0, 0.164, -0.117], [0.079, 0.078, 0.099], c, Mat.Fur, 16, 8);
-    for (let i = 0; i < 11; i++) {
-      const a = (i / 11) * TAU;
-      lock(
-        s,
-        [
-          [0.068 * sin(a), 0.12, -0.112 + 0.071 * cos(a)],
-          [0.085 * sin(a), 0.176, -0.112 + 0.096 * cos(a)],
-          [0.059 * sin(a), 0.236, -0.108 + 0.073 * cos(a)],
-          [0.02 * sin(a), 0.214, -0.11 + 0.024 * cos(a)],
-        ],
-        0.024,
-        tint(c, 0.91 + 0.19 * cos(a * 3)),
-        [0, 1, 0],
-        0.621,
-        i,
-      );
-    }
-    s.hoop([0, 0.138, -0.114], 0.081, 0.008, F.gold, Mat.Brass, 21);
-  }
-  if (id === 7) {
-    for (let i = 0; i < 5; i++) {
-      const k = i * 0.006;
-      lock(
-        s,
-        [
-          [0.052, 0.101, 0.032],
-          [0.033, 0.126, 0.069],
-          [0.006, 0.095 + k, 0.088],
-          [-0.053, 0.068 + k, 0.083],
-          [-0.083, 0.022 + k, 0.054],
-          [-0.092, -0.041 + k, 0.045],
-        ],
-        0.018,
-        tint(c, 1.118 - 0.07 * i),
-        [0, 0, 1],
-        0.528,
-        i,
-      );
-    }
-  }
-  if (id === 2 || id === 8) {
-    for (const d of sides)
-      for (let i = 0; i < 4; i++) {
-        const z = 0.067 - i * 0.021;
-        lock(
-          s,
-          [
-            [d * 0.016, 0.096, z],
-            [d * 0.046, 0.121, z + 0.01],
-            [d * 0.079, 0.091, 0.045 - i * 0.023],
-            [d * 0.107, 0.041, -0.044 - i * 0.01],
-            [d * 0.061, 0.018, -0.133],
-          ],
-          0.019,
-          tint(c, 1.075),
-          [0, 1, 0],
-          0.577,
-          2 * i + d,
-        );
-      }
-    s.group(T(0, 0.026, -0.148, 0, PI / 2), () => s.hoop(O, 0.061, 0.008, F.gold, Mat.Brass));
-  }
+  serviceLocks(s, F, id);
 }
 function braids(s: Sculpt, F: Features, merchant: boolean) {
   const starts = merchant ? [1] : sides;
@@ -1521,21 +1548,31 @@ function braids(s: Sculpt, F: Features, merchant: boolean) {
     );
   }
 }
+const styledResidents: readonly number[] = [
+  FacilityId.GreatHall,
+  FacilityId.ArcaneLibrary,
+  FacilityId.TrainingGrounds,
+  FacilityId.Armory,
+  FacilityId.PortalChamber,
+  FacilityId.DefenseWorkshop,
+];
 export function head(s: Sculpt, a: Appearance, id: number, member = -1) {
   const F = features(a, id);
-  if (member === 10) banker(s, F);
+  if (member === FacilityId.Vault) banker(s, F);
   else if (a.species === SpeciesId.Construct) construct(s, F, member >= 0);
   else {
     portrait(s, a, F, member >= 0);
-    if (member === 1 || member === 6) retreatingHair(s, F, member === 6);
-    else if ([0, 2, 4, 7, 8, 11].includes(member)) serviceCut(s, F, member);
+    if (member === FacilityId.Blacksmith || member === FacilityId.TrophyHall)
+      retreatingHair(s, F, member === FacilityId.TrophyHall);
+    else if (styledResidents.includes(member)) serviceCut(s, F, member);
     else hairstyle(s, a, F, id);
     if ((F.dwarf || F.beard) && !F.masked) {
       if (member >= 0) s.bind(expressionKeys.jaw, () => beard(s, F, true));
       else beard(s, F);
     }
-    if (member === 0 || member === 9) braids(s, F, member === 9);
-    if (member === 2 || member === 6) {
+    if (member === FacilityId.GreatHall || member === FacilityId.Marketplace)
+      braids(s, F, member === FacilityId.Marketplace);
+    if (member === FacilityId.ArcaneLibrary || member === FacilityId.TrophyHall) {
       s.rod([-0.017, -0.004, 0.095], [0.017, -0.004, 0.095], 0.0018, F.gold, Mat.Brass);
       for (const d of sides)
         s.group(T(0.036 * d, -0.008, 0.091, d * 0.238, 0.041), () => {
@@ -1544,13 +1581,13 @@ export function head(s: Sculpt, a: Appearance, id: number, member = -1) {
           s.rod([d * 0.009, 0.019, 0.002], [d * 0.016, 0.013, 0.002], 0.0011, cream, Mat.Light, 0.0006, 5);
         });
     }
-    if (member === 9 || member === 0)
+    if (member === FacilityId.Marketplace || member === FacilityId.GreatHall)
       for (const d of sides)
         s.group(T(d * 0.103, -0.063, 0.01, 0, PI / 2), () => {
-          s.hoop(O, member === 9 ? 0.024 : 0.017, 0.0034, F.gold, Mat.Brass, 17);
+          s.hoop(O, member === FacilityId.Marketplace ? 0.024 : 0.017, 0.0034, F.gold, Mat.Brass, 17);
           s.oval([0, 0, -0.021], [0.005, 0.005, 0.006], F.gold, Mat.Brass, 7, 5);
         });
-    if (member === 4 || member === 11) {
+    if (member === FacilityId.TrainingGrounds || member === FacilityId.DefenseWorkshop) {
       for (const d of sides) {
         for (let i = 0; i < 3; i++) {
           const root: V = [d * (0.013 + 0.011 * i), 0.063, 0.081 - i * 0.002];
@@ -1577,13 +1614,13 @@ export function head(s: Sculpt, a: Appearance, id: number, member = -1) {
           );
         }
       }
-      if (member === 4)
+      if (member === FacilityId.TrainingGrounds)
         for (let i = -1; i <= 1; i++) s.crystal([i * 0.013, -0.083, 0.116], 0.004, 0.018, cream, Mat.Paint);
     }
   }
-  if (id === 3 || id === 4) cowl(s, F);
-  if (id === 2 || id === 5) goggles(s, F, id === 2);
-  if (id === 1 || a.armor === ArmorSkinId.AstralRegalia || a.armor === ArmorSkinId.Runebound) {
+  if (id === ClassId.Huntress || id === ClassId.Reaper) cowl(s, F);
+  if (id === ClassId.Engineer || id === ClassId.Alchemist) goggles(s, F, id === ClassId.Engineer);
+  if (id === ClassId.Arcanist || a.armor === ArmorSkinId.AstralRegalia || a.armor === ArmorSkinId.Runebound) {
     const jewel = a.armor === ArmorSkinId.AstralRegalia ? arc : F.iris;
     for (const side of sides) {
       const start: V = [0, 0.039, 0.096],

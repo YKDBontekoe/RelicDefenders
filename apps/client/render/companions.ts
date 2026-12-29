@@ -32,16 +32,17 @@ export function petModel(s: Sculpt, spec: Companion) {
   const p = coat(spec),
     i = p.id,
     acc = spec.accessory ?? 0;
-  if (i === 1 || i === 4 || i === 13) bird(s, p, acc);
-  else if (i === 3) golem(s, p, acc);
-  else if (i === 5) slime(s, p, acc);
-  else if (i === 7) mimic(s, p, acc);
-  else if (i === 9) beetle(s, p, acc);
-  else if (i === 10 || i === 14) spirit(s, p, acc);
+  if (i === CompanionId.MechanicalOwl || i === CompanionId.Phoenix || i === CompanionId.FrostFinch)
+    bird(s, p, acc);
+  else if (i === CompanionId.StoneGolem) golem(s, p, acc);
+  else if (i === CompanionId.Slime) slime(s, p, acc);
+  else if (i === CompanionId.Mimic) mimic(s, p, acc);
+  else if (i === CompanionId.ClockworkBeetle) beetle(s, p, acc);
+  else if (i === CompanionId.GlassMoth || i === CompanionId.RiftRay) spirit(s, p, acc);
   else {
     body(s, p);
     face(s, p, acc);
-    if (i === 0) wings(s, p);
+    if (i === CompanionId.BabyDragon) wings(s, p);
   }
 }
 export interface PetPose {
@@ -93,6 +94,76 @@ function alignSole(leg: M, paw: number, hoof: boolean, bounce: number, lift: num
   const heel = (paw + (hoof ? -0.028 : 0.026)) * leg[6] - (hoof ? 0 : 0.024 * abs(leg[6]));
   const toe = (paw + 0.102) * leg[6] + (hoof ? 0 : 0.009);
   leg[7] = 0.077 * Math.max(0, lift) - bounce - Math.min(heel, toe);
+}
+
+function drawCompanionEffects(
+  stage: Stage,
+  lens: Director,
+  e: Environment,
+  spec: Companion,
+  root: M,
+  joints: M[],
+  shadow: V,
+  size: number,
+  pulse: number,
+  t: number,
+) {
+  const { kind: id, rare } = spec;
+  const focus = at(root, [0, 0.422, 0.063]);
+  if (
+    rare ||
+    id === CompanionId.SpiritFox ||
+    id === CompanionId.Phoenix ||
+    id === CompanionId.RiftRay ||
+    pulse > 0.01
+  ) {
+    const c = coat(spec).accent;
+    halo(stage, lens, focus, size * (0.542 + pulse * 0.5), c, 0.136 + 0.472 * pulse);
+    for (let i = 0; i < (e.low ? 3 : 8); i++) {
+      const a = t * 1.264 + i * 3.648;
+      const q = (i * 0.842 + t * 0.746) % 1;
+      mote(
+        stage,
+        at(root, [cos(a) * (0.34 + pulse * 0.236), 0.232 + q * 0.695, sin(a) * 0.484]),
+        size * 0.022,
+        c,
+        sin(q * PI) * 0.741,
+        1.49,
+      );
+    }
+    if (pulse > 0.09) {
+      band(
+        stage,
+        [shadow[0], shadow[1] + 0.079, shadow[2]],
+        size * (0.517 + 0.38 * pulse),
+        c,
+        pulse,
+        true,
+        true,
+      );
+      stage.light(focus, c, 3, pulse);
+      if (id === CompanionId.BabyDragon || id === CompanionId.ThunderWolf || id === CompanionId.FrostFinch) {
+        const from = at(joints[B.head], [0, 0.555, 0.437]),
+          dist = 3 + pulse * 5;
+        const target = at(root, [0, 0.94, dist]);
+        line(stage, from, target, size * 0.042, c, 0.733 * pulse);
+        for (let i = 0; i < 11; i++) {
+          const v = i / 11;
+          const a = lerp(from, target, v);
+          mote(
+            stage,
+            sum(a, [sin(i * 4.3 + t * 14) * v * 0.421, 0.347 * v * cos(i * 2.4 + t * 19), 0]),
+            size * (0.097 + v * 0.338),
+            c,
+            0.675 * pulse,
+            1.55,
+            i,
+            t * 8,
+          );
+        }
+      }
+    }
+  }
 }
 
 export function drawPet(
@@ -288,59 +359,5 @@ export function drawPet(
     air ? 0.267 : 0.619,
     size * 0.434,
   );
-  const focus = at(root, [0, 0.422, 0.063]);
-  if (
-    rare ||
-    id === CompanionId.SpiritFox ||
-    id === CompanionId.Phoenix ||
-    id === CompanionId.RiftRay ||
-    pulse > 0.01
-  ) {
-    const c = coat(spec).accent;
-    halo(stage, lens, focus, size * (0.542 + pulse * 0.5), c, 0.136 + 0.472 * pulse);
-    for (let i = 0; i < (e.low ? 3 : 8); i++) {
-      const a = t * 1.264 + i * 3.648;
-      const q = (i * 0.842 + t * 0.746) % 1;
-      mote(
-        stage,
-        at(root, [cos(a) * (0.34 + pulse * 0.236), 0.232 + q * 0.695, sin(a) * 0.484]),
-        size * 0.022,
-        c,
-        sin(q * PI) * 0.741,
-        1.49,
-      );
-    }
-    if (pulse > 0.09) {
-      band(
-        stage,
-        [shadow[0], shadow[1] + 0.079, shadow[2]],
-        size * (0.517 + 0.38 * pulse),
-        c,
-        pulse,
-        true,
-        true,
-      );
-      stage.light(focus, c, 3, pulse);
-      if (id === CompanionId.BabyDragon || id === CompanionId.ThunderWolf || id === CompanionId.FrostFinch) {
-        const from = at(joints[B.head], [0, 0.555, 0.437]),
-          dist = 3 + pulse * 5;
-        const target = at(root, [0, 0.94, dist]);
-        line(stage, from, target, size * 0.042, c, 0.733 * pulse);
-        for (let i = 0; i < 11; i++) {
-          const v = i / 11;
-          const a = lerp(from, target, v);
-          mote(
-            stage,
-            sum(a, [sin(i * 4.3 + t * 14) * v * 0.421, 0.347 * v * cos(i * 2.4 + t * 19), 0]),
-            size * (0.097 + v * 0.338),
-            c,
-            0.675 * pulse,
-            1.55,
-            i,
-            t * 8,
-          );
-        }
-      }
-    }
-  }
+  drawCompanionEffects(stage, lens, e, spec, root, joints, shadow, size, pulse, t);
 }

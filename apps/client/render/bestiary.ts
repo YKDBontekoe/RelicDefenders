@@ -1,4 +1,4 @@
-import { EnemyId } from '../../../packages/content/ids';
+import { BossId, EnemyId } from '../../../packages/content/ids';
 import type { Enemy } from '../../../packages/sim/types';
 import { enemies, maps } from '../../../packages/content';
 import { groundAt } from '../../../packages/content/layout';
@@ -68,16 +68,18 @@ const flare = 0xff4c1d,
   bark = 0x70402f,
   rust = 0xa95a37,
   sage = 0x6e9a64;
-const cinder = 0,
-  thorn = 1,
-  mill = 2,
-  quartz = 3,
-  rime = 4,
-  molten = 5,
-  roc = 6,
-  astronomer = 7,
-  sovereign = 8,
-  architect = 9;
+const {
+  CinderMarshal: cinder,
+  ThornRegent: thorn,
+  Millbreaker: mill,
+  QuartzMaw: quartz,
+  RimeMatron: rime,
+  MoltenColossus: molten,
+  TempestRoc: roc,
+  PaleAstronomer: astronomer,
+  ChainSovereign: sovereign,
+  RiftArchitect: architect,
+} = BossId;
 
 // Models use two units from foot to crown. The final rig scales to the simulation
 // hit volume. Every joint is stored in this shared bind space for instanced skinning.
@@ -243,6 +245,95 @@ function track(
   s.hit = m.hit > 0 ? clamp(m.hit / 5) : max(0, s.hit - dt * 8);
   return s;
 }
+const spellcasters: readonly number[] = [
+  EnemyId.Shaman,
+  EnemyId.Necromancer,
+  EnemyId.RiftMage,
+  EnemyId.FrostHerald,
+];
+const spellcastingBosses: readonly number[] = [rime, architect, astronomer];
+type PoseJoint = (joint: number, parent: M, p: V, yaw?: number, pitch?: number, roll?: number) => M;
+
+function animateEquipment(
+  m: Enemy,
+  root: M,
+  body: M,
+  joints: (M | undefined)[],
+  pose: PoseJoint,
+  t: number,
+  wind: number,
+  strike: number,
+  brace: number,
+) {
+  const { kind, boss } = m;
+  if (m.maxPart > 0 && m.part <= 0) joints[Guard] = multiply(root, T(0, 0.63, 0, 0, 0, 0, 0.0001));
+  else if (boss === cinder || kind === EnemyId.Shieldbearer) {
+    // Lower the shield enough to keep the visor readable until the charge.
+    const offset = multiply(
+      body,
+      T(
+        -0.153 + 0.147 * wind,
+        -0.092 + 0.189 * wind + 0.091 * strike,
+        0.072 + 0.126 * strike - brace * 1.563,
+      ),
+    );
+    pose(Guard, offset, [-0.27, 1, 0.362], -0.18 + 0.126 * wind - brace, 0.133 * strike - brace * 1.3);
+  } else joints[Guard] = body;
+  if (kind === EnemyId.SiegeBeast) pose(Orbit, body, [0, 1.39, -0.16], 0, -wind * 0.362 + strike * 0.269);
+  else if (
+    kind === EnemyId.RiftMage ||
+    kind === EnemyId.MirrorWisp ||
+    boss === astronomer ||
+    boss === architect
+  )
+    pose(Orbit, body, [0, 1, 0], t * 0.741 + wind * 0.628);
+  if (
+    kind === EnemyId.MirrorWisp ||
+    boss === mill ||
+    boss === rime ||
+    boss === astronomer ||
+    boss === architect
+  ) {
+    const y = boss === architect || boss === mill ? 1.18 : kind === EnemyId.MirrorWisp ? 1 : 1.332;
+    const speed = boss === mill ? 1.199 : boss === rime ? 0.171 : 0.381;
+    pose(Wheel, body, [0, y, 0], 0, 0, t * speed + wind * (boss === mill ? TAU : PI * 0.5));
+  }
+}
+
+function animateWing(
+  m: Enemy,
+  pose: PoseJoint,
+  body: M,
+  i: number,
+  still: boolean | undefined,
+  inspect: boolean,
+  beat: number,
+  wind: number,
+  strike: number,
+  kick: number,
+  side: number,
+) {
+  const d = sides[i];
+
+  const flap = inspect || still ? 0.017 : m.flying ? 0.469 * sin(beat) + 0.071 * sin(beat * 2.091) : -0.48;
+  if (!inspect)
+    pose(
+      Leg + i,
+      body,
+      [d * 0.179, 0.906, 0.041],
+      d * 0.098,
+      m.flying ? 0.159 + 0.131 * wind - 0.229 * strike + 0.07 * sin(beat * 0.5 + d) : 0,
+    );
+  pose(
+    Wing + i,
+    body,
+    [d * 0.275, 1.242, 0],
+    d * (wind * 0.366 + (inspect || still ? 0 : 0.091 * cos(beat))),
+    wind * 0.142 + (inspect || still ? 0 : 0.094 * cos(beat)),
+    d * (flap + 0.417 * wind - 0.323 * strike - 0.72 * kick) + side,
+  );
+}
+
 function animate(
   m: Enemy,
   e: Environment,
@@ -381,7 +472,18 @@ function animate(
       march(kind, i, s.step, s.stride, pivotStep![7], root, joints, false, s.span, ramp);
       march(kind, i, s.step, s.stride, pivotStep![7], root, joints, true, s.span, ramp);
     } else if (walking || giant)
-      march(giant ? 1 : kind, i, s.step, s.stride, pivotStep![7], root, joints, undefined, s.span, ramp);
+      march(
+        giant ? EnemyId.Brute : kind,
+        i,
+        s.step,
+        s.stride,
+        pivotStep![7],
+        root,
+        joints,
+        undefined,
+        s.span,
+        ramp,
+      );
     else if (!floating) {
       const shift = d * swing;
       const front = pose(
@@ -395,26 +497,7 @@ function animate(
       if (beast) pose(Hind + i, root, [0, 0.91, -0.584], 0, -shift * 0.437, 0);
       if (detail && !beast) pose(Shin + i, front, [0, 0.393, 0.068], 0, abs(shift) * 0.301);
     }
-    if (flyer) {
-      const flap =
-        options.inspect || e.still ? 0.017 : m.flying ? 0.469 * sin(beat) + 0.071 * sin(beat * 2.091) : -0.48;
-      if (!options.inspect)
-        pose(
-          Leg + i,
-          body,
-          [d * 0.179, 0.906, 0.041],
-          d * 0.098,
-          m.flying ? 0.159 + 0.131 * wind - 0.229 * strike + 0.07 * sin(beat * 0.5 + d) : 0,
-        );
-      pose(
-        Wing + i,
-        body,
-        [d * 0.275, 1.242, 0],
-        d * (wind * 0.366 + (options.inspect || e.still ? 0 : 0.091 * cos(beat))),
-        wind * 0.142 + (options.inspect || e.still ? 0 : 0.094 * cos(beat)),
-        d * (flap + 0.417 * wind - 0.323 * strike - 0.72 * kick) + side,
-      );
-    }
+    if (flyer) animateWing(m, pose, body, i, e.still, !!options.inspect, beat, wind, strike, kick, side);
     if (
       !beast &&
       !flyer &&
@@ -432,7 +515,7 @@ function animate(
       } else if (kind === EnemyId.Leech || boss === thorn) {
         lift = 0.54 * wind - 1.42 * strike + 0.201 * sin(t * 4.43 + d);
         spread = d * 0.256 * wind;
-      } else if ([4, 5, 11, 13].includes(kind) || [rime, architect, astronomer].includes(boss)) {
+      } else if (spellcasters.includes(kind) || spellcastingBosses.includes(boss)) {
         lift = -0.47 - 0.999 * wind + 0.51 * strike;
         spread = d * (0.419 + 0.824 * wind);
       } else if (boss === sovereign) {
@@ -504,39 +587,51 @@ function animate(
       }
     }
   }
-  if (m.maxPart > 0 && m.part <= 0) joints[Guard] = multiply(root, T(0, 0.63, 0, 0, 0, 0, 0.0001));
-  else if (boss === cinder || kind === EnemyId.Shieldbearer) {
-    // Lower the shield enough to keep the visor readable until the charge.
-    const offset = multiply(
-      body,
-      T(
-        -0.153 + 0.147 * wind,
-        -0.092 + 0.189 * wind + 0.091 * strike,
-        0.072 + 0.126 * strike - brace * 1.563,
-      ),
-    );
-    pose(Guard, offset, [-0.27, 1, 0.362], -0.18 + 0.126 * wind - brace, 0.133 * strike - brace * 1.3);
-  } else joints[Guard] = body;
-  if (kind === EnemyId.SiegeBeast) pose(Orbit, body, [0, 1.39, -0.16], 0, -wind * 0.362 + strike * 0.269);
-  else if (
-    kind === EnemyId.RiftMage ||
-    kind === EnemyId.MirrorWisp ||
-    boss === astronomer ||
-    boss === architect
-  )
-    pose(Orbit, body, [0, 1, 0], t * 0.741 + wind * 0.628);
-  if (
-    kind === EnemyId.MirrorWisp ||
-    boss === mill ||
-    boss === rime ||
-    boss === astronomer ||
-    boss === architect
-  ) {
-    const y = boss === architect || boss === mill ? 1.18 : kind === EnemyId.MirrorWisp ? 1 : 1.332;
-    const speed = boss === mill ? 1.199 : boss === rime ? 0.171 : 0.381;
-    pose(Wheel, body, [0, y, 0], 0, 0, t * speed + wind * (boss === mill ? TAU : PI * 0.5));
-  }
+  animateEquipment(m, root, body, joints, pose, t, wind, strike, brace);
   return { root, joints, ramp };
+}
+
+function drawStatus(stage: Stage, mob: Enemy, root: M, t: number) {
+  const { kind: k, boss: b } = mob;
+  if (mob.elite) {
+    const color = elements[mob.element] ?? sun;
+    stage.draw(
+      'elite-crown',
+      (s) => {
+        for (let i = 0; i < 5; i++)
+          s.group(T(0, 0, 0, (TAU * i) / 5), () =>
+            s.crystal([0, 0, 0.212], 0.052, 0.228, 0xffffff, Mat.Light, 4),
+          );
+      },
+      multiply(root, T(0, 2.073 + 0.032 * sin(t * 4), 0, t)),
+      color,
+    );
+  }
+  if (mob.shield && k !== EnemyId.Shieldbearer && b !== cinder) {
+    stage.draw(
+      'foe-barrier',
+      (s) => s.oval([0, 1, 0], [0.857, 1.157, 0.882], 0xffffff, Mat.Crystal, 12, 8, false),
+      root,
+      k === EnemyId.MirrorWisp ? lilac : sun,
+      0.187 + 0.052 * sin(t * 6),
+      'translucent',
+    );
+  }
+  if (mob.frozen) {
+    stage.draw(
+      'foe-ice',
+      (s) => {
+        for (let j = 0; j < 5; j++)
+          s.group(T(0, 0, 0, (TAU * j) / 5, 0.274), () =>
+            s.crystal([0, 0.398, 0.401], 0.147, 0.937 + (j % 3) * 0.214, frost),
+          );
+      },
+      root,
+      0xffffff,
+      0.82,
+      'translucent',
+    );
+  }
 }
 
 /** Assemble the same rig for the field, boss entrance and codex turntable. */
@@ -593,7 +688,7 @@ export function drawEnemy(
   if (!pose) return;
   const { root, joints, ramp } = pose;
   if ((k === EnemyId.Golem || b === molten || b === mill) && detail)
-    shadowFeet(stage, camera, joints, 1, r, mob.yaw, mob.y, !!options.inspect, false, ramp);
+    shadowFeet(stage, camera, joints, EnemyId.Brute, r, mob.yaw, mob.y, !!options.inspect, false, ramp);
   if ((k === EnemyId.Assassin || ashClan(k) || armored(k, b) || onFourLegs(k, b)) && detail)
     shadowFeet(stage, camera, joints, k, r, mob.yaw, mob.y, !!options.inspect, onFourLegs(k, b), ramp);
   if (options.inspect && !mob.flying)
@@ -626,45 +721,7 @@ export function drawEnemy(
   );
   if (!fx || hidden) return;
   rememberPose(camera, mob, root, joints, key, body, tintColor, detail, h, r);
-  if (mob.elite) {
-    const color = elements[mob.element] ?? sun;
-    stage.draw(
-      'elite-crown',
-      (s) => {
-        for (let i = 0; i < 5; i++)
-          s.group(T(0, 0, 0, (TAU * i) / 5), () =>
-            s.crystal([0, 0, 0.212], 0.052, 0.228, 0xffffff, Mat.Light, 4),
-          );
-      },
-      multiply(root, T(0, 2.073 + 0.032 * sin(t * 4), 0, t)),
-      color,
-    );
-  }
-  if (mob.shield && k !== EnemyId.Shieldbearer && b !== cinder) {
-    stage.draw(
-      'foe-barrier',
-      (s) => s.oval([0, 1, 0], [0.857, 1.157, 0.882], 0xffffff, Mat.Crystal, 12, 8, false),
-      root,
-      k === EnemyId.MirrorWisp ? lilac : sun,
-      0.187 + 0.052 * sin(t * 6),
-      'translucent',
-    );
-  }
-  if (mob.frozen) {
-    stage.draw(
-      'foe-ice',
-      (s) => {
-        for (let j = 0; j < 5; j++)
-          s.group(T(0, 0, 0, (TAU * j) / 5, 0.274), () =>
-            s.crystal([0, 0.398, 0.401], 0.147, 0.937 + (j % 3) * 0.214, frost),
-          );
-      },
-      root,
-      0xffffff,
-      0.82,
-      'translucent',
-    );
-  }
+  drawStatus(stage, mob, root, t);
   if (mob.tell > 0) {
     const heat = 1 - clamp(mob.tell / (b >= 0 ? 59 : 27));
     const center = at(joints[Torso] ?? root, [0, 1.187, 0.28]);

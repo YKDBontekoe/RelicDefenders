@@ -317,6 +317,83 @@ export function faceSpace(id: number) {
     big ? 1.035 : 1,
   );
 }
+function cheek(s: Sculpt, id: number, c: number, style: number, d: number, deep: number, pale: number) {
+  const big = id === EnemyId.Brute;
+  // Heavy supraorbital ridges and high zygomatic arches separate the
+  // eye sockets. Paint follows the face around the corner of each cheek.
+  sweep(
+    s,
+    [
+      [d * 0.009, 0.046, 0.174, 0.028],
+      [d * 0.047, 0.053, 0.186, 0.039, 0.037],
+      [d * 0.124, 0.077, 0.156, 0.042, 0.034],
+      [d * 0.162, 0.082, 0.117, 0.034],
+      [d * 0.185, 0.116, 0.044, 0],
+    ],
+    deep,
+    Mat.Skin,
+    9,
+    tint(c, 1.21),
+  );
+  sweep(
+    s,
+    [
+      [d * 0.006, 0.047, 0.189, 0.007],
+      [d * 0.069, 0.059, 0.219, 0.009],
+      [d * 0.134, 0.079, 0.18, 0.011],
+      [d * 0.161, 0.085, 0.131, 0],
+    ],
+    c,
+    Mat.Skin,
+    6,
+    pale,
+  );
+  sweep(
+    s,
+    [
+      [d * 0.04, -0.033, 0.169, 0.02],
+      [d * 0.103, -0.046, 0.164, 0.03],
+      [d * 0.163, -0.025, 0.136, 0.04],
+      [d * 0.197, -0.017, 0.086, 0.029],
+      [d * 0.184, 0.017, 0.041, 0],
+    ],
+    deep,
+    Mat.Skin,
+    7,
+    tint(c, 1.32),
+  );
+  const paint =
+    style === 1
+      ? bone
+      : style === 2
+        ? 0x2d233b
+        : big
+          ? 0x362231
+          : id === EnemyId.StormDrummer
+            ? 0x594076
+            : 0xa52b22;
+  s.quad(
+    [d * 0.088, -0.032, 0.197],
+    [d * 0.138, -0.019, 0.194],
+    [d * 0.151, -0.049, 0.183],
+    [d * 0.119, -0.078, 0.195],
+    paint,
+    Mat.Paint,
+  );
+  s.tri([d * 0.144, -0.016, 0.185], [d * 0.17, -0.004, 0.166], [d * 0.169, -0.072, 0.154], paint);
+  if (d === 1) {
+    s.quad(
+      [0.106, 0.139, 0.129],
+      [0.122, 0.132, 0.114],
+      [0.117, 0.067, 0.197],
+      [0.101, 0.062, 0.197],
+      bronze,
+      Mat.Skin,
+    );
+    sliver(s, [0.105, 0.061, 0.202], [0.099, 0.028, 0.199], 0.012, bruise, Mat.Skin);
+  }
+}
+
 function face(s: Sculpt, id: number, c: number, style: number) {
   const big = id === EnemyId.Brute;
   const deep = tint(c, 0.47),
@@ -346,79 +423,7 @@ function face(s: Sculpt, id: number, c: number, style: number) {
         if (id !== EnemyId.Saboteur)
           fieryEye(s, [d * 0.091, 0.002, 0.171], 0.054, 0.021, d, big ? ember : fire, 0.312, 0.369);
         if (s.detail) {
-          // Heavy supraorbital ridges and high zygomatic arches separate the
-          // eye sockets. Paint follows the face around the corner of each cheek.
-          sweep(
-            s,
-            [
-              [d * 0.009, 0.046, 0.174, 0.028],
-              [d * 0.047, 0.053, 0.186, 0.039, 0.037],
-              [d * 0.124, 0.077, 0.156, 0.042, 0.034],
-              [d * 0.162, 0.082, 0.117, 0.034],
-              [d * 0.185, 0.116, 0.044, 0],
-            ],
-            deep,
-            Mat.Skin,
-            9,
-            tint(c, 1.21),
-          );
-          sweep(
-            s,
-            [
-              [d * 0.006, 0.047, 0.189, 0.007],
-              [d * 0.069, 0.059, 0.219, 0.009],
-              [d * 0.134, 0.079, 0.18, 0.011],
-              [d * 0.161, 0.085, 0.131, 0],
-            ],
-            c,
-            Mat.Skin,
-            6,
-            pale,
-          );
-          sweep(
-            s,
-            [
-              [d * 0.04, -0.033, 0.169, 0.02],
-              [d * 0.103, -0.046, 0.164, 0.03],
-              [d * 0.163, -0.025, 0.136, 0.04],
-              [d * 0.197, -0.017, 0.086, 0.029],
-              [d * 0.184, 0.017, 0.041, 0],
-            ],
-            deep,
-            Mat.Skin,
-            7,
-            tint(c, 1.32),
-          );
-          const paint =
-            style === 1
-              ? bone
-              : style === 2
-                ? 0x2d233b
-                : big
-                  ? 0x362231
-                  : id === EnemyId.StormDrummer
-                    ? 0x594076
-                    : 0xa52b22;
-          s.quad(
-            [d * 0.088, -0.032, 0.197],
-            [d * 0.138, -0.019, 0.194],
-            [d * 0.151, -0.049, 0.183],
-            [d * 0.119, -0.078, 0.195],
-            paint,
-            Mat.Paint,
-          );
-          s.tri([d * 0.144, -0.016, 0.185], [d * 0.17, -0.004, 0.166], [d * 0.169, -0.072, 0.154], paint);
-          if (d === 1) {
-            s.quad(
-              [0.106, 0.139, 0.129],
-              [0.122, 0.132, 0.114],
-              [0.117, 0.067, 0.197],
-              [0.101, 0.062, 0.197],
-              bronze,
-              Mat.Skin,
-            );
-            sliver(s, [0.105, 0.061, 0.202], [0.099, 0.028, 0.199], 0.012, bruise, Mat.Skin);
-          }
+          cheek(s, id, c, style, d, deep, pale);
         }
         // The upper lip is a paired muscle, with a central crease.
         sweep(
@@ -616,6 +621,44 @@ export function marchLegs(s: Sculpt, id: number, pants: number, cloth: number, p
     });
   }
 }
+function pectorals(s: Sculpt, c: number) {
+  for (const d of sides) {
+    // Separate pectoral planes and a sloping trapezius, with a value change
+    // along the bottom to ground them on the rib cage.
+    sweep(
+      s,
+      [
+        [0.011 * d, 1.266, 0.201, 0.094, 0.035],
+        [0.099 * d, 1.271, 0.212, 0.12, 0.083],
+        [0.224 * d, 1.279, 0.178, 0.113, 0.073],
+        [0.298 * d, 1.348, 0.09, 0.024, 0.021],
+      ],
+      tint(c, 0.877),
+      Mat.Skin,
+      10,
+      tint(c, 1.17),
+    );
+    sweep(
+      s,
+      [
+        [d * 0.068, 1.456, 0.09, 0.084],
+        [d * 0.167, 1.42, 0.054, 0.091],
+        [d * 0.312, 1.333, 0.019, 0.071],
+      ],
+      tint(c, 0.846),
+      Mat.Skin,
+      8,
+      c,
+    );
+    if (s.detail)
+      for (let j = 0; j < 3; j++) {
+        const y = 1.094 - 0.083 * j;
+        const z = 0.157 - 0.027 * j;
+        s.oval([d * 0.058, y, z], [0.064, 0.061, 0.041], tint(c, 0.647), Mat.Skin, 7, 5, true, c);
+      }
+  }
+}
+
 function torso(s: Sculpt, id: number, c: number, cloth: number) {
   const big = id === EnemyId.Brute,
     scale = big ? 1.298 : 1;
@@ -645,41 +688,7 @@ function torso(s: Sculpt, id: number, c: number, cloth: number) {
         undefined,
         ([x, y, z], a) => [x, y - 0.018 * sin(a * 2) ** 2, z + (z > 0 ? 0.024 * sin(a * 3) ** 2 : 0)],
       );
-      for (const d of sides) {
-        // Separate pectoral planes and a sloping trapezius, with a value change
-        // along the bottom to ground them on the rib cage.
-        sweep(
-          s,
-          [
-            [0.011 * d, 1.266, 0.201, 0.094, 0.035],
-            [0.099 * d, 1.271, 0.212, 0.12, 0.083],
-            [0.224 * d, 1.279, 0.178, 0.113, 0.073],
-            [0.298 * d, 1.348, 0.09, 0.024, 0.021],
-          ],
-          tint(c, 0.877),
-          Mat.Skin,
-          10,
-          tint(c, 1.17),
-        );
-        sweep(
-          s,
-          [
-            [d * 0.068, 1.456, 0.09, 0.084],
-            [d * 0.167, 1.42, 0.054, 0.091],
-            [d * 0.312, 1.333, 0.019, 0.071],
-          ],
-          tint(c, 0.846),
-          Mat.Skin,
-          8,
-          c,
-        );
-        if (s.detail)
-          for (let j = 0; j < 3; j++) {
-            const y = 1.094 - 0.083 * j;
-            const z = 0.157 - 0.027 * j;
-            s.oval([d * 0.058, y, z], [0.064, 0.061, 0.041], tint(c, 0.647), Mat.Skin, 7, 5, true, c);
-          }
-      }
+      pectorals(s, c);
       form(
         s,
         [

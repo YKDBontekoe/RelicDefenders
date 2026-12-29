@@ -80,8 +80,22 @@ const rareTones = [
   0x54defa, 0x459baa, 0x8ddbef, 0x75df8c, 0x758aff, 0xa680fb, 0x5ca7ed, 0xc379d6, 0x669752, 0x3eaaa8,
   0x8647cc, 0x357575, 0xe59a50, 0x8a6ac9, 0x614bbe,
 ];
-export const flying = (id: number) => [0, 1, 4, 10, 13, 14].includes(id);
-export const quadruped = (id: number) => [2, 6, 8, 12].includes(id);
+const fliers: readonly number[] = [
+  CompanionId.BabyDragon,
+  CompanionId.MechanicalOwl,
+  CompanionId.Phoenix,
+  CompanionId.GlassMoth,
+  CompanionId.FrostFinch,
+  CompanionId.RiftRay,
+];
+export const flying = (id: number) => fliers.includes(id);
+const fourLegged: readonly number[] = [
+  CompanionId.SpiritFox,
+  CompanionId.ThunderWolf,
+  CompanionId.MossStag,
+  CompanionId.EmberLynx,
+];
+export const quadruped = (id: number) => fourLegged.includes(id);
 export function coat({ kind, stage = 0, rare = false }: Companion): Coat {
   const [main, dark, light, accent, eye] = colors[kind] ?? colors[0];
   return {

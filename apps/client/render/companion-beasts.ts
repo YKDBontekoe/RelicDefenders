@@ -1,3 +1,4 @@
+import { AccessoryId } from '../../../packages/progression/catalog';
 import { CompanionId } from '../../../packages/content/ids';
 import {
   type V,
@@ -273,6 +274,63 @@ function crown(s: Sculpt, p: Coat) {
         );
       });
 }
+function muzzle(s: Sculpt, p: Coat) {
+  const { id, dark, light } = p;
+  const wolf = id === CompanionId.ThunderWolf,
+    fox = id === CompanionId.SpiritFox,
+    otter = id === CompanionId.TideOtter;
+  const z = wolf ? 0.298 : id === CompanionId.MossStag ? 0.281 : fox ? 0.258 : 0.231;
+  for (const d of sides) {
+    oval(
+      s,
+      [0.043 * d, -0.089, z - 0.036],
+      [otter ? 0.092 : 0.069, 0.052, wolf || id === CompanionId.MossStag ? 0.091 : 0.085],
+      light,
+    );
+    if (otter || id === CompanionId.EmberLynx)
+      for (let i = 0; i < 3; i++) {
+        flute(
+          s,
+          [
+            [0.074 * d, -0.09 + i * 0.014, z + 0.038],
+            [0.149 * d, -0.098 + i * 0.021, z + 0.02],
+            [0.267 * d, -0.124 + i * 0.037, z + 0.09],
+          ],
+          (t) => 0.0039 * (1 - 0.95 * t),
+          pearl,
+          Mat.Fur,
+        );
+      }
+  }
+  oval(s, [0, -0.052, z + 0.047], [otter ? 0.054 : 0.043, 0.028, 0.028], dark, Mat.Paint, black);
+  oval(s, [0.012, -0.042, z + 0.07], [0.009, 0.005, 0.006], pearl, Mat.Paint);
+  oval(s, [0, -0.121, z - 0.017], [0.076, 0.038, 0.058], light);
+  for (const d of sides) {
+    flute(
+      s,
+      [
+        [0, -0.112, z + 0.046],
+        [d * 0.026, -0.128, z + 0.039],
+        [d * 0.061, -0.117, z + 0.027],
+      ],
+      (t) => 0.0051 * (1.16 - 0.537 * t),
+      black,
+      Mat.Paint,
+    );
+    if ((otter || id === CompanionId.EmberLynx) && s.detail)
+      for (let j = 0; j < 3; j++)
+        s.oval(
+          [d * (0.059 + 0.02 * j), -0.085 - 0.013 * (j % 2), z + 0.046 - 0.007 * j],
+          [0.006, 0.006, 0.005],
+          dark,
+          Mat.Paint,
+          5,
+          3,
+        );
+  }
+  if (otter || wolf) oval(s, [0, -0.139, z + 0.036], [0.025, 0.023, 0.017], peach, Mat.Skin);
+}
+
 export function face(s: Sculpt, p: Coat, acc: number) {
   const { id, main, dark, light, accent, eye: iris, age } = p;
   s.bind(B.head, () =>
@@ -351,56 +409,7 @@ export function face(s: Sculpt, p: Coat, acc: number) {
             s.rod([0.112 * d, -0.088, 0.296], [0.107 * d, -0.145, 0.308], 0.02, pearl, Mat.Paint, 0.002);
           }
         } else {
-          const z = wolf ? 0.298 : id === CompanionId.MossStag ? 0.281 : fox ? 0.258 : 0.231;
-          for (const d of sides) {
-            oval(
-              s,
-              [0.043 * d, -0.089, z - 0.036],
-              [otter ? 0.092 : 0.069, 0.052, wolf || id === CompanionId.MossStag ? 0.091 : 0.085],
-              light,
-            );
-            if (otter || id === CompanionId.EmberLynx)
-              for (let i = 0; i < 3; i++) {
-                flute(
-                  s,
-                  [
-                    [0.074 * d, -0.09 + i * 0.014, z + 0.038],
-                    [0.149 * d, -0.098 + i * 0.021, z + 0.02],
-                    [0.267 * d, -0.124 + i * 0.037, z + 0.09],
-                  ],
-                  (t) => 0.0039 * (1 - 0.95 * t),
-                  pearl,
-                  Mat.Fur,
-                );
-              }
-          }
-          oval(s, [0, -0.052, z + 0.047], [otter ? 0.054 : 0.043, 0.028, 0.028], dark, Mat.Paint, black);
-          oval(s, [0.012, -0.042, z + 0.07], [0.009, 0.005, 0.006], pearl, Mat.Paint);
-          oval(s, [0, -0.121, z - 0.017], [0.076, 0.038, 0.058], light);
-          for (const d of sides) {
-            flute(
-              s,
-              [
-                [0, -0.112, z + 0.046],
-                [d * 0.026, -0.128, z + 0.039],
-                [d * 0.061, -0.117, z + 0.027],
-              ],
-              (t) => 0.0051 * (1.16 - 0.537 * t),
-              black,
-              Mat.Paint,
-            );
-            if ((otter || id === CompanionId.EmberLynx) && s.detail)
-              for (let j = 0; j < 3; j++)
-                s.oval(
-                  [d * (0.059 + 0.02 * j), -0.085 - 0.013 * (j % 2), z + 0.046 - 0.007 * j],
-                  [0.006, 0.006, 0.005],
-                  dark,
-                  Mat.Paint,
-                  5,
-                  3,
-                );
-          }
-          if (otter || wolf) oval(s, [0, -0.139, z + 0.036], [0.025, 0.023, 0.017], peach, Mat.Skin);
+          muzzle(s, p);
           // Different crest silhouettes are visible while the pet looks directly forward.
           if (id === CompanionId.MossStag) {
             for (const d of sides) {
@@ -473,7 +482,7 @@ export function face(s: Sculpt, p: Coat, acc: number) {
               );
             }
           }
-          if (!otter && age && acc !== 2 && acc !== 3) {
+          if (!otter && age && acc !== AccessoryId.Circlet && acc !== AccessoryId.Goggles) {
             s.crystal([0, 0.119, 0.19], 0.027, 0.084, brass, Mat.Brass, 4);
             s.crystal([0, 0.119, 0.21], 0.017, 0.049, accent, Mat.Light, 4);
           }
@@ -563,6 +572,26 @@ function legs(s: Sculpt, p: Coat) {
       });
     }
 }
+function otterShell(s: Sculpt, accent: number) {
+  s.group(T(0, 0.276, 0.343, 0, -0.169, -0.092), () => {
+    for (let k = -3; k <= 3; k++) {
+      const f = k * 0.317;
+      s.rod(
+        O,
+        [sin(f) * 0.164, cos(f) * 0.19, 0.013],
+        0.013,
+        k % 2 ? 0xffbc94 : 0xffe4bd,
+        Mat.Paint,
+        0.042,
+        6,
+      );
+    }
+    s.oval([0, 0.038, 0.036], [0.043, 0.041, 0.036], 0xa6ecff, Mat.Crystal);
+    s.oval([0.008, 0.052, 0.069], [0.011, 0.011, 0.007], pearl, Mat.Light, 6, 3);
+  });
+  s.group(T(0, 0.453, 0.134, 0, 0.2), () => s.hoop(O, 0.187, 0.034, accent, Mat.Cloth));
+}
+
 export function body(s: Sculpt, p: Coat) {
   const { id, main, dark, light, accent, age } = p;
   const dragon = id === CompanionId.BabyDragon,
@@ -612,23 +641,7 @@ export function body(s: Sculpt, p: Coat) {
     for (let i = 0; i < 3 + age; i++)
       s.crystal([0, 0.593 - 0.021 * i, -0.107 - i * 0.061], 0.044, 0.103 - 0.009 * i, accent, Mat.Crystal);
   } else if (otter) {
-    s.group(T(0, 0.276, 0.343, 0, -0.169, -0.092), () => {
-      for (let k = -3; k <= 3; k++) {
-        const f = k * 0.317;
-        s.rod(
-          O,
-          [sin(f) * 0.164, cos(f) * 0.19, 0.013],
-          0.013,
-          k % 2 ? 0xffbc94 : 0xffe4bd,
-          Mat.Paint,
-          0.042,
-          6,
-        );
-      }
-      s.oval([0, 0.038, 0.036], [0.043, 0.041, 0.036], 0xa6ecff, Mat.Crystal);
-      s.oval([0.008, 0.052, 0.069], [0.011, 0.011, 0.007], pearl, Mat.Light, 6, 3);
-    });
-    s.group(T(0, 0.453, 0.134, 0, 0.2), () => s.hoop(O, 0.187, 0.034, accent, Mat.Cloth));
+    otterShell(s, accent);
   } else {
     for (const d of sides) {
       const front: V = [d * 0.034, 0.478, 0.218];
