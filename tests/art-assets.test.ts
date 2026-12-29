@@ -44,7 +44,13 @@ import { DetailQueue, trimModels, type DetailJob } from '../apps/client/render/c
 import { muzzle } from '../apps/client/render/actors/weapons';
 import { regionStyle } from '../apps/client/render/world/regions';
 import type { View } from '../apps/client/render/core/api';
-import { advanceStride, footCycle, strideLength, steps, walkSurface } from '../apps/client/render/actors/locomotion';
+import {
+  advanceStride,
+  footCycle,
+  strideLength,
+  steps,
+  walkSurface,
+} from '../apps/client/render/actors/locomotion';
 import type { Stage } from '../apps/client/render/core/pipeline';
 import { defaultAppearance } from '../packages/progression/catalog';
 import { npcs, classes, maps } from '../packages/content';

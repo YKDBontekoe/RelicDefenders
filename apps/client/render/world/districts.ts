@@ -2,7 +2,22 @@ import { RegionId } from '../../../../packages/content/ids';
 import { street, threshold, shutters, bracket } from './frontage';
 import type { Layout, Solid } from '../../../../packages/content/layout';
 import type { Region } from './regions';
-import { type Sculpt, type V, Mat, T, O, sides, PI, TAU, sin, cos, min, max, tint, blend } from '../core/sculpt';
+import {
+  type Sculpt,
+  type V,
+  Mat,
+  T,
+  O,
+  sides,
+  PI,
+  TAU,
+  sin,
+  cos,
+  min,
+  max,
+  tint,
+  blend,
+} from '../core/sculpt';
 import { iron, wood, ink, brass, edge, cog } from '../actors/weapons';
 import { banner } from './landscape';
 import { chartDeck } from './coast';

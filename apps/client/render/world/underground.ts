@@ -5,7 +5,21 @@ import { arch, lancet } from './gatehouse';
 import { lantern } from './ambient';
 import { gearFrame, wheel } from './machinery';
 import { brass, cog, iron, ink, wood } from '../actors/weapons';
-import { type V, type Sculpt, Mat, O, T, TAU, PI, sin, cos, sides, blend, tint, random } from '../core/sculpt';
+import {
+  type V,
+  type Sculpt,
+  Mat,
+  O,
+  T,
+  TAU,
+  PI,
+  sin,
+  cos,
+  sides,
+  blend,
+  tint,
+  random,
+} from '../core/sculpt';
 
 const copper = 0xb86737;
 const azure = 0x44c9e7;

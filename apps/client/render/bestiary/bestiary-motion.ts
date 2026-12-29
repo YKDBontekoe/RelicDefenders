@@ -1,7 +1,22 @@
 import { EnemyId } from '../../../../packages/content/ids';
 import type { Director } from '../core/camera';
 import type { Stage } from '../core/pipeline';
-import { type M, type V, T, at, PI, TAU, abs, sin, cos, hypot, max, clamp, multiply, pivot } from '../core/sculpt';
+import {
+  type M,
+  type V,
+  T,
+  at,
+  PI,
+  TAU,
+  abs,
+  sin,
+  cos,
+  hypot,
+  max,
+  clamp,
+  multiply,
+  pivot,
+} from '../core/sculpt';
 import { Joint as J } from './bestiary-sculpt';
 import { limb } from './bestiary-raiders';
 import { beastLeg } from './bestiary-hounds';

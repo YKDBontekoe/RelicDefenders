@@ -4,7 +4,13 @@ import type { Stage, Environment } from './pipeline';
 import type { Ghost, View } from './api';
 import type { Effect, Tower } from '../../../../packages/sim/types';
 import { defenses, mortarDeadZone } from '../../../../packages/content';
-import { type Point, type Layout, waterAt, groundAt, approachHeight } from '../../../../packages/content/layout';
+import {
+  type Point,
+  type Layout,
+  waterAt,
+  groundAt,
+  approachHeight,
+} from '../../../../packages/content/layout';
 import {
   type V,
   Mat,

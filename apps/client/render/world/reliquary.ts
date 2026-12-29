@@ -1,4 +1,17 @@
-import { Mat, O, T, TAU, PI, sin, cos, sides, type M, type Recipe, type Sculpt, type V } from '../core/sculpt';
+import {
+  Mat,
+  O,
+  T,
+  TAU,
+  PI,
+  sin,
+  cos,
+  sides,
+  type M,
+  type Recipe,
+  type Sculpt,
+  type V,
+} from '../core/sculpt';
 import { arc, brass, cream, ink } from '../actors/weapons';
 
 /** All distances are metres. The pivot of each piece is the centre of the

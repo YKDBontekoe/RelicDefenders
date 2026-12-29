@@ -9,7 +9,21 @@ import { leaf, lily, peonies } from './gardens';
 import { banner, tuft } from './landscape';
 import { chandelier, lantern, mote, halo } from './ambient';
 import { brass, edge, iron, wood } from '../actors/weapons';
-import { type V, type Sculpt, Mat, O, T, TAU, PI, sin, cos, sides, blend, tint, random } from '../core/sculpt';
+import {
+  type V,
+  type Sculpt,
+  Mat,
+  O,
+  T,
+  TAU,
+  PI,
+  sin,
+  cos,
+  sides,
+  blend,
+  tint,
+  random,
+} from '../core/sculpt';
 
 // Inlaid threads go across the individual treads, ending just inside
 // the stair nosings so the leading edge remains easy to judge.

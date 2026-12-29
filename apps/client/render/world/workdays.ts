@@ -23,7 +23,20 @@ import {
   sum,
   sides,
 } from '../core/sculpt';
-import { brass, steel, ink, iron, edge, arc, ember, wood, cream, flask, cog, shield } from '../actors/weapons';
+import {
+  brass,
+  steel,
+  ink,
+  iron,
+  edge,
+  arc,
+  ember,
+  wood,
+  cream,
+  flask,
+  cog,
+  shield,
+} from '../actors/weapons';
 import { chandelier, contact, halo, lantern, mote, fire } from './ambient';
 import { drawPet } from '../companions/companions';
 

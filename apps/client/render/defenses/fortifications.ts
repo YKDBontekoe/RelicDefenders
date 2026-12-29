@@ -65,7 +65,20 @@ import {
   hypot,
 } from '../core/sculpt';
 import { contact, halo, mote } from '../world/ambient';
-import { brass, edge, cream, arc, ember, steel, iron, ink, wood, cog, bolt, elements } from '../actors/weapons';
+import {
+  brass,
+  edge,
+  cream,
+  arc,
+  ember,
+  steel,
+  iron,
+  ink,
+  wood,
+  cog,
+  bolt,
+  elements,
+} from '../actors/weapons';
 
 type TowerOptions = {
   inspect?: boolean;

@@ -1,6 +1,20 @@
 import { DefenseId } from '../../../../packages/content/ids';
 import type { Tower } from '../../../../packages/sim/types';
-import { PI, TAU, T, at, clamp, cos, multiply, pivot, segment, sides, sin, type M, type V } from '../core/sculpt';
+import {
+  PI,
+  TAU,
+  T,
+  at,
+  clamp,
+  cos,
+  multiply,
+  pivot,
+  segment,
+  sides,
+  sin,
+  type M,
+  type V,
+} from '../core/sculpt';
 import { gunSettings } from './turret-forge';
 
 // Bind-pose coordinates. Slots are reused across mutually exclusive recipes.

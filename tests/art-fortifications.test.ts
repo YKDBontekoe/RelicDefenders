@@ -20,7 +20,18 @@ import { shellPosition } from '../apps/client/render/core/effects';
 import { exhibitTower } from '../apps/client/render/world/exhibits';
 import { coverage } from '../apps/client/render/core/indicators';
 import { DAY, type Stage } from '../apps/client/render/core/pipeline';
-import { ID, T, at, build, sub, sides, O, UP, type Geometry, type V } from '../apps/client/render/core/sculpt';
+import {
+  ID,
+  T,
+  at,
+  build,
+  sub,
+  sides,
+  O,
+  UP,
+  type Geometry,
+  type V,
+} from '../apps/client/render/core/sculpt';
 import { mapSector } from '../apps/client/play/tacticalMarkers';
 import { defenseModels, upgrades, placementProfile, reachText } from '../apps/client/play/defensePlacement';
 

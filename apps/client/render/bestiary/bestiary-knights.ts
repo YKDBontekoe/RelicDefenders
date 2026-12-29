@@ -1,5 +1,20 @@
 import { EnemyId, BossId } from '../../../../packages/content/ids';
-import { type Sculpt, type V, T, O, PI, TAU, Mat, sides, sin, cos, abs, tint, blend, lerp } from '../core/sculpt';
+import {
+  type Sculpt,
+  type V,
+  T,
+  O,
+  PI,
+  TAU,
+  Mat,
+  sides,
+  sin,
+  cos,
+  abs,
+  tint,
+  blend,
+  lerp,
+} from '../core/sculpt';
 import {
   Joint as J,
   black,

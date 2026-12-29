@@ -30,7 +30,13 @@ import type { Director } from './camera';
 import type { Region } from '../world/regions';
 import { type V, T, Mat, PI, point, hypot, atan2, clamp, sin, cos, min, max, sub, lerp } from './sculpt';
 import { displayHero, actor } from '../actors/actors';
-import { advanceStride, Traversal, travelResetDistance, walkSurface, type Stride } from '../actors/locomotion';
+import {
+  advanceStride,
+  Traversal,
+  travelResetDistance,
+  walkSurface,
+  type Stride,
+} from '../actors/locomotion';
 type Mission = Extract<View, { mode: 'mission' }>;
 /** Apply one visibility threshold to the entire articulated model, its
  * weapon and attachments. Game cues and targeting stay independent. */
