@@ -173,7 +173,11 @@ The regional boss arrives on wave four. Each room has its own best time per diff
 
 **Wave chests open automatically.** Each nonfinal wave gives two items on Normal. Keep the Heartstone unharmed or stay on your feet for a third item of at least Uncommon quality. Do both to get a fourth item of at least Rare quality. Each defender's downs count separately. In Survival, stay up for Silver and take no health damage for Gold. Victory adds three Uncommon or better items.
 
-**Read the inventory grid.** Each tile shows the item above its rarity symbol and level. The small mark on the right identifies a locked, equipped, vaulted or listed item. In **Codex → Weapons** or **Armor**, use **Model variant** to compare the standard finish with Legendary, Mythic, Ascendant and Divine. Drag the model to see the details on both faces. Your teammates see the finish on your equipped weapon.
+**Read the inventory grid.** Each tile shows the item above its rarity symbol and level. The mark at the bottom right identifies a locked, equipped, vaulted or listed item. A green arrow at the top left means the item could be an upgrade.
+
+**Preview a finish.** In **Codex → Weapons** or **Armor**, use **Model variant** to compare the standard finish with Legendary, Mythic, Ascendant and Divine. Drag the model to see both faces. Your teammates see the finish on your equipped weapon.
+
+![A Legendary sword and shield, Divine daggers, an Ascendant staff and a Mythic bow equipped on four heroes](images/equipped-weapons.jpg)
 
 **Pick up equipment yourself.** Point at an item for a comparison against your current gear. The card shows the item's stats and the change to your build, including set bonuses. Green means a gain and red means a loss. Approach within 3.5 metres with a clear path, then press **F** or tap the interaction button. Use **]**, the wheel or **Next** to cycle overlapping items. On touch screens, **Inspect** expands the card. The highlighted item is the one you will collect.
 

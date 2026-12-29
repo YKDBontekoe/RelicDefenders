@@ -88,6 +88,12 @@ async function inspectItems() {
     const art = slot.querySelector<HTMLElement>('.equipment')!;
     const b = slot.getBoundingClientRect(),
       a = art.getBoundingClientRect();
+    if (slot === slots[0]) {
+      const panel = slot.closest('.buildRail')!.getBoundingClientRect();
+      const grid = slot.parentElement!.getBoundingClientRect();
+      if (b.top < Math.max(panel.top, grid.top) || b.bottom > Math.min(panel.bottom, grid.bottom))
+        errors.push('First row of inventory clipped at ' + b.bottom);
+    }
     const status = slot.querySelectorAll('.rarityMark, .gearLevel, :scope > svg');
     const upgrade = slot.querySelector('.upgradeMark')?.getBoundingClientRect();
     if (upgrade && (upgrade.left < b.left || upgrade.top < b.top || upgrade.bottom > a.top + a.height / 2))

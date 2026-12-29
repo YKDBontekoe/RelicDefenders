@@ -49,6 +49,16 @@
 .inventoryTabs .tabs button {
   flex: none;
 }
+/* Leave a full row of gear, including the status strip, on short phones. */
+@media (max-width: 519px) {
+  .shell .inventoryTabs .tabs {
+    grid-template-columns: repeat(4, auto);
+  }
+  .shell .inventoryTabs .tabs button {
+    padding-inline: 0.18rem;
+    font-size: clamp(0.85rem, 3.65vw, 0.95rem);
+  }
+}
 .inventoryTools,
 .lootTools,
 .resources .wrap {
