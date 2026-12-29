@@ -2,6 +2,8 @@ export * from './types';
 export * from './catalog';
 export * from './skills';
 export * from './loot';
+export * from './curses';
+export * from './merchant';
 export * from './build';
 export * from './collection';
 export * from './profile';

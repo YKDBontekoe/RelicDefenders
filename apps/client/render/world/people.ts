@@ -60,14 +60,9 @@ export function routine(id: number, t: number, attention: number): Routine {
   const cycle = (t % 4.6) / 4.6;
   const explain = attention * (0.318 + 0.682 * smooth(0.522 + 0.475 * gesture));
   const idle = 1 - attention;
-  const gestureLeft = T(
-    -0.337 - 0.054 * explain,
-    1.094 + lift + 0.233 * explain,
-    0.299 + 0.112 * explain,
-    -0.971 - 0.25 * explain,
-    -0.091 - 0.38 * explain,
-    -0.411 - 0.165 * gesture,
-  );
+  const gestureLeft = greeting(lift, explain, gesture);
+  if (id === FacilityId.CursedMerchant)
+    return vesperRoutine(t, gestureLeft, lift, wave, gesture, idle, cycle);
   let left = T(-0.256, 1.001, 0.15),
     right = T(0.234, 1.14, 0.289);
   let tool = T(),
@@ -506,24 +501,7 @@ export function attendant(
     stage.light(at(root, [0.773, 2.117, 0.949]), 0xffdbb1, 2.44, 1.081 * speaking);
     stage.light(at(root, [-0.875, 1.824, -0.492]), 0x87c9ff, 1.758, 1.189 * speaking);
   }
-  if (accent) {
-    const color = id === FacilityId.Marketplace ? edge : id === FacilityId.ArcaneLibrary ? 0xc579ff : arc;
-    halo(
-      stage,
-      lens,
-      accent,
-      id === FacilityId.Marketplace ? 0.149 : 0.47,
-      color,
-      id === FacilityId.Marketplace ? 0.479 : 0.247,
-    );
-    if (id !== FacilityId.Marketplace && !e.low)
-      for (let i = 0; i < 8; i++) {
-        const k = i * 2.399 + t * 0.93;
-        const y = (i * 0.417 + t * 0.41) % 1;
-        const a = sum(accent, [0.224 * cos(k), -0.093 + 0.319 * y, 0.183 * sin(k)] as V);
-        mote(stage, a, 0.012, color, sin(PI * y));
-      }
-  }
+  if (accent) accentLight(stage, lens, e, id, t, accent);
   if (id === FacilityId.Blacksmith) {
     const hit = at(root, [0.276, 0.958, 0.567]);
     halo(stage, lens, hit, 0.344, ember, 0.497);
@@ -543,4 +521,63 @@ export function attendant(
       }
     }
   }
+}
+
+function greeting(lift: number, explain: number, gesture: number) {
+  return T(
+    -0.337 - 0.054 * explain,
+    1.094 + lift + 0.233 * explain,
+    0.299 + 0.112 * explain,
+    -0.971 - 0.25 * explain,
+    -0.091 - 0.38 * explain,
+    -0.411 - 0.165 * gesture,
+  );
+}
+// Vesper raises a suspended relic, then turns it back toward the player.
+function vesperRoutine(
+  t: number,
+  left: M,
+  lift: number,
+  wave: number,
+  gesture: number,
+  idle: number,
+  cycle: number,
+): Routine {
+  const offer = smooth((cycle - 0.33) / 0.24) * (1 - smooth((cycle - 0.65) / 0.28));
+  const reach = 0.062 * wave + 0.143 * offer;
+  const p: V = [0.329 + 0.041 * wave, 1.337 + reach + lift, 0.36 + 0.035 * gesture];
+  return {
+    left,
+    right: T(p[0], p[1] - 0.183, p[2] - 0.049, -0.24, -0.26, 1.57),
+    tool: T(...p, t * 0.789, 0.21 * gesture),
+    motion: T(...p, -t * 1.491, 0.43 * wave),
+    torso: 0.049 + 0.051 * offer,
+    turn: -0.101,
+    gaze: 0.259 * idle * (1 - offer),
+    angle: 0.221,
+    accent: p,
+  };
+}
+function accentLight(stage: Stage, lens: Director, e: Environment, id: number, t: number, accent: V) {
+  const color =
+    id === FacilityId.Marketplace
+      ? edge
+      : id === FacilityId.ArcaneLibrary || id === FacilityId.CursedMerchant
+        ? 0xc579ff
+        : arc;
+  halo(
+    stage,
+    lens,
+    accent,
+    id === FacilityId.Marketplace ? 0.149 : 0.47,
+    color,
+    id === FacilityId.Marketplace ? 0.479 : 0.247,
+  );
+  if (id !== FacilityId.Marketplace && !e.low)
+    for (let i = 0; i < 8; i++) {
+      const k = i * 2.399 + t * 0.93;
+      const y = (i * 0.417 + t * 0.41) % 1;
+      const a = sum(accent, [0.224 * cos(k), -0.093 + 0.319 * y, 0.183 * sin(k)] as V);
+      mote(stage, a, 0.012, color, sin(PI * y));
+    }
 }

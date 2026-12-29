@@ -164,13 +164,36 @@ export function piping(
   const path = Array.from({ length: n + 1 }, (_, i) => f(i / n));
   flute(s, path, r, c, mat, 1, [0, 0, 1], 5, 1);
 }
-export function tab(s: Sculpt, path: V[], w: number, c: number, trim: number) {
+export function tab(s: Sculpt, path: V[], w: number, c: number, trim: number, hide = false) {
   const center = (t: number) => curve(path, t);
   const line = (u: number, t: number): V => {
     const axis = unit(sub(center(t + 0.001), center(t - 0.001)));
     const side = unit(cross(axis, [0, 0, 1]));
     return sum(sum(center(t), scale(side, w * (u - 0.5))), [0, 0, 0.005 * sin(PI * u)]);
   };
-  s.patch(5, path.length * 3, line, (u, _v) => tint(c, 0.75 + 0.27 * sin(PI * u)), Mat.Cloth);
-  if (s.detail) for (const edge of [0, 1]) piping(s, path.length * 2, (t) => line(edge, t), 0.003, trim);
+  s.patch(
+    5,
+    path.length * 3,
+    line,
+    (u, _v) => tint(c, 0.75 + 0.27 * sin(PI * u)),
+    hide ? Mat.Leather : Mat.Cloth,
+  );
+  if (!s.detail) return;
+  for (const edge of [0, 1]) {
+    piping(s, path.length * 2, (t) => line(edge, t), hide ? 0.002 : 0.003, trim);
+    if (!hide || s.detail < 2) continue;
+    // Two facets catch the thread highlight. The strap closes the hidden
+    // underside so there is no need to tessellate a cylinder at each stitch.
+    const inset = mix(edge, 0.5, 0.25);
+    const thread = 0.00155 / w;
+    const crown = (t: number) => sum(line(inset, t), [0, 0, 0.0018]);
+    for (let i = 0; i < 17; i++) {
+      const t = (i + 0.2) / 17;
+      const end = t + 0.034;
+      const a = crown(t),
+        b = crown(end);
+      s.quad(line(inset - thread, t), a, b, line(inset - thread, end), tint(trim, 1.4), Mat.Cloth);
+      s.quad(a, line(inset + thread, t), line(inset + thread, end), b, trim, Mat.Cloth);
+    }
+  }
 }

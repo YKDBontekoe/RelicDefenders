@@ -13,8 +13,13 @@ export function verifyRun(run: Trial, result: 'victory' | 'extract' | 'defeat' =
   for (const item of loot) assert.ok(!publicData.includes(item.id), 'loot stays private');
   for (const [index, p] of s.players.entries()) {
     const inbox = rewards.filter((r) => r.playerId === p.id);
-    const final = inbox.at(-1)!;
+    const final = inbox.filter((r) => r.result !== 'pickup').at(-1)!;
     assert.equal(final.result, result);
+    for (const grant of inbox.slice(inbox.indexOf(final) + 1)) {
+      assert.equal(result, 'victory');
+      assert.equal(grant.result, 'pickup');
+      assert.equal(grant.xp + grant.gold + grant.essence + grant.crystals + grant.valor, 0);
+    }
     assert.equal(inbox.filter((r) => r.result === result).length, 1);
     const stats = s.reports[p.id];
     assert.equal(
@@ -50,10 +55,10 @@ export function regionalRuns(mode: 0 | 2) {
       for (const [map, region] of maps.entries()) {
         // In the Foundry the kiln blocks crossfire. Mix mortars into both
         // batteries and guard the western breach while the east auto-defends.
-        // In the short Crown and Rift hunts, cover distant stones with
+        // In short hunts with multiple stones, cover each with
         // direct fire first. In Campaign we can afford mortars and add
         // close-range coverage before the heavy waves arrive.
-        const battery = map === 5 ? [0, 0, 2] : mode === 2 && map >= 8 ? [0, 2, 0] : [2, 0];
+        const battery = map === 5 ? [0, 0, 2] : mode === 2 && region.objectives > 1 ? [0, 2, 0] : [2, 0];
         const run = play(config({ map, mode }), [
           {
             ...driver(0, 'hybrid', 1 + 5 * map),

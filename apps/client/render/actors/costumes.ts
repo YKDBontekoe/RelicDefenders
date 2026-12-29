@@ -1,3 +1,4 @@
+import { ClassId } from '../../../../packages/content/ids';
 import { SpeciesId, ArmorSkinId, BodyId } from '../../../../packages/progression/catalog';
 import type { Appearance } from '../../../../packages/progression/types';
 import {
@@ -48,6 +49,7 @@ export const J = {
   eyes: irisJoint,
   pupils: pupilJoint,
   skirt: 22,
+  tabard: 23,
 } as const;
 const costumeColors = [
   0, 0xdf472c, 0x68ba56, 0xae6842, 0xdf79f3, 0x76ceff, 0xfb7035, 0x61dace, 0x8e8bef, 0x65768d, 0xda73ff,
@@ -70,7 +72,30 @@ export function bodyScale(a: Appearance, id = 0) {
     head: a.species === SpeciesId.Dwarf ? 1.137 : a.body === BodyId.Broad ? 1.036 : 1,
   };
 }
+// Cut dimensions are relative to the joint, leaving the skeleton, hands,
+// planted soles and held weapon sockets in their original positions.
+interface CutSizes {
+  shoulder: number;
+  sleeve: number;
+  cuff: number;
+  leg: number;
+  boot: number;
+  waist: number;
+}
+const cut: Record<number, CutSizes> = {
+  [ClassId.Vanguard]: { shoulder: 0.84, sleeve: 0.89, cuff: 0.84, leg: 0.91, boot: 0.91, waist: 0.147 },
+  [ClassId.Arcanist]: { shoulder: 0.71, sleeve: 0.99, cuff: 0.75, leg: 0.84, boot: 0.86, waist: 0.119 },
+  [ClassId.Engineer]: { shoulder: 0.78, sleeve: 0.91, cuff: 0.82, leg: 0.88, boot: 0.91, waist: 0.133 },
+  [ClassId.Huntress]: { shoulder: 0.72, sleeve: 0.83, cuff: 0.81, leg: 0.85, boot: 0.87, waist: 0.121 },
+  [ClassId.Reaper]: { shoulder: 0.76, sleeve: 0.82, cuff: 0.79, leg: 0.87, boot: 0.88, waist: 0.134 },
+  [ClassId.Alchemist]: { shoulder: 0.81, sleeve: 0.86, cuff: 0.84, leg: 0.87, boot: 0.89, waist: 0.157 },
+};
+function taper(width: number, depth = width) {
+  return T(0, 0, 0, 0, 0, 0, width, 1, depth);
+}
+
 interface Palette {
+  cut: CutSizes;
   id: number;
   dye: number;
   trim: number;
@@ -110,6 +135,7 @@ function palette(a: Appearance, id: number): Palette {
     dwarf = id === 5;
   return {
     id,
+    cut: cut[id],
     dye,
     trim,
     rim: tint(trim, 1.26),
@@ -137,9 +163,9 @@ function palette(a: Appearance, id: number): Palette {
 /** Riveted leather with a turned-over flap, on a belt or bandolier. */
 function pouch(s: Sculpt, p: V, c: number, size = 1, angle = 0) {
   s.group(T(...p, angle, 0, 0, size), () => {
-    s.box([0, -0.013, 0], [0.12, 0.154, 0.07], leather, Mat.Cloth, 0.018);
-    s.box([0, 0.021, 0.006], [0.132, 0.074, 0.081], hide, Mat.Cloth, 0.01);
-    s.box([0, 0.003, 0.043], [0.028, 0.073, 0.017], tan, Mat.Wood, 0.005);
+    s.box([0, -0.013, 0], [0.12, 0.154, 0.07], leather, Mat.Leather, 0.018);
+    s.box([0, 0.021, 0.006], [0.132, 0.074, 0.081], hide, Mat.Leather, 0.01);
+    s.box([0, 0.003, 0.043], [0.028, 0.073, 0.017], tan, Mat.Leather, 0.005);
     bolt(s, [0, -0.013, 0.051], 0.011, c);
     if (s.detail)
       for (const side of sides)
@@ -149,7 +175,7 @@ function pouch(s: Sculpt, p: V, c: number, size = 1, angle = 0) {
 function buckle(s: Sculpt, p: V, w: number, h: number, c: number, gem = 0) {
   s.group(T(...p), () => {
     s.box(O, [w, h, 0.019], c, Mat.Brass, 0.006);
-    s.box([0, 0, 0.009], [w * 0.73, h * 0.62, 0.016], gem || leather, gem ? Mat.Crystal : Mat.Wood, 0.005);
+    s.box([0, 0, 0.009], [w * 0.73, h * 0.62, 0.016], gem || leather, gem ? Mat.Crystal : Mat.Leather, 0.005);
     if (!gem) s.box([0, 0, 0.018], [w * 0.66, h * 0.116, 0.008], c, Mat.Brass, 0.002);
   });
 }
@@ -162,7 +188,7 @@ function cabochon(s: Sculpt, p: V, r: number, c: number, gem: number) {
 }
 function boot(s: Sculpt, p: Palette, side: number) {
   const { strong, light, trim, main, boot } = p;
-  const width = strong ? 0.085 : light ? 0.069 : 0.072;
+  const width = (strong ? 0.081 : light ? 0.068 : 0.07) * p.cut.boot;
   // The heel, ball and toe each have a separate last.
   const shoe = (u: number, v: number): V => {
     const a = u * TAU,
@@ -170,21 +196,21 @@ function boot(s: Sculpt, p: Palette, side: number) {
       toe = max(t, 0),
       x = sin(a) * width * (1 - 0.18 * max(-t, 0));
     const z = t * 0.141 + 0.054;
-    const tip = 0.061 - Math.pow(toe, 2) * 0.083;
+    const tip = 0.051 - Math.pow(toe, 2) * 0.074;
     return [x * (1 + 0.056 * sin(PI * v)) - side * 0.014 * toe, mix(-0.074 + toe ** 6 * 0.013, tip, v), z];
   };
-  s.patch(24, 7, shoe, (_u, v) => tint(boot, 0.72 + 0.28 * v), light ? Mat.Wood : Mat.Metal, true);
+  s.patch(24, 7, shoe, (_u, v) => tint(boot, 0.72 + 0.28 * v), light ? Mat.Leather : Mat.Metal, true);
   s.patch(24, 3, (u, v) => lerp(shoe(u, 1), [0, 0.045, 0.02], v * 0.998), boot, Mat.Cloth, true);
-  s.patch(24, 2, (u, v) => sum(shoe(u, 0), [0, -v * 0.016, 0]), ink, Mat.Wood, true);
+  s.patch(24, 2, (u, v) => sum(shoe(u, 0), [0, -v * 0.016, 0]), ink, Mat.Leather, true);
   s.patch(
     24,
     3,
     (u, v) => lerp(sum(shoe(u, 0), [0, -0.016, 0]), [0, -0.089, 0.039], v * 0.997),
     ink,
-    Mat.Wood,
+    Mat.Leather,
     true,
   );
-  s.oval([0, 0.014, 0.017], [width, 0.102, 0.107], tint(boot, 0.87), Mat.Cloth, 14, 7);
+  s.oval([0, 0.011, 0.017], [width * 0.97, 0.095, 0.1], tint(boot, 0.87), Mat.Cloth, 14, 7);
   const toePlate = (u: number, v: number): V => {
     const a = (u - 0.5) * PI;
     const tip = sin(v * PI * 0.52);
@@ -199,7 +225,7 @@ function boot(s: Sculpt, p: Palette, side: number) {
     8,
     toePlate,
     (_u, v) => tint(light ? hide : main, 0.85 + 0.24 * v),
-    light ? Mat.Wood : Mat.Metal,
+    light ? Mat.Leather : Mat.Metal,
   );
   s.patch(
     14,
@@ -207,13 +233,13 @@ function boot(s: Sculpt, p: Palette, side: number) {
     (u, v) =>
       lerp(toePlate(u, 1), [width * (u - 0.5) - side * 0.011, -0.065, 0.194 + sin(PI * v) * 0.007], v),
     (_u, v) => tint(light ? hide : main, 0.865 - 0.34 * v),
-    light ? Mat.Wood : Mat.Metal,
+    light ? Mat.Leather : Mat.Metal,
   );
   s.oval(
     [-side * 0.009, -0.038, 0.148],
     [width * 0.876, 0.041, 0.046],
     light ? hide : main,
-    light ? Mat.Wood : Mat.Metal,
+    light ? Mat.Leather : Mat.Metal,
     14,
     7,
   );
@@ -250,27 +276,27 @@ function greave(s: Sculpt, p: Palette, side: number) {
   if (knee) {
     const plate = (u: number, v: number): V => {
       const a = (u - 0.5) * PI * 1.04;
-      const w = 0.103 - 0.016 * (1 - sin(v * PI)) - 0.054 * v ** 4;
+      const w = 0.094 - 0.014 * (1 - sin(v * PI)) - 0.041 * v ** 3;
       return [
         sin(a) * w,
-        -0.112 + 0.414 * v - 0.061 * cos(a) * (1 - v) + 0.103 * cos(a) * v,
-        (w + 0.024) * cos(a) + 0.002,
+        -0.094 + 0.392 * v - 0.047 * cos(a) * (1 - v) + 0.102 * cos(a) * v,
+        (w + 0.012) * cos(a) + 0.005,
       ];
     };
     s.patch(18, 9, plate, (u, _v) => tint(shadow ? metal : main, 0.84 + 0.23 * sin(PI * u)), Mat.Metal);
     piping(s, 14, (t) => plate(t, 0), 0.009, trim);
     piping(s, 10, (t) => plate(0.5, t), 0.007, trim);
-    s.oval([0, 0.076, 0.068], [0.073, 0.164, 0.043], dark, Mat.Metal, 12, 7);
+    s.oval([0, 0.075, 0.061], [0.068, 0.151, 0.039], dark, Mat.Metal, 12, 7);
     for (const k of [0.1, 0.9]) bolt(s, plate(k, 0.193), 0.011, trim);
   }
   const w = light ? 0.84 : 0.99;
   const front = (u: number, v: number): V => {
     const a = (u - 0.5) * PI * w;
-    const r = mix(0.096, 0.057, v) + 0.008 * sin(v * PI);
+    const r = mix(0.092, 0.051, v) + 0.007 * sin(v * PI);
     return [
       sin(a) * r,
       h + v * (0.924 - h) + 0.071 * abs(sin(a)) * (1 - v) + 0.053 * cos(a) * v,
-      (r + 0.015) * cos(a) - 0.003,
+      (r + 0.012) * cos(a) - 0.002,
     ];
   };
   s.patch(
@@ -278,7 +304,7 @@ function greave(s: Sculpt, p: Palette, side: number) {
     7,
     front,
     (u, v) => tint(light ? boot : shade, 0.73 + 0.21 * sin(PI * u) + 0.122 * cos(v * 5)),
-    light ? Mat.Wood : Mat.Metal,
+    light ? Mat.Leather : Mat.Metal,
   );
   piping(s, 14, (t) => front(t, 0.031), 0.008, trim);
   piping(s, 14, (t) => front(t, 0.916), 0.0045, trim);
@@ -288,8 +314,8 @@ function greave(s: Sculpt, p: Palette, side: number) {
       flute(s, path, (t) => 0.001 + 0.005 * sin(PI * t), trim, Mat.Brass);
     }
   } else {
-    for (const y of [0.5, 0.712, 0.807]) {
-      const r = 0.092 - (y - 0.5) * 0.064;
+    for (const y of [0.476, 0.769]) {
+      const r = 0.088 - (y - 0.5) * 0.067;
       s.lathe(
         [0, y, 0],
         [
@@ -297,12 +323,12 @@ function greave(s: Sculpt, p: Palette, side: number) {
           [0.055, r - 0.001, r + 0.005],
         ],
         leather,
-        Mat.Wood,
+        Mat.Leather,
         14,
         true,
         false,
       );
-      s.group(T(0.079 * side, y + 0.024, 0.036, side * 1.1, 0, 0, 1, 2.1, 1), () =>
+      s.group(T(side * (r - 0.006), y + 0.024, 0.031, side * 1.1, 0, 0, 1, 2.1, 1), () =>
         buckle(s, O, 0.052, 0.026, trim),
       );
     }
@@ -311,9 +337,11 @@ function greave(s: Sculpt, p: Palette, side: number) {
 function thigh(s: Sculpt, p: Palette, side: number) {
   const { light, shade, trim, pants, scout, maker } = p;
   const profile: Cut[] = [
-    [-0.245, 0.093, 0.119, -0.017],
-    [-0.103, 0.104, 0.131, -0.011],
-    [0.136, 0.104, 0.121, 0.005],
+    // Keep the pivot inside the breeches at full knee lift. A cylindrical
+    // thigh reaching above the hip shears through the belt on long strides.
+    [-0.076, 0.038, 0.061],
+    [0.044, 0.063, 0.084],
+    [0.212, 0.104, 0.119, 0.005],
     [0.397, 0.093, 0.108, 0.013],
     [0.528, 0.089, 0.092, 0.01],
     [0.812, 0.073, 0.081],
@@ -327,29 +355,29 @@ function thigh(s: Sculpt, p: Palette, side: number) {
     Mat.Cloth,
     18,
     ([x, y, z], a, v) => {
-      const q = 0.0045 * cos(31 * v + 3.1 * a);
+      const q = 0.0027 * cos(31 * v + 3 * a) + 0.0035 * cos(19 * v - 2 * a) * v;
       return [x + sin(a) * q, y, z + cos(a) * q];
     },
   );
   if (light) {
-    const start = scout ? 0.02 : 0.21;
+    const start = scout ? 0.04 : 0.18;
     for (let i = 0; i < 2; i++) {
-      const y = start + 0.19 + i * 0.134,
-        r = 0.11 - 0.01 * i;
+      const y = start + 0.19 + i * 0.142,
+        r = 0.103 - 0.009 * i;
       s.lathe(
         [0, y, 0],
         [
           [0, r, r + 0.021],
-          [0.075, r - 0.003, r + 0.016],
+          [0.059, r - 0.003, r + 0.016],
         ],
         i ? leather : hide,
-        Mat.Wood,
+        Mat.Leather,
         14,
         true,
         false,
       );
       if (s.detail)
-        s.group(T(0.063 * side, y + 0.038, 0.104, side * 0.56, 0, 0, 1, 2.1, 1), () =>
+        s.group(T(0.057 * side, y + 0.032, 0.099 - i * 0.009, side * 0.56, 0, 0, 0.91, 1.65, 1), () =>
           buckle(s, O, 0.051, 0.035, trim),
         );
     }
@@ -358,12 +386,12 @@ function thigh(s: Sculpt, p: Palette, side: number) {
   } else {
     const sideGuard = (u: number, v: number): V => {
       const a = (u - 0.5) * PI + 0.617 * side,
-        r = 0.129 - 0.041 * v;
-      return [r * sin(a), 0.126 + 0.45 * v + 0.108 * v * cos(a), 0.011 + (r + 0.013) * cos(a)];
+        r = 0.116 - 0.034 * v;
+      return [r * sin(a), 0.126 + 0.39 * v + 0.101 * v * cos(a), 0.011 + (r + 0.013) * cos(a)];
     };
     s.patch(16, 6, sideGuard, (u, _v) => tint(shade, 0.74 + 0.21 * cos(u * TAU * 3)), Mat.Metal);
-    for (const v of [0.042, 0.356, 0.69, 0.965])
-      piping(s, 15, (t) => sideGuard(t, v), v > 0.8 ? 0.009 : 0.004, trim);
+    for (const v of [0.042, 0.534, 0.965])
+      piping(s, 15, (t) => sideGuard(t, v), v > 0.8 ? 0.006 : 0.003, trim);
   }
 }
 export type HandPose = 'grip' | 'gun' | 'free' | 'spell';
@@ -371,7 +399,7 @@ function fingers(s: Sculpt, p: Palette, side: number, pose: HandPose) {
   const { skin, light, dark, trim, main } = p;
   const glove = p.mage || p.scout ? dark : leather;
   if (pose === 'spell' && side < 0) {
-    s.oval([0, -0.004, 0.006], [0.046, 0.026, 0.057], glove, Mat.Cloth, 14, 9);
+    s.oval([0, -0.004, 0.006], [0.046, 0.026, 0.057], glove, Mat.Leather, 14, 9);
     s.oval([0, -0.022, 0.028], [0.032, 0.017, 0.041], main, Mat.Metal, 11, 6);
     for (let i = 0; i < 4; i++) {
       const k = i - 1.5,
@@ -385,7 +413,7 @@ function fingers(s: Sculpt, p: Palette, side: number, pose: HandPose) {
         [x * 1.384, lift, l],
         [x * 1.362, lift + 0.018, l - 0.004],
       ];
-      flute(s, path, (t) => 0.0121 - 0.0051 * t, tint(glove, 1.281), Mat.Cloth, 0.937, [0, 1, 0], 8, 3);
+      flute(s, path, (t) => 0.0121 - 0.0051 * t, tint(glove, 1.281), Mat.Leather, 0.937, [0, 1, 0], 8, 3);
       s.oval(path[4], [0.0069, 0.0077, 0.0074], trim, Mat.Brass, 8, 5);
       s.group(T(...path[2], 0.109 * k, 0.867), () => s.hoop(O, 0.009, 0.0023, trim, Mat.Brass, 9, 4));
     }
@@ -399,7 +427,7 @@ function fingers(s: Sculpt, p: Palette, side: number, pose: HandPose) {
       ],
       (t) => 0.016 - 0.007 * t,
       tint(glove, 1.21),
-      Mat.Cloth,
+      Mat.Leather,
     );
     return;
   }
@@ -408,16 +436,16 @@ function fingers(s: Sculpt, p: Palette, side: number, pose: HandPose) {
   const gloveBack = tint(glove, 1.128);
   // A shaped palm seats on the grip. Each knuckle has its own reach and
   // bend radius, with the index finger extended through the trigger guard.
-  s.oval([side * 0.019, -0.002, -0.025], [0.043, 0.053, 0.051], glove, Mat.Cloth, 14, 9);
-  s.oval([side * 0.041, -0.002, -0.028], [0.024, 0.043, 0.039], gloveBack, Mat.Cloth, 12, 8);
+  s.oval([side * 0.019, -0.002, -0.025], [0.04, 0.049, 0.047], glove, Mat.Leather, 14, 9);
+  s.oval([side * 0.04, -0.002, -0.028], [0.019, 0.04, 0.036], gloveBack, Mat.Leather, 12, 8);
   if (!light) {
-    s.oval([side * 0.054, 0.003, -0.026], [0.014, 0.042, 0.034], main, Mat.Metal, 12, 7);
-    if (s.detail) bolt(s, [side * 0.063, 0.011, -0.022], 0.008, trim);
+    s.oval([side * 0.049, 0.003, -0.026], [0.012, 0.036, 0.03], main, Mat.Metal, 12, 7);
+    if (s.detail) bolt(s, [side * 0.057, 0.011, -0.022], 0.006, trim);
   }
   for (let i = 0; i < 4; i++) {
     const y = 0.035 - i * 0.023;
     const reach = [0.051, 0.055, 0.052, 0.045][i];
-    const radius = [0.0126, 0.0129, 0.0124, 0.0109][i];
+    const radius = [0.0118, 0.012, 0.0117, 0.0104][i];
     const bulge = reach * side;
     const bend = (i - 1.6) * 0.003;
     const ext = trigger && i === 0;
@@ -454,7 +482,7 @@ function fingers(s: Sculpt, p: Palette, side: number, pose: HandPose) {
       path,
       (t) => radius * (1 - 0.224 * t + 0.035 * cos(t * PI * 6)),
       (_u, v) => (light && v > 0.68 ? skin : hideColor),
-      Mat.Cloth,
+      Mat.Leather,
       0.936,
       [0, 1, 0],
       8,
@@ -465,7 +493,7 @@ function fingers(s: Sculpt, p: Palette, side: number, pose: HandPose) {
         tip,
         [radius * 0.833, radius * 0.76, radius * 0.804],
         light ? skin : hideColor,
-        light ? Mat.Skin : Mat.Cloth,
+        light ? Mat.Skin : Mat.Leather,
         8,
         5,
       );
@@ -473,7 +501,7 @@ function fingers(s: Sculpt, p: Palette, side: number, pose: HandPose) {
         path[2],
         [radius * 1.037, radius * 0.993, radius * 1.198],
         light ? gloveBack : main,
-        light ? Mat.Cloth : Mat.Metal,
+        light ? Mat.Leather : Mat.Metal,
         8,
         5,
       );
@@ -501,22 +529,22 @@ function fingers(s: Sculpt, p: Palette, side: number, pose: HandPose) {
     thumb,
     (t) => 0.019 - 0.008 * t,
     (_u, t) => (light && t > 0.68 ? skin : gloveBack),
-    Mat.Cloth,
+    Mat.Leather,
     1,
     [0, 1, 0],
     8,
     3,
   );
   if (s.detail)
-    s.oval(thumb[5], [0.011, 0.011, 0.01], light ? skin : gloveBack, light ? Mat.Skin : Mat.Cloth, 9, 5);
+    s.oval(thumb[5], [0.011, 0.011, 0.01], light ? skin : gloveBack, light ? Mat.Skin : Mat.Leather, 9, 5);
 }
 function arms(s: Sculpt, p: Palette, side: number, pose: HandPose) {
-  const { strong, mage, dwarf, maker, trim, main, shade, light, dark, boot, skin, slim } = p;
+  const { strong, mage, dwarf, maker, trim, main, shade, skin, slim } = p;
   const left = side < 0;
   s.bind(left ? J.left : J.right, () => {
     const bare = maker && side === 1;
     const cloth = dwarf ? 0xeed3b2 : bare ? skin : shade;
-    const radius = dwarf ? 1.22 : strong ? 1.09 : maker ? 0.837 : slim ? 0.88 : 1;
+    const radius = (dwarf ? 1.18 : strong ? 1.09 : maker ? 0.867 : slim ? 0.92 : 1) * p.cut.sleeve;
     const sleeve: Cut[] = [
       [-0.081, 0.078, 0.073],
       [0.091, 0.102, 0.089],
@@ -539,21 +567,22 @@ function arms(s: Sculpt, p: Palette, side: number, pose: HandPose) {
       [0.821, 0.065, 0.068],
       [1.048, 0.056, 0.059],
     ];
-    shape(
-      s,
-      bare ? deltoid : sleeve,
-      (u, v) =>
-        tint(
-          cloth,
-          bare ? 0.941 + 0.043 * sin(PI * v) : 0.83 + 0.14 * sin(PI * v) + 0.072 * sin(5 * u * TAU),
-        ),
-      bare ? Mat.Skin : Mat.Cloth,
-      bare ? 20 : 12,
-      ([x, y, z], a, v) => {
-        const r = radius * (1 + (bare ? 0 : 0.052 * sin(v * 39 + a * 3)));
-        return [x * r, y, z * r];
-      },
-    );
+    if (!mage)
+      shape(
+        s,
+        bare ? deltoid : sleeve,
+        (u, v) =>
+          tint(
+            cloth,
+            bare ? 0.941 + 0.043 * sin(PI * v) : 0.83 + 0.14 * sin(PI * v) + 0.072 * sin(5 * u * TAU),
+          ),
+        bare ? Mat.Skin : Mat.Cloth,
+        bare ? 20 : 12,
+        ([x, y, z], a, v) => {
+          const r = radius * (1 + (bare ? 0 : 0.059 * sin(v * 39 + a * 3) * sin(v * PI)));
+          return [x * r, y, z * r];
+        },
+      );
     if (bare) {
       // Follow the shoulder itself so the sewn armband cannot float as the elbow bends.
       const strap = (u: number, v: number): V => {
@@ -562,7 +591,7 @@ function arms(s: Sculpt, p: Palette, side: number, pose: HandPose) {
           t = sin(a) * 0.024;
         return [(rx * radius + 0.003) * sin(a), y + t, (rz * radius + 0.003) * cos(a)];
       };
-      s.patch(24, 5, strap, (_u, v) => tint(hide, 0.7 + 0.266 * sin(PI * v)), Mat.Wood, true);
+      s.patch(24, 5, strap, (_u, v) => tint(hide, 0.7 + 0.266 * sin(PI * v)), Mat.Leather, true);
       for (const v of [0.018, 0.981]) piping(s, 20, (t) => strap(t, v), 0.003, trim);
       for (const t of [0.125, 0.375, 0.625, 0.875]) bolt(s, strap(t, 0.471), 0.009, trim);
     }
@@ -584,85 +613,94 @@ function arms(s: Sculpt, p: Palette, side: number, pose: HandPose) {
       shape(
         s,
         [
-          [0.04, 0.087, 0.081],
-          [0.235, 0.105, 0.106],
-          [0.44, 0.117, 0.118],
-          [0.756, 0.073, 0.091],
-          [0.992, 0.067, 0.068],
+          [-0.108, 0.054, 0.058],
+          [0.061, 0.08, 0.079],
+          [0.235, 0.083, 0.081],
+          [0.44, 0.093, 0.092],
+          [0.607, 0.078, 0.077],
+          [0.707, 0.064, 0.064],
+          [1.046, 0.051, 0.053],
         ],
         (u, v) => tint(main, 0.81 + 0.208 * cos(6 * u * TAU - v)),
         Mat.Cloth,
         20,
+        ([x, y, z], a, v) => {
+          const gather = p.cut.sleeve * (1 + 0.09 * sin(a * 7 - v) * sin(v * PI));
+          return [x * gather, y, z * gather];
+        },
       );
-      s.cylinder([0, 0.691, 0], 0.106, 0.084, trim, Mat.Brass, 14, 0.096);
+      s.cylinder([0, 0.681, 0], 0.079, 0.055, trim, Mat.Brass, 14, 0.071);
     }
   });
-  s.bind(left ? J.foreL : J.foreR, () => {
-    s.oval(
-      O,
-      [0.065, 0.183, 0.068],
-      maker && !left ? skin : leather,
-      maker && !left ? Mat.Skin : Mat.Cloth,
-      14,
-      7,
-    );
-    if (s.detail && !mage) {
-      s.oval([0, 0.034, -0.039], [0.071, 0.188, 0.052], maker ? main : shade, Mat.Metal, 12, 7);
-      s.oval([0, 0.023, -0.082], [0.035, 0.095, 0.011], trim, Mat.Brass, 9, 6);
-    }
-    shape(
-      s,
-      [
-        [-0.08, 0.061, 0.065],
-        [0.081, 0.085, 0.087],
-        [0.203, 0.082, 0.084],
-        [0.462, 0.068, 0.076],
-        [0.733, 0.054, 0.058],
-        [0.976, 0.053, 0.054],
-        [1.087, 0.044, 0.048],
-      ],
-      (u, _v) => tint(light ? boot : dark, 0.9 + 0.14 * abs(cos(u * TAU * 6))),
-      Mat.Cloth,
-      15,
-    );
-    for (let i = 0; i < 3; i++) {
-      const y = 0.096 + i * 0.205,
-        r = 0.095 - 0.01 * i;
-      s.lathe(
-        [0, y, 0],
-        [
-          [0, r, r],
-          [0.042, r + 0.004, r + 0.004],
-          [0.241, r - 0.009, r - 0.008],
-        ],
-        light && i % 2 ? hide : i ? shade : main,
-        light && i % 2 ? Mat.Wood : Mat.Metal,
-        12,
-        false,
-        false,
-      );
-      s.cylinder([0, y + 0.021, 0], r + 0.006, 0.04, i === 0 || !light ? trim : tan, Mat.Brass, 12);
-    }
-    const channel = (t: number): V => [side * (0.096 - 0.037 * t), 0.125 + 0.627 * t, 0];
-    const a = maker && left;
-    flute(
-      s,
-      [channel(0), channel(0.4), channel(1)],
-      (v) => 0.034 - 0.014 * v,
-      a ? trim : main,
-      Mat.Metal,
-      0.69,
-      [side, 0, 0],
-    );
-    if (a) {
-      s.group(T(-0.099, 0.382, 0, 0, 0, PI / 2, 2.5, 1, 1), () => cog(s, O, 0.066, trim, 7));
-      s.oval([-0.121, 0.382, 0], [0.01, 0.108, 0.034], arc, Mat.Crystal, 10, 6);
-    }
-    s.cylinder([0, 0.767, 0], 0.067, 0.084, trim, Mat.Brass, 12, 0.061);
-    s.cylinder([0, 0.862, 0], 0.063, 0.043, main, Mat.Metal, 12, 0.059);
-    s.oval([0, 0.952, 0], [0.052, 0.176, 0.052], leather, Mat.Cloth, 11, 6);
-  });
+  s.bind(left ? J.foreL : J.foreR, () => s.group(taper(p.cut.cuff), () => bracer(s, p, side, left)));
   s.bind(left ? J.handL : J.handR, () => fingers(s, p, side, pose));
+}
+
+function bracer(s: Sculpt, p: Palette, side: number, left: boolean) {
+  const { mage, maker, skin, main, trim, shade, light, boot, dark } = p;
+  s.oval(
+    O,
+    [0.065, 0.183, 0.068],
+    maker && !left ? skin : leather,
+    maker && !left ? Mat.Skin : Mat.Leather,
+    14,
+    7,
+  );
+  if (s.detail && !mage) {
+    s.oval([0, 0.034, -0.039], [0.071, 0.188, 0.052], maker ? main : shade, Mat.Metal, 12, 7);
+    s.oval([0, 0.023, -0.082], [0.035, 0.095, 0.011], trim, Mat.Brass, 9, 6);
+  }
+  shape(
+    s,
+    [
+      [-0.08, 0.061, 0.065],
+      [0.081, 0.085, 0.087],
+      [0.203, 0.082, 0.084],
+      [0.462, 0.068, 0.076],
+      [0.733, 0.054, 0.058],
+      [0.976, 0.053, 0.054],
+      [1.087, 0.044, 0.048],
+    ],
+    (u, _v) => tint(light ? boot : dark, 0.9 + 0.14 * abs(cos(u * TAU * 6))),
+    Mat.Cloth,
+    15,
+  );
+  for (let i = 0; i < 3; i++) {
+    const y = 0.089 + i * 0.198,
+      r = 0.092 - 0.011 * i;
+    s.lathe(
+      [0, y, 0],
+      [
+        [0, r, r],
+        [0.042, r + 0.004, r + 0.004],
+        [0.211, r - 0.009, r - 0.009],
+      ],
+      light && i % 2 ? hide : i ? shade : main,
+      light && i % 2 ? Mat.Leather : Mat.Metal,
+      12,
+      false,
+      false,
+    );
+    s.cylinder([0, y + 0.021, 0], r + 0.005, 0.028, i === 0 || !light ? trim : tan, Mat.Brass, 12);
+  }
+  const channel = (t: number): V => [side * (0.093 - 0.039 * t), 0.125 + 0.627 * t, 0];
+  const a = maker && left;
+  flute(
+    s,
+    [channel(0), channel(0.4), channel(1)],
+    (v) => 0.025 - 0.013 * v,
+    a ? trim : main,
+    Mat.Metal,
+    0.69,
+    [side, 0, 0],
+  );
+  if (a) {
+    s.group(T(-0.099, 0.382, 0, 0, 0, PI / 2, 2.5, 1, 1), () => cog(s, O, 0.066, trim, 7));
+    s.oval([-0.121, 0.382, 0], [0.01, 0.108, 0.034], arc, Mat.Crystal, 10, 6);
+  }
+  s.cylinder([0, 0.767, 0], 0.062, 0.064, trim, Mat.Brass, 12, 0.061);
+  s.cylinder([0, 0.862, 0], 0.063, 0.043, main, Mat.Metal, 12, 0.059);
+  s.oval([0, 0.952, 0], [0.052, 0.176, 0.052], leather, Mat.Leather, 11, 6);
 }
 
 // Waist to hem in bind space. The animation uses the same lengths to
@@ -674,10 +712,12 @@ function skirt(s: Sculpt, p: Palette, reach: number) {
 
   for (const side of sides) {
     const f = (t: number, v: number): V => {
-      const a = side * mix(0.042 + 0.68 * v, PI * 0.998, t) + 0.038 * sin(v * 4 + t * 19);
-      const wr = 0.17 + 0.138 * v + 0.044 * sin(t * TAU * 4) * v + 0.044 * sin(PI * v);
-      const y = 0.018 - reach * v * (0.64 + 0.198 * t + 0.19 * cos(11 * t)) - 0.036 * sin(PI * t);
-      const z = (0.16 + 0.198 * v + 0.038 * sin(5 * t * TAU + v) * v) * cos(a) - 0.119 * v;
+      const a = side * mix(0.39 + 0.82 * v, PI * 0.998, t) + 0.038 * sin(v * 4 + t * 19);
+      const pleats = sin(t * TAU * 4 + 0.4 * v) * v;
+      const fold = clamp(v * 7.5);
+      const wr = 0.157 + 0.031 * fold + 0.091 * v + 0.024 * pleats + 0.036 * sin(PI * v);
+      const y = 0.006 - reach * v * (0.64 + 0.198 * t + 0.19 * cos(11 * t)) - 0.036 * sin(PI * t);
+      const z = (0.119 + 0.027 * fold + 0.171 * v + 0.022 * pleats) * cos(a) - 0.116 * v;
       return [sin(a) * wr, y, z];
     };
     s.patch(
@@ -687,34 +727,35 @@ function skirt(s: Sculpt, p: Palette, reach: number) {
       (u, v) => tint(dwarf ? hide : main, 0.82 + 0.155 * cos(u * TAU * 4) + 0.034 * sin(6 * v)),
       Mat.Cloth,
     );
-    piping(s, 22, (t) => f(t, 0.99), 0.006, trim);
-    piping(s, 12, (t) => f(0, t), 0.008, trim);
+    piping(s, 22, (t) => f(t, 0.99), 0.0045, trim);
+    piping(s, 12, (t) => f(0, t), 0.005, trim);
     if (s.detail) piping(s, 22, (t) => f(t, 0.924), 0.003, trim);
   }
-  if (mage || shadow) {
-    const center = (u: number, v: number): V => [
-      (u - 0.5) * (0.188 - 0.061 * v),
-      -0.01 - 0.525 * v + 0.132 * abs(u - 0.5) * 2 * v,
-      0.162 + 0.023 * sin(PI * v) + 0.065 * v,
-    ];
-    s.patch(9, 8, center, (u, _v) => tint(shade, 0.82 + 0.174 * cos(TAU * 2 * u)), Mat.Cloth);
-    for (const u of [0, 1]) piping(s, 9, (t) => center(u, t), 0.006, trim);
-    piping(s, 10, (t) => center(t, 1), 0.008, trim);
-    cabochon(s, center(0.5, 0.768), 0.061, trim, glow);
-  }
+  if (mage || shadow)
+    s.bind(J.tabard, () => {
+      const center = (u: number, v: number): V => [
+        (u - 0.5) * (0.152 - 0.056 * v),
+        -0.013 - 0.496 * v + 0.117 * abs(u - 0.5) * 2 * v,
+        0.119 + 0.023 * clamp(v * 8) + 0.026 * sin(PI * v) + 0.061 * v + 0.006 * cos(u * TAU * 2) * v,
+      ];
+      s.patch(9, 8, center, (u, _v) => tint(shade, 0.82 + 0.174 * cos(TAU * 2 * u)), Mat.Cloth);
+      for (const u of [0, 1]) piping(s, 9, (t) => center(u, t), 0.006, trim);
+      piping(s, 10, (t) => center(t, 1), 0.008, trim);
+      cabochon(s, center(0.5, 0.768), 0.048, trim, glow);
+    });
 }
 
 function tassets(s: Sculpt, p: Palette) {
   const { strong, mage, maker, shadow, scout, dwarf, trim, dark, main, pants, glow, slim } = p;
-  const w = slim ? 0.178 : 0.185;
+  const w = slim ? 0.161 : 0.171;
   // Breeches, angled flaps and strapped waist plates.
   shape(
     s,
     [
       [-0.155, 0.109, 0.114],
       [-0.115, w, 0.127],
-      [-0.037, w + 0.013, 0.142],
-      [0.045, w - 0.031, 0.133],
+      [-0.037, w + 0.009, 0.13],
+      [0.045, w - 0.021, 0.116],
       [0.124, w - 0.048, 0.092],
     ],
     pants,
@@ -726,40 +767,44 @@ function tassets(s: Sculpt, p: Palette) {
   } else if (strong) {
     for (const side of sides) {
       const panel = (t: number, v: number): V => {
-        const a = side * (0.356 + 2.271 * t);
+        const a = side * (0.789 + 1.916 * t);
         return [
-          (0.184 + 0.05 * v) * sin(a),
-          -0.021 - v * (0.193 + 0.036 * sin(PI * t)),
-          (0.156 + 0.041 * v) * cos(a),
+          (0.178 + 0.036 * v) * sin(a),
+          -0.015 - v * (0.149 + 0.055 * sin(PI * t)),
+          (0.148 + 0.025 * v) * cos(a),
         ];
       };
       s.patch(14, 8, panel, (_u, v) => tint(main, 0.81 + 0.106 * cos(v * PI * 6)), Mat.Metal);
-      for (const q of [0.22, 0.59, 0.94]) piping(s, 14, (t) => panel(t, q), 0.008, q > 0.9 ? trim : dark);
+      for (const q of [0.22, 0.59, 0.94]) piping(s, 14, (t) => panel(t, q), 0.0055, q > 0.9 ? trim : dark);
     }
   }
   const belt = (u: number, v: number): V => {
     const a = u * TAU,
-      fall = maker ? 0.041 : scout ? 0.032 : 0.015;
-    return [(0.194 - 0.018 * v) * sin(a), -0.06 + 0.107 * v + fall * sin(a), (0.159 - 0.014 * v) * cos(a)];
+      fall = maker ? 0.027 : scout ? 0.021 : 0.012;
+    return [
+      (w + 0.018 - 0.015 * v) * sin(a),
+      -0.041 + 0.081 * v + fall * sin(a),
+      (0.149 - 0.012 * v) * cos(a),
+    ];
   };
-  s.patch(28, 6, belt, (_u, v) => tint(leather, 0.8 + 0.41 * sin(PI * v)), Mat.Wood, true);
+  s.patch(28, 6, belt, (_u, v) => tint(leather, 0.8 + 0.41 * sin(PI * v)), Mat.Leather, true);
   for (const v of [0.036, 0.91]) piping(s, 30, (t) => belt(t, v), 0.0043, trim);
   if (scout || maker || dwarf) {
-    pouch(s, belt(0.164, 0.46), trim, 0.794, 1.043);
-    pouch(s, belt(0.286, 0.53), trim, 0.69, 1.736);
-    pouch(s, belt(0.738, 0.61), trim, 0.739, -1.45);
+    pouch(s, belt(0.164, 0.46), trim, 0.677, 1.043);
+    if (!scout) pouch(s, belt(0.286, 0.53), trim, 0.597, 1.736);
+    pouch(s, belt(0.738, 0.61), trim, 0.591, -1.45);
   }
   if (dwarf || maker || scout) {
-    for (let i = 0; i < 3; i++) {
-      const k = 0.801 + 0.043 * i;
+    for (let i = 0; i < (dwarf ? 3 : 2); i++) {
+      const k = 0.807 + 0.045 * i;
       const a = belt(k, 0.457);
       s.group(T(...a, k * TAU, 0, -0.076 + i * 0.18), () =>
-        flask(s, [0, -0.059, 0.024], 0.065, [0x39cfff, 0xf85b34, 0x93f567][i]),
+        flask(s, [0, -0.045, 0.02], 0.054, [0x39cfff, 0xf85b34, 0x93f567][i]),
       );
     }
   }
-  if (mage || strong || shadow) cabochon(s, [0, 0, 0.165], 0.083, trim, glow);
-  else buckle(s, [0, 0, 0.159], 0.11, 0.075, trim);
+  if (mage || strong || shadow) cabochon(s, [0, 0, 0.148], 0.067, trim, glow);
+  else buckle(s, [0, 0, 0.146], 0.091, 0.06, trim);
 }
 /** Crown the existing shoulder plates. The same arm guard pivot follows
  * every class, including the Engineer's single plated shoulder. */
@@ -855,25 +900,25 @@ function pauldron(s: Sculpt, p: Palette, side: number, a: Appearance) {
     const x = r * sin(q) * front,
       z = r * sin(q) * sin(a);
     const y =
-      0.11 * size * cos(q) - 0.036 + layer * 0.032 + front * lip * (v - 0.5) + 0.028 * cos(a * 3) * (1 - v);
+      0.11 * size * cos(q) - 0.014 + layer * 0.038 + front * lip * (v - 0.5) + 0.028 * cos(a * 3) * (1 - v);
     return [side * (x - 0.033 * v + 0.016), y, z];
   };
-  const plates = strong || shadow ? 3 : 2;
+  const plates = strong || shadow ? 2 : 1;
   for (let layer = 0; layer < plates; layer++) {
     const base = layer === plates - 1 ? main : layer ? metal : shade;
-    const c = scout ? (layer ? main : hide) : dwarf ? (layer ? hide : leather) : base;
+    const c = scout ? main : dwarf ? hide : base;
     s.patch(
       24,
       8,
       (u, v) => plate(u, v, layer),
       (_u, v) => tint(c, 0.73 + 0.27 * sin(PI * v) + 0.16 * v),
-      scout || dwarf ? Mat.Wood : Mat.Metal,
+      scout || dwarf ? Mat.Leather : Mat.Metal,
     );
     piping(
       s,
       24,
       (t) => plate(t, 0.015, layer),
-      layer === plates - 1 ? 0.009 : 0.006,
+      layer === plates - 1 ? 0.007 : 0.005,
       layer === plates - 1 ? trim : gilded ? rim : tan,
     );
     if (s.detail && layer === plates - 1) {
@@ -959,17 +1004,16 @@ function coat(s: Sculpt, p: Palette) {
     metal,
     skin,
     shade,
-    glow,
   } = p;
-  const w = strong ? 0.232 : mage ? 0.179 : slim ? 0.184 : dwarf ? 0.221 : 0.206;
-  const waist = slim ? 0.132 : dwarf ? 0.18 : 0.157;
-  const chest = strong ? 0.161 : slim ? 0.151 : 0.148;
+  const w = strong ? 0.219 : mage ? 0.166 : slim ? 0.172 : dwarf ? 0.202 : 0.191;
+  const waist = p.cut.waist;
+  const chest = strong ? 0.144 : slim ? 0.133 : 0.134;
   const torso: Cut[] = [
-    [-0.099, 0.159, 0.124],
-    [-0.038, 0.171, 0.129],
-    [0.029, waist + 0.011, 0.113],
-    [0.114, waist, 0.108],
-    [0.193, waist + 0.028, 0.123],
+    [-0.099, 0.152, 0.117],
+    [-0.038, 0.156, 0.119],
+    [0.029, waist + 0.009, 0.106],
+    [0.114, waist, 0.099],
+    [0.193, waist + 0.021, 0.115],
     [0.241, w * 0.9, chest * 0.953, 0.012],
     [0.306, w, chest, 0.011],
     [0.365, w * 0.978, chest * 0.886, 0.002],
@@ -982,6 +1026,10 @@ function coat(s: Sculpt, p: Palette) {
     (u, v) => tint(light ? leather : dark, 0.87 + 0.11 * abs(cos(u * TAU * 9)) - 0.12 * cos(v * 32 + u * 5)),
     Mat.Cloth,
     24,
+    ([x, y, z], a, v) => {
+      const crease = 0.004 * sin(a * 3 + v * 31) * (1 - v);
+      return [x + crease * sin(a), y, z + crease * cos(a)];
+    },
   );
   const n = slim ? 0.832 : 0.924;
   shape(
@@ -1004,11 +1052,11 @@ function coat(s: Sculpt, p: Palette) {
     const seamLine = sin(v * PI) ** 1.39;
     const centerDip = (strong ? 0.072 : mage ? 0.087 : 0.043) * center ** 3;
     const chestSeam = slim ? 0.021 * seamLine * center * 0.5 * (1 - cos(a * 7)) : 0;
-    const detail = light ? 0.005 * sin(a * 12 - 0.261 * v) : 0.006 * cos(a * 6);
+    const detail = light ? 0.0038 * sin(a * 10 - 1.26 * v) : 0.004 * cos(a * 6);
     return [
-      (rx + 0.018 + detail) * sin(a),
+      (rx + 0.012 + detail) * sin(a),
       y - centerDip * (1 - v) ** 2 - 0.032 * center ** 9 * v,
-      z + cos(a) * (rz + 0.011 + detail) + chestSeam + 0.024 * center ** 7,
+      z + cos(a) * (rz + 0.009 + detail) + chestSeam + 0.018 * center ** 7,
     ];
   };
   const polished = strong || mage || shadow;
@@ -1018,7 +1066,7 @@ function coat(s: Sculpt, p: Palette) {
     14,
     cuirass,
     (u, v) => tint(cloth, 0.823 + 0.157 * sin(v * PI) + 0.061 * cos(TAU * u * 8)),
-    polished ? Mat.Metal : Mat.Cloth,
+    polished ? Mat.Metal : Mat.Leather,
     true,
   );
   if (polished) {
@@ -1026,35 +1074,35 @@ function coat(s: Sculpt, p: Palette) {
       const a = u * TAU;
       const front = max(0, cos(a));
       return [
-        (0.169 + 0.013 * j) * sin(a),
-        0.018 + 0.046 * j + 0.054 * v + 0.068 * abs(sin(a)),
-        (0.142 + 0.019 * j) * cos(a) + 0.012 * front ** 6,
+        (waist + 0.012 + 0.011 * j) * sin(a),
+        0.039 + 0.058 * j + 0.061 * v + 0.064 * abs(sin(a)),
+        (0.117 + 0.014 * j) * cos(a) + 0.008 * front ** 6,
       ];
     };
-    for (let j = 0; j < 3; j++) {
+    for (let j = 0; j < 2; j++) {
       s.patch(
         24,
         4,
         (u, v) => plate(u, v, j),
-        (_u, v) => tint(j === 2 ? main : shade, 0.6 + 0.42 * sin(PI * v)),
+        (_u, v) => tint(j ? main : shade, 0.69 + 0.33 * sin(PI * v)),
         Mat.Metal,
         true,
       );
-      piping(s, 20, (t) => plate(t, 0.074, j), 0.0045, j === 2 ? trim : metal);
+      piping(s, 20, (t) => plate(t, 0.074, j), 0.0038, j ? trim : metal);
     }
   }
-  for (const v of [0.026, 0.91]) piping(s, 30, (t) => cuirass(t, v), 0.0076, polished ? trim : tan);
+  for (const v of [0.026, 0.91]) piping(s, 30, (t) => cuirass(t, v), 0.0053, polished ? trim : tan);
   for (const side of sides) {
     const line = (u: number, t: number): V => {
       const v = 0.097 + 0.76 * t;
       const k = 0.011 + 0.144 * t + 0.031 * (u - 0.5);
       const pos = cuirass(side * k, v);
-      return sum(pos, [side * 0.015, 0.012, 0.013]);
+      return sum(pos, [side * 0.008, 0.009, 0.009]);
     };
     if (polished) {
       const meander: V[] = [];
       for (let i = 0; i < 7; i++) meander.push(line(0.5, i / 6));
-      flute(s, meander, (t) => 0.011 + 0.013 * sin(PI * t), trim, Mat.Brass, 0.62);
+      flute(s, meander, (t) => 0.009 + 0.009 * sin(PI * t), trim, Mat.Brass, 0.62);
       const knot: V[] = [
         line(0.5, 0.241),
         sum(line(0.5, 0.517), [-side * 0.044, 0.006, 0.031]),
@@ -1077,29 +1125,33 @@ function coat(s: Sculpt, p: Palette) {
       }
     } else if (!scout || side === 1) {
       const line: V[] = [
-        [side * 0.102, -0.019, 0.121],
-        [side * 0.154, 0.115, 0.086],
-        [side * 0.158, 0.247, 0.158],
-        [side * 0.152, 0.385, 0.121],
-        [side * 0.138, 0.423, 0.04],
+        [side * 0.088, -0.019, 0.106],
+        [side * (waist - 0.018), 0.115, 0.077],
+        cuirass(side * 0.123, 0.344),
+        cuirass(side * 0.123, 0.763),
+        [side * 0.119, 0.436, 0.036],
       ];
-      tab(s, line, dwarf ? 0.081 : 0.059, hide, tan);
-      s.group(T(...line[2], side * 0.617), () => buckle(s, [0, 0.034, 0.014], 0.077, 0.047, trim));
+      tab(s, line, dwarf ? 0.063 : 0.049, hide, tan, true);
+      s.group(T(...line[2], side * 0.617), () => buckle(s, [0, 0.034, 0.014], 0.064, 0.041, trim));
       if (s.detail) for (let j = 0; j < 4; j++) bolt(s, curve(line, 0.185 + 0.143 * j), 0.0047, trim);
     }
   }
+  collar(s, p, cuirass);
+}
+function collar(s: Sculpt, p: Palette, cuirass: (u: number, v: number) => V) {
+  const { strong, mage, shadow, main, dark, maker, scout, trim, glow, rim } = p;
   if (strong || mage || shadow) {
-    cabochon(s, cuirass(0, 0.697), 0.087, trim, glow);
+    cabochon(s, cuirass(0, 0.697), 0.071, trim, glow);
     const sash = shadow ? dark : strong ? 0xb62b32 : main;
     const collar = (u: number, v: number): V => {
       const a = u * TAU,
         t = sin(a);
-      const r = 0.127 + 0.043 * (1 - v) + 0.014 * cos(a * 3 + v * 1.24);
-      const pleat = 0.012 * sin(PI * 3 * v + cos(a) * 2);
+      const r = 0.103 + 0.044 * (1 - v) + 0.011 * cos(a * 3 + v * 1.24);
+      const pleat = 0.009 * sin(PI * 3 * v + cos(a) * 2);
       return [
         (r + pleat) * t,
-        0.38 + 0.139 * v - 0.083 * max(0, cos(a)) ** 2.5 + 0.017 * sin(a * 4 + v),
-        (r + 0.047 + pleat) * cos(a) + 0.022,
+        0.398 + 0.116 * v - 0.064 * max(0, cos(a)) ** 2.5 + 0.017 * sin(a * 4 + v),
+        (r + 0.037 + pleat) * cos(a) + 0.022,
       ];
     };
     s.patch(
@@ -1137,10 +1189,10 @@ function coat(s: Sculpt, p: Palette) {
       const a = u * TAU,
         x = sin(a),
         z = cos(a);
-      const ry = 0.143 + 0.02 * cos(v * TAU) - 0.014 * v;
+      const ry = 0.123 + 0.019 * cos(v * TAU) - 0.017 * v;
       return [
         x * (ry + 0.014),
-        0.341 + 0.173 * v - 0.042 * max(0, z) ** 2 + sin(a * 3 + v) * 0.009,
+        0.373 + 0.133 * v - 0.041 * max(0, z) ** 2 + sin(a * 3 + v) * 0.009,
         z * ry + 0.01,
       ];
     };
@@ -1149,7 +1201,7 @@ function coat(s: Sculpt, p: Palette) {
       9,
       roll,
       (u, v) => tint(c, 0.88 + 0.147 * cos(v * PI * 2) + 0.066 * sin(5 * u * TAU)),
-      Mat.Wood,
+      Mat.Leather,
       true,
     );
     s.patch(
@@ -1160,22 +1212,22 @@ function coat(s: Sculpt, p: Palette) {
       Mat.Cloth,
       true,
     );
-    piping(s, 38, (t) => roll(t, 0.973), 0.0041, tan, Mat.Wood);
+    piping(s, 38, (t) => roll(t, 0.973), 0.0041, tan, Mat.Leather);
     if (maker) {
       const clasp = (t: number): V => sum(roll(0.011 + 0.168 * t, 0.719), [0.007, 0, 0.009]);
-      flute(s, [clasp(0), clasp(0.32), clasp(0.751), clasp(1)], 0.014, leather, Mat.Wood, 0.661);
+      flute(s, [clasp(0), clasp(0.32), clasp(0.751), clasp(1)], 0.014, leather, Mat.Leather, 0.661);
       s.group(T(...clasp(0.517), 0.661, 0.021, 0.141), () => buckle(s, [0, 0, 0.006], 0.059, 0.046, trim));
     }
     if (maker || scout) {
       const path: V[] = [
-        [0.133, 0.054, 0.107],
-        [0.071, 0.175, 0.174],
-        [-0.036, 0.268, 0.209],
-        [-0.147, 0.387, 0.124],
-        [-0.162, 0.45, 0.013],
+        [0.112, 0.054, 0.103],
+        [0.061, 0.175, 0.148],
+        [-0.031, 0.268, 0.187],
+        [-0.129, 0.387, 0.107],
+        [-0.146, 0.423, 0.013],
       ];
-      tab(s, path, 0.063, scout ? hide : leather, tan);
-      s.group(T(...path[2], 0, 0, 0.75), () => buckle(s, [0, 0, 0.011], 0.068, 0.052, trim));
+      tab(s, path, 0.052, scout ? hide : leather, tan, true);
+      s.group(T(...path[2], 0, 0, 0.75), () => buckle(s, [0, 0, 0.011], 0.056, 0.043, trim));
       for (let i = 0; i < 4; i++) {
         const w = curve(path, 0.211 + 0.059 * i);
         s.group(T(...w, 0.26, 0.23, 0.811), () => {
@@ -1226,9 +1278,9 @@ function kit(s: Sculpt, p: Palette, a: Appearance) {
     });
   }
   if (maker) {
-    s.box([0, 0.222, -0.163], [0.331, 0.342, 0.17], leather, Mat.Wood, 0.047);
+    s.box([0, 0.222, -0.163], [0.331, 0.342, 0.17], leather, Mat.Leather, 0.047);
     s.box([0, 0.214, -0.228], [0.273, 0.302, 0.113], main, Mat.Metal, 0.036);
-    s.box([0, 0.358, -0.19], [0.371, 0.077, 0.19], hide, Mat.Wood, 0.032);
+    s.box([0, 0.358, -0.19], [0.371, 0.077, 0.19], hide, Mat.Leather, 0.032);
     s.box([0, 0.071, -0.208], [0.34, 0.039, 0.175], trim, Mat.Brass, 0.013);
     for (const side of sides) {
       const x = 0.169 * side;
@@ -1349,13 +1401,15 @@ export function heroModel(
   s.bind(J.head, () => head(s, a, id));
   s.bind(J.torso, () => {
     coat(s, p);
-    kit(s, p, a);
+    const packWidth = p.maker ? 0.88 : p.dwarf ? 0.84 : 1;
+    const packDepth = p.dwarf ? 0.77 : p.maker ? 0.89 : p.strong ? 0.87 : 0.933;
+    s.group(taper(packWidth, packDepth), () => kit(s, p, a));
   });
   s.bind(J.belt, () => tassets(s, p));
   s.bind(J.device, () => {
     if (p.maker) {
       s.group(T(0, 0, 0, 0, PI * 0.5), () => {
-        cog(s, O, 0.113, p.trim, 12);
+        cog(s, O, 0.093, p.trim, 12);
         s.cylinder(O, 0.033, 0.036, p.glow, Mat.Light, 8);
       });
     } else if (p.mage || a.armor === ArmorSkinId.AstralRegalia || a.armor === ArmorSkinId.Runebound) {
@@ -1367,11 +1421,16 @@ export function heroModel(
   });
   for (const side of sides) {
     const left = side < 0;
-    s.bind(left ? J.armourL : J.armourR, () => pauldron(s, p, side, a));
+    const pad = p.cut.shoulder;
+    s.bind(left ? J.armourL : J.armourR, () => {
+      s.group(T(0, 0.01, 0, 0, 0, 0, pad, 0.85, pad), () => pauldron(s, p, side, a));
+    });
     arms(s, p, side, pose);
-    s.bind(left ? J.thighL : J.thighR, () => thigh(s, p, side));
-    s.bind(left ? J.shinL : J.shinR, () => greave(s, p, side));
-    s.bind(left ? J.footL : J.footR, () => boot(s, p, side));
+    s.group(taper(p.cut.leg), () => {
+      s.bind(left ? J.thighL : J.thighR, () => thigh(s, p, side));
+      s.bind(left ? J.shinL : J.shinR, () => greave(s, p, side));
+    });
+    s.bind(left ? J.footL : J.footR, () => s.group(taper(1, p.cut.boot), () => boot(s, p, side)));
   }
   if (a.species === SpeciesId.Beastfolk)
     s.bind(J.tail, () => {

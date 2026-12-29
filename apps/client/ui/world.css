@@ -31,8 +31,8 @@
   .missionCopy .missionMechanic {
     padding-block: var(--space-2);
   }
-  .level {
-    padding-top: 0.68rem;
+  .waveOutlook {
+    padding-top: 0.6rem;
   }
   .level select {
     padding-block: 0.12rem;
@@ -68,6 +68,15 @@
   }
 }
 
+@media (min-width: 900px) and (min-height: 641px) {
+  .worldPage .centerTrack {
+    position: relative;
+  }
+  .worldPage .mapControls {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
 .mapControls .indoorChoice {
   width: min(13rem, 42vw);
   min-height: 38px;

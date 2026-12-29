@@ -341,6 +341,12 @@
   .worldPage .missionCopy h3 {
     font-size: 1.24rem;
   }
+  .worldPage .waveOutlook {
+    padding-block: 0.24rem;
+  }
+  .worldPage .waveOutlook small {
+    font-size: 11.5px;
+  }
   .worldPage .level {
     flex: none;
     padding: 0;
@@ -495,12 +501,12 @@
   .worldPage .stage.galleryStage[data-choosing='false'] > .details {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    grid-template-rows: auto auto auto minmax(64px, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(64px, 1fr) auto auto;
     padding-bottom: 5px;
     gap: 3px 6px;
   }
   .worldPage.scouting .stage.galleryStage[data-choosing='false'] > .details {
-    grid-template-rows: auto auto auto auto minmax(46px, 1fr) auto;
+    grid-template-rows: auto auto auto auto minmax(46px, 1fr) auto auto;
   }
   .worldPage .stage.galleryStage .details > :not(.level, .cta) {
     grid-column: span 2;
@@ -541,17 +547,20 @@
   }
 }
 @media (max-height: 374px), (max-width: 519px) and (max-height: 621px) {
-  .worldPage.scouting .stage.galleryStage[data-choosing='false'] > .details {
-    grid-template-rows: auto auto auto minmax(36px, 1fr) auto;
+  .worldPage .stage.galleryStage[data-choosing='false'] > .details {
+    grid-template-rows: auto auto minmax(37px, auto) minmax(42px, 1fr) auto auto;
     gap: 2px 6px;
+  }
+  .worldPage.scouting .stage.galleryStage[data-choosing='false'] > .details {
+    grid-template-rows: auto auto minmax(37px, auto) minmax(36px, 1fr) auto auto;
   }
   .worldPage.scouting .details .facts {
     display: none;
   }
-  .worldPage.scouting .details .sceneCard .lands {
+  .worldPage .details .sceneCard .lands {
     height: 45px;
   }
-  .worldPage.scouting .details .sceneCard .kicker {
+  .worldPage .details .sceneCard .kicker {
     display: none;
   }
 }

@@ -37,6 +37,7 @@
     "test:latency": "node scripts/quality/integration.mjs --latency",
     "test:motion": "node scripts/quality/integration.mjs --motion",
     "test:graphics": "node scripts/quality/integration.mjs --graphics",
+    "test:hud": "node --import tsx tests/browser.hud.ts",
     "test:mobile": "node scripts/quality/integration.mjs --mobile",
     "test:browser": "node scripts/quality/integration.mjs --account --party --controller --collection --headquarters --motion --graphics --play --screens --mobile",
     "test:journey": "node scripts/quality/integration.mjs --journey",

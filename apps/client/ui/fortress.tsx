@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Copy,
   Crosshair,
+  Flame,
   DoorOpen,
   Gem,
   Hammer,
@@ -18,7 +19,7 @@ import {
   Vault,
   Wrench,
 } from 'lucide-preact';
-import { facilities, maps, weapons, npcs } from '../../../packages/content';
+import { FacilityId, facilities, maps, weapons, npcs } from '../../../packages/content';
 import {
   canPay,
   decorationLimit,
@@ -43,6 +44,7 @@ const icons = [
   BookOpen,
   Gem,
   Crosshair,
+  Flame,
   PawPrint,
   Trophy,
   Shield,
@@ -50,6 +52,7 @@ const icons = [
   ShoppingBag,
   Vault,
   Wrench,
+  Flame,
 ];
 const gains = [
   '12 more decoration slots',
@@ -224,15 +227,63 @@ function Decorate() {
     </div>
   );
 }
+function RoomDetails({ room, level: n, own }: { room: number; level: number; own: boolean }) {
+  const p = me();
+  const merchant = room === FacilityId.CursedMerchant;
+  const cost = merchant ? {} : roomCost(p, room);
+  return (
+    <>
+      {' '}
+      {merchant ? (
+        <p>
+          Look beyond the left stairs in the castle. Vesper sells sealed gear for gold and buys back
+          unprotected items from your bag.
+        </p>
+      ) : (
+        <>
+          <Head extra={<span>Level {n} / 3</span>}>{roomBenefits[room]}</Head>
+          <Bar val={n} max={3} color="gold" />
+          <p>Each level grants {gains[room]}.</p>
+          {own ? (
+            n === 3 ? (
+              <b class="leaf">Fully restored</b>
+            ) : (
+              <>
+                <CostLine cost={cost} />
+                <Button
+                  disabled={working.value || !canPay(p, cost)}
+                  onClick={() =>
+                    ask(
+                      'Restore ' + rooms[room] + '?',
+                      gains[room] + ' at the next level.\n\nSpend ' + formatCost(cost) + '.',
+                      'Restore',
+                      () => void act({ type: 'room', room }, 'Room restored'),
+                    )
+                  }
+                >
+                  <Hammer />
+                  Restore room
+                </Button>
+              </>
+            )
+          ) : (
+            <p>
+              Only the host can restore rooms and decorate. You can use every service with your own heroes and
+              gear.
+            </p>
+          )}
+        </>
+      )}
+    </>
+  );
+}
 export function Fortress() {
   const [tab, set] = useState(0),
     [room, choose] = useState(directoryRoom.peek());
   const p = me(),
     g = party.value,
     own = p.id === g?.leader;
-  const levels = g?.home?.home.rooms ?? p.home.rooms,
-    n = levels[room],
-    cost = roomCost(p, room);
+  const levels = g?.home?.home.rooms ?? p.home.rooms;
   const Icon = icons[room];
   return (
     <Shell
@@ -253,7 +304,7 @@ export function Fortress() {
         kicker={own ? 'Your headquarters' : 'Visiting headquarters'}
       >
         <div class="scroll stack grow roomsList">
-          {rooms.map((name, i) => {
+          {facilities.map(({ name }, i) => {
             return (
               <button
                 class="listrow"
@@ -270,8 +321,14 @@ export function Fortress() {
                   <small>{name}</small>
                 </div>
                 <span class="honey">
-                  {'◆'.repeat(levels[i])}
-                  {'◇'.repeat(3 - levels[i])}
+                  {i === FacilityId.CursedMerchant ? (
+                    <Flame />
+                  ) : (
+                    <>
+                      {'◆'.repeat(levels[i])}
+                      {'◇'.repeat(3 - levels[i])}
+                    </>
+                  )}
                 </span>
               </button>
             );
@@ -282,13 +339,21 @@ export function Fortress() {
         <Button onClick={escapeToPlay}>Explore fortress</Button>
       </div>
       <Panel class="wide">
-        <Tabs tabs={own ? ['Restore', 'Atmosphere', 'Decorate'] : ['Services']} value={tab} onChange={set} />
+        <Tabs
+          tabs={
+            own
+              ? [room === FacilityId.CursedMerchant ? 'Merchant' : 'Restore', 'Atmosphere', 'Decorate']
+              : ['Services']
+          }
+          value={tab}
+          onChange={set}
+        />
         {tab === 0 ? (
           <div class="scroll stack grow">
             <div class="roomTitle">
               <Art sheet="residents" n={room} />
               <div class="kicker">
-                <Icon /> {rooms[room]}
+                <Icon /> {facilities[room].name}
               </div>
               <h2>{npcs[room].name}</h2>
               <p>{facilities[room].description}</p>
@@ -298,37 +363,7 @@ export function Fortress() {
               <ChevronRight />
             </Button>
             <Rule />
-            <Head extra={<span>Level {n} / 3</span>}>{roomBenefits[room]}</Head>
-            <Bar val={n} max={3} color="gold" />
-            <p>Each level grants {gains[room]}.</p>
-            {own ? (
-              n === 3 ? (
-                <b class="leaf">Fully restored</b>
-              ) : (
-                <>
-                  <CostLine cost={cost} />
-                  <Button
-                    disabled={working.value || !canPay(p, cost)}
-                    onClick={() =>
-                      ask(
-                        'Restore ' + rooms[room] + '?',
-                        gains[room] + ' at the next level.\n\nSpend ' + formatCost(cost) + '.',
-                        'Restore',
-                        () => void act({ type: 'room', room }, 'Room restored'),
-                      )
-                    }
-                  >
-                    <Hammer />
-                    Restore room
-                  </Button>
-                </>
-              )
-            ) : (
-              <p>
-                Only the host can restore rooms and decorate. You can use every service with your own heroes
-                and gear.
-              </p>
-            )}
+            <RoomDetails room={room} level={levels[room]} own={own} />
             <Head>Fortress restoration</Head>
             <Bar val={levels.reduce((a, b) => a + b, 0)} max={levels.length * 3} />
             <small>

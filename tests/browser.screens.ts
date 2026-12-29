@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { classes, indoorMaps, maps, modes } from '../packages/content';
 import { base, out, browser, faults, createPage, button, shot, start } from './browser.driver';
+import { desktopRealms } from './browser.realms';
 
 const p = await createPage('layout');
 async function measure(label: string) {
@@ -48,6 +49,7 @@ async function measure(label: string) {
 }
 try {
   await start(p, base, 'Vale');
+  await desktopRealms(p);
   await button(p, 'Add hero').click();
   for (const hero of classes) {
     const option = button(p, hero.name);
@@ -56,6 +58,17 @@ try {
     await p.getByRole('heading', { name: hero.name, exact: true }).waitFor();
   }
   await measure('Recruit a hero');
+  const complexion = p.getByLabel('Skin', { exact: true });
+  await complexion.fill('#653647');
+  await button(p, classes.at(-1)!.name).click();
+  assert.equal(await complexion.inputValue(), '#653647');
+  await button(p, classes[0].name).click();
+  await button(p, classes.at(-1)!.name).click();
+  assert.equal(await complexion.inputValue(), '#653647');
+  await button(p, 'Reset look').click();
+  await p.getByRole('dialog', { name: 'Reset appearance?' }).waitFor();
+  await p.keyboard.press('Escape');
+  assert.equal(await complexion.inputValue(), '#653647');
   await button(p, 'Back').click();
   await p.locator('.campnav').waitFor();
   const routes = [
@@ -103,6 +116,20 @@ try {
     if (name === 'Play') {
       await p.getByText('Keep pickups', { exact: true }).waitFor();
       assert.match(await p.locator('.sceneCard .kicker').innerText(), /96 m across/i);
+      const challenge = p.getByLabel('Difficulty', { exact: true });
+      const health = (n: string) => p.getByText('Heartstone · ' + n + ' HP', { exact: true }).waitFor();
+      const opening = (n: number) => p.getByText('Wave 1 · ' + n + ' troops', { exact: true }).waitFor();
+      await health('1,200');
+      await opening(123);
+      await challenge.selectOption('5');
+      await health('600');
+      await opening(294);
+      await shot(p, 'heartstone-apocalypse');
+      await challenge.selectOption('6');
+      await health('540');
+      await opening(343);
+      await challenge.selectOption('0');
+      await health('1,200');
       await button(p, 'Scout map').click();
       const gate = p.getByLabel('Trace gate');
       await gate.waitFor();
@@ -138,6 +165,7 @@ try {
       }
       await button(p, 'Survival').click();
       await p.getByText('Survival enemies pursue you').waitFor();
+      assert.equal(await p.getByText(/Heartstone · [0-9,]+ HP/).count(), 0);
       await shot(p, 'scout-survival');
       await button(p, 'All regions').click();
       assert.equal(await p.locator('.facts [title="Heartstones"]').count(), 0);

@@ -16,11 +16,19 @@ import { Bot, waitFor } from './network';
 // one-use database. No private invite, profile or packet contents are logged.
 const save = '.artifacts/quality/bench.jsonl';
 const duration = Number(process.env.BENCH_SECONDS || 6);
-const widths = process.env.BENCH_WIDTH ? [Number(process.env.BENCH_WIDTH)] : [1920, 3840];
+const widths = process.env.BENCH_WIDTH
+  ? [Number(process.env.BENCH_WIDTH)]
+  : process.env.BENCH_LOW === '1'
+    ? [1280, 2560]
+    : [1920, 3840];
 const sizes = process.env.BENCH_PLAYERS ? [Number(process.env.BENCH_PLAYERS)] : [1, 4, 8];
-const height = 1080;
+// Optional matched run for software WebGPU. The default benchmark still
+// checks full native resolution on the original two monitor sizes.
+const low = process.env.BENCH_LOW === '1';
+const height = low ? 720 : 1080;
+const scale = low ? 0.5 : 1;
 assert.ok(duration >= 2 && duration <= 30);
-assert.ok(widths.every((width) => [1920, 3840].includes(width)));
+assert.ok(widths.every((width) => (low ? [1280, 2560] : [1920, 3840]).includes(width)));
 assert.ok(sizes.every((count) => [1, 4, 8].includes(count)));
 
 interface Sample {
@@ -62,11 +70,15 @@ async function counters() {
 }
 
 async function diagnostics(p: Page) {
-  let down = 0,
+  let telemetry = 0,
+    down = 0,
     up = 0,
     nodes = 0,
     rate = 0,
     contextId = '';
+  p.on('response', (response) => {
+    if (response.status() === 204 && new URL(response.url()).pathname === '/api/telemetry') telemetry++;
+  });
   p.on('websocket', (socket) => {
     socket.on('framereceived', ({ payload }) => {
       down += Buffer.byteLength(payload);
@@ -92,7 +104,15 @@ async function diagnostics(p: Page) {
       ? await cdp.send('WebAudio.getRealtimeData', { contextId }).catch(() => undefined)
       : undefined;
     const heap = await cdp.send('Runtime.getHeapUsage');
-    return { down, up, nodes, rate, time: audio?.realtimeData.currentTime ?? 0, heap: heap.usedSize };
+    return {
+      telemetry,
+      down,
+      up,
+      nodes,
+      rate,
+      time: audio?.realtimeData.currentTime ?? 0,
+      heap: heap.usedSize,
+    };
   };
 }
 type Diagnostics = Awaited<ReturnType<typeof diagnostics>>;
@@ -159,14 +179,17 @@ async function measure(p: Page, phase: Phase, seats: number, capture: Diagnostic
   const delta = (key: string) => after[key] - before[key];
   const rate = (key: string) => rounded(delta(key) / elapsed);
   const list = result.samples;
-  assert.ok(result.hud && list.every((s) => s.phase === phase && s.scale === 1));
+  assert.ok(result.hud && list.every((s) => s.phase === phase && s.scale === scale));
   assert.ok(result.frames.length >= 5);
   assert.ok(end.rate > 0 && end.time > start.time);
   if (phase !== 'camp') {
     assert.equal(after.players, seats);
     assert.equal(after.rooms, 1);
     assert.ok(list.every((s) => s.players === seats));
-    assert.deepEqual(result.pixels, result.viewport);
+    assert.deepEqual(
+      result.pixels,
+      result.viewport.map((n) => n * scale),
+    );
   }
   const max = (f: (s: Sample) => number) => Math.max(...list.map(f));
   const ms = result.frames.reduce((n, t) => n + t, 0);
@@ -190,6 +213,7 @@ async function measure(p: Page, phase: Phase, seats: number, capture: Diagnostic
     tickHz: rate('steps'),
     patchHz: rate('patches'),
     serverRollingMs: [after.tick_p50_ms, after.tick_p95_ms, after.tick_p99_ms],
+    clientReports: end.telemetry - start.telemetry,
     downKiBs: rounded((end.down - start.down) / 1024 / elapsed),
     upKiBs: rounded((end.up - start.up) / 1024 / elapsed),
     pingMs: summarize(list.map((s) => s.ping)),
@@ -286,7 +310,7 @@ async function browserDefense(p: Page, width: number) {
     const valid = await p
       .locator('.buildInfo')
       .getByText('Valid placement')
-      .waitFor({ timeout: 600 })
+      .waitFor({ timeout: low ? 5000 : 600 })
       .then(
         () => true,
         () => false,
@@ -381,6 +405,7 @@ await scenario('WebGPU workload', async (create, step) => {
   };
   const metadata = {
     graphics,
+    scale,
     chrome: p.context().browser()?.version(),
     node: process.version,
     loadMs: rounded(loadMs),

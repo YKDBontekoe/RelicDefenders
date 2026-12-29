@@ -1,9 +1,11 @@
+import { telemetry } from './telemetry';
 import { streetScene } from './play/street';
 import { signal } from '@preact/signals';
 import { fail, graphics, liveFPS, me, orbit, page, party, profile, snap, view } from './store';
 import { camera, controlsFrame, consumeView } from './play/controls';
 import { clearLabels, drawLabels, ratedDrops } from './play/labels';
 import { renderState } from './play/prediction';
+import { menuRealms } from './play/realms';
 import { settings } from './settings';
 import { type DisplayHero, type Renderer, type View } from './render/core/api';
 import { type HeroBuild } from '../../packages/sim/types';
@@ -65,7 +67,7 @@ function draw(dt: number, time: number) {
   };
   if (!profile.peek() || screen === 'login') {
     clearLabels();
-    return r.frame({ mode: 'title', ...opts });
+    return r.frame({ mode: 'title', realm: menuRealms.frame(time, opt.reducedMotion), ...opts });
   }
   const mission =
     s &&
@@ -105,6 +107,7 @@ function draw(dt: number, time: number) {
     const submitted = r.frame({
       ...v,
       ...opts,
+      ...(v.mode === 'camp' ? { realm: menuRealms.frame(time, opt.reducedMotion) } : {}),
       yaw: (v.yaw || 0) + orbit.yaw,
       pitch: (v.pitch || 0) + orbit.pitch,
     });
@@ -118,10 +121,14 @@ export function frame(time: number) {
   lastTime = time;
   if (document.hidden) return;
   try {
-    if (draw(dt, time)) frames++;
+    if (draw(dt, time)) {
+      frames++;
+      telemetry.frame(time);
+    }
     failed = false;
   } catch (e) {
     if (!failed) {
+      telemetry.error('render', e);
       console.error(e);
       fail(e);
     }

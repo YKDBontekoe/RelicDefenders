@@ -38,6 +38,29 @@ import {
   type Stride,
 } from '../actors/locomotion';
 type Mission = Extract<View, { mode: 'mission' }>;
+
+// Reject a marching unit only when its whole bounding sphere misses a side
+// plane. Room for a stride, weapons and shadows keeps edge crossings smooth.
+// Airborne contacts, boss reveals and targets get their full presentation.
+function crowdBounds({ fov, width, height, forward, right, up, eye }: Director) {
+  const vertical = Math.tan(fov / 2),
+    horizontal = (vertical * width) / height;
+  const radius = 6,
+    marginX = radius * hypot(1, horizontal),
+    marginY = radius * hypot(1, vertical);
+  return (mob: Mission['snapshot']['enemies'][number]) => {
+    const x = mob.x - eye[0],
+      y = mob.y + 1 - eye[1],
+      z = mob.z - eye[2];
+    const depth = x * forward[0] + y * forward[1] + z * forward[2];
+    return (
+      depth >= -radius &&
+      Math.abs(x * right[0] + y * right[1] + z * right[2]) <= depth * horizontal + marginX &&
+      Math.abs(x * up[0] + y * up[1] + z * up[2]) <= depth * vertical + marginY
+    );
+  };
+}
+
 /** Apply one visibility threshold to the entire articulated model, its
  * weapon and attachments. Game cues and targeting stay independent. */
 function cutaway(stage: Stage, visible: number): Stage {
@@ -58,6 +81,11 @@ interface Motion extends Stride {
   reloadTicks: number;
   pet?: V;
   petYaw?: number;
+}
+function trackPeer(state: Motion, p: Player, snap: Mission['snapshot'], e: Environment) {
+  state.release.sample(p, snap, e.dt);
+  if (hypot(state.x - p.x, state.z - p.z) > travelResetDistance) state.travel = new Traversal();
+  state.travel.sample(p, p.yaw, e.dt, !!e.still, snap.remoteTick ?? snap.tick);
 }
 function sceneLighting(stage: Stage, camera: Director, view: Mission, e: Environment) {
   if (camera.entrance) {
@@ -252,7 +280,9 @@ export class MissionScene {
   private drawEnemies(stage: Stage, view: Mission, e: Environment, camera: Director, tick: number) {
     const snap = view.snapshot;
     prepareBestiary(snap, camera, tick);
+    const inFrame = crowdBounds(camera);
     for (const mob of snap.enemies) {
+      if (mob.boss < 0 && !mob.flying && mob.id !== view.focusEnemy && !inFrame(mob)) continue;
       if (camera.entrance && camera.entrance.id !== mob.id) {
         const def = enemyById[mob.kind];
         // Include the articulated wings and outstretched weapons beyond
@@ -329,11 +359,7 @@ export class MissionScene {
     const state = this.playerMotion(p, index, snap);
     const release = self ? camera.release : state.release;
     const yaw = self ? (view.yaw ?? p.yaw) : p.yaw;
-    if (!self) {
-      release.sample(p, snap, e.dt);
-      if (hypot(state.x - p.x, state.z - p.z) > travelResetDistance) state.travel = new Traversal();
-      state.travel.sample(p, yaw, e.dt, !!e.still);
-    }
+    if (!self) trackPeer(state, p, snap, e);
     const speed = advanceStride(state, p, yaw, e.dt);
     const reload = this.reloadProgress(state, h.reload, !!spec?.reload);
 

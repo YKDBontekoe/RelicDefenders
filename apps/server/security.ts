@@ -50,6 +50,7 @@ const budgets = {
   a: 30,
   resync: 5,
   propose: 8,
+  privacy: 6,
   vote: 6,
   chat: 4,
   voice: 6,

@@ -1,3 +1,5 @@
+import { measure } from './observability/measurements';
+
 /** Process counters and bounded timing samples. Report tick and write quantiles in milliseconds without player labels. */
 export class Metrics {
   steps = 0;
@@ -49,6 +51,7 @@ export class Metrics {
   }
   measure(ms: number) {
     this.samples[this.steps++ % 3600] = ms;
+    measure.tick.record(ms);
   }
   written(ms: number) {
     this.writes[this.receipts++ % 500] = ms;

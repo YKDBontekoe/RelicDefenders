@@ -245,6 +245,7 @@ export function layout(map: number, seed = 0, state = 0, mode = 0): Layout {
     for (const x of [-4.44, 4.44])
       for (const z of [-9.51, 9.51])
         solids.push({ ...point(x, z), kind: 'wall', w: 0.54, d: 0.54, h: 2.45, alcove: true });
+    addStall(scene);
     extendCastle(scene);
     springs([-16, -17], [16, 17]);
     secrets.push(point(-26, 24, 4.85), point(26, -24, 4.85));
@@ -259,4 +260,23 @@ export function layout(map: number, seed = 0, state = 0, mode = 0): Layout {
   }
   for (const lane of scene.lanes) for (const p of lane) p.y = approachHeight(scene, p.x, p.z);
   return scene;
+}
+
+function addStall(scene: Layout) {
+  const { solids, facilities } = scene;
+  // A ground-level stall beyond the left stairs, tucked against the
+  // north wall. Separate from the twelve upgradable courtyard rooms.
+  const stall = point(castle.merchant.x, castle.merchant.z);
+  facilities.push(stall);
+  scene.npcs.push({ ...stall, yaw: Math.PI });
+  scene.visits.push({ ...point(stall.x, stall.z - 2.2), yaw: 0 });
+  for (const sign of [-1, 1])
+    solids.push({
+      ...point(stall.x + sign * 1.177, stall.z - 0.106),
+      kind: 'wall',
+      w: 1.174,
+      d: 0.881,
+      h: 0.93,
+      alcove: true,
+    });
 }

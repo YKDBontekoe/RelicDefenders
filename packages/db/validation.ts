@@ -25,6 +25,7 @@ import {
   weather,
 } from '../progression/catalog';
 import { classes, maps, weapons, pets, abilities, defenses } from '../content';
+import { categories, seals } from '../progression/merchant';
 import { z } from 'zod';
 import type { Action, SocialAction } from '../progression/types';
 const integer = (max: number, min = 0) => z.int().min(min).max(max);
@@ -68,7 +69,7 @@ const decor = z.strictObject({
   variant: integer(Math.max(maps.length, weapons.length, 4) - 1),
 });
 const kind = <T extends string>(type: T) => ({ type: z.literal(type) });
-type Station = 'portable' | 'smith' | 'forge' | 'market';
+type Station = 'portable' | 'smith' | 'forge' | 'market' | 'cursed';
 type Rules<A extends { type: string }> = {
   [K in A['type']]: {
     station: Station;
@@ -79,6 +80,17 @@ type Rules<A extends { type: string }> = {
 // Validation belongs at the database boundary. The matching pure handler
 // declares how to select its subject from the actor's locked profile.
 const actions = {
+  unseal: {
+    station: 'cursed',
+    schema: z.strictObject({
+      ...kind('unseal'),
+      category: integer(categories.length - 1),
+      band: integer(seals.length - 1),
+      price: integer(1_000_000, 1),
+      revision: integer(2_147_483_647),
+    }),
+  },
+  vend: { station: 'cursed', schema: z.strictObject({ ...kind('vend'), item: id }) },
   name: { station: 'portable', schema: z.strictObject({ ...kind('name'), name }) },
   create: {
     station: 'portable',
@@ -233,7 +245,6 @@ const actions = {
     schema: z.strictObject({
       ...kind('options'),
       salvage: integer(3, -1).optional(),
-      pickup: integer(8).optional(),
       target: integer(slots.length - 1, -1).optional(),
     }),
   },
@@ -359,7 +370,7 @@ const social = z.discriminatedUnion('type', nonempty(Object.values(interactions)
 export function requiredStation(
   route: 'act' | 'social',
   request: { type: string; op?: unknown },
-): 'smith' | 'market' | undefined {
+): 'smith' | 'market' | 'cursed' | undefined {
   const rules: Record<string, { station: Station }> = route === 'act' ? actions : interactions;
   if (!Object.hasOwn(rules, request.type)) return;
   const { station } = rules[request.type];

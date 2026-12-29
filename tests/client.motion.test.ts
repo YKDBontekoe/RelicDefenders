@@ -165,6 +165,39 @@ void test('remote movement follows simulation time when snapshots arrive in alte
   assert.equal(game.renderState(next, 16, 0, 0, undefined, 5420).players[1].z, -12);
 });
 
+void test('crowd interpolation retains identity, shortest turns and teleports as rows change order', () => {
+  const { s } = street();
+  game.resetPrediction();
+  s.tick = 0;
+  s.enemies = [
+    target({ id: 1, x: 1 }),
+    target({ id: 2, x: -3 }),
+    target({ id: 3, x: 2, yaw: Math.PI - 0.1 }),
+    target({ id: 4, x: -20 }),
+  ];
+  game.receive(structuredClone(s), 0);
+  s.tick = 2;
+  s.enemies = [
+    target({ id: 1, x: 3 }),
+    target({ id: 3, x: 4, yaw: -Math.PI + 0.1 }),
+    target({ id: 4, x: 20 }),
+    target({ id: 5, x: -9 }),
+  ];
+  const copy = structuredClone(s);
+  game.receive(s, 2000 / HZ);
+  const frame = game.renderState(s, 16, 0, 0, undefined, 5000 / HZ);
+  assert.deepEqual(
+    frame.enemies.map((row) => row.id),
+    [1, 3, 4, 5],
+  );
+  assert.deepEqual(
+    frame.enemies.map((row) => Math.round(row.x * 100)),
+    [200, 300, 2000, -900],
+  );
+  assert.ok(Math.abs(frame.enemies[1].yaw - Math.PI) < 1e-6);
+  assert.deepEqual(s, copy);
+});
+
 void test('the locked shoulder view orbits the interpolated target, preserving the submitted aim', () => {
   const { s, p } = street();
   game.resetPrediction();

@@ -286,7 +286,7 @@
     "complexity: Function 'applyReward'": [32]
   },
   "packages/sim/ai.ts": {
-    "complexity: Function 'think'": [44]
+    "complexity: Function 'think'": [39]
   },
   "packages/sim/build.ts": {
     "complexity: Function 'validatePlacement'": [43],
@@ -314,7 +314,7 @@
     "complexity: Function 'normalize'": [29]
   },
   "packages/sim/spawn.ts": {
-    "complexity: Function 'spawn'": [43]
+    "complexity: Function 'spawn'": [36]
   },
   "packages/sim/weapons.ts": {
     "complexity: Function 'projectiles'": [34],

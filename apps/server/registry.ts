@@ -1,5 +1,5 @@
 import type { Client } from '@colyseus/core';
-import type { Receipt, Visibility } from '../../packages/contracts';
+import type { Admission, Receipt, Visibility } from '../../packages/contracts';
 import type { Profile, Realm } from '../../packages/progression';
 import type { Config, PrivateState } from '../../packages/sim/types';
 import type { Siege } from './rooms';
@@ -12,9 +12,16 @@ export const rooms = new Map<string, Siege>();
 export const active = new Map<string, Siege>();
 
 /** The matchmaker supplies these fields when the host creates a party. */
-export type Host = { owner: string; realm: Realm; visibility: Visibility; config: Config };
+export type Host = { owner: string; realm: Realm; visibility: Visibility; config: Config; name?: string };
 /** A reservation expires in wall-clock milliseconds. Verify both identities again on entry. */
-export type Ticket = { playerId: string; authId: string; realm: Realm; expires: number; invite?: string };
+export type Ticket = {
+  playerId: string;
+  authId: string;
+  realm: Realm;
+  expires: number;
+  invite?: string;
+  from?: Admission['from'];
+};
 /** A seat outlives its socket during reconnect grace. Its baseline and receipts belong to this player alone. */
 export type Member = {
   profile: Profile;

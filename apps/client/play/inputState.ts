@@ -24,7 +24,8 @@ export const buildSlot = signal(0);
 export const snapGrid = signal(false);
 export const selectTower = signal<number | undefined>(undefined);
 export const moveTower = signal<number | undefined>(undefined);
-export const upgradeId = signal<number | undefined>(undefined);
+/** Pin the quoted tier, so a teammate's upgrade cannot change the purchase under an open dialog. */
+export const upgradeId = signal<{ id: number; tier: number } | undefined>(undefined);
 export const reason = signal('');
 export const coverage = signal(true),
   heatmap = signal(false),

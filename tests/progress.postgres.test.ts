@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { GameStore } from '../packages/db';
 import type { Action, Realm, SocialAction } from '../packages/progression';
-import { marketFee, previewLoot } from '../packages/progression';
+import { marketFee, previewLoot, resale, sealQuote } from '../packages/progression';
 import { drop, reward } from './progress.fixture';
 import { audit } from './progress.audit';
 
@@ -500,6 +500,68 @@ void test(
         assert.equal(mismatch.rowCount, 0);
       },
     );
+    await t.test('a seal survives a lost response and restart, even with concurrent requests', async () => {
+      const observed: string[] = [];
+      const tracked = () =>
+        new GameStore(pool, (_before, _after, kind) => {
+          if (kind === 'unseal' || kind === 'vend') observed.push(kind);
+        });
+      s = tracked();
+      const prior = await s.merchantTotals();
+      async function verifyTotals(issued: number, sold: number) {
+        assert.deepEqual(await s.merchantTotals(), {
+          merchant_issued: prior.merchant_issued + issued,
+          merchant_sold: prior.merchant_sold + sold,
+          merchant_held: prior.merchant_held + issued - sold,
+        });
+      }
+      const buyer = await s.identify('guest-' + randomUUID(), 'Violet');
+      const start = await act(buyer, { type: 'create', classId: 2, name: 'Garnet' });
+      const { request: quote } = sealQuote(start, 1, 0);
+      const request = randomUUID();
+      const buy = () => s.act(buyer, 'eternal', request, quote);
+      const tries = await Promise.all(Array.from({ length: 6 }, buy));
+      const first = tries[0];
+      assert.equal(first.revision, start.revision + 1);
+      assert.equal(first.money.gold, start.money.gold - quote.price);
+      const item = first.items.find((i) => i.id === first.lastUnseal)!;
+      assert.ok(item.merchant && item.bound);
+      for (const result of tries) assert.deepEqual(result.items, first.items);
+      const extra = await Promise.allSettled(Array.from({ length: 3 }, () => act(buyer, quote)));
+      assert.ok(extra.every((r) => r.status === 'rejected'));
+      assert.deepEqual(observed, ['unseal']);
+      await verifyTotals(1, 0);
+      await pool.end();
+      pool = factory();
+      s = tracked();
+      const restored = await self(buyer);
+      assert.equal(restored.lastUnseal, item.id);
+      assert.deepEqual(restored.items, first.items);
+      assert.deepEqual((await buy()).money, first.money);
+      await assert.rejects(act(a, { type: 'vend', item: item.id }), /Unknown/);
+      const sale = { type: 'vend', item: item.id } as const;
+      const sold = await Promise.allSettled([act(buyer, sale), act(buyer, sale)]);
+      assert.equal(sold.filter((r) => r.status === 'fulfilled').length, 1);
+      const after = await self(buyer);
+      assert.equal(after.money.gold, first.money.gold + resale(item));
+      assert.equal(after.lastUnseal, undefined);
+      assert.deepEqual(after.items, start.items);
+      assert.deepEqual((await buy()).items, after.items, 'replayed purchase cannot restore a sold item');
+      assert.deepEqual(observed, ['unseal', 'vend']);
+      await verifyTotals(1, 1);
+      const twice = sealQuote(after, 2, 0).request;
+      const race = await Promise.allSettled([act(buyer, twice), act(buyer, twice)]);
+      assert.equal(race.filter((r) => r.status === 'fulfilled').length, 1);
+      const balance = await self(buyer);
+      assert.equal(balance.money.gold, after.money.gold - twice.price);
+      const invalid = sealQuote(balance, 1, 2).request;
+      await assert.rejects(act(buyer, invalid), /Requires/);
+      assert.deepEqual((await self(buyer)).items, balance.items);
+      assert.equal((await self(buyer)).money.gold, balance.money.gold);
+      assert.deepEqual(observed, ['unseal', 'vend', 'unseal']);
+      await verifyTotals(2, 1);
+      await audit(pool);
+    });
     await t.test(
       'the outbox publishes revision hints and cleans expired hints without removing receipts',
       async () => {

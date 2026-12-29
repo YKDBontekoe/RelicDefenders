@@ -1,19 +1,27 @@
+import { Battle } from './observability/battle';
+import { measure } from './observability/measurements';
 import { log } from './log';
 import { ModeId } from '../../packages/content/ids';
-import { RuleError } from '../../packages/progression/loot';
+import { missionLoot, RuleError } from '../../packages/progression/loot';
 import { randomBytes } from 'node:crypto';
 import { Room, matchMaker, type Client, type AuthContext, CloseCode } from '@colyseus/core';
 import { roomLimit } from '../../packages/content';
-import type { Party, RoomInfo, RunChoice, Proposal } from '../../packages/contracts';
+import {
+  canTravel,
+  switchedParty,
+  type Party,
+  type RoomInfo,
+  type RunChoice,
+  type Proposal,
+} from '../../packages/contracts';
 import { Delivery, sendMessage } from './delivery';
 import { Relay } from './relay';
 import { active, rooms, type Host, type Ticket, type Member, type Service } from './registry';
-import { validateChoice } from './admission';
+import { validateChoice, partySettings } from './admission';
 import {
   inspection,
   campaignAccess,
   campaignLock,
-  previewLoot,
   toLoadout,
   type Inspection,
   type Profile,
@@ -23,7 +31,7 @@ import { Mission } from '../../packages/sim';
 import { inputSchema, actionSchema, type Reward, type Snapshot } from '../../packages/sim/types';
 import { metrics } from './metrics';
 import { startFixedSteps } from './timestep';
-import { allowed, content, reconnectGraceMs } from './config';
+import { allowed, content, readySeconds, reconnectGraceMs } from './config';
 
 export { active, rooms } from './registry';
 export { validateChoice } from './admission';
@@ -37,16 +45,9 @@ export function registerGame(s: Service) {
   matchMaker.defineRoomType('siege', Siege);
 }
 const invitation = () => randomBytes(20).toString('base64url');
-function canTravel(state: Snapshot) {
-  return (
-    state.phase === 'fortress' ||
-    state.phase === 'victory' ||
-    state.phase === 'defeat' ||
-    (state.phase === 'prep' && state.wave === 1)
-  );
-}
 /** Own the authoritative mission, per-viewer baselines and travel votes for a single party. Keep reservations and recovery state across socket changes. */
 export class Siege extends Room {
+  readonly diagnostics = new Battle();
   host!: Host;
   invite = invitation();
   private rotateAt = Date.now() + inviteLifetime;
@@ -92,21 +93,60 @@ export class Siege extends Room {
       return;
     return this.sim.talkingTo(player);
   }
-  info(): RoomInfo {
+  info(viewer?: string): RoomInfo {
     const { owner, realm, config, visibility } = this.host;
     const { mode, map, difficulty, modifiers, scaling } = config;
+    const host = this.members.get(owner)?.profile.name || 'Party';
+    const status = this.sim.status;
     return {
       id: this.roomId,
-      host: this.members.get(owner)?.profile.name || 'Party',
+      name: this.host.name || host + '’s party',
+      host,
       leader: owner,
       realm,
       visibility,
       choice: { mode, map, difficulty, modifiers, scaling },
       size: this.members.size,
       limit: roomLimit(mode),
-      phase: this.last?.phase || (mode === ModeId.Headquarters ? 'fortress' : 'prep'),
-      wave: this.last?.wave || 1,
+      phase: status.phase,
+      wave: status.wave,
+      currentMap: status.map,
+      joinable:
+        this.openForEntry() &&
+        this.members.size < roomLimit(mode) &&
+        (!viewer || !this.sim.hasDeparted(viewer)),
     };
+  }
+  private openForEntry() {
+    const { phase } = this.sim.status;
+    return (
+      !this.disposed &&
+      !this.game.draining() &&
+      !this.transitioning &&
+      phase !== 'postmatch' &&
+      phase !== 'victory' &&
+      phase !== 'defeat'
+    );
+  }
+  /** A reservation cannot evict a different tab, cross realms or move an active combatant. */
+  checkTransfer(player: string, realm: Realm, from: NonNullable<Ticket['from']>) {
+    const member = this.members.get(player);
+    if (
+      this.disposed ||
+      this.occupied.has(player) ||
+      realm !== this.host.realm ||
+      from.room !== this.roomId ||
+      active.get(player) !== this ||
+      !member ||
+      member.expires <= Date.now() ||
+      (member.client ? !from.seat || from.seat !== member.client.sessionId : from.seat != null)
+    )
+      throw new RuleError('Your party connection changed. Rejoin it first.');
+    if (this.transitioning || !canTravel(this.sim.status))
+      throw new RuleError('Finish this encounter before switching parties.');
+    if (member.pending || this.game.settlements.blocked(player, realm))
+      throw new RuleError('Your rewards are still being saved.');
+    return member;
   }
   visibleTo(player: string, blocked: string[]) {
     return (
@@ -117,11 +157,7 @@ export class Siege extends Room {
   checkEntry(ticket: Ticket, social: { friends: { id: string }[]; blocked: { id: string }[] }) {
     const { playerId } = ticket;
     if (
-      this.disposed ||
-      this.game.draining() ||
-      this.transitioning ||
-      this.phaseEnded ||
-      this.members.size >= roomLimit(this.host.config.mode) ||
+      !this.openForEntry() ||
       !this.visibleTo(
         playerId,
         social.blocked.map((p) => p.id),
@@ -132,10 +168,19 @@ export class Siege extends Room {
       if (this.host.owner !== playerId || !this.starting) throw new RuleError('Party expired.');
       return;
     }
-    if (this.host.visibility === 'friends' && !social.friends.some((p) => p.id === this.host.owner))
-      throw new RuleError('This party is open to friends of the leader.');
-    if (this.host.visibility === 'private' && (Date.now() >= this.rotateAt || ticket.invite !== this.invite))
+    const invited = Date.now() < this.rotateAt && ticket.invite === this.invite;
+    if (
+      !invited &&
+      this.host.visibility === 'friends' &&
+      !social.friends.some((p) => p.id === this.host.owner)
+    )
+      throw new RuleError('This party is open to friends of the leader or invited players.');
+    if (!invited && this.host.visibility === 'private')
       throw new RuleError('Ask the party for a current invitation to join.');
+    if (this.sim.hasDeparted(playerId))
+      throw new RuleError('You already left this mission. Wait for the next run to rejoin.');
+    if (this.members.size >= roomLimit(this.host.config.mode))
+      throw new RuleError('Unable to join. This party is full.');
   }
   private access(extra?: Profile) {
     const roster = Array.from(this.members.values(), (m) => m.profile);
@@ -149,7 +194,7 @@ export class Siege extends Room {
     if (locked) throw new RuleError(locked);
     // A late seat may join a different stronghold than the starting one.
     // Re-check the current region at both reservation and socket admission.
-    const current = this.sim.snapshot().map;
+    const current = this.sim.status.map;
     if (current !== config.map && !access.cleared.includes(current))
       throw new RuleError('Clear the party’s current region in Campaign first.');
     return access;
@@ -201,7 +246,8 @@ export class Siege extends Room {
     this.maxClients = 8;
     this.maxMessagesPerSecond = 100;
     this.autoDispose = false;
-    this.sim = new Mission(options.host.config);
+    this.sim = new Mission(options.host.config, undefined, readySeconds);
+    this.diagnostics.begin(this.roomId, this.host.config);
     rooms.set(this.roomId, this);
     log('room_open', { room: this.roomId });
 
@@ -223,10 +269,20 @@ export class Siege extends Room {
       this.settle();
     });
     receive('resync', (c) => this.delivery.request(c));
+    receive('privacy', (c, data) => {
+      if (this.player(c) !== this.host.owner)
+        return this.reject(c, 'Only the leader can change party settings.');
+      const request = partySettings.safeParse(data);
+      if (!request.success || (!request.data.visibility && request.data.name === undefined))
+        return this.reject(c, 'Choose a privacy setting or a party name of up to 24 characters.');
+      if (request.data.visibility) this.host.visibility = request.data.visibility;
+      if (request.data.name !== undefined) this.host.name = request.data.name || undefined;
+      this.party();
+    });
     receive('propose', (c, options) => {
       if (this.transitioning || this.proposal || this.commits.size)
         return this.reject(c, 'A vote or reward is still pending.');
-      if (!canTravel(this.sim.snapshot()))
+      if (!canTravel(this.sim.status))
         return this.reject(c, 'Finish this encounter or leave the party first.');
       try {
         const config = validateChoice(options);
@@ -270,30 +326,43 @@ export class Siege extends Room {
     );
   }
   override async onAuth(_c: Client, options: Ticket, ctx: AuthContext) {
+    measure.connection.record(1, { event: this.members.has(options.playerId) ? 'retry' : 'attempt' });
+    const denied = () => {
+      measure.connection.record(1, { event: 'auth_failure' });
+      return false;
+    };
     if (
       !allowed(ctx.headers.get('origin')) ||
       !Number.isFinite(options.expires) ||
       options.expires <= Date.now() ||
       this.host.realm !== options.realm
     )
-      return false;
+      return denied();
     const user = await this.game.authenticate(ctx.headers).catch(() => undefined);
-    if (!user || user.authId !== options.authId || user.playerId !== options.playerId) return false;
+    if (!user || user.authId !== options.authId || user.playerId !== options.playerId) return denied();
     return { player: options.playerId };
   }
-  override async onJoin(c: Client, options: Ticket) {
-    const id = options.playerId,
-      realm = this.host.realm;
-    if (this.occupied.has(id) || this.members.get(id)?.client || (active.has(id) && active.get(id) !== this))
+  private validateSource(id: string, realm: Realm, options: Ticket) {
+    const origin = active.get(id);
+    const source = origin && origin !== this ? origin : undefined;
+    if (this.occupied.has(id) || this.members.get(id)?.client || !!options.from !== !!source)
       throw Error('You already have an active connection.');
+    if (source) source.checkTransfer(id, realm, options.from!);
     const saved = this.members.get(id);
     if (saved && saved.expires <= Date.now()) {
       this.expire(id);
       this.party();
       throw Error('Reconnect reservation expired.');
     }
+    return source;
+  }
+  override async onJoin(c: Client, options: Ticket) {
+    const id = options.playerId,
+      realm = this.host.realm;
+    const source = this.validateSource(id, realm, options);
     this.occupied.add(id);
-    active.set(id, this);
+    // A transfer keeps the previous seat fully usable through all asynchronous validation.
+    if (!source) active.set(id, this);
     try {
       await this.game.settlements.wait(id, realm, this.members.has(id));
       const [loaded, social] = await Promise.all([
@@ -304,17 +373,32 @@ export class Siege extends Room {
         throw Error('Could not load this character. Try again shortly.');
       });
       const old = this.members.get(id);
-      const profile = old && old.profile.revision > loaded.revision ? old.profile : loaded;
-      if (this.disposed || this.transitioning || !profile.deck.length || active.get(id) !== this)
+      const existing = source ? source.checkTransfer(id, realm, options.from!) : old;
+      const profile = existing && existing.profile.revision > loaded.revision ? existing.profile : loaded;
+      if (
+        this.disposed ||
+        this.transitioning ||
+        !profile.deck.length ||
+        active.get(id) !== (source ?? this) ||
+        options.realm !== realm ||
+        options.expires <= Date.now()
+      )
         throw Error('Cannot enter this party.');
       if (old) {
         this.sim.reconnect(id);
         this.sim.rename(id, profile.name);
+        if (this.sim.canEquipAfterVictory(id)) this.sim.updateDeck(id, toLoadout(profile));
       } else {
         this.checkEntry(options, social);
         const access = this.checkCampaign(profile);
         this.sim.join(id, profile.name, toLoadout(profile));
         this.sim.shareRegions(access.cleared);
+      }
+      // No awaits from the last roster check through the handoff. A competing socket
+      // must see the new active room and reject its stale source seat.
+      if (source) {
+        active.set(id, this);
+        source.releaseTransfer(id);
       }
       const member: Member = old ?? {
         profile,
@@ -333,7 +417,12 @@ export class Siege extends Room {
       member.lastResync = undefined;
       c.userData = id;
       this.members.set(id, member);
-      this.pickup(profile);
+      this.diagnostics.join(c, options.authId, !!old);
+      if (!old)
+        this.sim.setLootContext(
+          id,
+          missionLoot(() => member.profile),
+        );
       if (this.host.owner === id) this.updateHome();
       this.delivery.keyframe(c);
       this.party();
@@ -343,13 +432,20 @@ export class Siege extends Room {
       this.occupied.delete(id);
     }
   }
-  private pickup(p: Profile) {
-    this.sim.setAutoPickup(
-      p.id,
-      (loot) =>
-        p.pickup === 0 ||
-        (p.pickup < 8 && previewLoot(p, loot, this.host.config.difficulty).tier >= p.pickup),
-    );
+  private releaseTransfer(id: string) {
+    const c = this.members.get(id)?.client;
+    if (!c) {
+      this.expire(id);
+      this.party();
+      return;
+    }
+    this.onLeave(c, CloseCode.CONSENTED);
+    // Ignore a failed close on a dead transport. The relay has already revoked this seat.
+    try {
+      c.leave(switchedParty);
+    } catch {
+      metrics.deliveryFailures++;
+    }
   }
   // A fresh seat repeats authentication on reconnect. Keep the simulation slot
   // and towers during the grace period independently of the transport.
@@ -357,6 +453,7 @@ export class Siege extends Room {
     const id = this.player(c),
       m = this.members.get(id);
     if (!m || m.client !== c) return;
+    this.diagnostics.leave(c, code !== CloseCode.CONSENTED && code !== CloseCode.SERVER_SHUTDOWN);
     this.relay.leave(id);
     this.delivery.forget(c);
     this.proposal = undefined;
@@ -376,15 +473,20 @@ export class Siege extends Room {
     if (active.get(id) === this) active.delete(id);
     this.proposal = undefined;
     if (this.host.owner === id && this.members.size) {
-      this.host.owner = this.members.keys().next().value!;
+      this.host.owner = [...this.members].find(([, m]) => m.client)?.[0] ?? this.members.keys().next().value!;
       this.rotateInvite();
       this.updateHome();
     }
     if (!this.members.size) this.starting = 0;
+    if (this.phaseEnded)
+      for (const { client } of this.members.values()) if (client) this.delivery.keyframe(client);
   }
   private updateHome() {
     const profile = this.members.get(this.host.owner)?.profile;
     this.home = profile && this.host.config.mode === ModeId.Headquarters ? inspection(profile) : undefined;
+  }
+  canEquipAfterVictory(id: string) {
+    return !this.transitioning && this.sim.canEquipAfterVictory(id);
   }
   refresh(p: Profile, notify = false) {
     const m = this.members.get(p.id);
@@ -392,12 +494,12 @@ export class Siege extends Room {
     const renamed = m.profile.name !== p.name;
     m.profile = p;
     if (renamed) this.sim.rename(p.id, p.name);
-    this.pickup(p);
     if (notify) {
       m.dirty = true;
       if (this.phaseEnded && m.client) this.delivery.keyframe(m.client);
     }
     let homeChanged = false;
+    if (this.canEquipAfterVictory(p.id)) this.sim.updateDeck(p.id, toLoadout(p));
     if (this.host.config.mode === ModeId.Headquarters && !this.transitioning) {
       this.sim.updateDeck(p.id, toLoadout(p));
       if (p.id === this.host.owner) {
@@ -427,7 +529,7 @@ export class Siege extends Room {
       this.party();
       return;
     }
-    if (this.commits.size || this.occupied.size || !canTravel(this.sim.snapshot())) {
+    if (this.commits.size || this.occupied.size || !canTravel(this.sim.status)) {
       this.proposal = undefined;
       this.party();
       return this.reject(c, 'The party or encounter changed. Start another vote when ready.');
@@ -455,7 +557,7 @@ export class Siege extends Room {
         profiles.length > roomLimit(config.mode) ||
         profiles.length !== this.members.size ||
         roster.some(({ id, client }) => !client || client !== this.members.get(id)?.client) ||
-        !canTravel(this.sim.snapshot())
+        !canTravel(this.sim.status)
       )
         throw Error('Party changed.');
       const current = profiles.map((p) => {
@@ -466,13 +568,14 @@ export class Siege extends Room {
       const access = campaignAccess(...current);
       const locked = campaignLock(access, config, current.length > 1);
       if (locked) return this.notice(locked);
-      next = new Mission(config);
+      next = new Mission(config, undefined, readySeconds);
       for (const p of current) next.join(p.id, p.name, toLoadout(p));
       next.shareRegions(access.cleared);
       this.sim.dispose();
       this.sim = next;
       next = undefined;
       this.host.config = config;
+      this.diagnostics.begin(this.roomId, config);
       this.last = undefined;
       this.phaseEnded = false;
       for (const p of current) {
@@ -481,7 +584,10 @@ export class Siege extends Room {
         m.previous = undefined;
         m.confirmed = undefined;
         m.dirty = true;
-        this.pickup(p);
+        this.sim.setLootContext(
+          p.id,
+          missionLoot(() => m.profile),
+        );
         this.delivery.keyframe(m.client!);
         this.delivery.deliver(m);
       }
@@ -538,7 +644,6 @@ export class Siege extends Room {
     if (p.revision >= m.profile.revision) {
       m.profile = p;
       m.dirty = true;
-      this.pickup(p);
     }
     // The victory snapshot waits for outstanding writes. A held reward can
     // recover later without another phase change, so republish shared
@@ -552,7 +657,10 @@ export class Siege extends Room {
     const draining = this.game.draining();
     const eligible =
       draining &&
-      (this.host.config.mode === ModeId.Headquarters || this.phaseEnded || this.sim.beforeFirstWave);
+      (this.host.config.mode === ModeId.Headquarters ||
+        this.phaseEnded ||
+        this.sim.beforeFirstWave ||
+        (this.last?.phase === 'postmatch' && (!this.commits.size || this.closeAt !== undefined)));
     if (this.maintenance === draining && eligible === (this.closeAt !== undefined)) return;
     if (draining && !this.maintenance) {
       this.travelEpoch++;
@@ -617,11 +725,13 @@ export class Siege extends Room {
     if (this.previousStep && start - this.previousStep > 60) metrics.late++;
     this.previousStep = start;
     if (!this.phaseEnded) {
-      this.sim.step(this.maintenance);
+      this.diagnostics.step(this.sim, this.maintenance, tick);
       this.settle();
     }
     if (tick % 2 === 0 && (!this.phaseEnded || this.delivery.needsFrame)) this.patch(tick);
-    metrics.measure(performance.now() - start);
+    const duration = performance.now() - start;
+    this.diagnostics.elapsed(duration);
+    metrics.measure(duration);
   }
   private patch(tick: number) {
     const current = this.sim.snapshot(),
@@ -630,6 +740,7 @@ export class Siege extends Room {
     if (end && this.commits.size) return;
     this.phaseEnded = end;
     this.delivery.patch(tick, this.sim, current, prev, end);
+    this.diagnostics.frame(current, prev, this.sim.dropCount);
     this.last = current;
     if (this.proposal && !canTravel(current)) this.proposal = undefined;
     if (prev?.phase !== current.phase || current.wave !== prev?.wave) this.party();
@@ -639,6 +750,7 @@ export class Siege extends Room {
     this.stopSteps?.();
     this.stopSteps = undefined;
     rooms.delete(this.roomId);
+    this.diagnostics.close();
     log('room_close', { room: this.roomId });
     // Shutdown also owns disconnected seats still inside the reconnect grace
     // period. Finalize them before releasing their room or disposing physics.

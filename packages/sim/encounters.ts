@@ -1,3 +1,4 @@
+import { assault, rank } from '../content/assault';
 import { bossCueNames, hazardCues, type exposureNames } from '../content/cues';
 import { type CatalogTable, EnemyId, ElementId, BossId, RegionId } from '../content/ids';
 import { liftStop } from '../content/lifts';
@@ -161,12 +162,12 @@ export function tickZones(a: Arena) {
     if (z.effect.end <= a.tick || z.hp <= 0) continue;
     if (z.kind === 'tether' && z.owner) z.effect.to = centerOf(z.owner.view);
     if (z.due > a.tick) continue;
-    if (z.kind === 'portal' && a.foes.length < 240) {
-      spawn(a, EnemyId.Grunt, z.lane, -1, false, z.effect, true);
+    if (z.kind === 'portal' && a.foes.length < assault.maxActive) {
+      spawn(a, EnemyId.Grunt, z.lane, -1, false, z.effect, true, false, rank(a.config.difficulty));
       z.due = a.tick + 65;
     }
-    if (z.kind === 'corpse' && a.foes.length < 240) {
-      spawn(a, EnemyId.Grunt, z.lane, -1, false, z.effect, true);
+    if (z.kind === 'corpse' && a.foes.length < assault.maxActive) {
+      spawn(a, EnemyId.Grunt, z.lane, -1, false, z.effect, true, false, rank(a.config.difficulty));
       z.effect.end = a.tick;
     }
     if (z.kind === 'anchor' || z.kind === 'tether' || z.kind === 'roots') {
@@ -278,7 +279,11 @@ const regionalHazards: CatalogTable<typeof RegionId, RegionalHazard | null> = {
       const p = innerGate(w.map, a.scene.lanes[lane]);
       a.fx('portal', p, 2.1, 55, { hostile: true, text: 'Unstable route', cueKind: 'unstableRoute' });
       a.after(50, () => {
-        if (a.world.state !== 0 && a.world.state !== 3 && a.foes.length < 220)
+        if (
+          a.world.state !== 0 &&
+          a.world.state !== 3 &&
+          a.foes.length < assault.maxActive - assault.reserves
+        )
           spawn(a, EnemyId.RiftMage, lane, -1, false, p, true);
       });
     }
@@ -480,7 +485,7 @@ export function phases(a: Arena, e: EnemyState) {
       const adds = 2 + a.playersAtStart;
       // Even a guest boss from a cache must use the room's ground routes.
       const { roster } = a.scene.indoor ? battlefield(a.world.map, a.mode) : maps[b];
-      for (let i = 0; i < adds; i++)
+      for (let i = 0; i < adds && a.foes.length < assault.maxActive; i++)
         spawn(
           a,
           roster[(i + 1) % roster.length],

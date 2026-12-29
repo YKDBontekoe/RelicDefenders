@@ -171,7 +171,8 @@
     "Portal Chamber",
     "Marketplace",
     "Vault",
-    "Defense Workshop"
+    "Defense Workshop",
+    "Veiled Alcove"
   ],
   "residents": [
     "Captain Aveline",
@@ -185,8 +186,38 @@
     "Vaelor",
     "Mira Goldleaf",
     "Ledger",
-    "Tamsin Bolt"
+    "Tamsin Bolt",
+    "Vesper"
   ],
+  "curses": [
+    "Blood Pact",
+    "Glass Cannon",
+    "Overcharged",
+    "Dark Architect",
+    "Forbidden Knowledge",
+    "Unstable Core",
+    "Soul Hunger",
+    "Heavy Burden",
+    "Reckless Power",
+    "Lone Wolf",
+    "Fragile Empire",
+    "Arcane Addiction",
+    "Berserker’s Curse",
+    "Endless Barrage",
+    "Architect’s Sacrifice"
+  ],
+  "categories": [
+    "Any equipment",
+    "Weapon",
+    "Helm",
+    "Chest armor",
+    "Gloves",
+    "Boots",
+    "Accessory",
+    "Defense relic"
+  ],
+  "seals": ["Wax", "Silver", "Obsidian"],
+  "outcomes": ["Ruined", "Unfortunate", "Ordinary", "Fortunate", "Exceptional", "Forbidden", "Divine"],
   "rooms": [
     "Great Hall",
     "Blacksmith",

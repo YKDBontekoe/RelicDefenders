@@ -157,14 +157,24 @@ const activities: CatalogTable<typeof ModeId, Activity> = {
 export const modes = Object.values(activities);
 /** Difficulty tiers in increasing order. The final entry represents all numbered Rift levels. */
 export const difficulties = [
-  { name: 'Normal', description: 'Standard siege.' },
-  { name: 'Hard', description: 'Elite enemies lead the charge.' },
-  { name: 'Nightmare', description: 'Elites resist one element.' },
-  { name: 'Inferno', description: 'Bosses unleash additional attacks.' },
-  { name: 'Chaos', description: 'Wave conditions change between assaults.' },
-  { name: 'Apocalypse', description: 'Face simultaneous bosses.' },
-  { name: 'Rift', description: 'Unbounded scaling and higher-level loot.' },
+  { name: 'Normal', heartstonePercent: 100, description: 'Standard siege.' },
+  { name: 'Hard', heartstonePercent: 90, description: 'Elite enemies lead the charge.' },
+  { name: 'Nightmare', heartstonePercent: 80, description: 'Elites resist one element.' },
+  { name: 'Inferno', heartstonePercent: 70, description: 'Bosses unleash additional attacks.' },
+  { name: 'Chaos', heartstonePercent: 60, description: 'Wave conditions change between assaults.' },
+  { name: 'Apocalypse', heartstonePercent: 50, description: 'Face simultaneous bosses.' },
+  { name: 'Rift', heartstonePercent: 45, description: 'Unbounded scaling and higher-level loot.' },
 ];
+/** Starting health per Heartstone for the resolved activity and current region.
+ * The last tier is a floor. Numbered Rifts already scale enemy attacks.
+ * Survival has no objectives and headquarters keeps its training balance. */
+export function heartstoneHp(mode: number, map: number, difficulty: number) {
+  const { rules } = modes[mode];
+  if (rules.weaponsOnly) return 0;
+  const tier = mode === ModeId.Headquarters ? 0 : Math.min(difficulty, difficulties.length - 1);
+  return Math.round(((rules.coreHp + map * 70) * difficulties[tier].heartstonePercent) / 100);
+}
+
 /** Format a nonnegative difficulty index. Rift numbering starts at one after the last fixed tier. */
 export function difficultyName(d: number) {
   return d >= 6 ? 'Rift ' + (d - 5) : difficulties[d].name;

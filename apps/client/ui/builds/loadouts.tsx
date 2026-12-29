@@ -119,18 +119,10 @@ export function LootOptions() {
   return (
     <div class="scroll grow stack">
       <Head>Pickup rules</Head>
-      <label class="inputStack">
-        Collect nearby items
-        <select
-          value={p.pickup}
-          onChange={(e) => void act({ type: 'options', pickup: +e.currentTarget.value })}
-        >
-          {tiers.map((t, i) => (
-            <option value={i}>{i === 0 ? 'All rarities' : t.name + ' and up'}</option>
-          ))}
-          <option value={8}>Only by hand</option>
-        </select>
-      </label>
+      <p>
+        Collect equipment by hand. Track drops on the tactical map and use Interact nearby. A full bag sends
+        collected gear to Overflow. Gold and resources are automatic.
+      </p>
       <label class="inputStack">
         Salvage automatically
         <select

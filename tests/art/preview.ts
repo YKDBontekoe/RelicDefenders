@@ -7,6 +7,19 @@ const canvas = document.querySelector('canvas')!;
 const lowEffects = key.includes('low'),
   reducedMotion = key.includes('still');
 const yaw = key.includes('back') ? Math.PI - 0.235 : key.includes('side') ? Math.PI * 0.489 : undefined;
+function menuRealm(key: string) {
+  const index = key.match(/realm([0-5])/);
+  if (!index) return;
+  const secret = key.match(/secret(\d)?/);
+  return {
+    index: Number(index[1]),
+    slide: key.includes('passage') ? 0.5 : 0,
+    x: 0,
+    y: 0,
+    seed: 39,
+    reaction: secret ? { age: 0.53, target: Number(secret[1] ?? 0) } : undefined,
+  };
+}
 async function scene(key: string): Promise<View> {
   const id = Number(key.match(/\d+/)?.[0] ?? 0);
   const hero: DisplayHero = { classId: id % 6 };
@@ -524,16 +537,18 @@ async function scene(key: string): Promise<View> {
       ...housing,
     };
   }
-  if (key.startsWith('title')) return { mode: 'title' };
+  if (key.startsWith('title')) return { mode: 'title', realm: menuRealm(key) };
   if (key.startsWith('campfour'))
     return {
       mode: 'camp',
+      realm: menuRealm(key),
       heroes: [{ classId: 2, pet: { kind: 1 } }, { classId: 0 }, { classId: 1 }, { classId: 3 }],
       selected: 0,
     };
   if (key.startsWith('camp'))
     return {
       mode: 'camp',
+      realm: menuRealm(key),
       heroes: [id % 6, (id + 1) % 6, (id + 2) % 6, (id + 3) % 6].map((classId, i) =>
         key.includes('solo') && i > 0
           ? null

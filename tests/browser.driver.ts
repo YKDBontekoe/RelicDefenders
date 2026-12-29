@@ -1,23 +1,16 @@
+import { chromeOptions, configureDebugGraphics } from './browser.chrome';
 import { chromium, type Page } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 const base = process.env.GAME_URL || 'http://localhost:4210';
 const out = process.env.OUTPUT || '.artifacts/browser';
 await mkdir(out, { recursive: true });
 const [width, height] = (process.env.SIZE || '1280x720').split('x').map(Number);
-const browser = await chromium.launch({
-  channel: process.env.CHROME_CHANNEL || 'chrome',
-  headless: true,
-  args: [
-    '--disable-background-timer-throttling',
-    '--disable-renderer-backgrounding',
-    '--disable-backgrounding-occluded-windows',
-    ...(process.env.DEBUG_WEBGPU ? ['--enable-unsafe-webgpu'] : []),
-  ],
-});
+const browser = await chromium.launch(chromeOptions());
 const faults: string[] = [];
 async function createPage(label: string) {
   const p = await browser.newPage({ viewport: { width, height } });
   p.setDefaultTimeout(11000);
+  await configureDebugGraphics(p);
   p.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') console.log(label, m.type(), m.text().slice(0, 320));
   });

@@ -187,6 +187,7 @@ export const Mat = {
   Stream: 47,
   Plume: 48,
   Cinder: 49,
+  Leather: 50,
 } as const;
 export type Material = (typeof Mat)[keyof typeof Mat];
 export interface Geometry {

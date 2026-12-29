@@ -40,6 +40,7 @@ export type Screen =
   | 'party'
   | 'inspect'
   | 'market'
+  | 'cursed'
   | 'results'
   | 'history'
   | 'help';
@@ -58,6 +59,8 @@ export const codexTarget = signal('');
 export const previousRoom = signal<RoomInfo | undefined>(undefined);
 export const destination = signal<RunChoice>(startChoice());
 export const privacy = signal<Visibility>('private');
+export const partyName = signal('');
+export const statusMs = signal(0);
 export const signed = signal(false);
 export const messages = signal<{ id: string; name: string; text: string }[]>([]);
 export const party = signal<Party | undefined>(undefined);

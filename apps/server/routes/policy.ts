@@ -3,10 +3,13 @@ import { publicError, pagePolicy } from '../security';
 import { prod, built, allowed, origin } from '../config';
 import type { Availability } from '../availability';
 import { metrics } from '../metrics';
+import { measure } from '../observability/measurements';
+import { registerTracing } from '../observability/tracing';
 import { log } from '../log';
 
 /** Apply origin, header and payload rules before any route. Diagnostic identifiers come from the server. */
 export function registerPolicy(app: FastifyInstance, state: Availability) {
+  registerTracing(app);
   app.addHook('onRequest', async (req, res) => {
     res.header('Referrer-Policy', 'no-referrer');
     res.header('X-Content-Type-Options', 'nosniff');
@@ -32,10 +35,16 @@ export function registerPolicy(app: FastifyInstance, state: Availability) {
 
   app.addHook('onResponse', async (req, res) => {
     metrics.response(res.statusCode, req.url);
+    if (
+      res.statusCode >= 400 &&
+      req.routeOptions.url === '/api/act' &&
+      (req.body as { action?: { type?: unknown } } | undefined)?.action?.type === 'unseal'
+    )
+      measure.purchaseFailures.record();
   });
   app.setErrorHandler((err, req, res) => {
     const { status, code, message } = publicError(err);
-    if (status >= 500) log('http_error', { request: req.id, status, code });
+    if (status >= 500) log('http_error', { request: req.id, status, code, error: err });
     return res.code(status).send({ code, message });
   });
 }

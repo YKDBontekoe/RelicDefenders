@@ -4,7 +4,6 @@ import { isExploring, entranceBoss, Entrance, MainHud } from './hud/context';
 import { settings } from '../settings';
 import { visit } from '../play/visits';
 import { VisitFade, Conversation } from './residents';
-import { touchUI } from '../play/touchViewport';
 import { Interaction, Chat, Evolution } from './hud/interaction';
 import { CommandWheel } from './hud/menus';
 import './hud.css';
@@ -34,7 +33,6 @@ export function Hud() {
         (b ? 'placement ' : '') +
         (miniLeft ? 'flip' : '')
       }
-      style={{ maxWidth: touchUI.value ? undefined : opts.safeWidth + 'px' }}
     >
       <MainHud s={s} p={p} exploring={exploring} />
       <Interaction s={s} p={p} exploring={exploring} />

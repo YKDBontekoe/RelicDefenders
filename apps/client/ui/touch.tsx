@@ -201,28 +201,37 @@ function Movement() {
   );
 }
 
-function Combat({ p }: { p: Player }) {
+function Combat({ p, finished }: { p: Player; finished: boolean }) {
   const hero = p.deck[p.active];
   const gun = weapons[hero.weapons[hero.weapon]];
   return (
-    <div class="touchCombat" role="group" aria-label="Combat">
-      <Control hold action="fire" label="Fire · drag to aim">
-        {gun.melee ? <Swords /> : <Crosshair />}
-      </Control>
-      <Control hold action="alt" label={'Alternate attack · ' + gun.alternate}>
-        <Shield />
-      </Control>
-      <Control action="aim" label="Precision aim" selected={touchAim.value} onTap={() => touchAction('aim')}>
-        <Scan />
-      </Control>
-      <Control
-        action="lock"
-        label="Lock target"
-        selected={locked.value != null}
-        onTap={() => touchAction('lock')}
-      >
-        <LocateFixed />
-      </Control>
+    <div class="touchCombat" role="group" aria-label={finished ? 'Traversal' : 'Combat'}>
+      {!finished && (
+        <>
+          <Control hold action="fire" label="Fire · drag to aim">
+            {gun.melee ? <Swords /> : <Crosshair />}
+          </Control>
+          <Control hold action="alt" label={'Alternate attack · ' + gun.alternate}>
+            <Shield />
+          </Control>
+          <Control
+            action="aim"
+            label="Precision aim"
+            selected={touchAim.value}
+            onTap={() => touchAction('aim')}
+          >
+            <Scan />
+          </Control>
+          <Control
+            action="lock"
+            label="Lock target"
+            selected={locked.value != null}
+            onTap={() => touchAction('lock')}
+          >
+            <LocateFixed />
+          </Control>
+        </>
+      )}
       <Control hold action="jump" label="Jump">
         <ChevronUp />
       </Control>
@@ -233,7 +242,15 @@ function Combat({ p }: { p: Player }) {
   );
 }
 
-export function TouchControls({ p, exploring }: { p: Player; exploring: boolean }) {
+export function TouchControls({
+  p,
+  exploring,
+  finished,
+}: {
+  p: Player;
+  exploring: boolean;
+  finished: boolean;
+}) {
   const info = pocket.value;
   const prompt = interactPrompt.value;
   const label = prompt ? compactPrompt(prompt) : '';
@@ -252,13 +269,14 @@ export function TouchControls({ p, exploring }: { p: Player; exploring: boolean 
           Build
         </Control>
       )}
-      {(alive || p.state === 'down') && !build && <Combat p={p} />}
+      {(alive || p.state === 'down') && !build && <Combat p={p} finished={finished} />}
       {build && <Placement />}
       {/* Open a menu on click. Swapping the HUD on pointerdown can send the
           synthesized click to the mission proposal button underneath it. */}
       {alive &&
         !build &&
         prompt &&
+        (prompt.promptKind !== 'loot' || !info?.pickupIds?.length) &&
         (prompt.promptKind === 'siege' ? (
           <Control action="use" label={prompt.prompt} onTap={interactOnce}>
             <Hand />
@@ -335,7 +353,7 @@ export function TouchMap({ s }: { s: Snapshot }) {
           <X />
           <span>Return</span>
         </Control>
-        {!decor.value && s.phase !== 'combat' && (s.activity ?? s.config.mode) !== 1 && (
+        {!decor.value && (hq || s.phase === 'prep') && (s.activity ?? s.config.mode) !== 1 && (
           <Control
             action="remote"
             label="Remote build"

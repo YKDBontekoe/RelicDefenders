@@ -300,6 +300,7 @@ type Outfit = ReturnType<typeof defaultAppearance>;
 // Sample travel before combat so grounding and the displayed firing pitch use
 // exactly the same blend, including a fall that interrupts a dodge.
 class Gait {
+  curl = 0;
   fall = false;
   dash = 0;
   slide = 0;
@@ -325,6 +326,7 @@ class Gait {
     const t = action.time;
     this.fall = !!action.down;
     const travel = this.fall ? undefined : action.travel;
+    this.curl = travel?.flip.tuck ?? 0;
     this.dash = travel?.dodge ?? Number(!!action.dodge);
     this.slide = travel?.slide ?? Number(!!action.slide);
     this.air = travel?.air ?? Number(!!action.jump);
@@ -486,7 +488,14 @@ class HeroRig {
     this.root = root;
     this.width = width;
     this.height = height;
-    this.base = multiply(root, T(0, 0, 0, 0, 0, 0, width, height, 1));
+    const flip = action.travel?.flip;
+    // Rotate outside the body scale so a stocky hero stays stocky
+    // through a side flip. The actor origin and collider stay put.
+    const pose =
+      !action.down && flip?.active
+        ? multiply(root, around([0, 1.024 * height, 0.061], 0, flip.pitch, flip.roll))
+        : root;
+    this.base = multiply(pose, T(0, 0, 0, 0, 0, 0, width, height, 1));
     const t = action.time,
       idle = a.idle;
     const gesture = action.battle ? undefined : action.gesture;
@@ -504,11 +513,24 @@ class HeroRig {
     this.costume(id, t, action, gesture, hips, torso, head);
     this.equipment.adjustGrip(torso, this.steps);
     this.hands.place(id, a, action, this.steps, this.equipment, this.posture);
+    let lift = 0;
     for (const side of sides) {
       const l = side < 0;
-
-      this.leg(id, action, stage, hips, side, l);
+      const knee = this.leg(id, action, stage, hips, side, l);
+      if (id === ClassId.Arcanist || id === ClassId.Reaper) {
+        // Project the leading knee into the belt frame. The front panel
+        // can lift off the thigh without dragging the entire hem forward.
+        const leg = sub(knee, position(hips));
+        const forward = dot(leg, vector(hips, [0, 0, 1]));
+        const drop = dot(leg, vector(hips, [0, -1, 0]));
+        lift = max(lift, Math.atan2(forward - 0.106, max(0.08, drop)));
+      }
       this.arm(id, t, action, torso, side, l);
+    }
+    if (id === ClassId.Arcanist || id === ClassId.Reaper) {
+      const fold = min(1, (this.posture.hipY - 0.046) / 0.52);
+      const swing = around([0, 0, 0.146], 0, -min(1.02, lift));
+      this.set(J.tabard, multiply(hips, multiply(swing, T(0, 0, 0, 0, 0, 0, 1, fold, 1))));
     }
     return this.submit(stage, hero, action, id, t, a, torso);
   }
@@ -535,7 +557,7 @@ class HeroRig {
       : mix(mix(readyLean, 0.47 * along, dash), -0.38 + 0.15 * abs(across), slide);
     this.posture.stanceWeight = stanceWeight;
     this.posture.poseShift = poseShift;
-    this.posture.lean = lean;
+    this.posture.lean = mix(lean, 0.49, this.steps.curl);
   }
   private pelvis(id: number, t: number, action: ActionPose, gesture: Gesture | undefined) {
     const { fall, dash, slide, air, landing, bank, ground, speed, motion, gait, stride, still, bob, pivot } =
@@ -639,7 +661,11 @@ class HeroRig {
           (cut?.hips ?? 0) +
           mix(0.098, 0.023, action.ready ?? Number(aiming)) * sin(t * 0.838 + id) +
           (gesture?.look ?? 0),
-        -0.43 * pitch - 0.018 * breath - 0.674 * lean + (gesture?.dip ?? 0) + (gesture?.nod ?? 0) * 0.137,
+        mix(
+          -0.43 * pitch - 0.018 * breath - 0.674 * lean + (gesture?.dip ?? 0) + (gesture?.nod ?? 0) * 0.137,
+          0.233,
+          this.steps.curl,
+        ),
         fall ? 0.15 : -0.017 * sin(t * 1.84) + (gesture?.look ?? 0) * 0.15 - (cut?.roll ?? 0) * 0.62,
         headScale / width,
         headScale / (0.5 + 0.5 * height),
@@ -680,7 +706,7 @@ class HeroRig {
     // the stones below the collarbone in portraits, including the still pose.
     const device =
       id === ClassId.Engineer
-        ? T(0, 0.212, -0.302, 0, 0, -t * 0.96)
+        ? T(0, 0.212, -0.265, 0, 0, -t * 0.96)
         : gesture
           ? T(0, 0.146, -0.032, t * 1.09 + 0.723)
           : T(0, 0.461, 0, t * 1.09);
@@ -724,7 +750,10 @@ class HeroRig {
             slide,
           ),
         ];
-    this.foot(action, stage, side, hip, ankle, foot, lift, tuck, hipTurn);
+    const tucked = this.steps.curl
+      ? lerp(ankle, [side * 0.141, hip[1] - 0.323, -0.097], this.steps.curl)
+      : ankle;
+    return this.foot(action, stage, side, hip, tucked, foot, lift, tuck, hipTurn);
   }
   private foot(
     action: ActionPose,
@@ -745,7 +774,8 @@ class HeroRig {
     const worldYaw = Math.atan2(root[2], root[10]) + footYaw;
     let terrainPitch = 0,
       terrainRoll = 0;
-    if (action.surface && !action.jump && !fall) {
+    const planted = !action.jump && !fall && !this.steps.curl;
+    if (action.surface && planted) {
       const step = at(base, ankle);
       const support = (f: number, d: number) => {
         const x = step[0] + sin(worldYaw) * f + cos(worldYaw) * d;
@@ -775,7 +805,7 @@ class HeroRig {
         terrainRoll,
       ),
     );
-    if (!action.jump && !fall && action.detail !== 0 && lift < 0.148 && slide < 0.95) {
+    if (planted && action.detail !== 0 && lift < 0.148 && slide < 0.95) {
       const anchor = at(matrices[socket], [0, -0.085, 0.047]);
       contact(
         stage,
@@ -788,6 +818,7 @@ class HeroRig {
         terrainRoll,
       );
     }
+    return knee;
   }
   private arm(id: number, t: number, action: ActionPose, torso: M, side: number, l: boolean) {
     const { weapon, handle } = this.equipment;

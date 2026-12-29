@@ -15,22 +15,6 @@ import { settings, adjust } from '../../settings';
 import { go, canLinkAccount } from '../../store';
 import type { Actions } from './session';
 
-export function Embers() {
-  return (
-    <div class="embers" aria-hidden>
-      {Array.from({ length: 36 }, (_, i) => (
-        <i
-          style={{
-            left: ((i * 17.4) % 103) + '%',
-            animationDelay: -((i * 7) % 13) + 's',
-            animationDuration: 7 + ((i * 2) % 9) + 's',
-            width: 1 + (i % 3) + 'px',
-          }}
-        />
-      ))}
-    </div>
-  );
-}
 export function QuickSettings() {
   return (
     <div class="corner">

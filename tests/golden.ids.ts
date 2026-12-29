@@ -1,5 +1,6 @@
 import * as game from '../packages/content';
 import * as gear from '../packages/progression/catalog';
+import { categories, curses, outcomes, seals } from '../packages/progression';
 import { codex, collectionAwards, milestones, recipes } from '../packages/progression/collection';
 import { skillTree } from '../packages/progression/skills';
 
@@ -32,6 +33,10 @@ export function catalogIds() {
     reactions: names(game.reactions),
     facilities: names(game.facilities),
     residents: names(game.npcs),
+    curses: names(curses),
+    categories: names(categories),
+    seals: names(seals),
+    outcomes: names(outcomes),
     rooms: gear.rooms,
     decorations: gear.decorations,
     themes: gear.themes,

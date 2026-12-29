@@ -2,7 +2,7 @@
 
 For **relicdefenders.ykdbonte.dev**, use [the owner deployment runbook](Deploy.md). That stack uses a dedicated tunnel and a single game image. Its volumes, credentials, ports and upgrade path are separate from this standalone installation.
 
-The self-hosted build runs one authoritative game process, a static file server, a TLS gateway, PostgreSQL and Redis on one Docker Compose host. The optional observability profile adds Prometheus and Grafana. No public deployment, cloud account or monitoring subscription is required to run it locally.
+The self-hosted build runs one authoritative game process, a static file server, a TLS gateway, PostgreSQL and Redis on one Docker Compose host. The optional observability profile adds Prometheus, Grafana, Loki and Tempo. No public deployment, cloud account or monitoring subscription is required to run it locally.
 
 ## Before first use
 
@@ -52,20 +52,50 @@ Read the HTTP statuses and response bodies printed by `infra/ops.sh status`. The
 - `/ready` returns 503 during startup, drain or dependency failure. Check Redis readiness, PostgreSQL connectivity and Redis ping. Requests share a dependency probe until one second after it completes.
 - `/metrics` remains available during drain. Check `relic_draining`, rooms, players, writes and all three settlement gauges before stopping the game.
 
+Both Caddy health checks contact loopback directly. On hosts that inject HTTP proxy settings, keep the Compose `NO_PROXY` and `no_proxy` lists limited to loopback and the named internal services. A proxy rejection can otherwise leave healthy local services unavailable.
+
 Check `/api/release` through the public origin too. A managed candidate can pass readiness while reporting `maintenance: validating` and `healthy: false`. Follow [the managed release procedure](Deploy.md) for that stack. It uses a release gate and ignores the standalone drain signal.
 
 ## Monitoring
 
+Enable the optional profile on a new installation or during a drained upgrade. Set `RELIC_TELEMETRY_EXPORT=true` in the private hosted environment before starting the game. This enables centralized log and trace delivery plus the background merchant audit. The default is off. Leave it off when running the game without collectors. The private scrape and bounded browser reports work in either mode.
+
 ```sh
+infra/ops.sh --profile observability config --quiet
 infra/ops.sh --profile observability up -d --wait --no-build
 infra/ops.sh --profile observability exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+node --env-file=.data/hosted.env infra/monitoring/check.mjs
 ```
 
-Open Grafana at `http://127.0.0.1:43000` and sign in as `operator` using the generated Grafana password. The default dashboard graphs sessions, tick and database latency, bandwidth, resident memory and settlement retries. Prometheus runs at `http://127.0.0.1:49090`. Both ports bind only to loopback. Use a private tunnel when administering a remote host.
+Open Grafana at `http://127.0.0.1:43000` and sign in as `operator` using the generated Grafana password. Prometheus runs at `http://127.0.0.1:49090`. Both ports bind only to loopback. Use a private tunnel when administering a remote host. The game, Loki and Tempo have no published ports. The ingest services trust the internal monitoring bridge, so keep unrelated containers off it. Anonymous Grafana access and self-registration are disabled.
 
-Prometheus checks for failed scrapes, sustained tick overruns, settlement retries, unwritten or held rewards and long maintenance windows. The rules appear in its Alerts view. The [bundled configuration](../infra/monitoring/prometheus.yml) has no notification route. Configure Alertmanager and a receiver separately and test delivery before relying on alerts. Scraping continues during a drain. A healthy scrape does not imply the server is accepting new rooms.
+The [smoke check](../infra/monitoring/check.mjs) uses local Node and the configured operator password. It verifies anonymous access is refused, all three data sources are healthy and every provisioned panel query runs. Allow at least two scrape intervals after startup. For a different configuration, pass the matching private file to `--env-file`. To edit the seven dashboards, update [their definitions](../infra/monitoring/dashboards.mjs), regenerate with `node infra/monitoring/dashboards.mjs`, and commit the [provisioned JSON](../infra/monitoring/grafana/dashboards). Use `--check` to check for drift. Grafana reads these files on startup and periodically afterwards. Local UI edits are disabled for the provisioned copies.
 
-The [rolling p50, p95 and p99 values](../apps/server/metrics.ts) cover up to 3,600 simulation steps and 500 successful reward settlements. The `relic_write_*` timings include queueing and retries for those settlements. Use separate database monitoring for other queries. One step at 30 Hz has a 33.3 ms budget. Inspect dropped steps, retry count, resident memory, private database health and free disk before increasing load. The number of players a host can sustain depends on its measured workload.
+### Investigate a game
+
+| Dashboard             | Where to start                                                                                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| System Overview       | Check reachability, drain state, connected players, held seats and active matches. Compare CPU, memory, client frame rate and outstanding writes.                            |
+| Server Performance    | Compare p95 and p99 step latency to 33.3 ms. Inspect combat, spawn, AI, navigation, garbage collection, database and API timings. Navigation is included in AI time.         |
+| Client Performance    | Check FPS and frame-time distributions by browser and effects quality. Inspect sample logs for scale, resolution and available heap data.                                    |
+| Network Performance   | Compare round trips, jitter, message processing, application bytes, disconnects, reconnects and invalid baselines. Initial synchronization requests also count as refreshes. |
+| Errors and Exceptions | Expand redacted records, copy a session alias or trace ID into the filter, and follow **Trace in Tempo** for a sampled or failed API request.                                |
+| Match Diagnostics     | Copy a match UUID from the timeline. Use it to isolate wave progression, participation, bandwidth, tower counts and tick spikes. A party can span several matches.           |
+| Gameplay and Economy  | Compare map and difficulty starts, outcomes, defense use, equipment and currency flows. Check merchant rarity, curses, purchases, failures, retention and buyback value.     |
+
+Match starts count the first combat step. A map visit counts once when combat begins in each region, including later stages of a route. Live floor counts include disconnected seats reserved for a reconnect. Match duration uses simulation time through the end of combat, including later preparations. Victory is counted once when post-match collection opens. Leaving an unfinished battle records an aborted run. Summaries distinguish active sockets from disconnected seats held for reconnects. Player-to-player transfers are excluded from progression currency flows. Merchant retention compares inventory across all locations with all committed purchases. Sold items and other removals are separate. A read-only audit refreshes these lifetime counts every 15 minutes under a two-second database timeout. Check the audit age if it falls behind.
+
+### Data collection and retention
+
+- The [browser](../apps/client/telemetry.ts) sends best-effort, same-origin JSON every 20 seconds and at page exit. Each tab counts all visible submitted frames, marks intervals over 50 ms, samples at most 32 frame times and includes at most 16 asset timings and 16 pings. Jitter is the absolute change between consecutive round trips. Browsers without heap information omit it. Errors are grouped by category. The [ingest route](../apps/server/routes/telemetry.ts) rejects unknown fields, oversized bodies and out-of-range values. Its 4 KiB limit applies before validation. Limits are 60 requests per IP per minute, then six valid reports per authenticated alias per minute or per IP before login. Browser data is advisory and never changes gameplay or rewards.
+- The [private metrics](../apps/server/observability/measurements.ts) use fixed event names, graphics enums and finite catalogs. Numbered Rifts share one difficulty label. Match UUIDs, room IDs and per-process pseudonyms appear only in diagnostics. Browser stack frames are numeric locations. Server stacks keep project-relative source locations. No raw user agent, error text, account identifier, auth material, asset URL, query parameters, SQL or chat enters the reports.
+- The game records timings for all API requests and database queries. It [samples](../apps/server/observability/tracing.ts) about 5% of API traces, retains failed 5xx spans, and returns a server-issued W3C trace header. The browser echoes only sampled or failed timings. Forged links are discarded. The exporter speaks OpenTelemetry Protocol over HTTP directly to [Tempo](../infra/monitoring/tempo.yaml). Combat stage timing covers one in 17 steps, while entity totals read existing snapshots. [Loki](../infra/monitoring/loki.yaml) receives lifecycle changes, connection events, errors and ten-second match summaries. Debug samples stay off stdout unless `RELIC_DEBUG=true`.
+- Prometheus retains up to 15 days or 500 MB, whichever limit is reached first. Loki expires logs after seven days with a compaction and deletion delay. Tempo retains traces for 72 hours. Each collector and Grafana has its own persistent named volume. Monitor volume growth and host free space separately. Preserve Grafana data and `RELIC_GRAFANA_KEY` together during migration. Do not remove volumes during updates. These telemetry volumes are separate from the game database backup.
+- The [export queues](../apps/server/observability/exporter.ts) hold at most 512 log events and 512 spans each. Requests time out after 1.5 seconds, and failures discard a batch. If `relic_export_drops_total` increases, inspect `infra/ops.sh --profile observability logs --tail 100 loki tempo grafana`, free space, internal DNS and volume permissions. With restrictive checkout permissions, ensure container service users can read the monitoring configuration files and directories. Never broaden access to private environment files. A monitoring outage may leave gaps. No game tick, purchase or settlement waits for these collectors.
+
+Prometheus checks for failed scrapes, sustained tick overruns, settlement retries, unwritten or held rewards, collector loss, database errors, repeated invalid baselines and long maintenance windows. The rules appear in its Alerts view. The [bundled configuration](../infra/monitoring/prometheus.yml) has no notification route. Configure Alertmanager and a receiver separately and test delivery before relying on alerts. Scraping continues during a drain. A healthy scrape does not imply the server is accepting new rooms.
+
+The [rolling p50, p95 and p99 values](../apps/server/metrics.ts) cover up to 3,600 simulation steps and 500 successful reward settlements. The `relic_write_*` timings include queueing and retries for those settlements. Use `relic_query_ms` histograms for database calls. One step at 30 Hz has a 33.3 ms budget. Inspect dropped steps, retry count, resident memory, private database health and free disk before increasing load. The number of players a host can sustain depends on its measured workload.
 
 ### Server diagnostics
 
@@ -86,6 +116,8 @@ A fatal `uncaught_exception` or `unhandled_rejection` initiates one shutdown and
 ## Social sessions and live balances
 
 The server holds dropped seats for 75 seconds by default. Set `RECONNECT_GRACE_SECONDS` in the deployment environment to adjust that window. Private invitations rotate every 30 minutes and when the party leader changes. Players already holding a seat can reconnect after a link expires. The server verifies their account and realm again.
+
+Set `READY_COUNTDOWN_SECONDS` on the game server to a whole number from 1 through 300. The default is 45. Restart through the normal drain procedure to change it. This timer begins with the first ready vote in preparation or after a victory. With no votes the party can wait indefinitely. During maintenance, a separate 60-second closure notice applies after victory. Pending saves must clear before shutdown.
 
 Profile replies and private room updates include the newest timeline and older report summaries. The archive uses `GET /api/report?realm=eternal&run=RUN_UUID` to read one retained timeline. It derives the player from the signed-in session and checks the requested realm. Responses use `Cache-Control: no-store`. This projection never rewrites saved records.
 

@@ -8,6 +8,62 @@ Each default run sampled one rendered Chrome client at 1920 × 1080 and 3840 × 
 
 The default windows ran for six seconds, extended to fourteen in combat. Frame intervals came from consecutive animation callbacks. FPS divides the interval count by its duration. Browser frame percentiles use nearest ranks. Draw and GPU counters update about once per second. Room step percentiles summarize a rolling window of up to 3,600 steps, which can include earlier phases. Browser traffic counts WebSocket message payloads for one seat. Room traffic counts encoded payloads for all seats. Both exclude transport headers. Heap and resident memory were sampled at the end of each phase.
 
+## Software WebGPU comparison, 29 December 2026
+
+The [browser workload](../../tests/browser.bench.ts) ran on the same Linux x64 host with four CPU cores available, an Intel Xeon Platinum 8370C at 2.80 GHz, Node.js 24.22.3 and Chrome 159.0.8154.112. There was no hardware graphics adapter. Both builds used Google SwiftShader, the same low effects and single-sample settings, a 1280 × 720 viewport and 640 × 360 backing resolution. The baseline was `6fe5748`, content `112ae58afc6ea4f83a24` with protocol 7. The development build used `ceaa4707d9ef543041e6` with protocol 8. This trial used Normal before the higher difficulty adjustments. Normal retained the same 2.5× troop count.
+
+One clean profile per build played the same one-seat game. The requested windows were 20 seconds, extended to 28 in combat. Slow frames extended the actual windows. The preparatory and combat samples used one tower. Draws are medians, JS heap is the ending browser sample and downstream traffic uses WebSocket payload bytes.
+
+| Scene        | Build  | Frames | Seconds |  FPS | Frame p95 ms | Draws | JS heap MiB | Down KiB/s |
+| ------------ | ------ | -----: | ------: | ---: | -----------: | ----: | ----------: | ---------: |
+| Camp         | Before |      5 |   26.37 | 0.19 |      13599.4 |    26 |        8.60 |          0 |
+| Camp         | After  |      8 |   23.53 | 0.34 |       8199.7 |    36 |        8.77 |          0 |
+| Headquarters | Before |      6 |   23.43 | 0.26 |      11282.8 |   270 |       15.15 |       0.70 |
+| Headquarters | After  |      9 |   25.62 | 0.35 |       9199.5 |   270 |       14.47 |       0.71 |
+| Preparation  | Before |     34 |   20.08 | 1.69 |       1633.3 |    51 |       17.13 |       0.81 |
+| Preparation  | After  |     44 |   20.43 | 2.15 |       1183.4 |    51 |       18.62 |       0.84 |
+| Combat       | Before |      9 |   29.75 | 0.30 |      10366.2 |    76 |       17.70 |       8.52 |
+| Combat       | After  |     18 |   33.70 | 0.53 |       7949.7 |    83 |       20.60 |      10.48 |
+
+Combat observed 12 and 21 enemies respectively. Server rates were 29.79 and 29.99 Hz, with 14.91 and 14.99 patches per second. Rolling server p95 was 8.63 and 8.43 ms. Neither session needed a resync. Median draw calls increased by seven and downstream traffic increased by 1.96 KiB/s in combat.
+
+Frame times on this software adapter were unplayable in both builds. With only 9 and 18 combat frames the p95 values are each the longest observed interval, and the sample is too small to infer an FPS improvement. Repeat the workload on a physical GPU at the target resolutions and party sizes before determining client performance headroom.
+
+## Five-wave density trial, 29 December 2026
+
+[The density benchmark](../Performance.md#five-wave-density-benchmark) ran on Linux x64, an Intel Xeon Platinum 8370C at 2.80 GHz and Node.js 24.22.3. The baseline was `6fe5748`, content `112ae58afc6ea4f83a24` with protocol 7. The updated working tree sample used content `2aa6f664a5b543fd1a19` with protocol 8. Both used the same host, dependency versions and three seeds. Other game tests and GPU workloads paused during timing. This measures a single room at a time without transport, database or browser work.
+
+Each row covers the first five waves with the same party size and activity. Spawns include the boss and reinforcements, including any killed before a network update. All three seeds had identical counts for each row. Peak enemies and process memory are maxima across the three trials. Step p95 is the median of the three run-level p95 values, including MessagePack updates every other tick. Payload rate and seconds per wave are arithmetic means across trials.
+
+| Game     | Seats | Build  | Spawns in waves 1–5     | Peak enemies | Step p95 ms | KiB/s per seat | Seconds per wave | Peak RSS MiB |
+| -------- | ----: | ------ | ----------------------- | -----------: | ----------: | -------------: | ---------------: | -----------: |
+| Campaign |     1 | Before | 49, 59, 71, 83, 99      |           18 |       0.625 |          10.18 |           132.09 |          307 |
+| Campaign |     1 | After  | 123, 148, 178, 208, 242 |           38 |       0.541 |          13.34 |           132.50 |          408 |
+| Campaign |     4 | Before | 83, 101, 119, 139, 168  |           24 |       1.576 |          23.36 |           126.96 |          288 |
+| Campaign |     4 | After  | 208, 253, 298, 348, 410 |           47 |       1.156 |          27.34 |           127.92 |          478 |
+| Raid     |     8 | Before | 220, 224, 228, 232, 247 |           35 |       3.134 |          49.31 |           108.98 |          311 |
+| Raid     |     8 | After  | 550, 560, 570, 580, 601 |           78 |       2.188 |          59.43 |           108.42 |          508 |
+
+The opening solo wave rose from 49 enemies to 123. The Raid's final wave in this sample rose from 247 to 601. Every trial resolved all five waves, with mean duration moving by less than one second per wave in each seat group. Out of 165,620 baseline steps, 28 took more than 33.3 ms. In the updated run, 31 of 165,976 exceeded that budget. Per-seat payload rose in every group. The largest observed process RSS rose from 311 to 508 MiB. RSS is sampled once per simulated second across one nine-trial Node process per build. It includes runtime allocation, GC and retained pages across trials. Use the private memory and timing panels to size a live deployment under concurrent parties.
+
+An intermediate protocol 8 run (`a430031d0270559f83ce`) reached 227–267 simultaneous uncollected private items across eight seats and a median Raid step p95 of 4.078 ms. Reusing the detached, unchanged receipts per seat brought the repeated measurement to 2.188 ms. The two runs had identical wave counts, durations, peak enemies and payload rates by seed. The new build requires manual pickups. Controllers in this comparison let items remain on the field. The older build still auto-collected some drops. This comparison therefore includes both gameplay and replication changes.
+
+A separate 15-second-per-case CPU profile of [fixed enemy counts](../../tests/sim.bench.ts) covered 25, 50, 100 and 200 active enemies in 1, 4 and 8 seats. Before tuning, structured cloning accounted for 3,125 of 15,980 profiler samples. Generic patch comparison and recursion accounted for another 1,656. Separate samples also identified AI decisions, body sliding and collision, lane navigation, projectile contacts and tower target searches. The update copies flat public entities directly, packs changed enemy fields without precision loss, and shares detached, unchanged private receipts with the same recipient's last successful delivery. The authoritative physics, projectile and targeting steps still run at full simulation frequency.
+
+The renderer already instances meshes and uses distance-based levels of detail. It now avoids posing ground enemies outside the padded view while retaining flyers, locked targets, bosses, independent attack warnings and the existing effect limits. Display interpolation avoids rebuilding ID indices when a pack retains its order. Client frame rates require a real browser measurement under the same graphics settings.
+
+### Private drop memory
+
+A [separate memory probe](../Performance.md#five-wave-density-benchmark) ran the Raid with eight seats and seed 256 in fresh processes. These low-priority runs shared the machine with other tests. Each row is a single sample. The updated control discarded all 267 floor items after generation. Its combat length and final objective health matched the updated game exactly.
+
+| Build                | Peak drops | Initial RSS MiB | Peak sampled RSS MiB | JS heap at wave end MiB | JS heap after disposal MiB |
+| -------------------- | ---------: | --------------: | -------------------: | ----------------------: | -------------------------: |
+| Before               |         61 |          117.08 |                  267 |                   27.54 |                      27.24 |
+| After                |        267 |          190.68 |                  342 |                   27.78 |                      27.41 |
+| After, floor cleared |          0 |          187.91 |                  278 |                   27.68 |                      27.39 |
+
+Explicit garbage collection preceded each heap reading. The retained heap differed by 0.10 MiB between the updated runs at wave end, and by 0.02 MiB after disposal. Initial RSS, peak resident memory and the JavaScript heap measure different things. A higher RSS warrants monitoring under load. This sample cannot establish a leak or predict the safe number of concurrent parties.
+
 ## Expanded battlefields, 28 December 2026
 
 **Combat averaged 59.57–60.00 fps** across all six battle samples. In headquarters, the first ultrawide runs with one and eight players missed frames. The table retains those original samples. The solo repeat held 60.00 fps. Eight players in the ultrawide headquarters averaged 55.85 fps on a second pass. On this machine, the eight-player headquarters is the most useful scene for checking a missed frame budget.

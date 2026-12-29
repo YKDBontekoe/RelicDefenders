@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ArrowUpRight, CornerDownLeft, MessageCircle, MoveRight } from 'lucide-preact';
-import { npcs } from '../../../packages/content';
+import { facilities, npcs } from '../../../packages/content';
 import { type Prompt, compactPrompt, promptResident } from '../play/prompts';
-import { rooms } from '../../../packages/progression';
 import { facility, interactOnce } from '../play/controls';
 import { dismiss, visit } from '../play/visits';
 import { cancelKey, key, padActive, padKey } from '../settings';
@@ -13,21 +12,23 @@ import { Preview } from './preview';
 export function Conversation({ index }: { index: number }) {
   const npc = npcs[index];
   const [topic, choose] = useState(-1);
+  const [opening] = useState(() => Math.floor(Math.random() * (npc.greetings?.length ?? 1)));
+  const cue = topic === -1 ? opening : topic + (npc.greetings?.length ?? 1);
   const first = useRef<HTMLButtonElement>(null);
   // Set focus before the next gamepad frame can move it to a topic.
   useLayoutEffect(() => {
     first.current?.focus({ preventScroll: true });
   }, [index]);
-  useEffect(() => residentLine(index, topic), [index, topic]);
-  const line = topic === -1 ? npc.greeting : npc.topics[topic].reply;
+  useEffect(() => residentLine(index, cue), [index, cue]);
+  const line = topic === -1 ? (npc.greetings?.[opening] ?? npc.greeting) : npc.topics[topic].reply;
   return (
     <div class="conversation" role="dialog" aria-modal="true" aria-label={npc.name}>
       <Preview />
       <div class="speech">
         <div class="speakerTitle">
-          <span>{rooms[index]}</span>
+          <span>{facilities[index].name}</span>
           <h1>{npc.name}</h1>
-          {npc.role !== rooms[index] && <small>{npc.role}</small>}
+          {npc.role !== facilities[index].name && <small>{npc.role}</small>}
         </div>
         <blockquote key={topic} aria-live="polite">
           {line}
@@ -58,7 +59,7 @@ export function VisitFade() {
   const trip = visit.value;
   return trip ? (
     <div class="visitFade" role="status">
-      <span>{rooms[trip.index]}</span>
+      <span>{facilities[trip.index].name}</span>
     </div>
   ) : null;
 }

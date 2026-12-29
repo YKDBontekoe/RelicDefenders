@@ -2,6 +2,7 @@ import type { Client } from '@colyseus/core';
 import { z } from 'zod';
 import { MessageBudget } from './security';
 import { sendMessage } from './delivery';
+import { measure } from './observability/measurements';
 import { metrics } from './metrics';
 import type { Member } from './registry';
 
@@ -65,7 +66,12 @@ export class Relay {
           metrics.socketLimited++;
           return;
         }
-        handler(client, data);
+        const start = performance.now();
+        try {
+          handler(client, data);
+        } finally {
+          measure.message.record(performance.now() - start, { channel: name });
+        }
       });
     receive('chat', (c, text) => {
       const id = c.userData as string,

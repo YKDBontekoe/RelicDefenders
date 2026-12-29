@@ -1,4 +1,5 @@
 import type { Renderer, View } from './api';
+import type { RealmTarget } from './realms';
 import { Director } from './camera';
 import { makePipeline, DAY, type Environment } from './pipeline';
 import { CAMP, NIGHT, indoorStyles, regionStyle } from '../world/regions';
@@ -10,13 +11,38 @@ import { scoutMap } from '../world/scout';
 import { pavingFor } from './terrain-shader';
 export type * from './api';
 
+function initialMood(view: View, location?: Environment['mood']): Environment['mood'] {
+  return (view.mode === 'mission' && view.overhead) || (view.mode === 'world' && view.scout !== undefined)
+    ? {
+        ...DAY,
+        density: 0,
+        horizon: [0.018, 0.027, 0.059],
+        zenith: [0.018, 0.027, 0.059],
+        clouds: 0,
+        stars: 0,
+      }
+    : (location ??
+        (view.mode === 'camp' || view.mode === 'title'
+          ? CAMP
+          : view.mode === 'world'
+            ? { ...DAY, density: 0 }
+            : NIGHT));
+}
+
 /** One WebGPU surface shared by the lobby, inspection turntable and live arena. */
 export async function createRenderer(
   canvas: HTMLCanvasElement,
   onLost?: (reason: string) => void,
   multisample = true,
 ): Promise<Renderer> {
-  const stage = await makePipeline(canvas, onLost, multisample);
+  // Fetch the scenery module alongside the WebGPU setup. Only visible
+  // scenery uploads geometry to the renderer's bounded model cache.
+  const [stage, { Scenery }] = await Promise.all([
+    makePipeline(canvas, onLost, multisample),
+    import('../world/realms/scenery'),
+  ]);
+  const scenery = new Scenery();
+  let targets: RealmTarget[] = [];
   const touch = matchMedia('(any-pointer: coarse)');
   const camera = new Director();
   const game = new MissionScene();
@@ -30,6 +56,7 @@ export async function createRenderer(
     last = now;
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
+    if (view.mode !== 'title' && view.mode !== 'camp') scenery.dispose();
     if (!w || !h) return false;
     if (!view.reducedMotion) time += dt;
     camera.update(view, w, h, dt);
@@ -53,22 +80,6 @@ export async function createRenderer(
           ? indoorStyles[view.snapshot.map]
           : regionStyle(view.snapshot.map, view.home)
         : undefined;
-    const mood =
-      (view.mode === 'mission' && view.overhead) || (view.mode === 'world' && view.scout !== undefined)
-        ? {
-            ...DAY,
-            density: 0,
-            horizon: [0.018, 0.027, 0.059] as [number, number, number],
-            zenith: [0.018, 0.027, 0.059] as [number, number, number],
-            clouds: 0,
-            stars: 0,
-          }
-        : (style?.mood ??
-          (view.mode === 'camp' || view.mode === 'title'
-            ? CAMP
-            : view.mode === 'world'
-              ? { ...DAY, density: 0 }
-              : NIGHT));
     const focus =
       menu && view.mode !== 'world'
         ? Math.hypot(camera.eye[0], camera.eye[2])
@@ -78,7 +89,7 @@ export async function createRenderer(
       time,
       dt,
       low,
-      mood,
+      mood: initialMood(view, style?.mood),
       paving: pavingFor(view),
       resolution: res,
       focus,
@@ -86,10 +97,13 @@ export async function createRenderer(
       still: view.reducedMotion,
     };
     stage.reset(env);
+    targets = [];
     if (view.mode === 'mission') game.draw(stage, view, env, camera, style!);
-    else if (view.mode === 'title') showTitle(stage, env, camera);
-    else if (view.mode === 'camp') showCamp(stage, view, env, camera);
-    else if (view.mode === 'world' && view.scout !== undefined)
+    else if (view.mode === 'title' || view.mode === 'camp') {
+      if (view.mode === 'title') showTitle(stage, env, camera);
+      else showCamp(stage, view, env, camera);
+      targets = scenery.draw(stage, view, env, camera);
+    } else if (view.mode === 'world' && view.scout !== undefined)
       scoutMap(stage, camera, env, view.selected, view.scout);
     else if (view.mode === 'world') showWorld(stage, view, env, camera);
     else showHero(stage, view, env, camera);
@@ -102,6 +116,7 @@ export async function createRenderer(
     project: (x, y, z) => camera.project(x, y, z),
     worldPins: () => camera.worldPins(),
     campPins: () => camera.campSlots.map(([x, y, z]) => camera.project(x, y + 2.19, z)),
+    realmTargets: () => targets,
     ray: (x, y) => camera.ray(x, y),
     aim: (x, y) => camera.aim(x, y),
     lineOfSight: (from, to) => camera.lineOfSight(from, to),
@@ -110,6 +125,7 @@ export async function createRenderer(
     dispose() {
       if (dead) return;
       dead = true;
+      scenery.dispose();
       stage.dispose();
     },
   };

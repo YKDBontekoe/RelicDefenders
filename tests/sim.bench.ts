@@ -120,7 +120,7 @@ function run(count: number, size: number) {
           }
           const before = complete ? undefined : cached.get(pilot.id);
           const payload = before && update ? update : (frame ??= encode(current));
-          const privateState = m.privateState(pilot.id);
+          const privateState = m.privateState(pilot.id, before);
           const change = before ? privateDelta(before, privateState) : privateState;
           const size = payload.byteLength + (change ? encode(change).byteLength : 0);
           if (i > warm) {

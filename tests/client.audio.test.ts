@@ -28,7 +28,9 @@ void test('music, atmosphere and dialogue have complete published audio coverage
   for (const key of keys) assert.equal(period(key), key === 'breeze' || key === 'fire' ? 25 : 40);
   const names = [
     ...Array.from({ length: 4 }, (_, i) => heroLines.map((_, j) => 'hero' + i + '-' + j)).flat(),
-    ...npcs.flatMap((npc, i) => [npc.greeting, ...npc.topics].map((_, j) => 'resident' + i + '-' + j)),
+    ...npcs.flatMap((npc, i) =>
+      [...(npc.greetings ?? [npc.greeting]), ...npc.topics].map((_, j) => 'resident' + i + '-' + j),
+    ),
   ];
   assert.deepEqual([...recorded].sort(), names.toSorted());
   assert.deepEqual(

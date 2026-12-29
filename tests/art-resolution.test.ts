@@ -53,4 +53,10 @@ await test('The opaque shader permits early depth rejection while the masked pat
     ).length;
   assert.equal(count(false), 0);
   assert.equal(count(true), 2);
+  const mask = sceneSource(true);
+  assert.doesNotMatch(sceneSource(false), /u\.passage|threshold\s*>=\s*f\.coverage/);
+  assert.match(mask, /var hidden\s*=\s*threshold\s*>=\s*f\.coverage/);
+  assert.match(mask, /hidden\s*=\s*entering\s*!=\s*\(f\.coverage\s*>\s*2\.5\)/);
+  assert.match(mask, /if\(hidden\)\s*\{discard;/);
+  assert.match(mask, /if\(margin<0\.\)\s*\{discard;/);
 });

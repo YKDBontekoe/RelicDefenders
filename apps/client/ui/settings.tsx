@@ -44,6 +44,7 @@ import {
 } from '../settings';
 import { ask, back, go, graphics, profile, snap, user } from '../store';
 import { canFullscreen, fullscreen, toggleFullscreen, touchUI } from '../play/touchViewport';
+import { aspects, defaultHud, type HudAspect } from '../play/hudLayout';
 import { Button, Head, Panel, Rule, Shell, Tabs } from './common';
 import './settings.css';
 const binds = Object.keys(defaults) as Binding[];
@@ -103,6 +104,32 @@ function Range({
 }
 const groups = ['Graphics', 'Camera & controls', 'Interface', 'Audio', 'Keyboard & mouse', 'Controller'];
 const icons = [Monitor, SlidersHorizontal, Eye, Volume2, Keyboard, Gamepad2];
+function HudPreferences() {
+  const p = settings.value;
+  return (
+    <>
+      {' '}
+      <Range name="HUD scale" id="hud" from={0.7} to={1.5} step={0.05} factor={100} />
+      <label class="pref">
+        HUD aspect ratio
+        <select
+          value={p.hudAspect}
+          onChange={(e) => adjust({ hudAspect: e.currentTarget.value as HudAspect })}
+        >
+          {aspects.map((name) => (
+            <option value={name}>{name}</option>
+          ))}
+        </select>
+      </label>
+      <Range name="Horizontal safe zone" id="safeX" to={10} />
+      <Range name="Vertical safe zone" id="safeY" to={10} />
+      <Toggle name="Minimap on left" id="minimapLeft" />
+      <Button onClick={() => adjust(defaultHud)}>
+        <RotateCcw /> Reset HUD
+      </Button>
+    </>
+  );
+}
 export function Settings() {
   const [tab, set] = useState(0),
     [filter, search] = useState('');
@@ -227,15 +254,13 @@ export function Settings() {
             </>
           ) : tab === 2 ? (
             <>
-              <Range name="HUD size" id="hud" from={0.8} to={1.25} step={0.05} factor={100} />
-              <Range name="HUD maximum width" id="safeWidth" from={1200} to={5120} step={40} suffix=" px" />
-              <Toggle name="Minimap on left" id="minimapLeft" />
+              <HudPreferences />
               <Toggle name="Contextual hints" id="hints" />
               <Toggle name="Damage numbers" id="motionNumbers" />
               <Toggle name="Captions" id="captions" />
               <p>
-                The minimap and party status move together. On ultrawide displays you can keep both inside
-                your central field of view.
+                Safe zones move the HUD inward from each edge. Native uses the full screen width. Touch
+                controls follow your device’s safe area.
               </p>
             </>
           ) : tab === 3 ? (

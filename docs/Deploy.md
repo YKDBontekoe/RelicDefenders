@@ -50,7 +50,7 @@ On the deployment host create a private directory at `~/stacks/relicdefenders`. 
 
 ```sh
 ssh game-host 'umask 077; mkdir -p "$HOME/stacks/relicdefenders"'
-COPYFILE_DISABLE=1 tar -cf - infra/compose.yaml infra/audit.sql infra/postgres-init.sql infra/release |
+COPYFILE_DISABLE=1 tar -cf - infra/compose.yaml infra/audit.sql infra/postgres-init.sql infra/release infra/monitoring |
   ssh game-host 'umask 077; cd "$HOME/stacks/relicdefenders" && tar -xf -'
 ```
 
@@ -113,6 +113,18 @@ dc ps
 dc exec -T game node --input-type=module < infra/release/check.mjs
 dc exec -T game node -e 'fetch("http://127.0.0.1:4210/metrics").then(r=>r.text()).then(console.log)'
 ```
+
+For the optional [monitoring stack](Operations.md#monitoring), keep the reviewed `infra/monitoring` directory and Compose file together on the host. A private extraction can leave configuration unreadable by the in-container users. The following commands apply only to the public monitoring configuration and four private services. Use the `dc` function above after a successful release, outside an active rollout.
+
+```sh
+find infra/monitoring -type d -exec chmod 755 {} +
+find infra/monitoring -type f -exec chmod 644 {} +
+dc --profile observability config --quiet
+dc --profile observability up -d --no-deps --no-build prometheus loki tempo grafana
+dc --profile observability exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+```
+
+Set `RELIC_TELEMETRY_EXPORT=true` in the host's private `.env` before the next approved image release. The replacement game picks up the setting during normal drain and validation. Keep the existing Grafana password and key. Allow two scrapes after the replacement. On a host with Node.js 24, run `node --env-file=.env infra/monitoring/check.mjs`. Otherwise check the private sources through Grafana. Access Grafana through a loopback tunnel and leave the public tunnel routes unchanged. Preserve all collector volumes and keep their updates separate from game replacements.
 
 From a clean checkout with Node.js, run `node infra/release/verify.mjs COMMIT_SHA` with the deployed 40-character commit. For an explicit player smoke test with installed Chrome use the command below. It creates one ordinary guest in production. Keep test output private. The full integration and load suites belong on disposable local servers.
 

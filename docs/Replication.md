@@ -15,6 +15,18 @@ The server sends both baselines to new and reconnected clients, on resynchroniza
 
 An edit can replace or delete a field, update a subtree, resize a list, or map new entity positions to old positions. Loot on the ground uses the nested roll ID. Other keyed lists use each entry's ID. Retained objects keep their identity for interpolation. Changed objects are copied. MessagePack carries an explicit `undefined` as `null`, while a field deletion removes the key.
 
+The [private snapshot builder](../packages/sim/private.ts) can share unchanged receipt arrays with the last successful delivery to the same seat. It detaches mutable arena data, including a roll's eligibility list and saved level, target and pity. A lifted or relocated drop retains its roll while sending new coordinates. Full frames start with a fresh copy. The [delivery path](../apps/server/delivery.ts) still holds secured totals and banked items at the last confirmed state while a save is pending.
+
+## Protocol 8 parties and readiness
+
+The server filters `/api/status` by realm, blocks and the leader's visibility policy. A party summary includes the name, leader, original choice, current map, phase, wave, size, capacity and join availability. Invitations stay in member-only control updates. A `privacy` message from the leader changes the name or visibility in place.
+
+For a switch, `/api/admit` binds the requested party to the current source room and socket seat. A disconnected reservation has no socket seat. The source remains active while the destination loads the profile and checks entry. [The room](../apps/server/rooms.ts) repeats these checks at socket admission and moves the active registration synchronously. A failed or stale admission leaves the original seat intact. A successful transfer closes the former transport with code 4101. The browser replaces the chat, voice and frame baselines before consuming new packets.
+
+The public frame carries each player's ready flag and the server's remaining ticks. A negative value means there is no countdown. Use the same `ready` command with the current wave and `phase` of `prep` or `postmatch`. A missing phase is valid only for preparation. `postmatch` keeps replication active for movement and personal pickups. Only `victory` and `defeat` open the final report. A tower keeps the original owner ID and carries the owner's last display name if the builder leaves. `allySpent` identifies the amount excluded from the seller's refund.
+
+Protocol 8 also packs changed [enemy rows](../packages/contracts/patch.ts) as the destination index, a field mask and the exact changed values in ascending bit order. IDs determine reuse after removals and reordering. New enemies still arrive as full objects. The mask table must cover every public enemy field except its ID. A malformed mask, missing value or type mismatch rejects the update and the browser requests a new baseline. Full frames continue to carry the complete public snapshot.
+
 ## Protocol 7 and display labels
 
 Admission checks both the [protocol](../packages/contracts/index.ts) and shared content revision. A stale client gets HTTP 409 with code `REFRESH` and a request to refresh the page. Rebuild and restart both peers together.

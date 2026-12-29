@@ -1,0 +1,380 @@
+{
+  "uid": "relic-server",
+  "title": "Relic Defenders • Server Performance",
+  "description": "Authoritative simulation and replication. Pathfinding is a subset of AI. Stage durations are sampled once per 17 combat steps. Tick duration includes every step and replication.",
+  "tags": ["relic"],
+  "editable": false,
+  "schemaVersion": 40,
+  "version": 2,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "utc",
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Relic Defenders",
+      "tags": ["relic"],
+      "asDropdown": true,
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "title": "Step duration · 33.3 ms budget",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(relic_tick_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p50",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(relic_tick_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p95",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(relic_tick_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p99",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 1,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 0 }
+    },
+    {
+      "title": "Step and patch rates",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_steps[$__rate_interval]) / clamp_min(relic_parties, 1)",
+          "legendFormat": "Steps per active room",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "rate(relic_patches[$__rate_interval]) / clamp_min(relic_parties, 1)",
+          "legendFormat": "Patches per active room",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 2,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 0 }
+    },
+    {
+      "title": "Simulation p95 · AI, path, spawn, towers and projectiles",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, stage) (rate(relic_simulation_ms_bucket[$__rate_interval])))",
+          "legendFormat": "{{stage}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 3,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 8 }
+    },
+    {
+      "title": "Active entities",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "relic_entities",
+          "legendFormat": "entities",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "relic_enemies",
+          "legendFormat": "enemies",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "relic_towers",
+          "legendFormat": "towers",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "D",
+          "expr": "relic_projectiles",
+          "legendFormat": "projectiles",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "E",
+          "expr": "relic_drops",
+          "legendFormat": "drops",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "F",
+          "expr": "relic_effects",
+          "legendFormat": "effects",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 4,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 8 }
+    },
+    {
+      "title": "CPU and event loop",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_cpu_seconds_total[$__rate_interval]) * 1000",
+          "legendFormat": "CPU ms per second",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "relic_event_loop_delay_p99_ms",
+          "legendFormat": "Event loop p99",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 5,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 16 }
+    },
+    {
+      "title": "Process memory",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "relic_rss",
+          "legendFormat": "Resident",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "relic_heap_bytes",
+          "legendFormat": "JS heap",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 6,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 16 }
+    },
+    {
+      "title": "Garbage collection pauses",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(relic_gc_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p50",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(relic_gc_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p95",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(relic_gc_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p99",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 7,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 24 }
+    },
+    {
+      "title": "Overrun and catch-up",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_late[$__rate_interval])",
+          "legendFormat": "Late steps",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "rate(relic_dropped[$__rate_interval])",
+          "legendFormat": "Dropped steps",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 8,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 24 }
+    },
+    {
+      "title": "Database query latency",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(relic_query_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p50",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(relic_query_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p95",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(relic_query_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p99",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 9,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 32 }
+    },
+    {
+      "title": "API latency p95",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, endpoint) (rate(relic_api_ms_bucket[$__rate_interval])))",
+          "legendFormat": "{{endpoint}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 10,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 32 }
+    },
+    {
+      "title": "Settlement latency",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "relic_write_p50_ms",
+          "legendFormat": "p50",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "relic_write_p95_ms",
+          "legendFormat": "p95",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "relic_write_p99_ms",
+          "legendFormat": "p99",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 11,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 40 }
+    },
+    {
+      "title": "Recovery and writes",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_settlement_retries[$__rate_interval])",
+          "legendFormat": "Retries",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "rate(relic_settlement_failures[$__rate_interval])",
+          "legendFormat": "Write failures",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "rate(relic_events_published[$__rate_interval])",
+          "legendFormat": "Published",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 12,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 40 }
+    }
+  ]
+}

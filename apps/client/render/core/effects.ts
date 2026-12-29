@@ -8,7 +8,7 @@ import type { Effect, Projectile } from '../../../../packages/sim/types';
 import { ultimateEffect } from './ultimates';
 import { confirmedContacts, surfaceDust } from './impacts';
 import { type Anchor, shotTone, haze } from '../actors/arms';
-import { tiers } from '../../../../packages/progression/catalog';
+import { drawEquipment } from './drops';
 import { type Point } from '../../../../packages/content/layout';
 import {
   type V,
@@ -38,7 +38,6 @@ import {
   clamp,
   blend,
   atan2,
-  color,
 } from './sculpt';
 import { arc, brass, cream, wood, steel, iron, ember, elements } from '../actors/weapons';
 import { halo, band, mote, line } from '../world/ambient';
@@ -318,62 +317,6 @@ function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low:
     }
   }
 }
-function pickup(stage: Stage, lens: Director, p: V, t: number, tier: number, low: boolean) {
-  const c = color(tiers[tier]?.color);
-  const y = p[1] + 0.264 + 0.053 * cos(t * 2.47);
-  const q: V = [p[0], y, p[2]];
-  const height = [0, 0.19, 1.27, 1.793, 2.132, 2.502, 2.811, 3.719][tier] ?? 0.84;
-  const size = 0.134 + tier * 0.009;
-  stage.draw(
-    'drop-gem',
-    (s) => {
-      s.crystal(O, 0.126, 0.343, white, Mat.Crystal);
-      s.hoop(O, 0.154, 0.019, brass, Mat.Brass, 8, 4);
-    },
-    T(...q, t * 1.586, 0.096, 0, size * 7.26),
-    c,
-  );
-  if (tier === 0) {
-    mote(stage, [p[0], y + 0.126, p[2]], 0.036, white, 1, 1.614);
-    return;
-  }
-  halo(stage, lens, q, 0.567 + tier * 0.039, c, 0.513);
-  band(stage, p, 0.332 + 0.031 * tier, c, 0.723, true);
-  if (tier > 1) {
-    const tip: V = [p[0], y + height, p[2]];
-    line(stage, q, tip, tier === 7 ? 0.096 : 0.028, c, 0.754);
-    stage.draw(
-      'treasure-light',
-      (s) =>
-        s.lathe(
-          O,
-          [
-            [0, 1.127],
-            [0.816, 0.424],
-            [1, 0.037],
-          ],
-          white,
-          Mat.Mark,
-          9,
-          false,
-          false,
-        ),
-      T(...q, 0, 0, 0, tier === 7 ? 0.336 : 0.131, height, tier === 7 ? 0.336 : 0.131),
-      c,
-      0.087,
-      'add',
-    );
-  }
-  if (tier >= 3 && !low)
-    for (let i = 0; i < 3 + tier; i++) {
-      const k = (t * 0.481 + i * 0.317) % 1,
-        a = (TAU * i) / 7 + t * (tier === 5 ? 4.387 : 1.248);
-      const radius = tier === 5 || tier === 6 ? 0.338 : 0.201;
-      const v: V = [p[0] + sin(a) * radius, y + k * 0.866, p[2] + cos(a) * radius];
-      mote(stage, v, tier === 6 ? 0.078 : 0.032, c, 1 - k * 0.786, 1.477, a, tier === 6 ? 0.513 : 0);
-    }
-}
-
 function anchor(stage: Stage, lens: Director, q: V, f: Effect, _k: number, t: number, low: boolean) {
   const c = elements[f.element] || 0xb068ff;
   const p = sum(q, [0, 0.82 + 0.07 * sin(t * 3), 0]);
@@ -607,14 +550,7 @@ export class EffectPass {
       this.prepare(f, k, mounts);
       this.event(f, k);
     }
-    let index = 0;
-    for (const drop of view.drops ?? []) {
-      const p = ground(lens.layout, drop);
-      const tier = clamp(drop.rarity ?? 0, 0, 7);
-      const far = !near(lens, p, 24);
-      if ((far || low) && tier < 2 && index > 24) continue;
-      pickup(stage, lens, p, time + index++ * 0.573, tier, low || far);
-    }
+    if (view.drops?.length) drawEquipment(stage, lens, e, view.drops, low);
   }
   private ultimate(f: Effect, k: number, tick: number) {
     const { stage, lens, view, e, anchors, low } = this;
@@ -709,7 +645,10 @@ export class EffectPass {
       if (f.hostile) {
         stage.draw('false hoard', (s) => chest(s, 0x713e2d), T(...q, time * 0.461, 0, 0, 0.766));
         band(stage, q, 0.743, 0xffcb58, pulse, true);
-      } else pickup(stage, lens, q, time, 1, !detail);
+      } else {
+        band(stage, q, 0.53 + 0.4 * k, brass, fade, true);
+        halo(stage, lens, sum(q, [0, 0.36, 0]), 0.416, brass, 0.352 * fade);
+      }
       return true;
     }
     if (f.kind === 'mana' && b) {

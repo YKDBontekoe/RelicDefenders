@@ -5,12 +5,19 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { Bot, origin, waitFor } from './network';
 import { browserProfile, unlockCampaign } from './campaign.fixture';
 import { campaignAccess } from '../packages/progression';
-import { defend, engage } from './party.driver';
+import { collectBoss, defend, engage, equipAfterVictory } from './party.driver';
+import { LootRoute } from './loot.driver';
+import { dist2 } from '../packages/sim/move';
 import { base, browser, button, createPage, faults, height, shot, start, width } from './browser.driver';
 
 assert.equal(base, origin, 'Use the same local game for GAME_URL and TEST_ORIGIN');
 const campaign = process.argv.includes('--campaign');
 const page = await createPage(campaign ? 'campaign' : 'hunt');
+let telemetryReports = 0;
+page.on('response', (res) => {
+  if (res.status() === 204 && res.request().method() === 'POST' && res.url() === origin + '/api/telemetry')
+    telemetryReports++;
+});
 const allies: Bot[] = [];
 const leader = () => allies[0];
 let marked = false;
@@ -84,15 +91,113 @@ async function prepare(wave: number) {
   }
   await page.mouse.down();
 }
+
+async function collectInBrowser(player: string) {
+  const host = leader();
+  await waitFor(() => host.own?.drops.some((d) => d.loot.boss >= 0), 'boss drop');
+  // The boss falls at the same spot for each player. Use only its location.
+  // The browser's private items and IDs stay inside the browser.
+  const boss = host.own!.drops.find((d) => d.loot.boss >= 0)!;
+  const route = new LootRoute(host.s!);
+  const keys = new Set<string>();
+  const release = async () => {
+    for (const key of keys) await page.keyboard.up(key);
+    keys.clear();
+  };
+  const prompt = button(page, /Collect loot/);
+  try {
+    for (let i = 0; i < 165; i++) {
+      const p = host.s!.players.find((m) => m.id === player)!;
+      if (dist2(p, boss) < 2.8 ** 2 && (await prompt.isVisible())) break;
+      const angle = route.approach(p, boss, host.s!.tick).yaw - p.yaw;
+      const direction = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
+      const next = new Set<string>();
+      if (Math.abs(Math.sin(direction)) > 0.4) next.add(Math.sin(direction) > 0 ? 'd' : 'a');
+      if (Math.abs(Math.cos(direction)) > 0.4) next.add(Math.cos(direction) > 0 ? 'w' : 's');
+      for (const k of keys)
+        if (!next.has(k)) {
+          await page.keyboard.up(k);
+          keys.delete(k);
+        }
+      for (const k of next)
+        if (!keys.has(k)) {
+          await page.keyboard.down(k);
+          keys.add(k);
+        }
+      if (i % 10 === 8) await page.keyboard.press('Space');
+      await delay(125);
+    }
+  } finally {
+    await release();
+  }
+  await prompt.waitFor();
+  assert.doesNotMatch(await page.locator('.notices').innerText(), /Combat has ended\.|Recharging\./);
+  await shot(page, 'postmatch-loot', 0);
+  const before = Number(await page.locator('.lootCount').textContent());
+  for (let i = 0; i < before && (await prompt.isVisible()); i++) {
+    await page.keyboard.down('f');
+    await delay(160);
+    await page.keyboard.up('f');
+    await page.waitForFunction(
+      (count) => Number(document.querySelector('.lootCount')?.textContent ?? 0) < count,
+      before - i,
+    );
+    await delay(110);
+  }
+  await page.keyboard.press('i');
+  await button(page, 'Loot rules').waitFor();
+  await shot(page, 'postmatch-inventory');
+  await page.keyboard.press('i');
+  await page.locator('.ready').waitFor();
+}
+
+async function finish(player: string) {
+  await page.mouse.up();
+  const host = leader();
+  await page.locator('.ready').filter({ hasText: 'Ready to Finish' }).waitFor();
+  await markLoot();
+  await collectInBrowser(player);
+  await collectBoss(allies);
+  await equipAfterVictory(host);
+  await page.keyboard.press('Enter');
+  await waitFor(
+    () => host.s!.remaining > 0 && host.s!.players.some((m) => m.id === player && m.ready),
+    'finish countdown',
+  );
+  await page.locator('.ready').filter({ hasText: 'Cancel Ready' }).waitFor();
+  await shot(page, 'postmatch-ready');
+  await page.keyboard.press('Enter');
+  await waitFor(() => host.s!.remaining === -1, 'cancelled countdown');
+  for (const p of allies) p.action({ type: 'ready', phase: 'postmatch', wave: host.s!.wave, choice: true });
+  await waitFor(() => host.s!.players.filter((p) => p.ready).length === allies.length, 'other players ready');
+  await page.keyboard.press('Enter');
+  await waitFor(() => host.s!.phase === 'victory', 'return to results');
+  assert.ok(allies.every((p) => p.receipts.filter((r) => r.result === 'victory').length === 1));
+}
+async function returnTogether(player: string) {
+  const host = leader();
+  const room = host.room!.roomId;
+  const travel = button(page, 'Return to Headquarters');
+  await button(page, 'Return to camp').waitFor();
+  await travel.click();
+  const vote = page.locator('.vote');
+  await vote.filter({ hasText: 'Return to Headquarters together?' }).waitFor();
+  await waitFor(() => allies.every((p) => p.party?.proposal?.by === player), 'return vote from non-leader');
+  assert.deepEqual(host.party!.proposal!.yes, [player]);
+  assert.ok(await travel.isDisabled());
+  await shot(page, 'return-vote');
+  for (const p of allies) p.room!.send('vote', true);
+  await waitFor(
+    () => allies.every((p) => p.s?.phase === 'fortress' && p.party?.home?.id === host.profile.id),
+    'party returned to headquarters',
+  );
+  assert.ok(allies.every((p) => p.room!.roomId === room && p.party?.size === 4));
+  await button(page, 'Residents & rooms').waitFor();
+  await shot(page, 'return-together');
+  await button(page, 'Menu').click();
+}
 try {
   await start(page, base, 'Isen');
-  await page.keyboard.press('i');
-  await button(page, 'Loot rules').click();
-  await page.getByLabel('Collect nearby items').selectOption('8');
-  await page.waitForFunction(
-    () => document.querySelector<HTMLSelectElement>('.buildRail select')?.value === '8',
-  );
-  await page.keyboard.press('i');
   await page.locator('.campnav').waitFor();
   for (const [i, cls] of [2, 3, 1].entries()) allies.push(await new Bot().create(i, cls));
   const lead = leader();
@@ -125,6 +230,8 @@ try {
     if (s.phase === 'prep' && s.wave !== wave) {
       await page.mouse.up();
       await prepare((wave = s.wave));
+    } else if (s.phase === 'postmatch') {
+      await finish(ours.id);
     } else if (s.phase === 'combat') {
       engage(allies);
       if (steps % 30 === 0) {
@@ -217,6 +324,7 @@ try {
     await button(page, 'Back').click();
     await page.locator('.rdReport').waitFor();
   }
+  await returnTogether(ours.id);
   await button(page, 'Return to camp').click();
   await page.locator('.campnav').waitFor();
   await page.reload();
@@ -235,7 +343,11 @@ try {
   assert.equal(profile.records[0].result, 'victory');
   assert.ok(profile.records[0].stats.defenseDamage > 0);
   assert.ok(profile.records[0].stats.damage > 0);
-  assert.ok(profile.items.length >= 3);
+  assert.ok(profile.items.length >= 4);
+  assert.ok(
+    profile.items.filter((item) => item.sourceDrop).length >= 2,
+    'post-match pickup and chest persisted',
+  );
   if (campaign) {
     await button(page, 'Back').click();
     await button(page, 'Play').click();
@@ -265,6 +377,7 @@ try {
   }
   throw error;
 } finally {
+  console.log('Telemetry batches accepted with HTTP 204', telemetryReports);
   await Promise.all(allies.flatMap((a) => (a.room ? [a.room.leave()] : [])));
   await browser.close();
 }

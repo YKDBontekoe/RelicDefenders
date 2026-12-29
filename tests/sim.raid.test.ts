@@ -17,7 +17,8 @@ void test('expedition votes redirect the next region and preserve per-map encoun
     return run;
   });
   assert.notEqual(result[0].result.previousMaps![1].map, result[1].result.previousMaps![1].map);
-  assert.ok(result[0].rewards.at(-1)!.loot.at(-1)!.bonus < result[1].rewards.at(-1)!.loot.at(-1)!.bonus);
+  const bonus = result.map((run) => run.rewards.find((r) => r.result === 'victory')!.loot.at(-1)!.bonus);
+  assert.ok(bonus[0] < bonus[1]);
 });
 for (const size of [4, 8]) {
   void test(size + '-player raid clears three strongholds with durable boss checkpoints', () => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { npcs } from '../packages/content';
+import { FacilityId, npcs } from '../packages/content';
 import { base, out, browser, faults, createPage, button, shot, start } from './browser.driver';
 const p = await createPage('headquarters');
 const click = (name: string | RegExp) => button(p, name).click();
@@ -7,7 +7,9 @@ const talk = async (i: number) => {
   await button(p, 'Talk to ' + npcs[i].name).waitFor();
   await p.keyboard.press('f');
   await p.getByRole('dialog', { name: npcs[i].name }).waitFor();
-  await p.getByText(npcs[i].greeting, { exact: true }).waitFor();
+  const { greetings, greeting } = npcs[i];
+  if (greetings) assert.ok(greetings.includes(await p.locator('.conversation blockquote').innerText()));
+  else await p.getByText(greeting, { exact: true }).waitFor();
 };
 try {
   await start(p, base, 'Vale');
@@ -26,7 +28,7 @@ try {
   await click('Back');
   await click(/Farewell/);
   await button(p, 'Residents & rooms').waitFor();
-  for (const i of [9, 0, 2, 3, 4, 5, 6, 7, 8, 10, 11]) {
+  for (const i of [9, 0, 2, 3, 4, 5, 6, 7, 8, 10, 11, FacilityId.CursedMerchant]) {
     await click('Residents & rooms');
     await p.locator('.roomsList .listrow').nth(i).click();
     if (i === 9) await shot(p, 'directory');
@@ -35,6 +37,18 @@ try {
     if (i === 9 || process.env.SHOW_ALL) await shot(p, 'resident-' + i, 750);
     await click(npcs[i].topics[1].question);
     await p.getByText(npcs[i].topics[1].reply, { exact: true }).waitFor();
+    if (i === FacilityId.CursedMerchant) {
+      await click(npcs[i].action);
+      await p.locator('.sealOdds').waitFor();
+      await click('Helm');
+      await shot(p, 'vesper-seal');
+      await click(/Buy seal/);
+      await p.locator('.sealResult h3').waitFor();
+      await shot(p, 'vesper-purchase');
+      await click('Equip');
+      await p.locator('.sealOdds').waitFor();
+      await click('Back');
+    }
     if (i === 9) {
       await click(npcs[i].action);
       await p.locator('.marketLayout').waitFor();
@@ -70,7 +84,7 @@ try {
   await p.keyboard.press('Tab');
   await p.locator('.residentPin').first().waitFor();
   await shot(p, 'headquarters-map', 500);
-  assert.equal(await p.locator('.residentPin').count(), 12);
+  assert.equal(await p.locator('.residentPin').count(), npcs.length);
   await click('Visit ' + npcs[9].name);
   await talk(9);
   await click(/Farewell/);
@@ -80,7 +94,7 @@ try {
   await click('Return to camp');
   await p.locator('.campnav').waitFor();
   assert.deepEqual(faults, []);
-  console.log('All 12 named residents verified, with smith and merchant services.');
+  console.log('All named residents verified, with smith, market and Vesper services.');
 } catch (e) {
   console.log((await p.locator('body').innerText()).slice(0, 480));
   await p.screenshot({ path: out + '/error.png' });

@@ -2,8 +2,29 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { packImpact, type Impact } from '../packages/content/impact';
 import type { Effect } from '../packages/sim/types';
-import { contact, HitFeedback } from '../apps/client/play/feedback';
+import { contact, HitFeedback, staleCast } from '../apps/client/play/feedback';
 import { combatState } from './client.fixture';
+
+void test('late cast rejections disappear after combat without hiding pickup, credit or vault notices', () => {
+  const actions = ['Recharging.', 'Combat has ended.', 'Ultimate needs full charge.'];
+  const durable = [
+    'Rewards banked · 1 items · 30 gold',
+    'The vault is recovering. Check your rewards after reconnecting.',
+    'Move closer to collect this item.',
+    'Item equipped',
+    'Vote expired.',
+  ];
+  for (const phase of ['postmatch', 'victory', 'defeat'] as const) {
+    const queued = [...actions, ...durable];
+    assert.deepEqual(
+      queued.filter((line) => !staleCast(phase, line)),
+      durable,
+    );
+    for (const line of actions) assert.ok(staleCast(phase, line));
+  }
+  for (const phase of ['prep', 'combat', 'fortress'] as const)
+    for (const line of actions) assert.ok(!staleCast(phase, line));
+});
 
 const spark = (id: number, flags: Partial<Impact> = {}, patch: Partial<Effect> = {}): Effect => ({
   id,

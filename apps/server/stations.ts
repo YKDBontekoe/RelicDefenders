@@ -22,6 +22,11 @@ export function validateStation(
 ) {
   const required = requiredStation(route, action);
   if (!required) return;
+  if (required === 'cursed') {
+    if (station !== FacilityId.CursedMerchant)
+      throw new RuleError('Speak to the Cursed Merchant inside the castle first.');
+    return;
+  }
   const smith = required === 'smith';
   if (station !== (smith ? FacilityId.Blacksmith : FacilityId.Marketplace))
     throw new RuleError(

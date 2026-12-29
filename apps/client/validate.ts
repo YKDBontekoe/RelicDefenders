@@ -85,6 +85,9 @@ export function isParty(data: unknown): data is Party {
   return (
     text(data.id) &&
     text(data.host) &&
+    (data.name === undefined || text(data.name)) &&
+    (data.currentMap === undefined || number(data.currentMap)) &&
+    (data.joinable === undefined || typeof data.joinable === 'boolean') &&
     text(data.leader) &&
     text(data.invite) &&
     number(data.size) &&
@@ -93,7 +96,7 @@ export function isParty(data: unknown): data is Party {
     names(data.voice) &&
     oneOf(data.realm, 'eternal', 'seasonal') &&
     oneOf(data.visibility, 'public', 'private', 'friends') &&
-    oneOf(data.phase, 'prep', 'combat', 'victory', 'defeat', 'fortress') &&
+    oneOf(data.phase, 'prep', 'combat', 'postmatch', 'victory', 'defeat', 'fortress') &&
     choice(data.choice) &&
     partyDetails(data)
   );

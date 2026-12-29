@@ -1,3 +1,4 @@
+import { assault } from '../content/assault';
 import { strikeNames } from '../content/cues';
 import { type CatalogTable, EnemyId, RegionId } from '../content/ids';
 import { defenses, enemyById } from '../content';
@@ -165,6 +166,10 @@ const impacts = {
   },
   mortar: (a, e) => {
     hostileArea(a, e.target, 3.7, e.attack, e);
+    // When the column ends, close the battery after each volley. Holding
+    // maximum range forever can stalemate an out-of-range repair station.
+    if (!a.world.toSpawn && !a.activity.rules.weaponsOnly)
+      e.reach = Math.max(assault.artilleryMinReach, e.reach - assault.artilleryAdvance);
   },
   frost: (a, e) => {
     hostileArea(a, e.target, 3.6, e.attack, e, true);
@@ -340,7 +345,9 @@ function advance(a: Arena, e: EnemyState, dest: Point) {
     (e.aid ? 1.32 : 1) *
     (v.kind === EnemyId.AshRunner && (a.tick - e.started) % 115 < 44 ? 1.82 : 1);
   if (e.rooted) return;
+  const start = a.timing?.now();
   const next = a.nav.steer(e, dest);
+  if (a.timing) a.timing.path += a.timing.now() - start!;
   const d = Math.sqrt(distance2(v, next));
   if (d === 0) return;
   v.yaw = toward(v, next);
@@ -380,7 +387,7 @@ function targetHero(a: Arena, e: EnemyState, heroes: HeroTarget[]) {
   const v = e.view;
   const ignoresTerrain =
     a.activity.rules.weaponsOnly || v.flying || v.kind === EnemyId.Assassin || v.boss >= 0;
-  let best = a.activity.rules.weaponsOnly ? Infinity : 28 * 28,
+  let best = a.activity.rules.weaponsOnly ? Infinity : e.hunting ? 42 * 42 : 28 * 28,
     pick: Member | undefined;
   for (const candidate of heroes) {
     const m = candidate.member,
@@ -435,6 +442,24 @@ function pursuit(a: Arena, e: EnemyState, m: Member) {
   } else e.pursuit = undefined;
   advance(a, e, p);
 }
+// Keep an acquired target while navigating the next corner. Rechecking
+// line of sight as an aggro switch stranded Assassins between their lane
+// and a hidden hero. Attacks still need a clear shot.
+function hunt(a: Arena, e: EnemyState, hero?: Member) {
+  const v = e.view;
+  const pursue = enemyById[v.kind]?.huntsHeroes;
+  if (!hero) {
+    e.hunting = false;
+    return false;
+  }
+  if (!pursue && !close(v, hero.view, Math.min(4, e.reach + 0.45))) return false;
+  const visible = clearShot(a, e, hero.view);
+  if (!visible && !e.hunting) return false;
+  if (pursue) e.hunting = true;
+  if (visible && within(v, hero.view, e.reach + 0.45)) strike(a, e, hero.view, hero.view.id);
+  else advance(a, e, hero.view);
+  return true;
+}
 function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structure[]) {
   const v = e.view;
   if (v.boss >= 0) {
@@ -475,12 +500,7 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
     if (hero) pursuit(a, e, hero);
     return;
   }
-  const pursue = enemyById[v.kind]?.huntsHeroes;
-  if (hero && (pursue || close(v, hero.view, Math.min(4, reach + 0.45))) && clearShot(a, e, hero.view)) {
-    if (within(v, hero.view, reach + 0.45)) strike(a, e, hero.view, hero.view.id);
-    else advance(a, e, hero.view);
-    return;
-  }
+  if (hunt(a, e, hero)) return;
   if (enemyById[v.kind]?.huntsTowers) {
     const tower = closest(a.structures, v, (t) => t.view.hp > 0, reach + 0.9);
     if (tower && clearShot(a, e, tower.view)) {

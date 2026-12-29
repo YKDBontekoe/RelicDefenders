@@ -5,7 +5,7 @@ import { Users } from 'lucide-preact';
 import { Preview } from './preview';
 import { MissionSelector, ActivityRail } from './world/activities';
 import { MapControls, MapFacts } from './world/scout';
-import { MissionBrief, Modifiers } from './world/briefing';
+import { MissionBrief, Modifiers, WaveOutlook } from './world/briefing';
 import { Loot, PartyOptions } from './world/rewards';
 import { Launch } from './world/launch';
 import { Pins } from './camp';
@@ -51,6 +51,7 @@ export function World() {
               <PartyOptions model={model} />
             )}
           </div>
+          <WaveOutlook model={model} />
           <Launch model={model} />
         </Panel>
         {gates ? (

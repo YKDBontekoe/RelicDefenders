@@ -17,5 +17,5 @@ void test('daily hunt uses the same deterministic modifiers, activity and reward
   verifyRun(run);
   assert.equal(run.result.activity, dailyRun.mode);
   assert.equal(run.waves.length, 3);
-  assert.ok(run.rewards.at(-1)!.loot.at(-1)!.bonus >= 70);
+  assert.ok(run.rewards.find((r) => r.result === 'victory')!.loot.at(-1)!.bonus >= 70);
 });

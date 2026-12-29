@@ -104,7 +104,7 @@ void test('walk from the plaza into the castle, cross both galleries to the Armo
   }
 });
 
-void test('all twelve stewards offer private conversations with facing arrivals, local prompts and walkable doorways', () => {
+void test('all thirteen stewards offer private conversations with facing arrivals, local prompts and walkable doorways', () => {
   const { game, send, hero, frame } = headquarters();
   try {
     assert.equal(npcs.length, facilities.length);
@@ -198,7 +198,7 @@ void test('steward commands reject forged dialogue, arbitrary travel destination
   const requestId = 'visit-attempt';
   for (const payload of [
     { type: 'talk', facility: 9 },
-    { type: 'visit', facility: 12 },
+    { type: 'visit', facility: facilities.length },
     { type: 'visit', facility: -1 },
     { type: 'visit', facility: 1, x: 21, z: 4 },
     { type: 'dismiss', talkingTo: 9 },

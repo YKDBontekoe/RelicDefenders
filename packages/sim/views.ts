@@ -17,6 +17,12 @@ export interface Body extends Point {
   vz: number;
   grounded: boolean;
   jumps: number;
+  /** One edge per second jump. Rendering owns the animation clock and rotation. */
+  flip?: {
+    seq: number;
+    tick: number;
+    direction: 'forward' | 'backward' | 'left' | 'right';
+  };
   dodges: number;
   dodgeTicks: number;
   recharge: number;
@@ -96,6 +102,10 @@ export interface Player extends Body {
 export interface Tower extends Point {
   id: number;
   owner: string;
+  /** Stored only after the builder leaves the roster. */
+  ownerName?: string;
+  /** Portion of spent refundable to other contributors on sale. */
+  allySpent?: number;
   hero: string;
   kind: number;
   yaw: number; // placement angle
@@ -243,10 +253,10 @@ export interface Snapshot {
   liftStep?: number;
   /** Bit mask for map switches. */
   state: number;
-  phase: 'prep' | 'combat' | 'victory' | 'defeat' | 'fortress';
+  phase: 'prep' | 'combat' | 'postmatch' | 'victory' | 'defeat' | 'fortress';
   wave: number; // 1-based
   waves: number; // 0 endless
-  remaining: number; // ticks in current prep, -1 unlimited
+  remaining: number; // readiness ticks in prep or postmatch, -1 when nobody is ready
   toSpawn: number;
   forecast: number[]; // next enemy count by kind
   bossIntro: number; // ticks left
@@ -302,6 +312,8 @@ export interface PrivateState {
   /** Active deck slots only. Other players see these properties on placed towers. */
   placement?: DefenseProfile[];
   drops: Drop[];
+  /** Ordered by camera alignment and distance. Only unobstructed, reachable private drops. */
+  pickupIds?: string[];
   risk: Loot[];
   banked: Loot[];
   protectedId: string;

@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { button, origin, scenario } from './browser.session';
+import { compactCamp, touchRealms } from './browser.realms';
 
 const output = process.env.OUTPUT || '.artifacts/browser';
 const upright = { width: 390, height: 844 },
@@ -127,6 +128,7 @@ await scenario('Mobile', async (create, step) => {
   await button(p, 'Play as guest').waitFor();
   assert.ok(await p.locator('html[data-touch-ui]').count());
   await shot('title');
+  await touchRealms(p, cdp);
   await tap('Play as guest');
   await p.locator('.classes').waitFor();
   await shot('classes');
@@ -139,6 +141,7 @@ await scenario('Mobile', async (create, step) => {
   await tap('Enter camp');
   await p.locator('.campnav').waitFor();
   await shot('camp');
+  await compactCamp(p);
   step('replaying a tier-five defense in the portrait Codex');
   await tap('Codex');
   await p.getByLabel('Codex category').selectOption('Defenses');

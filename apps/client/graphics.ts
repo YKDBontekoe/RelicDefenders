@@ -1,3 +1,4 @@
+import { telemetry } from './telemetry';
 import { canvas, gpu, gpuMessage, graphics, status, toast } from './store';
 import { adjust, settings } from './settings';
 let restoring = false;
@@ -8,6 +9,7 @@ export async function surface() {
   try {
     graphics.value = await createRenderer(canvas, lost, useMsaa);
   } catch (error) {
+    telemetry.error('gpu', error);
     if (!useMsaa) throw error;
     // Keep the game playable on WebGPU adapters with a small memory budget.
     graphics.value = await createRenderer(canvas, lost, false);
@@ -17,6 +19,7 @@ export async function surface() {
 }
 export async function restore(reason: string, changingSamples = false) {
   if (restoring) return;
+  if (!changingSamples) telemetry.error('gpu', undefined);
   restoring = true;
   document.exitPointerLock?.();
   status.value = changingSamples ? 'Applying anti-aliasing…' : 'Restoring WebGPU…';

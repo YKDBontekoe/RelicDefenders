@@ -18,14 +18,14 @@
       "sha256": "cccee37524fd077cabaf99c99b1a1b8f76453c212bd9c61c3821d545455108e2"
     },
     "surface": {
-      "file": "surface.a04d2dc24db051eda9cd.ktx2",
-      "bytes": 248611,
-      "sha256": "a04d2dc24db051eda9cd9d4deee180a71a0787fe0a44205b3008d4b5f0301a15"
+      "file": "surface.36324f645ffb8055b71d.ktx2",
+      "bytes": 248739,
+      "sha256": "36324f645ffb8055b71d2f233c2d2f4644966209b125ae2e00953eb7548ff979"
     },
     "colors": {
-      "file": "pigment.09c45ec08f3db54d912f.ktx2",
-      "bytes": 405,
-      "sha256": "09c45ec08f3db54d912f397b12737fe3d9a01fcce1346bfc64cc1bfe8ca82f7e"
+      "file": "pigment.a286839b1d023b73202e.ktx2",
+      "bytes": 413,
+      "sha256": "a286839b1d023b73202e2a10bcd31a5814d8aba90a98a58c0e855397021f9a5e"
     },
     "tiles": 256,
     "swatches": 32,
@@ -43,7 +43,7 @@
   "sources": [
     {
       "path": "apps/client/render/actors/actors.ts",
-      "sha256": "378def89f5b82f26fc27b9566d8068c28c026ad4b3c82228eed69de93012db25"
+      "sha256": "898dc19954ce7b548e9ecb58cc49f41f0805135172692b8a2d71fb93f08a8650"
     },
     {
       "path": "apps/client/render/actors/arms.ts",
@@ -51,15 +51,23 @@
     },
     {
       "path": "apps/client/render/actors/costumes.ts",
-      "sha256": "fda67d1a2efc6f8f7dd8f4484587faa61ab22b92c7934deac46d6ed3991727e2"
+      "sha256": "7ccdd5de24e4230510eddc95ad54a8c664d50556c8cfe32016e530f7a7e19a05"
+    },
+    {
+      "path": "apps/client/render/actors/equipment.ts",
+      "sha256": "b4a3f7593c82304ac38bf2dde6ab771862a61359f61e262bb59dc29b46c6a8c8"
     },
     {
       "path": "apps/client/render/actors/faces.ts",
       "sha256": "b31cf3bb854c15c2c77bf7a42f644cbfbfbdb566b8f15af05e9c715b2aae0a84"
     },
     {
+      "path": "apps/client/render/actors/flip.ts",
+      "sha256": "0683bed35e6f0cf9f1673effeecdfabfbcb6fc97e676847764901187ab81275c"
+    },
+    {
       "path": "apps/client/render/actors/locomotion.ts",
-      "sha256": "2f79461ef2116387bc6063f2bd3cbf36a804efd545e996431acc03a1b9899b9a"
+      "sha256": "29a51518e43fbd5399e860459b583b9edb7ab8362ff02bb041b67acf2604f409"
     },
     {
       "path": "apps/client/render/actors/melee-motion.ts",
@@ -67,15 +75,19 @@
     },
     {
       "path": "apps/client/render/actors/portraits.ts",
-      "sha256": "3f4994554cc9e5aced113bd2bc34fb442ad5d1bb2e5fdb9f5e92e66495e9267a"
+      "sha256": "485c7e881dcb041c3c61d2720907c6b45fdb2c1f7f2088fbb1ff51492e35adca"
     },
     {
       "path": "apps/client/render/actors/tailor.ts",
-      "sha256": "6ce2758d9c59ecf283f120d999e28c06b647e786783a71db3d57c2169ae72100"
+      "sha256": "f4153003dc3bc6e24d792d0fb1215456bd05a82c739682c38489e399df5f923d"
     },
     {
       "path": "apps/client/render/actors/uniforms.ts",
-      "sha256": "92f01426a0a8624ced5f98c5d64775300fff0380c75641370abaa42bec4db00b"
+      "sha256": "d306411068b8ab81c9c4c4034ceac679755199677aa8b00928e2dcc30a40ecae"
+    },
+    {
+      "path": "apps/client/render/actors/vesper.ts",
+      "sha256": "1470f8d073e2a250da2d8b574cbbdc1dce695249cd559ada0a7e3ad381a023dd"
     },
     {
       "path": "apps/client/render/actors/weapons.ts",
@@ -151,7 +163,7 @@
     },
     {
       "path": "apps/client/render/core/api.ts",
-      "sha256": "055485ebf8b28ec6cf7f0ffec8808333a410e3d26a7ef02c74b5f171513069a9"
+      "sha256": "8f473b55aa43f4dbd6029994b9a740baab4e50332e829c2ca5409902ef25e37a"
     },
     {
       "path": "apps/client/render/core/atlas.ts",
@@ -163,7 +175,7 @@
     },
     {
       "path": "apps/client/render/core/camera.ts",
-      "sha256": "9eb70db13d875f3192650045f63ded5c7f78a8d10c5acb34841b693f1b0710f8"
+      "sha256": "99ad0ef0cf9c3c3e0558ab1c12a81f2ebb1b0587b94de49ce7b7caebd1bcdcd8"
     },
     {
       "path": "apps/client/render/core/details.ts",
@@ -174,8 +186,12 @@
       "sha256": "172dbe08a5482e57cd1de2285a89046bd6f63606679569497158401b42ba7196"
     },
     {
+      "path": "apps/client/render/core/drops.ts",
+      "sha256": "84ac10806282b4b21888bbf6a211249b9258ab0cd33c15555036b7b51c4e9f57"
+    },
+    {
       "path": "apps/client/render/core/effects.ts",
-      "sha256": "27a1183cab323c2c367b72f6f16393fdc749793ee4f8702df10a7d0e51a12377"
+      "sha256": "5dfd52b0e954544da9c39ed26d7bef99f853314fd07edecc22e6e701e4cead6c"
     },
     {
       "path": "apps/client/render/core/impacts.ts",
@@ -183,7 +199,7 @@
     },
     {
       "path": "apps/client/render/core/index.ts",
-      "sha256": "aef010cef0b4cfbc078d079baad5111a095402d902c1ca9cf3d78c3cc4fb2682"
+      "sha256": "eb3424441659453350a14534b8b61e5744b47d6244c68d54c00893517e3a792e"
     },
     {
       "path": "apps/client/render/core/indicators.ts",
@@ -195,11 +211,11 @@
     },
     {
       "path": "apps/client/render/core/menus.ts",
-      "sha256": "80793626c5acf1ccd6de2c3d395746f79d97237ac732d8b6eebbfaad72daa385"
+      "sha256": "ff3c23286e127d9f1f611525da225978994339c4d0ab6fc067db1f784f58be2d"
     },
     {
       "path": "apps/client/render/core/mission.ts",
-      "sha256": "04c7089a99af7d02313d2d798cea67cfe31857db502125ecd96c058eee23a1f9"
+      "sha256": "cd7c14b3903bd338e2ae779a58a582642783b25eb0306b11763859e71abd286a"
     },
     {
       "path": "apps/client/render/core/model-bank.ts",
@@ -207,7 +223,11 @@
     },
     {
       "path": "apps/client/render/core/pipeline.ts",
-      "sha256": "3f02c533e1d09dffa83d2a5aea09df05113c48f2fb0e5d7977af9c12d05cb214"
+      "sha256": "a91a46648580caea1a0dc72ed373e414a356936bbe8624bc73bf4351eb1c18bd"
+    },
+    {
+      "path": "apps/client/render/core/realms.ts",
+      "sha256": "c660e9f9e2bc87852c9c8208116d011e560f8b642beaf8e7f1f1c8471a1fcd57"
     },
     {
       "path": "apps/client/render/core/resolution.ts",
@@ -215,11 +235,15 @@
     },
     {
       "path": "apps/client/render/core/sculpt.ts",
-      "sha256": "922bdae6bbfad782efaf92724f5cb97f874810872c0cd62d37771e70bcd66b59"
+      "sha256": "3c0cc8cc21bd31d19d74d983405435d93a104209087d531cd98ecd1ad25a5e22"
+    },
+    {
+      "path": "apps/client/render/core/seals.ts",
+      "sha256": "25b702725ca54320a2fa8922a13dd8142f7b096a959cccdefae55e38781d3aa7"
     },
     {
       "path": "apps/client/render/core/shaders.ts",
-      "sha256": "fed03f2bf9958d8ebfa5ce274f769ecdec5d8c3ca3b64e9fade1f40324ec6ae7"
+      "sha256": "5b3007aea3a9ae683cdbc5d86d7c8195ef614e91703e13400b7246cf7e85dc65"
     },
     {
       "path": "apps/client/render/core/showcase.ts",
@@ -275,7 +299,7 @@
     },
     {
       "path": "apps/client/render/world/castle-hall.ts",
-      "sha256": "bd2351f10fc9f5d379ff7e53f8c8b8321c6f51d133b9aef408f3645a644ac40a"
+      "sha256": "8c785ed5ddec1bfb1ae207f07c49f8abeec889c112b1ade3a2f2c7ded919ed7e"
     },
     {
       "path": "apps/client/render/world/chamber.ts",
@@ -292,6 +316,10 @@
     {
       "path": "apps/client/render/world/crossings.ts",
       "sha256": "b85015c3c4e222f93d1604fbb328e7c203e3610da9b11bcfd51e553223a95f35"
+    },
+    {
+      "path": "apps/client/render/world/cursed-stall.ts",
+      "sha256": "647483ff800583937be4b949c1d28cfd9a4d8ecc03ae8af1843b6d9ef9ee5df3"
     },
     {
       "path": "apps/client/render/world/decorations.ts",
@@ -319,7 +347,7 @@
     },
     {
       "path": "apps/client/render/world/fortress.ts",
-      "sha256": "d42c7e19cbd50f8401b0cfa6651de2c147eb2ad1b8a2eb19086422575b0d9049"
+      "sha256": "62b2763bcef667d36923df3e9954941d04ef0b951d40e38ca474fb3d8373f129"
     },
     {
       "path": "apps/client/render/world/foundations.ts",
@@ -383,15 +411,59 @@
     },
     {
       "path": "apps/client/render/world/paving.ts",
-      "sha256": "a4d766ca658df87177c16ebfb7cacf03806a6791b15b3cb86c519d20d3525de4"
+      "sha256": "5e91f611d031dbf626e3cc6d583b2a4e534c8d70639b6e018973a4741b40dd1c"
     },
     {
       "path": "apps/client/render/world/people.ts",
-      "sha256": "dc1d13356b82fcd20465211af9b8ae04cb1c553f9f2b79df5e628b9fa126ad1a"
+      "sha256": "436a2ca3a6bf6006a51fc0b93772dbb4f1581ebe38c8e356b6f855c75a086302"
     },
     {
       "path": "apps/client/render/world/portals.ts",
       "sha256": "2e5dd11193c5071e8f11387dc1683672ebfa60a2fdd5e2b279f4f40ee16d65f2"
+    },
+    {
+      "path": "apps/client/render/world/realms/bake.ts",
+      "sha256": "be8719906f86856078409d3160d92395541420feab2059a9a970f06321198bd4"
+    },
+    {
+      "path": "apps/client/render/world/realms/battle.ts",
+      "sha256": "85c47493f8c896d8487eab25c7fa730dd1e3ce328b186bc0547c83b890c9eff4"
+    },
+    {
+      "path": "apps/client/render/world/realms/common.ts",
+      "sha256": "3bcb3445d14ce009dba44abfdbeb90758a96e6b1f10d37ef9a49ffea8e3e9ef7"
+    },
+    {
+      "path": "apps/client/render/world/realms/ember.ts",
+      "sha256": "00301ca0df5412a6e111d4b51609e4f0ce86aff3609d3d8781766869026c4d10"
+    },
+    {
+      "path": "apps/client/render/world/realms/grove.ts",
+      "sha256": "8fae4b93860cab5ee862ea6a3a11c81bd97ad7ffe0dccefb86ab11fb92d45e08"
+    },
+    {
+      "path": "apps/client/render/world/realms/index.ts",
+      "sha256": "b02250d5e4ced0e00855c5e949fb6755426e70f5135065d9250057d83ebb0557"
+    },
+    {
+      "path": "apps/client/render/world/realms/kingdom.ts",
+      "sha256": "1e3b0e44b98e1dd01a6525d1ddf77b56696db1095bd38925c895390039f3ac3e"
+    },
+    {
+      "path": "apps/client/render/world/realms/north.ts",
+      "sha256": "ad7c9de04097b6089546d530d147146a7ad5e712e498dd647d0e7398e96c47e9"
+    },
+    {
+      "path": "apps/client/render/world/realms/scenery.ts",
+      "sha256": "ed35b8129305563ee0603e5c64a7803f5f05a84057913433a211fa17a30ab0bd"
+    },
+    {
+      "path": "apps/client/render/world/realms/scenery.worker.ts",
+      "sha256": "875fe896bb17f6533dce8526d9c058694176b8b90982d6bdbd164a380b10bc0f"
+    },
+    {
+      "path": "apps/client/render/world/realms/void.ts",
+      "sha256": "518d96c745adb1b8847315341591ddf444fb32ad9fbc0d04265774253a1cb465"
     },
     {
       "path": "apps/client/render/world/regions.ts",
@@ -415,7 +487,7 @@
     },
     {
       "path": "apps/client/render/world/sanctuary.ts",
-      "sha256": "c54d3699892af59eb80bfb944a490fc8a2f9af4515887951d8bc493a7e1d0534"
+      "sha256": "1d5051700defe050d5b523cb673e34452c3932d3a17dfd628ee1a6e11b375170"
     },
     {
       "path": "apps/client/render/world/scout.ts",

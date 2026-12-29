@@ -1,0 +1,253 @@
+{
+  "uid": "relic-match",
+  "title": "Relic Defenders • Match Diagnostics",
+  "description": "Copy a match UUID from the timeline into the match filter. Party IDs survive travel. Session aliases survive socket reconnects within a server process. Traffic is summed over 60 seconds.",
+  "tags": ["relic"],
+  "editable": false,
+  "schemaVersion": 40,
+  "version": 2,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "utc",
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Relic Defenders",
+      "tags": ["relic"],
+      "asDropdown": true,
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "match",
+        "label": "Match UUID",
+        "type": "textbox",
+        "query": "",
+        "current": { "text": "", "value": "" }
+      },
+      {
+        "name": "session",
+        "label": "Session alias",
+        "type": "textbox",
+        "query": "",
+        "current": { "text": "", "value": "" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "title": "Match timeline · start, waves and outcome",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "relic-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"relic\"} |= \"$match\" | json | match!=\"\" | event=~\"match_phase|match_end\" | line_format \"{{.match}} · {{.phase}} · tick {{.tick}} · players {{.players}}{{if .wave}} · wave {{.wave}} · map {{.map}} · enemies {{.enemies}} · towers {{.towers}}{{else}} · {{.elapsed}} s{{end}}\"",
+          "legendFormat": "",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 1,
+      "gridPos": { "w": 24, "h": 10, "x": 0, "y": 0 }
+    },
+    {
+      "title": "Wave progression",
+      "type": "timeseries",
+      "datasource": { "type": "loki", "uid": "relic-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max_over_time({service_name=\"relic\"} |= \"$match\" | json | match!=\"\" | event=~\"match_phase|match_sample\" | unwrap wave | __error__=\"\" [45s]) by (match)",
+          "legendFormat": "{{match}}",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 2,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 10 }
+    },
+    {
+      "title": "Connected players",
+      "type": "timeseries",
+      "datasource": { "type": "loki", "uid": "relic-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max_over_time({service_name=\"relic\"} |= \"$match\" | json | match!=\"\" | event=~\"match_phase|match_sample\" | unwrap players | __error__=\"\" [45s]) by (match)",
+          "legendFormat": "{{match}}",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 3,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 10 }
+    },
+    {
+      "title": "Enemies and towers",
+      "type": "timeseries",
+      "datasource": { "type": "loki", "uid": "relic-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max_over_time({service_name=\"relic\"} |= \"$match\" | json | match!=\"\" | event=~\"match_phase|match_sample\" | unwrap enemies | __error__=\"\" [45s]) by (match)",
+          "legendFormat": "Enemies · {{match}}",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        },
+        {
+          "refId": "B",
+          "expr": "max_over_time({service_name=\"relic\"} |= \"$match\" | json | match!=\"\" | event=~\"match_phase|match_sample\" | unwrap towers | __error__=\"\" [45s]) by (match)",
+          "legendFormat": "Towers · {{match}}",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 4,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 18 }
+    },
+    {
+      "title": "Projectiles and private drops",
+      "type": "timeseries",
+      "datasource": { "type": "loki", "uid": "relic-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max_over_time({service_name=\"relic\"} |= \"$match\" | json | match!=\"\" | event=~\"match_phase|match_sample\" | unwrap projectiles | __error__=\"\" [45s]) by (match)",
+          "legendFormat": "Projectiles · {{match}}",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        },
+        {
+          "refId": "B",
+          "expr": "max_over_time({service_name=\"relic\"} |= \"$match\" | json | match!=\"\" | event=~\"match_phase|match_sample\" | unwrap drops | __error__=\"\" [45s]) by (match)",
+          "legendFormat": "Drops · {{match}}",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 5,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 18 }
+    },
+    {
+      "title": "Peak tick duration",
+      "type": "timeseries",
+      "datasource": { "type": "loki", "uid": "relic-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max_over_time({service_name=\"relic\"} |= \"$match\" | json | match!=\"\" | event=~\"match_phase|match_sample\" | unwrap tickMax | __error__=\"\" [45s]) by (match)",
+          "legendFormat": "{{match}}",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 6,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 26 }
+    },
+    {
+      "title": "Bandwidth by match",
+      "type": "timeseries",
+      "datasource": { "type": "loki", "uid": "relic-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (match) (sum_over_time({service_name=\"relic\"} |= \"$match\" | json | match!=\"\" | event=~\"match_phase|match_sample\" | unwrap outgoing | __error__=\"\" [1m])) / 60",
+          "legendFormat": "Out · {{match}}",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (match) (sum_over_time({service_name=\"relic\"} |= \"$match\" | json | match!=\"\" | event=~\"match_phase|match_sample\" | unwrap incoming | __error__=\"\" [1m])) / 60",
+          "legendFormat": "In · {{match}}",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "Bps", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 7,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 26 }
+    },
+    {
+      "title": "Player participation and connection events",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "relic-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"relic\"} |= \"$match\" | json | match!=\"\" |= \"$session\" | event=~\"member_join|member_leave|interrupted|reconnected\" | line_format \"{{.match}} · party {{.room}} · session {{.session}} · {{.event}}{{if .tick}} · tick {{.tick}}{{end}}\"",
+          "legendFormat": "",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 8,
+      "gridPos": { "w": 24, "h": 10, "x": 0, "y": 34 }
+    },
+    {
+      "title": "Match warnings and errors",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "relic-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"relic\",level=~\"WARN|ERROR|FATAL\"} |= \"$match\" |= \"$session\" | json | match!=\"\"",
+          "legendFormat": "",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 9,
+      "gridPos": { "w": 24, "h": 10, "x": 0, "y": 44 }
+    }
+  ]
+}

@@ -12,11 +12,15 @@ import { GameStore } from '../../packages/db';
 import { validateProgression } from '../../packages/progression';
 import { initPhysics } from '../../packages/sim';
 import { registerAuth } from './auth';
-import { port, allowed, prod, databaseUrl, redisUrl } from './config';
+import { audit, economy } from './observability/economy';
+import { exporter } from './observability/exporter';
+import { measure } from './observability/measurements';
+import { content, port, allowed, prod, databaseUrl, redisUrl } from './config';
 import { registerGame } from './rooms';
 import { active, type Service } from './registry';
 import { registerHealth } from './health';
 import { registerAssets } from './routes/assets';
+import { registerTelemetry } from './routes/telemetry';
 import { registerGameRoutes } from './routes/game';
 import { registerPolicy } from './routes/policy';
 import { GamePool } from './pool';
@@ -27,6 +31,7 @@ import { Outbox } from './outbox';
 
 /** Compose the game's single process. Register cleanup before connecting so a failed migration can release its pool. */
 export async function start(onClose: (cleanup: () => Promise<void>) => void, signal: AbortSignal) {
+  exporter.start(content);
   validateContent();
   validateProgression();
   const app = Fastify({
@@ -42,7 +47,7 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
     statement_timeout: 20000,
     lock_timeout: 5000,
   });
-  const store = new GameStore(pool);
+  const store = new GameStore(pool, economy);
   const outbox = new Outbox(store, {
     revision(id, realm) {
       const p = active.get(id)?.members.get(id)?.profile;
@@ -60,8 +65,11 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
     socket: { reconnectStrategy: (retries) => Math.min(200 * 2 ** retries, 5000) },
   });
 
-  redis.on('error', () => log('redis_error'));
-  pool.on('error', () => log('database_error'));
+  redis.on('error', (error) => log('redis_error', { error }));
+  pool.on('error', (error) => {
+    measure.dbFailure.record(1, { stage: 'idle' });
+    log('database_error', { error });
+  });
   const state = new Availability();
   const transport = new WebSocketTransport({
     server: app.server,
@@ -89,6 +97,7 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
         if (redis.isOpen) await redis.close();
       },
       () => pool.end(),
+      () => exporter.close(),
     ]);
   });
   await app.register(formbody);
@@ -101,6 +110,8 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
   await Promise.all([store.migrate(), initPhysics(), redis.connect()]);
   signal.throwIfAborted();
   await settlements.recover();
+  const stopAudit = audit(store);
+  app.addHook('onClose', async () => stopAudit());
   signal.throwIfAborted();
   const session = await registerAuth(app, pool, (a, b) => store.link(a, b));
   signal.throwIfAborted();
@@ -118,6 +129,7 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
     },
   };
   registerGame(game);
+  registerTelemetry(app, session);
   registerGameRoutes(app, { store, session, state, redis, game });
   await matchMaker.accept();
   accepting = true;

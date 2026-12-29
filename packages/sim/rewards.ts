@@ -1,4 +1,6 @@
 import { modes } from '../content';
+import { clearPrompt } from './cues';
+import { assault } from '../content/assault';
 import { ModifierId } from '../content/ids';
 import {
   at,
@@ -15,7 +17,7 @@ import {
 } from './arena';
 import { groundAt, type Point } from '../content/layout';
 import { clamp, dist2, HZ } from './move';
-import type { Loot, Reward } from './types';
+import type { Drop, Loot, Reward } from './types';
 
 function rollId(a: Arena, n: number) {
   // Rotate a unique run UUID suffix. A deterministic fixture can replay the
@@ -101,9 +103,13 @@ export function claim(a: Arena, m: Member, id: string): string | null {
   const i = m.data.drops.findIndex((d) => d.loot.id === id);
   if (i < 0) return 'This drop is unavailable.';
   const drop = m.data.drops[i];
-  if (dist2(m.view, drop) > 12.25) return 'Move closer to collect the drop.';
+  if (!reachableDrop(a, m, drop)) return 'Move closer with a clear path to collect the drop.';
   m.data.drops.splice(i, 1);
-  if (a.risk) m.data.risk.push(drop.loot);
+  if (m.data.pickupIds) {
+    m.data.pickupIds = m.data.pickupIds.filter((key) => key !== id);
+    if (!m.data.pickupIds.length) clearPrompt(m.data);
+  }
+  if (a.risk && a.world.phase !== 'postmatch') m.data.risk.push(drop.loot);
   else bank(a, m, 'pickup', [drop.loot]);
   return null;
 }
@@ -132,6 +138,20 @@ export function landing(a: Arena, where: Point) {
   return y <= 0.23 && a.nav.blocked(x, z) ? a.nav.nearest({ x, y, z }) : { x, y, z };
 }
 
+// A density such as 3× gives a third of a kill's credit. Floating-point
+// drift near an integer must neither delay a mana point nor mint extra gold.
+const creditTolerance = 1e-8;
+
+function grantMana(m: Member, mana: number, credit: number) {
+  // Carry fractional mana privately so larger parties still receive the same
+  // construction budget without granting one whole mana for every extra kill.
+  const value = Math.max(1, Math.round(mana * bonus(buildOf(m).stats ?? {}, 'mana')));
+  const accrued = value * credit + (m.manaRemainder ?? 0);
+  const whole = Math.floor(accrued + creditTolerance);
+  m.view.mana += whole;
+  m.manaRemainder = Math.max(0, accrued - whole);
+}
+
 /** Kills grant team XP once. Only the credited source earns proficiency. */
 export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
   if (a.training) return;
@@ -150,13 +170,14 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
   const group = Math.pow(Math.max(1, a.playersAtStart), 0.43);
   const worth = boss ? 42 : foe.elite ? 5 : 1;
   // Preserve a modest co-op bonus while offsetting extra spawns in larger parties.
-  const share = boss ? 1 : Math.pow(1 + 0.23 * (a.playersAtStart - 1), -0.72);
+  const share = boss ? 1 : Math.pow(1 + assault.additionalSeat * (a.playersAtStart - 1), -0.72) * e.credit;
   const mana = ((boss ? 40 : foe.elite ? 11 : 4) / group) * (a.has(ModifierId.Drought) ? 0.7 : 1);
   if (!a.activity.rules.weaponsOnly) a.fx('mana', at(foe, 0.7), 0.4, 11, { to: at(caster.view, 0.9) });
   for (const m of a.members.values()) {
     if (!inPlay(m)) continue;
-    if (!a.activity.rules.weaponsOnly)
-      m.view.mana += Math.max(1, Math.round(mana * bonus(buildOf(m).stats ?? {}, 'mana')));
+    if (!a.activity.rules.weaponsOnly) {
+      grantMana(m, mana, e.credit);
+    }
     m.earn.xp += worth * share * (1 + Math.min(3, a.config.difficulty * 0.22));
     m.earn.gold += worth * share;
     m.earned = true;
@@ -166,26 +187,25 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
       m.earn.essence += 10;
     } else {
       m.earn.kills[foe.kind] = (m.earn.kills[foe.kind] ?? 0) + 1;
-      if (m.lootRandom() < 0.08) m.earn.essence++;
+      if (m.lootRandom() < assault.essenceChance * e.credit) m.earn.essence++;
     }
-    if (boss || m.lootRandom() < (foe.elite ? 0.11 : 0.026)) {
-      m.data.drops.push({
-        ...landing(a, foe),
-        loot: rollLoot(a, m, foe.boss, (e.secret ? 50 : 0) + a.activity.rules.bossLoot),
-      });
+    if (
+      boss ||
+      m.lootRandom() < (foe.elite ? assault.eliteEquipmentChance : assault.equipmentChance) * e.credit
+    ) {
+      const loot = rollLoot(a, m, foe.boss, (e.secret ? 50 : 0) + a.activity.rules.bossLoot);
+      if (m.lootContext) loot.roll = m.lootContext(loot);
+      m.data.drops.push({ ...landing(a, foe), loot });
     }
   }
 }
 
-/** Invisible private rolls are not exposed to the public snapshot. */
-export function collectNearby(a: Arena, m: Member) {
-  for (let i = m.data.drops.length - 1; i >= 0; i--) {
-    const d = m.data.drops[i];
-    if (dist2(m.view, d) <= 10 && m.auto(d.loot)) claim(a, m, d.loot.id);
-  }
+/** Use the same body-to-item trace for the private prompt and both collection paths. */
+export function reachableDrop(a: Arena, m: Member, drop: Drop) {
+  return dist2(m.view, drop) <= 3.5 ** 2 && a.physics.clear(at(m.view, 1.3), at(drop, 0.53));
 }
 /**
- * Add completion earnings and collect remaining drops. Risky runs checkpoint after each fifth wave.
+ * Bank only collected equipment and wave earnings. Risky runs checkpoint after each fifth wave.
  * The final wave leaves its earnings for the victory grant.
  */
 export function closeWave(a: Arena, m: Member) {
@@ -201,7 +221,6 @@ export function closeWave(a: Arena, m: Member) {
     m.data.risk.push(rollLoot(a, m, -1, 35));
   }
   m.pendingCaches = 0;
-  m.data.risk.push(...m.data.drops.splice(0).map((d) => d.loot));
   if (a.risk && a.world.wave % a.activity.rules.checkpointEvery !== 0) return;
   if (a.world.wave !== a.world.waves) settle(a, m, 'checkpoint');
 }
@@ -218,8 +237,13 @@ export function settle(
   const success = result === 'victory' || result === 'extract' || result === 'checkpoint';
   const loss = a.risk && !success;
   if (result === 'leave' && !m.earned && m.data.drops.length + m.data.risk.length === 0) return;
-  m.data.risk.push(...m.data.drops.splice(0).map((d) => d.loot));
-  const total = m.data.risk.length;
+  const total = m.data.risk.length + m.data.drops.length;
+  // Empty ground stays empty on defeat or extraction. Victory keeps the room
+  // open so players can still choose equipment after the settlement commits.
+  if (!success || result === 'extract') {
+    m.data.drops.length = 0;
+    clearPrompt(m.data);
+  }
   const loot = m.data.risk.splice(0).filter((l) => !loss || m.data.protectedId === l.id);
   if (loss) {
     m.earn = earnings();
@@ -232,7 +256,8 @@ export function settle(
     m.earn.valor += modes[a.config.mode].rules.valor;
     loot.push(rollLoot(a, m, -1, 30));
   }
-  m.earn.gold = Math.ceil(m.earn.gold * (1 + (a.rewardBonus + Math.min(90, a.config.difficulty * 10)) / 100));
+  const gold = m.earn.gold * (1 + (a.rewardBonus + Math.min(90, a.config.difficulty * 10)) / 100);
+  m.earn.gold = Math.max(0, Math.ceil(gold - creditTolerance));
   if (a.config.scaling === 'mentor' && m.build.some((h) => h.level > a.syncLevel) && success) m.earn.valor++;
   bank(a, m, result, loot);
   m.data.protectedId = '';

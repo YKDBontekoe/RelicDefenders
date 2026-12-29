@@ -35,6 +35,7 @@ struct Uniforms {
   presentation: vec4f,
   fieldCount: vec4f,
   fields: array<Field, 16>,
+  passage: vec4f,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 fn shadowPosition(p:vec3f) -> vec3f {
@@ -140,6 +141,58 @@ export const shadowSource =
   return vec4f(shadowPosition(deform(v,bone)),1.);
 }
 @fragment fn fragmentMain() {}
+`;
+// Bind-space garment, hair, skin and metal shading.
+const wearables = /* wgsl */ `
+  if(id==1u||id==14u||id==46u){
+    let weave=mask(swapAxes(mapping),vec2f(.37,.2)*select(1.,11.,actorSurface),vec2f(0.));
+    c*=1.+textureFade*((strokes.w*weave.w-.25)*.37+rough*.25);
+    c*=.93+grain.r*.13;
+    spec=.037;
+  } else if(id==50u){
+    // Oiled hide. Unlike fabric, worn ridges pick up a broad satin
+    // highlight. Reuse the two bind-space samples as the sleeve bends.
+    let nap=smoothstep(.35,.68,strokes.b*.58+grain.r*.42);
+    c*=.93+grain.r*.14+textureFade*(rough*.3+.08*(nap-.5));
+    spec=.106+nap*.094;
+    glossy=26.+nap*16.;
+    n=normalize(n+vec3f(rough,strokes.g-.5,grain.b-.5)*textureFade*.055);
+  } else if(id==12u){
+    let hair=mask(swapAxes(mapping),vec2f(.68,2.3),vec2f(.12*grain.x,.035*grain.g));
+    let thread=(hair.w-.5)*.48+(hair.y-.5)*.52;
+    c*=1.+textureFade*(thread*.242+rough*.14);
+    spec=.117;
+    glossy=32.;
+    c+=vec3f(.051,.031,.029)*pow(1.-ndv,2.);
+  } else if(id==9u){
+    c*=1.+textureFade*rough*.074;
+    spec=.077;
+    glossy=24.;
+  } else if(id==2u||id==3u){
+    metal=select(.69,.86,id==3u);
+    spec=select(1.25,1.86,id==3u);
+    glossy=mix(48.,129.,strokes.y);
+    let patina=paint(f.original,f.localNormal,bindX,bindY,1.72);
+    let wear=smoothstep(.517,.64,.54*patina.r+.31*strokes.g+.13*strokes.w);
+    c*=.88+.264*grain.r+textureFade*((strokes.w-.5)*.23+rough*.21);
+    c=mix(c,c*.64+.079,wear*.87);
+    n=normalize(n+vec3f(rough,patina.y-.5,strokes.g-.5)*textureFade*.095);
+  }`;
+// Coverage below one fades an entire rig as a single silhouette. Values
+// above one select complementary halves of a panorama, clouds and all.
+const coverageMask = /* wgsl */ `
+  if(f.coverage!=1.){
+    let threshold=fract(52.982*fract(dot(floor(f.clip.xy),vec2f(.06711056,.00583715))));
+    var hidden=threshold>=f.coverage;
+    if(f.coverage>1.){
+      let pixel=f.clip.xy*u.passage.z;
+      let curl=.017*sin(pixel.y*22.+u.eye.w*3.)+.028*sin(pixel.y*6.-u.eye.w);
+      let distance=select(pixel.x,1.-pixel.x,u.passage.y>0.);
+      let entering=distance+curl+.08*(threshold-.5)<u.passage.x*1.18-.09;
+      hidden=entering!=(f.coverage>2.5);
+    }
+    if(hidden){discard;}
+  }
 `;
 // Emit no discard instructions in the ordinary opaque program. Even a discard
 // guarded by a constant can prevent early depth rejection on Metal.
@@ -323,12 +376,7 @@ ${terrainSource}
   let bindY=dpdy(f.original);
   let floorUV=Mapping(f.p.xz,dx.xz,dy.xz);
   let footprint=max(abs(dx.xz),abs(dy.xz));
-  if(f.coverage<1.){
-    // One threshold per screen pixel across every limb and material.
-    // Layering translucent joints would make their overlap opaque again.
-    let threshold=fract(52.982*fract(dot(floor(f.clip.xy),vec2f(.06711056,.00583715))));
-    ${masked ? 'if(threshold>=f.coverage){discard;}' : ''}
-  }
+  ${masked ? coverageMask : ''}
   let eye=normalize(u.eye.xyz-f.p);
   let dist=length(u.eye.xyz-f.p);
   let dep=1./f.clip.w;
@@ -491,7 +539,7 @@ ${terrainSource}
     let color=mix(deep,vec3f(.024,.219,.258),coast*(.25+.84*brushA.r));
     return vec4f(color+vec3f(.156,.425,.497)*(foam+spark),dep);
   }
-  let actorSurface=id==1u||id==2u||id==3u||id==9u||id==11u||id==12u;
+  let actorSurface=id==1u||id==2u||id==3u||id==9u||id==11u||id==12u||id==50u;
   let normal=select(n,f.localNormal,actorSurface);
 
   // Static terrain batches bake all their transforms in level metres. Keep
@@ -517,32 +565,7 @@ ${terrainSource}
   var glossy=18.;
   var emit=vec3f(0.);
   var c=albedo;
-  if(id==1u||id==14u||id==46u){
-    let weave=mask(swapAxes(mapping),vec2f(.37,.2)*select(1.,11.,actorSurface),vec2f(0.));
-    c*=1.+textureFade*((strokes.w*weave.w-.25)*.37+rough*.25);
-    c*=.93+grain.r*.13;
-    spec=.037;
-  } else if(id==12u){
-    let hair=mask(swapAxes(mapping),vec2f(.68,2.3),vec2f(.12*grain.x,.035*grain.g));
-    let thread=(hair.w-.5)*.48+(hair.y-.5)*.52;
-    c*=1.+textureFade*(thread*.242+rough*.14);
-    spec=.117;
-    glossy=32.;
-    c+=vec3f(.051,.031,.029)*pow(1.-ndv,2.);
-  } else if(id==9u){
-    c*=1.+textureFade*rough*.074;
-    spec=.077;
-    glossy=24.;
-  } else if(id==2u||id==3u){
-    metal=select(.69,.86,id==3u);
-    spec=select(1.25,1.86,id==3u);
-    glossy=mix(48.,129.,strokes.y);
-    let patina=paint(f.original,f.localNormal,bindX,bindY,1.72);
-    let wear=smoothstep(.517,.64,.54*patina.r+.31*strokes.g+.13*strokes.w);
-    c*=.88+.264*grain.r+textureFade*((strokes.w-.5)*.23+rough*.21);
-    c=mix(c,c*.64+.079,wear*.87);
-    n=normalize(n+vec3f(rough,patina.y-.5,strokes.g-.5)*textureFade*.095);
-  } else if(id==6u){
+${wearables} else if(id==6u){
     metal=.52;
     spec=1.6;
     glossy=68.;
@@ -1156,12 +1179,13 @@ fn occlude(delta:f32,scale:f32)->f32 {
   let focus=-u.binormal.w;
   if(focus>0.){
    // Gather a soft-focus background and reject samples on the sharp subject.
-   let isCamp=u.presentation.w>0.;
+   let isCamp=u.passage.w>0.;
    let aperture=smoothstep(focus+1.4,focus+8.,depth)*select(1.,.382,isCamp);
    if(aperture>.05){
     var sum=c;
     var weight=1.;
-    let reach=vec2f(1.,u.right.w/u.up.w)*.003*aperture;
+    let sweep=sin(3.14159265*u.passage.x);
+    let reach=vec2f(1.,u.right.w/u.up.w)*.003*aperture+vec2f(.005*sweep,0.);
     for(var i=1;i<=12;i++){
       let phi=f32(i)*2.399963;
       let d=vec2f(cos(phi),sin(phi))*reach*sqrt(f32(i)*.0833);
@@ -1170,7 +1194,7 @@ fn occlude(delta:f32,scale:f32)->f32 {
       sum+=value.rgb*alpha;
       weight+=alpha;
     }
-    c=mix(c,sum/weight,.9*aperture);
+    c=mix(c,sum/weight,max(.9*aperture,.68*sweep));
    }
    c*=1.-smoothstep(focus+1.63,focus+5.,depth)*select(.31,.206,isCamp);
   }

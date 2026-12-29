@@ -2,6 +2,20 @@ import { impactOf } from '../../../packages/content/impact';
 import { clamp } from '../../../packages/sim/move';
 import type { Snapshot, Effect } from '../../../packages/sim/types';
 
+const castWarnings = new Set([
+  'Combat has ended.',
+  'Recharging.',
+  'Recover before casting.',
+  'Ultimate needs full charge.',
+  'Insufficient resource.',
+]);
+
+/** Rejections use plain strings. Match only transient casting errors so a delayed
+ * inventory or reward warning survives the same frame as the final kill. */
+export function staleCast(phase: Snapshot['phase'] | undefined, text: string) {
+  return (phase === 'postmatch' || phase === 'victory' || phase === 'defeat') && castWarnings.has(text);
+}
+
 const kicks = [3.7, 9.6, 8.5, 2.3, 10.1, 6, 5, 4.7, 2.7, 5, 4, 6, 5, 4.8, 8.1];
 const kinds = ['hit', 'guard', 'weak', 'critical', 'interrupt', 'break', 'kill'] as const;
 export type Contact = (typeof kinds)[number];

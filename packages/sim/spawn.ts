@@ -7,19 +7,40 @@ import { recoverLane } from './navigation';
 import { HZ } from './move';
 import type { Enemy } from './types';
 
-function pressure(a: Arena) {
-  const d = a.config.difficulty;
-  const endless = a.activity.rules.endless;
-  const map = a.world.map;
-  const level = [1, 1.36, 1.89, 2.52, 3.38, 4.35][d] ?? 5 + Math.pow(Math.max(0, d - 5), 0.82) * 0.45;
-  return (
-    level *
-    (1 + map * 0.043) *
-    (1 + Math.min(a.world.wave - 1, 15) * 0.042) *
-    (1 + 0.18 * a.danger) *
-    (endless ? 1 + Math.max(0, a.world.wave - 5) * 0.11 : 1)
-  );
+import { assault, type rank } from '../content/assault';
+import { pressure } from './density';
+
+function durability(
+  a: Arena,
+  base: { hp: number; damage: number },
+  isBoss: boolean,
+  dummy: boolean,
+  secret: boolean,
+  elite: boolean,
+  troop?: ReturnType<typeof rank>,
+) {
+  const party = a.playersAtStart;
+  const strength = pressure(a, !!troop);
+  const hpMultiplier =
+    strength * (1 + (party - 1) * (isBoss ? assault.extraBossHealth : assault.extraHealth));
+  const bossHp = secret ? a.activity.rules.secretHp : a.activity.rules.bossHp;
+  const hp = dummy
+    ? 999999
+    : Math.round(
+        (isBoss ? bossHp : base.hp * (elite ? assault.eliteHealth : 1) * (troop?.health ?? 1)) * hpMultiplier,
+      );
+  return {
+    hp,
+    attack: Math.round(
+      (isBoss ? 53 : base.damage) *
+        (elite ? assault.eliteDamage : 1) *
+        Math.pow(strength, 0.52) *
+        (troop?.damage ?? 1),
+    ),
+    credit: troop ? assault.reward / troop.count : 1,
+  };
 }
+
 /**
  * Register a foe and its public view, scaling health from the party size at wave start. Supply a
  * valid lane, explicit spawn point or training target. Boss IDs select the introduction.
@@ -33,14 +54,12 @@ export function spawn(
   where?: Point,
   bonusSpawn = false,
   secret = false,
+  troop?: ReturnType<typeof rank>,
 ) {
   const isBoss = boss >= 0,
     dummy = kind === EnemyId.TrainingDummy;
   const base = enemyById[kind] ?? enemyById[EnemyId.Grunt];
-  const party = a.playersAtStart;
-  const hpMultiplier = pressure(a) * (1 + (party - 1) * (isBoss ? 0.72 : 0.22));
-  const bossHp = secret ? a.activity.rules.secretHp : a.activity.rules.bossHp;
-  const hp = dummy ? 999999 : Math.round((isBoss ? bossHp : base.hp * (elite ? 1.85 : 1)) * hpMultiplier);
+  const { hp, attack, credit } = durability(a, base, isBoss, dummy, secret, elite, troop);
   const path = a.scene.lanes[lane];
   const start = where ?? path?.[0] ?? a.scene.targets[0];
   const flying = kind === EnemyId.Wyvern || kind === EnemyId.MirrorWisp || boss === BossId.TempestRoc;
@@ -80,7 +99,8 @@ export function spawn(
     view,
     speed: (isBoss ? 1.37 : base.speed) * (elite ? 1.15 : 1) * (a.has(ModifierId.Haste) ? 1.25 : 1),
     reach: isBoss ? 3.8 : base.reach,
-    attack: Math.round((isBoss ? 53 : base.damage) * (elite ? 1.4 : 1) * Math.pow(pressure(a), 0.52)),
+    attack,
+    credit,
     waypoint: 1,
     target: at(start),
     aimId: '',

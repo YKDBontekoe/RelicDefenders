@@ -1,3 +1,4 @@
+import { startTelemetry } from './telemetry';
 import './style.css';
 import { updateMessage } from './maintenance';
 import { render, type ComponentType } from 'preact';
@@ -11,6 +12,7 @@ import { Camp, CreateHero, Roster } from './ui/camp';
 import { World } from './ui/world';
 import { Results, History } from './ui/results';
 import { Forge, Inventory, Pets, Runes, Skills } from './ui/builds';
+import { Merchant } from './ui/merchant';
 import { Market } from './ui/community';
 import { Hud, Pause, Proposal } from './ui/hud';
 import { Overlay } from './ui/common';
@@ -48,6 +50,7 @@ const pages: Record<Exclude<Screen, 'login'>, ComponentType> = {
   runes: Runes,
   skills: Skills,
   market: Market,
+  cursed: Merchant,
   history: History,
   results: Results,
 };
@@ -147,6 +150,7 @@ function unexpectedError() {
 }
 window.addEventListener('error', unexpectedError);
 window.addEventListener('unhandledrejection', unexpectedError);
+startTelemetry(() => settings.peek());
 setupAudio();
 setupControls();
 onMissionChange({ run: resetRun, wave: () => setBuild(false) });

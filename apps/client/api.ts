@@ -1,3 +1,4 @@
+import { telemetry } from './telemetry';
 import { ServiceError } from './serviceError';
 import { isSession } from './validate';
 import { batch } from '@preact/signals';
@@ -15,6 +16,7 @@ import {
   realm,
   social,
   presence,
+  statusMs,
   inspected,
   previousRoom,
   busy,
@@ -25,12 +27,14 @@ import {
 } from './state';
 import { go } from './navigation';
 export async function request<T>(path: string, body?: unknown): Promise<T> {
+  const started = performance.now();
   const res = await fetch(
     '/api/' + path,
     body === undefined
       ? { cache: 'no-store' }
       : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
   );
+  telemetry.api(res, started);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ServiceError(data);
   return data as T;
@@ -48,11 +52,17 @@ export async function run<T>(label: string, fn: () => Promise<T>) {
 }
 export function apply(p: Profile) {
   const prior = profile.peek();
-  if (
-    p.realm === realm.peek() &&
-    (!prior || prior.id !== p.id || prior.realm !== p.realm || prior.revision <= p.revision)
-  )
+  if (p.realm !== realm.peek()) return;
+  const changed = !prior || prior.id !== p.id || prior.realm !== p.realm;
+  if (!changed && prior.revision > p.revision) return;
+  batch(() => {
+    if (changed) {
+      // A stale browser list may include parties visible only to the previous account's friends.
+      presence.value = { rooms: [], online: [] };
+      statusMs.value = 0;
+    }
     profile.value = p;
+  });
 }
 // A lost response can follow a committed transaction. Reuse its idempotency key and realm.
 async function submit<T>(path: 'act' | 'social', action: Action | SocialAction) {
@@ -117,6 +127,7 @@ export async function updateSocial() {
     r = realm.peek(),
     before = social.peek();
   if (!viewer || viewer.realm !== r) return;
+  const start = performance.now();
   const {
     social: s,
     profile: newer,
@@ -135,6 +146,7 @@ export async function updateSocial() {
   batch(() => {
     social.value = s;
     presence.value = present;
+    statusMs.value = Math.max(1, Math.round(performance.now() - start));
   });
 }
 export async function updateSession() {

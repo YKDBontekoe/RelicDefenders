@@ -1,3 +1,4 @@
+import { curseStats } from './curses';
 import { RoomId, SlotId } from './catalog';
 import { random } from '../content/random';
 import { weapons } from '../content';
@@ -199,7 +200,8 @@ function fillCapacity(item: Gear, rand: () => number) {
 }
 /** Level bonuses before affixes, effects and runes. Scaling slows above the normal forge limit. */
 export function baseStats(item: Gear): Stats {
-  const n = 1 + (Math.min(100, item.level) - 1) * 0.5 + Math.sqrt(Math.max(0, item.level - 100)) * 0.75;
+  const base = 1 + (Math.min(100, item.level) - 1) * 0.5 + Math.sqrt(Math.max(0, item.level - 100)) * 0.75;
+  const n = base * (item.merchant?.baseFactor ?? 1);
   if (item.slot === SlotId.MainHand) return { damage: round(n) };
   if (item.slot === SlotId.RelicI) return { towerDamage: round(n) };
   if (([SlotId.Helm, SlotId.Chest, SlotId.Legs, SlotId.Boots, SlotId.Belt] as number[]).includes(item.slot))
@@ -231,14 +233,15 @@ export function socketOf(p: Profile, runeId: string): Gear | undefined {
   return p.items.find((i) => i.sockets.includes(runeId));
 }
 /**
- * Combines base, affix, effect and socket bonuses in order. A missing referenced rune raises
- * RuleError.
+ * Combines base, affix, effect and socket bonuses in order. Include the
+ * seal for standalone previews. Builds resolve all seals together.
  */
-export function itemStats(p: Profile, item: Gear): Stats {
+export function itemStats(p: Profile, item: Gear, includeCurses = true): Stats {
   const result = baseStats(item);
   for (const a of item.affixes) addStats(result, { [a.stat]: affixValue(a) });
   for (const id of item.effects) addStats(result, effects[id].stats);
   for (const id of item.sockets) if (id) addStats(result, runeStats(findById(p.runes, id, 'rune')));
+  if (includeCurses && item.merchant?.curses.length) addStats(result, curseStats([item]));
   return result;
 }
 /** Uses the first elemental rune in socket order, falling back to the gear's own element. */
@@ -299,9 +302,9 @@ function rarity(seed: number, bonus = 0, difficulty = 0): number {
  * Boss unique chance in percent, including the bonus and that boss's pity counter. Fourteen misses
  * guarantee the next roll.
  */
-export function uniqueChance(p: Profile, boss: number, bonus = 0): number {
+export function uniqueChance(p: Profile, boss: number, bonus = 0, pity?: number): number {
   if (boss < 0 || boss >= uniques.length) return 0;
-  const failures = p.pity[boss];
+  const failures = pity ?? p.pity[boss];
   return failures >= 14
     ? 100
     : Math.min(95, round((8 + 2 * failures) * (1 + Math.min(300, Math.max(0, bonus)) / 100)));
@@ -352,16 +355,39 @@ export function rollItem(
   item.sockets = Array(count === 0 ? 0 : 1 + Math.floor(rand() * count)).fill(null);
   return item;
 }
+function signature(p: Profile, loot: Loot, pity?: number) {
+  const rand = random(loot.seed ^ 0x552cf);
+  const unique =
+    loot.boss >= 0 && rand() * 100 < uniqueChance(p, loot.boss, loot.bonus, pity) ? loot.boss : -1;
+  return { rand, unique };
+}
+
+/** Create one resolver per seat and mission. Reserve a successful pity roll
+ * immediately, even while the item is on the floor or awaiting settlement.
+ * Uncollected misses cannot increase the saved profile's chances. */
+export function missionLoot(profile: () => Profile) {
+  const remaining = new Map<number, number>();
+  return (loot: Loot) => {
+    const p = profile();
+    const level = Math.max(1, ...p.heroes.filter((h) => p.deck.includes(h.id)).map((h) => h.level));
+    const { boss } = loot;
+    const pity = Math.min(p.pity[boss] ?? 0, remaining.get(boss) ?? Infinity);
+    if (boss >= 0) remaining.set(boss, signature(p, loot, pity).unique >= 0 ? 0 : pity + 1);
+    return { level, target: p.target, pity };
+  };
+}
+
 /**
- * Reproduces a seeded drop using the current deck, target and pity counters without consuming it.
+ * Reproduces a seeded drop with its original deck level, target and pity, falling back for legacy grants.
  * Settlement assigns the permanent item ID.
  */
 export function previewLoot(p: Profile, loot: Loot, difficulty: number): Gear {
-  const rand = random(loot.seed ^ 0x552cf);
-  const unique = loot.boss >= 0 && rand() * 100 < uniqueChance(p, loot.boss, loot.bonus) ? loot.boss : -1;
-  const slot = p.target >= 0 && rand() < 0.55 ? canonical(p.target) : choose(canonicalSlots, rand);
+  const { rand, unique } = signature(p, loot, loot.roll?.pity);
+  const target = loot.roll?.target ?? p.target;
+  const slot = target >= 0 && rand() < 0.55 ? canonical(target) : choose(canonicalSlots, rand);
   const weapon = rand() < 0.5 ? loot.map % weapons.length : Math.floor(rand() * weapons.length);
-  const level = Math.max(1, ...p.heroes.filter((h) => p.deck.includes(h.id)).map((h) => h.level));
+  const level =
+    loot.roll?.level ?? Math.max(1, ...p.heroes.filter((h) => p.deck.includes(h.id)).map((h) => h.level));
   const itemLevel =
     Math.max(1, Math.min(100, Math.floor(level + rand() * 5 - 1 + loot.wave / 3 + difficulty * 1.5))) +
     (difficulty >= 6 ? Math.floor(4 * Math.sqrt(difficulty - 5)) : 0);
@@ -380,7 +406,9 @@ export function previewLoot(p: Profile, loot: Loot, difficulty: number): Gear {
 type Salvage = { gold: number; essence: number; crystals: number; material: number; quantity: number };
 function salvageYield(item: Gear): Salvage {
   return {
-    gold: item.starter ? 0 : 4 + item.tier * 4,
+    gold: item.starter
+      ? 0
+      : Math.min(4 + item.tier * 4, item.merchant ? Math.floor(item.merchant.price * 0.2) : Infinity),
     essence: item.starter ? 0 : 1 + item.tier,
     crystals: !item.starter && item.tier >= 4 ? 1 : 0,
     material: item.region,
@@ -392,7 +420,8 @@ export function forgetLoadouts(p: Profile, id: string) {
   for (const h of p.heroes) h.loadouts = h.loadouts.filter((l) => !l.gear.includes(id));
 }
 /** A gear destruction releases socketed runes and invalidates incomplete presets. */
-function discard(p: Profile, i: Gear) {
+export function discard(p: Profile, i: Gear) {
+  if (p.lastUnseal === i.id) delete p.lastUnseal;
   forgetLoadouts(p, i.id);
   p.items.splice(p.items.indexOf(i), 1);
 }

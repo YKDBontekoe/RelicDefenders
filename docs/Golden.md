@@ -11,9 +11,15 @@ Run `node --import tsx --test tests/golden.test.ts` from the repository root wit
 
 ## Protocol 7 compatibility
 
-Each scenario checks two SHA-256 digests. The [protocol 6 baseline](../tests/golden.hashes.json) receives the same frames with only the six [new wire keys](Replication.md#protocol-7-and-display-labels) omitted. The [protocol 7 baseline](../tests/golden.protocol-7.hashes.json) receives the entire frame. Both sets must cover the same scenarios. This preserves the original compatibility proof while also detecting changes to the new fields.
+For scenarios with unchanged gameplay the test checks two SHA-256 digests. The [protocol 6 baseline](../tests/golden.hashes.json) receives the same frames with only the six [new wire keys](Replication.md#protocol-7-and-display-labels) omitted. The [protocol 7 baseline](../tests/golden.protocol-7.hashes.json) receives the entire frame. Both sets must cover the same scenarios. This preserves the original compatibility proof while also detecting changes to the new fields.
 
 Before recording protocol 7 we ran the projection against all 120 previous digests and checked the unchanged catalog snapshot. The recording run repeated that check before writing the new list. Review any future protocol expansion separately. A temporary projection must never hide changes to an existing field.
+
+## Protocol 8 waves and merchant IDs
+
+The [protocol 8 wave baseline](../tests/golden.protocol-8.hashes.json) pins the full wire frames for the eight combat mode openings, nine additional Campaign openings, three additional Indoor siege openings and one complete Indoor siege. The test requires exactly that set. Headquarters, controlled combat, progression and trade still check both original digests.
+
+At `6fe5748` all 120 previous traces reproduced both baselines. With denser waves, 99 still matched both. For the other 21 the first differing frame changed only the initial count and per-kind forecast. For example, Normal Campaign changed from 49 enemies to 123. The full Indoor siege victory now samples 1,915 frames instead of 1,825, including the new opportunity to collect drops before leaving. The catalog adds the Veiled Alcove and Vesper at the end of their respective lists. It also pins the merchant categories, price bands, outcomes and curses used by saved equipment.
 
 ## Inspecting a difference
 

@@ -2,6 +2,7 @@ import { acceptsOrigin } from './security';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { revision } from '../../scripts/revision';
+import { readySecondsSchema } from '../../packages/sim/types';
 if (existsSync('.env')) process.loadEnvFile('.env');
 const env = process.env;
 /** TCP port shared by game HTTP traffic and room upgrades. */
@@ -10,6 +11,12 @@ export const port = Number(env.PORT || 4210);
 export const reconnectGraceMs = Number(env.RECONNECT_GRACE_SECONDS || 75) * 1000;
 if (!Number.isSafeInteger(reconnectGraceMs) || reconnectGraceMs < 1000)
   throw Error('Set RECONNECT_GRACE_SECONDS to at least one second.');
+const countdown = readySecondsSchema.safeParse(
+  env.READY_COUNTDOWN_SECONDS ? Number(env.READY_COUNTDOWN_SECONDS) : undefined,
+);
+if (!countdown.success) throw Error('Set READY_COUNTDOWN_SECONDS to a whole number from 1 through 300.');
+/** Window in whole seconds from the first vote in preparation or post-match. */
+export const readySeconds = countdown.data;
 /** Enable public-host security requirements only for the production Node environment. */
 export const prod = env.NODE_ENV === 'production';
 /** Serve the client distribution instead of Vite. Local integration tests can use built files without public credentials. */

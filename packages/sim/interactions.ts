@@ -4,7 +4,7 @@ import { npcs } from '../content';
 import { type Arena, type Member, active, at, close } from './arena';
 import { controlText, useControl } from './encounters';
 import { cageAt } from './lifts';
-import { claim, foundSecret } from './rewards';
+import { claim, foundSecret, reachableDrop } from './rewards';
 import { spawn } from './spawn';
 import { echoBoss, prepare } from './waves';
 
@@ -32,12 +32,7 @@ export function interactions(a: Arena, m: Member, pressed: boolean) {
     offer(data, 'revive', 'Hold to revive ' + ally.view.name);
     return;
   }
-  const nearby = data.drops.find((d) => close(p, d, 3.5));
-  if (nearby) {
-    offer(data, 'loot', 'Collect loot');
-    if (pressed) claim(a, m, nearby.loot.id);
-    return;
-  }
+  if (offerLoot(a, m, pressed)) return;
   const cage = p.grounded && cageAt(a, p);
   if (cage) {
     if (a.world.liftStep == null) {
@@ -52,6 +47,8 @@ export function interactions(a: Arena, m: Member, pressed: boolean) {
     if (pressed) useControl(a, m, i);
     return;
   }
+  // Keep lifts and bridges usable for collecting gear. Sealed caches summon new enemies.
+  if (a.world.phase === 'postmatch') return;
   const index = a.scene.secrets.findIndex((q) => close(p, q, 1.9));
   if (index >= 0 && !m.secrets.has(a.training ? index : a.world.map * 10 + index)) {
     offer(data, 'secret', a.training ? 'Explore hidden room' : 'Unseal cache and summon an echo');
@@ -88,4 +85,29 @@ function headquarters(a: Arena, m: Member, pressed: boolean) {
       data.promptResident = facility;
     }
   }
+}
+
+function offerLoot(a: Arena, m: Member, pressed: boolean) {
+  const { data, view: p } = m;
+  if (!data.drops.length) return pressed && !!m.frame.pickupId;
+  const nearby = data.drops.filter((d) => reachableDrop(a, m, d));
+  if (!nearby.length) return pressed && !!m.frame.pickupId;
+  // Nearest to the reticle first. Distance breaks ties along the ray.
+  if (nearby.length > 1) {
+    const ax = Math.sin(p.yaw) * Math.cos(p.pitch),
+      az = Math.cos(p.yaw) * Math.cos(p.pitch);
+    const ay = Math.sin(p.pitch);
+    const score = (d: (typeof nearby)[number]) => {
+      const dx = d.x - p.x,
+        dz = d.z - p.z,
+        dy = d.y - p.y - 0.77;
+      const distance = Math.hypot(dx, dy, dz);
+      return distance - (4 * (ax * dx + ay * dy + az * dz)) / Math.max(distance, 0.1);
+    };
+    nearby.sort((l, r) => score(l) - score(r));
+  }
+  data.pickupIds = nearby.map((d) => d.loot.id);
+  offer(data, 'loot', 'Collect loot');
+  if (pressed) claim(a, m, m.frame.pickupId ?? data.pickupIds[0]);
+  return true;
 }

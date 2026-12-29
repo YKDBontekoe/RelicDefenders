@@ -459,7 +459,7 @@ await test('The entrance lens holds the boss above the caption and immediately r
     }
   }
 });
-await test('Approach all twelve artisans on either shoulder and frame their eyes in conversation', () => {
+await test('Approach all thirteen artisans on either shoulder and frame their eyes in conversation', () => {
   const snapshot = combatState(),
     fort = layout(10);
   snapshot.map = 10;

@@ -1,3 +1,4 @@
+import { showSeal } from './seals';
 import { flying } from '../companions/companion-kit';
 import { CompanionId, ClassId, WeaponId } from '../../../../packages/content/ids';
 import { enchantment } from './effects';
@@ -97,6 +98,7 @@ function showExhibit(
   yaw: number,
 ) {
   const { kind, id } = view;
+  if (kind === 'seal' && view.seal) return showSeal(stage, camera, e, view.seal, yaw);
   if (kind === 'rune') {
     showRune(stage, camera, e, id, view.variant ?? (id ? id - 1 : 6), yaw);
     return;

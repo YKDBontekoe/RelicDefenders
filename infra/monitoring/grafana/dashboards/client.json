@@ -1,0 +1,296 @@
+{
+  "uid": "relic-client",
+  "title": "Relic Defenders • Client Performance",
+  "description": "Visible frames only. Average FPS uses the entire interval, while frame-time distributions sample up to 32 intervals per batch. Heap reporting depends on browser support.",
+  "tags": ["relic"],
+  "editable": false,
+  "schemaVersion": 40,
+  "version": 2,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "utc",
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Relic Defenders",
+      "tags": ["relic"],
+      "asDropdown": true,
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "title": "FPS distribution · frames per second",
+      "type": "heatmap",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (le) (rate(relic_client_fps_bucket[$__rate_interval]))",
+          "legendFormat": "{{le}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+          "format": "heatmap"
+        }
+      ],
+      "options": {
+        "calculate": false,
+        "color": { "mode": "scheme", "scheme": "Blues", "steps": 64 },
+        "tooltip": { "show": true, "yHistogram": true }
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 1,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 0 }
+    },
+    {
+      "title": "Frame-time distribution · milliseconds",
+      "type": "heatmap",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (le) (rate(relic_client_frame_ms_bucket[$__rate_interval]))",
+          "legendFormat": "{{le}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+          "format": "heatmap"
+        }
+      ],
+      "options": {
+        "calculate": false,
+        "color": { "mode": "scheme", "scheme": "Blues", "steps": 64 },
+        "tooltip": { "show": true, "yHistogram": true }
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 2,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 0 }
+    },
+    {
+      "title": "FPS by effects and anti-aliasing",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (quality)(rate(relic_client_fps_sum[$__rate_interval])) / sum by (quality)(rate(relic_client_fps_count[$__rate_interval]))",
+          "legendFormat": "{{quality}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "fps", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 3,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 8 }
+    },
+    {
+      "title": "FPS by browser",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (browser)(rate(relic_client_fps_sum[$__rate_interval])) / sum by (browser)(rate(relic_client_fps_count[$__rate_interval]))",
+          "legendFormat": "{{browser}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "fps", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 4,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 8 }
+    },
+    {
+      "title": "Frame durations",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(relic_client_mean_frame_ms_sum[$__rate_interval])) / sum(rate(relic_client_mean_frame_ms_count[$__rate_interval]))",
+          "legendFormat": "Mean of visible intervals",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(relic_client_frame_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p50",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(relic_client_frame_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p95",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "D",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(relic_client_frame_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p99",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 5,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 16 }
+    },
+    {
+      "title": "Spikes over 50 ms",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_client_events_total{event=\"spikes\"}[$__rate_interval])",
+          "legendFormat": "Spikes",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 6,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 16 }
+    },
+    {
+      "title": "Asset loading",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(relic_client_asset_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p50",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(relic_client_asset_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p95",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(relic_client_asset_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p99",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 7,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 24 }
+    },
+    {
+      "title": "Asset failures and client crashes",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_client_events_total{event=~\"asset_failure|javascript|rejection|render|screen|gpu\"}[$__rate_interval])",
+          "legendFormat": "{{event}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 8,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 24 }
+    },
+    {
+      "title": "Browser JS heap",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(relic_client_heap_mib_bucket[$__rate_interval])))",
+          "legendFormat": "p50",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(relic_client_heap_mib_bucket[$__rate_interval])))",
+          "legendFormat": "p95",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(relic_client_heap_mib_bucket[$__rate_interval])))",
+          "legendFormat": "p99",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "decmbytes", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 9,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 32 }
+    },
+    {
+      "title": "Frame time p95 by quality",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, quality) (rate(relic_client_frame_ms_bucket[$__rate_interval])))",
+          "legendFormat": "{{quality}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 10,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 32 }
+    },
+    {
+      "title": "Screen resolution, scale and device context",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "relic-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"relic\"} | json | event=\"client_sample\" | line_format \"{{.browser}} · {{.width}}×{{.height}} at {{.scale}}× · {{.quality}}{{if .fps}} · {{.fps}} FPS · {{.frameTime}} ms{{end}}{{if .latency}} · RTT {{.latency}} ms{{end}} · {{.clientVersion}}{{if .session}} · {{.session}}{{end}}\"",
+          "legendFormat": "",
+          "datasource": { "type": "loki", "uid": "relic-loki" }
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 11,
+      "gridPos": { "w": 24, "h": 10, "x": 0, "y": 40 }
+    }
+  ]
+}

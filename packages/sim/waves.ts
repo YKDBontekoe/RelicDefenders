@@ -1,12 +1,15 @@
-import { EnemyId, ModifierId } from '../content/ids';
+import { ModifierId } from '../content/ids';
 import { enemies, battlefield, indoorMaps, indoorSiege, maps, modifiers } from '../content';
 import { openingState } from '../content/layout';
 import { random } from '../content/random';
-import { type Arena, type Spawn, alive, buildOf, inPlay, playerCount } from './arena';
+import { type Arena, type Spawn, alive, at, buildOf, inPlay, playerCount } from './arena';
+import { clearPrompt } from './cues';
 import { initialMana, resetHeroes, spawnPlayer } from './party';
 import { bodyAt, HZ } from './move';
 import { closeWave, settle } from './rewards';
 import { spawn } from './spawn';
+import { assault, rank, wavePlan } from '../content/assault';
+import { troops } from './density';
 
 const forecastSize = 1 + Math.max(...enemies.map((entry) => entry.kind));
 
@@ -76,41 +79,24 @@ export function prepare(a: Arena) {
   a.modifier = a.config.difficulty >= 4 ? waveModifiers[Math.floor(rand() * waveModifiers.length)] : -1;
   w.modifier = a.modifier;
   planRoutes(a);
-  const rules = a.activity.rules;
   const formation = a.mode === indoorSiege ? indoorMaps[w.map].formation : undefined;
-  const duration = rules.duration(w.wave, scene.waves);
-  const pace = rules.pace(w.wave, w.map);
-  const amount = Math.max(8, Math.round(duration * pace * (1 + (size - 1) * 0.23)));
   const roster = scene.roster.slice(
     0,
     Math.min(scene.roster.length, 2 + Math.floor(w.wave * 1.3) + a.config.difficulty),
   );
   // Fifteen raid waves share one time budget. Release the same packs
   // a little closer together to allow for their march from the new passes.
-  const dispatch = duration - rules.dispatchLead;
-  const list: Spawn[] = [];
+  const { count, dispatch } = wavePlan(a.mode, w.map, w.wave, a.config.difficulty, size);
   w.forecast = Array(forecastSize).fill(0);
-  for (let n = 0; n < amount; n++) {
-    // Release in small packs so area control and lane switching both matter.
-    const group = formation ? 3 + Math.floor(w.wave / 2) : 2 + Math.min(4, Math.floor(w.wave / 3));
-    const groupNo = Math.floor(n / group);
-    const gates = formation?.[(groupNo + 2 * (w.wave - 1)) % formation.length];
-    const lane = gates ? gates[(n % group) % gates.length] : (groupNo + Math.floor(rand() * 2)) % scene.gates;
-    const kind =
-      n < 2 && w.wave === 1
-        ? EnemyId.Grunt
-        : rand() < 0.4
-          ? EnemyId.Grunt
-          : roster[Math.floor(rand() * roster.length)];
-    const chance =
-      (a.has(ModifierId.Vanguard) ? 0.19 : 0) +
-      (a.config.difficulty ? Math.min(0.4, 0.055 * a.config.difficulty) : 0) +
-      a.danger * 0.045;
-    const due =
-      8 + Math.round(((dispatch - 8) * HZ * groupNo) / Math.ceil(amount / group)) + (n % group) * 14;
-    list.push({ kind, due, lane, boss: -1, elite: rand() < chance });
-    w.forecast[kind]++;
-  }
+  const list = troops(a, {
+    size,
+    gates: scene.gates,
+    roster,
+    formation,
+    dispatch,
+    count,
+    rand,
+  });
   appendBosses(a, list, scene.gates, dispatch);
   a.queue = list.sort((x, y) => x.due - y.due);
   w.toSpawn = list.length;
@@ -161,17 +147,37 @@ function start(a: Arena) {
       (a.modifier >= 0 ? ' · ' + modifiers[a.modifier].name : ''),
   );
 }
-/**
- * Advance preparation one tick and start combat on timeout or a strict connected majority. The first
- * raid wave requires four connected participants.
- */
-export function checkReady(a: Arena) {
+/** Re-evaluate the clock on roster or vote changes, including while every seat is offline. */
+export function syncCountdown(a: Arena, online = voters(a)) {
   const w = a.world;
-  if (w.phase !== 'prep') return;
-  const online = voters(a);
-  if (!online.length || (w.wave === 1 && online.length < a.activity.min)) return;
-  if (w.remaining > 0) w.remaining--;
-  if (w.remaining === 0 || online.filter((m) => m.view.ready).length > online.length / 2) start(a);
+  if (w.phase !== 'prep' && w.phase !== 'postmatch') return false;
+  const gathering = w.phase === 'prep' && w.wave === 1 && online.length < a.activity.min;
+  if (gathering || !online.some((m) => m.view.ready)) {
+    w.remaining = -1;
+    return false;
+  }
+  if (w.remaining < 0) w.remaining = a.readyTicks;
+  return true;
+}
+/** Only this step advances the shared clock. Return true when the terminal snapshot is ready. */
+export function checkReady(a: Arena, online = voters(a)) {
+  if (!syncCountdown(a, online)) return false;
+  if (!online.every((m) => m.view.ready) && --a.world.remaining > 0) return false;
+  if (a.world.phase === 'postmatch') {
+    showResults(a);
+    return true;
+  }
+  start(a);
+  return false;
+}
+function showResults(a: Arena) {
+  a.world.phase = 'victory';
+  a.world.remaining = 0;
+  for (const m of a.members.values()) {
+    m.view.ready = false;
+    m.data.drops.length = 0;
+    clearPrompt(m.data);
+  }
 }
 /**
  * Advance wave and battle clocks one tick. Spawn due entries in queue order up to the foe limit,
@@ -182,7 +188,11 @@ export function spawnWave(a: Arena) {
   a.battleTime++;
   const w = a.world;
   if (w.bossIntro > 0) w.bossIntro--;
-  while (a.queue.length && a.queue[0].due <= a.waveTime && a.foes.length < 240) {
+  while (
+    a.queue.length &&
+    a.queue[0].due <= a.waveTime &&
+    a.foes.length < assault.maxActive - assault.reserves
+  ) {
     const event = a.queue.shift()!;
     spawn(
       a,
@@ -193,21 +203,40 @@ export function spawnWave(a: Arena) {
       undefined,
       false,
       event.boss >= 0 && event.boss !== w.map,
+      event.boss < 0 ? rank(a.config.difficulty) : undefined,
     );
   }
   w.toSpawn = a.queue.length;
   for (const o of w.objectives) if (o.hit > 0) o.hit--;
 }
 /**
- * Enter a terminal phase and settle each participating seat. Repeated calls leave the first
- * result and its queued rewards unchanged.
+ * Settle once on victory, before players explore or disconnect. A completed extraction
+ * has no participants left to vote and goes straight to results.
  */
 export function finish(a: Arena, victory: boolean) {
-  if (a.world.phase === 'victory' || a.world.phase === 'defeat') return;
-  a.world.phase = victory ? 'victory' : 'defeat';
-  a.world.remaining = 0;
-  a.world.bossIntro = 0;
-  for (const m of a.members.values()) if (inPlay(m)) settle(a, m, victory ? 'victory' : 'defeat');
+  const w = a.world;
+  if (w.phase === 'victory' || w.phase === 'defeat') return;
+  if (w.phase === 'postmatch') {
+    if (!playerCount(a)) showResults(a);
+    return;
+  }
+  w.phase = victory ? 'postmatch' : 'defeat';
+  w.remaining = victory ? -1 : 0;
+  w.bossIntro = 0;
+  if (victory) {
+    a.queue.length = 0;
+    w.toSpawn = 0;
+    a.clearShots();
+    a.zones.length = 0;
+    w.effects = w.effects.filter((f) => !f.hostile);
+    delete w.routeOptions;
+    delete w.routeVotes;
+  }
+  for (const m of a.members.values()) {
+    m.view.ready = false;
+    if (inPlay(m)) settle(a, m, victory ? 'victory' : 'defeat');
+  }
+  if (victory && !playerCount(a)) showResults(a);
   a.announce(victory ? 'Heartstone secured' : 'The defense has fallen');
 }
 function advanceRegion(a: Arena) {
@@ -236,6 +265,9 @@ function advanceRegion(a: Arena) {
       m.data.route = undefined;
       m.view.mana = Math.max(m.view.mana, initialMana(a, buildOf(m)));
       Object.assign(m.view, bodyAt(spawnPlayer(a, index++)));
+      // Re-home remaining personal rolls at the arrival point, preserving their source region.
+      for (const drop of m.data.drops) Object.assign(drop, at(m.view));
+      clearPrompt(m.data);
     }
   a.lastControl = -Infinity;
 }
@@ -244,6 +276,7 @@ function advanceRegion(a: Arena) {
  * Settle the final wave or prepare the next one, changing region when required.
  */
 export function resolveWave(a: Arena) {
+  if (!a.inBattle) return;
   const w = a.world;
   if (
     w.objectives.some((o) => o.hp <= 0) ||
@@ -282,7 +315,7 @@ export function resolveWave(a: Arena) {
   }
   w.phase = 'prep';
   w.wave++;
-  w.remaining = 45 * HZ;
+  w.remaining = -1;
   for (const m of a.members.values()) m.view.ready = false;
   // Traps and support devices recharge between waves.
   for (const t of a.structures) {

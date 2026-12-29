@@ -219,6 +219,8 @@ export class Director implements CameraFrame {
   private campZoom = 0;
   private campPan = 0;
   private titleTime = 0;
+  private landscapePan = 0;
+  private landscapeTilt = 0;
   speaker = -1;
   dialogueBlend = 0;
   dialogueDepth = 0;
@@ -370,10 +372,10 @@ export class Director implements CameraFrame {
     this.solo = false;
     const pan = clamp((1.6 - aspect) * 0.184, -0.237, 0.132);
     this.frameMenu(
-      [0, 1.012, -0.08],
-      -0.279 + pan + shift,
-      -0.107 + shift * 0.517,
-      (view.preview ? 4.65 : max(4.843, 7.621 / aspect)) + roll + 0.165 * this.showcase.entrance,
+      [0, 1.161, -0.08],
+      -0.279 + pan + shift + this.landscapePan,
+      -0.107 + shift * 0.517 + this.landscapeTilt,
+      (view.preview ? 5.19 : max(5.362, 7.621 / aspect)) + roll + 0.165 * this.showcase.entrance,
       0.656,
       view.center ?? 0.731,
       1.09,
@@ -424,9 +426,9 @@ export class Director implements CameraFrame {
         ? max(6.14, 10.87 / aspect)
         : max(7.25, (count === 4 ? 13 : 12.6) / aspect);
     this.frameMenu(
-      [view.preview && this.solo ? -0.23 : pan, this.solo ? 1.023 : 0.94 + (view.preview ? zoom : 0), -0.05],
-      0.032 * sin(yaw),
-      -0.105,
+      [view.preview && this.solo ? -0.23 : pan, this.solo ? 1.083 : 0.984 + (view.preview ? zoom : 0), -0.05],
+      0.032 * sin(yaw) + this.landscapePan,
+      -0.105 + this.landscapeTilt,
       distance * (1 - zoom),
       0.69,
       center,
@@ -435,6 +437,16 @@ export class Director implements CameraFrame {
     this.shadowExtent = 9;
   }
 
+  private panLandscape(view: View, dt: number) {
+    const realm = view.mode === 'title' || view.mode === 'camp' ? view.realm : undefined;
+    if (!realm || view.reducedMotion) {
+      this.landscapePan = this.landscapeTilt = 0;
+      return;
+    }
+    const blend = 1 - Math.exp(-dt * 12);
+    this.landscapePan = mix(this.landscapePan, 0.017 * realm.x + 0.052 * sin(PI * realm.slide), blend);
+    this.landscapeTilt = mix(this.landscapeTilt, -0.009 * realm.y, blend);
+  }
   update(view: View, w: number, h: number, dt: number) {
     this.view = view;
     this.mapHeight = 0;
@@ -443,6 +455,7 @@ export class Director implements CameraFrame {
     const aspect = this.width / this.height;
     const { mode } = view;
     this.showcase.update(view, dt);
+    this.panLandscape(view, dt);
     if (mode !== 'hero') this.face = undefined;
     if (mode !== 'mission') {
       this.dialogueBlend = 0;
@@ -595,7 +608,7 @@ export class Director implements CameraFrame {
       (!instant && !overhead && hypot(at[0] - this.pivot[0], at[2] - this.pivot[2]) > travelResetDistance)
     )
       this.travel = new Traversal();
-    if (player) this.travel.sample(player, pYaw, dt, !!view.reducedMotion);
+    if (player) this.travel.sample(player, pYaw, dt, !!view.reducedMotion, snap.tick);
     if (view.overhead || !player) {
       return this.frameMap(view, aspect);
     }
