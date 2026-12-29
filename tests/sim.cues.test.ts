@@ -25,7 +25,7 @@ void test('changing a strike label cannot replace a slam with a self-destruct', 
     assert.equal(brute.purposeKind, 'slam');
     assert.equal(brute.warning?.cueKind, 'slam');
     brute.purpose = 'Burst';
-    brute.warning!.text = 'Burst';
+    brute.warning.text = 'Burst';
     const hp = active(m).hp;
     const delay = brute.view.tell;
     for (let i = 0; i < delay; i++) {
@@ -54,7 +54,7 @@ void test('boss counters, notices and destructible objects retain stable identit
     assert.equal(a.world.noticeBoss, undefined);
     assert.equal(boss.warning?.cueKind, 'crystalBeam');
     boss.purpose = 'Translated beam';
-    boss.warning!.text = 'Other text';
+    boss.warning.text = 'Other text';
     useControl(a, m, 0);
     assert.ok(boss.exposed > 0);
     assert.equal(boss.view.tell, 0);
