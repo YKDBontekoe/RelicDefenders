@@ -5,9 +5,11 @@ import { inspectApi } from './api-docs.mjs';
 const guides = readdirSync('docs')
   .filter((name) => name.endsWith('.md'))
   .map((name) => 'docs/' + name);
-const decisions = readdirSync('docs/decisions')
-  .filter((name) => name.endsWith('.md'))
-  .map((name) => 'docs/decisions/' + name);
+const decisions = ['decisions', 'history'].flatMap((dir) =>
+  readdirSync('docs/' + dir)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => 'docs/' + dir + '/' + name),
+);
 const files = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', ...guides, ...decisions];
 const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts;
 const broken = [];
