@@ -199,7 +199,7 @@ void test('boss warning follows a stagger, exposure and a phase transition', () 
 });
 
 void test('all twenty enemy roles express their attack, tell, counterplay or aura in simulation', () => {
-  for (const [id, spec] of enemies.entries())
+  for (const { kind: id, name } of enemies)
     arena(0, (a, m) => {
       const site = id === 12 ? undefined : id === 10 ? point(0, -3) : point(0, -6.8);
       const enemy = spawn(a, id, 0, -1, false, site);
@@ -371,7 +371,7 @@ void test('all twenty enemy roles express their attack, tell, counterplay or aur
           break;
         }
         default:
-          assert.fail('Unexercised enemy role ' + spec.name);
+          assert.fail('Unexercised enemy role ' + name);
       }
     });
 });

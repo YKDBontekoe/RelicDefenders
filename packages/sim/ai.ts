@@ -1,6 +1,6 @@
 import { strikeNames } from '../content/cues';
 import { type CatalogTable, EnemyId, RegionId } from '../content/ids';
-import { defenses, enemies } from '../content';
+import { defenses, enemyById } from '../content';
 import { innerBounds, type Point } from '../content/layout';
 import {
   type Arena,
@@ -193,7 +193,7 @@ const impacts = {
  * marks and thunder apply area effects without tracing a projectile. */
 function clearShot(a: Arena, e: EnemyState, target: Point) {
   const v = e.view;
-  if (!v.flying && (e.reach < 4 || enemies[v.kind]?.indirect)) return true;
+  if (!v.flying && (e.reach < 4 || enemyById[v.kind]?.indirect)) return true;
   return a.physics.clear(centerOf(v), at(target, 0.6));
 }
 interface Tactics {
@@ -410,7 +410,7 @@ function pursuit(a: Arena, e: EnemyState, m: Member) {
   const v = e.view,
     p = m.view;
   const near = within(v, p, e.reach + 0.45);
-  const artillery = enemies[v.kind]?.canReachAbove;
+  const artillery = enemyById[v.kind]?.canReachAbove;
   const direct = e.reach >= 4;
   if (near && (artillery || (direct ? e.cd > 0 || clearShot(a, e, p) : Math.abs(v.y - p.y) < 2.8))) {
     e.pursuit = undefined;
@@ -475,13 +475,13 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
     if (hero) pursuit(a, e, hero);
     return;
   }
-  const pursue = enemies[v.kind]?.huntsHeroes;
+  const pursue = enemyById[v.kind]?.huntsHeroes;
   if (hero && (pursue || close(v, hero.view, Math.min(4, reach + 0.45))) && clearShot(a, e, hero.view)) {
     if (within(v, hero.view, reach + 0.45)) strike(a, e, hero.view, hero.view.id);
     else advance(a, e, hero.view);
     return;
   }
-  if (enemies[v.kind]?.huntsTowers) {
+  if (enemyById[v.kind]?.huntsTowers) {
     const tower = closest(a.structures, v, (t) => t.view.hp > 0, reach + 0.9);
     if (tower && clearShot(a, e, tower.view)) {
       strike(a, e, tower.view, tower.view.id);

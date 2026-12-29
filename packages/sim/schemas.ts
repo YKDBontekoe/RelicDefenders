@@ -1,5 +1,5 @@
-import { RegionId, ModeId } from '../content/ids';
-import { enemies, modes, facilities, priorities, modifiers } from '../content';
+import { EnemyId, RegionId, ModeId } from '../content/ids';
+import { enemyById, modes, facilities, priorities, modifiers } from '../content';
 import { z } from 'zod';
 import { indoorSiege, indoorSites } from '../content/indoor';
 
@@ -92,7 +92,11 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ping'), requestId, ...pos }),
   z.strictObject({ type: z.literal('draw'), requestId, points: z.array(z.strictObject(pos)).min(2).max(32) }),
   z.strictObject({ type: z.literal('skip'), requestId }),
-  z.strictObject({ type: z.literal('train'), requestId, kind: i.max(enemies.length) }),
+  z.strictObject({
+    type: z.literal('train'),
+    requestId,
+    kind: i.refine((kind) => kind === EnemyId.TrainingDummy || !!enemyById[kind]),
+  }),
   z.strictObject({ type: z.literal('visit'), requestId, facility: i.max(facilities.length - 1) }),
   z.strictObject({ type: z.literal('dismiss'), requestId }),
 ]);

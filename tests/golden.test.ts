@@ -131,7 +131,7 @@ golden('complete indoor siege', (record) => {
 for (const id of classes.keys()) golden('spells ' + id, (record) => spells(record, id));
 for (const id of pets.keys()) golden('companion ' + id, (record) => companion(record, id));
 for (const id of defenses.keys()) golden('defense ' + id, (record) => defense(record, id));
-for (const id of enemies.keys()) golden('enemy ' + id, (record) => encounter(record, id, false));
+for (const { kind: id } of enemies) golden('enemy ' + id, (record) => encounter(record, id, false));
 for (const [id, spec] of weapons.entries())
   golden('weapon ' + id, (record) => weapon(record, id, spec.melee));
 

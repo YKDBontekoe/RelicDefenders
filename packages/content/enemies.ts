@@ -1,8 +1,8 @@
 import { EnemyId } from './ids';
 
 /**
- * Dense roster for iteration. Use each entry’s kind as its stable ID. Speed is metres per second. Reach, height and body radius
- * are metres before encounter adjustments.
+ * Dense roster for iteration. Use each entry’s kind as its stable ID. Speed is metres per second.
+ * Reach, height and body radius are metres before encounter adjustments.
  */
 export const enemies = [
   {

@@ -11,7 +11,8 @@ import { classes } from './classes';
 import { weapons } from './weapons';
 import { defenses } from './defenses';
 import { pets } from './pets';
-import { enemies } from './enemies';
+import { enemies, enemyById } from './enemies';
+import { maxEnemyKind } from './impact';
 import { facilities } from './facilities';
 export * from './elements';
 export * from './classes';
@@ -44,11 +45,22 @@ export function featured(day = Math.floor(Date.now() / 86400000)) {
   return Math.floor(random(day ^ 0x7d36)() * maps.length);
 }
 
+function validateEnemies() {
+  const ids = new Set<number>(Object.values(EnemyId));
+  ids.delete(EnemyId.TrainingDummy);
+  for (const entry of enemies) {
+    const id = entry.kind;
+    if (!ids.delete(id) || !Number.isInteger(id) || id < 0 || id > maxEnemyKind || enemyById[id] !== entry)
+      throw Error('Invalid enemy ID for ' + entry.name);
+  }
+  if (ids.size) throw Error('Missing enemy catalog entry');
+}
+
 function validateLimits() {
   if (facilities.length !== npcs.length || modifiers.length < 2)
     throw Error('Invalid service or rotation catalog');
-  if (weapons.length > 28 || enemies.length > EnemyId.TrainingDummy || maps.length > RegionId.Headquarters)
-    throw Error('Catalog overlaps reserved training, headquarters or impact codes');
+  if (weapons.length > 28 || maps.length > RegionId.Headquarters)
+    throw Error('Catalog overlaps reserved headquarters or impact codes');
   for (const tool of [...abilities, ...defenses])
     if (!classes[tool.classId]) throw Error('Invalid class for ' + tool.name);
   for (const id of classes.keys()) if (ultimateFor(id) < 0) throw Error('Missing Ultimate');
@@ -74,6 +86,7 @@ export function validateContent() {
     indoorMaps,
   ];
   validateLimits();
+  validateEnemies();
   for (const [index, table] of tables.entries()) {
     if (!table.length || new Set(table.map((x) => x.name)).size !== table.length)
       throw Error('Invalid catalog ' + index);
@@ -95,7 +108,7 @@ export function validateContent() {
     if (!elements[entry.element]) throw Error('Element mismatch for ' + entry.name);
   }
   for (const m of [...maps, ...indoorMaps])
-    if (m.roster.some((k) => !enemies[k])) throw Error('Unknown enemy in ' + m.name);
+    if (m.roster.some((k) => !enemyById[k])) throw Error('Unknown enemy in ' + m.name);
   for (const d of defenses)
     if (d.cost < 1 || d.du < 1 || d.range <= 0 || d.interval <= 0) throw Error('Invalid defense ' + d.name);
 }
@@ -115,6 +128,6 @@ export function enemyShape({ boss, kind }: { boss: number; kind: number }): {
   height: number;
   radius: number;
 } {
-  return (boss >= 0 ? maps[boss] : enemies[kind]) ?? dummyBounds;
+  return (boss >= 0 ? maps[boss] : enemyById[kind]) ?? dummyBounds;
 }
 const dummyBounds = { height: 1.8, radius: 0.5 };

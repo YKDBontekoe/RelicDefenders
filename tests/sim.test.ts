@@ -1,4 +1,5 @@
 import test from 'node:test';
+import ids from './golden.ids.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import { initPhysics, Mission, actionSchema, inputSchema, type Input } from '../packages/sim';
 import { bodyAt, move, dist2, HZ } from '../packages/sim/move';
@@ -34,7 +35,7 @@ void test('catalog sizes, references, lane geometry and seeded mission rotation'
   validateContent();
   assert.deepEqual(
     [classes, weapons, defenses, abilities, pets, enemies, maps, modes].map((t) => t.length),
-    [6, 15, 24, 30, 15, 20, 10, 9],
+    [6, 15, 24, 30, 15, ids.enemies.length, 10, 9],
   );
   const seen = new Set<number>();
   for (const [id, map] of maps.entries()) {
@@ -88,7 +89,7 @@ void test('catalog sizes, references, lane geometry and seeded mission rotation'
         }
       }
   }
-  assert.equal(seen.size, 20);
+  assert.deepEqual(seen, new Set(enemies.map((enemy) => enemy.kind)));
   assert.equal(layout(10).facilities.length, 12);
   assert.deepEqual(daily(21550), daily(21550));
   assert.equal(new Set(daily(21550).modifiers).size, 2);

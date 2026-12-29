@@ -135,12 +135,12 @@ pets.forEach((v, i) =>
     'Find an egg in ' + maps[i % 10].name + ' or buy one at the Marketplace. Hatch it in the Pet Sanctuary.',
   ),
 );
-enemies.forEach((v, i) =>
+enemies.forEach((v) =>
   entry(
     'Bestiary',
-    i,
+    v.kind,
     v.name,
-    maps.findIndex((m) => m.roster.includes(i)),
+    maps.findIndex((m) => m.roster.includes(v.kind)),
   ),
 );
 maps.forEach((v, i) => {

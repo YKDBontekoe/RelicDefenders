@@ -1,6 +1,6 @@
 import { enemyTimers } from './timers';
 import { EnemyId, BossId, RegionId, ModifierId } from '../content/ids';
-import { enemies, maps } from '../content';
+import { enemyById, maps } from '../content';
 import type { Point } from '../content/layout';
 import { type Arena, type EnemyState, at, toward } from './arena';
 import { recoverLane } from './navigation';
@@ -36,7 +36,7 @@ export function spawn(
 ) {
   const isBoss = boss >= 0,
     dummy = kind === EnemyId.TrainingDummy;
-  const base = enemies[kind] ?? enemies[0];
+  const base = enemyById[kind] ?? enemyById[EnemyId.Grunt];
   const party = a.playersAtStart;
   const hpMultiplier = pressure(a) * (1 + (party - 1) * (isBoss ? 0.72 : 0.22));
   const bossHp = secret ? a.activity.rules.secretHp : a.activity.rules.bossHp;
@@ -117,6 +117,6 @@ export function training(a: Arena, kind: number) {
   if (!a.training) return 'Practice targets only exist in the fortress.';
   a.clearTrainingTargets();
   for (const p of a.scene.targets) spawn(a, kind, 0, -1, false, p, true);
-  a.announce('Training · ' + (enemies[kind]?.name ?? 'Target dummy'));
+  a.announce('Training · ' + (enemyById[kind]?.name ?? 'Target dummy'));
   return null;
 }

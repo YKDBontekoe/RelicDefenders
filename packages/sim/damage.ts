@@ -1,7 +1,7 @@
 import { exposureNames } from '../content/cues';
 import { tickEnemy } from './timers';
 import { ClassId, DefenseId, EnemyId, BossId, ModifierId, ElementId } from '../content/ids';
-import { reactions, defenses, enemies } from '../content';
+import { reactions, defenses, enemyById } from '../content';
 import { packImpact } from '../content/impact';
 import type { Point } from '../content/layout';
 import {
@@ -520,7 +520,7 @@ function impactPoint(e: EnemyState, attack: Attack, trace?: Contact) {
 }
 function armorDamage(e: EnemyState, attack: Attack, weak: boolean, amount: number) {
   const v = e.view;
-  if (enemies[v.kind]?.armored || v.boss === BossId.MoltenColossus) {
+  if (enemyById[v.kind]?.armored || v.boss === BossId.MoltenColossus) {
     if (e.corrosion <= 0 && !weak) amount *= v.kind === EnemyId.Golem ? 0.6 : 0.79;
     else amount *= 1.12;
   }
@@ -683,7 +683,7 @@ function applyDamage(
   v.hit = 5;
   record(a, attack, e, amount, crit, uncapped);
   if (weak && active(m).classId === ClassId.Huntress) grantResource(m, 6);
-  if (v.tell > 0 && enemies[v.kind]?.interruptible && (weak || amount >= v.maxHp * 0.18 || attack.heavy))
+  if (v.tell > 0 && enemyById[v.kind]?.interruptible && (weak || amount >= v.maxHp * 0.18 || attack.heavy))
     control(a, attack, e, 20);
   return amount;
 }

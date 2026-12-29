@@ -6,7 +6,7 @@ import { runEnemies } from '../packages/sim/ai';
 import { spawn } from '../packages/sim/spawn';
 import { setState } from '../packages/sim/encounters';
 import { config } from './sim.fixture';
-import { maps, enemies } from '../packages/content';
+import { maps, enemies, enemyById } from '../packages/content';
 import { innerGate, waterAt } from '../packages/content/layout';
 
 await initPhysics();
@@ -50,7 +50,7 @@ void test('Every ground role can attack its assigned objective across the gate a
         setState(a, state);
         a.world.phase = 'combat';
         const visitors = a.scene.lanes.flatMap((_, lane) =>
-          enemies.map((_, kind) => spawn(a, kind, lane)).filter((e) => !e.view.flying),
+          enemies.map(({ kind }) => spawn(a, kind, lane)).filter((e) => !e.view.flying),
         );
         const pending = new Set(visitors);
         trials += visitors.length;
@@ -66,7 +66,7 @@ void test('Every ground role can attack its assigned objective across the gate a
         }
         for (const { view: v, waypoint } of pending)
           failures.push(
-            `${zone.name} state ${state}, lane ${v.lane}, ${enemies[v.kind].name} at ${v.x.toFixed(2)}, ${v.z.toFixed(2)} aiming for ${waypoint}`,
+            `${zone.name} state ${state}, lane ${v.lane}, ${enemyById[v.kind].name} at ${v.x.toFixed(2)}, ${v.z.toFixed(2)} aiming for ${waypoint}`,
           );
       } finally {
         a.dispose();

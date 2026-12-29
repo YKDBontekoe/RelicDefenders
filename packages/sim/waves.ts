@@ -8,6 +8,8 @@ import { bodyAt, HZ } from './move';
 import { closeWave, settle } from './rewards';
 import { spawn } from './spawn';
 
+const forecastSize = 1 + Math.max(...enemies.map((entry) => entry.kind));
+
 /** Return connected participants eligible for readiness, excluding players who extracted. */
 export function voters(a: Arena) {
   return [...a.members.values()].filter((m) => m.view.connected && inPlay(m));
@@ -87,7 +89,7 @@ export function prepare(a: Arena) {
   // a little closer together to allow for their march from the new passes.
   const dispatch = duration - rules.dispatchLead;
   const list: Spawn[] = [];
-  w.forecast = Array(enemies.length).fill(0);
+  w.forecast = Array(forecastSize).fill(0);
   for (let n = 0; n < amount; n++) {
     // Release in small packs so area control and lane switching both matter.
     const group = formation ? 3 + Math.floor(w.wave / 2) : 2 + Math.min(4, Math.floor(w.wave / 3));

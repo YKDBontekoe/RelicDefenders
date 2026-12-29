@@ -5,6 +5,11 @@ import { EnemyId, BossId } from './ids';
  * This module is shared by simulation, rendering, audio and HUD.
  */
 const reservedSource = 15;
+// Keep the legacy family codes intact, including bosses starting at 21.
+const firstExtended = EnemyId.TrainingDummy + 1;
+const extendedEnemy = 1 << 30;
+/** Highest ordinary enemy ID encodable by the five-bit extended hit family. */
+export const maxEnemyKind = firstExtended + 31;
 const otherSources = ['defense', 'spell', 'pet', 'environment'] as const;
 type ImpactSource = 'weapon' | (typeof otherSources)[number];
 /** Contact material for hit sounds and particles. A guarded hit takes precedence over body material. */
@@ -29,21 +34,24 @@ export interface Impact {
 }
 const tau = 2 * Math.PI;
 /**
- * Encode a confirmed hit in 30 bits. Supply catalog IDs and a pitch within ±π/2. Angles lose
- * precision, so damage resolution must use the original values.
+ * Encode a confirmed hit in up to 31 bits. Throws above maxEnemyKind. Supply catalog IDs and a
+ * pitch within ±π/2. Angles lose precision, so damage resolution must use the original values.
  */
 export function packImpact(hit: Impact): number {
   // 8 bits horizontal, 7 vertical (zero at 63), 5 family, 5 source, 5 flags.
   // Normalized angles and IDs are never used to resolve damage.
   const yaw = Math.round((hit.yaw * 256) / tau) & 255;
   const pitch = 63 + Math.round((hit.pitch * 126) / Math.PI);
-  const family = hit.boss < 0 ? hit.kind : 21 + hit.boss;
+  const extended = hit.boss < 0 && hit.kind >= firstExtended;
+  if (extended && hit.kind > maxEnemyKind) throw new RangeError('Enemy exceeds hit family capacity');
+  const family = hit.boss >= 0 ? firstExtended + hit.boss : extended ? hit.kind - firstExtended : hit.kind;
   // Codes 15 through 18 already identify non-weapon hits in existing replays.
   const tool =
     hit.source === 'weapon'
       ? hit.weapon + (hit.weapon < reservedSource ? 0 : otherSources.length)
       : reservedSource + otherSources.indexOf(hit.source);
   return (
+    (extended ? extendedEnemy : 0) |
     yaw |
     (pitch << 8) |
     (family << 15) |
@@ -86,8 +94,9 @@ export function impactOf(f: { impact?: number }): (Impact & { surface: ImpactSur
   const bits = f.impact;
   if (bits == null) return;
   const family = (bits >>> 15) & 31;
-  const kind = family < 21 ? family : -1;
-  const boss = family < 21 ? -1 : family - 21;
+  const extended = !!(bits & extendedEnemy);
+  const kind = extended ? firstExtended + family : family < firstExtended ? family : -1;
+  const boss = extended || family < firstExtended ? -1 : family - firstExtended;
   const tool = (bits >>> 20) & 31;
   const guard = !!(bits & (1 << 25));
   const weak = !!(bits & (1 << 26));

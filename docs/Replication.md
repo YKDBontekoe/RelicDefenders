@@ -45,15 +45,16 @@ The latest shot can prove a discharge even when it misses. It cannot prove a hit
 
 Use `impactOf(effect)` from `packages/content/impact.ts` to identify a confirmed enemy contact. A direct-hit `spark` carries the actual damage dealt, the owner, element, critical flag and enemy ID in `victim`. Ray and projectile hits place the spark on the simulation collision surface. Splash attacks use the side facing the blast. A lethal hit also creates a `death` effect at the victim's position plus 0.65 metres of height. It preserves the identity of an enemy already removed from the snapshot. Group these by owner, victim and start tick to avoid double-counting a kill. A secondary effect can produce a death without a matching spark. A tower destruction and an objective hit have no enemy contact data.
 
-The `impact` integer in each of these effects uses 30 bits. Decoding it also supplies a representative material from the enemy family, guarding state and weak point flag. This describes the hit rules, independent of decorative mesh details.
+The `impact` integer in each of these effects uses 30 bits for the original catalog. Bit 30 is reserved for additional enemy kinds in protocol 7. Decoding it also supplies a representative material from the enemy family, guarding state and weak point flag. This describes the hit rules, independent of decorative mesh details.
 
-| Bits  | Decoded value                                                                          |
-| ----- | -------------------------------------------------------------------------------------- |
-| 0–7   | Incoming yaw, one turn divided into 256 steps                                          |
-| 8–14  | Incoming pitch, from −90° to +90° in 126 steps                                         |
-| 15–19 | Enemy 0–19, training dummy 20, or boss 21–30                                           |
-| 20–24 | Weapon 0–14, defense 15, spell 16, pet 17 or environment 18                            |
-| 25–29 | Guard mitigated damage, weak point, part broken, cast interrupted and lethal, in order |
+| Bits  | Decoded value                                                                                 |
+| ----- | --------------------------------------------------------------------------------------------- |
+| 0–7   | Incoming yaw, one turn divided into 256 steps                                                 |
+| 8–14  | Incoming pitch, from −90° to +90° in 126 steps                                                |
+| 15–19 | With bit 30 clear, enemy 0–19, training dummy 20 or boss 21–30                                |
+| 20–24 | Weapon 0–14, defense 15, spell 16, pet 17 or environment 18. Codes 19–31 map to weapons 15–27 |
+| 25–29 | Guard mitigated damage, weak point, part broken, cast interrupted and lethal, in order        |
+| 30    | When set, bits 15–19 give the enemy kind minus 21 (kinds 21–52)                               |
 
 These are compact presentation fields. The simulation resolves damage before quantization. It reserves one real contact for each successful player weapon attack or spell when the usual 220-effect limit is reached. Secondary feedback can be dropped. Death effects and hostile warnings remain eligible. The simulation retires a warning when its caster dies, is interrupted or changes phase. It keeps independent hazards such as a Sapper's delayed explosion.
 

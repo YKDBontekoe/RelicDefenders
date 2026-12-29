@@ -1,6 +1,6 @@
 import type { View } from '../../apps/client/render/core/api';
 import { exhibitEnemy } from '../../apps/client/render/world/exhibits';
-import { enemies, weapons } from '../../packages/content';
+import { enemyById, weapons } from '../../packages/content';
 import { packImpact } from '../../packages/content/impact';
 
 type MissionView = Extract<View, { mode: 'mission' }>;
@@ -30,7 +30,7 @@ export function firingSequence(view: MissionView, key: string) {
   victim.id = 937;
   victim.z = player.z + (spec.melee ? 2.16 : 6.23);
   victim.x = spec.melee ? 0.18 : 0.754;
-  const info = enemies[targetKind] ?? { radius: 0.5, height: 1.8 };
+  const info = enemyById[targetKind] ?? { radius: 0.5, height: 1.8 };
   const hitY = info.height * (headshot ? 0.823 : 0.517);
   view.pitch = Math.atan2(hitY - 1.785, victim.z - player.z + 4.7);
   const facing = Math.atan2(victim.x - player.x, victim.z - player.z);
@@ -122,7 +122,7 @@ export function firingSequence(view: MissionView, key: string) {
         const point = {
           x: foe.x,
           y: crowd ? foe.y + 1 : hitY,
-          z: foe.z - (enemies[foe.kind]?.radius ?? 0.5),
+          z: foe.z - (enemyById[foe.kind]?.radius ?? 0.5),
         };
         const base = {
           id: 1000 + 100 * j + 10000 * Math.floor(frame / (2 * period)),

@@ -18,6 +18,6 @@ Review the complete ID diff. The [skill table](../../packages/progression/skills
 
 Append ordinary effects at the end of the [gear catalog](../../packages/progression/catalog.ts). A boss template points directly to its signature, so a later ordinary effect remains eligible for extraction. Class ownership and Ultimate status come from the [ability record](../../packages/content/abilities.ts).
 
-Check [packed hit fields](../../packages/content/impact.ts) and reserved IDs before expanding a catalog. In particular, the training dummy and Headquarters already use the next sequential enemy and outdoor region IDs. An incompatible wire change needs a protocol update.
+Check [packed hit fields](../../packages/content/impact.ts) and reserved IDs before expanding a catalog. Enemy IDs skip training dummy 20. New enemies use kinds 21–52 with the extended hit flag. Headquarters still reserves outdoor region ID 10. An incompatible wire change needs a protocol update.
 
 Use the [golden test guide](../Golden.md) to review identities and deterministic traces. The [skill path tests](../../tests/skillPaths.test.ts) check reachability and saved builds. A display-name change warrants a focused baseline diff and a check that saved references still resolve.
