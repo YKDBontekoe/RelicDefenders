@@ -1,0 +1,153 @@
+.rdRoster {
+  width: 31%;
+  max-width: 31rem;
+  min-width: 19rem;
+}
+.rdRoster .rdHero {
+  padding: 0.68rem;
+}
+.rdSum {
+  text-align: right;
+}
+.rdSum h3 {
+  font-size: 1.4rem;
+}
+.rdDetails .scroll {
+  gap: 1.4rem;
+}
+.rdDetails .rdSum h2 {
+  font-size: 1.8rem;
+}
+.rdValues {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-column-gap: 1.1rem;
+}
+.rdValues > div {
+  padding: 0.63rem 0 0.54rem;
+  border-top: 1px solid var(--line);
+}
+.rdValues b {
+  font: 600 1.56rem/1.26 var(--cond);
+}
+.rdValues small {
+  font-size: 0.96rem;
+}
+.rdTimeline {
+  flex: 1;
+  border: 1px solid #778fba45;
+  background: #080e2091;
+  padding: 1.03rem 1.2rem 0.65rem;
+}
+.rdTimeline .rdLegend {
+  font: 600 1.02rem var(--cond);
+  gap: 1.2rem;
+}
+.rdChart {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+  justify-content: flex-start;
+  position: relative;
+  margin-top: 0.35rem;
+  min-height: clamp(80px, 16vh, 220px);
+  background: repeating-linear-gradient(#7085b32e 0 1px, transparent 1px 25%);
+  border-bottom: 1px solid #8a9cbc6b;
+}
+.rdChart > div {
+  height: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0;
+  justify-content: flex-start;
+  min-height: inherit;
+}
+.rdChart i,
+.rdChart b {
+  display: block;
+  background: linear-gradient(#8cf9f0, #258b9c);
+}
+.rdChart b {
+  background: linear-gradient(#faca85, #ad7034);
+}
+.rdChart > div.focused {
+  filter: brightness(1.35);
+  background: #d2f3ff22;
+}
+.rdChart input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: crosshair;
+}
+.rdChart:focus-within {
+  outline: 2px solid var(--arc);
+}
+.rdChart > div.rdChartEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--soft);
+}
+.rdFieldPanel {
+  max-width: 58%;
+}
+.rdFieldHolder {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+svg.rdField {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+.rdKey {
+  gap: 1.1em;
+  font-size: 0.95rem;
+}
+.rdScale {
+  display: inline-block;
+  width: 3.8rem;
+  height: 0.53em;
+  vertical-align: 0.06em;
+  margin-right: 0.38em;
+  background: linear-gradient(90deg, #74364a, #ff8b38, #fff699);
+}
+.rdTowers {
+  flex: 1;
+  max-width: 44%;
+}
+.rdTowers .listrow {
+  padding: 0.78rem;
+}
+.rdHealth b {
+  font: 600 1.06rem var(--cond);
+}
+.rdReport .rdEmpty,
+.rdHistory .rdEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.85rem;
+}
+.rdEmpty .crest {
+  width: 6.5rem;
+}
+.rdEmpty > svg {
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--brass);
+}
+.rdEmpty.panel > .btn:last-child {
+  margin: 0;
+}

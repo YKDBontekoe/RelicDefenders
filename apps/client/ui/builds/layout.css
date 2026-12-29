@@ -1,0 +1,173 @@
+.buildScreen .stage {
+  max-width: 122rem;
+  width: 100%;
+  margin: auto;
+}
+.buildColumns {
+  width: min(100%, 108rem);
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(18.5rem, 0.92fr) minmax(22rem, 1.3fr) minmax(20rem, 1fr);
+  margin: 0 auto;
+  gap: var(--gap);
+}
+.buildScreen .buildRail,
+.buildScreen .buildSide {
+  width: clamp(20rem, 28vw, 28rem);
+  flex: none;
+}
+.buildScreen .buildSide {
+  width: clamp(21rem, 29.3vw, 30rem);
+}
+.itemInspector .gearDetails {
+  gap: 0.7rem;
+  animation: appear 0.23s var(--ease);
+}
+.itemInspector .gearDetails > .row:first-child {
+  padding: 0.85rem;
+  gap: 0.92rem;
+  background: linear-gradient(108deg, color-mix(in srgb, var(--grade) 17%, transparent), transparent);
+  border-left: 1px solid var(--grade);
+}
+.itemInspector .gearDetails h3 {
+  font: 570 1.51rem/1.17 var(--serif);
+  margin-bottom: 0.15rem;
+}
+.itemInspector .itemAffix {
+  padding-bottom: 0.55rem;
+  background: linear-gradient(90deg, var(--grade) var(--quality), #accce62b var(--quality)) bottom / 100% 2px
+    no-repeat;
+}
+.itemInspector .itemAffix small {
+  flex: none;
+}
+.buildScreen .tabs {
+  scrollbar-width: thin;
+}
+.buildScreen .tabs button {
+  padding: 0.76rem 0.6rem;
+}
+.buildScreen .inputStack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  color: var(--soft);
+}
+.buildScreen .inputStack select {
+  color: var(--paper);
+}
+.buildScreen .buildBand {
+  padding: 0.72rem 0.8rem;
+  border-block: 1px solid #eec98635;
+  background: linear-gradient(90deg, #bac7e114, transparent);
+}
+.buildScreen details {
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+  flex: none;
+  pointer-events: auto;
+}
+.buildScreen summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-weight: 600;
+}
+.buildScreen details[open] summary {
+  margin-bottom: 0.55rem;
+}
+.buildScreen details .stack {
+  font-size: 0.94rem;
+}
+.buildScreen summary:focus-visible {
+  outline: 1px solid var(--arc);
+}
+.buildSearch {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+.stack > .buildSearch,
+.panel > .buildSearch {
+  flex: none;
+}
+.buildSearch svg {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--soft);
+  pointer-events: none;
+}
+.buildSearch input {
+  width: 100%;
+  padding-left: 2.45rem;
+}
+.buildEmpty {
+  max-width: 21rem;
+  text-align: center;
+  align-items: center;
+  margin: auto;
+  justify-content: center;
+  overflow: auto;
+  pointer-events: auto;
+}
+.buildEmpty .rule {
+  width: min(100%, 11rem);
+}
+.buildEmpty h3 {
+  color: var(--gold);
+}
+.buildItem {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.62rem 0.72rem;
+  border-radius: 1px;
+  min-height: 2.84rem;
+  border-block: 1px solid transparent;
+  border-bottom-color: #b6cadd26;
+  background: transparent;
+  line-height: 1.26;
+  overflow-wrap: anywhere;
+}
+.buildItem small {
+  margin-top: 0.18rem;
+}
+.buildItem:hover:not(:disabled) {
+  background: #e8eeff0b;
+}
+.buildItem[aria-pressed='true'] {
+  border-image: linear-gradient(90deg, #f6d69d46, transparent) 1;
+  box-shadow: inset 2px 0 var(--gold);
+  color: #ffe4b2;
+  background: linear-gradient(105deg, #dbad6329, transparent);
+}
+.buildItem[aria-pressed='true']:disabled {
+  opacity: 1;
+}
+.buildItem > svg {
+  color: var(--brass);
+  flex: none;
+}
+.buildItem .itemart,
+.buildItem .art {
+  width: 2.75rem;
+}
+.buildScreen .runeGlyph {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  flex: none;
+  color: var(--gold);
+  border: 1px solid currentColor;
+  background: linear-gradient(155deg, #51446b, #091224);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  border-radius: 4px;
+  font-size: 1.24rem;
+}
+.runeGlyph svg {
+  filter: drop-shadow(0 1px 5px currentColor);
+}

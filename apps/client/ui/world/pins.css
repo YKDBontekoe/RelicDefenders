@@ -1,0 +1,82 @@
+.worldPins .pin {
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  padding: 0;
+  width: 2.1rem;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  justify-content: center;
+  aspect-ratio: 1;
+  text-shadow: 0 1px 3px #13213b;
+}
+.worldPins .pin span {
+  background: linear-gradient(145deg, #243951e3, #0d1727f0);
+  color: #fff3d4;
+  border: 1px solid #f5d399;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #151c2d75,
+    0 3px 12px #081632;
+  display: grid;
+  place-items: center;
+  transition:
+    transform 0.28s var(--ease),
+    box-shadow 0.24s;
+}
+.worldPins .pin[aria-pressed='true'] span {
+  background: #ffdf9a;
+  color: #261c21;
+  text-shadow: none;
+  box-shadow:
+    0 0 0 2px #30201a,
+    0 0 0 3px #fff0c1,
+    0 0 21px 5px #f7bd4b90;
+  transform: scale(1.13);
+}
+.worldPins .pin:hover span {
+  transform: scale(1.15);
+}
+.worldPins .pin[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset: -56%;
+  background: url('../astrolabe.svg') center/contain no-repeat;
+  filter: drop-shadow(0 1px 3px #52360f);
+  animation: alignDial 0.56s var(--ease);
+  pointer-events: none;
+}
+.worldPins .pin b {
+  position: absolute;
+  top: 164%;
+  background: linear-gradient(90deg, #101a29de, #061320f2, #101a29de);
+  color: #fff1ca;
+  padding: 0.44rem 1.6rem;
+  border-block: 1px solid #e6ce93bb;
+  clip-path: polygon(0 50%, 0.75em 0, calc(100% - 0.75em) 0, 100% 50%, calc(100% - 0.75em) 100%, 0.75em 100%);
+  max-width: none;
+  pointer-events: none;
+  box-shadow: 0 4px 11px #0308176b;
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    translate 0.27s var(--ease);
+  translate: 0 -0.3rem;
+}
+.worldPins .pin:hover b,
+.worldPins .pin[aria-pressed='true'] b,
+.worldPins .pin:focus-visible b {
+  opacity: 1;
+  translate: 0;
+}
+.worldPins .pin[aria-pressed='true'] {
+  z-index: 1;
+}
+.worldPage .centerTrack {
+  margin-left: calc(-1 * var(--edge));
+  margin-bottom: 2vh;
+  z-index: 2;
+}
