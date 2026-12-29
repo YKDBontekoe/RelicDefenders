@@ -1,6 +1,6 @@
 # Browser client
 
-Start with [main.tsx](../apps/client/main.tsx) for boot, screen selection and the display loop. The [store](../apps/client/store.ts) owns Preact signals, menu history and HTTP operations. [net.ts](../apps/client/net.ts) owns the live room connection. Use [Architecture](Architecture.md) for server ownership and [Rendering](Rendering.md) for GPU resources.
+Start with [main.tsx](../apps/client/main.tsx) for screen selection. It starts [boot](../apps/client/boot.ts), the [display loop](../apps/client/frames.ts) and [social polling](../apps/client/polling.ts). [Graphics recovery](../apps/client/graphics.ts) handles device replacement. The [store](../apps/client/store.ts) re-exports [signals](../apps/client/state.ts), [navigation](../apps/client/navigation.ts) and [HTTP operations](../apps/client/api.ts). [net.ts](../apps/client/net.ts) owns the live room connection. Use [Architecture](Architecture.md) for server ownership and [Rendering](Rendering.md) for GPU resources.
 
 ## From the title screen to camp
 
@@ -23,7 +23,7 @@ The browser posts a choice or room reference, realm, protocol and content revisi
 | `receipts`     | Private receipt messages         | Reward feedback deduplicated by key                                                                   |
 | `page`, `view` | Navigation and screen components | Active UI and presentation outside the mission view                                                   |
 
-The first public snapshot of a run clears the prior receipts, records the starting profile, resets prediction and opens play. A change to victory or defeat opens results. A wave transition closes the tactical map. An open menu does not stop the server clock.
+Typed run and wave callbacks reset input directly before publishing a snapshot. The first public snapshot of a run clears the prior receipts, records the starting profile, resets prediction and opens play. A change to victory or defeat opens results. A wave transition closes the tactical map. An open menu does not stop the server clock.
 
 [Control validators](../apps/client/validate.ts) check session, release, party and chat data. A signed-out session is JSON `null`. Invalid sessions raise an error, invalid releases trigger another poll and invalid party or chat messages are ignored. These checks cover selected fields. The generic `request<T>` annotation supplies no runtime validation. Review the [server's account response projections](../apps/server/auth-routes.ts) and each consuming screen together. Keep authorization and eligibility checks on the server.
 
@@ -33,7 +33,7 @@ Public deltas identify their source tick. Private deltas rely on the same player
 
 ## From input to a visible frame
 
-[Controls](../apps/client/play/controls.ts) combine keyboard, pointer, [gamepad](../apps/client/play/pad.ts) and [touch](../apps/client/play/touchControls.ts) actions. Keep binding changes in [settings](../apps/client/settings.ts). Blur and tab hiding release held input. When a dialog, conversation, chat or the tactical map suppresses movement, the input frame carries zero movement and the camera angles. Discrete commands such as switching heroes use `send` with a fresh request ID.
+[Controls](../apps/client/play/controls.ts) combine keyboard, pointer, [gamepad](../apps/client/play/pad.ts) and [touch](../apps/client/play/touchControls.ts) actions. [Keyboard and mouse](../apps/client/play/keyboard.ts) and [gamepad layers](../apps/client/play/gamepad.ts) use [dispatch](../apps/client/play/dispatch.ts) and [building](../apps/client/play/building.ts). [Input priorities](../apps/client/play/inputPriority.ts) define which layer closes first and when firing places a defense instead of pinging. Keep binding changes in [settings](../apps/client/settings.ts). Blur and tab hiding release held input. When a dialog, conversation, chat or the tactical map suppresses movement, the input frame carries zero movement and the camera angles. Discrete commands such as switching heroes use `send` with a fresh request ID.
 
 - **Simulation input.** At 30 Hz, `input` assigns a sequence number through [prediction](../apps/client/play/prediction.ts) and sends the command. A slow display frame advances at most three input ticks. A fractional preview uses a temporary pose and consumes no extra press.
 - **Reconciliation.** Normal public updates arrive at 15 Hz. The client discards acknowledged commands and replays the remaining inputs on a copy of the authoritative local player. The queue retains up to 45 commands. Small corrections decay over display frames. A large correction snaps to the reconciled pose.
@@ -41,6 +41,8 @@ Public deltas identify their source tick. Private deltas rely on the same player
 - **Presentation.** Each visible animation frame calls `controlsFrame` and passes a display view to the [renderer](../apps/client/render/api.ts). Keep interpolated poses out of the network baseline. A local trigger can animate immediately. Hits, kills, spending and reward grants require server confirmation.
 
 ## Recovery limits
+
+- **Screen failure.** Each [screen boundary](../apps/client/recovery.tsx) covers one screen and its overlays, including the match HUD. It releases held controls. **Try again** remounts the screen and keeps the existing connection. The match clock continues. **Return to camp** leaves the room explicitly when a hero is available. Unhandled browser errors and rejected promises show a generic notice. No crash reports are sent.
 
 - **Connection loss.** The client stops voice and requests new admissions to the same room, with up to 24 attempts and a delay capped at three seconds between attempts. Some admission errors stop retries early. The [server grace period](../apps/server/config.ts) defaults to 75 seconds. A deliberate leave or server shutdown can release the seat immediately. Rejoining requires a live room and valid session.
 - **Reload or tab crash.** Return with the same browser session and realm. Camp offers **Rejoin** if the server still reports an active room. Settings are stored locally. In-memory prediction, menu state and unsubmitted input disappear on reload. A server restart ends the mission. Check the refreshed profile for durable progress and allow pending saves to recover before retrying an operation.

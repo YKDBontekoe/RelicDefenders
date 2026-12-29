@@ -1,3 +1,4 @@
+import { ModeId, RegionId } from '../../packages/content/ids';
 import { isParty, isChat } from './validate';
 import { countdown } from './maintenance';
 import { CloseCode, ColyseusSDK, type Room, type SeatReservation } from '@colyseus/sdk';
@@ -50,6 +51,11 @@ let room: Room | undefined,
   reconnecting = false,
   generation = 0;
 let pingTimer = 0;
+type MissionEvents = { run: () => void; wave: () => void };
+let events: MissionEvents | undefined;
+export function onMissionChange(callbacks: MissionEvents) {
+  events = callbacks;
+}
 function publish(s: Snapshot) {
   const prev = snap.peek();
   if (!prev || prev.config.runId !== s.config.runId) {
@@ -59,12 +65,12 @@ function publish(s: Snapshot) {
     mapView.value = chatOpen.value = wheelOpen.value = false;
     status.value = '';
     go('play', true);
-    window.dispatchEvent(new Event('rd-run'));
+    events?.run();
   }
   if (prev && prev.wave !== s.wave) mapView.value = false;
   if (prev?.phase === 'prep' && s.phase === 'combat') {
     mapView.value = false;
-    window.dispatchEvent(new Event('rd-wave'));
+    events?.wave();
   }
   receive(s);
   snap.value = s;
@@ -220,7 +226,13 @@ export async function join(roomId?: string, token?: string, choice = destination
   });
 }
 export function headquarters() {
-  const choice: RunChoice = { mode: 7, map: 10, difficulty: 0, modifiers: [], scaling: 'open' };
+  const choice: RunChoice = {
+    mode: ModeId.Headquarters,
+    map: RegionId.Headquarters,
+    difficulty: 0,
+    modifiers: [],
+    scaling: 'open',
+  };
   return join(undefined, undefined, choice);
 }
 export function propose(choice: RunChoice) {

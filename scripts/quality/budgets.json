@@ -8,13 +8,6 @@
   "apps/client/play/compass.ts": {
     "complexity: Function 'compass'": [27]
   },
-  "apps/client/play/controls.ts": {
-    "complexity: Function 'down'": [60],
-    "max-lines-per-function: Function 'setupControls'": [214],
-    "max-lines-per-function: Function 'gamepadFrame'": [129],
-    "complexity: Function 'gamepadFrame'": [61],
-    "complexity: Function 'preview'": [31]
-  },
   "apps/client/play/feedback.ts": {
     "complexity: Method 'ingest'": [32]
   },
