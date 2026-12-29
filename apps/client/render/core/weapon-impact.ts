@@ -1,25 +1,62 @@
 import { WeaponId } from '../../../../packages/content/ids';
+import type { Impact } from '../../../../packages/content/impact';
 import type { Effect } from '../../../../packages/sim/types';
 import type { CombatBudget } from './combat-budget';
-import { ease, glow, polar } from './combat-motion';
-import { arcaneRune, eddy, fissure, gleam, leaf, prism, sliver, spark } from './combat-shapes';
+import { ease, glow, out, polar } from './combat-motion';
+import { arcaneRune, contactMarks, eddy, fissure, gleam, leaf, prism, sliver, spark } from './combat-shapes';
 import { element, infuse, lightning } from './elemental';
 import { type V, PI, TAU, sin, cos, clamp } from './sculpt';
+
+/** A folded silhouette on the actual contact, independent of the optional
+ * spray of flecks. It holds still on reduced motion and fades in place. */
+function imprint(pass: CombatBudget, info: Impact, p: V, k: number, r: number, alpha: number) {
+  const mark = contactMarks[info.weapon];
+  const age = pass.quiet ? 0.26 : k;
+  const gain = alpha * ease(pass.quiet ? (0.4 - k) * 4.4 : (0.8 - k) * 2.75);
+  const spread = r * (0.53 + 0.47 * out(age * 3.6));
+  if (mark) {
+    const size = mark.size * spread;
+    const pose = pass.pose(...p, info.yaw, -info.pitch, mark.spin * age, size);
+    pass.put(mark.mesh, pose, 0xffffff, gain * 0.91);
+  } else if (info.weapon === WeaponId.SniperRifle) {
+    for (let i = 0; i < 4; i++) {
+      // The fracture runs along local +Z, while roll rotates the XY plane.
+      // Aim the plane at the shot first, then map +Z to its rotated Y axis.
+      const m = pass.pose(
+        ...p,
+        info.yaw,
+        -info.pitch,
+        (i * PI) / 2 + 0.63,
+        0.33 * spread,
+        (i % 2 ? 0.65 : 0.86) * spread,
+        0.001,
+      );
+      for (let row = 0; row < 12; row += 4) {
+        const y = m[row + 1];
+        m[row + 1] = -m[row + 2];
+        m[row + 2] = y;
+      }
+      pass.put(fissure, m, 0x92e5ff, gain);
+    }
+  }
+}
 
 /** A short secondary accent on the *confirmed* contact. A volley shares
  * one accent per victim. The primary strike still uses the surface palette. */
 export function weaponImpact(
   pass: CombatBudget,
-  id: number,
+  info: Impact,
   p: V,
-  yaw: number,
   f: Effect,
   k: number,
   r: number,
   tone: number,
   alpha: number,
 ) {
-  if (pass.quiet || k >= 0.84) return;
+  if (k >= 0.84) return;
+  imprint(pass, info, p, k, r, alpha);
+  if (pass.quiet) return;
+  const { weapon: id, yaw } = info;
   const power = ease((0.84 - k) * 2.87) * alpha;
   const size = r * (0.14 + 0.43 * k);
   const c = f.element ? tone : 0xffcd6b;
@@ -102,16 +139,6 @@ function ballisticImpact(
         const a = front + (i - 2) * 0.51;
         const q = polar(pass, p, a, size, 0.183 * cos(i * 2.39));
         pass.put(gleam, pass.billboard(...q, 0.082), c, power);
-      }
-      break;
-    case WeaponId.SniperRifle:
-      for (let i = 0; i < 4; i++) {
-        pass.put(
-          fissure,
-          pass.pose(...p, yaw, PI / 2, (PI * i) / 2 + 0.41, 0.18, 0.001, size * 1.94),
-          0x92e5ff,
-          power,
-        );
       }
       break;
     case WeaponId.Bow:
