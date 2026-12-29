@@ -187,7 +187,7 @@
     },
     {
       "path": "apps/client/render/core/api.ts",
-      "sha256": "e1ca30c8f14cdc019b0e599c48c36d5778f7241ba0933c6ae2ca852d0c652d67"
+      "sha256": "35fdf12494dbf05360149a9a5272498273bc911fdf6fac3c369f979e22065953"
     },
     {
       "path": "apps/client/render/core/arcanist.ts",
@@ -207,7 +207,7 @@
     },
     {
       "path": "apps/client/render/core/camera.ts",
-      "sha256": "ccedf53502af62690f2e85dbe45780efbebcb7895e4b02647c421f7454db4245"
+      "sha256": "8c9ae680a254aeb00dabff6de31b8f480c232876ec01c1a077609055a7f688ce"
     },
     {
       "path": "apps/client/render/core/combat-budget.ts",
@@ -271,7 +271,7 @@
     },
     {
       "path": "apps/client/render/core/index.ts",
-      "sha256": "f001118344a71b7885dc0cf78f1bc695ae3f4cbabb6c1164cabc5827c96f70ca"
+      "sha256": "d2086a6fd07d393ca53f1bd358f9a3fa226edebeb6d1dd28ea006872a51c1e21"
     },
     {
       "path": "apps/client/render/core/indicators.ts",
@@ -363,7 +363,7 @@
     },
     {
       "path": "apps/client/render/core/vanguard.ts",
-      "sha256": "7a3053fc5c6771fe7ef3723fee4214f4dd81bded502ba9852d8333507e06addd"
+      "sha256": "782f63240a9edba827d4e22c404392f6c6b26de6e9f80fed9075013745fb9bf6"
     },
     {
       "path": "apps/client/render/core/weapon-impact.ts",
@@ -599,7 +599,7 @@
     },
     {
       "path": "apps/client/render/world/scout.ts",
-      "sha256": "5c1de83ac18b6c787cf027d3b5dcad8d0587ba7ffae34418e238d86a60b55979"
+      "sha256": "f460ace08448e90f9cf9d97297750dc0d1b3a7835eb9f84bcabc73021eecb082"
     },
     {
       "path": "apps/client/render/world/shrines.ts",

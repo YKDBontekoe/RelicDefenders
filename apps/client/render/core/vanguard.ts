@@ -15,7 +15,7 @@ import {
 import { palette, flare, infuse } from './elemental';
 import { spells, gleam } from './combat-shapes';
 import { noise, out, polar } from './combat-motion';
-import { rangeStroke } from './surface-response';
+import { rangeStroke, contactAt, cracks, displace } from './surface-response';
 import { sin, cos, min, max, atan2, PI, TAU, sides } from './sculpt';
 
 const gold = palette.holy;
@@ -100,31 +100,51 @@ export const earthsplitter: Spell = (pass, f, k) => {
   const length = Math.hypot(dx, dz);
   if (length < 0.05) return;
   const yaw = atan2(dx, dz);
-  const n = min(pass.detailed ? 13 : 7, max(2, Math.ceil(length / 1.82)));
+  const detailed = pass.detailed;
+  const n = min(detailed ? 9 : 5, max(2, Math.ceil(length / 2.45)));
   const w = f.width ?? f.radius;
+  // Raise two staggered banks of stone. Keep the centre of the attack open
+  // so the caster can see which enemies were staggered down the lane.
   for (let i = 0; i < n; i++) {
-    const u = (i + 0.41) / n;
-    const x = f.x + dx * u,
-      z = f.z + dz * u;
-    const y = surface(pass, x, f.y - 1, z);
-    if (!Number.isFinite(y)) continue;
-    const h = grow(pass, k, 0.29 * u);
-    const lateral = (noise(f.id, i) - 0.5) * min(1.9, w);
-    if (h > 0.001) {
-      const q = pass.point(x + cos(yaw) * lateral, y - 0.052, z - sin(yaw) * lateral);
-      const size = h * (1.12 + 0.91 * noise(f.id, i + 1));
+    for (const side of sides) {
+      const u = (i + 0.48 + 0.14 * side) / n;
+      const x = f.x + dx * u,
+        z = f.z + dz * u;
+      const outside = side * w;
+      const bx = x + outside * cos(yaw),
+        bz = z - outside * sin(yaw);
+      const by = surface(pass, bx, f.y - 1, bz);
+      if (Number.isFinite(by))
+        rangeStroke(
+          pass,
+          pass.point(bx, by, bz),
+          yaw + PI / 2,
+          min(0.52, (length / n) * 0.22),
+          0.042,
+          gold,
+          a * 0.4,
+        );
+      const h = grow(pass, k, 0.34 * u);
+      if (h < 0.001) continue;
+      const seed = i * 2 + (side > 0 ? 1 : 0);
+      const lateral = outside * (0.34 + 0.22 * noise(f.id, seed));
+      const qx = x + cos(yaw) * lateral,
+        qz = z - sin(yaw) * lateral;
+      const y = surface(pass, qx, f.y - 1, qz);
+      if (!Number.isFinite(y)) continue;
+      const size = h * (1.29 + 0.99 * noise(f.id, seed + 20));
+      const roll = -side * (0.24 + 0.23 * out(t * 2));
       pass.put(
         spells.tooth,
-        pass.pose(...q, yaw, 0.34 + 0.15 * t, 0.31 * lateral, 1.18 * size, size, 1.46),
-        0xffb06a,
+        pass.pose(qx, y - 0.052, qz, yaw, 0.23 + 0.18 * t, roll, 1.08, size, 1.28),
+        0xffb565,
         a,
       );
-      if (pass.detailed)
-        pass.put(gleam, pass.billboard(q[0], q[1] + size * 0.4, q[2], size * 0.37), gold, a * 0.59);
-    }
-    for (const side of sides) {
-      const p = pass.point(x + side * w * cos(yaw), y, z - side * w * sin(yaw));
-      rangeStroke(pass, p, yaw + PI / 2, min(0.43, (length / n) * 0.22), 0.042, gold, a * 0.4);
+      if (!detailed) continue;
+      const hit = contactAt(pass, qx, y, qz);
+      cracks(pass, hit, yaw - side * 1.29, min(1.86, Math.abs(lateral)) * h, gold, a * 0.83);
+      if ((i + (side > 0 ? 1 : 0)) % 3 === 0) displace(pass, hit, f.id + seed, k, 1.66, yaw + side * 0.97);
+      pass.put(gleam, pass.billboard(qx, y + size * 0.47, qz, size * 0.21), gold, a * 0.55);
     }
   }
 };

@@ -17,6 +17,28 @@ import { basicHero, config } from './sim.fixture';
 
 await initPhysics();
 
+await test('Earthsplitter opens a staggered lane with grounded crests on both sides of the actual attack', () => {
+  const v = spellFrames('spell3')[15];
+  const beam = v.snapshot.effects.find((f) => f.kind === 'beam')!;
+  const dx = beam.to!.x - beam.x,
+    dz = beam.to!.z - beam.z;
+  const length = Math.hypot(dx, dz);
+  for (const lowEffects of [true, false]) {
+    const teeth = sample({ ...v, lowEffects }).rows.filter((q) => q.key === 'vfx/stone fang');
+    const sides = new Set<number>();
+    for (const { m } of teeth) {
+      const x = m[3] - beam.x,
+        z = m[11] - beam.z;
+      const u = (x * dx + z * dz) / length,
+        lateral = (x * dz - z * dx) / length;
+      assert.ok(u > 0 && u < length);
+      assert.ok(Math.abs(lateral) > 1 && Math.abs(lateral) < beam.width!);
+      sides.add(Math.sign(lateral));
+    }
+    assert.equal(sides.size, 2);
+  }
+});
+
 await test('Split Shot renders one bow flourish and seven authoritative traces, including duplicates in a packet', () => {
   const v = spellFrames('spell12')[9];
   const shots = v.snapshot.effects.filter((f) => f.kind === 'shot');
