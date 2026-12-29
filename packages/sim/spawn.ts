@@ -1,3 +1,4 @@
+import { enemyTimers } from './timers';
 import { EnemyId, BossId, RegionId, ModifierId } from '../content/ids';
 import { enemies, maps } from '../content';
 import type { Point } from '../content/layout';
@@ -75,32 +76,18 @@ export function spawn(
     hit: 0,
   };
   const foe: EnemyState = {
+    ...enemyTimers(),
     view,
     speed: (isBoss ? 1.37 : base.speed) * (elite ? 1.15 : 1) * (a.has(ModifierId.Haste) ? 1.25 : 1),
     reach: isBoss ? 3.8 : base.reach,
     attack: Math.round((isBoss ? 53 : base.damage) * (elite ? 1.4 : 1) * Math.pow(pressure(a), 0.52)),
-    cd: 0,
     waypoint: 1,
     target: at(start),
     aimId: '',
     purpose: '',
     started: a.tick,
     air: y,
-    stunned: 0,
-    rooted: 0,
-    slow: 0,
     chill: 0,
-    wet: 0,
-    burn: 0,
-    poison: 0,
-    marked: 0,
-    corrosion: 0,
-    viral: 0,
-    exposed: 0,
-    reveal: 0,
-    magnetic: 0,
-    pulls: 0,
-    taunt: 0,
     element: 0,
     until: 0,
     ability: a.tick + (isBoss ? 144 : 65 + Math.floor(a.roll() * 65)),

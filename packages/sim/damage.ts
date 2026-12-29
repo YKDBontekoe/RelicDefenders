@@ -1,3 +1,4 @@
+import { tickEnemy } from './timers';
 import { ClassId, DefenseId, EnemyId, BossId, ModifierId, ElementId } from '../content/ids';
 import { reactions, defenses, enemies } from '../content';
 import { packImpact } from '../content/impact';
@@ -758,25 +759,7 @@ export function chain(
 
 /** Timers and recurring damage run exactly once per enemy per step. */
 export function ageEnemy(a: Arena, e: EnemyState) {
-  const v = e.view;
-  if (v.hit > 0) v.hit--;
-  if (e.cd > 0) e.cd--;
-  if (e.stunned > 0) e.stunned--;
-  if (e.rooted > 0) e.rooted--;
-  if (e.slow > 0) e.slow--;
-  if (e.wet > 0) e.wet--;
-  if (e.marked > 0) e.marked--;
-  if (e.corrosion > 0) e.corrosion--;
-  if (e.viral > 0) e.viral--;
-  if (e.exposed > 0) e.exposed--;
-  if (e.reveal > 0) e.reveal--;
-  if (e.magnetic > 0) e.magnetic--;
-  if (e.taunt > 0) e.taunt--;
-  if (e.pulls > 0) e.pulls--;
-  if (!e.stunned) v.frozen = false;
-  if (e.until < a.tick) e.chill = 0;
-  if (e.burn > 0 && --e.burn === 0) e.burning = undefined;
-  if (e.poison > 0 && --e.poison === 0) e.poisoned = undefined;
+  tickEnemy(e, a.tick);
   if (a.tick % 20 !== 0) return;
   // Damage over time belongs to the player and tool that applied each
   // status. An unrelated hit must not steal credit or replay a heavy strike.

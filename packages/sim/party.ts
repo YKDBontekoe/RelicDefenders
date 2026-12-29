@@ -1,3 +1,4 @@
+import { memberTimers, tickMember } from './timers';
 import { ClassId, ModifierId } from '../content/ids';
 import { abilities, classes, defenses, pets, weapons } from '../content';
 import { random } from '../content/random';
@@ -231,15 +232,10 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
       mobility: [],
       costs: [],
     },
+    ...memberTimers(),
     invuln: a.inBattle ? 90 : 0,
     recovery: true,
     deaths: 0,
-    hit: 0,
-    slow: 0,
-    boost: 0,
-    power: 0,
-    guard: 0,
-    ward: 0,
     combo: 0,
     comboEnd: 0,
     slam: false,
@@ -532,15 +528,7 @@ export function resetHeroes(a: Arena, m: Member) {
  */
 export function clockMember(a: Arena, m: Member) {
   const p = m.view;
-  if (p.swap > 0) p.swap--;
-  if (m.invuln > 0) m.invuln--;
-  if (m.hit > 0) m.hit--;
-  if (m.boost > 0 && --m.boost === 0) m.boostFrom = undefined;
-  if (m.power > 0 && --m.power === 0) m.powerFrom = undefined;
-  if (m.guard > 0 && --m.guard === 0) m.guardFrom = undefined;
-  if (m.cadence && m.cadence.ready <= a.tick) m.cadence = undefined;
-  if (m.ward > 0) m.ward--;
-  if (m.slow > 0) m.slow--;
+  tickMember(m, a.tick);
   m.data.stats = movementStats(m);
   const buffs = [];
   if (m.invuln > 0) buffs.push('Protected');

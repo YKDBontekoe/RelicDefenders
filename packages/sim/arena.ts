@@ -1,3 +1,4 @@
+import type { memberTimers, enemyTimers } from './timers';
 import { DefenseId, ModeId } from '../content/ids';
 import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
@@ -85,7 +86,7 @@ export const still = (p: Player): Input => ({ seq: p.ack, x: 0, z: 0, pitch: p.p
  * Server state for one seat. Only `view` belongs in the public player list. The loot stream and
  * request history survive a temporary disconnect. Reconnecting clears queued inputs.
  */
-export interface Member {
+export interface Member extends ReturnType<typeof memberTimers> {
   view: Player;
   decor?: readonly Decoration[];
   build: HeroBuild[];
@@ -100,17 +101,10 @@ export interface Member {
   earn: Earnings;
   recovery: boolean;
   deaths: number;
-  invuln: number;
-  hit: number;
-  slow: number;
-  boost: number;
-  power: number;
-  guard: number;
   boostFrom?: Supporter;
   powerFrom?: Supporter;
   guardFrom?: Supporter;
   cadence?: Cadence;
-  ward: number;
   combo: number;
   comboEnd: number;
   slam: boolean;
@@ -219,12 +213,11 @@ export function defenseReport(t: Structure) {
  * Server AI state for a public foe. Keep navigation, cast targets and damage sources private. Status
  * countdowns run in ticks and the linked warning belongs to the current cast.
  */
-export interface EnemyState {
+export interface EnemyState extends ReturnType<typeof enemyTimers> {
   view: Enemy;
   speed: number;
   reach: number;
   attack: number;
-  cd: number;
   waypoint: number;
   /** Target locations are recorded at windup so players can evade. */
   target: Point;
@@ -234,21 +227,7 @@ export interface EnemyState {
   purpose: string;
   started: number;
   air: number;
-  stunned: number;
-  rooted: number;
-  slow: number;
   chill: number;
-  wet: number;
-  burn: number;
-  poison: number;
-  marked: number;
-  corrosion: number;
-  viral: number;
-  exposed: number;
-  reveal: number;
-  magnetic: number;
-  pulls: number;
-  taunt: number;
   lure?: Member | Structure;
   burning?: Attack;
   poisoned?: Attack;
