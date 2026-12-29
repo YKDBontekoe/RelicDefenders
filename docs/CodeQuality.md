@@ -18,7 +18,7 @@ npm run check
 | `npm run architecture`      | Package direction, browser dependencies and runtime cycles.                                |
 | `npm run check:exports`     | Unconsumed exports in application and package code, including type-only exports.           |
 | `npm run typecheck`         | Four strict TypeScript projects, without emitted files.                                    |
-| `npm run check:docs`        | Relative Markdown links, public guide index, section anchors and referenced npm scripts.   |
+| `npm run check:docs`        | Guide links, anchors, npm commands and JSDoc on package and server exports.                |
 | `npm run check:audio`       | All music, ambience and speech assets, including duration, levels and cue boundaries.      |
 | `npm run quality`           | Lint, formatting, architecture, unused exports, types, documentation and audio validation. |
 | `npm test`                  | Gameplay, progression, rendering logic, architecture and enabled integration fixtures.     |
@@ -38,6 +38,10 @@ The lint rules check unused values, unobserved promises, promise-returning callb
 TypeScript 7 checks and builds the game. The ESLint parser and the architecture checker use TypeScript 6's JavaScript compiler API in `scripts/quality`. Keep the parser, its TypeScript peer and `ts-api-utils` together when upgrading. The root npm override keeps that dependency on the supported compiler API. A separate override aligns the legacy `@esbuild-kit/core-utils` loader with the esbuild version used by Drizzle Kit. Check `npm ls esbuild`, `npm audit` and `node_modules/.bin/drizzle-kit check --config packages/db/drizzle.config.ts` after upgrading the database tools. Test dependency changes with a clean `npm ci` and both `npm run lint` and `npm run typecheck`.
 
 Prettier follows `.prettierrc`. Generated output, dependency directories, Drizzle migration artifacts, the lockfile and supplied design documents are excluded from automated formatting.
+
+## Document public APIs
+
+Use a `/** ... */` block on each exported declaration in `packages/*` and `apps/server`. Describe why a caller uses it, including units, ownership, failure conditions and retry semantics where relevant. A paragraph can cover a group of closely related constants or function overloads. For a re-export, document the original declaration. The [API checker](../scripts/quality/api-docs.mjs) reports missing prose by file and line. Empty blocks, ordinary line comments and tags without a description do not count. Reviewers still need to verify the meaning against the implementation.
 
 ## Keep changes small
 

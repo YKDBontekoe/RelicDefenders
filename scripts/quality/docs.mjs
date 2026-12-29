@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
+import { inspectApi } from './api-docs.mjs';
 
 const guides = readdirSync('docs')
   .filter((name) => name.endsWith('.md'))
@@ -50,5 +51,8 @@ for (const file of files) {
     if (!anchors.includes(fragment)) broken.push(file + ' → missing heading ' + href);
   }
 }
+const api = inspectApi(process.cwd());
+broken.push(...api.missing);
 if (broken.length) throw Error(broken.join('\n'));
+console.log('Checked JSDoc for', api.count, 'public declarations.');
 console.log('Verified', count, 'relative links and npm commands in', files.length, 'documents.');
