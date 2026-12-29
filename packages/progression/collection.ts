@@ -15,6 +15,10 @@ const path = (category: Challenge['category'], values: Template[]): Criterion[] 
     goal,
     category,
   }));
+/**
+ * Permanent challenges keyed by category and metric. Their positions also identify achievement entries
+ * in the codex.
+ */
 export const milestones: Criterion[] = [
   ...path('career', [
     ['A spark at dusk', 'Create your first hero', 'heroes', 1],
@@ -77,6 +81,7 @@ const weekly: Template[] = [
   ['High bounty', 'Defeat 4 bosses', 'bosses', 4],
   ['Hunter', 'Secure 20 loot drops', 'drops', 20],
 ];
+/** Forge operations in codex order. Saved recipe discoveries refer to these positions. */
 export const recipes: { op: CraftOperation; name: string }[] = [
   { op: 'upgrade', name: 'Upgrade' },
   { op: 'reforge', name: 'Reforge' },
@@ -90,6 +95,10 @@ export const recipes: { op: CraftOperation; name: string }[] = [
   { op: 'salvage', name: 'Salvage' },
   { op: 'infuse', name: 'Infuse' },
 ];
+/**
+ * Discoverable entries indexed by category and kind in saves. A negative map points outside the
+ * battlefields.
+ */
 export const codex: Discovery[] = [];
 function entry(category: Discovery['category'], kind: number, name: string, map: number, source?: string) {
   codex.push({
@@ -143,12 +152,17 @@ for (const i of [12, 13, 14]) entry('Cosmetics', i, armorSkins[i], -1, 'Spend Va
 milestones.forEach((v, i) => entry('Achievements', i, v.name, -1, v.description));
 recipes.forEach((v, i) => entry('Recipes', i, v.name, -1, 'Use ' + v.name + ' at the Blacksmith'));
 defenses.forEach((v, i) => entry('Defenses', i, v.name, i % 10, 'Use ' + v.name + ' in battle'));
+/** Completion thresholds in whole percentages. Once earned, each award is recorded by threshold. */
 export const collectionAwards = [
   { percent: 25, name: 'Wayfinder', description: 'Title' },
   { percent: 50, name: 'Rune circle', description: 'Fortress decoration' },
   { percent: 75, name: 'Runebound', description: 'Armor appearance' },
   { percent: 100, name: 'Astral regalia', description: 'Animated armor' },
 ];
+/**
+ * Whole percent discovered, rounded down, optionally within one category. Falls back to realm
+ * discoveries on older profiles.
+ */
 export function collectionPercent(p: Profile, category?: Discovery['category']): number {
   const values = category ? codex.filter((c) => c.category === category) : codex;
   const known = p.collection ?? p.discovered;
@@ -156,10 +170,15 @@ export function collectionPercent(p: Profile, category?: Discovery['category']):
     ? Math.floor((100 * values.filter((c) => known.includes(c.id)).length) / values.length)
     : 0;
 }
+/**
+ * Adds a known codex key once to this realm's discoveries. Unknown category and kind pairs are
+ * ignored.
+ */
 export function discover(p: Profile, category: Discovery['category'], id: number) {
   const key = category + '-' + id;
   if (!p.discovered.includes(key) && codex.some((c) => c.id === key)) p.discovered.push(key);
 }
+/** Grants a cosmetic once and records its codex discovery when one exists. */
 export function unlockSkin(p: Profile, index: number) {
   if (!p.cosmetics.includes(index)) p.cosmetics.push(index);
   discover(p, 'Cosmetics', index);
@@ -181,6 +200,10 @@ function dailyContract(day: string, index: number, choice: number): Challenge {
 }
 const dayNumber = (at: number) => Math.floor(at / 86400000);
 const isoDay = (day: number) => new Date(day * 86400000).toISOString().slice(0, 10);
+/**
+ * Uses Unix milliseconds to rotate UTC daily and weekly goals. Preserves unclaimed weeklies and
+ * removes pins for spent or missing goals.
+ */
 export function refreshChallenges(p: Profile, now: number) {
   const day = dayNumber(now),
     date = isoDay(day),
@@ -220,6 +243,10 @@ export function refreshChallenges(p: Profile, now: number) {
     }
   p.pinned = p.pinned.filter((id) => p.challenges.some((c) => id === c.id && !c.claimed));
 }
+/**
+ * Adds a positive increment to a realm metric and its rotating goals. Permanent milestones are
+ * reconciled in updateCollection.
+ */
 export function advance(p: Profile, metric: string, value = 1) {
   if (value <= 0) return;
   p.stats[metric] = (p.stats[metric] ?? 0) + value;
@@ -228,6 +255,10 @@ export function advance(p: Profile, metric: string, value = 1) {
       c.progress = Math.min(c.goal, c.progress + value);
     }
 }
+/**
+ * Toggles a pin, rerolls a daily using Unix milliseconds, or credits a finished challenge once.
+ * Invalid selections raise RuleError.
+ */
 export function challengeAction(p: Profile, a: Extract<Action, { type: 'challenge' }>, now: number) {
   const c = findById(p.challenges, a.id, 'challenge');
   requireRule(!c.claimed, 'Already claimed.');
@@ -256,6 +287,10 @@ export function challengeAction(p: Profile, a: Extract<Action, { type: 'challeng
     p.pinned = p.pinned.filter((id) => id !== a.id);
   }
 }
+/**
+ * Reconciles inventory discoveries, permanent achievements and account collection rewards. Realm
+ * milestones use local discoveries only.
+ */
 export function updateCollection(p: Profile) {
   for (const i of p.items) {
     if (i.weapon >= 0) discover(p, 'Weapons', i.weapon);

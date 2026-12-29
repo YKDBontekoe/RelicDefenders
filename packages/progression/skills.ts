@@ -407,6 +407,10 @@ function amount(stat: Stat, scale = 1): Stats {
 }
 const branchParents = [[], [0], [0], [1], [2], [3, 4], [5], [5], [6], [7]];
 const studyParents = [[], [0], [0], [1], [2], [3, 4], [5], [5], [6], [7], [8], [9]];
+/**
+ * Skills indexed by the numeric IDs stored on heroes and loadouts. Preserve existing positions when
+ * adding branches.
+ */
 export const skillTree: Skill[] = [];
 function addBranch(
   tree: Skill['tree'],
@@ -594,6 +598,10 @@ function createWeb(classId: number) {
   return { rings, bridges };
 }
 const webs = classes.map((_, i) => createWeb(i));
+/**
+ * Resolves class-specific parent links. Preserves already disconnected roots in legacy saves while
+ * enforcing bridges for new selections.
+ */
 export function skillWeb(hero: Pick<Hero, 'classId' | 'skills'>) {
   const { rings, bridges } = webs[hero.classId];
   const saved = new Set(hero.skills);
@@ -607,6 +615,10 @@ export function skillWeb(hero: Pick<Hero, 'classId' | 'skills'>) {
   return { rings, parents };
 }
 
+/**
+ * Extends a draft along the lowest additional point cost to a target, dropping its exclusive sibling.
+ * Validate the result with skillPreview.
+ */
 export function skillRoute(hero: Hero, from: number[], target: Skill) {
   const { parents } = skillWeb(hero);
   const owned = new Set(from);
@@ -619,6 +631,10 @@ export function skillRoute(hero: Hero, from: number[], target: Skill) {
   return [...from.filter((id) => !target.excludes?.includes(id)), ...visit(target)];
 }
 
+/**
+ * Removes the target and any descendants that lose their last selected parent. The original draft
+ * remains unchanged.
+ */
 export function refundSkill(hero: Hero, from: number[], target: Skill) {
   const { parents, rings } = skillWeb(hero);
   const keep = new Set(from);
@@ -634,9 +650,15 @@ export function refundSkill(hero: Hero, from: number[], target: Skill) {
   return [...keep];
 }
 
+/** Total spendable skill points for the current hero level before subtracting selected nodes. */
 export const skillPoints = (hero: Hero) => 6 + Math.min(hero.level, 100) - 1;
+/** Sums point costs, counting each supplied ID. An unknown node makes the cost infinite. */
 export const skillCost = (ids: number[]) =>
   ids.reduce((sum, id) => sum + (skillTree[id]?.cost ?? Infinity), 0);
+/**
+ * Checks duplicates, class access, connectivity, exclusions and point budget. Returns the first
+ * rejection or an empty string.
+ */
 export function skillPreview(hero: Hero, ids: number[]): string {
   const { parents } = skillWeb(hero);
   const selected = new Set(ids);
@@ -655,6 +677,10 @@ export function skillPreview(hero: Hero, ids: number[]): string {
   if (skillCost(ids) > skillPoints(hero)) return 'Insufficient skill points.';
   return '';
 }
+/**
+ * Checks whether the hero owns a tool natively or has learned its cross-class unlock in the matching
+ * tree.
+ */
 export function unlocked(hero: Hero, kind: 'ability' | 'ultimate' | 'defense', id: number): boolean {
   if (kind === 'ultimate' ? id < 24 || id > 29 : id < 0 || id >= 24) return false;
   if ((kind === 'ultimate' ? id - 24 : Math.floor(id / 4)) === hero.classId) return true;
@@ -674,6 +700,10 @@ export function resetUnavailable(hero: Hero) {
   }
   if (!unlocked(hero, 'ultimate', hero.ultimate)) hero.ultimate = 24 + hero.classId;
 }
+/**
+ * Projects added and removed IDs onto catalog entries in the order of the new and old selections
+ * respectively.
+ */
 export function skillDelta(previous: number[], next: number[]) {
   const before = new Set(previous),
     after = new Set(next);
@@ -682,5 +712,6 @@ export function skillDelta(previous: number[], next: number[]) {
     loss: previous.filter((id) => !after.has(id)).map((id) => skillTree[id]),
   };
 }
+/** Confirmation text enumerating what resets, what survives and what prestige awards. */
 export const prestigePreview =
   'Reset this level 100 hero to level 1 and zero XP, refund all skills and restore native tools. Saved loadouts remain, but require enough points to apply. Keep equipped items, names, appearance, pets, mastery, proficiencies and all other progress. Gain one prestige rank and unlock the Sunfire skin.';

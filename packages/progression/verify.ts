@@ -5,6 +5,10 @@ import { requireRule } from './loot';
 import { skillTree, skillWeb } from './skills';
 import type { Stats } from '../sim/types';
 
+/**
+ * Rejects inconsistent drop tables, effects, codex entries or skill graphs with RuleError at startup.
+ * Run before admitting players.
+ */
 export function validateProgression() {
   requireRule(
     tiers.length === 8 && Math.abs(tiers.reduce((sum, t) => sum + t.chance, 0) - 100) < 1e-6,

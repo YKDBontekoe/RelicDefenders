@@ -58,6 +58,10 @@ import {
 import { resetUnavailable, skillPreview, unlocked } from './skills';
 import type { Action, Appearance, Decoration, Hero, Pet, Profile, Realm, Rune } from './types';
 
+/**
+ * Inputs supplied by the caller for reproducible profile changes. Time is Unix milliseconds and random
+ * draws are in [0, 1).
+ */
 export interface Source {
   now: number;
   uuid: () => string;
@@ -65,7 +69,12 @@ export interface Source {
 }
 const zeros = (count: number): number[] => Array(count).fill(0);
 const heroTools = (kind: number) => [0, 1, 2, 3].map((i) => kind * 4 + i);
+/** Companion kind granted to the first hero in a realm, indexed by that hero's class. */
 export const starterPets = [3, 2, 1, 0, 10, 5];
+/**
+ * Creates a revision-zero realm with starting balances, an empty deck and challenges for the supplied
+ * Unix time in milliseconds.
+ */
 export function freshProfile(
   id: string,
   code: string,
@@ -270,6 +279,10 @@ function purchase(p: Profile, a: Extract<Action, { type: 'buy' }>, ctx: Source) 
   }
 }
 const fortress = layout(10);
+/**
+ * Checks a new or moved decoration against fortress geometry, clearances and unlocks. Returns an empty
+ * string on success or the first player-facing issue.
+ */
 export function decorationIssue(p: Profile, d: Omit<Decoration, 'id'> & { id?: string }): string {
   const near = (q: { x: number; z: number; y: number }, radius: number) =>
     Math.hypot(d.x - q.x, d.z - q.z, d.y - q.y) < radius;
@@ -296,6 +309,10 @@ export function decorationIssue(p: Profile, d: Omit<Decoration, 'id'> & { id?: s
   return '';
 }
 
+/**
+ * Mutates a working profile for a validated action. The caller checks station access and must discard
+ * the working copy on RuleError.
+ */
 export function applyAction(p: Profile, a: Action, ctx: Source) {
   refreshChallenges(p, ctx.now);
   const hero = (id: string) => findById(p.heroes, id, 'hero');
@@ -523,6 +540,10 @@ function grantLoot(p: Profile, loot: Loot, difficulty: number, ctx: Source, prot
   if (rand() < (loot.boss >= 0 ? 0.4 : 0.06)) p.eggs[index(pets.length)]++;
   advance(p, 'drops');
 }
+/**
+ * Applies one authoritative grant to its owner. Settlement must deduplicate checkpoints and drops
+ * before calling. Only terminal outcomes enter recent history.
+ */
 export function applyReward(p: Profile, r: Reward & { contentRevision?: string }, ctx: Source) {
   refreshChallenges(p, ctx.now);
   requireRule(r.playerId === p.id, 'Wrong reward owner.');

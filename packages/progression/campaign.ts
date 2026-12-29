@@ -23,6 +23,10 @@ export function campaignAccess(...players: Pick<Profile, 'bests'>[]): CampaignAc
   }
   return { cleared, available };
 }
+/**
+ * First available chapter without a shared clear. Falls back to chapter zero when the party has
+ * cleared every available chapter.
+ */
 export function nextCampaign(access: CampaignAccess) {
   return access.available.find((i) => !access.cleared.includes(i)) ?? 0;
 }

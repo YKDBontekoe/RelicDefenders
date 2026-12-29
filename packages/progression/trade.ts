@@ -3,6 +3,7 @@ import { canonicalSlots, regions, runeTypes, slotNames, tiers } from './catalog'
 import { canTrade, findById, loose, receive, requireRule, socketOf } from './loot';
 import type { Offer, Order, Profile, Tradable } from './types';
 
+/** Formats a trade preview with item quality and level or the quantity of regional material. */
 export function describeGoods(asset: Tradable): string {
   switch (asset.kind) {
     case 'gear':
@@ -13,6 +14,7 @@ export function describeGoods(asset: Tradable): string {
       return regions[asset.material] + ' × ' + asset.quantity;
   }
 }
+/** Formats the requested category, minimum gear tier or exact material count for the market. */
 export function describeOrder(order: Order): string {
   switch (order.kind) {
     case 'material':
@@ -25,6 +27,10 @@ export function describeOrder(order: Order): string {
       return tiers[order.tier ?? 0].name + '+ ' + slotNames[order.id];
   }
 }
+/**
+ * Checks catalog membership and field combinations after request validation has bounded amounts and
+ * tiers.
+ */
 export function validOrder(order: Order): boolean {
   switch (order.kind) {
     case 'weapon':
@@ -37,6 +43,7 @@ export function validOrder(order: Order): boolean {
       return !!regions[order.id] && !order.tier;
   }
 }
+/** Matches gear at or above the requested tier, a rune family or an exact stack of material. */
 export function matchesOrder(asset: Tradable, order: Order): boolean {
   switch (order.kind) {
     case 'weapon':
@@ -51,6 +58,10 @@ export function matchesOrder(asset: Tradable, order: Order): boolean {
       );
   }
 }
+/**
+ * Recovers the offer from a listing so settlement can transfer the reserved goods or refund the
+ * seller.
+ */
 export function saleOffer(asset: Tradable): Offer {
   switch (asset.kind) {
     case 'gear':
@@ -101,6 +112,10 @@ export function reserve(p: Profile, offer: Offer, recipient?: string): Tradable[
   p.money.gold -= offer.gold ?? 0;
   return preview;
 }
+/**
+ * Returns reserved goods to the owner or transfers them to a recipient. Call once under the trade
+ * transaction. Missing escrowed instances raise RuleError.
+ */
 export function release(p: Profile, offer: Offer, recipient?: Profile) {
   const target = recipient ?? p;
   if (offer.item) {
@@ -127,6 +142,7 @@ export function release(p: Profile, offer: Offer, recipient?: Profile) {
   if (offer.material !== undefined) target.materials[offer.material] += offer.quantity ?? 1;
   target.money.gold += offer.gold ?? 0;
 }
+/** Lowest acceptable whole-gold bid, respecting the reserve and strictly exceeding the current bid. */
 export function auctionMinimum(auction: { reserve: number; bid: number }): number {
   return Math.max(auction.reserve, auction.bid + 1);
 }

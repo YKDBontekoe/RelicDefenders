@@ -35,23 +35,37 @@ export class RuleError extends Error {
     super(message);
   }
 }
+/** Throws RuleError on a falsy condition. Supply only text safe to show to the player. */
 export function requireRule(condition: unknown, message: string): asserts condition {
   if (!condition) throw new RuleError(message);
 }
+/** Finds an entity in the caller's authorized collection or throws RuleError using the public label. */
 export function findById<T extends { id: string }>(all: T[], id: string | undefined, label: string): T {
   const x = all.find((entry) => entry.id === id);
   requireRule(x, 'Unknown ' + label + '.');
   return x;
 }
+/**
+ * Debits an affordable quote in place. Insufficient balances raise RuleError before any charge. The
+ * craft operation handles sacrifices.
+ */
 export function pay(p: Profile, cost: Cost) {
   requireRule(canPay(p, cost), 'Requires ' + formatCost(cost) + '.');
   for (const key of currencies) p.money[key] -= cost[key] ?? 0;
   if (cost.material !== undefined) p.materials[cost.material] -= cost.quantity ?? 1;
   if (cost.effect !== undefined) p.effects[cost.effect]--;
 }
+/**
+ * Remaining slots after counting gear currently in the bag. A nonpositive result sends new items to
+ * overflow.
+ */
 export function bagSpace(p: Profile) {
   return capacity(p) - p.items.filter((i) => i.location === 'bag').length;
 }
+/**
+ * Adds an item once the caller has resolved ownership. A full bag redirects the item to overflow,
+ * preserving explicit season deliveries.
+ */
 export function receive(p: Profile, item: Gear, place: 'bag' | 'overflow' | 'season' = 'bag') {
   item.location = place === 'bag' && bagSpace(p) <= 0 ? 'overflow' : place;
   p.items.push(item);
@@ -124,12 +138,17 @@ export function quality(a: Affix): number {
   if (a.min === a.max) return 100;
   return Math.round((100 * (lowerBetter.has(a.stat) ? a.max - a.value : a.value - a.min)) / (a.max - a.min));
 }
+/**
+ * Rounded mean roll quality in percent for gear with at least one affix. Level and masterwork bonuses
+ * are excluded.
+ */
 export function rollQuality(gear: Gear) {
   return Math.round(gear.affixes.reduce((n, a) => n + quality(a), 0) / gear.affixes.length);
 }
 function affixValue(a: Affix): number {
   return round(Math.abs(a.value) * (1 + 0.2 * a.masterwork));
 }
+/** Displays a masterwork-adjusted percentage with cost and cooldown savings shown as reductions. */
 export function affixText(a: Affix): string {
   const reduced = lowerBetter.has(a.stat);
   const name =
@@ -176,6 +195,7 @@ function fillCapacity(item: Gear, rand: () => number) {
     item.effects.push(choose(choices, rand));
   }
 }
+/** Level bonuses before affixes, effects and runes. Scaling slows above the normal forge limit. */
 export function baseStats(item: Gear): Stats {
   const n = 1 + (Math.min(100, item.level) - 1) * 0.5 + Math.sqrt(Math.max(0, item.level - 100)) * 0.75;
   if (item.slot === 0) return { damage: round(n) };
@@ -184,6 +204,7 @@ export function baseStats(item: Gear): Stats {
   if (item.slot === 7 || item.slot === 8) return { abilityDamage: round(n * 0.22) };
   return { damage: round(n * 0.14), towerDamage: round(n * 0.14) };
 }
+/** Combines the rune family's base and per-level stats with any selected specialization. */
 export function runeStats(rune: Rune): Stats {
   const type = runeTypes[rune.kind];
   const force = countStats.has(type.stat)
@@ -201,9 +222,14 @@ export function runeStats(rune: Rune): Stats {
     rune.spec < 0 ? undefined : type.specs[rune.spec]?.stats,
   );
 }
+/** Finds the gear holding a rune instance. Returns undefined for an unsocketed rune. */
 export function socketOf(p: Profile, runeId: string): Gear | undefined {
   return p.items.find((i) => i.sockets.includes(runeId));
 }
+/**
+ * Combines base, affix, effect and socket bonuses in order. A missing referenced rune raises
+ * RuleError.
+ */
 export function itemStats(p: Profile, item: Gear): Stats {
   const result = baseStats(item);
   for (const a of item.affixes) addStats(result, { [a.stat]: affixValue(a) });
@@ -211,6 +237,7 @@ export function itemStats(p: Profile, item: Gear): Stats {
   for (const id of item.sockets) if (id) addStats(result, runeStats(findById(p.runes, id, 'rune')));
   return result;
 }
+/** Uses the first elemental rune in socket order, falling back to the gear's own element. */
 export function resolvedElement(p: Profile, item: Gear): number {
   for (const id of item.sockets)
     if (id) {
@@ -219,15 +246,21 @@ export function resolvedElement(p: Profile, item: Gear): number {
     }
   return item.element;
 }
+/** Classifies binding and party eligibility. A permanent bind overrides the original party's access. */
 export function tradeRule(i: Gear): 'bound' | 'party' | 'open' {
   return i.bound ? 'bound' : i.unique >= 0 || i.tier === 7 ? 'party' : 'open';
 }
 function bindsOnEquip(tier: number) {
   return tier === 5 || tier === 6;
 }
+/** Permanently binds Mythic and Ascendant equipment when equipped or raised to that tier while worn. */
 export function bindEquipped(i: Gear) {
   if (bindsOnEquip(i.tier)) i.bound = true;
 }
+/**
+ * Checks favorite, socket and binding restrictions. Party-only items require a named original
+ * participant. Location is checked separately.
+ */
 export function canTrade(i: Gear, recipient?: string): boolean {
   const rule = tradeRule(i);
   return (
@@ -258,6 +291,10 @@ function rarity(seed: number, bonus = 0, difficulty = 0): number {
   for (let i = 0; i < chance.length; i++) if ((v -= chance[i]) < 0) return i;
   return 7;
 }
+/**
+ * Boss unique chance in percent, including the bonus and that boss's pity counter. Fourteen misses
+ * guarantee the next roll.
+ */
 export function uniqueChance(p: Profile, boss: number, bonus = 0): number {
   if (boss < 0 || boss >= 10) return 0;
   const failures = p.pity[boss];
@@ -265,6 +302,10 @@ export function uniqueChance(p: Profile, boss: number, bonus = 0): number {
     ? 100
     : Math.min(95, round((8 + 2 * failures) * (1 + Math.min(300, Math.max(0, bonus)) / 100)));
 }
+/**
+ * Rolls one gear instance using the supplied random stream. A boss template overrides the requested
+ * slot, family and minimum tier.
+ */
 export function rollItem(
   id: string,
   rand: () => number,
@@ -305,6 +346,10 @@ export function rollItem(
   item.sockets = Array(count === 0 ? 0 : 1 + Math.floor(rand() * count)).fill(null);
   return item;
 }
+/**
+ * Reproduces a seeded drop using the current deck, target and pity counters without consuming it.
+ * Settlement assigns the permanent item ID.
+ */
 export function previewLoot(p: Profile, loot: Loot, difficulty: number): Gear {
   const rand = random(loot.seed ^ 0x552cf);
   const unique = loot.boss >= 0 && rand() * 100 < uniqueChance(p, loot.boss, loot.bonus) ? loot.boss : -1;
@@ -341,6 +386,10 @@ function discard(p: Profile, i: Gear) {
   for (const h of p.heroes) h.loadouts = h.loadouts.filter((l) => !l.gear.includes(i.id));
   p.items.splice(p.items.indexOf(i), 1);
 }
+/**
+ * Credits the salvage yield only. The caller removes existing gear or skips inserting an automatically
+ * salvaged drop.
+ */
 export function gainSalvage(p: Profile, i: Gear) {
   const salvage = salvageYield(i);
   p.money.gold += salvage.gold;
@@ -348,10 +397,15 @@ export function gainSalvage(p: Profile, i: Gear) {
   p.money.crystals += salvage.crystals;
   p.materials[salvage.material] += salvage.quantity;
 }
+/** Rejects equipped, escrowed or favorited gear before operations that require an unlocked item. */
 export function loose(i: Gear) {
   requireRule(i.location !== 'equipped' && i.location !== 'escrow', 'Unequip or withdraw this item first.');
   requireRule(!i.favorite, 'Unlock this item first.');
 }
+/**
+ * Checks forge eligibility and returns the price and effect without mutating inventory. RuleError
+ * describes a rejected operation. Affordability is checked at payment.
+ */
 export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; description: string } {
   const i = findById(p.items, a.item, 'item'),
     index = a.option ?? -1,
@@ -499,6 +553,10 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
     }
   }
 }
+/**
+ * Revalidates the quote, charges the profile and applies the operation in place. Use the supplied
+ * random stream for rerolls and new affixes.
+ */
 export function craft(p: Profile, a: CraftAction, rand: () => number) {
   const { cost } = previewCraft(p, a);
   const item = findById(p.items, a.item, 'item'),
