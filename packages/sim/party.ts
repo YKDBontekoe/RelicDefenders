@@ -1,3 +1,5 @@
+import { buffNames } from '../content/cues';
+import { clearPrompt } from './cues';
 import { memberTimers, tickMember } from './timers';
 import { ClassId, ModifierId } from '../content/ids';
 import { abilities, classes, defenses, pets, weapons } from '../content';
@@ -206,6 +208,7 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
     timer: 0,
     revive: 0,
     buffs: [],
+    buffKinds: [],
   };
   const report = blankReport();
   const member: Member = {
@@ -286,7 +289,7 @@ export function reconnect(m: Member, connected: boolean) {
   m.seq = 0;
   m.lastInput = -9;
   delete m.data.talkingTo;
-  m.data.prompt = '';
+  clearPrompt(m.data);
   if (!connected) p.ready = false;
 }
 /**
@@ -530,14 +533,15 @@ export function clockMember(a: Arena, m: Member) {
   const p = m.view;
   tickMember(m, a.tick);
   m.data.stats = movementStats(m);
-  const buffs = [];
-  if (m.invuln > 0) buffs.push('Protected');
-  if (m.slow > 0) buffs.push('Chilled');
-  if (m.boost > 0) buffs.push('Overclock');
-  if (m.guard > 0) buffs.push('Fortified');
-  if (m.ward > 0) buffs.push('Absorb');
-  if (m.power > 0) buffs.push('Inspire');
-  p.buffs = buffs;
+  const buffs: Player['buffKinds'] = [];
+  if (m.invuln > 0) buffs.push('protected');
+  if (m.slow > 0) buffs.push('chilled');
+  if (m.boost > 0) buffs.push('overclock');
+  if (m.guard > 0) buffs.push('fortified');
+  if (m.ward > 0) buffs.push('absorb');
+  if (m.power > 0) buffs.push('inspire');
+  p.buffKinds = buffs;
+  p.buffs = buffs.map((kind) => buffNames[kind]);
   for (const [i, h] of p.deck.entries()) {
     if (h.fire > 0) h.fire--;
     if (h.reload > 0 && --h.reload === 0) h.ammo[h.weapon] = h.capacity[h.weapon];

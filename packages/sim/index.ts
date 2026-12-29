@@ -115,7 +115,10 @@ export class Mission {
       return;
     w.tick++;
     advanceLifts(a);
-    if (a.lastNotice <= a.tick) w.notice = '';
+    if (a.lastNotice <= a.tick) {
+      w.notice = '';
+      delete w.noticeBoss;
+    }
     if (!holdStart || !this.beforeFirstWave) checkReady(a);
     if (a.inBattle) spawnWave(a);
     for (const entry of a.delayed) if (entry.at <= a.tick) entry.run();

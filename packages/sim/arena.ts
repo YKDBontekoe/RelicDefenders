@@ -18,6 +18,7 @@ import type {
   Player,
   PrivateState,
   Projectile,
+  PurposeKind,
   Report,
   Reward,
   Snapshot,
@@ -224,6 +225,8 @@ export interface EnemyState extends ReturnType<typeof enemyTimers> {
   /** Private link to this cast's area or tether. Other hazards may outlive the caster. */
   warning?: Effect;
   aimId: string | number;
+  purposeKind?: PurposeKind;
+  /** Diagnostic label only. Never dispatch an impact by this text. */
   purpose: string;
   started: number;
   air: number;
@@ -488,6 +491,7 @@ export class Arena {
         | 'crit'
         | 'amount'
         | 'to'
+        | 'cueKind'
         | 'text'
         | 'ultimate'
         | 'weapon'
@@ -518,7 +522,9 @@ export class Arena {
   after(ticks: number, run: () => void) {
     this.delayed.push({ at: this.tick + ticks, run });
   }
-  announce(text: string, life = 125) {
+  announce(text: string, life = 125, boss?: number) {
+    if (boss === undefined) delete this.world.noticeBoss;
+    else this.world.noticeBoss = boss;
     this.world.notice = text;
     this.lastNotice = this.tick + life;
   }

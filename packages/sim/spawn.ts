@@ -104,7 +104,7 @@ export function spawn(
   a.addFoe(foe);
   if (isBoss) {
     a.world.bossIntro = 3 * HZ;
-    a.announce(maps[boss].boss + ' · ' + maps[boss].counter, 210);
+    a.announce(maps[boss].boss + ' · ' + maps[boss].counter, 210, boss);
     a.fx('portal', start, 3.2, 90, { hostile: true });
   } else if (!dummy) a.fx('portal', start, 1, 14, { hostile: true });
   return foe;

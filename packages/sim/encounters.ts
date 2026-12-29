@@ -502,6 +502,7 @@ export function phases(a: Arena, e: EnemyState) {
     a.announce(
       maps[b].boss + ' · ' + (v.phase === 1 ? 'Reinforcements' : v.phase === 2 ? maps[b].counter : 'Enraged'),
       140,
+      v.phase === 2 ? b : undefined,
     );
   }
   if (b === BossId.TempestRoc && e.exposed <= 0 && !v.flying) {

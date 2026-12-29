@@ -1,3 +1,4 @@
+import type { BuffKind, CueKind, PromptKind } from './cues';
 import type { Appearance } from '../progression/types';
 import type { Point } from '../content/layout';
 import type { Mobility, Stats } from './builds';
@@ -75,6 +76,8 @@ export interface Player extends Body {
   state: 'alive' | 'down' | 'dead' | 'extracted';
   timer: number;
   revive: number;
+  /** Status IDs and their display labels share the same order. */
+  buffKinds: BuffKind[];
   buffs: string[];
   /** Latest confirmed discharge. Charge and effective fire interval are in ticks. */
   lastShot?: {
@@ -195,6 +198,7 @@ export interface Effect extends Point {
   /** Enemy id and compact contact details on confirmed hit sparks and deaths. */
   victim?: number;
   impact?: number;
+  cueKind?: CueKind;
   text?: string;
 }
 /** Public shell pose in metres and velocity in metres per second. The server resolves collisions. */
@@ -255,6 +259,8 @@ export interface Snapshot {
   effects: Effect[];
   projectiles: Projectile[];
   signals: Signal[];
+  /** Boss catalog ID when the current notice duplicates the entrance or phase hint. */
+  noticeBoss?: number;
   notice: string;
   /** Counts of enemies killed in 16x16 map cells indexed by (z*16+x). */
   heat: number[];
@@ -298,6 +304,9 @@ export interface PrivateState {
   banked: Loot[];
   protectedId: string;
   bonuses: string[];
+  promptKind?: PromptKind;
+  /** Resident index on a talk offer, distinct from an open conversation. */
+  promptResident?: number;
   prompt: string;
   /** Private server-confirmed conversation. Zero denotes the Great Hall captain. */
   talkingTo?: number;
