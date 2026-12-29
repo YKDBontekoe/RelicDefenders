@@ -1,3 +1,4 @@
+import { DefenseId, WeaponId } from '../../../packages/content/ids';
 import { FacilityId } from '../../../packages/content/facilities';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
@@ -298,7 +299,10 @@ function rack(s: Sculpt, c: number, n = 3) {
     const x = (j - (n - 1) * 0.5) * 0.443;
     s.group(T(x, 0.623, 0.104, 0, 0, -0.123), () => {
       s.group(T(0, 1.081, -0.138), () => s.hoop(O, 0.082, 0.022, iron, Mat.Metal, 8, 4));
-      if (j === 0 || j === n - 1) s.group(T(0, 0.07, 0, 0, 0, 0, 0.812), () => weaponModel(s, j ? 11 : 9));
+      if (j === 0 || j === n - 1)
+        s.group(T(0, 0.07, 0, 0, 0, 0, 0.812), () =>
+          weaponModel(s, j ? WeaponId.Scythe : WeaponId.Greatsword),
+        );
       else {
         s.rod([0, -0.369, 0], [0, 1.384, 0], 0.033, wood, Mat.Wood, 0.028, 8);
         s.rod([0, 0.347, 0], [0, 0.563, 0], 0.051, c, Mat.Cloth);
@@ -782,6 +786,22 @@ function interior(s: Sculpt, r: Region, id: number) {
   }
 }
 
+function portalSpiral(s: Sculpt) {
+  for (let i = 0; i < 5; i++) {
+    s.patch(
+      24,
+      2,
+      (u, v) => {
+        const r = 0.172 + u * 0.863 + v * 0.083,
+          a = (i * TAU) / 5 + u * 2.293;
+        return [r * cos(a), r * sin(a), 0.019 + 0.061 * v];
+      },
+      (_u, v) => blend(arc, 0x408fd5, v),
+      Mat.Crystal,
+    );
+  }
+}
+
 function serviceMotion(
   stage: Stage,
   lens: Director,
@@ -812,25 +832,7 @@ function serviceMotion(
       }
       if (id !== FacilityId.PortalChamber) break;
       const p = at(root, [0, 1.452, -2.337]);
-      stage.draw(
-        'portal-spiral',
-        (s) => {
-          for (let i = 0; i < 5; i++) {
-            s.patch(
-              24,
-              2,
-              (u, v) => {
-                const r = 0.172 + u * 0.863 + v * 0.083,
-                  a = (i * TAU) / 5 + u * 2.293;
-                return [r * cos(a), r * sin(a), 0.019 + 0.061 * v];
-              },
-              (_u, v) => blend(arc, 0x408fd5, v),
-              Mat.Crystal,
-            );
-          }
-        },
-        T(...p, yaw, 0, t * 0.712),
-      );
+      stage.draw('portal-spiral', portalSpiral, T(...p, yaw, 0, t * 0.712));
       halo(stage, lens, p, 2.076, arc, 0.626);
       break;
     }
@@ -904,7 +906,7 @@ function serviceMotion(
       break;
     }
     case FacilityId.DefenseWorkshop: {
-      const model = exhibitTower(0, yaw + 0.196 * sin(t * 2), 1 + level, level % 2);
+      const model = exhibitTower(DefenseId.IronWall, yaw + 0.196 * sin(t * 2), 1 + level, level % 2);
       const p = at(root, [0, 1.137, -1.33]);
       [model.x, model.y, model.z] = p;
       drawTower(stage, model, e, lens, { inspect: true, scale: 0.714 });

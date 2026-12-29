@@ -8,6 +8,34 @@ const reach = (p: Section) => max(0, p.top - p.base);
 const at = (p: Section, u: number, z: number): V => [p.x, mix(p.base, p.top, u), z];
 const down = (p: Section, h: number, z: number): V => [p.x, p.top - min(reach(p), h), z];
 
+function crystalSeam(s: Sculpt, p: Section, rib: number, pigment: number, rng: () => number) {
+  const { x, base } = p;
+  const height = reach(p);
+  const offset = height * (0.18 + rng() * 0.247);
+  const h = min(height - offset - 0.389, 0.398 + 1.347 * rng());
+  const span = 0.097 + rng() * 0.119;
+  // Split, broken and faceted ore. Stagger the short satellite crystal.
+  for (const side of sides) {
+    const length = h * (side > 0 ? 0.514 : 1);
+    const size = span * (side > 0 ? 0.68 : 1);
+    s.lathe(
+      [x + side * 0.169, base + offset, 0.177],
+      [
+        [0, size * 0.673, 0.108],
+        [length * 0.273, size, 0.13, side * 0.067, 0.046],
+        [length * 0.684, size * 0.81, 0.116, side * 0.113, 0.079],
+        [length, 0.006, 0.003, side * 0.151, 0.15],
+      ],
+      tint(rib, 0.436),
+      side === 1 ? Mat.Stone : Mat.Crystal,
+      5,
+      false,
+      true,
+      pigment,
+    );
+  }
+}
+
 /** Irregular outcrops meet the exact edge of the playable top. The banks
  * below the lip are a single strip, so even a tapered ramp has no holes. */
 function cliff(s: Sculpt, edge: TerraceEdge, r: Region, map: number) {
@@ -113,30 +141,8 @@ function cliff(s: Sculpt, edge: TerraceEdge, r: Region, map: number) {
         );
       }
     } else if (mine || voidstone) {
-      const offset = height * (0.18 + rng() * 0.247);
-      const h = min(height - offset - 0.389, 0.398 + 1.347 * rng());
       const pigment = voidstone ? 0xba77f3 : i % 3 === 0 ? 0x67c2e9 : 0xff9a54;
-      const span = 0.097 + rng() * 0.119;
-      // Split, broken and faceted ore. Stagger the short satellite crystal.
-      for (const side of sides) {
-        const length = h * (side > 0 ? 0.514 : 1);
-        const size = span * (side > 0 ? 0.68 : 1);
-        s.lathe(
-          [x + side * 0.169, base + offset, 0.177],
-          [
-            [0, size * 0.673, 0.108],
-            [length * 0.273, size, 0.13, side * 0.067, 0.046],
-            [length * 0.684, size * 0.81, 0.116, side * 0.113, 0.079],
-            [length, 0.006, 0.003, side * 0.151, 0.15],
-          ],
-          tint(rib, 0.436),
-          side === 1 ? Mat.Stone : Mat.Crystal,
-          5,
-          false,
-          true,
-          pigment,
-        );
-      }
+      crystalSeam(s, p, rib, pigment, rng);
     } else {
       const length = min(0.369 + 1.11 * rng(), height * 0.744);
       const n = Math.ceil(length / 0.139);

@@ -49,6 +49,21 @@ function shoring(s: Sculpt, span: number, h: number, lamp: boolean) {
   }
 }
 
+function icicles(s: Sculpt, x: number, h: number, paired: boolean, rng: () => number) {
+  const height = 0.411 + 1.12 * rng();
+  s.rod(
+    [x, h - 0.291, 0.037],
+    [x + 0.09, h - 0.291 - height, 0.195],
+    0.113 + 0.126 * rng(),
+    0xa4ebff,
+    Mat.Crystal,
+    0.004,
+    5,
+  );
+  if (paired)
+    s.rod([x - 0.31, h - 0.197, 0.065], [x - 0.277, h - 0.61, 0.133], 0.132, 0xe6fcff, Mat.Stone, 0.01, 5);
+}
+
 /** Keep the top course flat for towers. Each fault below it follows a
  * different profile, sharing vertices between layers and around corners. */
 export function outcrop(s: Sculpt, r: Region, q: Solid, map: number) {
@@ -116,26 +131,7 @@ export function outcrop(s: Sculpt, r: Region, q: Solid, map: number) {
           );
         }
         if (glacier) {
-          const height = 0.411 + 1.12 * rng();
-          s.rod(
-            [x, h - 0.291, 0.037],
-            [x + 0.09, h - 0.291 - height, 0.195],
-            0.113 + 0.126 * rng(),
-            0xa4ebff,
-            Mat.Crystal,
-            0.004,
-            5,
-          );
-          if (j % 2)
-            s.rod(
-              [x - 0.31, h - 0.197, 0.065],
-              [x - 0.277, h - 0.61, 0.133],
-              0.132,
-              0xe6fcff,
-              Mat.Stone,
-              0.01,
-              5,
-            );
+          icicles(s, x, h, j % 2 !== 0, rng);
         } else if (meadow) {
           if (j % 3 === 0) continue;
           const shade = j % 2 ? r.tree : tint(r.turf, 0.85);

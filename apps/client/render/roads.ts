@@ -207,41 +207,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
     s.ring([p.x, 0.03, p.z], 0.939, 0.081, r.metal, Mat.Brass, 24);
   }
   if (layout.indoor) return;
-  // Shrubs grow at the base of walls, clear of gates, usable floor and lamps.
-  if (map !== RegionId.AshenFoundry && map !== RegionId.RiftNexus && map !== RegionId.CrownOfChains) {
-    for (let i = 0; i < 4; i++) {
-      const k = (i * PI) / 2;
-      s.group(T(0, 0, 0, k), () => {
-        for (let j = 0; j < 2 * b; j++) {
-          const rng = random((j << 16) + 0x25fc + 4 * map + i);
-          const x = j - b + rng(),
-            z = -b + 0.254 + rng() * 0.517;
-          const wx = x * cos(k) + z * sin(k),
-            wz = z * cos(k) - x * sin(k);
-          // The second cluster can spread an extra metre along the wall.
-          const reach = s.detail ? 1.83 : 0.81;
-          if (map === RegionId.Headquarters && i === 2 && Math.abs(x) < castle.passage + reach) continue;
-          if (!foliageFits(layout, map, wx, wz, reach)) continue;
-          if (layout.lanes.some(([p]) => hypot(p.x - wx, p.z - wz) < 2.18 + reach)) continue;
-          const surface = terraceAt(layout, wx, wz);
-          if (surface && (surface.grade || !beneath(surface, wx, wz, -reach))) continue;
-          const root = surface ? floorAt(surface, wx, wz) : 0;
-          const color = blend(r.tree, r.turf, rng());
-          if (j % 3 === 0) boulder(s, [x, root - 0.154, z], 0.291 + 0.157 * rng(), r.stone, i * 9 + j);
-          tuft(s, [x, root - 0.051, z], color, 0.271 + 0.448 * rng(), i * 10 + j);
-          if (s.detail)
-            for (let v = 0; v < 2; v++)
-              tuft(
-                s,
-                [x + rng(), root - 0.051, z + rng() * 0.824],
-                color,
-                0.22 + rng() * 0.241,
-                i * 3 + j + v,
-              );
-        }
-      });
-    }
-  }
+  wallShrubs(s, r, layout, map, b);
   for (const [index, obj] of layout.solids.entries()) {
     if (obj.approach || obj.castle || obj.alcove || obj.y || obj.kind === 'ice' || obj.kind === 'ramp')
       continue;
@@ -290,6 +256,45 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
     if (i % 3 === 0) tuft(s, [x, -0.052, z], c, 0.126 + 0.075 * rng(), i * 32);
   }
 }
+
+function wallShrubs(s: Sculpt, r: Region, layout: Layout, map: number, b: number) {
+  // Shrubs grow at the base of walls, clear of gates, usable floor and lamps.
+  if (map !== RegionId.AshenFoundry && map !== RegionId.RiftNexus && map !== RegionId.CrownOfChains) {
+    for (let i = 0; i < 4; i++) {
+      const k = (i * PI) / 2;
+      s.group(T(0, 0, 0, k), () => {
+        for (let j = 0; j < 2 * b; j++) {
+          const rng = random((j << 16) + 0x25fc + 4 * map + i);
+          const x = j - b + rng(),
+            z = -b + 0.254 + rng() * 0.517;
+          const wx = x * cos(k) + z * sin(k),
+            wz = z * cos(k) - x * sin(k);
+          // The second cluster can spread an extra metre along the wall.
+          const reach = s.detail ? 1.83 : 0.81;
+          if (map === RegionId.Headquarters && i === 2 && Math.abs(x) < castle.passage + reach) continue;
+          if (!foliageFits(layout, map, wx, wz, reach)) continue;
+          if (layout.lanes.some(([p]) => hypot(p.x - wx, p.z - wz) < 2.18 + reach)) continue;
+          const surface = terraceAt(layout, wx, wz);
+          if (surface && (surface.grade || !beneath(surface, wx, wz, -reach))) continue;
+          const root = surface ? floorAt(surface, wx, wz) : 0;
+          const color = blend(r.tree, r.turf, rng());
+          if (j % 3 === 0) boulder(s, [x, root - 0.154, z], 0.291 + 0.157 * rng(), r.stone, i * 9 + j);
+          tuft(s, [x, root - 0.051, z], color, 0.271 + 0.448 * rng(), i * 10 + j);
+          if (s.detail)
+            for (let v = 0; v < 2; v++)
+              tuft(
+                s,
+                [x + rng(), root - 0.051, z + rng() * 0.824],
+                color,
+                0.22 + rng() * 0.241,
+                i * 3 + j + v,
+              );
+        }
+      });
+    }
+  }
+}
+
 export function routeMarkers(
   stage: Stage,
   lens: Director,

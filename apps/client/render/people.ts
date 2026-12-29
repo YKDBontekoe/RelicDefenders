@@ -283,6 +283,56 @@ export function routine(id: number, t: number, attention: number): Routine {
   }
   return { left, right, tool, motion, torso, turn, gaze, angle, accent, impact };
 }
+
+function poseLimbs(
+  set: (idx: number, m: M) => void,
+  member: CastMember,
+  a: Routine,
+  hips: M,
+  torso: M,
+  yaw: number,
+) {
+  const id = member.id;
+  const spread =
+    id === FacilityId.Blacksmith || id === FacilityId.TrainingGrounds
+      ? 0.242
+      : member.appearance.body === BodyId.Broad
+        ? 0.196
+        : 0.144;
+  for (const d of sides) {
+    const left = d < 0;
+    const hip = at(hips, [d * 0.093, 0, 0]);
+    const ankle: V = [
+      d * spread,
+      0.09,
+      (id === FacilityId.TrainingGrounds ? 0.162 : id === FacilityId.GreatHall ? 0.016 : 0.068) *
+        d *
+        (id % 2 ? 1 : -1),
+    ];
+    const knee = joint(hip, ankle, [d * 0.328, 0, 1], 0.431, 0.422);
+    set(left ? J.thighL : J.thighR, segment(hip, knee));
+    set(left ? J.shinL : J.shinR, segment(knee, ankle));
+    set(left ? J.footL : J.footR, T(...ankle, d * 0.296 + yaw * 0.6));
+    const size =
+      member.appearance.body === BodyId.Broad
+        ? 0.217
+        : member.appearance.body === BodyId.Slender
+          ? 0.189
+          : 0.203;
+    const shoulder = at(torso, [d * size, 0.351, 0]);
+    const hand = left ? a.left : a.right;
+    const wrist = position(hand),
+      elbow = joint(shoulder, wrist, [d * 0.736, -0.744, -0.512], 0.306, 0.302);
+    set(left ? J.left : J.right, segment(shoulder, elbow));
+    set(
+      left ? J.armourL : J.armourR,
+      multiply(torso, T(d * size, 0.374, 0, 0, 0, -d * (0.031 - 0.436 * max(0, wrist[1] - shoulder[1])))),
+    );
+    set(left ? J.foreL : J.foreR, segment(elbow, wrist));
+    set(left ? J.handL : J.handR, hand);
+  }
+}
+
 export function staffPose(
   root: M,
   member: CastMember,
@@ -413,44 +463,7 @@ export function staffPose(
   set(handwork.main, a.tool);
   set(handwork.moving, a.motion);
   set(handwork.fixed, T());
-  const spread =
-    id === FacilityId.Blacksmith || id === FacilityId.TrainingGrounds
-      ? 0.242
-      : member.appearance.body === BodyId.Broad
-        ? 0.196
-        : 0.144;
-  for (const d of sides) {
-    const left = d < 0;
-    const hip = at(hips, [d * 0.093, 0, 0]);
-    const ankle: V = [
-      d * spread,
-      0.09,
-      (id === FacilityId.TrainingGrounds ? 0.162 : id === FacilityId.GreatHall ? 0.016 : 0.068) *
-        d *
-        (id % 2 ? 1 : -1),
-    ];
-    const knee = joint(hip, ankle, [d * 0.328, 0, 1], 0.431, 0.422);
-    set(left ? J.thighL : J.thighR, segment(hip, knee));
-    set(left ? J.shinL : J.shinR, segment(knee, ankle));
-    set(left ? J.footL : J.footR, T(...ankle, d * 0.296 + yaw * 0.6));
-    const size =
-      member.appearance.body === BodyId.Broad
-        ? 0.217
-        : member.appearance.body === BodyId.Slender
-          ? 0.189
-          : 0.203;
-    const shoulder = at(torso, [d * size, 0.351, 0]);
-    const hand = left ? a.left : a.right;
-    const wrist = position(hand),
-      elbow = joint(shoulder, wrist, [d * 0.736, -0.744, -0.512], 0.306, 0.302);
-    set(left ? J.left : J.right, segment(shoulder, elbow));
-    set(
-      left ? J.armourL : J.armourR,
-      multiply(torso, T(d * size, 0.374, 0, 0, 0, -d * (0.031 - 0.436 * max(0, wrist[1] - shoulder[1])))),
-    );
-    set(left ? J.foreL : J.foreR, segment(elbow, wrist));
-    set(left ? J.handL : J.handR, hand);
-  }
+  poseLimbs(set, member, a, hips, torso, yaw);
   return { matrices, accent: a.accent ? at(root, a.accent) : undefined, impact: a.impact };
 }
 export function attendant(
