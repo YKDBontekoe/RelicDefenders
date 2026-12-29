@@ -80,13 +80,14 @@ export class AdaptiveQuality {
     this.elapsed += dt;
     const busy = ms > goal * 1.15 || gpuFrame > goal + budget.gpu * 0.1 || cpu > budget.cpu;
     const spare = ms < 17.6 && cpu < budget.cpu * 0.74 && (gpuFrame <= 0 || gpuFrame < 13.5);
-    this.pressure = max(0, this.pressure + (busy ? dt : -dt * 2));
-    this.headroom = max(0, this.headroom + (spare ? dt : -dt * 6));
-    if (
-      this.elapsed >= 3 &&
-      ((this.pressure >= 1 && this.level > 0) || (this.headroom >= 5 && this.level < 2))
-    ) {
-      this.level += this.pressure >= 1 ? -1 : 1;
+    // A long spell at either limit must not bank enough time to undo the
+    // next transition or drive the preset outside the supported range.
+    this.pressure = clamp(this.pressure + (busy ? dt : -dt * 2), 0, 1);
+    this.headroom = clamp(this.headroom + (spare ? dt : -dt * 6), 0, 5);
+    const lower = this.level > 0 && this.pressure >= 1;
+    const raise = this.level < levels.length - 1 && this.headroom >= 5;
+    if (this.elapsed >= 3 && (lower || raise)) {
+      this.level += lower ? -1 : 1;
       this.elapsed = this.pressure = this.headroom = 0;
     }
     return levels[this.level];

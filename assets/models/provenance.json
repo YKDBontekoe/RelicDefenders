@@ -207,7 +207,7 @@
     },
     {
       "path": "apps/client/render/core/combat-budget.ts",
-      "sha256": "8a0d755c91a579112b11200d3bf22eb0be76d6ac6f901a440faf3e84d1f324aa"
+      "sha256": "faa1dbb6bbb8b80908132e9681e71ccbed27c3e8c2e4ba360e9aebda4dd176fa"
     },
     {
       "path": "apps/client/render/core/combat-motion.ts",

@@ -2,6 +2,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { chromeOptions, configureDebugGraphics } from '../browser.chrome';
 
 const folder = process.env.VFX_RUN || 'art';
 if (!/^[a-z0-9-]+$/.test(folder)) throw Error('Invalid capture directory');
@@ -16,20 +17,10 @@ const server = await createServer({
 });
 await server.listen();
 try {
-  const browser = await chromium.launch({
-    channel: 'chrome',
-    executablePath: process.env.CHROME_PATH,
-    headless: true,
-    args: process.env.DEBUG_WEBGPU
-      ? [
-          '--enable-unsafe-webgpu',
-          '--enable-features=Vulkan,WebGPU',
-          ...(process.env.VFX_SWIFTSHADER ? ['--use-vulkan=swiftshader', '--use-angle=swiftshader'] : []),
-        ]
-      : [],
-  });
+  const browser = await chromium.launch(chromeOptions());
   try {
     const page = await browser.newPage({ viewport: { width, height } });
+    await configureDebugGraphics(page, true);
     const errors: string[] = [];
     console.log('Chrome', browser.version(), width, height);
     page.on('pageerror', (e) => {
@@ -46,7 +37,9 @@ try {
     const labels = !!process.env.VFX_LABELS;
     if (labels) url.searchParams.set('labels', '1');
     await page.goto(url.href);
-    await page.waitForFunction(() => !!window.spells, undefined, { timeout: 60000 });
+    await page.waitForFunction(() => !!window.spells, undefined, {
+      timeout: process.env.DEBUG_WEBGPU === 'swiftshader' ? 180000 : 60000,
+    });
     for (const input of process.argv.slice(2)) {
       const [key, selection] = input.split('@');
       if (!/^[a-z0-9-]+$/.test(key)) throw Error('Invalid capture key');

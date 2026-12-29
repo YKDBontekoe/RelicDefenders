@@ -498,6 +498,20 @@ await test('The frame controller drops on sustained pressure and needs longer he
   assert.equal(q, 'high');
 });
 
+await test('A prolonged slow wave can recover from low without stepping outside the quality presets', () => {
+  for (const touch of [false, true]) {
+    const quality = new AdaptiveQuality();
+    for (let i = 0; i < 1000; i++) quality.sample(0.05, 3, 44, touch);
+    assert.equal(quality.sample(0.05, 3, 44, touch), 'low');
+    for (let i = 0; i < 300; i++) quality.sample(1 / 60, 0.1, 10, touch);
+    assert.equal(quality.sample(1 / 60, 0.1, 10, touch), 'medium');
+    for (let i = 0; i < 3000; i++) quality.sample(1 / 60, 0.1, 10, touch);
+    assert.equal(quality.sample(1 / 60, 0.1, 10, touch), 'high');
+    for (let i = 0; i < 21; i++) quality.sample(0.05, 3, 44, touch);
+    assert.equal(quality.sample(0.05, 3, 44, touch), 'medium');
+  }
+});
+
 await test('Source hierarchy, visibility and translated poses stay independent of gameplay', () => {
   const f = spellFrames('spell25')[8].snapshot.effects[0];
   const base = { ...f, ability: undefined, ultimate: undefined, owner: 'self' };
