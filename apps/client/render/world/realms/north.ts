@@ -1,3 +1,5 @@
+import { blinkAt } from '../../core/blink';
+import { plume } from '../../core/relief';
 import { EnemyId, RegionId } from '../../../../../packages/content/ids';
 import { drawEnemy } from '../../bestiary/bestiary';
 import { type V, type Sculpt, T, O, Mat, PI, sin, cos, sides, random, tint, blend } from '../../core/sculpt';
@@ -120,6 +122,20 @@ function guardian(s: Sculpt) {
     s.group(T(d * 0.295, 0.227, -0.61, 0, 0, 0.372 * d), () => {
       s.box(O, [0.595, 0.152, 0.18], frost, Mat.Snow, 0.049);
     });
+    for (let i = 0; i < 4; i++) {
+      const x = d * (0.115 + i * 0.121);
+      plume(
+        s,
+        [x, 0.19, -0.649 + i * 0.041],
+        [x * 1.29, 0.464, -0.677 + i * 0.069],
+        [x * 1.34, 0.811 - i * 0.039, -0.376 + i * 0.087],
+        0.091,
+        [0, 0, -1],
+        stone,
+        i % 2 ? frost : ice,
+        Mat.Scale,
+      );
+    }
     s.rod([0.398 * d, 0.37, 0], [0.729 * d, 0.807, 0.039], 0.153, stone, Mat.Stone, 0.084);
     s.rod([0.729 * d, 0.807, 0.039], [0.784 * d, 1.486, -0.038], 0.109, frost, Mat.Crystal, 0.009);
     s.rod([0.694 * d, 0.628, 0], [1.174 * d, 1.027, 0.132], 0.091, ice, Mat.Crystal, 0.01);
@@ -135,16 +151,17 @@ function guardian(s: Sculpt) {
 function eyes(land: Landscape) {
   const { stage, lens, reaction } = land;
   const glow = reaction ? pulse(reaction.age, 3.97) : 0;
+  const open = 1 - (land.still ? 0 : blinkAt(0, land.time * 0.438)) * (1 - glow);
   land.target([0, 0, -0.6], 1.124);
   for (const d of sides) {
     const p: V = [0.229 * d, 0, -0.711];
     stage.draw(
       'realm/sentinel-eye',
       (s) => s.oval(O, [0.119, 0.052, 0.039], 0xffffff, Mat.Light, 9, 5),
-      T(...p, 0, 0, 0.29 * d),
+      T(...p, 0, 0, 0.29 * d, 1, 0.103 + 0.897 * open, 1),
       blend(0x244875, 0xbaefff, glow),
     );
-    halo(stage, lens, p, 0.72, 0x58ecff, 0.156 + glow * 1.1);
+    halo(stage, lens, p, 0.72, 0x58ecff, (0.156 + glow * 1.1) * open);
   }
 }
 

@@ -1,3 +1,4 @@
+import { plume, setting } from '../core/relief';
 import { EnemyId } from '../../../../packages/content/ids';
 /** The ash clan. A narrow, forward-set head and mobile jaw leave room for
  * a charge. An asymmetric harness carries each raider's scavenged equipment. */
@@ -394,6 +395,60 @@ function cheek(s: Sculpt, id: number, c: number, style: number, d: number, deep:
   }
 }
 
+function clanMarks(s: Sculpt, id: number, c: number) {
+  const big = id === EnemyId.Brute;
+  const drummer = id === EnemyId.StormDrummer;
+  const trim = drummer ? 0xc7a3ff : big ? 0xd5a069 : ochre;
+  const color = id === EnemyId.Sapper ? fire : drummer ? 0xcf9aff : ember;
+  for (const d of sides) {
+    // Worn edge of the ear, thorn-like locks swept back along the temple.
+    sweep(
+      s,
+      [
+        [d * 0.151, 0.037, 0.068, 0.019],
+        [d * 0.204, 0.068, 0.084, 0.012],
+        [d * 0.272, 0.083, 0.041, 0.008],
+        [d * 0.336, 0.116, 0.021, 0],
+      ],
+      tint(c, 0.77),
+      Mat.Skin,
+      7,
+      tint(c, 1.35),
+    );
+    for (let i = 0; i < 3; i++) {
+      const y = 0.096 - i * 0.042;
+      plume(
+        s,
+        [d * 0.119, y, 0.016],
+        [d * (0.187 + i * 0.013), y + 0.044, -0.128],
+        [d * (0.192 + i * 0.027), y - 0.034 - i * 0.043, -0.224],
+        0.044,
+        [d, 0.76, 0.41],
+        tint(c, 0.31),
+        big ? 0x804533 : tint(c, 0.881),
+        Mat.Hair,
+      );
+    }
+    if (id !== EnemyId.Saboteur) {
+      sweep(
+        s,
+        [
+          [d * 0.024, 0.032, 0.183, 0.005],
+          [d * 0.086, 0.049, 0.209, 0.012],
+          [d * 0.139, 0.076, 0.169, 0.009],
+          [d * 0.173, 0.072, 0.11, 0],
+        ],
+        tint(c, 0.23),
+        Mat.Hair,
+        7,
+        tint(c, 0.49),
+      );
+    }
+    if (d > 0 || big) setting(s, [d * 0.219, -0.009, 0.072], 0.026, trim, color, 4);
+  }
+  if (drummer || big) setting(s, [0, 0.118, 0.159], 0.035, trim, color, 5);
+}
+
 function face(s: Sculpt, id: number, c: number, style: number) {
   const big = id === EnemyId.Brute;
   const deep = tint(c, 0.47),
@@ -421,7 +476,7 @@ function face(s: Sculpt, id: number, c: number, style: number) {
       for (const d of sides) {
         ear(s, d, big, c);
         if (id !== EnemyId.Saboteur)
-          fieryEye(s, [d * 0.091, 0.002, 0.171], 0.054, 0.021, d, big ? ember : fire, 0.312, 0.369);
+          fieryEye(s, [d * 0.091, 0.002, 0.171], 0.054, 0.021, d, big ? ember : fire, 0.312, 0.369, c);
         if (s.detail) {
           cheek(s, id, c, style, d, deep, pale);
         }
@@ -474,13 +529,14 @@ function face(s: Sculpt, id: number, c: number, style: number) {
             if (s.detail) {
               s.hoop([0, 0.062, 0], 0.072, 0.012, iron, Mat.Metal, 12, 4);
               s.hoop([0, 0.081, 0], 0.039, 0.006, ember, Mat.Light, 12, 4);
-              s.oval([0, 0.079, 0], [0.015, 0.009, 0.029], fire, Mat.Light, 9, 4);
+              s.bind(J.gaze, () => s.oval([0, 0.079, 0], [0.015, 0.009, 0.029], fire, Mat.Light, 9, 4));
               s.oval([-0.036, 0.085, -0.021], [0.011, 0.007, 0.011], bone, Mat.Light, 5, 4);
             }
           });
         }
       }
       crest(s, id, style);
+      if (s.detail) clanMarks(s, id, c);
     }),
   );
   s.bind(J.jaw, () => s.group(faceSpace(id), () => jaw(s, big, c)));
@@ -834,6 +890,21 @@ function shoulderGuard(s: Sculpt, p: V, d: number, big: boolean, c: number) {
         edge,
         ([x, y, z], a) => [x, y + rim(a), z],
       );
+      for (const d of sides)
+        for (let i = 0; i < 2; i++) {
+          const x = d * (0.052 + 0.058 * i);
+          plume(
+            s,
+            [x * 0.67, 0.14, 0.115],
+            [x * 1.17, 0.098, 0.208 - 0.029 * i],
+            [x * 1.32, 0.018, 0.225 - 0.057 * i],
+            0.034,
+            [d * 0.19, 0.29, 1],
+            iron,
+            i === 0 ? steel : edge,
+            Mat.Metal,
+          );
+        }
       for (const a of [-0.923, -0.284, 0.396, 1.095, 2.1, 3.246, 4.23]) {
         const p: V = [0.212 * sin(a), 0.048 + rim(a) * 0.67, 0.224 * cos(a)];
         stud(s, p, 0.018);

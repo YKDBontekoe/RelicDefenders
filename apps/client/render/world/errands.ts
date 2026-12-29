@@ -19,9 +19,11 @@ import {
   sin,
   TAU,
 } from '../core/sculpt';
+import { coatHem } from '../actors/uniforms';
 import { J } from '../actors/costumes';
+import { blinkAt } from '../core/blink';
 import { joint } from '../actors/actors';
-import { expressionKeys, speakingJoint } from '../actors/faces';
+import { eyePose, expressionKeys, speakingJoint } from '../actors/faces';
 import { handwork } from './instruments';
 import { angleTo, visitors, type Passerby } from './square';
 import { cast } from './trades';
@@ -114,11 +116,31 @@ function carry(p: Passerby, t: number, bob: number, swing: number, weight: numbe
   }
   return { left, right, tool };
 }
-export function visitorPose(p: Passerby, root: M, time: number, viewer?: { x: number; z: number }) {
+function focusPitch(job: (typeof visitors)[number]['trade']) {
+  switch (job) {
+    case 'player':
+      return -0.18;
+    case 'pupil':
+      return -0.49;
+    case 'scholar':
+      return 0.42;
+    case 'keeper':
+      return 0.071;
+    default:
+      return 0;
+  }
+}
+export function visitorPose(
+  p: Passerby,
+  root: M,
+  time: number,
+  viewer?: { x: number; z: number },
+  still = false,
+) {
   const { id, speed } = p;
   const a = cast[id],
     job = visitors[id].trade;
-  const t = time + (job === 'player' ? 0 : id * 1.222);
+  const t = (still ? 0 : time) + (job === 'player' ? 0 : id * 1.222);
   const near = viewer ? clamp((3.45 - hypot(viewer.x - p.x, viewer.z - p.z)) * 0.72) : 0;
   const toward = viewer ? angleTo(p.yaw, atan2(viewer.x - p.x, viewer.z - p.z)) : 0;
   const attention = near * clamp((2.61 - abs(toward)) * 1.33);
@@ -134,16 +156,7 @@ export function visitorPose(p: Passerby, root: M, time: number, viewer?: { x: nu
     0.036 * speed + 0.012 * breath + (job === 'scholar' ? 0.076 : job === 'porter' ? -0.069 : 0);
   const hips = T(shift, 0.916 + bob + 0.007 * breath, 0, -0.071 * sin(phase) * motion, 0, shift);
   const torso = multiply(hips, T(0, 0.096, 0, twist, forward, -shift));
-  const interest =
-    job === 'player'
-      ? -0.18
-      : job === 'pupil'
-        ? -0.49
-        : job === 'scholar'
-          ? 0.42
-          : job === 'keeper'
-            ? 0.071
-            : 0;
+  const interest = focusPitch(job);
   const gaze = mix(interest + 0.047 * sin(t * 3.71), 0.031 + 0.077 * sin(t * 6.37), attention);
   const head = multiply(
     torso,
@@ -166,13 +179,24 @@ export function visitorPose(p: Passerby, root: M, time: number, viewer?: { x: nu
   set(J.torso, torso);
   set(J.head, head);
   set(J.belt, hips);
+  set(
+    coatHem,
+    multiply(
+      hips,
+      T(0, 0, 0, -0.054 * sin(phase - 0.51) * motion, 0.058 * motion + 0.008 * breath, -0.68 * shift),
+    ),
+  );
   set(J.tail, multiply(hips, T(0, 0, 0, 0.36 * sin(t * 2.2), 0.183 * cos(t * 2.783))));
-  const blink = clamp(1 - abs((t % 3.875) - 1.77) / 0.101);
-  const eyes = multiply(head, T(0, 0, 0, 0, 0, 0, 1, 1 - 0.92 * blink, 1));
-  set(J.eyes, eyes);
-  set(expressionKeys.pupils, eyes);
-  set(expressionKeys.left, head);
-  set(expressionKeys.right, head);
+  const blink = still ? 0 : blinkAt(id, t);
+  const dart = 0.0012 * Math.tanh(3.12 * sin(t * 1.83 + id)) * (1 - attention);
+  const eyes = eyePose(head, blink, dart + 0.0014 * glance, 0.00043 * breath);
+  set(J.eyes, eyes.lower);
+  set(expressionKeys.blink, eyes.upper);
+  set(expressionKeys.pupils, eyes.gaze);
+  for (const d of sides) {
+    const lift = 0.0022 * attention * (1 + 0.4 * d) + 0.00094 * breath - 0.0014 * blink;
+    set(d < 0 ? expressionKeys.left : expressionKeys.right, multiply(head, T(0, lift, 0)));
+  }
   const words = (attention + 0.52 * p.rest) * (0.4 + 0.35 * sin(t * 14.173) + 0.151 * cos(t * 22.87));
   set(expressionKeys.jaw, multiply(head, T(0, -0.005 * words, 0)));
   set(

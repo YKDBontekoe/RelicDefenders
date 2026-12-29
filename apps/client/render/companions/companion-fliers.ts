@@ -21,6 +21,8 @@ import { flute, strand, piping } from '../actors/tailor';
 import { arc, brass, cog } from '../actors/weapons';
 
 import { type Coat, B, H, wingOrigin, rump, gold, pearl, oval, eye, accessory } from './companion-kit';
+import { coverts, eyespot, rayMarkings } from './companion-finish';
+
 export function wings(s: Sculpt, p: Coat) {
   const { id, main, dark, light, accent, age } = p;
   for (const d of sides)
@@ -56,7 +58,7 @@ export function wings(s: Sculpt, p: Coat) {
                 (u, v) =>
                   tint(
                     v > 0.874 ? dark : blend(accent, light, 0.458 * v),
-                    0.657 + 0.374 * sin(PI * u) - 0.228 * v,
+                    0.691 + 0.303 * sin(PI * u) - 0.166 * v + 0.111 * cos(PI * (4 * u + 1.63 * v)),
                   ),
                 Mat.Skin,
               );
@@ -64,11 +66,11 @@ export function wings(s: Sculpt, p: Coat) {
             for (let i = 1; i < 5; i++) {
               const a = elbows[i],
                 b = tips[i];
-              flute(s, [a, lerp(a, b, 0.352), b], (t) => 0.024 * (1 - t * 0.845), main, Mat.Paint);
-              s.rod(b, sum(b, [0.021, -0.063, -0.004]), 0.013, light, Mat.Paint, 0.002);
+              flute(s, [a, lerp(a, b, 0.352), b], (t) => 0.024 * (1 - t * 0.845), main, Mat.Scale);
+              s.rod(b, sum(b, [0.021, -0.063, -0.004]), 0.013, light, Mat.Scale, 0.002);
               if (s.detail) oval(s, lerp(a, b, 0.126), [0.029, 0.018, 0.028], brass, Mat.Brass);
             }
-            flute(s, elbows, (t) => 0.047 * (1 - 0.79 * t), main, Mat.Paint);
+            flute(s, elbows, (t) => 0.047 * (1 - 0.79 * t), main, Mat.Scale);
             for (let i = 0; i <= age; i++)
               s.rod(
                 elbows[2 + i],
@@ -119,11 +121,7 @@ export function wings(s: Sculpt, p: Coat) {
               }
               for (const u of [0.286, 0.487, 0.676]) {
                 if (!s.detail && u !== 0.487) continue;
-                const a = sum(arc(u, 0.613), [0, 0, 0.008]);
-                const k = (u === 0.487 ? 0.071 : 0.034) * (top ? 1 : 0.76);
-                oval(s, a, [k, k, 0.017], dark, Mat.Paint);
-                oval(s, a, [k * 0.762, k * 0.762, 0.026], light, Mat.Crystal);
-                if (s.detail) oval(s, a, [k * 0.531, k * 0.531, 0.033], main, Mat.Crystal);
+                eyespot(s, p, arc, u, top);
               }
               if (!top) {
                 const end = arc(0.273, 0.92);
@@ -239,7 +237,7 @@ export function wings(s: Sculpt, p: Coat) {
                         : i % 2
                           ? main
                           : dark,
-                  Mat.Fur,
+                  Mat.Feather,
                   0.27,
                   [0, 0, 1],
                   8,
@@ -272,6 +270,7 @@ export function wings(s: Sculpt, p: Coat) {
                 }
               }
             }
+            coverts(s, p);
             for (let i = 0; i < 4; i++) {
               const root: V = [0.129 * i, 0.071 + 0.031 * i, 0.077];
               const tip: V = [0.168 + 0.104 * i, -0.038 + 0.032 * i, 0.099];
@@ -282,7 +281,7 @@ export function wings(s: Sculpt, p: Coat) {
                 i % 2 ? main : owl ? dark : light,
                 [0, 0, 1],
                 0.247,
-                owl ? Mat.Brass : Mat.Fur,
+                owl ? Mat.Gilt : Mat.Feather,
               );
             }
             if (owl)
@@ -300,7 +299,7 @@ export function bird(s: Sculpt, p: Coat, acc: number) {
   const { id, main, dark, light, accent, eye: iris, age } = p;
   const owl = id === CompanionId.MechanicalOwl,
     phoenix = id === CompanionId.Phoenix;
-  const mat = owl ? Mat.Brass : Mat.Fur;
+  const mat = owl ? Mat.Gilt : Mat.Feather;
   const finch = !owl && !phoenix;
   oval(s, [0, 0.396, -0.025], [phoenix ? 0.192 : 0.226, 0.226, phoenix ? 0.301 : 0.256], dark, mat, main);
   oval(s, [0, 0.356, 0.119], [phoenix ? 0.149 : 0.169, 0.177, 0.143], main, mat, light);
@@ -481,7 +480,7 @@ export function bird(s: Sculpt, p: Coat, acc: number) {
               0.069,
               dark,
             );
-          eye(s, [d * 0.122, 0.018, 0.227], iris, d, finch ? 0.056 : 0.049, finch ? 1.071 : 0.963);
+          eye(s, [d * 0.122, 0.018, 0.227], p, d, finch ? 0.056 : 0.049, finch ? 1.071 : 0.963);
           for (let j = 0; j < (phoenix ? 3 : 2); j++) {
             const root: V = [d * 0.157, -0.026 - 0.04 * j, 0.147];
             strand(
@@ -578,7 +577,7 @@ export function bird(s: Sculpt, p: Coat, acc: number) {
   wings(s, p);
 }
 export function spirit(s: Sculpt, p: Coat, acc: number) {
-  const { id, main, dark, light, accent, eye: iris, age } = p;
+  const { id, main, dark, light, accent, age } = p;
   wings(s, p);
   if (id === CompanionId.GlassMoth) {
     oval(s, [0, 0.406, 0], [0.147, 0.196, 0.183], dark, Mat.Fur, main);
@@ -614,7 +613,7 @@ export function spirit(s: Sculpt, p: Coat, acc: number) {
         Mat.Paint,
       );
       for (const d of sides) {
-        eye(s, [d * 0.109, 0.621, 0.352], iris, d, 0.058, 1.108);
+        eye(s, [d * 0.109, 0.621, 0.352], p, d, 0.058, 1.108);
         strand(
           s,
           [
@@ -660,94 +659,96 @@ export function spirit(s: Sculpt, p: Coat, acc: number) {
       }
       accessory(s, acc, p, 0.626, 0.213, 0.204);
     });
-  } else {
-    // The mantle and cephalic fins wrap around a pale underside.
-    oval(s, [0, 0.437, 0.036], [0.284, 0.118, 0.376], light, Mat.Crystal, main);
-    oval(s, [0, 0.491, 0.061], [0.234, 0.095, 0.321], dark, Mat.Paint, main);
+  } else ray(s, p, acc);
+}
+function ray(s: Sculpt, p: Coat, acc: number) {
+  const { main, dark, light, accent, age } = p;
+  // The mantle and cephalic fins wrap around a pale underside.
+  oval(s, [0, 0.437, 0.036], [0.284, 0.118, 0.376], light, Mat.Crystal, main);
+  oval(s, [0, 0.491, 0.061], [0.234, 0.095, 0.321], dark, Mat.Paint, main);
+  flute(
+    s,
+    [
+      [-0.088, 0.443, 0.393],
+      [0, 0.426, 0.412],
+      [0.088, 0.443, 0.393],
+    ],
+    0.008,
+    dark,
+    Mat.Paint,
+  );
+  for (const d of sides) {
+    rayMarkings(s, p, d);
+    eye(s, [d * 0.153, 0.494, 0.341], p, d, 0.046, 0.947);
+    for (let j = 0; j < 3; j++) {
+      const a: V = [0.031 * d, 0.567, 0.217 - j * 0.128];
+      strand(
+        s,
+        [a, sum(a, [0.084 * d, -0.001, -0.023]), sum(a, [0.166 * d, -0.039, -0.109])],
+        0.016,
+        j === 1 ? accent : light,
+        [0, 1, 0],
+        0.351,
+        Mat.Crystal,
+      );
+    }
+    if (s.detail)
+      for (let j = 0; j < 4; j++) {
+        const a: V = [0.038 * d, 0.321, 0.092 - j * 0.039];
+        flute(
+          s,
+          [a, sum(a, [d * 0.046, -0.002, 0.019]), sum(a, [0.094 * d, 0.014, -0.014])],
+          0.007,
+          main,
+          Mat.Paint,
+        );
+      }
     flute(
       s,
       [
-        [-0.088, 0.443, 0.393],
-        [0, 0.426, 0.412],
-        [0.088, 0.443, 0.393],
+        [0.129 * d, 0.433, 0.296],
+        [0.177 * d, 0.412, 0.431],
+        [0.234 * d, 0.417, 0.524],
+        [0.253 * d, 0.511, 0.583],
       ],
-      0.008,
-      dark,
-      Mat.Paint,
+      (t) => 0.086 * (1 - 0.97 * t),
+      light,
+      Mat.Crystal,
+      0.393,
+      [0, 1, 0],
     );
-    for (const d of sides) {
-      eye(s, [d * 0.153, 0.494, 0.341], iris, d, 0.046, 0.947);
-      for (let j = 0; j < 3; j++) {
-        const a: V = [0.031 * d, 0.567, 0.217 - j * 0.128];
-        strand(
-          s,
-          [a, sum(a, [0.084 * d, -0.001, -0.023]), sum(a, [0.166 * d, -0.039, -0.109])],
-          0.016,
-          j === 1 ? accent : light,
-          [0, 1, 0],
-          0.351,
-          Mat.Crystal,
-        );
-      }
-      if (s.detail)
-        for (let j = 0; j < 4; j++) {
-          const a: V = [0.038 * d, 0.321, 0.092 - j * 0.039];
-          flute(
-            s,
-            [a, sum(a, [d * 0.046, -0.002, 0.019]), sum(a, [0.094 * d, 0.014, -0.014])],
-            0.007,
-            main,
-            Mat.Paint,
-          );
-        }
-      flute(
-        s,
-        [
-          [0.129 * d, 0.433, 0.296],
-          [0.177 * d, 0.412, 0.431],
-          [0.234 * d, 0.417, 0.524],
-          [0.253 * d, 0.511, 0.583],
-        ],
-        (t) => 0.086 * (1 - 0.97 * t),
-        light,
-        Mat.Crystal,
-        0.393,
-        [0, 1, 0],
-      );
-    }
-    s.bind(B.tail, () => {
-      const path: V[] = [
-        [0, 0.432, -0.181],
-        [0.076, 0.465, -0.51],
-        [0, 0.382, -0.716],
-        [-0.103, 0.476, -0.843],
-        [0, 0.569, -1.106],
-      ];
-      flute(
-        s,
-        path,
-        (t) => 0.108 * (1 - 0.912 * t ** 0.516),
-        (_, v) => blend(main, accent, v),
-        Mat.Crystal,
-        0.63,
-        [0, 1, 0],
-        10,
-        4,
-      );
-      s.crystal(path[4], 0.044, 0.143, accent, Mat.Light);
-      for (const d of sides)
-        strand(
-          s,
-          [path[2], sum(path[3], [d * 0.079, 0.014, 0]), sum(path[4], [d * 0.112, 0.057, -0.122])],
-          0.043,
-          light,
-          [0, 1, 0],
-          0.331,
-          Mat.Crystal,
-        );
-    });
-    for (let i = 0; i <= age; i++)
-      s.crystal([0, 0.587, 0.146 - 0.138 * i], 0.045, 0.123, accent, Mat.Light, 4);
-    accessory(s, acc, p, 0.419, 0.101, 0.224);
   }
+  s.bind(B.tail, () => {
+    const path: V[] = [
+      [0, 0.432, -0.181],
+      [0.076, 0.465, -0.51],
+      [0, 0.382, -0.716],
+      [-0.103, 0.476, -0.843],
+      [0, 0.569, -1.106],
+    ];
+    flute(
+      s,
+      path,
+      (t) => 0.108 * (1 - 0.912 * t ** 0.516),
+      (_, v) => blend(main, accent, v),
+      Mat.Crystal,
+      0.63,
+      [0, 1, 0],
+      10,
+      4,
+    );
+    s.crystal(path[4], 0.044, 0.143, accent, Mat.Light);
+    for (const d of sides)
+      strand(
+        s,
+        [path[2], sum(path[3], [d * 0.079, 0.014, 0]), sum(path[4], [d * 0.112, 0.057, -0.122])],
+        0.043,
+        light,
+        [0, 1, 0],
+        0.331,
+        Mat.Crystal,
+      );
+  });
+  for (let i = 0; i <= age; i++) s.crystal([0, 0.587, 0.146 - 0.138 * i], 0.045, 0.123, accent, Mat.Light, 4);
+  accessory(s, acc, p, 0.419, 0.101, 0.224);
 }

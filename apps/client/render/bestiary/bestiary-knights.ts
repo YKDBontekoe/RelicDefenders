@@ -1,3 +1,4 @@
+import { plume, setting } from '../core/relief';
 import { EnemyId, BossId } from '../../../../packages/content/ids';
 import {
   type Sculpt,
@@ -286,8 +287,66 @@ function helm(s: Sculpt, role: Regiment) {
   );
 }
 
+function heraldry(s: Sculpt, role: Regiment) {
+  const { shell, trim, eye, field } = uniforms[role];
+  const big = leader(role);
+  const frost = role === 'frost';
+  const arms = role === 'king' ? 5 : 3;
+  for (const d of sides) {
+    for (let i = 0; i < arms; i++) {
+      const t = i / (arms - 1);
+      const a: V = [d * (0.026 + 0.029 * t), 1.127 + 0.099 * t, 0.278 + 0.009 * t];
+      const b: V = [d * (0.133 + 0.029 * t), 1.109 + 0.157 * t, 0.294 - 0.007 * t];
+      const tip: V = [d * (0.208 + 0.106 * t), 1.174 + 0.209 * t, 0.223 - 0.085 * t];
+      plume(
+        s,
+        a,
+        b,
+        tip,
+        0.029,
+        [d * 0.5, 0.102, 1],
+        shell,
+        i === 0 || i === arms - 1 ? trim : role === 'marshal' ? eye : edge,
+        frost ? Mat.Scale : Mat.Gilt,
+      );
+    }
+  }
+  if (big) {
+    // The full-length pleats spread away from the backs of the boots.
+    const hem = (u: number, t: number): V => {
+      const x = 2 * u - 1;
+      const pleat = cos(16 * PI * u + 0.622 * t);
+      return [
+        x * (0.388 - 0.186 * t),
+        1.414 * t + (0.236 + 0.132 * x * x + 0.03 * pleat) * (1 - t),
+        -0.216 - 0.257 * (1 - t) ** 0.78 + 0.062 * x * x + (0.013 + 0.032 * (1 - t)) * pleat,
+      ];
+    };
+    s.patch(
+      48,
+      10,
+      hem,
+      (u, t) => tint(field, 0.72 + 0.163 * cos(16 * PI * u + 0.622 * t) + 0.146 * t),
+      Mat.Cloth,
+    );
+    s.patch(
+      48,
+      1,
+      (u, v) => {
+        const q = hem(u, 0.019 + 0.021 * v);
+        q[2] -= 0.005;
+        return q;
+      },
+      (_u, v) => (v === 0 ? trim : gold),
+      Mat.Gilt,
+    );
+    for (const d of sides) setting(s, [d * 0.173, 1.306, 0.263], 0.035, trim, eye, 5);
+  }
+  if (role !== 'king') setting(s, [0, 1.196, 0.306], 0.087, trim, eye, 4);
+}
+
 function breastplate(s: Sculpt, role: Regiment) {
-  const { shell, trim, field, eye } = uniforms[role],
+  const { shell, trim, field } = uniforms[role],
     big = leader(role),
     scale = big ? 1.184 : 1;
   const pale = blend(shell, edge, 0.59);
@@ -382,7 +441,7 @@ function breastplate(s: Sculpt, role: Regiment) {
           6,
           iron,
         );
-        s.crystal([0, 1.2, 0.298], 0.033, 0.169, eye, Mat.Light, 4);
+        heraldry(s, role);
         belt(s, [0, 0.791, -0.046], 0.257, 0.206, 0.107, leather, Mat.Cloth, -0.038);
         for (const d of sides)
           belt(s, [0, 0.791 + d * 0.047, -0.044], 0.267, 0.212, 0.018, trim, Mat.Brass, -0.038);
@@ -454,6 +513,23 @@ function armorArms(s: Sculpt, role: Regiment) {
               }
             }
           }
+          if (s.detail) {
+            for (let j = 0; j < 3; j++) {
+              const x = d * (j - 1) * 0.103;
+              plume(
+                s,
+                [0.44 * x, 0.174, 0.083],
+                [x, 0.149, 0.212],
+                [1.44 * x, 0.032, 0.253 - 0.039 * Math.abs(j - 1)],
+                0.064,
+                [0, 0.36, 1],
+                shell,
+                j === 1 ? trim : pale,
+                Mat.Metal,
+              );
+            }
+            setting(s, [0, 0.085, 0.244], 0.044, trim, eye, big ? 6 : 4);
+          }
           if (big || role === 'frost') {
             for (let j = 0; j < 3; j++) {
               const x = d * (j - 0.71) * 0.12;
@@ -473,48 +549,7 @@ function armorArms(s: Sculpt, role: Regiment) {
         },
       );
     });
-    s.bind(J.elbow + i, () => {
-      const a = lerp(elbow, hand, 0.166);
-      s.rod(elbow, hand, 0.101, black, Mat.Cloth, 0.08);
-      s.rod(a, lerp(elbow, hand, 0.827), 0.144, pale, Mat.Metal, 0.092, 10, true);
-      if (s.detail) {
-        for (const j of [0.103, 0.27, 0.745]) {
-          const r = 0.161 - 0.067 * j;
-          s.rod(
-            lerp(elbow, hand, j),
-            lerp(elbow, hand, j + 0.11),
-            r,
-            j === 0.27 ? shell : trim,
-            Mat.Brass,
-            r * 0.949,
-            10,
-            true,
-          );
-        }
-      }
-    });
-    s.bind(J.palm + i, () =>
-      s.group(T(...hand), () => {
-        s.oval(O, [0.108, 0.112, 0.096], iron, Mat.Metal, 8, 6, true, shell);
-        if (s.detail)
-          for (let k = 0; k < 4; k++) {
-            const h = 0.063 - k * 0.041;
-            sweep(
-              s,
-              [
-                [d * 0.082, h, 0.004, 0.024],
-                [d * 0.068, h, 0.064, 0.027],
-                [d * 0.004, h, 0.096, 0.027],
-                [-d * 0.036, h, 0.057, 0.024],
-              ],
-              shell,
-              Mat.Metal,
-              6,
-              pale,
-            );
-          }
-      }),
-    );
+    gauntlet(s, i, d, role, pale, elbow, hand);
   }
 }
 /** The shield is built in a separate joint, so magnetic attacks and
@@ -1051,6 +1086,52 @@ function furnaceShield(s: Sculpt) {
           iron,
         );
       }
+    }),
+  );
+}
+
+function gauntlet(s: Sculpt, i: number, d: number, role: Regiment, pale: number, elbow: V, hand: V) {
+  const { shell, trim } = uniforms[role];
+  s.bind(J.elbow + i, () => {
+    const a = lerp(elbow, hand, 0.166);
+    s.rod(elbow, hand, 0.101, black, Mat.Cloth, 0.08);
+    s.rod(a, lerp(elbow, hand, 0.827), 0.144, pale, Mat.Metal, 0.092, 10, true);
+    if (s.detail) {
+      for (const j of [0.103, 0.27, 0.745]) {
+        const r = 0.161 - 0.067 * j;
+        s.rod(
+          lerp(elbow, hand, j),
+          lerp(elbow, hand, j + 0.11),
+          r,
+          j === 0.27 ? shell : trim,
+          Mat.Brass,
+          r * 0.949,
+          10,
+          true,
+        );
+      }
+    }
+  });
+  s.bind(J.palm + i, () =>
+    s.group(T(...hand), () => {
+      s.oval(O, [0.108, 0.112, 0.096], iron, Mat.Metal, 8, 6, true, shell);
+      if (s.detail)
+        for (let k = 0; k < 4; k++) {
+          const h = 0.063 - k * 0.041;
+          sweep(
+            s,
+            [
+              [d * 0.082, h, 0.004, 0.024],
+              [d * 0.068, h, 0.064, 0.027],
+              [d * 0.004, h, 0.096, 0.027],
+              [-d * 0.036, h, 0.057, 0.024],
+            ],
+            shell,
+            Mat.Metal,
+            6,
+            pale,
+          );
+        }
     }),
   );
 }

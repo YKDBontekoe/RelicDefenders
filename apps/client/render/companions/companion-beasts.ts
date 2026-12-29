@@ -18,6 +18,7 @@ import {
   abs,
 } from '../core/sculpt';
 import { flute, strand, curve } from '../actors/tailor';
+import { facialCoat } from './companion-finish';
 import { brass } from '../actors/weapons';
 
 import { type Coat, B, H, rump, black, peach, pearl, quadruped, oval, eye, accessory } from './companion-kit';
@@ -331,8 +332,85 @@ function muzzle(s: Sculpt, p: Coat) {
   if (otter || wolf) oval(s, [0, -0.139, z + 0.036], [0.025, 0.023, 0.017], peach, Mat.Skin);
 }
 
+function marking(s: Sculpt, p: Coat) {
+  const { id, dark, light } = p;
+  const wolf = id === CompanionId.ThunderWolf,
+    fox = id === CompanionId.SpiritFox;
+  // Different crest silhouettes are visible while the pet looks directly forward.
+  if (id === CompanionId.MossStag) {
+    for (const d of sides) {
+      for (let j = 0; j < 3; j++)
+        s.oval(
+          [d * (0.038 + 0.017 * j), 0.081 + 0.034 * j, 0.204 - 0.019 * j],
+          [0.014, 0.015, 0.01],
+          light,
+          Mat.Fur,
+          6,
+          4,
+        );
+    }
+  } else if (fox) {
+    strand(
+      s,
+      [
+        [0, 0.035, 0.218],
+        [0, 0.121, 0.188],
+        [0, 0.214, 0.06],
+      ],
+      0.039,
+      light,
+    );
+    for (const d of sides) {
+      strand(
+        s,
+        [
+          [0, 0.113, 0.194],
+          [0.038 * d, 0.141, 0.163],
+          [0.052 * d, 0.186, 0.096],
+        ],
+        0.018,
+        light,
+      );
+      if (s.detail)
+        strand(
+          s,
+          [
+            [0.181 * d, -0.032, 0.138],
+            [0.206 * d, 0.008, 0.124],
+            [0.219 * d, 0.054, 0.103],
+          ],
+          0.018,
+          dark,
+        );
+    }
+  } else if (id === CompanionId.EmberLynx || wolf) {
+    for (const d of sides) {
+      const hue = wolf ? light : dark;
+      strand(
+        s,
+        [
+          [0.019 * d, 0.106, 0.189],
+          [0.076 * d, 0.187, 0.101],
+          [0.083 * d, 0.221, -0.007],
+        ],
+        0.025,
+        hue,
+      );
+      strand(
+        s,
+        [
+          [0.124 * d, 0.115, 0.153],
+          [0.166 * d, 0.131, 0.102],
+          [0.203 * d, 0.114, 0.043],
+        ],
+        0.019,
+        hue,
+      );
+    }
+  }
+}
 export function face(s: Sculpt, p: Coat, acc: number) {
-  const { id, main, dark, light, accent, eye: iris, age } = p;
+  const { id, main, dark, light, accent, age } = p;
   s.bind(B.head, () =>
     s.group(
       T(
@@ -356,9 +434,10 @@ export function face(s: Sculpt, p: Coat, acc: number) {
           otter = id === CompanionId.TideOtter,
           fox = id === CompanionId.SpiritFox;
         const r = dragon ? 0.26 : fox ? 0.239 : 0.248,
-          fur = dragon ? Mat.Paint : Mat.Fur;
+          fur = dragon ? Mat.Scale : Mat.Fur;
         oval(s, O, [r, 0.216, 0.224], tint(main, 0.71), fur, tint(main, 1.15));
         crown(s, p);
+        facialCoat(s, p);
         for (const d of sides) {
           const cheek: V = [(dragon ? 0.129 : 0.101) * d, -0.103, 0.112];
           oval(s, cheek, [otter ? 0.135 : 0.109, 0.072, 0.092], dragon ? main : light, fur);
@@ -377,7 +456,7 @@ export function face(s: Sculpt, p: Coat, acc: number) {
           eye(
             s,
             [(dragon ? 0.136 : 0.129) * d, 0.015, 0.19],
-            iris,
+            p,
             d,
             otter ? 0.048 : dragon ? 0.063 : 0.055,
             dragon || id === CompanionId.MossStag ? 1.12 : wolf ? 0.872 : 1.048,
@@ -410,78 +489,7 @@ export function face(s: Sculpt, p: Coat, acc: number) {
           }
         } else {
           muzzle(s, p);
-          // Different crest silhouettes are visible while the pet looks directly forward.
-          if (id === CompanionId.MossStag) {
-            for (const d of sides) {
-              for (let j = 0; j < 3; j++)
-                s.oval(
-                  [d * (0.038 + 0.017 * j), 0.081 + 0.034 * j, 0.204 - 0.019 * j],
-                  [0.014, 0.015, 0.01],
-                  light,
-                  Mat.Fur,
-                  6,
-                  4,
-                );
-            }
-          } else if (fox) {
-            strand(
-              s,
-              [
-                [0, 0.035, 0.218],
-                [0, 0.121, 0.188],
-                [0, 0.214, 0.06],
-              ],
-              0.039,
-              light,
-            );
-            for (const d of sides) {
-              strand(
-                s,
-                [
-                  [0, 0.113, 0.194],
-                  [0.038 * d, 0.141, 0.163],
-                  [0.052 * d, 0.186, 0.096],
-                ],
-                0.018,
-                light,
-              );
-              if (s.detail)
-                strand(
-                  s,
-                  [
-                    [0.181 * d, -0.032, 0.138],
-                    [0.206 * d, 0.008, 0.124],
-                    [0.219 * d, 0.054, 0.103],
-                  ],
-                  0.018,
-                  dark,
-                );
-            }
-          } else if (id === CompanionId.EmberLynx || wolf) {
-            for (const d of sides) {
-              const hue = wolf ? light : dark;
-              strand(
-                s,
-                [
-                  [0.019 * d, 0.106, 0.189],
-                  [0.076 * d, 0.187, 0.101],
-                  [0.083 * d, 0.221, -0.007],
-                ],
-                0.025,
-                hue,
-              );
-              strand(
-                s,
-                [
-                  [0.124 * d, 0.115, 0.153],
-                  [0.166 * d, 0.131, 0.102],
-                  [0.203 * d, 0.114, 0.043],
-                ],
-                0.019,
-                hue,
-              );
-            }
-          }
+          marking(s, p);
           if (!otter && age && acc !== AccessoryId.Circlet && acc !== AccessoryId.Goggles) {
             s.crystal([0, 0.119, 0.19], 0.027, 0.084, brass, Mat.Brass, 4);
             s.crystal([0, 0.119, 0.21], 0.017, 0.049, accent, Mat.Light, 4);
@@ -522,7 +530,7 @@ function legs(s: Sculpt, p: Coat) {
           (t) => r * (t < 0.223 ? 0.201 + 1.261 * sin(t * 7.042) : 1.739 - 1.09 * t + 0.121 * sin(t * TAU)),
           (_, v) =>
             v > 0.71 ? (id === CompanionId.SpiritFox || stag ? dark : light) : tint(main, 0.997 - 0.09 * v),
-          dragon ? Mat.Paint : Mat.Fur,
+          dragon ? Mat.Scale : Mat.Fur,
           1,
           [1, 0, 0],
           8,
@@ -548,7 +556,7 @@ function legs(s: Sculpt, p: Coat) {
             sum(foot, [0, 0.003, 0.026]),
             [r * 1.086, 0.062, r * 1.275],
             arm ? main : id === CompanionId.SpiritFox ? dark : light,
-            dragon ? Mat.Paint : Mat.Fur,
+            dragon ? Mat.Scale : Mat.Fur,
           );
           if (s.detail)
             for (let k = -1; k <= 1; k++) {
@@ -596,7 +604,7 @@ export function body(s: Sculpt, p: Coat) {
   const { id, main, dark, light, accent, age } = p;
   const dragon = id === CompanionId.BabyDragon,
     otter = id === CompanionId.TideOtter;
-  const material = dragon ? Mat.Paint : Mat.Fur;
+  const material = dragon ? Mat.Scale : Mat.Fur;
   const width = dragon
     ? 0.249
     : otter
@@ -816,7 +824,7 @@ function tail(s: Sculpt, p: Coat) {
         if (wolf) return t > 0.84 ? accent : t > 0.57 ? light : main;
         return t > 0.716 ? dark : t > 0.54 ? light : main;
       },
-      dragon ? Mat.Paint : Mat.Fur,
+      dragon ? Mat.Scale : Mat.Fur,
       otter ? 0.58 : 0.949,
       [0, 1, 0],
       s.detail === 2 ? 14 : 10,

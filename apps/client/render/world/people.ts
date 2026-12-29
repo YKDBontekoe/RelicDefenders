@@ -1,4 +1,4 @@
-import { SpeciesId, BodyId } from '../../../../packages/progression/catalog';
+import { BodyId } from '../../../../packages/progression/catalog';
 import { FacilityId } from '../../../../packages/content/facilities';
 import type { Director } from '../core/camera';
 import type { Environment, Stage } from '../core/pipeline';
@@ -28,8 +28,9 @@ import {
 import { staff, staffFloor, type CastMember } from '../actors/portraits';
 import { J } from '../actors/costumes';
 import { joint } from '../actors/actors';
-import { expressionKeys, speakingJoint } from '../actors/faces';
-import { staffModel } from '../actors/uniforms';
+import { blinkAt } from '../core/blink';
+import { expressionKeys, speakingJoint, eyePose } from '../actors/faces';
+import { staffModel, coatHem } from '../actors/uniforms';
 import { handwork } from './instruments';
 import { halo, contact, mote, line } from './ambient';
 import { edge, ember, arc } from '../actors/weapons';
@@ -399,26 +400,16 @@ export function staffPose(
   }
   set(J.torso, torso);
   set(J.head, head);
-  const cycle = (t + id * 0.411) % 6.511;
-  const blink =
-    q *
-    max(
-      clamp(1 - abs(cycle - 3.031) / 0.134),
-      clamp(1 - abs(cycle - 5.809) / 0.107),
-      clamp(1 - abs(cycle - 6.152) / 0.144) * 0.837,
-    );
-  const eyelid =
-    (member.appearance.species === SpeciesId.Dwarf ? 0.79 : 0.937) *
-    (0.922 + 0.078 * intent) *
-    (1 - 0.94 * blink);
-  const eyelids = T(0, 0.001 * blink, 0, 0, 0, 0, 1, eyelid, 1);
-  set(J.eyes, multiply(head, eyelids));
+  const blink = q * blinkAt(id, t);
   // Rapid eye movements alternate between the visitor's face and the object
   // in the artisan's hand. Small head movements follow with a longer period.
   const saccade = smooth(2.4 * sin(t * 1.564) - 0.362) - smooth(2.831 * cos(t * 1.1) - 1.133);
   const dx = 0.00117 * saccade * q + 0.00168 * look * glance - 0.00053;
   const dy = 0.00084 * (intent - listen) - 0.00103 * look * listen;
-  set(expressionKeys.pupils, multiply(multiply(head, eyelids), T(dx, dy, 0)));
+  const eyes = eyePose(head, max(blink, 0.048 * listen), dx, dy);
+  set(J.eyes, eyes.lower);
+  set(expressionKeys.blink, eyes.upper);
+  set(expressionKeys.pupils, eyes.gaze);
   const syllable = 0.571 + 0.283 * sin(t * 17.461) + 0.146 * cos(t * 24.719);
   const speech = look * q * syllable * smooth(0.72 + 0.688 * sin(1.617 * t));
   const blinkBrow = 0.0014 * blink;
@@ -454,6 +445,7 @@ export function staffPose(
     set(d < 0 ? 32 : 33, multiply(hand, multiply(pivot, rotate)));
   }
   set(J.belt, hips);
+  set(coatHem, multiply(hips, T(0, 0, 0, -0.021 * sway, 0.009 * breath, -0.014 * sway)));
   set(J.tail, multiply(hips, T(0, 0, 0, 0.43 * sway, 0.111 * breath)));
   set(handwork.main, a.tool);
   set(handwork.moving, a.motion);

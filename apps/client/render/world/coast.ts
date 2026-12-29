@@ -1,3 +1,4 @@
+import { blinkAt } from '../core/blink';
 import type { Solid } from '../../../../packages/content/layout';
 import type { Stage } from '../core/pipeline';
 import {
@@ -7,6 +8,7 @@ import {
   O,
   Mat,
   TAU,
+  PI,
   sin,
   cos,
   multiply,
@@ -123,23 +125,44 @@ export function shoals(s: Sculpt) {
 }
 
 function gull(s: Sculpt) {
-  s.oval(O, [0.103, 0.082, 0.298], 0xeddfcf, Mat.Fur, 6, 4);
-  s.rod([0, 0.039, 0.171], [0, 0.081, 0.334], 0.078, 0xfcf5d6, Mat.Fur, 0.062, 6);
-  s.rod([0, 0.078, 0.341], [0, 0.059, 0.457], 0.038, 0xd78f32, Mat.Brass, 0.006, 5);
-  s.tri([-0.162, 0.098, -0.437], [0.162, 0.098, -0.437], [0, 0, -0.081], 0xefe9e2, Mat.Fur);
-}
-
-function wing(s: Sculpt) {
-  s.quad([0, 0, -0.105], [0, 0, 0.123], [0.461, 0.136, 0.209], [0.483, 0.118, -0.039], 0xeee9e1, Mat.Fur);
-  s.quad(
-    [0.483, 0.118, -0.039],
-    [0.461, 0.136, 0.209],
-    [0.762, 0.041, 0.071],
-    [0.706, 0.047, -0.116],
-    0xb8c9cd,
-    Mat.Fur,
-  );
-  s.tri([0.706, 0.047, -0.116], [0.762, 0.041, 0.071], [1.047, -0.028, -0.197], 0x354062, Mat.Fur);
+  const cream = 0xf5ebdc,
+    ink = 0x303955;
+  s.oval(O, [0.103, 0.091, 0.298], 0xf0dbbd, Mat.Feather, 9, 6, true, cream);
+  s.rod([0, 0.039, 0.171], [0, 0.081, 0.334], 0.078, cream, Mat.Feather, 0.062, 7);
+  s.oval([0, 0.091, 0.31], [0.076, 0.071, 0.097], cream, Mat.Feather, 8, 5);
+  s.rod([0, 0.078, 0.369], [0, 0.064, 0.481], 0.032, 0xe7a534, Mat.Scale, 0.006, 5);
+  for (const [i, d] of sides.entries()) {
+    s.bind(3, () => s.oval([d * 0.058, 0.11, 0.356], [0.014, 0.017, 0.016], ink, Mat.Cornea, 6, 4));
+    for (let k = 0; k < 3; k++) {
+      const x = d * k * 0.047;
+      s.tri(
+        [x, 0.036, -0.149],
+        [x + d * 0.065, 0.021, -0.454 + k * 0.017],
+        [x - d * 0.016, 0.029, -0.466 + k * 0.011],
+        cream,
+        Mat.Feather,
+      );
+    }
+    s.bind(1 + i, () =>
+      s.patch(
+        10,
+        4,
+        (u, v) => {
+          const lift = sin(u * PI);
+          const z = 0.137 + 0.151 * lift - u * u * 0.283;
+          const chord = (0.203 + 0.168 * lift) * (1 - u ** 4);
+          const notch = v === 1 ? cos(10 * PI * u) * 0.024 : 0;
+          return [
+            d * (0.041 + 1.026 * u),
+            0.049 + 0.154 * lift - 0.059 * u + 0.043 * sin(v * PI),
+            z - v * chord + notch,
+          ];
+        },
+        (u, v) => (u > 0.71 ? ink : v > 0.74 ? 0xa9bbc6 : cream),
+        Mat.Feather,
+      ),
+    );
+  }
 }
 
 /** Wings hinge independently. A flock glides around the windmill well
@@ -158,18 +181,14 @@ export function gulls(stage: Stage, t: number, low: boolean) {
       0.313 * sin(t * 0.37 + i * 0.087),
       0.76 + i * 0.017,
     );
-    stage.draw('coastal gull', gull, fly, 0xffffff, 1, 'backdrop');
-    const flap = sin(t * 0.934 - i * 0.91);
-    const beat = flap > 0 ? sin(t * 9.137 + i * 1.358) * flap * 0.593 : 0;
-    for (const d of sides)
-      stage.draw(
-        'coastal gull wing',
-        wing,
-        multiply(fly, T(d * 0.034, 0.036, 0, 0, 0, beat * d, d, 1, 1)),
-        0xffffff,
-        1,
-        'backdrop',
-      );
+    const cycle = t * 9.137 + i * 1.358;
+    const flap = Math.max(0, sin(t * 0.934 - i * 0.91));
+    const beat = flap * (0.579 * sin(cycle) + 0.097 * sin(2 * cycle + 0.12));
+    const fold = 0.113 + 0.126 * flap * cos(cycle - 0.579);
+    const wing = (d: number) => multiply(fly, T(0, 0, 0, d * fold, 0, beat * d));
+    const blink = t === 0 ? 0 : blinkAt(i, t);
+    const eye = multiply(fly, T(0, 0.1 * blink, 0, 0, 0, 0, 1, 1 - 0.909 * blink, 1));
+    stage.draw('coastal gull', gull, fly, 0xffffff, 1, 'backdrop', [fly, wing(-1), wing(1), eye], 0);
   }
 }
 

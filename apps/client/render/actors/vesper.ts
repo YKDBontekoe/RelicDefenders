@@ -1,5 +1,6 @@
 import { type Sculpt, type V, Mat, O, PI, T, sides } from '../core/sculpt';
 import { handwork } from '../world/instruments';
+import { plume, setting } from '../core/relief';
 import { J } from './costumes';
 
 const velvet = 0x291937,
@@ -42,15 +43,29 @@ export function veiledHead(s: Sculpt) {
     }
     s.rod([0.13 * d, -0.033, 0.125], [0.149 * d, -0.161, 0.173], 0.003, brass, Mat.Brass);
     s.crystal([0.149 * d, -0.177, 0.172], 0.013, 0.064, light, Mat.Crystal);
+    for (let i = 0; i < 3; i++) {
+      const t = 0.052 * i;
+      plume(
+        s,
+        [d * (0.066 + t * 0.38), 0.167 - t * 1.31, 0.133],
+        [d * (0.187 + t * 0.19), 0.118 - t * 1.23, 0.096],
+        [d * (0.169 + t * 0.27), 0.006 - t * 1.48, -0.046],
+        0.036,
+        [d * 0.7, 0.2, 0.8],
+        plum,
+        brass,
+        Mat.Gilt,
+      );
+    }
     s.bind(J.eyes, () =>
       s.group(T(0.052 * d, 0.001, 0.162, 0, 0, d * 0.219), () => {
-        s.oval(O, [0.034, 0.012, 0.01], 0x9d37fd, Mat.Hot, 9, 4);
-        s.oval([0, 0, 0.009], [0.018, 0.006, 0.003], 0xffccfa, Mat.Light, 7, 4);
+        s.oval(O, [0.03, 0.014, 0.009], 0x8952e4, Mat.Cornea, 12, 6);
+        s.oval([0, 0, 0.007], [0.012, 0.012, 0.004], 0x28164b, Mat.Cornea, 9, 6);
+        s.oval([0.005, 0.004, 0.01], [0.005, 0.005, 0.0023], 0xfedbff, Mat.Light, 7, 4);
       }),
     );
   }
-  s.crystal([0, 0.124, 0.159], 0.023, 0.072, brass, Mat.Brass);
-  s.crystal([0, 0.123, 0.172], 0.012, 0.045, light, Mat.Crystal);
+  setting(s, [0, 0.129, 0.163], 0.038, brass, light, 4);
   for (let i = 0; i < 3; i++)
     s.group(T(0, -0.241 + 0.036 * i, 0.014, -0.15, 0.095, 0.134 * (i - 1), 1, 1, 0.883), () => {
       s.hoop(O, 0.183 - 0.013 * i, 0.038, i === 1 ? plum : velvet, Mat.Cloth, 15, 5);

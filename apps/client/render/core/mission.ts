@@ -81,6 +81,7 @@ interface Motion extends Stride {
   reloadTicks: number;
   pet?: V;
   petYaw?: number;
+  petDistance?: number;
 }
 function trackPeer(state: Motion, p: Player, snap: Mission['snapshot'], e: Environment) {
   state.release.sample(p, snap, e.dt);
@@ -603,6 +604,10 @@ function followHero(
   dest[1] = max(floor, (state.pet?.[1] ?? height) + smooth * (height - (state.pet?.[1] ?? height)));
   const direction = state.petYaw ?? yaw;
   state.petYaw = direction + smooth * atan2(sin(yaw - direction), cos(yaw - direction));
+  // Measure the smoothed companion, including turns around a stationary
+  // player. A snap to a new spawn must not advance a whole stride.
+  const travelled = state.pet && smooth < 1 ? hypot(dest[0] - state.pet[0], dest[2] - state.pet[2]) : 0;
+  state.petDistance = smooth === 1 ? 0 : (state.petDistance ?? 0) + travelled;
   state.pet = dest;
   if (hypot(...sub(camera.eye, dest)) > 1.514 && !camera.coversEntrance(dest, 0.46, 1.22))
     drawPet(stage, camera, e, dest, state.petYaw, pet, {
@@ -610,7 +615,8 @@ function followHero(
       scale: 0.731,
       hover: 0.784,
       phase: index * 0.662,
-      speed: state.speed,
+      distance: state.petDistance,
+      speed: e.dt > 0 ? travelled / e.dt : 0,
       cast,
       detail: near && !e.low ? 1 : 0,
     });

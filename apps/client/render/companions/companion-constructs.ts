@@ -16,6 +16,8 @@ import {
   abs,
 } from '../core/sculpt';
 import { flute, shape, strand, piping } from '../actors/tailor';
+import { garden, chaseChest } from './companion-finish';
+import { plume, setting } from '../core/relief';
 import { brass, cog } from '../actors/weapons';
 
 import { type Coat, B, black, gold, peach, pearl, oval, eye, accessory } from './companion-kit';
@@ -134,70 +136,82 @@ export function golem(s: Sculpt, p: Coat, acc: number) {
       );
     });
   }
-  s.bind(B.head, () => {
-    rock([0, 0.677, 0.036], [0.227, 0.146, 0.174], main);
-    rock([0, 0.693, 0.183], [0.199, 0.086, 0.047], tint(dark, 0.47));
-    rock([0, 0.682, 0.206], [0.176, 0.065, 0.029], dark);
-    rock([-0.018, 0.817, 0.033], [0.18, 0.035, 0.141], moss, -0.057);
-    s.crystal([0, 0.782, 0.219], 0.043, 0.084, brass, Mat.Brass, 4);
-    s.crystal([0, 0.784, 0.239], 0.024, 0.062, accent, Mat.Crystal, 4);
-    for (const d of sides) {
-      const xy: V = [d * 0.087, 0.687, 0.237];
-      s.bind(B.iris, () => {
-        oval(s, xy, [0.027, 0.039, 0.013], accent, Mat.Light);
-        if (s.detail) oval(s, sum(xy, [-0.003, 0.01, 0.012]), [0.01, 0.018, 0.006], pearl, Mat.Light);
-      });
-      if (s.detail) {
-        const edge: V = [d * 0.16, 0.663, 0.237];
-        seam([edge, sum(edge, [-0.026 * d, -0.021, 0]), [d * 0.173, 0.601, 0.195]], 0.007, accent);
-        rock([d * 0.103, 0.768, 0.212], [0.081, 0.021, 0.029], lip, -d * 0.135);
-        seam([
-          [d * 0.161, 0.747, 0.216],
-          [d * 0.187, 0.759, 0.194],
-          [d * 0.193, 0.8, 0.132],
-        ]);
-      }
-      s.group(T(d * 0.215, 0.697, 0.04, (d * PI) / 2), () => {
-        s.crystal(O, 0.087, 0.194, dark, Mat.Stone, 5);
-        s.crystal([0, 0, 0.044], 0.057, 0.134, brass, Mat.Brass, 4);
-        s.crystal([0, 0, 0.067], 0.035, 0.079, accent, Mat.Crystal, 4);
-      });
-      if (age) s.crystal([0.228 * d, 0.78, 0.029], 0.051, 0.149 + 0.054 * age, accent, Mat.Crystal, 5);
-      if (s.detail) {
-        for (let i = 0; i < 4; i++) {
-          const a: V = [d * (0.046 + 0.039 * i), 0.822, 0.085 - 0.049 * i];
-          oval(s, a, [0.057, 0.047, 0.067], moss, Mat.Leaf, tint(light, 0.747 + 0.093 * i));
-        }
+  s.bind(B.head, () => golemHead(s, p, acc, rock, seam));
+}
+
+function golemHead(
+  s: Sculpt,
+  p: Coat,
+  acc: number,
+  rock: (a: V, size: V, c: number, tilt?: number) => void,
+  seam: (points: V[], r?: number, color?: number) => void,
+) {
+  const { main, dark, light, accent, age } = p;
+  const moss = tint(light, 0.61);
+  const lip = blend(main, pearl, 0.324);
+  rock([0, 0.677, 0.036], [0.227, 0.146, 0.174], main);
+  rock([0, 0.693, 0.183], [0.199, 0.086, 0.047], tint(dark, 0.47));
+  rock([0, 0.682, 0.206], [0.176, 0.065, 0.029], dark);
+  rock([-0.018, 0.817, 0.033], [0.18, 0.035, 0.141], moss, -0.057);
+  s.crystal([0, 0.782, 0.219], 0.043, 0.084, brass, Mat.Brass, 4);
+  s.crystal([0, 0.784, 0.239], 0.024, 0.062, accent, Mat.Crystal, 4);
+  for (const d of sides) {
+    const xy: V = [d * 0.087, 0.687, 0.237];
+    s.bind(B.iris, () => {
+      oval(s, xy, [0.027, 0.039, 0.013], accent, Mat.Light);
+      if (s.detail) oval(s, sum(xy, [-0.003, 0.01, 0.012]), [0.01, 0.018, 0.006], pearl, Mat.Light);
+    });
+    if (s.detail) {
+      const edge: V = [d * 0.16, 0.663, 0.237];
+      seam([edge, sum(edge, [-0.026 * d, -0.021, 0]), [d * 0.173, 0.601, 0.195]], 0.007, accent);
+      rock([d * 0.103, 0.768, 0.212], [0.081, 0.021, 0.029], lip, -d * 0.135);
+      seam([
+        [d * 0.161, 0.747, 0.216],
+        [d * 0.187, 0.759, 0.194],
+        [d * 0.193, 0.8, 0.132],
+      ]);
+    }
+    s.group(T(d * 0.215, 0.697, 0.04, (d * PI) / 2), () => {
+      s.crystal(O, 0.087, 0.194, dark, Mat.Stone, 5);
+      s.crystal([0, 0, 0.044], 0.057, 0.134, brass, Mat.Brass, 4);
+      s.crystal([0, 0, 0.067], 0.035, 0.079, accent, Mat.Crystal, 4);
+    });
+    if (age) s.crystal([0.228 * d, 0.78, 0.029], 0.051, 0.149 + 0.054 * age, accent, Mat.Crystal, 5);
+    if (s.detail) {
+      for (let i = 0; i < 4; i++) {
+        const a: V = [d * (0.046 + 0.039 * i), 0.822, 0.085 - 0.049 * i];
+        oval(s, a, [0.057, 0.047, 0.067], moss, Mat.Leaf, tint(light, 0.747 + 0.093 * i));
       }
     }
-    const stalk: V[] = [
-      [-0.037, 0.839, 0.004],
-      [-0.062, 0.951, -0.014],
-      [0.027, 1.016, 0.014],
-    ];
-    flute(s, stalk, (t) => 0.018 - 0.009 * t, moss, Mat.Leaf);
-    for (const d of sides) {
-      const a = stalk[d === 1 ? 2 : 1],
-        b = sum(a, [d * 0.103, 0.047, -0.022]),
-        tip = sum(a, [0.209 * d, -0.011, -0.04]);
-      strand(s, [a, b, tip], 0.081, light, [0, 0.69, 1], 0.334, Mat.Leaf);
-      if (s.detail)
-        flute(
-          s,
-          [sum(a, [0, 0, 0.011]), sum(b, [0, 0.006, 0.025]), tip],
-          0.005,
-          tint(light, 1.24),
-          Mat.Leaf,
-          1,
-          [0, 0, 1],
-          4,
-        );
-    }
-    accessory(s, acc, p, 0.682, 0.043);
-  });
+  }
+  garden(s, p);
+  const stalk: V[] = [
+    [-0.037, 0.839, 0.004],
+    [-0.062, 0.951, -0.014],
+    [0.027, 1.016, 0.014],
+  ];
+  flute(s, stalk, (t) => 0.018 - 0.009 * t, moss, Mat.Leaf);
+  for (const d of sides) {
+    const a = stalk[d === 1 ? 2 : 1],
+      b = sum(a, [d * 0.103, 0.047, -0.022]),
+      tip = sum(a, [0.209 * d, -0.011, -0.04]);
+    plume(s, a, sum(b, [0, 0.068, 0.011]), tip, 0.084, [0, 0.69, 1], moss, light, Mat.Leaf);
+    if (s.detail)
+      flute(
+        s,
+        [sum(a, [0, 0, 0.011]), sum(b, [0, 0.006, 0.025]), tip],
+        0.005,
+        tint(light, 1.24),
+        Mat.Leaf,
+        1,
+        [0, 0, 1],
+        4,
+      );
+  }
+  accessory(s, acc, p, 0.682, 0.043);
 }
 export function slime(s: Sculpt, p: Coat, acc: number) {
-  const { dark, main, light, accent, eye: iris, age } = p;
+  const { dark, main, light, accent, age } = p;
   const profile: [number, number, number, number][] = [
     [0, 0.152, 0.151, 0],
     [0.025, 0.254, 0.251, 0],
@@ -215,7 +229,7 @@ export function slime(s: Sculpt, p: Coat, acc: number) {
     s,
     profile,
     (u, v) => blend(dark, v > 0.67 ? light : main, 0.183 + 0.736 * v + 0.153 * sin(4 * PI * u + 3.211 * v)),
-    Mat.Crystal,
+    Mat.Gel,
     s.detail === 2 ? 36 : 24,
     (a, b, v) =>
       sum(a, [
@@ -226,10 +240,10 @@ export function slime(s: Sculpt, p: Coat, acc: number) {
   );
   for (let j = 0; j < 6; j++) {
     const a = (j * TAU) / 6;
-    oval(s, [0.244 * sin(a), 0.079, 0.229 * cos(a)], [0.108, 0.079, 0.106], dark, Mat.Crystal, main);
+    oval(s, [0.244 * sin(a), 0.079, 0.229 * cos(a)], [0.108, 0.079, 0.106], dark, Mat.Gel, main);
   }
   for (const d of sides) {
-    eye(s, [0.124 * d, 0.296, 0.278], iris, d, 0.054, 1.302);
+    eye(s, [0.124 * d, 0.296, 0.278], p, d, 0.054, 1.302);
     for (let i = 0; i < 2; i++)
       oval(
         s,
@@ -256,7 +270,7 @@ export function slime(s: Sculpt, p: Coat, acc: number) {
     const r = 0.018 + 0.012 * cos(2.651 * j);
     const y = 0.441 + 0.037 * sin(j * 3.509);
     const a: V = [(0.255 + 0.449 - y) * sin(q), y, -0.036 + (0.216 + 0.449 - y) * cos(q)];
-    oval(s, a, [r, r, r], tint(main, 0.72), Mat.Crystal, light);
+    oval(s, a, [r, r, r], tint(main, 0.72), Mat.Gel, light);
     if (s.detail)
       oval(s, sum(a, [r * 0.44, r * 0.48, r * 0.671]), [r * 0.347, r * 0.326, r * 0.28], pearl, Mat.Light);
   }
@@ -269,12 +283,12 @@ export function slime(s: Sculpt, p: Coat, acc: number) {
       main,
       [0, 0, 1],
       0.731,
-      Mat.Crystal,
+      Mat.Gel,
     );
     if (s.detail) {
       oval(s, [d * 0.258, 0.355, -0.184], [0.021, 0.035, 0.024], light, Mat.Light);
       s.group(T(d * 0.213, 0.282, -0.227, d * 2.39, PI / 2), () => {
-        s.hoop(O, 0.049, 0.006, accent, Mat.Crystal, 10, 3);
+        s.hoop(O, 0.049, 0.006, accent, Mat.Gel, 10, 3);
       });
     }
   }
@@ -283,7 +297,7 @@ export function slime(s: Sculpt, p: Coat, acc: number) {
     s.bind(B.crest, () => {
       const a: V = [d * (0.166 + 0.078 * j), 0.639 - 0.069 * j, -0.066];
       const r = 0.066 - 0.007 * j;
-      oval(s, a, [r, r, r], main, Mat.Crystal, accent);
+      oval(s, a, [r, r, r], main, Mat.Gel, accent);
       oval(s, sum(a, [0.019, 0.024, r * 0.87]), [0.011, 0.013, 0.008], light, Mat.Light);
     });
   }
@@ -291,7 +305,7 @@ export function slime(s: Sculpt, p: Coat, acc: number) {
 }
 
 export function mimic(s: Sculpt, p: Coat, acc: number) {
-  const { main, dark, light, accent, eye: iris, age } = p;
+  const { main, dark, light, accent, age } = p;
   for (const d of sides)
     for (const q of sides) {
       s.bind(q < 0 ? (d === 1 ? B.rightHip : B.leftHip) : d === 1 ? B.rightArm : B.leftArm, () => {
@@ -299,6 +313,7 @@ export function mimic(s: Sculpt, p: Coat, acc: number) {
         s.cylinder([d * 0.193, 0.087, 0.156 * q], 0.058, 0.039, brass, Mat.Brass, 8, 0.072);
       });
     }
+  chaseChest(s, p);
   s.box([0, 0.233, 0], [0.568, 0.29, 0.444], dark, Mat.Wood, 0.037);
   for (const d of sides)
     for (let j = 0; j < 3; j++) {
@@ -399,14 +414,14 @@ export function mimic(s: Sculpt, p: Coat, acc: number) {
       if (acc === 2 || acc === 3)
         s.rod([d * 0.219, 0.588, 0], [d * 0.225, 0.705, 0.039], 0.021, brass, Mat.Brass, 0.018, 6);
       oval(s, [d * 0.116, 0.617, 0.158], [0.083, 0.091, 0.088], dark, Mat.Wood);
-      eye(s, [d * 0.119, 0.623, 0.227], iris, d, 0.055, 1.09);
+      eye(s, [d * 0.119, 0.623, 0.227], p, d, 0.055, 1.09);
     }
     for (let i = -age; i <= age; i++) s.crystal([i * 0.086, 0.63, 0.039], 0.041, 0.126, accent, Mat.Crystal);
     if (acc !== 1) accessory(s, acc, p, 0.524, -0.026, 0.256);
   });
 }
 export function beetle(s: Sculpt, p: Coat, acc: number) {
-  const { main, dark, light, eye: iris, accent, age } = p;
+  const { main, dark, light, accent, age } = p;
   oval(s, [0, 0.309, -0.018], [0.267, 0.161, 0.329], dark, Mat.Metal);
   oval(s, [0, 0.409, -0.044], [0.243, 0.125, 0.301], gold, Mat.Brass);
   for (const d of sides) {
@@ -418,6 +433,21 @@ export function beetle(s: Sculpt, p: Coat, acc: number) {
         0.43 + 0.157 * cos(t) * cos(a),
         -0.069 + 0.308 * sin(t),
       ];
+      if (s.detail)
+        for (let i = 0; i < 3; i++) {
+          const a = shell(0.083, 0.22 - i * 0.49);
+          plume(
+            s,
+            a,
+            sum(shell(0.76, 0.117 - i * 0.49), [0.048 * d, 0.067, 0]),
+            shell(1.225, -0.149 - i * 0.49),
+            0.044,
+            [d, 1, 0],
+            dark,
+            light,
+            Mat.Gilt,
+          );
+        }
       for (const a of [-0.411, 1.316]) {
         piping(s, s.detail ? 14 : 7, (t) => shell(a, -1.273 + 2.538 * t), 0.009, brass);
       }
@@ -434,37 +464,10 @@ export function beetle(s: Sculpt, p: Coat, acc: number) {
         if (s.detail) cog(s, O, 0.091, light, 8);
         else s.cylinder(O, 0.079, 0.025, light, Mat.Brass, 8);
         s.cylinder([0, 0.021, 0], 0.035, 0.021, brass, Mat.Brass, 7);
+        s.group(T(0, 0.031, 0, 0, -PI / 2), () => setting(s, O, 0.036, gold, p.accent, 6));
       });
     });
-    for (let j = 0; j < 3; j++) {
-      const shift = j - 1;
-      s.bind(
-        j === 1
-          ? d === 1
-            ? B.rightMiddle
-            : B.leftMiddle
-          : j
-            ? d === 1
-              ? B.rightArm
-              : B.leftArm
-            : d === 1
-              ? B.rightHip
-              : B.leftHip,
-        () => {
-          const k: V = [d * 0.373, 0.247, 0.251 * shift];
-          s.rod([d * 0.172, 0.322, 0.137 * shift], k, 0.024, brass, Mat.Brass, 0.04);
-          oval(s, k, [0.057, 0.059, 0.057], dark, Mat.Metal, light);
-          if (s.detail) {
-            s.rod(sum(k, [0.034 * d, 0, 0]), sum(k, [0.066 * d, 0, 0]), 0.031, brass, Mat.Brass, 0.032, 8);
-            oval(s, sum(k, [0.068 * d, 0, 0]), [0.009, 0.016, 0.016], iris, Mat.Light);
-          }
-          const foot: V = [d * (0.437 - 0.04 * abs(shift)), 0.021, 0.336 * shift];
-          s.rod(k, foot, 0.049, main, Mat.Metal, 0.021);
-          oval(s, foot, [0.041, 0.021, 0.057], dark, Mat.Metal);
-          s.rod(lerp(k, foot, 0.237), lerp(k, foot, 0.347), 0.046, brass, Mat.Brass, 0.042, 7);
-        },
-      );
-    }
+    beetleLegs(s, p, d);
   }
   s.bind(B.head, () => {
     oval(s, [0, 0.333, 0.274], [0.202, 0.147, 0.179], main, Mat.Metal, light);
@@ -472,7 +475,7 @@ export function beetle(s: Sculpt, p: Coat, acc: number) {
     s.crystal([0, 0.381, 0.447], 0.027, 0.089, accent, Mat.Crystal, 4);
     for (const d of sides) {
       oval(s, [d * 0.108, 0.35, 0.402], [0.063, 0.069, 0.025], dark, Mat.Metal);
-      eye(s, [d * 0.106, 0.35, 0.418], iris, d, 0.046);
+      eye(s, [d * 0.106, 0.35, 0.418], p, d, 0.046);
       if (s.detail)
         strand(
           s,
@@ -515,4 +518,37 @@ export function beetle(s: Sculpt, p: Coat, acc: number) {
     }
     accessory(s, acc, p, 0.328, 0.271, 0.194);
   });
+}
+
+function beetleLegs(s: Sculpt, p: Coat, d: number) {
+  const { main, dark, light, eye: iris } = p;
+  for (let j = 0; j < 3; j++) {
+    const shift = j - 1;
+    s.bind(
+      j === 1
+        ? d === 1
+          ? B.rightMiddle
+          : B.leftMiddle
+        : j
+          ? d === 1
+            ? B.rightArm
+            : B.leftArm
+          : d === 1
+            ? B.rightHip
+            : B.leftHip,
+      () => {
+        const k: V = [d * 0.373, 0.247, 0.251 * shift];
+        s.rod([d * 0.172, 0.322, 0.137 * shift], k, 0.024, brass, Mat.Brass, 0.04);
+        oval(s, k, [0.057, 0.059, 0.057], dark, Mat.Metal, light);
+        if (s.detail) {
+          s.rod(sum(k, [0.034 * d, 0, 0]), sum(k, [0.066 * d, 0, 0]), 0.031, brass, Mat.Brass, 0.032, 8);
+          oval(s, sum(k, [0.068 * d, 0, 0]), [0.009, 0.016, 0.016], iris, Mat.Light);
+        }
+        const foot: V = [d * (0.437 - 0.04 * abs(shift)), 0.021, 0.336 * shift];
+        s.rod(k, foot, 0.049, main, Mat.Metal, 0.021);
+        oval(s, foot, [0.041, 0.021, 0.057], dark, Mat.Metal);
+        s.rod(lerp(k, foot, 0.237), lerp(k, foot, 0.347), 0.046, brass, Mat.Brass, 0.042, 7);
+      },
+    );
+  }
 }

@@ -34,12 +34,14 @@ export const Joint = {
   wheel: 12,
   jaw: 13,
   hind: 14,
+  wrist: 14, // flyers use these slots for the outer wing
   guard: 16,
   tail: 17,
   palm: 18,
   ankle: 20,
   elbow: 22,
   robe: 24,
+  gaze: 25,
 } as const;
 export const black = 0x171323,
   leather = 0x663827,
@@ -232,34 +234,70 @@ export function fieryEye(
   c = fire,
   roll = 0.25,
   yaw = 0.29,
+  lid = 0x554266,
 ) {
   s.group(T(...p, side * yaw, 0, side * roll), () => {
     if (!s.detail) {
       s.oval(O, [w, h, w * 0.35], c, Mat.Light, 7, 5);
       return;
     }
-    const shape = (d: number, offset: number, color: number, material: Material) => {
-      s.patch(
-        8,
-        4,
-        (u, t) => {
-          const x = 2 * u - 1;
-          const bulge = sin(u * PI) ** 0.63;
-          return [
-            x * w * d,
-            (2 * t - 1) * bulge * h * d + h * 0.18 * sin(u * PI),
-            offset + w * 0.28 * bulge * sin(t * PI),
-          ];
-        },
-        color,
-        material,
-      );
+    // A continuous almond socket. The lens sits closer to the rim at the
+    // top, so withdrawing it masks the light progressively, upper lid first.
+    const surface = (x: number, y: number) => w * (0.328 - 0.194 * x * x - 0.048 * y * y);
+    const depth = (x: number, y: number) => surface(x, y) + w * (0.133 - 0.073 * y);
+    const shape = (u: number, v: number, radius: number, lens: boolean): V => {
+      const x = (2 * u - 1) * radius;
+      const y = (2 * v - 0.913) * sin(PI * u) ** 0.671 * radius;
+      return [x * w, y * h, lens ? depth(x, y) : surface(x, y)];
     };
-    s.oval([0, 0, -0.013], [w * 1.29, h * 1.61, w * 0.4], black, Mat.Paint, 8, 4);
-    shape(1.09, w * 0.128, tint(c, 0.73), Mat.Light);
-    shape(0.91, w * 0.19, c, Mat.Light);
-    s.oval([0, 0, 0.49 * w], [0.115 * w, h * 0.814, 0.048 * w], black, Mat.Paint, 5, 4);
-    s.oval([-0.2 * w, 0.34 * h, 0.44 * w], [0.125 * w, 0.162 * h, 0.11 * w], 0xffedb5, Mat.Light, 5, 3);
+    // As the lens slides into the head, reveal the two folds meeting in
+    // a curved seam. A dark rim remains visible with the eye fully open.
+    const rows = [0, 0.114, 0.24, 0.336, 0.393, 0.452, 0.626, 0.838, 1];
+    const shades = [0, 0.15, 0.62, 0.82, 0, 0.53, 0.94, 0.24, 0];
+    s.patch(
+      10,
+      8,
+      (u, _v, _i, j) => {
+        const y = rows[j];
+        const fold = 0.079 * sin(y * PI) * sin(PI * u) ** 2;
+        return shape(u, y - fold, 1.28, false);
+      },
+      (u, v) => blend(black, lid, shades[v * 8] * sin(PI * u) ** 0.41),
+      Mat.Paint,
+    );
+    s.bind(Joint.gaze, () => {
+      s.patch(
+        12,
+        5,
+        (u, v) => shape(u, v, 1, true),
+        (u, v) => tint(c, 0.74 + 0.33 * sin(PI * u) - 0.47 * v * v),
+        Mat.Light,
+      );
+      // Paint the iris and its tapered pupil on the same curved surface.
+      const offset = -side * 0.091;
+      const rx = side ? 0.344 : 0.389;
+      s.patch(
+        12,
+        4,
+        (u, v) => {
+          const x = offset + rx * v * sin(TAU * u);
+          const y = v * 0.879 * cos(TAU * u) + 0.047;
+          return [x * w, y * h, depth(x, y) + 0.014 * w];
+        },
+        (u, v) => (v <= 0.5 ? black : v === 1 ? tint(c, 0.27) : blend(c, black, 0.31 + 0.231 * cos(TAU * u))),
+        Mat.Cornea,
+        true,
+      );
+      const x = offset - 0.136;
+      s.oval(
+        [x * w, 0.382 * h, depth(x, 0.382) + w * 0.034],
+        [0.074 * w, 0.134 * h, 0.032 * w],
+        0xfff5dc,
+        Mat.Light,
+        5,
+        3,
+      );
+    });
   });
 }
 export function ironBuckle(s: Sculpt, p: V, r: number) {

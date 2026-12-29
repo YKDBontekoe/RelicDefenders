@@ -84,7 +84,7 @@ export function townsfolk(
     }
     const root = T(...foot, p.yaw, 0, 0, a.width, a.height, a.depth);
     const detail = d < (e.low ? 6.6 : 10.91) ? 1 : 0;
-    const pose = visitorPose(p, root, t, me);
+    const pose = visitorPose(p, root, t, me, e.still);
     contact(stage, [p.x, y + 0.004, p.z], radius, 0.68 * visible, 0.272, p.yaw);
     stage.draw(
       'visitor/' + p.id,

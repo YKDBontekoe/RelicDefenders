@@ -1,4 +1,5 @@
 import {
+  multiply,
   type V,
   type Sculpt,
   T,
@@ -13,6 +14,8 @@ import {
   blend,
   tint,
 } from '../../core/sculpt';
+import { blinkAt } from '../../core/blink';
+import { plume } from '../../core/relief';
 import { boulder, oak, tuft } from '../landscape';
 import { halo, mote } from '../ambient';
 import { NIGHT } from '../regions';
@@ -207,21 +210,70 @@ function sprites(land: Landscape) {
     const p: V = [3.78 * cos(a), 0.417 + 0.68 * sin(a * 2.9), -1.11 + sin(a)];
     const scale = i >= 2 ? pulse(rare, 1) : 1;
     const c = i < 2 ? glow : 0xffe993;
+    const root = T(...p, cos(a), 0, 0.144 * sin(a * 2), scale);
+    const blink = land.still ? 0 : blinkAt(i, time);
+    const eyes = multiply(root, T(0, 0.011 * blink, 0, 0, 0, 0, 1, 1 - 0.917 * blink, 1));
     stage.draw(
       'realm/sprite',
       (s) => {
         s.oval(O, [0.101, 0.145, 0.11], 0xddffec, Mat.Crystal, 9, 5);
-        for (const d of sides)
-          s.oval([d * 0.044, 0.012, -0.099], [0.018, 0.028, 0.018], bark, Mat.Stone, 8, 4);
+        for (const d of sides) {
+          s.bind(1, () => {
+            s.oval([d * 0.044, 0.012, -0.099], [0.018, 0.028, 0.018], bark, Mat.Cornea, 8, 4);
+            s.oval([d * 0.044 + 0.006, 0.021, -0.115], [0.005, 0.005, 0.004], 0xffffff, Mat.Light, 5, 3);
+          });
+          plume(
+            s,
+            [0, 0.115, 0],
+            [d * 0.087, 0.161, 0.01],
+            [d * 0.134, 0.218, 0.051],
+            0.043,
+            [0, 0, -1],
+            0x389865,
+            0xc0fb6c,
+            Mat.Leaf,
+          );
+          s.oval([d * 0.064, -0.037, -0.081], [0.019, 0.009, 0.007], 0xfb9792, Mat.Paint, 7, 3);
+        }
       },
-      T(...p, cos(a), 0, 0, scale),
+      root,
       c,
+      1,
+      'opaque',
+      [root, eyes],
+      0,
     );
     for (const d of sides)
       stage.draw(
         'realm/sprite-wing',
-        (s) => s.oval([0.141, 0.117, 0], [0.176, 0.097, 0.061], 0xfedfff, Mat.Light, 7, 4),
-        T(...p, d > 0 ? 0 : PI, 0, 0.682 * sin(19 * time + i), scale),
+        (s) => {
+          plume(
+            s,
+            [0.046, 0.042, 0.039],
+            [0.214, 0.163, 0.039],
+            [0.362, 0.226, 0.137],
+            0.083,
+            [0, 0, -1],
+            0x9beae6,
+            0xffdcff,
+            Mat.Light,
+          );
+          plume(
+            s,
+            [0.046, 0.041, 0.051],
+            [0.192, 0.056, 0.048],
+            [0.21, -0.076, 0.174],
+            0.056,
+            [0, 0, -1],
+            0x9beae6,
+            0xffdcff,
+            Mat.Light,
+          );
+        },
+        multiply(
+          root,
+          T(0, 0, 0, d * (0.374 * sin(19 * time + i) - 0.387), 0, 0.112 * cos(19 * time + i), d, 1, 1),
+        ),
         c,
         0.783,
         'add',

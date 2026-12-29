@@ -188,6 +188,11 @@ export const Mat = {
   Plume: 48,
   Cinder: 49,
   Leather: 50,
+  Cornea: 51,
+  Feather: 52,
+  Scale: 53,
+  Gilt: 54,
+  Gel: 55,
 } as const;
 export type Material = (typeof Mat)[keyof typeof Mat];
 export interface Geometry {
@@ -229,6 +234,17 @@ export class Sculpt {
     this.nJoints = max(this.nJoints, joint + 1);
     f();
     this.joint = prior;
+  }
+  /** Bind the outer sections of a compound mesh to a hinge in bind space.
+   * Adjacent membranes and their supporting ribs use the same cut plane. */
+  hinge(joint: number, beyond: (x: number, y: number, z: number) => boolean, f: () => void) {
+    const start = this.v;
+    f();
+    const v = this.vertices;
+    for (let i = start; i < this.v; i += 8) {
+      if (beyond(v[i], v[i + 1], v[i + 2])) v[i + 7] = joint;
+    }
+    this.nJoints = max(this.nJoints, joint + 1);
   }
   hue(c: number, f: () => void): void {
     const prior = this.paint;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { CompanionId } from '../packages/content/ids';
 import { pets } from '../packages/content';
 import { petAccessories } from '../packages/progression/catalog';
 import { Director } from '../apps/client/render/core/camera';
@@ -153,4 +154,18 @@ await test('Clockwork Beetle alternates three planted feet on opposite sides', (
     tripods.add(legs.map((i) => Number(feet[i] < 0.006)).join(''));
   }
   assert.deepEqual(tripods, new Set(['111000', '000111']));
+});
+
+await test('a following pet advances its feet by distance while the head keeps an independent idle', () => {
+  const fox = { kind: CompanionId.SpiritFox, stage: 2 };
+  const step = (time: number, distance: number, still = false) =>
+    pose(fox, time, { speed: 3.2, distance }, still).matrices;
+  const first = step(0.632, 0.3);
+  const later = step(1.71, 0.3);
+  // Remove uniform breathing scale from the support angle.
+  const leg = (m: (M | undefined)[]) => m[B.leftHip]![6] / m[B.body]![5];
+  assert.ok(Math.abs(leg(first) - leg(later)) < 1e-6);
+  assert.notDeepEqual(first[B.head], later[B.head]);
+  assert.ok(Math.abs(leg(first) - leg(step(0.632, 0.851))) > 0.1);
+  assert.deepEqual(step(0.5, 0.22, true), step(4.7, 1.27, true));
 });
