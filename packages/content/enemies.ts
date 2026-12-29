@@ -1,9 +1,12 @@
+import { EnemyId } from './ids';
+
 /**
- * Base enemy stats in spawn order by kind. Speed is metres per second. Reach, height and body radius
+ * Dense roster for iteration. Use each entry’s kind as its stable ID. Speed is metres per second. Reach, height and body radius
  * are metres before encounter adjustments.
  */
 export const enemies = [
   {
+    kind: EnemyId.Grunt,
     name: 'Grunt',
     counter: 'Thin out groups before they converge.',
     hp: 90,
@@ -14,6 +17,7 @@ export const enemies = [
     radius: 0.53,
   },
   {
+    kind: EnemyId.Brute,
     name: 'Brute',
     counter: 'Break the heavy windup before it connects.',
     hp: 305,
@@ -26,6 +30,7 @@ export const enemies = [
     radius: 0.88,
   },
   {
+    kind: EnemyId.Assassin,
     name: 'Assassin',
     counter: 'Regroup and dodge its marked lunge.',
     hp: 145,
@@ -38,6 +43,7 @@ export const enemies = [
     radius: 0.48,
   },
   {
+    kind: EnemyId.Saboteur,
     name: 'Saboteur',
     counter: 'Interrupt the disable tether.',
     hp: 124,
@@ -50,6 +56,7 @@ export const enemies = [
     radius: 0.53,
   },
   {
+    kind: EnemyId.Shaman,
     name: 'Shaman',
     counter: 'Stop the healing channel.',
     hp: 146,
@@ -61,6 +68,7 @@ export const enemies = [
     radius: 0.53,
   },
   {
+    kind: EnemyId.Necromancer,
     name: 'Necromancer',
     counter: 'Clear marked corpses before they rise.',
     hp: 176,
@@ -72,6 +80,7 @@ export const enemies = [
     radius: 0.56,
   },
   {
+    kind: EnemyId.Burrower,
     name: 'Burrower',
     counter: 'Watch for ground ripples near the core.',
     hp: 130,
@@ -82,6 +91,7 @@ export const enemies = [
     radius: 0.64,
   },
   {
+    kind: EnemyId.Wyvern,
     name: 'Wyvern',
     counter: 'Cover air lanes with turrets or ranged attacks.',
     hp: 125,
@@ -92,6 +102,7 @@ export const enemies = [
     radius: 0.76,
   },
   {
+    kind: EnemyId.Shieldbearer,
     name: 'Shieldbearer',
     counter: 'Flank the shield or use a magnetic reaction.',
     hp: 240,
@@ -102,6 +113,7 @@ export const enemies = [
     radius: 0.7,
   },
   {
+    kind: EnemyId.Mimic,
     name: 'Mimic',
     counter: 'Look for a flickering false chest.',
     hp: 160,
@@ -113,6 +125,7 @@ export const enemies = [
     radius: 0.68,
   },
   {
+    kind: EnemyId.SiegeBeast,
     name: 'Siege beast',
     counter: 'Rush the artillery before the barrage lands.',
     hp: 290,
@@ -127,6 +140,7 @@ export const enemies = [
     radius: 0.96,
   },
   {
+    kind: EnemyId.RiftMage,
     name: 'Rift mage',
     counter: 'Destroy the temporary portal.',
     hp: 195,
@@ -137,6 +151,7 @@ export const enemies = [
     radius: 0.52,
   },
   {
+    kind: EnemyId.AshRunner,
     name: 'Ash runner',
     counter: 'Slow its sprint or detonate it early.',
     hp: 82,
@@ -147,6 +162,7 @@ export const enemies = [
     radius: 0.45,
   },
   {
+    kind: EnemyId.FrostHerald,
     name: 'Frost herald',
     counter: 'Leave the freezing circle.',
     hp: 203,
@@ -159,6 +175,7 @@ export const enemies = [
     radius: 0.56,
   },
   {
+    kind: EnemyId.Sapper,
     name: 'Sapper',
     counter: 'Detonate at a safe distance.',
     hp: 102,
@@ -170,6 +187,7 @@ export const enemies = [
     radius: 0.51,
   },
   {
+    kind: EnemyId.BannerCarrier,
     name: 'Banner carrier',
     counter: 'Remove the speed aura.',
     hp: 212,
@@ -180,6 +198,7 @@ export const enemies = [
     radius: 0.59,
   },
   {
+    kind: EnemyId.MirrorWisp,
     name: 'Mirror wisp',
     counter: 'Shoot between shield pulses.',
     hp: 118,
@@ -190,6 +209,7 @@ export const enemies = [
     radius: 0.58,
   },
   {
+    kind: EnemyId.Golem,
     name: 'Golem',
     counter: 'Target exposed joints and stagger it.',
     hp: 366,
@@ -201,6 +221,7 @@ export const enemies = [
     radius: 0.86,
   },
   {
+    kind: EnemyId.Leech,
     name: 'Leech',
     counter: 'Break the tether by leaving its reach.',
     hp: 149,
@@ -212,6 +233,7 @@ export const enemies = [
     radius: 0.53,
   },
   {
+    kind: EnemyId.StormDrummer,
     name: 'Storm drummer',
     counter: 'Stagger the rhythm to stop the shockwave.',
     hp: 215,
@@ -224,3 +246,8 @@ export const enemies = [
     radius: 0.59,
   },
 ];
+
+/** Look up a combat kind, skipping the reserved training dummy. Bosses and the dummy have no row. */
+export const enemyById: Record<number, (typeof enemies)[number]> = Object.fromEntries(
+  enemies.map((entry) => [entry.kind, entry]),
+);
