@@ -15,7 +15,7 @@ export const tiers = [
   { name: 'Ascendant', color: '#66f6f7', icon: '❖', chance: 0.19, affixes: 7, sockets: 5, effects: 2 },
   { name: 'Divine', color: '#ffe288', icon: '✵', chance: 0.01, affixes: 8, sockets: 6, effects: 2 },
 ];
-/** Stable slots identifiers. Keep numeric values when changing display names. */
+/** Stable equipment slot identifiers. Keep numeric values when changing display names. */
 export const SlotId = {
   MainHand: 0,
   OffHand: 1,
@@ -92,7 +92,7 @@ export function fits(item: Gear, slot: number): boolean {
 export const SpeciesId = { Human: 0, Elf: 1, Dwarf: 2, Beastfolk: 3, Construct: 4 } as const;
 /** Ancestry labels keyed by the saved appearance. Species selection has no combat modifiers. */
 export const species = ['Human', 'Elf', 'Dwarf', 'Beastfolk', 'Construct'];
-/** Stable bodies identifiers. Keep numeric values when changing display names. */
+/** Stable body type identifiers. Keep numeric values when changing display names. */
 export const BodyId = { Balanced: 0, Slender: 1, Broad: 2 } as const;
 /** Silhouette choices indexed by Appearance.body. Preserve the order used by saved heroes. */
 export const bodyTypes = ['Balanced', 'Slender', 'Broad'];
@@ -118,7 +118,7 @@ export const hairStyles = [
   'Bangs',
   'Bun',
 ];
-/** Stable markings identifiers. Keep numeric values when changing display names. */
+/** Stable marking identifiers. Keep numeric values when changing display names. */
 export const MarkId = { None: 0, Pigment: 1, Scar: 2, GoldStreak: 3, Glowing: 4 } as const;
 /** Face detail choices indexed by Appearance.mark. Zero leaves the face unmarked. */
 export const markings = ['None', 'Pigment', 'Scar', 'Gold streak', 'Glowing'];
@@ -128,7 +128,7 @@ export const voices = ['Resolute', 'Radiant', 'Rugged', 'Quiet'];
 export const poses = ['Ready', 'Watchful', 'Proud', 'Resting'];
 /** Victory pose choices in the order stored on each hero. */
 export const celebrations = ['Salute', 'Cheer', 'Bow', 'Triumph'];
-/** Stable rooms identifiers. Keep numeric values when changing display names. */
+/** Stable headquarters room identifiers. Keep numeric values when changing display names. */
 export const RoomId = {
   GreatHall: 0,
   Blacksmith: 1,
@@ -200,7 +200,7 @@ export const regions = [
   'Black iron',
   'Riftstone',
 ];
-/** Stable armorSkins identifiers. Keep numeric values when changing display names. */
+/** Stable armor appearance identifiers. Keep numeric values when changing display names. */
 export const ArmorSkinId = {
   ClassRegalia: 0,
   CinderMarshal: 1,
@@ -238,7 +238,7 @@ export const armorSkins = [
   'Crown guard',
   'Runebound',
 ];
-/** Stable styleEffects identifiers. Keep numeric values when changing display names. */
+/** Stable aura and trail identifiers. Keep numeric values when changing display names. */
 export const StyleId = { Off: 0, Ember: 1, Ice: 2, Storm: 3, Grove: 4, Gold: 5 } as const;
 /**
  * Palette IDs saved for aura and trail. Each column gives the boss armor unlock required across both
@@ -269,7 +269,7 @@ export function styleReward(skin: number) {
   const effect = styleEffects.find((e) => e.aura === skin || e.trail === skin);
   if (skin && effect) return effect.name + (effect.aura === skin ? ' aura' : ' trail');
 }
-/** Stable weaponSkins identifiers. Keep numeric values when changing display names. */
+/** Stable weapon appearance identifiers. Keep numeric values when changing display names. */
 export const WeaponSkinId = { Plain: 0, Ivory: 1, Copper: 2, Verdant: 3, Obsidian: 4, Runic: 5 } as const;
 /** Weapon finishes indexed by Gear.skin for weapons. Zero is the plain finish. */
 export const weaponSkins = ['Plain', 'Ivory', 'Copper', 'Verdant', 'Obsidian', 'Runic'];

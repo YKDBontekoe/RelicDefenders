@@ -1,4 +1,4 @@
-/** Stable classes identifiers. Keep numeric values when changing display names. */
+/** Stable hero class identifiers. Keep numeric values when changing display names. */
 export const ClassId = {
   Vanguard: 0,
   Arcanist: 1,
@@ -7,7 +7,7 @@ export const ClassId = {
   Reaper: 4,
   Alchemist: 5,
 } as const;
-/** Stable weapons identifiers. Keep numeric values when changing display names. */
+/** Stable weapon identifiers. Keep numeric values when changing display names. */
 export const WeaponId = {
   AssaultRifle: 0,
   Shotgun: 1,
@@ -25,7 +25,7 @@ export const WeaponId = {
   SwordAndShield: 13,
   GrenadeLauncher: 14,
 } as const;
-/** Stable defenses identifiers. Keep numeric values when changing display names. */
+/** Stable defense identifiers. Keep numeric values when changing display names. */
 export const DefenseId = {
   IronWall: 0,
   SpikeTrench: 1,
@@ -52,7 +52,7 @@ export const DefenseId = {
   AcidBath: 22,
   VolatileMine: 23,
 } as const;
-/** Stable abilities identifiers. Keep numeric values when changing display names. */
+/** Stable ability identifiers. Keep numeric values when changing display names. */
 export const AbilityId = {
   ShieldRush: 0,
   IronOath: 1,
@@ -85,7 +85,7 @@ export const AbilityId = {
   NightParade: 28,
   Transmutation: 29,
 } as const;
-/** Stable companions identifiers. Keep numeric values when changing display names. */
+/** Stable companion identifiers. Keep numeric values when changing display names. */
 export const CompanionId = {
   BabyDragon: 0,
   MechanicalOwl: 1,
@@ -103,7 +103,7 @@ export const CompanionId = {
   FrostFinch: 13,
   RiftRay: 14,
 } as const;
-/** Stable enemies identifiers. Keep numeric values when changing display names. */
+/** Stable enemy identifiers. Keep numeric values when changing display names. */
 export const EnemyId = {
   Grunt: 0,
   Brute: 1,
@@ -127,7 +127,7 @@ export const EnemyId = {
   StormDrummer: 19,
   TrainingDummy: 20,
 } as const;
-/** Stable bosses identifiers. Keep numeric values when changing display names. */
+/** Stable boss identifiers. Keep numeric values when changing display names. */
 export const BossId = {
   CinderMarshal: 0,
   ThornRegent: 1,
@@ -140,7 +140,7 @@ export const BossId = {
   ChainSovereign: 8,
   RiftArchitect: 9,
 } as const;
-/** Stable maps identifiers. Keep numeric values when changing display names. */
+/** Stable region identifiers. Keep numeric values when changing display names. */
 export const RegionId = {
   EmberfallKeep: 0,
   VerdantRuins: 1,
@@ -154,7 +154,7 @@ export const RegionId = {
   RiftNexus: 9,
   Headquarters: 10,
 } as const;
-/** Stable modes identifiers. Keep numeric values when changing display names. */
+/** Stable mode identifiers. Keep numeric values when changing display names. */
 export const ModeId = {
   Campaign: 0,
   Survival: 1,
@@ -166,7 +166,7 @@ export const ModeId = {
   Headquarters: 7,
   IndoorSiege: 8,
 } as const;
-/** Stable modifiers identifiers. Keep numeric values when changing display names. */
+/** Stable modifier identifiers. Keep numeric values when changing display names. */
 export const ModifierId = { Haste: 0, Drought: 1, Volatile: 2, Vanguard: 3, Hardcore: 4, Twins: 5 } as const;
-/** Stable elements identifiers. Keep numeric values when changing display names. */
+/** Stable element identifiers. Keep numeric values when changing display names. */
 export const ElementId = { Physical: 0, Fire: 1, Ice: 2, Electricity: 3, Poison: 4 } as const;

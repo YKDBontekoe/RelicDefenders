@@ -178,7 +178,7 @@ export function decorBoxes(decor: Decor) {
   return props;
 }
 
-/** Stable decorations identifiers. Keep numeric values when changing display names. */
+/** Stable decoration identifiers. Keep numeric values when changing display names. */
 export const DecorationId = {
   Brazier: 0,
   Banner: 1,

@@ -1,5 +1,5 @@
 import { DecorationId } from '../content/props';
-import { RoomId, SlotId } from './catalog';
+import { ArmorSkinId, RoomId, SlotId } from './catalog';
 import { RegionId, ModeId } from '../content/ids';
 import { ultimateFor, nativeTools, abilities, classes, defenses, pets, weapons } from '../content';
 import { inField } from '../content/footprint';
@@ -268,7 +268,10 @@ function purchase(p: Profile, a: Extract<Action, { type: 'buy' }>, ctx: Source) 
   if (kind === 'weapon') requireRule(weapons[id], 'Unknown weapon.');
   if (kind === 'armor') requireRule(id !== 0 && canonicalSlots.includes(id), 'Unknown armor.');
   if (kind === 'cosmetic')
-    requireRule(id >= 12 && id <= 14 && !p.cosmetics.includes(id), 'That appearance is unavailable.');
+    requireRule(
+      id >= ArmorSkinId.Sunfire && id <= ArmorSkinId.CrownGuard && !p.cosmetics.includes(id),
+      'That appearance is unavailable.',
+    );
   pay(p, buyCost(p, kind, id));
   if (kind === 'egg') p.eggs[id]++;
   else if (kind === 'cosmetic') unlockSkin(p, id);

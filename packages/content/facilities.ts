@@ -1,4 +1,4 @@
-/** Stable facilities identifiers. Keep numeric values when changing display names. */
+/** Stable facility identifiers. Keep numeric values when changing display names. */
 export const FacilityId = {
   GreatHall: 0,
   Blacksmith: 1,
