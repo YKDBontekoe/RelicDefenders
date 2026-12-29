@@ -2,6 +2,19 @@
 
 A [Mission](../packages/sim/index.ts) owns one authoritative run. The server supplies a validated configuration, a day for featured rewards and each player's [combat build](../packages/progression/build.ts). The simulation accepts movement frames and discrete commands. It returns a public world, one private view per player and a queue of reward grants. Database writes and network delivery belong to the [room](../apps/server/rooms.ts).
 
+## Find a rule
+
+[types.ts](../packages/sim/types.ts) keeps a single import path for callers. Edit the [input and command schemas](../packages/sim/schemas.ts), [build types](../packages/sim/builds.ts), [public and private views](../packages/sim/views.ts) or [loot, grants and reports](../packages/sim/grants.ts) at their definitions. The simulation validates a command against the current seat and mission before mutating state.
+
+The [mode table](../packages/content/modes.ts) sets room size, wave pacing, boss intervals, health, Defense Units and rewards. The chosen mode stays in the run configuration. Use it for records, admission and Daily victory credit. The resolved activity in `Arena.activity` supplies combat rules, including the underlying activity’s loot risk. A Daily Expedition still visits three regions and uses Expedition checkpoints. A boss interval of zero means only the last wave has a boss. A wave limit of zero means there is no final wave.
+
+[CatalogTable](../packages/content/ids.ts) requires a row for every named ID. After appending the identity and catalog entry, let TypeScript identify any missing handlers. Rebuild both peers after changing shared rules.
+
+- [Defenses](../packages/content/defenses.ts) declare targeting traits and the support upgrade path. The [activation table](../packages/sim/defenses.ts) selects a service pulse, projectile volley or another attack. An Iron wall uses support upgrades but still strikes enemies.
+- [Enemy tactics](../packages/sim/ai.ts) select ordinary attacks, specials and active conditions. The [enemy catalog](../packages/content/enemies.ts) controls armor, interruptions and targeting. Match the reach and timing of a new windup to its impact.
+- [Encounters](../packages/sim/encounters.ts) dispatch region hazards and boss events separately. A boss visiting another region uses its own warning, radius, counter and impact on the host’s terrain.
+- [Ability and companion handlers](../packages/sim/abilities.ts) receive the selected targets after resource checks and cooldowns. [Weapon timing](../packages/content/weapons.ts) is shared with local prediction. Apply haste to the unrounded interval. Only the server can confirm contacts.
+
 ## Follow one tick
 
 The [room clock](../apps/server/timestep.ts) schedules 30 fixed steps per second against monotonic deadlines. It runs up to five steps after a stall and discards excess wall time. Every simulated step still takes 1/30 second. Positions use metres, positive Y points up and yaw is measured in radians from positive Z. A normal network update covers two ticks. The browser presents at display refresh.
@@ -17,7 +30,9 @@ A mission with no connected participants in play does not advance. A finished or
 | 5     | In combat and training, resolve recovery and nearby automatic pickups. Sweep expired entities in every phase.                                                                                                                    | A revive or pickup can count before a wave closes.                                                                                |
 | 6     | In combat, resolve defeat, continuation, a new preparation phase or victory.                                                                                                                                                     | A destroyed Heartstone takes precedence over clearing the last enemy. Pending spawns, portals and corpses can keep the wave open. |
 
-The input queue holds six frames. It rejects stale sequence numbers and drops the oldest queued frame on overflow. When the queue empties, held input can continue for up to six ticks after the last accepted frame. Reconnecting clears the queue, sequence, last shot and resident conversation. Discrete commands run when accepted, outside the movement queue. Duplicate request IDs replay the cached outcome, including a rejected command.
+The [input queue](../packages/sim/input.ts) holds six frames. It rejects stale sequence numbers and drops the oldest queued frame on overflow. When the queue empties, held input can continue for up to six ticks after the last accepted frame. Reconnecting clears the queue, sequence, last shot and resident conversation. [Discrete commands](../packages/sim/actions.ts) run when accepted, outside the movement queue. Duplicate request IDs replay the cached outcome, including a rejected command.
+
+The [interaction pass](../packages/sim/interactions.ts) checks downed allies, drops, lifts, switches and caches in that order. In Headquarters, a throne or resident can offer a prompt afterward. A single press can use only one target. A conversation requires a fresh proximity and line-of-sight check when the service runs.
 
 ## Trace a hit
 
@@ -33,11 +48,9 @@ Preserve multiplication order, random draws and event order. A reordered calcula
 
 ## Entity and reward lifetime
 
-[Arena](../packages/sim/arena.ts) owns mutable entities and their public views. Use its insertion methods to register foes, structures and shells. Mark an entity dead or expired during an update so later systems can skip it. The sweep removes it at the tick boundary. During an ordinary wave transition the final contact and kill remain visible until expiry even though the next preparation phase has started. Dispose the mission to free its physics world.
+[Arena](../packages/sim/arena.ts) owns mutable entities and their public views. Use its insertion methods to register foes, structures and shells. Mark an entity dead or expired during an update so later systems can skip it. The sweep compacts private entries and public views together at the tick boundary, preserving survivor order. Reset shots and delayed work together when changing waves or replacing training targets. Region changes also clear towers. During an ordinary wave transition the final contact and kill remain visible until expiry even though the next preparation phase has started. Dispose the mission to free its physics world.
 
-## Select the right rules
-
-The [mode table](../packages/content/modes.ts) sets room size, wave pacing, boss intervals, health, Defense Units and rewards. The chosen mode stays in the run configuration. Use it for records, admission and Daily victory credit. The resolved activity in `Arena.activity` supplies combat rules, including the underlying activity’s loot risk. A Daily Expedition still visits three regions and uses Expedition checkpoints. A boss interval of zero means only the last wave has a boss. A wave limit of zero means there is no final wave.
+[Status timers](../packages/sim/timers.ts) count down once per participating seat or living foe. Clear an expired source before testing whether its effect should pulse. Keep absolute deadlines such as the next cast, stacked charges and movement-only counters separate. For example, a paused boss windup retains its warning until the cast resumes.
 
 Fix the run ID, seed, day, roster order and input schedule to replay a scenario. Solo loot uses the mission stream until a teammate joins. Each multiplayer seat then uses a stream derived from the seed, run ID and player ID. It survives disconnects and departures.
 
@@ -45,4 +58,4 @@ Fix the run ID, seed, day, roster order and input schedule to replay a scenario.
 
 ## Verify a change
 
-Use the [combat tests](../tests/sim.combat.test.ts) to isolate a hit, and the [encounter tests](../tests/sim.encounters.test.ts) to exercise warnings and boss phases. Compare [golden traces](Golden.md) before and after a refactor. Use `npm test` for full mission outcomes. For changes to delivery or rewards, build the client and run `npm run test:integration` with the [local services](CodeQuality.md).
+Use the [state tests](../tests/sim.state.test.ts) to check countdowns, compaction, Daily resolution and weapon timing. Use the [combat tests](../tests/sim.combat.test.ts) to isolate a hit, and the [encounter tests](../tests/sim.encounters.test.ts) to exercise warnings and boss phases. Compare [golden traces](Golden.md) before and after a refactor. Use `npm test` for full mission outcomes. For changes to delivery or rewards, build the client and run `npm run test:integration` with the [local services](CodeQuality.md).

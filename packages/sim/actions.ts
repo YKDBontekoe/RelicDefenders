@@ -24,8 +24,7 @@ export function submitAction(a: Arena, id: string, command: Action): string | nu
   return result;
 }
 function act(a: Arena, m: Member, c: Action): string | null {
-  const w = a.world,
-    p = m.view;
+  const w = a.world;
   if (!inPlay(m) || w.phase === 'defeat' || w.phase === 'victory') return 'This run has ended.';
   switch (c.type) {
     case 'switch':
@@ -47,16 +46,8 @@ function act(a: Arena, m: Member, c: Action): string | null {
     case 'protect':
       return protect(a, m, c.id);
     case 'ping':
-    case 'draw': {
-      if (a.tick - m.lastPing < 9) return 'Wait before signaling again.';
-      const points = c.type === 'ping' ? [{ x: c.x, z: c.z }] : c.points;
-      if (points.some((q) => !inField(a.scene, q.x, q.z))) return 'Signal outside arena.';
-      m.lastPing = a.tick;
-      w.signals.push({ owner: p.id, points, end: a.tick + 5 * HZ });
-      if (w.signals.length > 40) w.signals.shift();
-      return null;
-    }
-
+    case 'draw':
+      return signal(a, m, c);
     case 'visit':
     case 'train':
     case 'dismiss':
@@ -145,5 +136,16 @@ function switchWeapon(m: Member, slot: number) {
     h.reload = 0;
     h.fire = Math.max(6, h.fire);
   }
+  return null;
+}
+function signal(a: Arena, m: Member, c: Command<'ping' | 'draw'>) {
+  const w = a.world,
+    p = m.view;
+  if (a.tick - m.lastPing < 9) return 'Wait before signaling again.';
+  const points = c.type === 'ping' ? [{ x: c.x, z: c.z }] : c.points;
+  if (points.some((q) => !inField(a.scene, q.x, q.z))) return 'Signal outside arena.';
+  m.lastPing = a.tick;
+  w.signals.push({ owner: p.id, points, end: a.tick + 5 * HZ });
+  if (w.signals.length > 40) w.signals.shift();
   return null;
 }
