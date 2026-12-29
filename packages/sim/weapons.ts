@@ -289,11 +289,12 @@ function reload(m: Member) {
   h.reload = Math.ceil(weapons[tool.id].reload / bonus(combine(buildOf(m).stats, tool.stats), 'reload'));
   h.draw = 0;
 }
+const heavyWeapons: readonly number[] = [WeaponId.Greatsword, WeaponId.Hammer];
 function melee(a: Arena, attack: Attack, power: number, range: number, alt: boolean) {
   const m = attack.owner,
     p = m.view,
     id = attack.weapon;
-  attack.heavy = id === WeaponId.Greatsword || id === WeaponId.Hammer;
+  attack.heavy = heavyWeapons.includes(id);
   if (!alt) {
     m.combo = m.comboEnd < a.tick ? 1 : 1 + (m.combo % 3);
     m.comboEnd = a.tick + 38;

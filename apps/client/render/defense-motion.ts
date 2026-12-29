@@ -69,6 +69,19 @@ function trapPose(k: number, p: number, set: PoseJoint) {
     if (k === DefenseId.SpikeTrench) set(Drone + i, T(0, 0.176, 0, 0, 0, 0, 1, 0.194 + y, 1));
   }
 }
+function bannerPose(p: number, breath: number, swell: number, set: PoseJoint) {
+  // Banner unfurls away from the pole as the rally reaches its allies.
+  const flare = action(p, 0.263, 0.34);
+  set(
+    Cloth,
+    pivot(
+      [0, 1.77, 0],
+      0.065 * breath + 0.197 * sin(4 * PI * p) * swell,
+      -0.096 + 0.082 * breath - 0.52 * flare,
+      0.077 * flare,
+    ),
+  );
+}
 export function animateTower(
   tower: Tower,
   root: M,
@@ -144,17 +157,7 @@ export function animateTower(
       break;
     }
     case DefenseId.RallyStandard: {
-      // Banner unfurls away from the pole as the rally reaches its allies.
-      const flare = action(p, 0.263, 0.34);
-      set(
-        Cloth,
-        pivot(
-          [0, 1.77, 0],
-          0.065 * breath + 0.197 * sin(4 * PI * p) * swell,
-          -0.096 + 0.082 * breath - 0.52 * flare,
-          0.077 * flare,
-        ),
-      );
+      bannerPose(p, breath, swell, set);
       break;
     }
     case DefenseId.FrostAura: {

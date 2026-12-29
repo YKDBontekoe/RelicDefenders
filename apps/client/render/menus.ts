@@ -65,6 +65,30 @@ export function showCamp(stage: Stage, view: Camp, e: Environment, camera: Direc
 export function showWorld(stage: Stage, view: World, e: Environment, camera: Director) {
   continent(stage, camera, e, view.selected);
 }
+function showWeapon(stage: Stage, view: Extract<View, { mode: 'inspect' }>, e: Environment, yaw: number) {
+  const id = view.id;
+  const element = view.element ?? weapons[id]?.element ?? 0;
+  drawWeapon(stage, exhibitWeapon(id, yaw), id, element, view.variant, 1, e.low ? 0 : 2);
+  if (id === WeaponId.DualDaggers)
+    drawWeapon(stage, exhibitWeapon(id, yaw, -1), id, element, view.variant, 1, e.low ? 0 : 2);
+  if (id === WeaponId.SwordAndShield) {
+    const hue = elements[element] ?? elements[0];
+    stage.draw(
+      'codex/shield/' + hue,
+      (s) => shield(s, iron, brass, hue, 1.16),
+      multiply(T(0, 1.18, 0, yaw), T(-0.233, -0.014, 0.197, 0.194, -0.08, -0.126)),
+    );
+  }
+}
+function petScale(id: number) {
+  return id === CompanionId.MossStag
+    ? 1.69
+    : flying(id)
+      ? 1.485
+      : id === CompanionId.ClockworkBeetle || id === CompanionId.Slime
+        ? 2.36
+        : 2.022;
+}
 function showExhibit(
   stage: Stage,
   view: Extract<View, { mode: 'inspect' }>,
@@ -84,14 +108,7 @@ function showExhibit(
   }
   if (kind === 'pet') {
     const spec = { kind: id, stage: view.stage, rare: view.rare, accessory: view.variant };
-    const scale =
-      id === CompanionId.MossStag
-        ? 1.69
-        : flying(id)
-          ? 1.485
-          : id === CompanionId.ClockworkBeetle || id === CompanionId.Slime
-            ? 2.36
-            : 2.022;
+    const scale = petScale(id);
     drawPet(stage, camera, e, [0, 0.029, 0], yaw, spec, { scale, hover: 0.153, detail: e.low ? 1 : 2 });
     return;
   }
@@ -128,21 +145,7 @@ function showExhibit(
     });
     return;
   }
-  if (kind === 'weapon') {
-    const element = view.element ?? weapons[id]?.element ?? 0;
-    drawWeapon(stage, exhibitWeapon(id, yaw), id, element, view.variant, 1, e.low ? 0 : 2);
-    if (id === WeaponId.DualDaggers)
-      drawWeapon(stage, exhibitWeapon(id, yaw, -1), id, element, view.variant, 1, e.low ? 0 : 2);
-    if (id === WeaponId.SwordAndShield) {
-      const hue = elements[element] ?? elements[0];
-      stage.draw(
-        'codex/shield/' + hue,
-        (s) => shield(s, iron, brass, hue, 1.16),
-        multiply(T(0, 1.18, 0, yaw), T(-0.233, -0.014, 0.197, 0.194, -0.08, -0.126)),
-      );
-    }
-    return;
-  }
+  if (kind === 'weapon') showWeapon(stage, view, e, yaw);
 }
 export function showHero(stage: Stage, view: Inspect, e: Environment, camera: Director) {
   turntable(stage, e, camera);
