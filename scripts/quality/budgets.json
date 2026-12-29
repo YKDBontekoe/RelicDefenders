@@ -373,7 +373,6 @@
   },
   "packages/sim/weapons.ts": {
     "complexity: Function 'projectiles'": [34],
-    "complexity: Function 'melee'": [31],
-    "complexity: Function 'fire'": [27]
+    "complexity: Function 'melee'": [31]
   }
 }

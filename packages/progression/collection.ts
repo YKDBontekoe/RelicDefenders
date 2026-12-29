@@ -1,6 +1,7 @@
 import { defenses, enemies, maps, pets, weapons } from '../content';
 import { random } from '../content/random';
 import { armorSkins, canonicalSlots, currencies, runeTypes, slotNames, uniques } from './catalog';
+import { proficiency } from './build';
 import { findById, requireRule } from './loot';
 import type { Action, Challenge, CraftOperation, Discovery, Profile } from './types';
 
@@ -310,8 +311,8 @@ export function updateCollection(p: Profile) {
     bossesSeen: count('Bosses'),
     defensesUsed: count('Defenses'),
     weaponsUsed: p.weapons.filter(Boolean).length,
-    bestWeapon: Math.min(50, Math.floor(Math.sqrt(Math.max(...p.weapons) / 16))),
-    bestDefense: Math.min(50, Math.floor(Math.sqrt(Math.max(...p.defenses) / 16))),
+    bestWeapon: proficiency(Math.max(...p.weapons)),
+    bestDefense: proficiency(Math.max(...p.defenses)),
     decorations: Math.max(p.stats.decorations ?? 0, p.home.decor.length),
     homeSecrets: p.home.secrets.length,
     rare: p.pets.filter((pet) => pet.rare).length,

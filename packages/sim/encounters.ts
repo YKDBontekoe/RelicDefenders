@@ -242,7 +242,7 @@ const regionalHazards: CatalogTable<typeof RegionId, RegionalHazard | null> = {
       a.announce('Vents close in 5 s. Ice will redirect the mountain lanes.');
     if (w.state & 1 && a.tick - a.lastControl >= 450) setState(a, 0);
   },
-  [RegionId.AshenFoundry]: (a, w) => {
+  [RegionId.AshenFoundry]: (a) => {
     for (const e of a.foes)
       if (flood(a, e)) {
         e.wet = 48;

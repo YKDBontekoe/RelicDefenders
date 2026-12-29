@@ -1,6 +1,6 @@
 import { weapons } from '../content';
 import { canonicalSlots, regions, runeTypes, slotNames, tiers } from './catalog';
-import { canTrade, findById, loose, receive, requireRule, socketOf } from './loot';
+import { canTrade, findById, forgetLoadouts, loose, receive, requireRule, socketOf } from './loot';
 import type { Offer, Order, Profile, Tradable } from './types';
 
 /** Formats a trade preview with item quality and level or the quantity of regional material. */
@@ -127,7 +127,7 @@ export function release(p: Profile, offer: Offer, recipient?: Profile) {
       // An unrestricted sale may go to a stranger. Never reveal the original
       // mission roster to them, or make them eligible if they ascend the item.
       if (!gear.party.includes(recipient.id)) gear.party = [];
-      for (const h of p.heroes) h.loadouts = h.loadouts.filter((l) => !l.gear.includes(gear.id));
+      forgetLoadouts(p, gear.id);
     }
     p.items.splice(p.items.indexOf(gear), 1);
     receive(target, gear);

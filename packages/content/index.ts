@@ -109,3 +109,12 @@ export function nativeTools(kind: 'ability' | 'defense', classId: number) {
     )
     .slice(0, 4);
 }
+
+/** Combat bounds in metres. The training dummy has no catalog entry. */
+export function enemyShape({ boss, kind }: { boss: number; kind: number }): {
+  height: number;
+  radius: number;
+} {
+  return (boss >= 0 ? maps[boss] : enemies[kind]) ?? dummyBounds;
+}
+const dummyBounds = { height: 1.8, radius: 0.5 };

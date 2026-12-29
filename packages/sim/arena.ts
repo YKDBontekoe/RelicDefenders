@@ -2,7 +2,7 @@ import type { memberTimers, enemyTimers } from './timers';
 import { DefenseId, ModeId } from '../content/ids';
 import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
-import { battlefield, daily, defenses, enemies, featured, maps, modes } from '../content';
+import { battlefield, daily, defenses, enemyShape, featured, maps, modes } from '../content';
 import { layout, openingState, type Layout, type Point } from '../content/layout';
 import { random } from '../content/random';
 import { buildPrice } from './build';
@@ -44,7 +44,7 @@ export function combine(...sources: (Stats | undefined)[]): Stats {
 }
 /** Look up enemy or boss dimensions in metres. Training dummies use the fallback dimensions. */
 export function geometryOf(enemy: Enemy) {
-  return enemy.boss >= 0 ? maps[enemy.boss] : (enemies[enemy.kind] ?? { height: 1.8, radius: 0.5 });
+  return enemyShape(enemy);
 }
 /** Aim just above half the target’s height using its catalog dimensions and current foot position. */
 export const centerOf = (enemy: Enemy) => at(enemy, geometryOf(enemy).height * 0.54);

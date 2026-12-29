@@ -387,9 +387,13 @@ function salvageYield(item: Gear): Salvage {
     quantity: item.starter ? 0 : 1 + Math.floor(item.tier / 2),
   };
 }
+/** Invalidate saved sets that depend on an item leaving this owner permanently. */
+export function forgetLoadouts(p: Profile, id: string) {
+  for (const h of p.heroes) h.loadouts = h.loadouts.filter((l) => !l.gear.includes(id));
+}
 /** A gear destruction releases socketed runes and invalidates incomplete presets. */
 function discard(p: Profile, i: Gear) {
-  for (const h of p.heroes) h.loadouts = h.loadouts.filter((l) => !l.gear.includes(i.id));
+  forgetLoadouts(p, i.id);
   p.items.splice(p.items.indexOf(i), 1);
 }
 /**

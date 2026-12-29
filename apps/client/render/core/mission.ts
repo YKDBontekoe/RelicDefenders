@@ -6,7 +6,7 @@ import { EffectPass, enchantment, eventTime } from './effects';
 import { castLight } from './magic';
 import { weaponCue, Ejections, BladeTrails, type Anchor } from '../actors/arms';
 import { Discharge } from '../defenses/discharge';
-import { weapons, enemies, defenses, maps } from '../../../../packages/content';
+import { weapons, enemies, defenses, enemyShape } from '../../../../packages/content';
 import { TerrainShift } from '../world/terrain-shift';
 import { machines } from '../world/machinery';
 import { chamber } from '../world/chamber';
@@ -260,11 +260,11 @@ export class MissionScene {
         const extent = mob.flying ? 2.26 : (def?.radius ?? 0.67) + 0.317;
         if (camera.coversEntrance(point(mob), extent, def?.height ?? 2)) continue;
       }
-      const def = mob.boss >= 0 ? maps[mob.boss] : enemies[mob.kind];
+      const def = enemyShape(mob);
       const visible = camera.foreground(
         point(mob),
-        def?.radius ?? 0.5,
-        def?.height ?? 1.8,
+        def.radius,
+        def.height,
         mob.id === view.focusEnemy ? 'target' : 'foe',
       );
       drawEnemy(cutaway(stage, visible), mob, e, camera);

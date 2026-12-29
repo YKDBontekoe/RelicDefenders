@@ -353,6 +353,9 @@ function guard(a: Arena, m: Member) {
   h.block = true;
   h.draw++;
 }
+function detonateRemote(a: Arena, m: Member) {
+  for (const s of a.shells) if (s.remote && s.attack?.owner === m && s.age < s.duration) detonate(a, s);
+}
 /**
  * Process one input tick for the active weapon. Only a discharge updates `lastShot`. A draw, shield
  * raise or remote detonation can consume the input without spending ammunition.
@@ -367,7 +370,7 @@ export function fire(a: Arena, m: Member, frame: Input) {
   // Detonation is a signal to shells in flight. It neither fires nor
   // reloads another round, and must work over the full trajectory.
   if (id === WeaponId.GrenadeLauncher && alt) {
-    for (const s of a.shells) if (s.remote && s.attack?.owner === m && s.age < s.duration) detonate(a, s);
+    detonateRemote(a, m);
     return;
   }
   if (h.reload) return;

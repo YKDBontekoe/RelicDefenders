@@ -6,7 +6,7 @@ import { inField } from '../../../../packages/content/footprint';
 import type { View, Projection, AimHit } from './api';
 import type { CameraFrame } from './pipeline';
 import { type Point, type Solid, type Layout, layout, gradient } from '../../../../packages/content/layout';
-import { classes, enemies, maps, weapons } from '../../../../packages/content';
+import { classes, enemyShape, maps, weapons } from '../../../../packages/content';
 import { defaultAppearance } from '../../../../packages/progression/catalog';
 import { bodyScale } from '../actors/costumes';
 import { eyeHeight } from '../actors/portraits';
@@ -661,7 +661,7 @@ export class Director implements CameraFrame {
       view.focusEnemy != null && !build
         ? snap.enemies.find((e) => e.id === view.focusEnemy && !e.hidden && e.hp > 0)
         : undefined;
-    const focus = lock && (lock.boss >= 0 ? maps[lock.boss] : enemies[lock.kind]);
+    const focus = lock && enemyShape(lock);
     const height = focus?.height ?? 1.8;
     const gap = lock ? hypot(lock.x - at[0], lock.z - at[2]) : Infinity;
     const proximity = clamp((5.6 - gap) / 4.4);
@@ -1056,9 +1056,9 @@ export class Director implements CameraFrame {
     let t = castLevel(this.eye, ray, this.layout)?.time ?? 80;
     for (const enemy of view.snapshot.enemies) {
       if (enemy.hidden) continue;
-      const shape = enemy.boss >= 0 ? maps[enemy.boss] : enemies[enemy.kind];
-      const h = shape?.height ?? 1.8,
-        r = shape?.radius ?? 0.5;
+      const shape = enemyShape(enemy);
+      const h = shape.height,
+        r = shape.radius;
       // Select depth along the actual crosshair ray, preserving headshots.
       const target: V = [enemy.x, enemy.y + h * 0.5, enemy.z];
       const d = dot(sub(target, this.eye), ray);
