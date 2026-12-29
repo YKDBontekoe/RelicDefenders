@@ -2,21 +2,6 @@
 @import './world/mission.css';
 @import './world/pins.css';
 
-.mapControls {
-  display: flex;
-  align-items: center;
-  gap: 1.1rem;
-  padding: 0.34rem;
-  background: linear-gradient(90deg, #06111f45, #06111fa8, #06111f45);
-  backdrop-filter: var(--frost);
-  border-block: 1px solid #cead7257;
-  color: var(--gold);
-}
-.mapControls span {
-  font: 510 0.98rem var(--cond);
-  letter-spacing: 0.02em;
-  color: var(--paper);
-}
 @media (max-height: 820px) {
   .worldPage .details {
     gap: 0.65rem;
@@ -44,7 +29,7 @@
     font-size: 1.48rem;
   }
   .missionCopy .missionMechanic {
-    padding-block: 0.5rem;
+    padding-block: var(--space-2);
   }
   .level {
     padding-top: 0.68rem;
@@ -53,7 +38,7 @@
     padding-block: 0.12rem;
   }
   .worldPage .panel.modes {
-    margin-bottom: 1rem;
+    margin-bottom: var(--space-4);
   }
 }
 @media (max-width: 1210px) {
@@ -89,7 +74,7 @@
   color: var(--paper);
   background-color: #111f31e8;
   border: 1px solid #dcb87585;
-  font: 550 1rem var(--cond);
+  font: 550 var(--text-body) var(--cond);
   cursor: pointer;
 }
 .mapControls .scoutToggle {
@@ -163,7 +148,7 @@
   flex: none;
 }
 .scoutLine select {
-  font: 540 1rem var(--cond);
+  font: 540 var(--text-body) var(--cond);
   background: #0d1d2a;
   color: var(--gold);
   min-height: 2.375rem;
@@ -213,7 +198,7 @@
   margin-right: auto;
 }
 .scoutLevers button {
-  font: 540 1rem var(--cond);
+  font: 540 var(--text-body) var(--cond);
   border: 1px solid #deb97066;
   color: #ffd390;
   background: #e7bc5510;
@@ -233,7 +218,7 @@
 .modeLock {
   margin-left: auto;
   margin-right: 0.54rem;
-  font: 520 1rem var(--cond);
+  font: 520 var(--text-body) var(--cond);
   color: var(--brass);
 }
 .worldRail .mode .modeLock {

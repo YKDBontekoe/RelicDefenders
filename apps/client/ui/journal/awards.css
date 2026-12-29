@@ -24,7 +24,7 @@
   grid-template-columns: minmax(16rem, 0.7fr) minmax(24rem, 1.35fr) minmax(20rem, 1fr);
 }
 .journal .journalChallenge {
-  padding: 1rem;
+  padding: var(--space-4);
 }
 .journal .journalChallenge h3 {
   overflow-wrap: anywhere;

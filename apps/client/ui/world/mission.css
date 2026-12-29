@@ -2,7 +2,7 @@
   --padX: clamp(20px, 1.9vw, 42px);
   width: clamp(371px, 32vw, 655px);
   padding: 0 var(--padX) clamp(18px, 3.2vh, 46px);
-  gap: 1rem;
+  gap: var(--space-4);
   border: none;
   border-left: 1px solid #fff3da38;
   border-radius: 0;

@@ -22,7 +22,7 @@
   margin: auto;
   --space: clamp(16px, 2.7vh, 46px);
   --flank: min(24%, 22em);
-  font-size: calc(1rem * var(--hud));
+  font-size: calc(var(--text-body) * var(--hud));
   line-height: 1.28;
 }
 .hud:before {
@@ -215,7 +215,7 @@
   box-shadow: none;
   background: linear-gradient(90deg, #061021d4, #08172ba3 81%, transparent);
   backdrop-filter: none;
-  text-shadow: 0 1px 3px #070d18;
+  text-shadow: 0 1px 3px var(--slate);
 }
 .context .kicker {
   font: 600 1.02em var(--roman);

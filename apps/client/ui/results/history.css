@@ -34,7 +34,7 @@
   overflow: visible;
 }
 .rdArchivedTower {
-  padding: 0.75rem;
+  padding: var(--space-3);
   border: 1px solid var(--line);
   background: #131e36c9;
   text-align: left;

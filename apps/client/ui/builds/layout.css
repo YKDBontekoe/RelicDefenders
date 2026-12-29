@@ -76,7 +76,7 @@
   margin-bottom: 0.55rem;
 }
 .buildScreen details .stack {
-  font-size: 0.94rem;
+  font-size: var(--text-label);
 }
 .buildScreen summary:focus-visible {
   outline: 1px solid var(--arc);

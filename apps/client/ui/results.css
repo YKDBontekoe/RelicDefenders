@@ -36,7 +36,7 @@
 @media (max-height: 760px) {
   .rdLeft.panel,
   .rdLoot.panel {
-    padding: 1rem;
+    padding: var(--space-4);
     gap: 0.68rem;
   }
   .rdRegion,
@@ -70,7 +70,7 @@
     font-size: 1.34rem;
   }
   .rdRecordDetails .rdValues > div {
-    padding: 0.25rem 0;
+    padding: var(--space-1) 0;
   }
   .rdRecordDetails .rdValues b {
     font-size: 1.22rem;

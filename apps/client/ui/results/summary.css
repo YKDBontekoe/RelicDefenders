@@ -51,10 +51,10 @@
   inset: auto 0 0;
   padding: 2.55rem 0.96rem 0.68rem;
   background: linear-gradient(transparent, #071125c9 52%, #0b1329);
-  text-shadow: 0 2px 6px #000;
+  text-shadow: 0 2px 6px var(--black);
 }
 .rdRegion small {
-  font: 600 0.94rem var(--cond);
+  font: 600 var(--text-label) var(--cond);
   letter-spacing: 0.085em;
   text-transform: uppercase;
   color: #ffdd9c;
@@ -64,7 +64,7 @@
   margin-top: 0.12rem;
 }
 .rdFacts {
-  font: 600 1.08rem var(--cond);
+  font: 600 var(--text-lead) var(--cond);
   padding-bottom: 0.8rem;
   border-bottom: 1px solid var(--line);
   gap: 0.45rem;
@@ -77,7 +77,7 @@
 .rdFacts svg,
 .rdChampion svg {
   color: var(--brass);
-  margin-right: 0.25rem;
+  margin-right: var(--space-1);
   vertical-align: -0.22em;
 }
 .rdLeft .money {
@@ -173,8 +173,8 @@
   background:
     radial-gradient(ellipse at 25% 35%, #9c652140, transparent 61%), linear-gradient(132deg, #242039, #141f38);
   margin: -0.88rem -0.88rem -0.53rem;
-  padding: 0.7rem 1rem;
-  gap: 1.5rem;
+  padding: 0.7rem var(--space-4);
+  gap: var(--space-6);
   min-height: 6.25rem;
 }
 .rdLootTitle small {
@@ -215,7 +215,7 @@ svg.rdChest {
 }
 .rdCompare {
   border-top: 1px solid var(--line);
-  padding: 0.5rem 0;
+  padding: var(--space-2) 0;
 }
 .rdCompare summary {
   color: var(--gold);

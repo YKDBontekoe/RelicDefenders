@@ -13,7 +13,7 @@
 .roomsList .listrow {
   position: relative;
   padding: 0.51rem 0.82rem;
-  gap: 1rem;
+  gap: var(--space-4);
   border: none;
   border-radius: 0;
   background: none;
@@ -41,7 +41,7 @@
   border: 1px solid #d6c6ab7a;
 }
 .roomsList .honey {
-  font: 600 0.85rem var(--cond);
+  font: 600 var(--text-caption) var(--cond);
   letter-spacing: 0.12rem;
 }
 .roomTitle {

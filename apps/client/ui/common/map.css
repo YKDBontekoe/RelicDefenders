@@ -1,0 +1,73 @@
+.campPins,
+.worldPins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.campPins button,
+.worldPins button {
+  pointer-events: auto;
+}
+.centerTrack {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  text-align: center;
+  flex: 1;
+}
+.centerTrack > small {
+  padding: 0.55rem 2rem;
+  background: linear-gradient(90deg, transparent, #06101ece 20% 80%, transparent);
+  color: #f6ead7;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 5px #020916;
+}
+
+.mapControls,
+.skillSearch,
+.mapHint {
+  position: absolute;
+  left: var(--left-pad, 1.4rem);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  color: var(--soft);
+  background: #091320f2;
+  border: 1px solid #c3aa766b;
+  border-radius: 3px;
+  box-shadow: 0 5px 25px #0409148c;
+}
+.mapControls {
+  bottom: var(--gap);
+}
+.mapControls .icon span {
+  font: 660 var(--text-label) var(--cond);
+  padding-right: 0.55rem;
+}
+.mapControls .icon:has(span) {
+  padding-left: 0.55rem;
+}
+@media (max-width: 980px), (max-height: 640px) {
+  .mapControls .icon span {
+    display: none;
+  }
+  .mapControls .icon:has(span) {
+    padding-left: 0;
+  }
+}
+.mapControls {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 0.34rem;
+  background: linear-gradient(90deg, #06111f45, #06111fa8, #06111f45);
+  backdrop-filter: var(--frost);
+  border-block: 1px solid #cead7257;
+  color: var(--gold);
+}
+.mapControls span {
+  font: 510 0.98rem var(--cond);
+  letter-spacing: 0.02em;
+  color: var(--paper);
+}

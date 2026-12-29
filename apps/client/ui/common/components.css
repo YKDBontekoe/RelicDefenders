@@ -12,7 +12,7 @@
   flex-shrink: 0;
 }
 .btn {
-  font: 550 1rem/1.25 var(--cond);
+  font: 550 var(--text-body)/1.25 var(--cond);
   letter-spacing: 0.012em;
 }
 .btn:not(.bare):disabled {
@@ -95,7 +95,7 @@ header .icon:first-child svg {
 }
 .btn.cta {
   min-height: clamp(43px, 5.9vh, 68px);
-  font-size: 1.08rem;
+  font-size: var(--text-lead);
   letter-spacing: 0.02em;
 }
 /* The primary action uses the same metal as the crest, with a dark inscription. */
@@ -283,7 +283,7 @@ header .icon:first-child svg {
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .grid.cols3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -338,7 +338,7 @@ header .icon:first-child svg {
 .step .icon {
   min-height: 2rem;
   min-width: 2rem;
-  font-size: 0.94rem;
+  font-size: var(--text-label);
 }
 .step b {
   text-align: center;
@@ -347,7 +347,7 @@ header .icon:first-child svg {
   background: #070d1766;
   border: 1px solid var(--line);
   border-radius: 4px;
-  padding: 0.3rem 0.75rem;
+  padding: 0.3rem var(--space-3);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -374,17 +374,43 @@ header .icon:first-child svg {
   grid-row: 1 / 3;
   font-size: 0.94em;
 }
+.honey,
+.money .gold {
+  color: var(--gold);
+}
+.aqua,
+.money .crystals {
+  color: var(--arc);
+}
+.money .essence {
+  color: var(--essence);
+}
+.money .valor {
+  color: var(--valor);
+}
 .money {
   gap: 1.15rem;
   font: 590 1.01rem var(--cond);
 }
 .money > span {
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 .money > span svg {
   width: 1.25em;
   height: 1.25em;
   stroke-width: 1.3;
+}
+.money > .gold svg {
+  color: #f3c878;
+}
+.money > .crystals svg {
+  color: #84dcd9;
+}
+.money > .essence svg {
+  color: var(--essence);
+}
+.money > .valor svg {
+  color: var(--valor);
 }
 .rule {
   display: flex;
@@ -499,7 +525,7 @@ header .icon:first-child svg {
 header {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
   height: clamp(60px, 8.5vh, 110px);
   flex: none;
   padding: 0 var(--edge);
@@ -515,7 +541,7 @@ header h2 {
   animation: appear 0.32s var(--ease);
 }
 header h2 + select {
-  margin-left: 1rem;
+  margin-left: var(--space-4);
   background: none;
   border: 0;
   border-left: 1px solid #ffdc9045;
@@ -535,7 +561,7 @@ header .crest {
   height: auto;
 }
 header .money {
-  padding-right: 1rem;
+  padding-right: var(--space-4);
   border-right: 1px solid var(--line);
 }
 header .money > span {
@@ -559,7 +585,7 @@ header .money > span {
   background: var(--deep);
   border: 1px solid var(--brass);
   border-radius: 0.3rem;
-  box-shadow: 0 3px 10px #0006;
+  box-shadow: 0 3px 10px var(--shade);
 }
 .shell {
   position: absolute;
@@ -605,7 +631,7 @@ header .money > span {
 .modal {
   width: min(94vw, 30rem);
   gap: 1.2rem;
-  box-shadow: 0 15px 150px #000;
+  box-shadow: 0 15px 150px var(--black);
   max-height: 90vh;
   overflow: auto;
 }
@@ -652,4 +678,49 @@ header .money > span {
   box-shadow: var(--shine);
   font-weight: 600;
   animation: appear 0.18s ease-out;
+}
+
+.btn.enter {
+  display: grid;
+  grid-template-columns: 1.8rem 1fr 1.8rem;
+  align-items: center;
+  font-size: max(14px, min(1.3vw, 2.45vh));
+  letter-spacing: 0.035em;
+  border-radius: 2px;
+  min-height: clamp(47px, 7.2vh, 82px);
+  padding: 0.5em 1.22em;
+}
+.btn.enter.secondary {
+  display: flex;
+  font-size: min(1.14vw, 2.06vh);
+  min-height: clamp(42px, 6.1vh, 73px);
+  background: #14213570;
+  color: #f9edd9;
+  backdrop-filter: blur(17px);
+  border: 1px solid #e5bf7c68;
+  box-shadow: inset 0 1px #fefffd22;
+}
+@media (max-aspect-ratio: 13/10) {
+  .btn.enter,
+  .btn.enter.secondary {
+    font-size: 1.3rem;
+  }
+}
+@media (max-height: 760px) {
+  .panel {
+    padding: 14px;
+    gap: 0.59rem;
+  }
+  .stack {
+    gap: 0.62rem;
+  }
+  .btn {
+    min-height: 2.4rem;
+  }
+  header {
+    height: 50px;
+  }
+  .stage {
+    padding: 12px 18px;
+  }
 }

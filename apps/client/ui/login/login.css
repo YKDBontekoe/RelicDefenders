@@ -39,7 +39,7 @@
   aspect-ratio: 1;
   opacity: 0.23;
   background: url('../astrolabe.svg') center/contain no-repeat;
-  mask-image: linear-gradient(180deg, black, #0006 35%, transparent 78%);
+  mask-image: linear-gradient(180deg, black, var(--shade) 35%, transparent 78%);
   pointer-events: none;
   animation: alignDial 1.4s var(--ease);
 }
@@ -123,18 +123,18 @@
   color: #f5e8d0;
   text-shadow:
     0 1px 5px #090e1f,
-    0 0 12px #070d18;
+    0 0 12px var(--slate);
   line-height: 1.55;
 }
 .login .check {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
   width: 76%;
   text-align: center;
   color: #fff3da;
-  text-shadow: 0 2px 6px #030816;
+  text-shadow: 0 2px 6px var(--night);
 }
 .login .check:not(:has(button))::before {
   content: '';
@@ -148,26 +148,6 @@
 }
 .loginActions {
   animation: appear 0.42s 0.1s var(--ease) backwards;
-}
-.btn.enter {
-  display: grid;
-  grid-template-columns: 1.8rem 1fr 1.8rem;
-  align-items: center;
-  font-size: max(14px, min(1.3vw, 2.45vh));
-  letter-spacing: 0.035em;
-  border-radius: 2px;
-  min-height: clamp(47px, 7.2vh, 82px);
-  padding: 0.5em 1.22em;
-}
-.btn.enter.secondary {
-  display: flex;
-  font-size: min(1.14vw, 2.06vh);
-  min-height: clamp(42px, 6.1vh, 73px);
-  background: #14213570;
-  color: #f9edd9;
-  backdrop-filter: blur(17px);
-  border: 1px solid #e5bf7c68;
-  box-shadow: inset 0 1px #fefffd22;
 }
 
 .authForm,
@@ -192,13 +172,13 @@
   right: 2.4vw;
   top: 3.2vh;
   display: flex;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .corner .icon {
   width: 2.95rem;
   height: 2.95rem;
   border-color: transparent;
-  color: #ffe1a0;
+  color: var(--gold);
   background: #09121c84;
   backdrop-filter: var(--frost);
 }
@@ -213,7 +193,7 @@
   font: 600 0.95rem var(--cond);
   letter-spacing: 0.12em;
   color: #e3ddcf;
-  text-shadow: 0 2px 4px #000;
+  text-shadow: 0 2px 4px var(--black);
 }
 .login footer span {
   margin-left: auto;
@@ -258,5 +238,31 @@
   100% {
     opacity: 0;
     transform: translate(6vw, -66vh) rotate(70deg);
+  }
+}
+@media (min-aspect-ratio: 22/9) {
+  .sign {
+    margin-left: 7vw;
+    width: 60vh;
+  }
+  .brand h1 {
+    font-size: 14.5vh;
+  }
+  .brand.short h1 {
+    font-size: 9.85vh;
+  }
+}
+@media (max-aspect-ratio: 13/10) {
+  .sign {
+    width: 52vw;
+    margin-left: 4vw;
+  }
+  .brand h1 {
+    font-size: 12vw;
+  }
+}
+@media (max-height: 760px) {
+  .sign {
+    gap: 2.8vh;
   }
 }

@@ -11,7 +11,7 @@
   min-height: 0;
 }
 .marketNav.panel {
-  padding: 1rem;
+  padding: var(--space-4);
 }
 .marketBanner {
   position: relative;
@@ -34,7 +34,7 @@
   font-size: 2.4rem;
   z-index: 1;
   color: var(--gold);
-  filter: drop-shadow(0 2px 6px #000);
+  filter: drop-shadow(0 2px 6px var(--black));
 }
 .marketTab {
   min-height: 3.5rem;
@@ -115,7 +115,7 @@
 }
 .marketCards {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-content: start;
   grid-template-columns: repeat(auto-fill, minmax(min(14.5rem, 100%), 1fr));
 }
@@ -153,7 +153,7 @@
 .marketCard strong {
   display: block;
   margin-top: 0.18rem;
-  font-size: 0.94rem;
+  font-size: var(--text-label);
 }
 .marketCard > svg {
   color: var(--brass);
@@ -172,7 +172,7 @@
 .marketGlyph svg {
   width: 54%;
   height: 54%;
-  filter: drop-shadow(0 2px 3px #0006);
+  filter: drop-shadow(0 2px 3px var(--shade));
 }
 .marketGlyph.material {
   color: var(--paper);

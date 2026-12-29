@@ -33,12 +33,39 @@
   --leaf: #b2e79b;
   --soft: #cdd7e0;
   --line: #c5d5ea30;
+  --night: #030816;
+  --midnight: #030817;
+  --slate: #070d18;
+  --bronze: #caa363;
+  --black: #000;
+  --shade: #0006;
+  --essence: #c3a0ff;
+  --valor: #ff9883;
+
   --serif: 'EB Garamond', Georgia, serif;
   --roman: 'Cinzel', Georgia, serif;
   --cond: 'Manrope', system-ui, sans-serif;
   --compact: 'Barlow Condensed', sans-serif;
+  --text-caption: 0.85rem;
+  --text-small: 0.9rem;
+  --text-label: 0.94rem;
+  --text-body: 1rem;
+  --text-lead: 1.08rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
   --gap: clamp(12px, 1.35vw, 26px);
   --edge: clamp(21px, 2.95vw, 100px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --viewport-height: 100dvh;
+  --viewport-top: 0px;
+
   --frost: blur(20px) saturate(1.12);
   --pane:
     radial-gradient(ellipse 125% 70% at 8% -18%, #93c1cf2b, transparent 90%),

@@ -70,8 +70,8 @@
   flex-direction: column;
   color: #e4e6ed;
   text-shadow:
-    0 1px 3px #030816,
-    0 0 5px #030816;
+    0 1px 3px var(--night),
+    0 0 5px var(--night);
   white-space: nowrap;
   font-size: min(1.02em, 2.22vh);
   font-weight: 580;

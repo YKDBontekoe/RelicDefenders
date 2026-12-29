@@ -97,7 +97,7 @@
   left: 50%;
   top: 50%;
   color: #fffce9;
-  filter: drop-shadow(0 1px 2px #000) drop-shadow(0 0 1px #070d18);
+  filter: drop-shadow(0 1px 2px var(--black)) drop-shadow(0 0 1px var(--slate));
   width: 0;
   height: 0;
 }

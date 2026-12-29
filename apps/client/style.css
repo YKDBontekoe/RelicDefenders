@@ -1,6 +1,8 @@
 @import './ui/common/tokens.css';
 @import './ui/common/base.css';
 @import './ui/common/components.css';
+@import './ui/common/lists.css';
+@import './ui/common/map.css';
 @import './ui/login/login.css';
 
 @keyframes breathe {
@@ -50,52 +52,6 @@
   animation: none !important;
   transition: none !important;
 }
-@media (min-aspect-ratio: 22/9) {
-  .sign {
-    margin-left: 7vw;
-    width: 60vh;
-  }
-  .brand h1 {
-    font-size: 14.5vh;
-  }
-  .brand.short h1 {
-    font-size: 9.85vh;
-  }
-}
-@media (max-aspect-ratio: 13/10) {
-  .sign {
-    width: 52vw;
-    margin-left: 4vw;
-  }
-  .brand h1 {
-    font-size: 12vw;
-  }
-  .btn.enter,
-  .btn.enter.secondary {
-    font-size: 1.3rem;
-  }
-}
-@media (max-height: 760px) {
-  .panel {
-    padding: 14px;
-    gap: 0.59rem;
-  }
-  .stack {
-    gap: 0.62rem;
-  }
-  .btn {
-    min-height: 2.4rem;
-  }
-  header {
-    height: 50px;
-  }
-  .stage {
-    padding: 12px 18px;
-  }
-  .sign {
-    gap: 2.8vh;
-  }
-}
 
 #metrics {
   position: fixed;
@@ -103,7 +59,7 @@
   bottom: 0.1rem;
   transform: translateX(-50%);
   z-index: 75;
-  font: 600 0.85rem var(--cond);
+  font: 600 var(--text-caption) var(--cond);
   color: #eafdf7;
   padding: 0.13rem 0.7rem;
   pointer-events: none;

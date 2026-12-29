@@ -110,7 +110,7 @@
     background: var(--frosted-panel);
     box-shadow: var(--shine);
     border-block: 1px solid #dfbf8973;
-    padding: 1rem;
+    padding: var(--space-4);
     position: absolute;
     top: 100%;
     right: var(--right-pad);
@@ -175,7 +175,7 @@
     white-space: nowrap;
     color: #e0e5f0;
     min-height: clamp(38px, 6dvh, 48px);
-    font-size: 1rem;
+    font-size: var(--text-body);
     gap: 0.4em;
     padding: 0.3rem;
   }
@@ -247,7 +247,7 @@
     min-height: 46px;
   }
   .shell .tip {
-    padding: 0.75rem;
+    padding: var(--space-3);
     gap: 0.65rem;
   }
   .buildScreen .stack .grid.forgeMenu {
@@ -258,7 +258,7 @@
     grid-template-columns: 58px minmax(0, 1fr);
     text-align: left;
     padding: 8px;
-    gap: 0.35rem 1rem;
+    gap: 0.35rem var(--space-4);
   }
   .fortressView .roomTitle .art {
     grid-row: 1 / 4;
@@ -289,7 +289,7 @@
     max-height: calc(var(--viewport-height) - var(--safe-top) - var(--safe-bottom) - 16px);
     overflow: auto;
     gap: 0.8rem;
-    padding: 1rem;
+    padding: var(--space-4);
   }
   .modal > *,
   .pausePanel > .scroll {
@@ -307,7 +307,7 @@
     bottom: max(8%, var(--safe-bottom));
   }
   .notices > div {
-    padding: 0.55rem 1rem;
+    padding: 0.55rem var(--space-4);
   }
   .rdReport header :is(h2, .crest),
   .rdReport header .rdHistoryLink span {
@@ -359,7 +359,7 @@
   .rdReport .rdChampion .row {
     flex-wrap: wrap;
     justify-content: center;
-    font-size: 0.9rem;
+    font-size: var(--text-small);
     gap: 5px;
   }
   .rdReport .rdGallery {
@@ -416,7 +416,7 @@
     gap: 0;
   }
   .shell.rdReport header .tabs button {
-    font-size: min(3.55vw, 0.9rem);
+    font-size: min(3.55vw, var(--text-small));
     padding-inline: clamp(2px, 5vw - 14px, 5px);
   }
   .shell .grid.keyHelp {

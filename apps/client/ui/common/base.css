@@ -213,20 +213,6 @@ kbd {
   white-space: nowrap;
   letter-spacing: 0.025em;
 }
-.honey,
-.money .gold {
-  color: var(--gold);
-}
-.aqua,
-.money .crystals {
-  color: var(--arc);
-}
-.money .essence {
-  color: #c3a0ff;
-}
-.money .valor {
-  color: #ff9883;
-}
 .leaf {
   color: var(--leaf);
 }

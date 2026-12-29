@@ -27,7 +27,7 @@
 }
 @media (max-aspect-ratio: 3/2) {
   .hud {
-    font-size: min(1.16vw, calc(1rem * var(--hud)));
+    font-size: min(1.16vw, calc(var(--text-body) * var(--hud)));
   }
   .tactical {
     --dock-width: 23%;
@@ -38,13 +38,13 @@
 }
 @media (max-width: 1360px) {
   .tactical {
-    font-size: min(1.13vw, calc(1rem * var(--hud)));
+    font-size: min(1.13vw, calc(var(--text-body) * var(--hud)));
   }
 }
 .wheel .padPause {
   position: absolute;
   top: 62%;
-  font-size: 0.94rem;
+  font-size: var(--text-label);
   display: flex;
   gap: 0.37rem;
   align-items: center;

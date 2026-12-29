@@ -44,7 +44,7 @@
     max-width: 100%;
   }
   .galleryStage :is(.mapControls, .modelTools) span {
-    font-size: 0.9rem;
+    font-size: var(--text-small);
   }
   .creation .originClass {
     background: linear-gradient(145deg, #162839d1, #081421e8);
@@ -77,8 +77,8 @@
     margin: 0;
   }
   .creation .classVitals {
-    gap: 1rem;
-    font-size: 1rem;
+    gap: var(--space-4);
+    font-size: var(--text-body);
   }
   .creation .classLabel {
     margin-top: 0.45rem;
@@ -104,7 +104,7 @@
   }
   .creation .heroform > .styling {
     min-height: 130px;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   .creation .styling .step {
     grid-template-columns: minmax(0, 1fr) 40px minmax(6.7rem, 1.24fr) 40px;
@@ -412,7 +412,7 @@
   .conversation .answers button {
     min-height: 42px;
     padding: 0.42rem 0.65rem;
-    font-size: 1rem;
+    font-size: var(--text-body);
   }
   .conversation .answers kbd {
     display: none;
@@ -534,7 +534,7 @@
   .worldPage .details .btn.cta {
     gap: 4px;
     padding: 0.45em 0.3em;
-    font-size: 1rem;
+    font-size: var(--text-body);
   }
   .worldPage .details .btn.cta svg {
     display: none;

@@ -40,9 +40,9 @@
   position: relative;
   background: #080d1eac;
   border: 1px solid var(--line);
-  padding: 0.25rem;
+  padding: var(--space-1);
   border-radius: 3rem;
-  font: 600 1rem var(--cond);
+  font: 600 var(--text-body) var(--cond);
 }
 .journalPreview .row .icon {
   background: none;
