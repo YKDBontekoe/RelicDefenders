@@ -130,11 +130,67 @@ function HudPreferences() {
     </>
   );
 }
+function GraphicsPreferences() {
+  const p = settings.value,
+    s = graphics.value?.stats();
+  return (
+    <>
+      <div class="row between">
+        <div>
+          <h3>WebGPU</h3>
+          <small>
+            {s ? s.adapter + ' · ' + s.width + ' × ' + s.height : 'Hardware acceleration required'}
+          </small>
+        </div>
+        {canFullscreen.value && (
+          <Button onClick={() => void toggleFullscreen()}>
+            <Maximize />
+            {fullscreen.value ? 'Exit fullscreen' : 'Fullscreen'}
+          </Button>
+        )}
+      </div>
+      <Range name="Render resolution" id="scale" from={0.5} to={2} step={0.05} factor={100} />
+      <Toggle name="4× anti-aliasing" id="multisample" />
+      <Toggle name="Show performance" id="showStats" />
+      <p>
+        4× anti-aliasing smooths edges. Turn it off or lower the resolution for a faster frame rate. At 100%,
+        the game adapts to your screen density. The interface stays sharp.
+      </p>
+      <h3>Combat effects</h3>
+      <label class="pref">
+        Effect quality
+        <select
+          aria-label="Effect quality"
+          value={p.lowEffects ? 'low' : p.effectQuality}
+          disabled={p.lowEffects}
+          onChange={(e) => adjust({ effectQuality: e.currentTarget.value as typeof p.effectQuality })}
+        >
+          <option value="auto">Auto</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </select>
+      </label>
+      <Toggle name="Reduced effects" id="lowEffects" />
+      <Toggle name="Reduced motion" id="reducedMotion" />
+      <Toggle name="Disable recoil shake" id="steady" />
+      <Range name="Friendly effects" id="friendlyEffects" />
+      <Range name="Particle density" id="particleDensity" />
+      <Range name="Camera shake" id="cameraShake" />
+      <Range name="Screen flash" id="screenFlash" />
+      <Range name="Bloom" id="bloom" />
+      <p>
+        Auto adjusts detail to your frame rate. Reduced effects locks quality to Low. Reduced motion and
+        Disable recoil shake both stop camera shake. Enemy warnings and essential attack shapes stay visible.
+      </p>
+    </>
+  );
+}
+
 export function Settings() {
   const [tab, set] = useState(0),
     [filter, search] = useState('');
-  const p = settings.value,
-    s = graphics.value?.stats();
+  const p = settings.value;
   const buttons = padLabels();
   const draft = padDraft.value;
   const reset = () => {
@@ -181,7 +237,7 @@ export function Settings() {
           Done
         </Button>
       </Panel>
-      <Panel class="grow">
+      <Panel class={tab === 0 ? 'grow graphicsPrefs' : 'grow'}>
         <Head
           extra={
             <Button accent="bare" onClick={reset}>
@@ -195,32 +251,7 @@ export function Settings() {
         <Rule />
         <div class="scroll stack grow" key={tab}>
           {tab === 0 ? (
-            <>
-              <div class="row between">
-                <div>
-                  <h3>WebGPU</h3>
-                  <small>
-                    {s ? s.adapter + ' · ' + s.width + ' × ' + s.height : 'Hardware acceleration required'}
-                  </small>
-                </div>
-                {canFullscreen.value && (
-                  <Button onClick={() => void toggleFullscreen()}>
-                    <Maximize />
-                    {fullscreen.value ? 'Exit fullscreen' : 'Fullscreen'}
-                  </Button>
-                )}
-              </div>
-              <Range name="Render resolution" id="scale" from={0.5} to={2} step={0.05} factor={100} />
-              <Toggle name="4× anti-aliasing" id="multisample" />
-              <Toggle name="Reduced effects" id="lowEffects" />
-              <Toggle name="Reduced motion" id="reducedMotion" />
-              <Toggle name="Disable recoil shake" id="steady" />
-              <Toggle name="Show performance" id="showStats" />
-              <p>
-                4× anti-aliasing smooths edges. Turn it off or lower the resolution for a faster frame rate.
-                At 100%, the game adapts to your screen density. The interface stays sharp.
-              </p>
-            </>
+            <GraphicsPreferences />
           ) : tab === 1 ? (
             <>
               <Range name="Vertical field of view" id="fov" from={60} to={120} suffix="°" />

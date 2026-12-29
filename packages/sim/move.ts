@@ -289,6 +289,8 @@ export function move(
     b.vz += (dz * speed - b.vz) * response;
   }
 
+  // Expose the result of the existing sweep without adding another raycast.
+  let used: Mobility | { skill: 'grapple'; anchor: Point } | undefined;
   if (pressed & 8 && b.skillTicks === 0) {
     if (active === 'airDash' && !b.grounded) {
       b.vx = forward.x * 24;
@@ -296,6 +298,7 @@ export function move(
       b.vy = Math.max(1, b.vy);
       b.dodgeTicks = 9;
       b.skillTicks = 46;
+      used = active;
     }
     if (active === 'grapple') {
       // Hook an elevated lip along the view ray; a miss spends no cooldown.
@@ -312,6 +315,7 @@ export function move(
         b.vy = clamp(12 + rise * 0.85, 10, 20);
         b.dodgeTicks = Math.ceil((d / 23) * HZ) + 2;
         b.skillTicks = 90;
+        used = { skill: active, anchor: { x: p.x, y: floorAt(surface, p.x, p.z), z: p.z } };
         b.grounded = false;
         break;
       }
@@ -319,23 +323,30 @@ export function move(
     if (active === 'teleport') {
       slideBody(b, scene, forward.x * 9, forward.z * 9, false, objects);
       b.skillTicks = 100;
+      used = active;
     }
     if (active === 'slam' && !b.grounded) {
       b.vy = -28;
       b.skillTicks = 52;
+      used = active;
     }
   }
   b.vy = Math.max(-36, b.vy - 24 / HZ);
-  if (active === 'glide' && !b.grounded) b.vy = Math.max(-1.9, b.vy);
+  if (active === 'glide' && !b.grounded) {
+    b.vy = Math.max(-1.9, b.vy);
+    used = active;
+  }
   if (
     active === 'wallRun' &&
     !b.grounded &&
     scene.solids.some((s) => beneath(s, b.x, b.z, 0.65) && s.y < b.y + height && floorAt(s, b.x, b.z) > b.y)
   ) {
+    used = active;
     b.vy = Math.max(-0.1, b.vy);
     b.vx = dx * speed * 1.45;
     b.vz = dz * speed * 1.45;
   }
   const solids = slideBody(b, scene, b.vx / HZ, b.vz / HZ, !!frame.jump, objects);
   vertical(b, scene, solids);
+  return used;
 }

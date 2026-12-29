@@ -203,6 +203,7 @@ export class Mission {
       effects: [],
     } as Snapshot);
     frame.enemies = world.enemies.map(detached);
+    this.a.statusCues(frame);
     frame.towers = world.towers.map(detached);
     frame.projectiles = world.projectiles.map(detached);
     frame.effects = world.effects.map((effect) => {

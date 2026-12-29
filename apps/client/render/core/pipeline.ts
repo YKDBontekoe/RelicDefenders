@@ -11,7 +11,7 @@ import {
   createComputeTextureResource,
   createCopyToTextureTask,
   createEngine,
-  createFreeCamera,
+  createBankedFreeCamera,
   createRenderBindingSet,
   createRenderDraw,
   createRenderDrawTask,
@@ -51,7 +51,6 @@ import {
   type ComputeBindingDecl,
   type ComputeBindingResources,
   type EngineContext,
-  type FreeCamera,
   type RenderDraw,
   type RenderDrawTask,
   type RenderShaderOptions,
@@ -152,6 +151,8 @@ export interface Environment {
   gpuFrameMs?: number;
   touch?: boolean;
   sightlines?: Float32Array;
+  flash?: number;
+  bloom?: number;
   dialogue?: number;
   paving?: Paving;
   /** Signed menu transition. Undefined keeps the game post-process unchanged. */
@@ -370,7 +371,7 @@ const sightlinesOffset = 144 + 12 * MAX_FIELDS;
 async function allocateTargets(engine: EngineContext, multisample: boolean) {
   const maps = surfaces();
   const scene = createSceneContext(engine, { defaultRenderTask: false });
-  const camera: FreeCamera = createFreeCamera({ x: 0, y: 2, z: -4 }, { x: 0, y: 1, z: 0 });
+  const camera = createBankedFreeCamera({ x: 0, y: 2, z: -4 }, { x: 0, y: 1, z: 0 });
   addToScene(scene, camera);
   const uniforms = new Float32Array(sightlinesOffset + 4 + 8 * 4);
   const bones = new Float32Array(16 * MAX_JOINTS),
@@ -831,6 +832,7 @@ function createLighting(engine: EngineContext, { camera, uniforms, globals }: Re
     const half = Math.tan(lens.fov * 0.5);
     camera.position.set(...lens.eye);
     camera.target.set(...sum(lens.eye, lens.forward));
+    camera.upVector.set(...lens.up);
     camera.fov = lens.fov;
     camera.nearPlane = lens.nearPlane;
     camera.farPlane = lens.farPlane;
@@ -866,6 +868,7 @@ function createLighting(engine: EngineContext, { camera, uniforms, globals }: Re
     );
     if (e.sightlines) uniforms.set(e.sightlines, sightlinesOffset);
     else uniforms[sightlinesOffset] = 0;
+    uniforms[sightlinesOffset + 1] = e.bloom ?? 1;
     updateUniformBuffer(engine, globals, uniforms);
   }
   return {

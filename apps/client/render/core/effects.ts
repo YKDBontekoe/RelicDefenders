@@ -1,7 +1,12 @@
+import { landing, travel } from './traversal';
+import { commandEffect } from './companion-commands';
+import { pets } from '../../../../packages/content/pets';
+import { heroSpell, sustained } from './hero-spells';
 import { arcanist, arcanistSkill } from './arcanist';
 import { CombatBudget, intensity } from './combat-budget';
-import { detonate, weaponAction } from './detonation';
+import { detonate, towerPulse, weaponAction } from './detonation';
 import { drawResidue } from './surface-response';
+import { lightning } from './elemental';
 import { tracer } from './ribbons';
 export { tracer } from './ribbons';
 import { WeaponId, DefenseId, AbilityId } from '../../../../packages/content/ids';
@@ -53,7 +58,8 @@ import { decal, ground, telegraph, warning, white } from './indicators';
 type Mission = Extract<View, { mode: 'mission' }>;
 const glows = [0, 0xff6531, 0x68d4ff, 0xbf81ff, 0xa2ed75, 0xffc247];
 const distance = (a: Point, b: Point, h = 0) => hypot(a.x - b.x, a.y - b.y - h, a.z - b.z);
-const near = (camera: Director, p: V, r = 22) => hypot(...sub(p, camera.eye)) < r;
+const near = ({ eye }: Director, p: V, r = 22) =>
+  (p[0] - eye[0]) ** 2 + (p[1] - eye[1]) ** 2 + (p[2] - eye[2]) ** 2 < r * r;
 
 export function enchantment(
   stage: Stage,
@@ -454,14 +460,21 @@ function portal(
   }
 }
 
+function movementCue(f: Effect) {
+  return f.weapon == null && (f.mobility === 'slam' || f.kind === 'jump' || f.kind === 'dash');
+}
 function directed(f: Effect) {
   if (f.hostile) return false;
   return (
     f.kind === 'explosion' ||
+    (f.kind === 'shock' && f.mobility === 'slam') ||
+    f.kind === 'jump' ||
+    f.kind === 'dash' ||
     (f.ultimate != null && !!abilities[f.ultimate]?.ultimate) ||
-    arcanistSkill(f.ability) ||
+    (f.pet != null && !!pets[f.pet]) ||
+    (f.ability != null && !!abilities[f.ability] && !abilities[f.ability].ultimate) ||
     (f.kind === 'shock' && f.cueKind != null) ||
-    (f.weapon != null && (f.kind === 'dash' || f.kind === 'shield' || f.kind === 'mark'))
+    (f.weapon != null && (f.kind === 'shield' || f.kind === 'mark'))
   );
 }
 function critical(f: Effect) {
@@ -499,7 +512,6 @@ export class EffectPass {
   // Reuse the current event's projected points. All handlers finish synchronously.
   private a!: V;
   private b?: V;
-  private q!: V;
   private mount?: TowerSockets;
   private c = 0;
   private r = 0;
@@ -540,10 +552,13 @@ export class EffectPass {
     this.anchors = anchors;
     this.time = time;
     this.low = low;
+    travel(pass, view, anchors, true);
     this.drawPrioritized(pass, tick);
+    travel(pass, view, anchors, false);
+    sustained(pass, view);
     for (const s of snap.projectiles)
       projectile(
-        s.hostile ? stage : pass.source(s.owner === view.me ? 0.5 : 0.25),
+        s.hostile ? stage : pass.source(s.owner === view.me ? 0.5 : 0.25, 1, s.owner !== view.me),
         lens,
         s,
         time,
@@ -554,7 +569,14 @@ export class EffectPass {
       if (directed(f) || tick < f.start) continue;
       const k = eventTime(f, tick);
       if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
-      this.stage = critical(f) ? stage : pass.source(intensity(f, view.me));
+      if (critical(f)) this.stage = stage;
+      else {
+        this.stage = pass.source(intensity(f, view.me), 1, f.owner !== view.me || f.tower != null);
+        if (f.kind === 'ring' && f.tower != null) {
+          towerPulse(pass, f, k);
+          continue;
+        }
+      }
       this.prepare(f, k, mounts);
       this.event(f, k);
     }
@@ -569,28 +591,36 @@ export class EffectPass {
       if (!f) continue;
       const k = eventTime(f, tick);
       const ability = f.ultimate ?? f.ability;
-      if (arcanistSkill(ability)) {
-        const anchor = f.owner ? anchors.get(f.owner) : undefined;
-        const root = f.kind === 'summon' ? f.id : f.cast;
-        arcanist(pass.source(0.5), f, k, root != null && anchor?.cast === root ? anchor : undefined);
-        if (
-          f.ultimate === AbilityId.FallingStar &&
-          f.kind === 'summon' &&
-          (!pass.crowded || f.owner === view.me)
-        ) {
-          this.stage = pass.source(pass.strength * 0.5);
-          this.ultimate(f, k, tick);
-        }
+      const owner = f.owner ? anchors.get(f.owner) : undefined;
+      const root = f.kind === 'summon' ? f.id : f.cast;
+      const anchor = root != null && owner?.cast === root ? owner : undefined;
+      if (f.pet != null && pets[f.pet]) {
+        commandEffect(pass.source(0.5), f, k, view, owner);
+      } else if (arcanistSkill(ability)) {
+        arcanist(pass.source(0.5), f, k, anchor);
+        if (f.ultimate === AbilityId.FallingStar && f.kind === 'summon') this.accents(pass, f, k, tick);
+      } else if (f.ability != null && abilities[f.ability]) {
+        heroSpell(pass.source(0.5), f, k, view, anchor);
       } else if (
         (f.kind === 'explosion' && f.ultimate !== AbilityId.Transmutation) ||
         (f.kind === 'shock' && f.cueKind != null)
       ) {
         detonate(pass.source(0.5), f, k);
-      } else if (f.ultimate != null) {
-        this.stage = pass.source(0.5 * pass.strength);
-        this.ultimate(f, k, tick);
+      } else if (f.ultimate != null && abilities[f.ultimate]?.ultimate) {
+        heroSpell(pass.source(0.5), f, k, view, anchor);
+        this.accents(pass, f, k, tick);
+      } else if (movementCue(f)) {
+        landing(pass.source(0.5), view, f, k);
       } else weaponAction(pass.source(0.5), f, k);
     }
+  }
+  // Primary, timed silhouettes are submitted first. For many simultaneous
+  // casts spare the optional swirls, clouds and release particles on peers.
+  private accents(pass: CombatBudget, f: Effect, k: number, tick: number) {
+    if (pass.simplified(f) && f.kind !== 'shot') return;
+    const opacity = f.ultimate === AbilityId.Transmutation && f.kind === 'explosion' ? 0.59 : 1;
+    this.stage = pass.source(0.5 * pass.strength * opacity);
+    this.ultimate(f, k, tick);
   }
   private ultimate(f: Effect, k: number, tick: number) {
     const { stage, lens, view, e, anchors, low } = this;
@@ -608,13 +638,24 @@ export class EffectPass {
     }
     const p = ground(lens.layout, f, 0.09);
     const detail = !low && !e.still && near(lens, p, 38) && (!this.combat.crowded || f.owner === view.me);
-    const caster = f.kind === 'summon' && f.owner ? anchors.get(f.owner) : undefined;
+    const actor = f.kind === 'summon' && f.owner ? anchors.get(f.owner) : undefined;
+    const caster = actor?.cast === f.id ? actor : undefined;
     const yaw =
       caster && f.ultimate === AbilityId.Citadel
         ? ((f.owner === view.me ? view.yaw : undefined) ?? snap.players.find((p) => p.id === f.owner)?.yaw)
         : undefined;
     ultimateEffect(
-      { stage, lens, p, f, k, caster, yaw, detail: detail && (f.kind !== 'shot' || this.arrows <= 10) },
+      {
+        stage,
+        lens,
+        p,
+        f,
+        k,
+        caster,
+        yaw,
+        sparse: this.combat.crowded && this.combat.level < 2,
+        detail: detail && (f.kind !== 'shot' || this.arrows <= 10),
+      },
       !!e.still || !!view.overhead,
     );
   }
@@ -624,9 +665,8 @@ export class EffectPass {
     const mount =
       emitter && f.owner === emitter.owner && f.weapon == null && !f.hostile ? emitter : undefined;
     const pulse = 0.686 + 0.228 * sin(time * 6.112 + f.id * 0.412);
-    const a = point(f),
-      b = f.to ? point(f.to) : undefined;
-    const q = ground(lens.layout, f, 0.062);
+    const a = this.combat.point(f.x, f.y, f.z),
+      b = f.to ? this.combat.point(f.to.x, f.to.y, f.to.z) : undefined;
     const c = f.hostile
       ? warning
       : f.kind === 'heal' || f.kind === 'revive'
@@ -647,28 +687,31 @@ export class EffectPass {
     this.pulse = pulse;
     this.a = a;
     this.b = b;
-    this.q = q;
     this.c = c;
     this.r = r;
     this.fade = fade;
     this.detail = detail;
     this.inspect = inspect;
   }
+  // A ray, spark or flying pickup never needs a terrain intersection.
+  private floor(f: Effect) {
+    return ground(this.lens.layout, f, 0.062);
+  }
   private event(f: Effect, k: number) {
-    const { stage, lens, q, r, c, pulse, time, detail, low } = this;
+    const { stage, lens, r, c, pulse, time, detail, low } = this;
     if (f.kind === 'warn' || f.kind === 'wedge') {
       telegraph(stage, lens, f, k, time);
       return;
     }
     if (f.kind === 'anchor' || (f.kind === 'tether' && f.cueKind === 'breakTether')) {
-      anchor(stage, lens, q, f, k, time, low);
+      anchor(stage, lens, this.floor(f), f, k, time, low);
       return;
     }
     if (f.kind === 'portal') {
       portal(
         stage,
         lens,
-        q,
+        this.floor(f),
         r,
         c,
         pulse,
@@ -685,8 +728,9 @@ export class EffectPass {
     this.impact(f, k);
   }
   private movement(f: Effect, k: number) {
-    const { stage, lens, view, anchors, a, b, q, r, c, pulse, time, detail, fade } = this;
+    const { stage, lens, view, anchors, a, b, r, c, pulse, time, detail, fade } = this;
     if (f.kind === 'loot') {
+      const q = this.floor(f);
       if (f.hostile) {
         stage.draw('false hoard', (s) => chest(s, 0x713e2d), T(...q, time * 0.461, 0, 0, 0.766));
         band(stage, q, 0.743, 0xffcb58, pulse, true);
@@ -711,16 +755,7 @@ export class EffectPass {
         const yaw = atan2(b[0] - a[0], b[2] - a[2]);
         if (f.owner !== view.me) arcTrail(stage, a, yaw, r, k, c);
         if (detail && f.weapon == null) sparks(stage, b, c, k, 0.918, 7, f.id);
-      } else wave(stage, q, r, c, k, 0.924);
-      return true;
-    }
-    if (f.kind === 'dash' || f.kind === 'jump') {
-      if (b)
-        for (let j = 0; j < (detail ? 6 : 2); j++) {
-          const y = 0.256 + 0.187 * j;
-          line(stage, sum(a, [0, y, 0]), sum(b, [0, y + 0.031, 0]), 0.043, c, fade * 0.56);
-        }
-      wave(stage, q, r, c, k, 0.981);
+      } else wave(stage, this.floor(f), r, c, k, 0.924);
       return true;
     }
     return false;
@@ -747,7 +782,7 @@ export class EffectPass {
     this.field(f, k);
   }
   private field(f: Effect, k: number) {
-    const { stage, time, a, q, r, c, fade } = this;
+    const { stage, time, a, r, c, fade } = this;
     if (
       f.kind === 'gas' ||
       f.kind === 'soak' ||
@@ -759,7 +794,7 @@ export class EffectPass {
       return this.area(f, k);
     }
     if (f.kind === 'shield') {
-      const m = T(a[0], max(a[1], q[1] + 0.782), a[2], time, 0, 0, r);
+      const m = T(a[0], max(a[1], this.floor(f)[1] + 0.782), a[2], time, 0, 0, r);
       stage.draw(
         'barrier',
         (s) => s.oval(O, [1, 1, 1], white, Mat.Mark, 15, 8),
@@ -787,7 +822,7 @@ export class EffectPass {
     const { stage, lens, view, anchors, a, b, c, time, pulse, detail, fade, mount } = this;
     const snap = view.snapshot;
     if (!b) return;
-    const player = f.owner ? snap.players.find((p) => p.id === f.owner) : undefined;
+    const player = f.weapon != null && f.owner ? snap.players.find((p) => p.id === f.owner) : undefined;
     const actor =
       player &&
       f.weapon != null &&
@@ -800,9 +835,11 @@ export class EffectPass {
     const v = f.kind === 'tether' ? sum(b, [0, 0.672, 0]) : b;
     if (f.kind === 'shot') {
       return this.shot(f, k, p, v);
-    } else if (f.kind === 'bolt')
-      arcBolt(stage, lens, p, v, time, 0.511 * f.radius, c, clamp(2 * fade), !detail);
-    else if (f.kind === 'beam') {
+    } else if (f.kind === 'bolt') {
+      if (stage instanceof CombatBudget && stage.crowded)
+        lightning(stage, p, v, f.id, k, min(0.048, 0.511 * f.radius), c, clamp(2 * fade), false);
+      else arcBolt(stage, lens, p, v, time, 0.511 * f.radius, c, clamp(2 * fade), !detail);
+    } else if (f.kind === 'beam') {
       return this.beam(f, k, p, v);
     } else {
       const heal = f.cueKind === 'heal';
@@ -919,7 +956,7 @@ export class EffectPass {
     }
   }
   private slam(f: Effect, k: number, b: V, weapon: number) {
-    const { stage, lens, e, anchors, a, q, r, detail, fade } = this;
+    const { stage, lens, e, anchors, a, r, detail, fade } = this;
     // Only a replicated shock can start the front. Let the blade lead
     // it on the way down, catching up before the event expires even if
     // a snapshot was late. Hit markers and reactions are independent.
@@ -935,7 +972,7 @@ export class EffectPass {
     stage.draw(
       hammer ? 'hammer shockwave' : 'ground slam',
       (s) => heavyCrest(s, hammer),
-      T(...q, yaw, 0, 0, reach, min(0.69, 0.198 * reach), reach),
+      T(...this.floor(f), yaw, 0, 0, reach, min(0.69, 0.198 * reach), reach),
       tone,
       e.still ? 0.42 * fade : clamp(1.7 * (1 - u)),
       'add',
@@ -948,10 +985,10 @@ export class EffectPass {
     }
   }
   private blast(f: Effect, k: number) {
-    const { stage, lens, e, a, q, c, r, detail, fade, time, inspect, low } = this;
+    const { stage, lens, e, a, c, r, detail, fade, time, inspect, low } = this;
     const core = sum(a, [0, 0.293, 0]);
     const radius = min(f.kind === 'death' ? 1.644 : 3.774, r);
-    wave(stage, q, r, c, k, 0.972);
+    wave(stage, this.floor(f), r, c, k, 0.972);
     const size = radius * (0.285 + 0.625 * sin(PI * k));
     if (f.kind === 'explosion') {
       const bright = blend(c, 0xffcc79, 0.549);
@@ -976,7 +1013,7 @@ export class EffectPass {
     if (!e.still && (inspect || !low)) sparks(stage, core, c, k, radius * 1.191, detail ? 13 : 4, f.id);
   }
   private area(f: Effect, k: number) {
-    const { stage, lens, b, q, c, r, mount, pulse, time, detail, fade } = this;
+    const { stage, lens, b, c, r, mount, pulse, time, detail, fade } = this;
     const shade =
       f.kind === 'gas'
         ? 0x9fe947
@@ -988,6 +1025,7 @@ export class EffectPass {
     if (f.kind === 'burn' && mount?.kind === DefenseId.FlameJet && b) {
       return this.flame(f, k, b, mount);
     }
+    const q = this.floor(f);
     const pull = f.kind === 'pull';
     const power = clamp(fade * 5);
     band(stage, q, r, shade, pulse * power, true, f.hostile);
@@ -1040,7 +1078,8 @@ export class EffectPass {
     }
   }
   private status(f: Effect, k: number) {
-    const { stage, lens, time, r, c, q, fade, detail } = this;
+    const { stage, lens, time, r, c, fade, detail } = this;
+    const q = this.floor(f);
     const tone = f.kind === 'mana' ? arc : f.kind === 'revive' || f.kind === 'heal' ? 0x61ff91 : c;
     const p = sum(q, [0, 0.614 + k * 0.618, 0]);
     band(stage, q, min(r, 1.779), tone, 0.788 * fade, true);

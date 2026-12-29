@@ -1,22 +1,8 @@
 import { CompanionId } from '../../../../packages/content/ids';
 import type { Environment, Stage } from '../core/pipeline';
 import type { Director } from '../core/camera';
-import {
-  type V,
-  type M,
-  type Sculpt,
-  PI,
-  sides,
-  at,
-  pivot,
-  multiply,
-  sum,
-  lerp,
-  sin,
-  cos,
-  abs,
-} from '../core/sculpt';
-import { contact, mote, halo, band, line } from '../world/ambient';
+import { type V, type M, type Sculpt, PI, sides, at, pivot, multiply, sin, cos, abs } from '../core/sculpt';
+import { contact, mote, halo } from '../world/ambient';
 
 import { type Companion, B, coat } from './companion-kit';
 import { type PetPose, companionMotion } from './companion-motion';
@@ -59,8 +45,6 @@ function drawCompanionEffects(
   e: Environment,
   spec: Companion,
   root: M,
-  joints: M[],
-  shadow: V,
   size: number,
   pulse: number,
   t: number,
@@ -88,38 +72,7 @@ function drawCompanionEffects(
         1.49,
       );
     }
-    if (pulse > 0.09) {
-      band(
-        stage,
-        [shadow[0], shadow[1] + 0.079, shadow[2]],
-        size * (0.517 + 0.38 * pulse),
-        c,
-        pulse,
-        true,
-        true,
-      );
-      stage.light(focus, c, 3, pulse);
-      if (id === CompanionId.BabyDragon || id === CompanionId.ThunderWolf || id === CompanionId.FrostFinch) {
-        const from = at(joints[B.head], [0, 0.555, 0.437]),
-          dist = 3 + pulse * 5;
-        const target = at(root, [0, 0.94, dist]);
-        line(stage, from, target, size * 0.042, c, 0.733 * pulse);
-        for (let i = 0; i < 11; i++) {
-          const v = i / 11;
-          const a = lerp(from, target, v);
-          mote(
-            stage,
-            sum(a, [sin(i * 4.3 + t * 14) * v * 0.421, 0.347 * v * cos(i * 2.4 + t * 19), 0]),
-            size * (0.097 + v * 0.338),
-            c,
-            0.675 * pulse,
-            1.55,
-            i,
-            t * 8,
-          );
-        }
-      }
-    }
+    if (pulse > 0.09) stage.light(focus, c, 2.45, pulse);
   }
 }
 
@@ -131,6 +84,7 @@ export function drawPet(
   yaw: number,
   spec: Companion,
   pose: PetPose = {},
+  accents: Stage = stage,
 ) {
   const id = spec.kind,
     age = spec.stage ?? 0,
@@ -210,5 +164,6 @@ export function drawPet(
     air ? 0.267 : 0.619,
     size * 0.434,
   );
-  drawCompanionEffects(stage, lens, e, spec, root, joints, shadow, size, pulse, t);
+  drawCompanionEffects(accents, lens, e, spec, root, size, pulse, t);
+  if (pose.cast != null) return at(joints[B.head] ?? root, [0, 0.555, 0.437]);
 }

@@ -875,7 +875,8 @@ export function drawEnemy(
   const contactTint = reaction?.guard ? 0x96edff : 0xffc399;
   // The opaque shader reads values above one as flash intensity. Every
   // simultaneous hit can share the original mesh and its pose stream.
-  const flash = lit && detail && !e.still ? (reaction?.flash ?? 0.294 * clamp(mob.hit / 5)) : 0;
+  const flash =
+    lit && detail && !e.still ? (reaction?.flash ?? 0.294 * clamp(mob.hit / 5)) * (e.flash ?? 1) : 0;
   stage.draw(
     key,
     body,

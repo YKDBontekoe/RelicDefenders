@@ -1,5 +1,5 @@
 import { arcanistSkill } from './arcanist';
-import { ClassId, EnemyId, RegionId } from '../../../../packages/content/ids';
+import { EnemyId, RegionId } from '../../../../packages/content/ids';
 import { vistas, hasVista } from '../world/vistas';
 import { coverage, ground, markers } from './indicators';
 import { activationPhase } from '../defenses/defense-motion';
@@ -7,7 +7,7 @@ import { EffectPass, enchantment, eventTime } from './effects';
 import { castLight } from './magic';
 import { weaponCue, Ejections, BladeTrails, type Anchor } from '../actors/arms';
 import { Discharge } from '../defenses/discharge';
-import { weapons, enemyById, defenses, enemyShape } from '../../../../packages/content';
+import { abilities, weapons, enemyById, defenses, enemyShape } from '../../../../packages/content';
 import { TerrainShift } from '../world/terrain-shift';
 import { machines } from '../world/machinery';
 import { chamber } from '../world/chamber';
@@ -385,10 +385,14 @@ export class MissionScene {
     state.casting.progress = state.ultimatePose.progress = 1;
     if (!summon || view.overhead || e.still || p.state !== 'alive') return summon;
     const skill = summon.ultimate ?? summon.ability;
-    const ultimate = summon.ultimate === p.deck[p.active].ultimate;
-    if (p.id === view.me && ultimate) e.mood = castLight(r.mood, eventTime(summon, tick));
+    const ultimate = summon.ultimate != null && summon.ultimate === p.deck[p.active].ultimate;
+    if (p.id === view.me && ultimate) e.mood = castLight(r.mood, eventTime(summon, tick), e.flash);
     const progress = clamp((tick - summon.start) / (summon.ultimate == null ? 15 : 24));
-    if (hero.classId === ClassId.Arcanist && skill != null && arcanistSkill(skill)) {
+    if (
+      skill != null &&
+      abilities[skill]?.classId === hero.classId &&
+      (!abilities[skill].ultimate || (ultimate && arcanistSkill(skill)))
+    ) {
       state.casting.ability = skill;
       state.casting.progress = progress;
     } else if (ultimate) {
@@ -516,7 +520,7 @@ export class MissionScene {
       t = e.time;
     this.combat.resume();
     weaponCue(
-      this.combat.source(self ? 0.5 : 0.25, visible),
+      this.combat.source(self ? 0.5 : 0.25, visible, !self),
       camera,
       p,
       model,
@@ -544,7 +548,9 @@ export class MissionScene {
           f.start <= tick &&
           f.end > tick,
       );
-      followHero(
+      model.petCast = p.connected ? command?.id : undefined;
+      this.combat.resume();
+      model.pet = followHero(
         stage,
         view,
         e,
@@ -555,8 +561,10 @@ export class MissionScene {
         pet,
         yaw,
         near,
-        command ? eventTime(command, tick) : 0,
+        command && p.connected ? eventTime(command, tick) : undefined,
+        this.combat.source(0.35, 1, !self),
       );
+      this.combat.pause();
     }
   }
 }
@@ -665,7 +673,8 @@ function followHero(
   pet: NonNullable<DisplayHero['pet']>,
   yaw: number,
   near: boolean,
-  cast: number,
+  cast: number | undefined,
+  accents: Stage,
 ) {
   const self = p.id === view.me,
     scene = camera.layout,
@@ -688,16 +697,25 @@ function followHero(
   state.petDistance = smooth === 1 ? 0 : (state.petDistance ?? 0) + travelled;
   state.pet = dest;
   if (hypot(...sub(camera.eye, dest)) > 1.514 && !camera.coversEntrance(dest, 0.46, 1.22))
-    drawPet(stage, camera, e, dest, state.petYaw, pet, {
-      floor: [dest[0], floor, dest[2]],
-      scale: 0.731,
-      hover: 0.784,
-      phase: index * 0.662,
-      distance: state.petDistance,
-      speed: e.dt > 0 ? travelled / e.dt : 0,
-      cast,
-      detail: near && !e.low ? 1 : 0,
-    });
+    return drawPet(
+      stage,
+      camera,
+      e,
+      dest,
+      state.petYaw,
+      pet,
+      {
+        floor: [dest[0], floor, dest[2]],
+        scale: 0.731,
+        hover: 0.784,
+        phase: index * 0.662,
+        distance: state.petDistance,
+        speed: e.dt > 0 ? travelled / e.dt : 0,
+        cast,
+        detail: near && !e.low ? 1 : 0,
+      },
+      accents,
+    );
 }
 
 function attachSlam(p: Player, model: Anchor, release: Discharge) {

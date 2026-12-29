@@ -331,6 +331,41 @@ function castPose(pose: Pose, ability: number, k: number, shot: number, weapon: 
   return turn;
 }
 
+// Torso rotation, wrist pitch, counterturn and balance point. A small negative
+// lobe after release transfers weight back to the feet and the supporting hand.
+const gestures: Partial<Record<number, readonly [number, number, number, number]>> = {
+  [AbilityId.ShieldRush]: [-0.38, 0.41, 0.05, 0.16],
+  [AbilityId.IronOath]: [0.24, -0.54, 0.17, 0.32],
+  [AbilityId.WarHorn]: [-0.16, -0.69, -0.05, 0.4],
+  [AbilityId.Earthsplitter]: [0.39, 0.6, 0.4, 0.24],
+  [AbilityId.ScatterCharge]: [-0.41, -0.38, -0.36, 0.21],
+  [AbilityId.FieldRepair]: [0.19, 0.39, 0.03, 0.35],
+  [AbilityId.Overclock]: [-0.23, -0.59, 0.15, 0.28],
+  [AbilityId.Bombardment]: [0.35, -0.37, 0.1, 0.39],
+  [AbilityId.SplitShot]: [0.28, -0.14, 0.21, 0.17],
+  [AbilityId.BriarField]: [-0.26, 0.38, -0.09, 0.31],
+  [AbilityId.Quarry]: [0.13, -0.39, 0.04, 0.28],
+  [AbilityId.Vault]: [-0.38, -0.57, -0.24, 0.22],
+  [AbilityId.BloodPrice]: [0.29, -0.49, -0.09, 0.33],
+  [AbilityId.ShadeStep]: [-0.41, 0.24, -0.33, 0.17],
+  [AbilityId.GraveChill]: [-0.28, -0.62, 0.01, 0.38],
+  [AbilityId.Harvest]: [0.57, 0.27, 0.57, 0.32],
+  [AbilityId.VenomFlask]: [-0.34, -0.34, -0.22, 0.25],
+  [AbilityId.FlashFire]: [0.42, 0.23, 0.32, 0.19],
+  [AbilityId.StormVial]: [-0.15, -0.71, 0.19, 0.27],
+  [AbilityId.Elixir]: [0.29, -0.41, -0.14, 0.43],
+};
+function gesturePose(pose: Pose, id: number, k: number, busy: number) {
+  const cue = gestures[id];
+  if (!cue || k <= 0 || k >= 1 || busy >= 1) return 0;
+  const [turn, pitch, returnTurn, peak] = cue;
+  const release = clamp((k - peak) / (1 - peak));
+  const weight = sin(PI * 0.5 * (k < peak ? k / peak : 1 - release)) ** 2 * (1 - busy);
+  const trail = sin(PI * release) ** 2 * (1 - busy);
+  swingGrips(pose, pitch * weight - 0.26 * trail * Math.sign(pitch));
+  return turn * weight - returnTurn * trail;
+}
+
 function swingGrips(pose: Pose, angle: number) {
   const swing = around([0, 0.356, 0], 0, angle);
   pose.weapon = multiply(swing, pose.weapon);
@@ -338,6 +373,8 @@ function swingGrips(pose: Pose, angle: number) {
   if (pose.secondary) pose.secondary = multiply(swing, pose.secondary);
 }
 
+// Individual recovery travel in radians, in weapon catalog order.
+const settle = [0.026, 0.066, 0.052, 0.012, 0.083, 0.038, 0.041, 0.051, 0.029, 0, 0, 0, 0, 0, 0.058];
 const heavyMelee: readonly number[] = [WeaponId.Greatsword, WeaponId.Scythe, WeaponId.Hammer];
 function gripFor(weapon: number, handle: boolean, battle: boolean | undefined, lowered: number): HandPose {
   if (handle) return 'gun';
@@ -462,18 +499,22 @@ class Equipment {
   private sampleCast(id: number, action: ActionPose, steps: Gait, attack: number) {
     const { weapon, reload, kick, drawing } = this;
     const { fall, dash } = steps;
-    return id === ClassId.Arcanist &&
-      action.cast &&
-      !action.reducedMotion &&
+    const cast = action.cast;
+    if (!cast || abilities[cast.ability]?.classId !== id) return 0;
+    const busy = clamp(attack + kick + drawing + (action.aim ? 0.86 : 0));
+    return !action.reducedMotion &&
       !fall &&
-      !dash &&
       !steps.slide &&
       !reload &&
       !action.block &&
       !action.guard &&
       !action.parry &&
       !action.celebrate
-      ? castPose(this.pose, action.cast.ability, action.cast.progress, clamp(attack + kick + drawing), weapon)
+      ? id === ClassId.Arcanist
+        ? dash
+          ? 0
+          : castPose(this.pose, cast.ability, cast.progress, busy, weapon)
+        : gesturePose(this.pose, cast.ability, cast.progress, max(busy, dash * 0.46))
       : 0;
   }
   private grips(action: ActionPose, idle: number, gesture: Gesture | undefined, attack: number, steps: Gait) {
@@ -491,7 +532,16 @@ class Equipment {
     this.cut = cut;
     this.pose = pose;
 
+    if (!action.reducedMotion && !fall && !reload && !melee && action.shotAge != null)
+      this.followThrough(action.shotAge);
     this.ultimate(action, steps);
+  }
+  private followThrough(age: number) {
+    const { weapon, pose } = this;
+    // Both wrists share the transform as the barrel settles.
+    const weight = settle[weapon] ?? 0;
+    const k = clamp((age - 0.066) / (weight > 0.045 ? 0.246 : 0.147));
+    if (weight && k > 0 && k < 1) swingGrips(pose, weight * sin(k * PI) ** 2);
   }
   private ultimate(action: ActionPose, steps: Gait) {
     const { fall, dash, slide } = steps;
@@ -615,7 +665,8 @@ class HeroRig {
       (release?.[2] ?? 0) * lift +
       this.steps.bearing.lean +
       0.155 * air * rise +
-      0.224 * landing +
+      0.224 * landing -
+      0.063 * (action.travel?.rebound ?? 0) +
       0.052 * speed +
       0.108 * run +
       (cut?.lean ?? -kick * 0.034) -

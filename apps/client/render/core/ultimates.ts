@@ -2,7 +2,7 @@ import { AbilityId, ElementId } from '../../../../packages/content/ids';
 import { abilities } from '../../../../packages/content/abilities';
 import type { Effect } from '../../../../packages/sim/types';
 import type { Director } from './camera';
-import { band, halo as glow, line, mote } from '../world/ambient';
+import { halo as glow, line, mote } from '../world/ambient';
 import { white } from './indicators';
 import { type Emitter, plume, stream } from './magic';
 import { type Anchor, haze as smoke } from '../actors/arms';
@@ -58,6 +58,7 @@ const halo = nearFade(glow);
 const haze = nearFade(smoke);
 
 interface Phase extends Emitter {
+  sparse?: boolean;
   f: Effect;
   p: V;
   k: number;
@@ -67,7 +68,7 @@ interface Phase extends Emitter {
 
 // Stationary footprint for reduced motion and the tactical map.
 function dial(s: Sculpt) {
-  s.ring(O, 1, 0.014, white, Mat.Mark, 64);
+  // Keep the center open for threats and the reticle.
   for (let i = 0; i < 12; i++) {
     const a = (TAU * i) / 12;
     s.ring(O, 0.93, 0.027, white, Mat.Mark, 6, a + 0.05, a + 0.4);
@@ -90,7 +91,8 @@ function release(phase: Phase, c: number) {
   haze(stage, lens, core, reach * 1.9, 0x211638, 0.64 * power);
   halo(stage, lens, core, reach * 1.67, c, 0.47 * power);
   // Tiny flecks lift from the ground in the wake of a pair of swirls.
-  for (let i = 0; i < (detail ? 44 : 13); i++) {
+  const flecks = phase.sparse ? 5 : detail ? 44 : 13;
+  for (let i = 0; i < flecks; i++) {
     const a = 2.4 * i;
     const t = clamp(k * 1.43 - rng() * 0.43);
     const v = radial(p, a + 2.17 * t, reach * (0.52 + 0.78 * rng()), 0.1 + t * (0.57 + 2.44 * rng()));
@@ -112,6 +114,7 @@ function release(phase: Phase, c: number) {
       c,
       0.78 * power,
     );
+    if (phase.sparse) break;
   }
 }
 
@@ -202,7 +205,7 @@ function citadel(phase: Phase) {
     if (i % 2 === 0)
       stream(
         phase,
-        (u) => radial(p, a + u * 1.36 - k, r + 0.47 * u, 0.15 + 0.81 * u * u + 0.18 * sin(5 * u)),
+        (u) => radial(p, a + u * 0.44 - k, r + 0.67 * u, 0.15 + 1.32 * u * u + 0.18 * sin(5 * u)),
         0.37,
         0xff9a0b,
         power * 0.91,
@@ -521,8 +524,8 @@ function transmute(phase: Phase) {
   const c = elements[f.element];
   const fade = 1 - k;
   const r = min(f.radius, 7);
-  const power = sin(PI * k) ** 0.61;
-  burst(phase, c, white, r * 0.48);
+  const power = sin(PI * k) ** 0.61 * clamp((1 - k) * 1.78);
+  burst(phase, c, white, r * 0.41);
   for (const sign of sides) {
     const path = (u: number) => {
       const h = power * (1.12 + 3.46 * u);
@@ -536,7 +539,7 @@ function transmute(phase: Phase) {
     frost(phase, r, power, k);
     return;
   }
-  const n = detail ? 10 : 4;
+  const n = detail ? 7 : 4;
   for (let i = 0; i < n; i++) {
     const a = (TAU * i) / n + k * 1.32;
     const v = radial(p, a, r * (0.2 + 0.49 * out(k)), 0.13);
@@ -626,14 +629,14 @@ export function ultimateEffect(phase: Phase, still: boolean) {
 function reducedUltimate({ stage, p, f, k }: Phase, c: number) {
   const center = f.to ? up(point(f.to), 0.09) : p;
   const size = f.kind === 'shot' ? 0.86 : f.kind === 'beam' ? 1.33 : f.radius;
-  if (f.ultimate !== AbilityId.FallingStar) band(stage, center, size, c, 0.59 * clamp(4 * (1 - k)), true);
+  // The actual range is drawn by the terrain-aware boundary pass.
   if (f.kind !== 'shot')
     stage.draw(
       'ultimate dial',
       dial,
       T(...center, 0, 0, 0, min(2, size)),
       c,
-      0.4 * clamp(4 * (1 - k)),
+      0.18 * clamp(4 * (1 - k)),
       'add',
     );
   return;
