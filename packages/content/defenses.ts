@@ -1,4 +1,3 @@
-import { DefenseId } from './ids';
 import { ClassId, ElementId } from './ids';
 /**
  * Physical plane selected for placement. A defense that supports several planes still has one
@@ -26,6 +25,8 @@ export const defenses = [
     arc: 360,
     surface: 'ground' as Surface | 'any',
     block: true,
+    support: true,
+    groundOnly: true,
     classId: ClassId.Vanguard,
   },
   {
@@ -42,6 +43,9 @@ export const defenses = [
     arc: 360,
     surface: 'ground' as Surface | 'any',
     block: false,
+    groundOnly: true,
+    seesHidden: true,
+    trap: true,
     classId: ClassId.Vanguard,
   },
   {
@@ -58,6 +62,8 @@ export const defenses = [
     arc: 165,
     surface: 'ground' as Surface | 'any',
     block: false,
+    needsLineOfSight: true,
+    cooledByMill: true,
     classId: ClassId.Vanguard,
   },
   {
@@ -74,6 +80,7 @@ export const defenses = [
     arc: 360,
     surface: 'ground' as Surface | 'any',
     block: false,
+    support: true,
     classId: ClassId.Vanguard,
   },
   {
@@ -90,6 +97,7 @@ export const defenses = [
     arc: 360,
     surface: 'ground' as Surface | 'any',
     block: false,
+    seesHidden: true,
     classId: ClassId.Arcanist,
   },
   {
@@ -106,6 +114,7 @@ export const defenses = [
     arc: 360,
     surface: 'any' as Surface | 'any',
     block: false,
+    needsLineOfSight: true,
     classId: ClassId.Arcanist,
   },
   {
@@ -122,6 +131,7 @@ export const defenses = [
     arc: 125,
     surface: 'any' as Surface | 'any',
     block: false,
+    needsLineOfSight: true,
     classId: ClassId.Arcanist,
   },
   {
@@ -138,6 +148,8 @@ export const defenses = [
     arc: 360,
     surface: 'ground' as Surface | 'any',
     block: false,
+    groundOnly: true,
+    seesHidden: true,
     classId: ClassId.Arcanist,
   },
   {
@@ -154,6 +166,8 @@ export const defenses = [
     arc: 360,
     surface: 'any' as Surface | 'any',
     block: false,
+    needsLineOfSight: true,
+    cooledByMill: true,
     classId: ClassId.Engineer,
   },
   {
@@ -186,6 +200,7 @@ export const defenses = [
     arc: 360,
     surface: 'ground' as Surface | 'any',
     block: false,
+    cooledByMill: true,
     classId: ClassId.Engineer,
   },
   {
@@ -202,6 +217,7 @@ export const defenses = [
     arc: 360,
     surface: 'any' as Surface | 'any',
     block: false,
+    support: true,
     classId: ClassId.Engineer,
   },
   {
@@ -218,6 +234,8 @@ export const defenses = [
     arc: 135,
     surface: 'any' as Surface | 'any',
     block: false,
+    needsLineOfSight: true,
+    cooledByMill: true,
     classId: ClassId.Huntress,
   },
   {
@@ -234,6 +252,9 @@ export const defenses = [
     arc: 360,
     surface: 'ground' as Surface | 'any',
     block: false,
+    groundOnly: true,
+    seesHidden: true,
+    trap: true,
     classId: ClassId.Huntress,
   },
   {
@@ -250,6 +271,8 @@ export const defenses = [
     arc: 360,
     surface: 'ceiling' as Surface | 'any',
     block: false,
+    needsLineOfSight: true,
+    trap: true,
     classId: ClassId.Huntress,
   },
   {
@@ -266,6 +289,8 @@ export const defenses = [
     arc: 360,
     surface: 'ground' as Surface | 'any',
     block: true,
+    support: true,
+    groundOnly: true,
     classId: ClassId.Huntress,
   },
   {
@@ -282,6 +307,7 @@ export const defenses = [
     arc: 360,
     surface: 'ground' as Surface | 'any',
     block: true,
+    groundOnly: true,
     classId: ClassId.Reaper,
   },
   {
@@ -330,6 +356,7 @@ export const defenses = [
     arc: 360,
     surface: 'any' as Surface | 'any',
     block: false,
+    groundOnly: true,
     classId: ClassId.Reaper,
   },
   {
@@ -346,6 +373,8 @@ export const defenses = [
     arc: 360,
     surface: 'any' as Surface | 'any',
     block: false,
+    groundOnly: true,
+    seesHidden: true,
     classId: ClassId.Alchemist,
   },
   {
@@ -362,6 +391,7 @@ export const defenses = [
     arc: 90,
     surface: 'any' as Surface | 'any',
     block: false,
+    needsLineOfSight: true,
     classId: ClassId.Alchemist,
   },
   {
@@ -378,6 +408,8 @@ export const defenses = [
     arc: 360,
     surface: 'ground' as Surface | 'any',
     block: false,
+    groundOnly: true,
+    seesHidden: true,
     classId: ClassId.Alchemist,
   },
   {
@@ -394,6 +426,9 @@ export const defenses = [
     arc: 360,
     surface: 'ground' as Surface | 'any',
     block: false,
+    groundOnly: true,
+    seesHidden: true,
+    trap: true,
     classId: ClassId.Alchemist,
   },
 ];
@@ -408,9 +443,4 @@ export const supportBranches = ['Amplify', 'Extend'];
 /** Tier-five options for support defenses, indexed by the tower’s final evolution. */
 export const supportEvolutions = ['Reinforce', 'Rapid pulse', 'Conduct', 'Cripple'];
 /** Defense kinds that use the support specialization and evolution choices. */
-export const supportDefenses: number[] = [
-  DefenseId.IronWall,
-  DefenseId.RallyStandard,
-  DefenseId.RepairStation,
-  DefenseId.Decoy,
-];
+export const supportDefenses = defenses.flatMap((entry, id) => (entry.support ? [id] : []));

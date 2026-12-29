@@ -345,13 +345,7 @@ function record(a: Arena, attack: Attack, e: EnemyState, amount: number, crit: b
     if (hero.classId === ClassId.Engineer) grantResource(m, 1.2);
     if (hero.classId === ClassId.Huntress && crit) grantResource(m, 7);
   }
-  if (
-    hero.classId === ClassId.Huntress &&
-    attack.tower &&
-    (
-      [DefenseId.SpikeTrench, DefenseId.Snare, DefenseId.CeilingVolley, DefenseId.VolatileMine] as number[]
-    ).includes(attack.tower.view.kind)
-  )
+  if (hero.classId === ClassId.Huntress && attack.tower && defenses[attack.tower.view.kind].trap)
     grantResource(m, 2);
   if (attack.element && hero.classId === ClassId.Alchemist) grantResource(m, 1);
   const steal = (attack.stats.lifesteal ?? 0) + (attack.drain ?? 0);
