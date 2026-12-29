@@ -1,3 +1,4 @@
+import { wireProfile } from '../../../packages/db/profiles';
 import { ModeId } from '../../../packages/content/ids';
 import { RuleError } from '../../../packages/progression/loot';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -27,6 +28,7 @@ function failure(msg: string, status = 400) {
 }
 const realm = z.enum(['eternal', 'seasonal']);
 const common = z.object({ realm });
+const report = z.strictObject({ realm, run: z.uuid() });
 const action = common.extend({
   request: z.uuid(),
   action: z.looseObject({ type: z.string().min(1).max(28) }),
@@ -87,6 +89,11 @@ export function registerGameRoutes(
   app.register(
     async (api) => {
       api.addHook('onRequest', app.rateLimit());
+      api.get('/report', async (req) => {
+        const { id } = await identity(req);
+        const { realm, run } = report.parse(req.query);
+        return store.report(id, realm, run);
+      });
       api.post('/session', async (req) => {
         const { id } = await identity(req);
         const { realm } = common.parse(req.body);
@@ -94,7 +101,7 @@ export function registerGameRoutes(
         const p = await store.profile(id, realm);
         await heartbeat(id);
         return {
-          profile: p,
+          profile: wireProfile(p),
           active: active.get(id)?.info(),
           settlementPending: settlements.blocked(id, realm),
         };
@@ -108,7 +115,7 @@ export function registerGameRoutes(
         const { social, profile } = await store.status(id, realm, revision);
         return {
           social,
-          profile,
+          profile: profile && wireProfile(profile),
           ...(await presence(
             redis,
             id,
@@ -137,7 +144,7 @@ export function registerGameRoutes(
           store.act(id, data.realm, data.request, data.action as Action),
         );
         active.get(id)?.refresh(profile);
-        return profile;
+        return wireProfile(profile);
       });
       api.post('/social', async (req) => {
         const { id } = await identity(req);
@@ -152,7 +159,7 @@ export function registerGameRoutes(
         );
         const profile = await store.profile(id, data.realm);
         active.get(id)?.refresh(profile);
-        return { social, profile };
+        return { social, profile: wireProfile(profile) };
       });
       api.post('/inspect', async (req) => {
         const { id } = await identity(req);

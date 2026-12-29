@@ -1,3 +1,4 @@
+import { wireProfile } from '../../packages/db/profiles';
 import type { Client } from '@colyseus/core';
 import { encode } from '@msgpack/msgpack';
 import { delta, privateDelta } from '../../packages/contracts/patch';
@@ -66,7 +67,7 @@ export class Delivery {
     if (!c || m.pending) return false;
     // One authoritative profile covers every ordered receipt since the last frame.
     if (m.dirty) {
-      if (!sendMessage(c, 'profile', m.profile)) return false;
+      if (!sendMessage(c, 'profile', wireProfile(m.profile))) return false;
       m.dirty = false;
     }
     while (m.receipts.length) {
