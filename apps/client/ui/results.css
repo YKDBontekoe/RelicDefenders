@@ -12,115 +12,127 @@
     transform: none;
   }
 }
-@keyframes rdLid {
-  0% {
-    opacity: 0.6;
-    transform: translateY(0.7rem) scale(0.83);
-  }
-  60% {
-    transform: translateY(-0.1rem) scale(1.04);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
+
+.rdHistory header {
+  gap: 1.55rem;
 }
-@keyframes rdShine {
-  from {
-    opacity: 0.64;
-  }
-  to {
-    opacity: 1;
-  }
+.rdHistory .stage {
+  width: min(100%, 103rem);
+  margin-inline: auto;
+  animation: appear 0.24s ease-out;
 }
-@media (max-height: 760px) {
-  .rdLeft.panel,
-  .rdLoot.panel {
-    padding: var(--space-4);
-    gap: 0.68rem;
-  }
-  .rdRegion,
-  .rdLootTitle {
-    margin: -0.7rem -0.7rem 0;
-  }
-  .rdLootTitle {
-    min-height: 5.7rem;
-    max-height: 15vh;
-    padding: 0.38em 1em;
-  }
-  .rdRegion .art.lands {
-    aspect-ratio: 3.45;
-  }
-  .rdFacts {
-    padding-bottom: 0.6rem;
-  }
-  .rdActions {
-    padding-block: 0.67rem;
-  }
-  .rdOutcome h1 {
-    font-size: clamp(2rem, 4vw, 6vh);
-  }
-  .rdDetails .scroll {
-    gap: 0.9rem;
-  }
-  .rdValues > div {
-    padding: 0.43rem 0 0.38rem;
-  }
-  .rdValues b {
-    font-size: 1.34rem;
-  }
-  .rdRecordDetails .rdValues > div {
-    padding: var(--space-1) 0;
-  }
-  .rdRecordDetails .rdValues b {
-    font-size: 1.22rem;
-  }
-  .rdRecordDetails .rdChart {
-    min-height: 10vh;
-  }
-  .rdTimeline {
-    padding: 0.7rem 0.89rem 0.4rem;
-  }
+
+.shell.rdReport {
+  --rd-dark: #061321;
+  --rd-fine: #b4cfdf4f;
+  --rd-gap: clamp(1rem, 1.8vw, 2.1rem);
+  --rd-edge: max(var(--edge), (100% - 122rem)/2);
+  background: none;
+  pointer-events: auto;
 }
-@media (max-width: 1130px) {
+.rdReport header {
+  gap: 1.3rem;
+  padding-inline: var(--rd-edge);
+  height: clamp(54px, 6.6vh, 85px);
+  background: linear-gradient(90deg, #061321, #0c1a2a, #061321);
+}
+.rdReport header h2 {
+  font-size: 2rem;
+  white-space: nowrap;
+}
+.rdReport header .tabs {
+  align-self: stretch;
+  border-bottom: 0;
+}
+.rdReport header .tabs button {
+  height: 100%;
+  padding-inline: 1.42rem;
+  font-size: 1.12rem;
+}
+.rdReport header .tabs::before,
+.rdReport header .tabs::after {
+  content: '';
+  border-left: 1px solid var(--rd-fine);
+  height: 1.45rem;
+  margin: auto;
+}
+.rdHistoryLink {
+  padding-inline: 0;
+}
+.rdColumns {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+  flex: 1;
+  padding-inline: var(--rd-edge);
+}
+.rdColumns[hidden],
+.rdPaneTabs {
+  display: none;
+}
+.rdMapColumn,
+.rdCombat,
+.rdCombatScroll {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.rdMapColumn {
+  padding-right: var(--rd-gap);
+}
+.rdCombat {
+  position: relative;
+  background: var(--rd-dark);
+  padding-left: var(--rd-gap);
+  margin-right: calc(-1 * max(var(--edge), (100vw - 122rem)/2));
+  padding-right: max(var(--edge), (100vw - 122rem)/2);
+}
+.rdCombatScroll {
+  flex: 1;
+}
+.shell.rdRewards {
+  background: radial-gradient(ellipse at 40% -50%, #153350, #061321 69%);
+}
+.rdEarnings {
+  margin-block: 1rem;
+}
+.rdProgress {
+  padding-right: var(--rd-gap);
+}
+.rdLoot {
+  border-left: 1px solid var(--rd-fine);
+  padding-left: var(--rd-gap);
+}
+.rdActions {
+  padding: 0.8rem var(--rd-edge);
+  background: linear-gradient(180deg, #0b1927, #050e19);
+  border-top: 1px solid #b6955a8e;
+}
+.rdActions .btn {
+  min-height: clamp(39px, 5.25vh, 62px);
+  font-size: 1.05rem;
+  padding-inline: 1.25rem;
+}
+.rdActions .btn.gold {
+  min-width: 12rem;
+}
+@media (max-width: 1180px) {
   .rdReport header {
     gap: 0.7rem;
   }
   .rdReport header .tabs button {
-    padding-inline: 0.83rem;
-  }
-  .rdLeft.panel,
-  .rdLoot.panel {
-    width: 29.4vw;
-    min-width: 18rem;
-  }
-  .rdChampion .row {
-    gap: 0.48rem;
-  }
-  .rdActions .btn {
-    padding-inline: 0.84rem;
+    padding-inline: 0.88rem;
   }
   .rdHistoryLink span {
     display: none;
   }
-  .rdLeft .money {
-    gap: 0.38rem;
-    font-size: 0.98rem;
-  }
-  .rdReport .rdChampion {
-    padding-inline: 0.52rem;
-  }
-}
-@media (max-width: 1180px) {
-  .rdTogether .btn {
-    padding-inline: 0.62rem;
-    min-width: 0;
-  }
-  .rdTogether .btn.gold {
+  .rdActions .btn,
+  .rdActions .btn.gold {
+    padding-inline: 0.7rem;
     min-width: 0;
   }
 }
-@media (min-width: 501px) and (max-width: 990px) and (min-height: 460px) {
+@media (max-width: 1030px) and (min-width: 501px) and (min-height: 460px) {
   .rdReport .rdTogether {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -133,127 +145,68 @@
     line-height: 1.1;
   }
 }
-@media (max-width: 880px) {
-  .rdReport header .money,
-  .rdChampion,
-  .rdHeroStage .rule {
+@media (max-width: 970px) {
+  .rdReport header h2 {
     display: none;
   }
-  .rdStage,
+}
+@media (max-width: 899px) {
   .rdHistory .stage {
     overflow: auto;
     pointer-events: auto;
   }
-  .rdHeroStage {
-    position: absolute;
-    top: 4.25rem;
-    left: 0;
-    right: 0;
-  }
-  .rdSummary {
-    padding-top: 4.95rem;
-  }
-  .rdLeft.panel,
-  .rdLoot.panel {
-    width: calc(50% - 0.35rem);
-    min-width: 19rem;
-  }
-  .rdActions {
-    overflow-x: auto;
-    pointer-events: auto;
-  }
-  .rdRoster {
-    min-width: 17rem;
-  }
-  .rdDetails,
   .rdRecordDetails {
     min-width: 27rem;
   }
-  .rdValues {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .rdColumns {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .rdFieldPanel,
-  .rdTowers {
-    min-width: 24rem;
+  .rdPaneTabs {
+    display: block;
+    background: var(--rd-dark);
   }
-}
-
-.rdBest.chapterReward {
-  align-items: flex-start;
-  white-space: normal;
-}
-.rdBest.chapterReward strong,
-.rdBest.chapterReward small {
-  display: block;
-}
-.rdBest.chapterReward small {
-  margin-top: 0.21em;
-  color: var(--text);
-  line-height: 1.35;
-}
-
-/* Preserve the character on Report. On Loot, reserve space for the selected
-   equipment, its cost or returns, and the two inventory actions. */
-@media (max-width: 519px),
-  (max-width: 899px) and (max-aspect-ratio: 11/10),
-  (pointer: coarse) and (orientation: portrait) {
-  .shell.rdReport .stage.rdSummary[data-pane='1'] {
-    grid-template-rows: minmax(0, 23%) auto minmax(0, 1fr);
-  }
-  .shell.rdReport .rdSummary[data-pane='1'] .rdChampion {
+  .rdColumns[data-pane='0'] > :last-child,
+  .rdColumns[data-pane='1'] > :first-child {
     display: none;
+  }
+  .rdColumns > * {
+    padding-inline: 0;
+    margin-inline: 0;
+    border-left: 0;
+  }
+  .rdOverview[data-pane='1'] {
+    background: var(--rd-dark);
+  }
+  .rdEarnings {
+    margin-block: 0.45rem;
   }
 }
 @media (pointer: coarse), (max-width: 899px), (max-height: 640px) {
-  .shell.rdReport .paneStage .rdLoot.panel {
-    gap: 5px;
-    padding: 7px;
+  .rdColumns {
+    padding-inline: var(--left-pad) var(--right-pad);
   }
-  .shell.rdReport .rdLootTitle {
-    margin: -5px -5px 0;
-    min-height: 42px;
-    max-height: 54px;
-    padding: 3px 8px;
-    gap: 8px;
+  .rdReport .rdCombat {
+    padding-right: 0;
+    margin-right: 0;
   }
-  .rdReport .rdLootTitle .rdChest {
-    width: 52px;
-    height: 40px;
+  .rdReport .rdActions {
+    padding-top: 5px;
   }
-  .rdReport .rdLootTitle > div {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .rdReport .rdLootTitle .kicker {
+  .rdReport header .tabs::before,
+  .rdReport header .tabs::after {
     display: none;
   }
-  .rdReport .rdLootTitle h2 {
-    margin: 0;
-    font-size: 1.2rem;
+}
+@media (max-height: 480px) {
+  .rdReport .rdActions .btn {
+    padding-inline: 0.55rem;
+    font-size: 0.94rem;
   }
-  .shell.rdReport .rdLoot > .tabs button {
-    min-width: 0;
-    white-space: normal;
-    line-height: 1.12;
-    padding-inline: 5px;
+  .rdReport .rdActions .btn svg {
+    display: none;
   }
-  .shell.rdReport .paneStage .rdLoot > .rdItems {
-    min-height: 0;
-    overflow-y: auto;
-    gap: 5px;
-  }
-  .shell.rdReport .rdItems > .scroll {
-    flex: none;
-    overflow: visible;
-  }
-  .shell.rdReport .rdLoot .lootTools {
-    flex-wrap: nowrap;
-    gap: 5px;
-  }
-  .rdLoot .lootTools .btn {
-    white-space: normal;
-    line-height: 1.15;
-    min-width: 0;
+  .rdPaneTabs .tabs button {
+    padding-block: 0.24rem;
+    min-height: 32px;
   }
 }

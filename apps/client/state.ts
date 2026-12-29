@@ -69,6 +69,8 @@ export const snap = signal<Snapshot | undefined>(undefined);
 export const pocket = signal<PrivateState | undefined>(undefined);
 export const receipts = signal<Receipt[]>([]);
 export const started = signal<Profile | null>(null);
+// Keep the last settled profile so later inventory actions cannot change earned totals.
+export const finished = signal<Profile | null>(null);
 export const busy = signal('');
 export const working = signal(false);
 export const status = signal('');

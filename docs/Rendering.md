@@ -80,6 +80,8 @@ On desktop, [Tactical](../apps/client/ui/tactical.tsx) measures the gap between 
 
 [Scouting](../apps/client/render/world/scout.ts) draws the same cutouts, landmarks, grades and lane paths as combat inside an orbitable table. Numbered gates and lettered Heartstones project from world coordinates. [Regional materials](../apps/client/render/core/terrain-shader.ts) use the local surface orientation for grain and world coordinates for continuous paving. Check the same stone or ice face as the preview rotates. A pattern sliding with the camera indicates a coordinate-space error.
 
+The [mission report](../apps/client/ui/results/battlefield.tsx) reuses the table with the run's seed and each region's recorded switch state. The camera fits the Overview window. Gate, defense and Heartstone pins project from that frame in order. Kill density places a glow at each occupied cell of the server's 16 × 16 grid, scaled to the peak for that region. Only the final region retains tower placements. The table scales each surviving defense's joints, attack sector and blind radius together. Survival shows entry points because enemies follow the party.
+
 [Terrain change effects](../apps/client/render/world/terrain-shift.ts) compare confirmed states, skip the first frame and suppress debris with reduced motion. The lift platform remains visible at its physical position in every motion setting. [The terrain guide](Environment.md) covers the shared geometry, direction of travel and visual checks at the outer gates.
 
 ### Edge quality and frame cost

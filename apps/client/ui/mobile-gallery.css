@@ -17,7 +17,7 @@
     margin-block: 0 34px;
     pointer-events: none;
   }
-  .galleryStage > :is(.centerTrack, .heroFit, .rdHeroStage) {
+  .galleryStage > :is(.centerTrack, .heroFit) {
     grid-area: scene;
     margin: 0;
     min-width: 0;
@@ -155,9 +155,6 @@
   }
   .galleryStage:has(.heroFit) .sceneWindow {
     margin-block: 30px 12px;
-  }
-  .shell .stage.rdSummary > .sceneWindow {
-    margin-block: 26px 41px;
   }
   .galleryStage .rotateBuild {
     display: none;
@@ -450,9 +447,6 @@
   }
   .shell .stage.galleryStage .heroBuildTitle small {
     display: none;
-  }
-  .shell .stage.rdSummary {
-    grid-template-rows: minmax(0, 43%) auto minmax(0, 1fr);
   }
   .conversation {
     grid-template-columns: minmax(0, 1fr);

@@ -11,13 +11,16 @@ import { scoutMap } from '../world/scout';
 import { pavingFor } from './terrain-shader';
 export type * from './api';
 
+const reportSky: Environment['mood']['horizon'] = [0.008, 0.0145, 0.0195];
+const scoutSky: Environment['mood']['horizon'] = [0.018, 0.027, 0.059];
 function initialMood(view: View, location?: Environment['mood']): Environment['mood'] {
+  const sky = view.mode === 'world' && view.scout?.report ? reportSky : scoutSky;
   return (view.mode === 'mission' && view.overhead) || (view.mode === 'world' && view.scout !== undefined)
     ? {
         ...DAY,
         density: 0,
-        horizon: [0.018, 0.027, 0.059],
-        zenith: [0.018, 0.027, 0.059],
+        horizon: sky,
+        zenith: sky,
         clouds: 0,
         stars: 0,
       }

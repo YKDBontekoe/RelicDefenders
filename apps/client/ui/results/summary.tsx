@@ -1,8 +1,7 @@
-import type { RecordEntry, Profile } from '../../../../packages/progression';
+import type { RecordEntry } from '../../../../packages/progression';
 import { ModeId } from '../../../../packages/content/ids';
 import { timer, fmt } from '../common';
 import type { Report } from '../../../../packages/sim/types';
-import { pocket } from '../../store';
 
 export const resultText: Record<string, string> = {
   victory: 'Victory',
@@ -24,10 +23,3 @@ export const when = (date: string) =>
   });
 export const tone = (result: string) =>
   result === 'defeat' ? 'warn' : result === 'victory' ? 'honey' : result === 'extract' ? 'aqua' : 'muted';
-export const newItems = (p: Profile, prior: Profile) => {
-  const old = new Set(prior.items.map((i) => i.id));
-  const bank = new Set(pocket.value?.banked.map((l) => l.id));
-  return p.items
-    .filter((i) => i.sourceDrop && (bank.has(i.sourceDrop) || !old.has(i.id)))
-    .sort((a, b) => b.tier - a.tier || b.level - a.level);
-};

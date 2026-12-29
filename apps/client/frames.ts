@@ -8,27 +8,13 @@ import { renderState } from './play/prediction';
 import { menuRealms } from './play/realms';
 import { settings } from './settings';
 import { type Renderer, type View } from './render/core/api';
-import { previewBounds } from './ui/preview';
+import { previewBounds, setPins } from './ui/preview';
 import { restore } from './graphics';
 export const stats = signal<ReturnType<Renderer['stats']>>();
 let lastTime = 0,
   frames = 0,
   started = 0,
   failed = false;
-function setPins(r: Renderer, type: 'world' | 'camp') {
-  const points = type === 'world' ? r.worldPins() : r.campPins();
-  const pins = document.querySelectorAll<HTMLElement>('[data-pin="' + type + '"]');
-  pins.forEach((pin, i) => {
-    const p = points[i];
-    if (!p?.visible) {
-      pin.style.visibility = 'hidden';
-      return;
-    }
-    pin.style.visibility = 'visible';
-    pin.style.left = Math.round(p.x) + 'px';
-    pin.style.top = Math.round(p.y) + 'px';
-  });
-}
 function draw(dt: number, time: number) {
   const s = snap.peek(),
     r = graphics.peek(),
@@ -90,16 +76,22 @@ function draw(dt: number, time: number) {
     clearLabels();
     const v = view.peek();
     if (!v) return;
-    const submitted = r.frame({
-      ...v,
-      ...opts,
-      ...(v.mode === 'camp' ? { realm: menuRealms.frame(time, opt.reducedMotion) } : {}),
-      yaw: (v.yaw || 0) + orbit.yaw,
-      pitch: (v.pitch || 0) + orbit.pitch,
-    });
-    if (screen === 'world' || screen === 'camp') setPins(r, screen);
-    return submitted;
+    return drawMenu(r, { ...v, ...opts }, screen, time);
   }
+}
+function drawMenu(r: Renderer, v: View, screen: typeof page.value, time: number) {
+  const report = v.mode === 'world' && v.scout?.report;
+  // On compact screens the party pane hides the field without unmounting it.
+  if (report && !v.preview) return;
+  const submitted = r.frame({
+    ...v,
+    ...(v.mode === 'camp' ? { realm: menuRealms.frame(time, !!v.reducedMotion) } : {}),
+    yaw: (v.yaw || 0) + (report ? 0 : orbit.yaw),
+    pitch: (v.pitch || 0) + (report ? 0 : orbit.pitch),
+  });
+  if (screen === 'world' || screen === 'camp') setPins(r, screen);
+  else if (screen === 'results' && report) setPins(r, 'world', v.preview);
+  return submitted;
 }
 export function frame(time: number) {
   requestAnimationFrame(frame);

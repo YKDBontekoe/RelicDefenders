@@ -6,14 +6,14 @@ import { Hud, Proposal } from '../../apps/client/ui/hud';
 import { World } from '../../apps/client/ui/world';
 import { Inventory } from '../../apps/client/ui/builds';
 import { Forge } from '../../apps/client/ui/builds/forge';
-import { Results } from '../../apps/client/ui/results';
+import { History, Results } from '../../apps/client/ui/results';
 import { PartyBrowser } from '../../apps/client/ui/party/browser';
 import '../../apps/client/ui/party.css';
 import { ModeId, RegionId } from '../../packages/content/ids';
 import { Settings } from '../../apps/client/ui/settings';
 import { Merchant } from '../../apps/client/ui/merchant';
 import { Overlay } from '../../apps/client/ui/common';
-import { previewBounds } from '../../apps/client/ui/preview';
+import { previewBounds, setPins } from '../../apps/client/ui/preview';
 import { adjust, hudBounds, settings } from '../../apps/client/settings';
 import {
   canvas,
@@ -29,6 +29,8 @@ import {
   profile,
   snap,
   statusMs,
+  started,
+  finished,
   view,
 } from '../../apps/client/store';
 import { setupViewport } from '../../apps/client/play/touchViewport';
@@ -47,6 +49,7 @@ function App() {
   if (page.value === 'world') return <World />;
   if (page.value === 'inventory') return <Inventory />;
   if (page.value === 'forge') return <Forge />;
+  if (page.value === 'history') return <History />;
   if (page.value === 'results')
     return (
       <>
@@ -90,11 +93,13 @@ function hudBox() {
   return { ...bounds, mini: { left: cx - r, right: cx + r, top: cy - r, bottom: cy + r } };
 }
 type Panel = 'play' | 'build' | 'settings' | 'cursed' | 'results' | 'party' | 'world' | 'inventory' | 'forge';
-type Fixture = { state: Snapshot; info: PrivateState; owner: Profile };
+type Fixture = { state: Snapshot; info: PrivateState; owner: Profile; prior?: Profile };
 const nextPaint = () => new Promise((resolve) => requestAnimationFrame(resolve));
-async function show(panel: Panel, { state, info, owner }: Fixture) {
+async function show(panel: Panel, { state, info, owner, prior }: Fixture) {
   batch(() => {
     profile.value = owner;
+    started.value = prior ?? null;
+    finished.value = panel === 'results' ? owner : null;
     snap.value = state;
     pocket.value = info;
     chosenLoot.value = undefined;
@@ -145,7 +150,11 @@ async function showBriefing(fixture: Fixture, raid: boolean) {
   await show('world', fixture);
 }
 
-async function showResults(fixture: Fixture, variant: 'solo' | 'leader' | 'member' | 'vote') {
+async function showResults(
+  fixture: Fixture,
+  variant: 'solo' | 'leader' | 'member' | 'vote',
+  reducedMotion = true,
+) {
   const { state } = fixture;
   const solo = variant === 'solo';
   state.phase = variant === 'leader' ? 'defeat' : 'victory';
@@ -154,7 +163,7 @@ async function showResults(fixture: Fixture, variant: 'solo' | 'leader' | 'membe
   const lead = state.players[solo || variant === 'leader' ? 0 : 1];
   const group = groupFor(fixture, lead);
   batch(() => {
-    adjust({ reducedMotion: true });
+    adjust({ reducedMotion });
     connected.value = true;
     party.value =
       variant === 'vote'
@@ -305,6 +314,7 @@ async function paint(scale: number, lowEffects: boolean, multisample = false) {
   }
   if (!submitted) throw Error('No WebGPU submission');
   await window.lastQueue?.onSubmittedWorkDone();
+  if (frame.mode === 'world' && frame.scout?.report) setPins(renderer, 'world', frame.preview);
   if (mission) drawLabels(state, drops);
   else clearLabels();
   await nextPaint();
