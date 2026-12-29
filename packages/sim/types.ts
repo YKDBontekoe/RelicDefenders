@@ -383,6 +383,8 @@ export interface Effect extends Point {
   owner?: string;
   amount?: number;
   crit?: boolean;
+  /** Catalog ID on the cast and its visual phases, independent of the current hero. */
+  ultimate?: number;
   /** Weapon that produced this trail. Confirmed impacts use impactOf instead. */
   weapon?: number;
   /** Direct activation only. Ricochets and secondary effects keep their own origins. */

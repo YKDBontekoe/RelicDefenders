@@ -55,12 +55,30 @@ function line(a: Arena, attack: Attack, range: number, width: number, damage: nu
   }
 }
 function barrage(a: Arena, attack: Attack, p: Point, count: number, radius: number, damage: number) {
-  a.fx('mark', p, radius, count * 4 + 10, { owner: attack.owner.view.id, element: attack.element });
+  const battery = attack.weapon === 26;
+  const source = battery ? { ultimate: 26 } : {};
+  a.fx('mark', p, radius, count * 4 + 10, {
+    ...source,
+    owner: attack.owner.view.id,
+    element: attack.element,
+  });
   for (let n = 0; n < count; n++) {
     const dest = n === 0 ? at(p) : plus(p, direction(n * 2.398), radius * (0.21 + 0.53 * a.roll()));
     a.after(10 + n * 4, () => {
-      a.fx('beam', at(dest, 14), 0.3, 7, { to: dest, element: attack.element, owner: attack.owner.view.id });
-      a.fx('explosion', dest, radius * 0.57, 12, { element: attack.element });
+      a.fx(
+        'beam',
+        battery ? at(p, 6) : at(dest, 14),
+        0.3,
+        7,
+        {
+          ...source,
+          to: dest,
+          element: attack.element,
+          owner: attack.owner.view.id,
+        },
+        battery,
+      );
+      a.fx('explosion', dest, radius * 0.57, 12, { ...source, element: attack.element }, battery);
       area(a, attack, dest, radius * 0.57, damage);
     });
   }
@@ -194,13 +212,21 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
   const dir = direction(p.yaw);
   const friends = [...a.members.values()].filter(near);
   const id = tool.id;
-  a.fx('summon', at(p, 0.6), 1, 15, { owner: p.id, element: attack.element, text: skill.name });
+  const source = ult ? { ultimate: id } : {};
+  // Keep the cast light through the delayed meteor and final orbital strike.
+  const lightTicks = id === 25 ? 44 : id === 26 ? 58 : 32;
+  a.fx('summon', at(p, 0.6), 1, ult ? lightTicks : 15, {
+    ...source,
+    owner: p.id,
+    element: attack.element,
+    text: skill.name,
+  });
   function impact(
     where: Point,
     damage = power,
     kind: 'explosion' | 'freeze' | 'shock' | 'burn' | 'ring' | 'mark' = 'explosion',
   ) {
-    a.fx(kind, where, r, 18, { element: attack.element, owner: p.id });
+    a.fx(kind, where, r, ult ? 32 : 18, { ...source, element: attack.element, owner: p.id });
     area(a, attack, where, r, damage);
   }
   switch (id) {
@@ -333,9 +359,16 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
       break;
     case 25:
       area(a, { ...attack, element: 2, freeze: 48 }, dest, r, power * 0.29);
-      a.fx('mark', dest, r, 23, { element: 1 });
+      a.fx('mark', dest, r, 22, { ...source, element: 1 }, true);
       a.after(22, () => {
-        a.fx('beam', at(dest, 18), 1.3, 9, { to: dest, owner: p.id, element: attack.element });
+        a.fx(
+          'beam',
+          at(dest, 18),
+          1.3,
+          9,
+          { ...source, to: dest, owner: p.id, element: attack.element },
+          true,
+        );
         attack.heavy = true;
         impact(dest);
       });
@@ -343,14 +376,17 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
     case 26:
       barrage(a, attack, dest, 12, r, power);
       break;
-    case 27:
+    case 27: {
+      // Keep a small volley even when the ordinary effect budget is full.
+      let arrows = 0;
       attack.mark = baseDuration;
       for (const e of a.foes)
         if (close(p, e.view, r)) {
-          a.fx('shot', at(e.view, 10), 0.12, 9, { to: e.view, owner: p.id });
+          a.fx('shot', at(e.view, 10), 0.12, 18, { ...source, to: e.view, owner: p.id }, arrows++ < 8);
           hit(a, attack, e, power);
         }
       break;
+    }
     case 28:
       for (const friend of friends) if (friend.view.state === 'down') revive(a, friend, m);
       attack.drain = 18;
@@ -361,7 +397,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
         a.after(1 + i * 6, () => {
           const element = ((i + attack.element + 3) % 4) + 1;
           area(a, { ...attack, element }, dest, r, power);
-          a.fx('explosion', dest, r, 10, { element, owner: p.id });
+          a.fx('explosion', dest, r, 16, { ...source, element, owner: p.id }, true);
         });
       break;
   }

@@ -184,6 +184,9 @@ export const Mat = {
   DeckZ: 44,
   Cascade: 45,
   Canvas: 46,
+  Stream: 47,
+  Plume: 48,
+  Cinder: 49,
 } as const;
 export type Material = (typeof Mat)[keyof typeof Mat];
 export interface Geometry {
@@ -294,6 +297,21 @@ export class Sculpt {
     this.indices[this.i++] = a;
     this.indices[this.i++] = b;
     this.indices[this.i++] = c;
+  }
+  /** One posed cross-section per joint. Bind X is signed width and Y is
+   * distance along the strip, so curved trails share a continuous UV map. */
+  ribbon(segments: number) {
+    for (let i = 0; i <= segments; i++) {
+      this.bind(i, () => {
+        const n: V = [0, 0, 1];
+        const left = this.vertex([-1, i / segments, 0], n, 0xffffff, Mat.Stream);
+        const right = this.vertex([1, i / segments, 0], n, 0xffffff, Mat.Stream);
+        if (i) {
+          this.triIdx(left - 2, right - 2, left);
+          this.triIdx(right - 2, right, left);
+        }
+      });
+    }
   }
   /** Build a strip of clipped faces with shared corners. Keep only a
    * fixed window of nearby vertices. A hash collision costs a cache miss,

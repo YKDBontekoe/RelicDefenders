@@ -3,6 +3,7 @@ import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
 import type { View, DisplayHero } from './api';
 import type { Effect, Projectile } from '../../../packages/sim/types';
+import { ultimateEffect } from './ultimates';
 import { confirmedContacts, surfaceDust } from './impacts';
 import { type Anchor, shotTone, haze } from './arms';
 import { tiers } from '../../../packages/progression/catalog';
@@ -508,10 +509,36 @@ export function effects(
   confirmedContacts(stage, lens, e, tick, snap.effects, view.me, !!view.overhead);
   let weight = 0;
   let dust = 0;
+  let arrows = 0;
   const volleys = new Map<string, number>();
   for (const f of snap.effects) {
     const k = eventTime(f, tick);
     if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
+    if (f.ultimate != null && f.ultimate >= 24 && f.ultimate <= 29) {
+      if (tick < f.start) continue;
+      if (f.kind === 'shot' && f.to) {
+        const offset = sub(point(f.to), lens.eye);
+        const d = dot(offset, lens.forward);
+        if (
+          d < 1.2 ||
+          abs(dot(offset, lens.right)) > (d * Math.tan(lens.fov / 2) * lens.width) / lens.height + 2.4
+        )
+          continue;
+        if (++arrows > (low ? 12 : 32)) continue;
+      }
+      const p = ground(lens.layout, f, 0.09);
+      const detail = !low && !e.still && near(lens, p, 38);
+      const caster = f.kind === 'summon' && f.owner ? anchors.get(f.owner) : undefined;
+      const yaw =
+        caster && f.ultimate === 24
+          ? ((f.owner === view.me ? view.yaw : undefined) ?? snap.players.find((p) => p.id === f.owner)?.yaw)
+          : undefined;
+      ultimateEffect(
+        { stage, lens, p, f, k, caster, yaw, detail: detail && (f.kind !== 'shot' || arrows <= 10) },
+        !!e.still || !!view.overhead,
+      );
+      continue;
+    }
     const emitter = f.tower == null ? undefined : mounts.get(f.tower);
     const mount =
       emitter && f.owner === emitter.owner && f.weapon == null && !f.hostile ? emitter : undefined;

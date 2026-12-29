@@ -29,6 +29,7 @@ import {
   segment,
   position,
   vector,
+  pivot as around,
 } from './sculpt';
 import type { Stage } from './pipeline';
 import { heroModel, J, hemLength, bodyScale, type HandPose } from './costumes';
@@ -66,6 +67,7 @@ export interface ActionPose extends AttackPose {
   charge?: number;
   ready?: number;
   rotor?: number;
+  ultimate?: { id: number; progress: number };
   kick?: number;
   shotAge?: number;
   /** Reload progress, 0 to 1. */
@@ -241,6 +243,16 @@ const stance = [
   [0.199, 0.207, -0.379, 0.234, -0.048, 0.159],
   [0.212, 0.083, 0.176, -0.266, 0.034, 0.079],
 ];
+// Shoulder pitch, torso turn, lean and knee compression at release.
+// Move both grips in one frame so the hands stay attached on hybrid builds.
+const releases = [
+  [0.23, -0.31, 0.26, 0.14], // Citadel braces into the shock
+  [-0.98, 0.28, -0.16, 0.02], // Falling star calls overhead
+  [-0.42, -0.29, 0.09, 0.06], // Sky battery points downrange
+  [-0.82, -0.21, -0.12, 0.04], // Wild hunt bends back
+  [-0.55, 0.46, -0.11, 0.1], // Night parade draws inward
+  [-0.21, -0.48, 0.19, 0.08], // Transmutation sweeps across
+];
 export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPose) {
   const id = hero.classId;
   const a = { ...defaultAppearance(id), ...hero.appearance, cape: 0 };
@@ -291,10 +303,35 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
   const gesture = action.battle ? undefined : action.gesture;
   const cut = melee ? meleePose(weapon, action, pitch, lowered) : undefined;
   const pose = cut ?? hold(weapon, action, pitch, idle, lowered, gesture);
+  const cast = action.ultimate;
+  const release =
+    cast &&
+    !aiming &&
+    !fall &&
+    !dash &&
+    !slide &&
+    !reload &&
+    !action.block &&
+    !action.guard &&
+    !action.parry &&
+    !action.celebrate &&
+    !action.reducedMotion
+      ? releases[cast.id - 24]
+      : undefined;
+  const phase = cast?.progress ?? 0;
+  const peak = 0.27;
+  const lift = release ? sin((PI / 2) * (phase < peak ? phase / peak : (1 - phase) / (1 - peak))) ** 2 : 0;
+  if (release && lift > 0) {
+    const swing = around([0, 0.356, 0], 0, release[0] * lift);
+    pose.weapon = multiply(swing, pose.weapon);
+    pose.offhand = at(swing, pose.offhand);
+    if (pose.secondary) pose.secondary = multiply(swing, pose.secondary);
+  }
   const [spread, lead, hipTurn, spine, hipShift, bend] = stance[id];
   const stanceWeight = action.battle ? 0.574 * still : still;
   const poseShift = action.battle ? 0 : ([0, -0.041, 0.051, 0.097][idle] ?? 0);
   const readyLean =
+    (release?.[2] ?? 0) * lift +
     0.121 * air * rise +
     0.188 * landing +
     0.052 * speed +
@@ -310,6 +347,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     0.918 +
     bob -
     (cut?.sink ?? 0) -
+    (release?.[3] ?? 0) * lift -
     (id === 4 ? 0.04 : 0) -
     (action.battle ? 0.061 * (1 - lowered) : 0) +
     0.006 * sin(t * 1.57);
@@ -341,6 +379,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     : 0.037 * breath + poseShift + (gesture?.turn ?? 0);
   const yaw =
     (ranged && action.battle ? -hipTurn : spine) * stanceWeight +
+    (release?.[1] ?? 0) * lift +
     0.177 * stride +
     twist * (1 - lowered * 0.84) +
     (cut ? cut.chest - cut.hips : 0);

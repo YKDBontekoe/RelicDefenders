@@ -14,6 +14,25 @@ async function scene(key: string): Promise<View> {
     const { initPhysics, Mission } = await import('../../packages/sim');
     const { classes, defenses } = await import('../../packages/content');
     await initPhysics();
+    const ultimate = key.match(/ult(\d+)/);
+    if (ultimate) {
+      const remote = key.includes('remote');
+      const snapshot = (await import('./ultimates')).ultimateScene(
+        Number(ultimate[1]),
+        Number(key.match(/age(\d+)/)?.[1] ?? 7),
+        remote,
+      );
+      return {
+        mode: 'mission',
+        snapshot,
+        me: remote ? 'peer' : 'caster',
+        yaw: 0,
+        pitch: -0.085,
+        distance: 4.7,
+        fov: 66,
+        overhead: key.startsWith('top'),
+      };
+    }
     const map = id,
       classId = Number(key.match(/class(\d+)/)?.[1] ?? (key.includes('melee') ? 0 : 2));
     const m = new Mission({

@@ -432,6 +432,7 @@ export class Arena {
         | 'amount'
         | 'to'
         | 'text'
+        | 'ultimate'
         | 'weapon'
         | 'tower'
         | 'victim'

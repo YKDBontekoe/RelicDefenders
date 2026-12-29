@@ -10,7 +10,7 @@ These instructions apply throughout the repository. Keep the desktop, phone and 
 
 ## Protect the game contract
 
-1. **Ship WebGPU only.** Keep the unsupported-device message functional. Browser flags for a debugging adapter belong only in an explicitly requested local test. Do not ship an alternate renderer or substitute a static image for the 3D camp, hero preview or headquarters.
+1. **Ship WebGPU only.** Keep the unsupported-device message functional. Local tests may use a debugging adapter (`DEBUG_WEBGPU=1`) without approval. Keep debugging flags out of shipped builds and identify software-adapter results in reports. Do not ship an alternate renderer or substitute a static image for the 3D camp, hero preview or headquarters.
 2. **Preserve authority.** Use validated, bounded inputs. The server owns rooms, cooldowns, movement resolution, collisions, damage, loot, progression and the economy. Predict local motion and presentation only. Confirm hits, kills and rewards from authoritative events. Never give an effect, animation or audio cue the ability to change gameplay.
 3. **Keep time domains separate.** Simulate at 30 Hz, send normal snapshots at 15 Hz and present at display refresh. Retain sequencing, reconciliation, interpolation and reconnect baselines. Do not write interpolated coordinates back into the authoritative snapshot.
 4. **Preserve stable IDs.** Append catalog entries or migrate saved references explicitly. Avoid reordering gear, heroes, regions, effects, enemies or towers. Keep seeded simulation deterministic. Use the existing random stream and simulation ticks. Test a new rule both at its limits and through a real mission.

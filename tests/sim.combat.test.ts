@@ -5,6 +5,7 @@ import { impactOf } from '../packages/content/impact';
 import { groundAt, point, waterAt, type Point } from '../packages/content/layout';
 import { initPhysics, type Config, type HeroBuild, type Input } from '../packages/sim';
 import { active, Arena, at, still, type Member } from '../packages/sim/arena';
+import { resolveWave } from '../packages/sim/waves';
 import { cast } from '../packages/sim/abilities';
 import { ageEnemy, area, hit, hurtTower, originAttack } from '../packages/sim/damage';
 import { build, runDefenses } from '../packages/sim/defenses';
@@ -977,5 +978,70 @@ void test('Mortars hold fire inside the blind zone and shells converge on the ma
     assert.ok(shot && mark);
     assert.deepEqual(shot.to, at(mark));
     assert.equal(shot.end, mark.end);
+  });
+});
+
+void test('Delayed ultimate visuals follow actual strikes, including hybrid builds', () => {
+  for (const id of [25, 26, 29]) {
+    const hero = basicHero(0);
+    hero.ultimate.id = id;
+    scenario(hero, (a, m) => {
+      active(m).charge = 100;
+      target(a);
+      for (let i = 0; i < 220; i++) a.fx('warn', point(0, -2), 0.5, 65, { hostile: true });
+      assert.equal(cast(a, m, 4), null);
+      const strikes = [];
+      for (let tick = 0; tick <= 60; tick++) {
+        for (const f of a.world.effects) {
+          if (f.ultimate !== id || f.start !== a.tick || f.kind !== 'explosion') continue;
+          strikes.push(tick);
+          if (id === 29) assert.equal(f.element, [4, 1, 2, 3][strikes.length - 1]);
+          else
+            assert.ok(
+              a.world.effects.some(
+                (b) =>
+                  b.ultimate === id &&
+                  b.kind === 'beam' &&
+                  b.start === f.start &&
+                  b.to?.x === f.x &&
+                  b.to.z === f.z,
+              ),
+            );
+        }
+        advance(a, 1);
+      }
+      assert.deepEqual(
+        strikes,
+        id === 25 ? [22] : id === 26 ? Array.from({ length: 12 }, (_, i) => 10 + i * 4) : [1, 7, 13, 19],
+      );
+    });
+  }
+});
+void test('Wild hunt still hits the entire pack when only a small volley can be sent', () => {
+  scenario(basicHero(3), (a, m) => {
+    active(m).charge = 100;
+    const pack = Array.from({ length: 20 }, () => target(a));
+    for (let i = 0; i < 220; i++) a.fx('warn', point(0, -2), 0.5, 65, { hostile: true });
+    assert.equal(cast(a, m, 4), null);
+    const shots = a.world.effects.filter((f) => f.ultimate === 27 && f.kind === 'shot');
+    assert.equal(shots.length, 8);
+    assert.ok(pack.every((e) => e.view.hp < e.view.maxHp && e.marked > 0));
+  });
+});
+
+void test('A wave-ending ultimate keeps its release and clears unspent targeting marks', () => {
+  scenario(basicHero(1), (a, m) => {
+    active(m).charge = 100;
+    target(a).view.hp = 1;
+    assert.equal(cast(a, m, 4), null);
+    a.sweep();
+    assert.equal(a.foes.length, 0);
+    resolveWave(a);
+    assert.equal(a.world.phase, 'prep');
+    assert.deepEqual(
+      a.world.effects.filter((f) => f.ultimate === 25).map((f) => f.kind),
+      ['summon'],
+    );
+    assert.equal(a.delayed.length, 0);
   });
 });

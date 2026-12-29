@@ -7,6 +7,7 @@ import { indoorMaps, indoorSiege, maps, weapons } from '../packages/content';
 import { spawn } from '../packages/sim/spawn';
 import { TriggerQueue } from '../apps/client/play/trigger';
 import { type View } from '../apps/client/render/api';
+import { actor } from '../apps/client/render/actors';
 import { Director } from '../apps/client/render/camera';
 import { J } from '../apps/client/render/costumes';
 import { Discharge } from '../apps/client/render/discharge';
@@ -17,9 +18,11 @@ import { indoorStyles, regionStyle } from '../apps/client/render/regions';
 import { heartstones } from '../apps/client/render/shrines';
 import { traffic } from '../apps/client/render/square';
 import { type Stage, type Environment } from '../apps/client/render/pipeline';
-import { build, position, sub, at, T, type V, type M } from '../apps/client/render/sculpt';
+import { build, position, sub, at, T, Mat, type V, type M } from '../apps/client/render/sculpt';
 import { combatState, target } from './client.fixture';
 import { testRoom } from './patch.fixture';
+import { ultimateScene } from './art/ultimates';
+import { applyDelta, delta } from '../packages/contracts/patch';
 import { firingSequence } from './art/firing';
 import { shoulderFixture } from './art/shoulder';
 
@@ -58,6 +61,16 @@ function fixture(weapon = 0, checkRoom = false) {
   }[] = [];
   const shapes = new Set<string>();
   const geometry = new Set([
+    'ultimate dial',
+    'spell stream',
+    'short stream',
+    'spell cloud',
+    'falling star',
+    'ice lance',
+    'cinder',
+    'hunt broadhead',
+    'hunt leaf',
+    'venom drop',
     'contact flash',
     'hit fleck',
     'cast off',
@@ -123,7 +136,9 @@ function fixture(weapon = 0, checkRoom = false) {
     env.time += dt;
     env.low = !!view.lowEffects;
     env.still = view.reducedMotion;
-    scene.draw(stage, view, env, camera, camera.layout.indoor ? indoorStyles[snapshot.map] : style);
+    const region = camera.layout.indoor ? indoorStyles[view.snapshot.map] : style;
+    env.mood = region.mood;
+    scene.draw(stage, view, env, camera, region);
   }
   camera.update(view, 1280, 720, dt);
   return { snapshot, player, hero, view, camera, stage, env, scene, rows, draws, frame };
@@ -941,6 +956,109 @@ await test('Every interior draws nonempty geometry at eye level and with its cei
           );
         assert.ok(!rows.some((row) => row.key.startsWith('walls/')));
       }
+    }
+  }
+});
+
+await test('Spell shaders have distinct material IDs from scenery and other effects', () => {
+  const materials = Object.values(Mat);
+  assert.equal(new Set(materials).size, materials.length);
+});
+
+await test('Each confirmed ultimate keeps its own geometry on local and remote clients', () => {
+  const cases = [
+    [24, 8, 0xffdf70],
+    [25, 19, 'falling star'],
+    [26, 16, 0x214aff],
+    [27, 6, 'hunt broadhead'],
+    [28, 12, 0x5041ff],
+    [29, 4, 'venom drop'],
+  ] as const;
+  for (const [id, age, shape] of cases) {
+    for (const remote of [false, true]) {
+      const { view, frame, draws, rows, env } = fixture();
+      const scene = env.mood;
+      const visible = (stream: string) =>
+        typeof shape === 'number' ? draws(stream).some((r) => r.tint === shape) : draws(shape).length > 0;
+      const snap = ultimateScene(id, age, remote);
+      const before = { ...snap, tick: snap.tick - 2, effects: [] };
+      view.snapshot = applyDelta(before, delta(before, snap))!;
+      view.me = remote ? 'peer' : 'caster';
+      const original = structuredClone(view.snapshot.effects);
+      frame();
+      assert.ok(visible('spell stream'), 'full effect ' + id);
+      assert.ok(draws('spell stream').length);
+      assert.equal(env.mood === scene, remote);
+      if (!remote) assert.ok(env.mood.strength < scene.strength);
+      const full = rows.length;
+      view.lowEffects = true;
+      frame();
+      assert.ok(visible('short stream'), 'low effect ' + id);
+      assert.ok(rows.length < full, 'low effect ' + id);
+      view.reducedMotion = true;
+      frame();
+      assert.equal(visible('short stream'), false);
+      assert.equal(draws('short stream').length, 0);
+      assert.equal(env.mood, scene);
+      assert.ok(draws('ultimate dial').length);
+      view.reducedMotion = false;
+      view.overhead = true;
+      frame();
+      assert.equal(visible('short stream'), false);
+      assert.equal(draws('short stream').length, 0);
+      assert.ok(draws('ultimate dial').length);
+      assert.deepEqual(view.snapshot.effects, original);
+      view.snapshot.tick += 70;
+      frame();
+      assert.equal(draws('ultimate dial').length, 0);
+    }
+  }
+});
+
+await test('Wild hunt limits arrows on screen without spending its budget on targets behind the camera', () => {
+  const { view, frame, draws } = fixture();
+  const snap = ultimateScene(27, 9);
+  const shot = snap.effects.find((f) => f.ultimate === 27 && f.kind === 'shot')!;
+  snap.effects = Array.from({ length: 160 }, (_, i) => ({
+    ...shot,
+    id: 1000 + i,
+    to: { ...shot.to!, z: i < 80 ? -32 : -4 },
+  }));
+  view.snapshot = snap;
+  view.me = 'caster';
+  frame();
+  // Ten detailed targets get two additional arrows each.
+  assert.equal(draws('hunt broadhead').length, 32 + 2 * 10);
+  assert.ok(draws('hunt broadhead').every((r) => r.opacity < 1));
+  view.lowEffects = true;
+  frame();
+  assert.equal(draws('hunt broadhead').length, 12);
+});
+
+await test('Ultimate gestures recover cleanly and yield to aim and weapon fire on every rig', () => {
+  const { stage } = fixture();
+  for (let id = 24; id <= 29; id++) {
+    const hero = { classId: id - 24 };
+    const pose = { time: 1, battle: true };
+    const base = actor(stage, T(), hero, pose).weaponPose;
+    const cast = (progress: number) => ({ ...pose, ultimate: { id, progress } });
+    assert.deepEqual(actor(stage, T(), hero, cast(0)).weaponPose, base);
+    assert.deepEqual(actor(stage, T(), hero, cast(1)).weaponPose, base);
+    assert.notDeepEqual(actor(stage, T(), hero, cast(0.27)).weaponPose, base);
+    for (const action of [
+      { aim: true },
+      { strike: 0.3 },
+      { reload: 0.4 },
+      { block: true },
+      { guard: 0.45 },
+      { parry: 0.6 },
+      { down: true },
+      { reducedMotion: true },
+    ]) {
+      assert.deepEqual(
+        actor(stage, T(), hero, { ...cast(0.27), ...action }).weaponPose,
+        actor(stage, T(), hero, { ...pose, ...action }).weaponPose,
+      );
     }
   }
 });

@@ -1,7 +1,8 @@
 import { vistas, hasVista } from './vistas';
 import { coverage, ground, markers } from './indicators';
 import { activationPhase } from './defense-motion';
-import { effects, enchantment } from './effects';
+import { effects, enchantment, eventTime } from './effects';
+import { castLight } from './magic';
 import { weaponCue, Ejections, BladeTrails, type Anchor } from './arms';
 import { Discharge } from './discharge';
 import { weapons, enemies, defenses, maps } from '../../../packages/content';
@@ -271,10 +272,17 @@ export class MissionScene {
       } else state.lowered = 0;
       contact(stage, shadow, 0.593, 0.511 / (1 + max(0, p.y - level)), 0.387, yaw);
       const body = cutaway(stage, visible);
+      const summon = snap.effects.findLast(
+        (f) => f.owner === p.id && f.kind === 'summon' && f.start <= tick && f.end > tick,
+      );
+      const cast = summon ? clamp((tick - summon.start) / (summon.ultimate == null ? 15 : 24)) : 0;
+      const ultimate = summon?.ultimate === h.ultimate && !overhead && !e.still && p.state === 'alive';
+      if (self && ultimate) e.mood = castLight(r.mood, eventTime(summon, tick));
       const model: Anchor = actor(body, T(p.x, p.y + feet, p.z, yaw), hero, {
         surface,
         time: t + index * 0.757,
         battle: true,
+        ultimate: ultimate && cast < 1 ? { id: h.ultimate, progress: cast } : undefined,
         lowered: state.lowered,
         pitch: self ? view.pitch : p.pitch,
         speed: state.speed,
@@ -328,8 +336,6 @@ export class MissionScene {
         if (p.state !== 'alive') continue;
         enchantment(body, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
         if (hero.pet) {
-          const fx = snap.effects.find((q) => q.owner === p.id && q.kind === 'summon' && q.end >= tick);
-          const cast = fx ? clamp((tick - fx.start) / max(1, fx.end - fx.start)) : 0;
           const side = self && view.shoulder === -1 ? 1 : -1;
           const x = clamp(p.x + side * 0.989 * cos(yaw) - 0.32 * sin(yaw), -b + 0.44, b - 0.44);
           const z = clamp(p.z - side * 0.989 * sin(yaw) - 0.32 * cos(yaw), -b + 0.44, b - 0.44);

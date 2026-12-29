@@ -1,3 +1,4 @@
+import { Mat } from './sculpt';
 import { Paving, terrainSource } from './terrain-shader';
 
 /**
@@ -406,6 +407,51 @@ ${terrainSource}
       bindX.xz*.281+dx.xz*.413,bindY.xz*.281+dy.xz*.413);
     let density=smoothstep(.329,.682,.563*mist.x+.437*mist.y);
     return vec4f(albedo,f.tint.a*density*(1.-smoothstep(.17,1.,r)));
+  }
+  if(id==${Mat.Stream}u){
+    // Two scales of advected brush noise pull fine filaments away from
+    // a hotter core. UVs follow the curved strip, independent of the eye.
+    let uv=Mapping(f.original.yx,bindX.yx,bindY.yx);
+    let eddy=mask(uv,vec2f(.71,.23),vec2f(-t*.39,.051*t));
+    let grain=mask(uv,vec2f(1.41,.4),vec2f(-t*.77,0.)+eddy.xy*.12);
+    let u=uv.p.x;
+    let v=uv.p.y;
+    let drift=(eddy.r-.5)*.28+(grain.r-.5)*.071+.073*sin(uv.p.x*16.-t*5.);
+    let d=abs(v+drift);
+    let intensity=.42+.42*eddy.r+.37*grain.a;
+    let core=1.-smoothstep(.005,.127,d);
+    let flame=1.-smoothstep(.04,.67,d+.28*(.54-grain.r));
+    let wisps=smoothstep(.43,.88,grain.a+.51*(eddy.g-.5));
+    let trail=(1.-smoothstep(.12,1.,abs(v)))*intensity;
+    let flow=smoothstep(.0,.22,u)*(1.-smoothstep(.88,1.,u));
+    let energy=albedo*(.096+flame*.82+wisps*.91+core*2.7)+vec3f(1.16)*core*core;
+    let alpha=trail*(.32+.52*flame+.41*wisps+.39*core);
+    return vec4f(energy,f.tint.a*flow*min(1.,alpha)*smoothstep(.81,2.64,dep));
+  }
+  if(id==${Mat.Plume}u){
+    // A turbulent pocket of coloured fog with a hot, irregular inside.
+    let uv=Mapping(f.original.xz,bindX.xz,bindY.xz);
+    let seed=f.p.xz*.043+vec2f(.031,-.127)*t;
+    let large=mask(uv,vec2f(.53),seed);
+    let small=mask(uv,vec2f(1.17),seed*1.52+.22*large.xy);
+    let density=.69*large.r+.31*small.g;
+    let r=length(uv.p);
+    let h=clamp(r+1.23*(.51-density),0.,1.);
+    let hot=1.-smoothstep(.03,.46,h);
+    let smoke=1.-smoothstep(.09,.85,h);
+    let edge=1.-smoothstep(.61,1.,r);
+    let color=albedo*(.07+.58*smoke+2.31*hot)+vec3f(.45*hot*hot);
+    return vec4f(color,f.tint.a*edge*smoke*smoothstep(.96,2.93,dep));
+  }
+  if(id==${Mat.Cinder}u){
+    // Sample in the meteor's rotating frame so its molten seams stay
+    // attached to the crust, even when the rock is spinning rapidly.
+    let crust=paint(f.original,f.localNormal,bindX,bindY,.62);
+    let vein=abs(crust.r+.24*(crust.g-.5)-.49);
+    let heat=1.-smoothstep(.015,.116,vein);
+    let lava=mix(vec3f(.21,.009,.018),vec3f(3.12,.24,.009),heat);
+    let center=vec3f(3.3,1.51,.27)*(1.-smoothstep(.0,.038,vein));
+    return vec4f(lava+center+rim*vec3f(2.84,.42,.061),dep);
   }
   if(id==34u){
     let light=2.03+.292*sin(1.472*t+4.11*f.p.x+2.6*f.p.y);
