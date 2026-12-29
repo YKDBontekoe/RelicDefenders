@@ -247,7 +247,7 @@
     },
     {
       "path": "apps/client/render/core/effects.ts",
-      "sha256": "361ac530592b9192dfb914e7c551b8f257d8448993856991f4822f2a5bdda24a"
+      "sha256": "89a3748c8490b282e562a22057fedc2d5232d376173847a18f71d1e85f4d0035"
     },
     {
       "path": "apps/client/render/core/elemental.ts",

@@ -463,6 +463,13 @@ function portal(
 function movementCue(f: Effect) {
   return f.weapon == null && (f.mobility === 'slam' || f.kind === 'jump' || f.kind === 'dash');
 }
+function blastCue(f: Effect) {
+  // Each Transmutation pulse uses the Alchemist’s elemental runes.
+  return (
+    (f.kind === 'explosion' && f.ultimate !== AbilityId.Transmutation) ||
+    (f.kind === 'shock' && f.cueKind != null)
+  );
+}
 function confirmedHit(f: Effect) {
   return (f.kind === 'spark' || f.kind === 'death') && f.impact != null;
 }
@@ -617,10 +624,7 @@ export class EffectPass {
         if (f.ultimate === AbilityId.FallingStar && f.kind === 'summon') this.accents(pass, f, k, tick);
       } else if (f.ability != null && abilities[f.ability]) {
         heroSpell(pass.source(0.5), f, k, view, anchor);
-      } else if (
-        (f.kind === 'explosion' && f.ultimate !== AbilityId.Transmutation) ||
-        (f.kind === 'shock' && f.cueKind != null)
-      ) {
+      } else if (blastCue(f)) {
         detonate(pass.source(0.5), f, k);
       } else if (f.ultimate != null && abilities[f.ultimate]?.ultimate) {
         heroSpell(pass.source(0.5), f, k, view, anchor);
