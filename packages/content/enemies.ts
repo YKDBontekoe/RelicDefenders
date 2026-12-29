@@ -33,6 +33,8 @@ export const enemies = [
     damage: 30,
     reach: 2.2,
     height: 1.63,
+    canReachAbove: true,
+    huntsHeroes: true,
     radius: 0.48,
   },
   {
@@ -44,6 +46,7 @@ export const enemies = [
     reach: 6,
     height: 1.72,
     interruptible: true,
+    huntsTowers: true,
     radius: 0.53,
   },
   {
@@ -106,6 +109,7 @@ export const enemies = [
     damage: 32,
     reach: 1.9,
     height: 1.3,
+    huntsHeroes: true,
     radius: 0.68,
   },
   {
@@ -117,6 +121,9 @@ export const enemies = [
     reach: 15,
     height: 2.65,
     armored: true,
+    indirect: true,
+    canReachAbove: true,
+    huntsTowers: true,
     radius: 0.96,
   },
   {
@@ -147,6 +154,8 @@ export const enemies = [
     damage: 19,
     reach: 7,
     height: 2,
+    indirect: true,
+    canReachAbove: true,
     radius: 0.56,
   },
   {
@@ -157,6 +166,7 @@ export const enemies = [
     damage: 54,
     reach: 1.8,
     height: 1.5,
+    huntsTowers: true,
     radius: 0.51,
   },
   {
@@ -198,6 +208,7 @@ export const enemies = [
     damage: 16,
     reach: 5.6,
     height: 1.4,
+    huntsHeroes: true,
     radius: 0.53,
   },
   {
@@ -209,6 +220,7 @@ export const enemies = [
     reach: 6,
     height: 1.92,
     interruptible: true,
+    indirect: true,
     radius: 0.59,
   },
 ];

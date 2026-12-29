@@ -1,5 +1,5 @@
-import { EnemyId, RegionId } from '../content/ids';
-import { defenses } from '../content';
+import { type CatalogTable, EnemyId, RegionId } from '../content/ids';
+import { defenses, enemies } from '../content';
 import { innerBounds, type Point } from '../content/layout';
 import {
   type Arena,
@@ -40,7 +40,7 @@ function tell(
   a: Arena,
   e: EnemyState,
   dest: Point,
-  kind: string,
+  kind: keyof typeof impacts,
   delay: number,
   radius: number,
   aimId: string | number = '',
@@ -52,7 +52,7 @@ function tell(
   e.aimId = aimId;
   v.yaw = toward(v, dest);
   v.tell = delay;
-  const help = kind === 'Heal' || kind === 'Haste';
+  const help = kind === 'Heal';
   const warning = kind === 'Disable' || kind === 'Drain' || kind === 'Heal';
   e.warning = a.fx(
     wedge ? 'wedge' : warning ? 'tether' : 'warn',
@@ -101,121 +101,201 @@ function resolve(a: Arena, e: EnemyState) {
   const v = e.view;
   e.warning = undefined;
   e.cd = v.kind === EnemyId.Brute ? 46 : v.kind === EnemyId.SiegeBeast ? 70 : 29;
-  switch (e.purpose) {
-    case 'Hit': {
-      const ally = a.members.get(String(e.aimId));
-      const structure = a.structures.find((t) => t.view.id === e.aimId);
-      if (ally) {
-        if (alive(ally) && within(v, ally.view, e.reach + 0.8) && Math.abs(v.y - ally.view.y) < 2.8)
-          hurt(a, ally, e.attack, v);
-      } else if (structure) {
-        if (close(v, structure.view, e.reach + 1.6)) hurtTower(a, structure, e.attack * 1.38, e);
-      } else if (e.aimId === 'core') {
-        hostileArea(a, e.target, 1.35, e.attack, e);
-      }
-      break;
-    }
-    case 'Breach':
-      hostileArea(a, e.target, 1.8, e.attack * 0.75, e);
-      e.cd = 75;
-      break;
-    case 'Slam':
-      hostileArea(a, e.target, 3.2, e.attack, e);
-      break;
-    case 'Ambush':
-      if (!a.nav.blocked(e.target.x, e.target.z)) {
-        v.x = e.target.x;
-        v.z = e.target.z;
-        v.y = a.nav.height(v.x, v.z);
-      }
-      hostileArea(a, e.target, 2.4, e.attack, e);
-      break;
-    case 'Disable': {
-      const tower = a.structures.find((t) => t.view.id === e.aimId);
-      if (tower && close(tower.view, v, 7.5)) {
-        tower.view.disabled = 105;
-        hurtTower(a, tower, e.attack, e);
-      }
-      e.cd = 75;
-      break;
-    }
-    case 'Heal': {
-      const target = a.foes.find((f) => f.view.id === e.aimId);
-      if (target && target.view.hp > 0 && close(v, target.view, 12)) {
-        const f = target.view;
-        f.hp = Math.min(f.maxHp, f.hp + Math.min(138, Math.ceil(f.maxHp * 0.25)));
-        a.fx('heal', centerOf(f), 1, 15, { hostile: true });
-      }
-      break;
-    }
-    case 'Raise':
-      for (const z of a.zones)
-        if (z.kind === 'corpse' && z.hp > 0 && z.effect.end > a.tick && close(z.effect, v, 14))
-          z.due = a.tick;
-      break;
-    case 'Gate':
-      hazard(a, e, 'portal', e.target, 198, 95);
-      break;
-    case 'Mortar':
-      hostileArea(a, e.target, 3.7, e.attack, e);
-      break;
-    case 'Frost':
-      hostileArea(a, e.target, 3.6, e.attack, e, true);
-      break;
-    case 'Burst':
-      hostileArea(a, e.target, 3.1, e.attack, e);
-      v.hp = 0;
-      break;
-    case 'Volley':
-      launch(a, e);
-      break;
-    case 'Drain': {
-      const m = a.members.get(String(e.aimId));
-      if (m && alive(m) && close(m.view, v, 6.8)) {
-        hurt(a, m, e.attack, v);
-        v.hp = Math.min(v.maxHp, v.hp + e.attack);
-      }
-      break;
-    }
-    case 'Thunder':
-      hostileArea(a, v, 6.5, e.attack, e);
-      for (const ally of a.foes) if (ally !== e && close(ally.view, v, 9)) ally.aid = 90;
-      break;
-    default:
-      if (v.boss >= 0) bossImpact(a, e);
-  }
+  if (isStrike(e.purpose)) impacts[e.purpose](a, e, v);
+  else if (v.boss >= 0) bossImpact(a, e);
 }
+function isStrike(name: string): name is keyof typeof impacts {
+  return Object.hasOwn(impacts, name);
+}
+
+type Impact = (a: Arena, e: EnemyState, v: EnemyState['view']) => void;
+const impacts = {
+  Hit: (a, e, v) => {
+    const ally = a.members.get(String(e.aimId));
+    const structure = a.structures.find((t) => t.view.id === e.aimId);
+    if (ally) {
+      if (alive(ally) && within(v, ally.view, e.reach + 0.8) && Math.abs(v.y - ally.view.y) < 2.8)
+        hurt(a, ally, e.attack, v);
+    } else if (structure) {
+      if (close(v, structure.view, e.reach + 1.6)) hurtTower(a, structure, e.attack * 1.38, e);
+    } else if (e.aimId === 'core') {
+      hostileArea(a, e.target, 1.35, e.attack, e);
+    }
+  },
+  Breach: (a, e) => {
+    hostileArea(a, e.target, 1.8, e.attack * 0.75, e);
+    e.cd = 75;
+  },
+  Slam: (a, e) => {
+    hostileArea(a, e.target, 3.2, e.attack, e);
+  },
+  Ambush: (a, e, v) => {
+    if (!a.nav.blocked(e.target.x, e.target.z)) {
+      v.x = e.target.x;
+      v.z = e.target.z;
+      v.y = a.nav.height(v.x, v.z);
+    }
+    hostileArea(a, e.target, 2.4, e.attack, e);
+  },
+  Disable: (a, e, v) => {
+    const tower = a.structures.find((t) => t.view.id === e.aimId);
+    if (tower && close(tower.view, v, 7.5)) {
+      tower.view.disabled = 105;
+      hurtTower(a, tower, e.attack, e);
+    }
+    e.cd = 75;
+  },
+  Heal: (a, e, v) => {
+    const target = a.foes.find((f) => f.view.id === e.aimId);
+    if (target && target.view.hp > 0 && close(v, target.view, 12)) {
+      const f = target.view;
+      f.hp = Math.min(f.maxHp, f.hp + Math.min(138, Math.ceil(f.maxHp * 0.25)));
+      a.fx('heal', centerOf(f), 1, 15, { hostile: true });
+    }
+  },
+  Raise: (a, e, v) => {
+    for (const z of a.zones)
+      if (z.kind === 'corpse' && z.hp > 0 && z.effect.end > a.tick && close(z.effect, v, 14)) z.due = a.tick;
+  },
+  Gate: (a, e) => {
+    hazard(a, e, 'portal', e.target, 198, 95);
+  },
+  Mortar: (a, e) => {
+    hostileArea(a, e.target, 3.7, e.attack, e);
+  },
+  Frost: (a, e) => {
+    hostileArea(a, e.target, 3.6, e.attack, e, true);
+  },
+  Burst: (a, e, v) => {
+    hostileArea(a, e.target, 3.1, e.attack, e);
+    v.hp = 0;
+  },
+  Volley: (a, e) => {
+    launch(a, e);
+  },
+  Drain: (a, e, v) => {
+    const m = a.members.get(String(e.aimId));
+    if (m && alive(m) && close(m.view, v, 6.8)) {
+      hurt(a, m, e.attack, v);
+      v.hp = Math.min(v.maxHp, v.hp + e.attack);
+    }
+  },
+  Thunder: (a, e, v) => {
+    hostileArea(a, v, 6.5, e.attack, e);
+    for (const ally of a.foes) if (ally !== e && close(ally.view, v, 9)) ally.aid = 90;
+  },
+} satisfies Record<string, Impact>;
 /** A straight shell hits the first piece of cover. Check the same muzzle
  * and aim height as launch() before committing to a volley. Mortars, frost
  * marks and thunder apply area effects without tracing a projectile. */
 function clearShot(a: Arena, e: EnemyState, target: Point) {
   const v = e.view;
-  if (
-    !v.flying &&
-    (e.reach < 4 ||
-      v.kind === EnemyId.SiegeBeast ||
-      v.kind === EnemyId.FrostHerald ||
-      v.kind === EnemyId.StormDrummer)
-  )
-    return true;
+  if (!v.flying && (e.reach < 4 || enemies[v.kind]?.indirect)) return true;
   return a.physics.clear(centerOf(v), at(target, 0.6));
 }
+interface Tactics {
+  strike: typeof ordinary;
+  special?: (a: Arena, e: EnemyState, v: EnemyState['view'], hero?: Member) => void;
+  condition?: (a: Arena, e: EnemyState, v: EnemyState['view'], age: number) => void;
+}
+
+const tactics: CatalogTable<typeof EnemyId, Tactics> = {
+  [EnemyId.Grunt]: { strike: ordinary },
+  [EnemyId.Brute]: { strike: (a, e, p, id) => tell(a, e, p, 'Slam', 36, 3.2, id) },
+  [EnemyId.Assassin]: {
+    strike: (a, e, p, id) => tell(a, e, p, 'Ambush', 24, 2.4, id),
+    special: (a, e, v, hero) => {
+      if (hero && within(hero.view, v, 14)) tell(a, e, hero.view, 'Ambush', 28, 2.4, hero.view.id);
+    },
+    condition: (a, e, v, age) => {
+      if (a.world.map === RegionId.HollowObservatory) v.hidden = !e.reveal && age % 180 < 108;
+    },
+  },
+  [EnemyId.Saboteur]: {
+    strike: ordinary,
+    special: (a, e, v) => {
+      const t = closest(a.structures, v, (s) => s.view.hp > 0 && s.view.disabled === 0, 7);
+      if (t) tell(a, e, t.view, 'Disable', 43, 0.28, t.view.id);
+    },
+  },
+  [EnemyId.Shaman]: {
+    strike: ordinary,
+    special: (a, e, v) => {
+      const other = closest(a.foes, v, (x) => x !== e && x.view.hp > 0 && x.view.hp < x.view.maxHp, 10);
+      if (other) tell(a, e, other.view, 'Heal', 39, 0.22, other.view.id);
+    },
+  },
+  [EnemyId.Necromancer]: {
+    strike: ordinary,
+    special: (a, e, v) => {
+      if (a.zones.some((z) => z.kind === 'corpse' && close(v, z.effect, 14))) tell(a, e, v, 'Raise', 33, 4);
+    },
+  },
+  [EnemyId.Burrower]: {
+    strike: ordinary,
+    condition: (a, e, v, age) => {
+      v.hidden = e.reveal <= 0 && age < 165;
+      if (v.hidden && age % 24 === 0) a.fx('ring', v, 1.5, 12, { hostile: true, text: 'Burrow' });
+    },
+  },
+  [EnemyId.Wyvern]: { strike: ordinary },
+  [EnemyId.Shieldbearer]: {
+    strike: ordinary,
+    condition: (_a, e, v) => {
+      v.shield = v.part > 0 && !e.magnetic && !e.exposed;
+    },
+  },
+  [EnemyId.Mimic]: {
+    strike: ordinary,
+    condition: (a, e, v, age) => {
+      if (v.hidden && age % 50 === 0) a.fx('loot', v, 0.72, 24, { hostile: true });
+      v.hidden = e.reveal <= 0 && age < 125;
+    },
+  },
+  [EnemyId.SiegeBeast]: { strike: (a, e, p, id) => tell(a, e, p, 'Mortar', 43, 3.7, id) },
+  [EnemyId.RiftMage]: {
+    strike: ordinary,
+    special: (a, e, v) => {
+      if (e.casts < 2) {
+        e.casts++;
+        tell(a, e, v, 'Gate', 34, 2);
+      }
+    },
+  },
+  [EnemyId.AshRunner]: { strike: ordinary },
+  [EnemyId.FrostHerald]: { strike: (a, e, p, id) => tell(a, e, p, 'Frost', 33, 3.6, id) },
+  [EnemyId.Sapper]: { strike: (a, e, _p, id) => tell(a, e, e.view, 'Burst', 21, 3.1, id) },
+  [EnemyId.BannerCarrier]: {
+    strike: ordinary,
+    condition: (a, e, v) => {
+      if (a.tick % 18 !== 0) return;
+      for (const ally of a.foes) if (ally !== e && close(ally.view, v, 8)) ally.aid = 21;
+      a.fx('ring', v, 8, 13, { hostile: true });
+    },
+  },
+  [EnemyId.MirrorWisp]: {
+    strike: ordinary,
+    condition: (_a, e, v, age) => {
+      v.shield = age % 99 < 48 && !e.magnetic && !e.exposed;
+    },
+  },
+  [EnemyId.Golem]: { strike: ordinary },
+  [EnemyId.Leech]: {
+    strike: ordinary,
+    special: (a, e, v, hero) => {
+      if (hero && close(hero.view, v, 6.6)) tell(a, e, hero.view, 'Drain', 36, 0.25, hero.view.id);
+    },
+  },
+  [EnemyId.StormDrummer]: { strike: (a, e, _p, id) => tell(a, e, e.view, 'Thunder', 36, 6.5, id) },
+  [EnemyId.TrainingDummy]: { strike: ordinary },
+};
+
 function strike(a: Arena, e: EnemyState, p: Point, id: number | string) {
   if (e.cd > 0) return;
-  switch (e.view.kind) {
-    case EnemyId.Brute:
-      return tell(a, e, p, 'Slam', 36, 3.2, id);
-    case EnemyId.Assassin:
-      return tell(a, e, p, 'Ambush', 24, 2.4, id);
-    case EnemyId.SiegeBeast:
-      return tell(a, e, p, 'Mortar', 43, 3.7, id);
-    case EnemyId.FrostHerald:
-      return tell(a, e, p, 'Frost', 33, 3.6, id);
-    case EnemyId.Sapper:
-      return tell(a, e, e.view, 'Burst', 21, 3.1, id);
-    case EnemyId.StormDrummer:
-      return tell(a, e, e.view, 'Thunder', 36, 6.5, id);
-  }
+  const choose = e.view.boss >= 0 ? ordinary : tactics[e.view.kind].strike;
+  choose(a, e, p, id);
+}
+function ordinary(a: Arena, e: EnemyState, p: Point, id: number | string) {
   if (e.reach >= 4) return tell(a, e, p, 'Volley', 19, 1.65, id);
   tell(a, e, p, 'Hit', e.view.boss >= 0 ? 21 : 10, 1.25, id);
 }
@@ -228,33 +308,7 @@ function special(a: Arena, e: EnemyState, hero?: Member) {
     return;
   }
   e.ability = a.tick + 85 + Math.floor(a.roll() * 55);
-  switch (v.kind) {
-    case EnemyId.Assassin:
-      if (hero && within(hero.view, v, 14)) tell(a, e, hero.view, 'Ambush', 28, 2.4, hero.view.id);
-      break;
-    case EnemyId.Saboteur: {
-      const t = closest(a.structures, v, (s) => s.view.hp > 0 && s.view.disabled === 0, 7);
-      if (t) tell(a, e, t.view, 'Disable', 43, 0.28, t.view.id);
-      break;
-    }
-    case EnemyId.Shaman: {
-      const other = closest(a.foes, v, (x) => x !== e && x.view.hp > 0 && x.view.hp < x.view.maxHp, 10);
-      if (other) tell(a, e, other.view, 'Heal', 39, 0.22, other.view.id);
-      break;
-    }
-    case EnemyId.Necromancer:
-      if (a.zones.some((z) => z.kind === 'corpse' && close(v, z.effect, 14))) tell(a, e, v, 'Raise', 33, 4);
-      break;
-    case EnemyId.RiftMage:
-      if (e.casts < 2) {
-        e.casts++;
-        tell(a, e, v, 'Gate', 34, 2);
-      }
-      break;
-    case EnemyId.Leech:
-      if (hero && close(hero.view, v, 6.6)) tell(a, e, hero.view, 'Drain', 36, 0.25, hero.view.id);
-      break;
-  }
+  tactics[v.kind].special?.(a, e, v, hero);
 }
 /** An unopposed column runs along the new outer roads. Ease back to the
  * regular combat pace before the first defended position or city entrance.
@@ -302,22 +356,7 @@ function conditions(a: Arena, e: EnemyState) {
   const v = e.view,
     age = a.tick - e.started;
   if (e.aid > 0) e.aid--;
-  if (v.kind === EnemyId.BannerCarrier && a.tick % 18 === 0) {
-    for (const ally of a.foes) if (ally !== e && close(ally.view, v, 8)) ally.aid = 21;
-    a.fx('ring', v, 8, 13, { hostile: true });
-  }
-  if (v.kind === EnemyId.Shieldbearer) v.shield = v.part > 0 && !e.magnetic && !e.exposed;
-  if (v.kind === EnemyId.MirrorWisp) v.shield = age % 99 < 48 && !e.magnetic && !e.exposed;
-  if (v.kind === EnemyId.Burrower) {
-    v.hidden = e.reveal <= 0 && age < 165;
-    if (v.hidden && age % 24 === 0) a.fx('ring', v, 1.5, 12, { hostile: true, text: 'Burrow' });
-  }
-  if (v.kind === EnemyId.Mimic) {
-    if (v.hidden && age % 50 === 0) a.fx('loot', v, 0.72, 24, { hostile: true });
-    v.hidden = e.reveal <= 0 && age < 125;
-  }
-  if (a.world.map === RegionId.HollowObservatory && v.kind === EnemyId.Assassin)
-    v.hidden = !e.reveal && age % 180 < 108;
+  if (v.boss < 0) tactics[v.kind].condition?.(a, e, v, age);
   if (v.flying) {
     const altitude = a.nav.airFloor(v.x, v.z) + e.air + Math.sin(age * 0.11 + v.id) * 0.22;
     v.y = Math.max(altitude, v.y - 0.145);
@@ -367,8 +406,7 @@ function pursuit(a: Arena, e: EnemyState, m: Member) {
   const v = e.view,
     p = m.view;
   const near = within(v, p, e.reach + 0.45);
-  const artillery =
-    v.kind === EnemyId.SiegeBeast || v.kind === EnemyId.FrostHerald || v.kind === EnemyId.Assassin;
+  const artillery = enemies[v.kind]?.canReachAbove;
   const direct = e.reach >= 4;
   if (near && (artillery || (direct ? e.cd > 0 || clearShot(a, e, p) : Math.abs(v.y - p.y) < 2.8))) {
     e.pursuit = undefined;
@@ -433,14 +471,13 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
     if (hero) pursuit(a, e, hero);
     return;
   }
-  const pursue =
-    !!hero && (v.kind === EnemyId.Assassin || v.kind === EnemyId.Mimic || v.kind === EnemyId.Leech);
+  const pursue = enemies[v.kind]?.huntsHeroes;
   if (hero && (pursue || close(v, hero.view, Math.min(4, reach + 0.45))) && clearShot(a, e, hero.view)) {
     if (within(v, hero.view, reach + 0.45)) strike(a, e, hero.view, hero.view.id);
     else advance(a, e, hero.view);
     return;
   }
-  if (v.kind === EnemyId.Saboteur || v.kind === EnemyId.SiegeBeast || v.kind === EnemyId.Sapper) {
+  if (enemies[v.kind]?.huntsTowers) {
     const tower = closest(a.structures, v, (t) => t.view.hp > 0, reach + 0.9);
     if (tower && clearShot(a, e, tower.view)) {
       strike(a, e, tower.view, tower.view.id);
