@@ -12,7 +12,7 @@ Missions bring enemies through ground portals and high gates, down staircases an
 
 The server resolves hits, validates placement, settles individual rewards and saves progress in PostgreSQL. The browser renders the 3D world, predicts movement at display refresh, and mixes audio. This build requires WebGPU.
 
-Follow a [simulation tick](docs/Simulation.md) or trace a [saved reward](docs/Persistence.md). See the [CI guide](docs/CI.md), [golden test guide](docs/Golden.md), [security review checklist](docs/Security.md) and [private reporting guidance](SECURITY.md).
+Explore the [browser client](docs/Client.md), follow a [simulation tick](docs/Simulation.md) or trace a [saved reward](docs/Persistence.md). See the [CI guide](docs/CI.md), [golden test guide](docs/Golden.md), [security review checklist](docs/Security.md) and [private reporting guidance](SECURITY.md).
 
 ## Local game
 
