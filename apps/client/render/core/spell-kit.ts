@@ -1,4 +1,5 @@
-import type { Effect } from '../../../../packages/sim/types';
+import { enemyShape } from '../../../../packages/content';
+import type { Effect, Enemy } from '../../../../packages/sim/types';
 import type { Point } from '../../../../packages/content/layout';
 import type { Anchor } from '../actors/arms';
 import type { View } from './api';
@@ -15,6 +16,8 @@ export const facing = (pass: CombatBudget) => atan2(pass.lens.forward[0], pass.l
 export const strength = (pass: CombatBudget, k: number) => pass.strength * ease((1 - k) * 3.1);
 export const phase = (pass: CombatBudget, k: number) => (pass.quiet ? 0.39 : k);
 export const origin = (pass: CombatBudget, p: Point, y = 0) => pass.point(p.x, p.y + y, p.z);
+// The HUD anchors health bars 0.31 m above this same catalog silhouette.
+export const markHeight = (e: Enemy) => enemyShape(e).height + 0.11;
 export const surface = (pass: CombatBudget, x: number, y: number, z: number) =>
   surfaceHeight(pass.lens.layout, pass.map, x, z, y);
 export function base(pass: CombatBudget, f: Point) {

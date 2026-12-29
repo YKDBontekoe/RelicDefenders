@@ -227,7 +227,7 @@
     },
     {
       "path": "apps/client/render/core/companion-commands.ts",
-      "sha256": "bab787b32f7d1f82ac0d4e90d8347a8f6051d29ab3e83c9d2f507784ba58cf17"
+      "sha256": "a6fdc685cd4673a0513feea5d1a5da937632d820e63ccbe8cb09fc2e00811a6d"
     },
     {
       "path": "apps/client/render/core/details.ts",
@@ -259,11 +259,11 @@
     },
     {
       "path": "apps/client/render/core/hero-spells.ts",
-      "sha256": "e54062f36207d9e949e7fb01b97ad66f7c9385147e20b3e5d30cdda801127a9d"
+      "sha256": "76e76aa3f329485ce4c9404e6257919e07e13bb93c487f82dc9be684e4a47ff9"
     },
     {
       "path": "apps/client/render/core/huntress.ts",
-      "sha256": "9d06c1b050e164e0d8a5a07316f06749e812cd071c34d864291b2432118e3732"
+      "sha256": "241628c8805066e8f856f66ea2e52d5a19b63d7779f25b498f9d43a40ccf92f1"
     },
     {
       "path": "apps/client/render/core/impacts.ts",
@@ -339,7 +339,7 @@
     },
     {
       "path": "apps/client/render/core/spell-kit.ts",
-      "sha256": "c559fa8a983fa2398ddffc70dfbdf5b3d49cafad729b95123a01d39d5c3ebb7a"
+      "sha256": "0d6f1fdc280e1894ae485515d6c1ae1a11cd44517d8e8a02d901335bbf12eaf9"
     },
     {
       "path": "apps/client/render/core/surface-response.ts",

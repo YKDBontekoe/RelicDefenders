@@ -1,5 +1,17 @@
 import type { Spell } from './spell-kit';
-import { base, edge, facing, formation, grow, phase, strength, trail, origin, plumeFan } from './spell-kit';
+import {
+  base,
+  edge,
+  facing,
+  formation,
+  grow,
+  markHeight,
+  phase,
+  strength,
+  trail,
+  origin,
+  plumeFan,
+} from './spell-kit';
 import { spells, leaf, shard } from './combat-shapes';
 import { infuse, palette } from './elemental';
 import { out, polar } from './combat-motion';
@@ -49,7 +61,7 @@ export const quarry: Spell = (pass, f, k, view) => {
     t = phase(pass, k),
     yaw = facing(pass);
   const p = base(pass, f);
-  const q = polar(pass, p, yaw, 0, 1.48 + 0.79 * out(t * 4));
+  const q = polar(pass, p, yaw, 0, 1.92 + 1.35 * out(t * 4));
   pass.put(spells.sight, pass.pose(...q, yaw, 0, 0, 1.09), 0xffd457, a);
   edge(pass, f, k, 0xffd457);
   if (view.snapshot.markedUntil) return;
@@ -57,8 +69,7 @@ export const quarry: Spell = (pass, f, k, view) => {
   for (const e of view.snapshot.enemies) {
     if (e.hidden || e.hp <= 0 || (e.x - f.x) ** 2 + (e.y - f.y) ** 2 + (e.z - f.z) ** 2 > f.radius ** 2)
       continue;
-    // Tuck the pointed tips just above their shoulders, below health labels.
-    const tip = origin(pass, e, e.flying ? 0.61 : 1.83);
+    const tip = origin(pass, e, markHeight(e));
     pass.put(spells.sight, pass.pose(...tip, yaw, 0, 0, 0.32), 0xffe682, a);
     if (!--chosen) break;
   }

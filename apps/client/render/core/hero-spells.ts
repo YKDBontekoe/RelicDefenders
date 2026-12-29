@@ -1,6 +1,6 @@
 import { AbilityId as A, ClassId } from '../../../../packages/content/ids';
 import { abilities } from '../../../../packages/content/abilities';
-import { type Mission, type Spell, flourish, origin, plumeFan, facing } from './spell-kit';
+import { type Mission, type Spell, flourish, markHeight, origin, plumeFan, facing } from './spell-kit';
 import { shieldRush, oath, warHorn, earthsplitter, citadel } from './vanguard';
 import { charge, repair, overclock, bombardment, skyBattery } from './engineer';
 import { split, briars, quarry, vault, wildHunt } from './huntress';
@@ -77,7 +77,7 @@ function conditions(pass: CombatBudget, view: Mission) {
       );
     }
     if (mark > 0) {
-      const y = e.y + (e.flying ? 0.61 : e.boss >= 0 ? 2.77 : 1.83) + 0.06 * Math.sin(turn + e.id);
+      const y = e.y + markHeight(e) + 0.045 * Math.sin(turn + e.id);
       pass.put(spells.sight, pass.pose(e.x, y, e.z, yaw, 0, 0, 0.28), 0xffd457, 0.72 * Math.min(1, mark / 6));
     }
     if (!--slots) break;

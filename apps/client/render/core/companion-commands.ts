@@ -1,5 +1,16 @@
 import { CompanionId as Pet, type CatalogTable } from '../../../../packages/content/ids';
-import { type Spell, arcPoint, base, edge, facing, origin, phase, strength, trail } from './spell-kit';
+import {
+  type Spell,
+  arcPoint,
+  base,
+  edge,
+  facing,
+  markHeight,
+  origin,
+  phase,
+  strength,
+  trail,
+} from './spell-kit';
 import {
   spells,
   flame,
@@ -68,7 +79,7 @@ const owl: Spell = (pass, f, k, _view, anchor) => {
   const p = mouth(pass, f, anchor),
     t = phase(pass, k),
     a = strength(pass, k);
-  const q = f.to ? origin(pass, f.to, 2.1) : p;
+  const q = f.to ? origin(pass, f.to, 2.25 + 1.07 * out(t * 4)) : p;
   const yaw = facing(pass);
   pass.put(spells.sight, pass.pose(...q, yaw, 0, 0, 1.19), 0xffcf6d, a);
   for (const d of sides) {
@@ -120,9 +131,9 @@ const phoenix: Spell = (pass, f, k, _view, anchor) => {
     a = strength(pass, k);
   const from = mouth(pass, f, anchor),
     p = f.to ? origin(pass, f.to, 0.27) : from;
-  const q = polar(pass, p, 0, 0, 0.45 + 1.97 * out(t * 1.6));
-  wings(pass, q, facing(pass), t, 0xffb641, a, 1.27);
-  pass.put(flame, pass.pose(...p, t * PI, 0, 0, 0.61, 2.27, 0.61), 0xffea95, a);
+  const q = polar(pass, p, 0, 0, 0.36 + (f.to ? 1.97 : 1.02) * out(t * 1.6));
+  wings(pass, q, facing(pass), t, 0xffb641, a, f.to ? 1.27 : 0.84);
+  pass.put(flame, pass.pose(...p, t * PI, 0, 0, 0.61, f.to ? 2.27 : 1.44, 0.61), 0xffea95, a);
   if (f.to) trail(pass, from, q, 0.049, 0xffba70, 0.78 * a);
   infuse(pass, 'holy', q, f.id, t, 1.47, a, pass.detailed ? 10 : 4);
 };
@@ -213,8 +224,8 @@ const moth: Spell = (pass, f, k, view, anchor) => {
   let count = pass.detailed ? 9 : 3;
   for (const e of view.snapshot.enemies) {
     if (e.hidden || e.hp <= 0 || pass.visibleDepth(e.x, e.y, e.z, 1) < 0.3) continue;
-    const head = origin(pass, e, e.flying ? 0.57 : 1.75);
-    pass.put(prism, pass.pose(...head, t * 2, 0, 0, 0.17, 0.34, 0.17), 0xe5a9ff, a);
+    const head = origin(pass, e, markHeight(e));
+    pass.put(prism, pass.pose(...head, t * 2, 0, 0, 0.145, 0.16, 0.145), 0xe5a9ff, a);
     if (!--count) break;
   }
 };
@@ -226,26 +237,25 @@ const otter: Spell = (pass, f, k, _view, anchor) => {
     return;
   }
   const p = base(pass, f);
-  const progress = pass.quiet ? 0.32 : clamp((pass.tick - f.start) / 25);
+  const age = clamp((pass.tick - f.start) / 25);
+  const progress = pass.quiet ? 0.32 : age;
   const n = pass.detailed ? 7 : 4;
   edge(pass, f, k, palette.water);
   // A crest collapses into broken, persistent ripples at the soaked spot.
-  for (let i = 0; i < n; i++) {
+  const crest = sin(PI * progress);
+  const opacity = a * (1 - age ** 3);
+  for (let i = 0; i < n && age < 1; i++) {
     const angle = (i * TAU) / n;
-    const q = polar(
-      pass,
-      p,
-      angle,
-      min(f.radius, 5.9) * (0.47 + progress * 0.47),
-      0.12 + sin(PI * progress) * 1.44,
-    );
+    const q = polar(pass, p, angle, min(f.radius, 5.9) * (0.47 + progress * 0.47), 0.12 + crest * 2.04);
     const b = polar(pass, p, angle, 0.51);
-    pass.put(splash, pass.between(b, q, 0.34 - 0.19 * progress), 0x83ddff, a * (1 - 0.61 * progress));
+    pass.put(splash, pass.between(b, q, 0.46 - 0.26 * progress), 0x5acaff, opacity);
+    const spray = polar(pass, q, angle, 0.48 * crest, 0.23 * crest);
+    pass.put(droplet, pass.pose(...spray, angle, 1.14, 0, 0.14, 0.29, 0.14), 0xdfffff, opacity * crest);
   }
   if (!contactAt(pass, ...p).supported) return;
   const r = min(f.radius, 4) * (0.32 + 0.43 * progress);
   pass.put(foam, pass.pose(...p, 0, 0, 0, r, 0.008, r), 0xaffdff, a * 0.73);
-  if (progress < 1) displace(pass, contactAt(pass, ...p), f.id, progress, 1.66, undefined);
+  if (age < 1) displace(pass, contactAt(pass, ...p), f.id, age, 1.66, undefined);
 };
 
 const lynx: Spell = (pass, f, k, _view, anchor) => {
@@ -253,9 +263,11 @@ const lynx: Spell = (pass, f, k, _view, anchor) => {
   const a = strength(pass, k),
     t = phase(pass, k),
     yaw = facing(pass);
+  // Rake the near side of the pack. Keep the ignition and edge on the hit.
+  const front = polar(pass, p, yaw + PI, 1.11);
   for (let i = -1; i <= 1; i++) {
-    const q = polar(pass, p, yaw + PI / 2, 0.57 * i, 0.47);
-    const b = polar(pass, q, yaw + 0.43, 1.26, 1.42 + 0.83 * sin(PI * t));
+    const q = polar(pass, front, yaw + PI / 2, 0.59 * i, 0.39);
+    const b = polar(pass, q, yaw + 1.13, 1.26, 1.96 + 1.06 * sin(PI * t));
     pass.put(flame, pass.between(q, b, 0.39), 0xffbb5c, a);
     trail(pass, q, b, 0.079, 0xff673a, a);
   }
@@ -279,15 +291,16 @@ const rift: Spell = (pass, f, k, _view, anchor) => {
   const p = f.to ? base(pass, f.to) : mouth(pass, f, anchor);
   const a = strength(pass, k),
     t = phase(pass, k);
-  const r = 0.4 + sin(t * PI) * 0.4;
-  const heart = polar(pass, p, 0, 0, 1.22);
+  const lift = sin(t * PI);
+  const r = 0.4 + lift * 0.4;
+  const heart = polar(pass, p, 0, 0, 1.22 + 2.35 * lift);
   pass.put(voidHeart, pass.pose(...heart, t * 4, 0, 0, r, 1.2 * r, r), 0x9982ff, a);
   wings(pass, heart, facing(pass), t, 0x9f99ff, a, 1.21);
   for (let i = 0; i < 4; i++) {
     const angle = (i * PI) / 2 + t * 3.3;
-    const q = polar(pass, p, angle, 0.51 + 3.1 * (1 - t), 0.7);
+    const q = polar(pass, p, angle, 0.51 + 3.1 * (1 - t), 0.42 + 1.56 * lift);
     pass.put(eddy, pass.pose(...q, angle, 0.64, 0, 0.97), palette.shadow, a);
-    trail(pass, q, heart, 0.021, palette.lightning, 0.61 * a);
+    trail(pass, q, heart, 0.036, palette.lightning, 0.61 * a);
   }
   if (f.to) boundary(pass, p, f.radius, palette.shadow, a * 0.44);
 };

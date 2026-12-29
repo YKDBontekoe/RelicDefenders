@@ -6,7 +6,7 @@ import { ImpactRoll } from '../apps/client/render/core/combat-feedback';
 import { Director } from '../apps/client/render/core/camera';
 import { T } from '../apps/client/render/core/sculpt';
 import { applyDelta, delta, type Patch } from '../packages/contracts/patch';
-import { abilities, classes, pets } from '../packages/content';
+import { abilities, classes, enemyShape, pets } from '../packages/content';
 import { initPhysics } from '../packages/sim';
 import { Arena } from '../packages/sim/arena';
 import { enqueue, readInput } from '../packages/sim/input';
@@ -75,6 +75,79 @@ await test('Split Shot renders one bow flourish and seven authoritative traces, 
   }
   v.snapshot.effects.push(...structuredClone(shots));
   assert.deepEqual(sample(v).rows, rows);
+});
+
+await test('Crowded targets leave the Rift Ray, Owl and Quarry silhouettes above the Brute', () => {
+  for (const [key, shape] of [
+    ['pet14', 'vfx/eclipse'],
+    ['pet1', 'vfx/quarry'],
+    ['spell14', 'vfx/quarry'],
+  ] as const) {
+    const v = spellFrames(key)[14];
+    const target = v.snapshot.enemies[0];
+    const height = target.y + enemyShape(target).height;
+    for (const quiet of [false, true]) {
+      const { rows } = sample({
+        ...v,
+        lowEffects: quiet,
+        reducedMotion: quiet,
+        particleDensity: quiet ? 0 : 1,
+      });
+      const cue = rows.find((q) => q.key === shape)!;
+      assert.ok(cue.m[7] > height, key + ' was obscured');
+      assert.ok(Math.hypot(cue.m[3] - target.x, cue.m[11] - target.z) < 0.001);
+    }
+  }
+});
+
+await test('Persistent marks use the individual target height below the health label at every preset', () => {
+  const v = spellFrames('spell14')[40];
+  const s = v.snapshot;
+  for (const lowEffects of [false, true]) {
+    const { rows } = sample({ ...v, lowEffects });
+    const marks = rows.filter((q) => q.key === 'vfx/quarry');
+    assert.ok(marks.length >= 2);
+    for (const { m } of marks) {
+      const target = s.enemies.find((e) => e.x === m[3] && e.z === m[11])!;
+      const lift = m[7] - target.y - enemyShape(target).height;
+      assert.ok(lift > 0 && lift + 0.34 * m[5] < 0.31, 'mark should sit between head and health label');
+    }
+  }
+});
+
+await test('The Lynx leaves three separate claw cuts across the near face of the enemy pack', () => {
+  const view = spellFrames('pet12')[14];
+  const target = view.snapshot.enemies[0];
+  const harness = recorder();
+  for (const lowEffects of [false, true]) {
+    const { rows } = sample({ ...view, lowEffects, particleDensity: 0 }, harness);
+    const claws = rows.filter((q) => q.key === 'vfx/arc');
+    assert.equal(claws.length, 3);
+    const { forward, right } = harness.lens;
+    const offsets = claws
+      .map(({ m }) => {
+        const dx = m[3] - target.x,
+          dz = m[11] - target.z;
+        assert.ok(dx * forward[0] + dz * forward[2] < -enemyShape(target).radius);
+        assert.ok(m[7] + m[5] > target.y + enemyShape(target).height);
+        return dx * right[0] + dz * right[2];
+      })
+      .sort((a, b) => a - b);
+    assert.ok(offsets[0] < -0.5 && Math.abs(offsets[1]) < 0.01 && offsets[2] > 0.5);
+  }
+});
+
+await test('Tide Otter crests clear the pack and settle into persistent ripples with or without motion', () => {
+  const views = spellFrames('pet11');
+  for (const reducedMotion of [false, true]) {
+    const settings = { reducedMotion, particleDensity: 0 };
+    const crests = sample({ ...views[20], ...settings }).rows.filter((r) => r.key === 'vfx/splash');
+    assert.ok(crests.length >= 4);
+    assert.ok(crests.every(({ m }) => m[7] + m[5] > 1.8));
+    const pool = sample({ ...views[38], ...settings }).rows;
+    assert.ok(pool.some((r) => r.key === 'vfx/foam'));
+    assert.ok(!pool.some((r) => r.key === 'vfx/splash'));
+  }
 });
 
 await test('Only visible live marks and roots persist after the original burst and through a new viewer baseline', () => {
