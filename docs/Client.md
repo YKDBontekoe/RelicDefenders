@@ -11,6 +11,10 @@ Start with [main.tsx](../apps/client/main.tsx) for screen selection. It starts [
 
 `user` describes the account. `profile` represents a player in one realm. Use the player ID to find the local actor. For the same player and realm, `apply` ignores older profile revisions. A progression action retries a network `TypeError` once with the same request ID. Social actions have a separate path. Read [Persistence](Persistence.md) before changing retry behavior.
 
+## Reading previous runs
+
+The latest record includes all report details. Older records keep their summaries for local filtering. [SavedReport](../apps/client/ui/savedReport.tsx) requests one full record from `GET /api/report` by realm and run ID. It discards responses after the viewer or selection changes. Retry a failed load in the panel. Only the authenticated owner can retrieve the record.
+
 ## Receive and publish state
 
 The browser posts a choice or room reference, realm, protocol and content revision to `/api/admit`. It consumes the returned Colyseus reservation on the page's origin, registers listeners and requests a fresh baseline. Successful admission removes invitation parameters from the address bar. Keep invitations and account material out of diagnostics.
