@@ -252,7 +252,8 @@ await test('Ignitable gas has a persistent body and a terrain edge at its horizo
   for (const quiet of [false, true]) {
     const scene = { ...view, lowEffects: quiet, reducedMotion: quiet, particleDensity: quiet ? 0 : 1 };
     const { rows } = sample(scene);
-    assert.ok(rows.some((row) => row.key === 'vfx/drop'));
+    assert.ok(rows.some((row) => row.key === 'vfx/bubbles'));
+    if (!quiet) assert.ok(rows.some((row) => row.key === 'vfx/drop'));
     const marks = rows.filter((row) => row.key === 'vfx/boundary');
     assert.ok(marks.length >= 6);
     for (const { m } of marks) assert.ok(Math.abs(Math.hypot(m[3] - f.x, m[11] - f.z) - f.radius) < 0.001);
@@ -283,9 +284,15 @@ await test('Simultaneous ignition replaces the active gas on the authoritative t
     const harness = recorder();
     const settings = { lowEffects: quiet, reducedMotion: quiet, particleDensity: quiet ? 0 : 1 };
     const before = sample({ ...frames[at - 1], ...settings }, harness);
-    assert.ok(before.rows.some((r) => r.key === 'vfx/drop'));
+    const marker = before.rows.filter((r) => r.key === 'vfx/bubbles');
+    const brute = view.snapshot.enemies[0];
+    const head = brute.y + enemyShape(brute).height;
+    // The persistent cloud starts at the enemy's feet. Its upper bubbles
+    // must clear the tall front row even without any optional fog.
+    assert.ok(marker.some(({ m }) => m[7] > head && Math.hypot(m[3] - brute.x, m[11] - brute.z) < 0.001));
+    for (const f of clouds) assert.ok(marker.some(({ m }) => Math.hypot(m[3] - f.x, m[11] - f.z) < 0.001));
     const { rows, stats, fields } = sample({ ...view, ...settings }, harness);
-    assert.ok(!rows.some((r) => r.key === 'vfx/drop'));
+    assert.ok(!rows.some((r) => r.key === 'vfx/drop' || r.key === 'vfx/bubbles'));
     assert.equal(harness.pass.bursts, ignited.length + 1);
     assert.ok(fields > 0);
     assert.ok(stats.blasts <= 1);

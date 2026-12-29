@@ -4,6 +4,7 @@ import type { CombatBudget } from './combat-budget';
 import { ease, glow, noise, out, polar, puff } from './combat-motion';
 import {
   arcaneRune,
+  bubbles,
   coal,
   droplet,
   eddy,
@@ -18,6 +19,7 @@ import {
   sliver,
   splash,
   spark,
+  vapour,
 } from './combat-shapes';
 import { element, flare, infuse, lightning, palette, type Motif } from './elemental';
 import { boundary, contactAt, cracks, displace, residue, surfaceHeight } from './surface-response';
@@ -413,46 +415,45 @@ export function gasCloud(pass: CombatBudget, f: Effect, k: number) {
   if (pass.visibleDepth(f.x, f.y, f.z, r) <= -r) return;
   const y = surfaceHeight(pass.lens.layout, pass.map, f.x, f.z, f.y);
   const center = pass.point(f.x, f.tower != null || !Number.isFinite(y) ? f.y : y, f.z);
-  const alpha = pass.strength * ease((1 - k) * 7);
-  const color = palette.poison;
+  const alpha = min(0.82, pass.strength * 2.15) * ease((1 - k) * 7);
   const compact = pass.crowded || !pass.level || pass.density > 0;
   const phase = pass.quiet ? 0.31 : (pass.tick - f.start) / 41;
   const growth = pass.quiet ? 1 : out(k * 9);
   // Poison Vent uses the tower’s 3D range instead of an ignition zone.
-  boundary(pass, center, r, color, alpha * 0.56, 0, TAU, f.tower != null);
+  boundary(pass, center, r, palette.poison, alpha * 0.39, 0, TAU, f.tower != null);
   const n = compact ? 1 : pass.level === 1 ? 3 : 5;
+  const size = min(3.8, r);
+  const yaw = atan2(pass.lens.forward[0], pass.lens.forward[2]);
   for (let i = 0; i < n; i++) {
     const t = 0.5 - 0.5 * cos(TAU * (phase + noise(f.id, i)));
     const angle = i * 2.399 + noise(f.id, 7) * TAU + t * 0.32;
-    const width = r * (compact ? 0.046 : 0.062) * (0.66 + 0.34 * sin(PI * t));
-    const q = polar(
-      pass,
-      center,
-      angle,
-      i === 0 ? 0 : r * growth * (0.39 + 0.31 * noise(f.id, i + 11)),
-      r * (0.07 + 0.17 * t),
-    );
+    const q = i === 0 ? center : polar(pass, center, angle, r * growth * (0.39 + 0.31 * noise(f.id, i + 11)));
     if (i > 0) {
-      const ground = surfaceHeight(pass.lens.layout, pass.map, q[0], q[2], center[1]);
-      if (!Number.isFinite(ground) || Math.abs(ground - center[1]) > r) continue;
-      q[1] += ground - center[1];
+      q[1] = surfaceHeight(pass.lens.layout, pass.map, q[0], q[2], center[1]);
+      if (!Number.isFinite(q[1]) || Math.abs(q[1] - center[1]) > r) continue;
     }
-    const opacity = alpha * (0.53 + 0.47 * sin(PI * t));
-    pass.put(
-      droplet,
-      pass.pose(...q, angle, 0.16, 0, width, width * (1.68 - 0.62 * t), width),
-      color,
-      opacity,
-      'body',
-    );
+    const width = size * (0.043 + 0.015 * sin(PI * t));
+    if (i === 0) {
+      // Keep the stem anchored to the ground. Only a few bubbles rise
+      // clear of a Brute, so the vapour does not cover the front row.
+      const lift = size * (0.21 + 0.53 * growth + 0.12 * t);
+      pass.put(bubbles, pass.pose(q[0], q[1] + lift, q[2], yaw, 0, t * 0.36, width), 0xeeff83, alpha);
+    } else {
+      const h = size * (0.12 + 0.29 * t);
+      pass.put(
+        droplet,
+        pass.pose(q[0], q[1] + h, q[2], angle, 0.16, 0, width, width * (1.68 - 0.62 * t), width),
+        palette.poison,
+        alpha * (0.43 + 0.5 * sin(PI * t)),
+      );
+    }
     if (pass.density > 1) continue;
-    const volume = r * (0.14 + 0.19 * growth) * (0.81 + 0.19 * sin(PI * t));
+    const volume = size * (0.22 + 0.21 * growth) * (0.85 + 0.15 * sin(PI * t));
     pass.put(
-      plume,
-      pass.pose(q[0], q[1] - r * (0.02 + 0.08 * t), q[2], angle, 0, 0, volume, volume * 0.58, volume * 0.79),
-      0x92d745,
-      opacity * 0.63,
-      'particle',
+      vapour,
+      pass.billboard(q[0], q[1] + 0.44 + 0.41 * t, q[2], volume, volume * 0.82),
+      0xa3ef3d,
+      alpha * 0.87,
     );
   }
 }

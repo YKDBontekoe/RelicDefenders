@@ -177,6 +177,25 @@ export const leaf = form(
   'debris',
 );
 
+// A cluster of lit bubbles stays recognizable above an ignitable pocket
+// when smaller drops and the low, coloured mist have been turned off.
+export const bubbles = form(
+  'bubbles',
+  (s) => {
+    s.oval(O, [0.95, 1, 0.95], 0x57b81b, Mat.Glass, 7, 5, true, 0xeeff71);
+    s.oval([-1, -0.91, 0.13], [0.48, 0.55, 0.48], 0xb0f659, Mat.Glass, 5, 3);
+    s.oval([0.72, -1.62, 0], [0.32, 0.38, 0.31], 0xe9ff78, Mat.Glass, 5, 3);
+  },
+  1.24,
+  'translucent',
+);
+export const vapour = form(
+  'vapour',
+  (s) => s.ring(O, 1, 1, white, Mat.Plume, 10),
+  0.66,
+  'translucent',
+  'particle',
+);
 export const droplet = form(
   'drop',
   (s) => {

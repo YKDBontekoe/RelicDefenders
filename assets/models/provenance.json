@@ -223,7 +223,7 @@
     },
     {
       "path": "apps/client/render/core/combat-shapes.ts",
-      "sha256": "4a283230d5aa17aa8733fbb520d0b278f6c2e644f80bc5b5719ec57f18fc928f"
+      "sha256": "1c91c5dbbf7352dd37ccbf8bb425918a2185a9a6a271c02e34c04d5cf42110df"
     },
     {
       "path": "apps/client/render/core/companion-commands.ts",
@@ -239,7 +239,7 @@
     },
     {
       "path": "apps/client/render/core/detonation.ts",
-      "sha256": "0728506dfa81875bbc1d0e19317e8f890fa138501a46c9645882e7b621e6aeea"
+      "sha256": "996a8acf8b3dc0f828674b0944cb5643f9e1e90f5c2b8a2afe3bb45b7e123d5f"
     },
     {
       "path": "apps/client/render/core/drops.ts",
