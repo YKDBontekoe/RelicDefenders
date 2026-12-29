@@ -21,15 +21,15 @@ flowchart LR
 
 ## Where a rule belongs
 
-| Layer                                             | Responsibility                                                                                                       |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| [Client](Client.md)                               | Preact screens, input, prediction and [WebGPU presentation](decisions/webgpu-only.md).                               |
-| [Server](../apps/server/index.ts)                 | [Authentication](../apps/server/auth.ts), admission, room ownership and message delivery.                            |
-| [Contracts](../packages/contracts/index.ts)       | Wire types, protocol version and [snapshot patches](../packages/contracts/patch.ts).                                 |
-| [Content](../packages/content/index.ts)           | Catalogs with [stable IDs](decisions/stable-ids.md) and shared [battlefield layouts](../packages/content/layout.ts). |
-| [Simulation](Simulation.md)                       | Authoritative movement, placement, combat and loot rolls.                                                            |
-| [Progression](../packages/progression/profile.ts) | Build, inventory and reward rules without database or network access.                                                |
-| [Database](Persistence.md)                        | Transactions, migrations, ledger entries, trade escrow and replay protection.                                        |
+| Layer                                             | Responsibility                                                                                                                      |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [Client](Client.md)                               | Preact screens, input, prediction and [WebGPU presentation](decisions/webgpu-only.md).                                              |
+| [Server](../apps/server/index.ts)                 | [Authentication](../apps/server/auth.ts), admission, room ownership and message delivery.                                           |
+| [Contracts](../packages/contracts/index.ts)       | Room messages, protocol version and [patches](../packages/contracts/patch.ts) for the [simulation views](../packages/sim/views.ts). |
+| [Content](../packages/content/index.ts)           | Catalogs with [stable IDs](decisions/stable-ids.md) and shared [battlefield layouts](../packages/content/layout.ts).                |
+| [Simulation](Simulation.md)                       | Authoritative movement, placement, combat and loot rolls.                                                                           |
+| [Progression](../packages/progression/profile.ts) | Build, inventory and reward rules without database or network access.                                                               |
+| [Database](Persistence.md)                        | Transactions, migrations, ledger entries, trade escrow and replay protection.                                                       |
 
 ## From sign-in to a saved reward
 

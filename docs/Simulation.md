@@ -11,7 +11,7 @@ The [mode table](../packages/content/modes.ts) sets room size, wave pacing, boss
 [CatalogTable](../packages/content/ids.ts) requires a row for every named ID. After appending the identity and catalog entry, let TypeScript identify any missing handlers. Rebuild both peers after changing shared rules.
 
 - [Defenses](../packages/content/defenses.ts) declare targeting traits and the support upgrade path. The [activation table](../packages/sim/defenses.ts) selects a service pulse, projectile volley or another attack. An Iron wall uses support upgrades but still strikes enemies.
-- [Enemy tactics](../packages/sim/ai.ts) select ordinary attacks, specials and active conditions. The [enemy catalog](../packages/content/enemies.ts) controls armor, interruptions and targeting. Match the reach and timing of a new windup to its impact.
+- [Enemy tactics](../packages/sim/ai.ts) select ordinary attacks, specials and active conditions. The [enemy catalog](../packages/content/enemies.ts) controls armor, interruptions and targeting. Match the reach and timing of a new windup to its impact. Use `purposeKind` to resolve the attack and `cueKind` to [draw its warning](Replication.md#protocol-7-and-display-labels). Only the display text changes when a label is translated.
 - [Encounters](../packages/sim/encounters.ts) dispatch region hazards and boss events separately. A boss visiting another region uses its own warning, radius, counter and impact on the host’s terrain.
 - [Ability and companion handlers](../packages/sim/abilities.ts) receive the selected targets after resource checks and cooldowns. [Weapon timing](../packages/content/weapons.ts) is shared with local prediction. Apply haste to the unrounded interval. Only the server can confirm contacts.
 

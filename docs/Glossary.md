@@ -6,11 +6,11 @@ Use the [player handbook](Players.md) for what to do in the game and [Architectu
 
 - **Heartstone.** An objective the party defends. Losing any one ends the defense, even if the last enemy falls on the same [simulation tick](Simulation.md). Each **lane** traces an approach from an enemy gate to an objective.
 - **Preparation and wave.** Preparation is the interval for building and repairs before combat. The first preparation is untimed. **Ready** votes to start a wave. **Travel** votes to replace the mission and requires everyone to agree. See [playing together](Players.md#playing-together).
-- **Defense Units (DU).** The party's shared capacity for defenses. [`Snapshot.du`](../packages/sim/arena.ts) reports the remaining amount. A surviving permanent defense occupies DU even if its builder leaves. Selling it or losing it in combat frees the capacity.
+- **Defense Units (DU).** The party's shared capacity for defenses. [`Snapshot.du`](../packages/sim/views.ts) reports the remaining amount. A surviving permanent defense occupies DU even if its builder leaves. Selling it or losing it in combat frees the capacity.
 - **Mana.** Each player's mission resource for construction, upgrades and repairs. A player with enough mana can still be short of shared DU. Both resources stay in the mission.
-- **Tell.** The windup before an enemy action. [`Enemy.tell`](../packages/sim/types.ts) counts down in simulation ticks. A [warning](../packages/sim/ai.ts) can mark a wedge, target area or tether. A warning can end without a hit if the cast is interrupted.
+- **Tell.** The windup before an enemy action. [`Enemy.tell`](../packages/sim/views.ts) counts down in simulation ticks. A [warning](../packages/sim/ai.ts) can mark a wedge, target area or tether. A warning can end without a hit if the cast is interrupted. The [cue ID](Replication.md#protocol-7-and-display-labels) selects the warning shape independently of its text.
 - **Mode and activity.** Mode records the player's mission selection. Activity identifies the rules being played. A [Daily challenge](Players.md#choosing-a-mission) can use Campaign rules while awarding Daily credit. An Indoor siege has its own layout and record even when it shares a region's boss.
-- **Camp and Headquarters.** Camp is the personal screen for selecting a hero and planning a mission. Headquarters is a shared fortress with training targets, residents and the host's furnishings. Forge and market actions require a conversation with the right [resident](Players.md#headquarters).
+- **Camp and Headquarters.** Camp is the personal screen for selecting a hero and planning a mission. Headquarters is a shared fortress with training targets, residents and the host's furnishings. Crafting and marketplace orders require a conversation with the right [resident](Players.md#headquarters). Salvaging gear is portable.
 
 ## Accounts and builds
 
@@ -23,7 +23,7 @@ Use the [player handbook](Players.md) for what to do in the game and [Architectu
 ## Parties and network state
 
 - **Room, seat and run.** A room hosts a party. A seat is one player's place in it. A run is a single mission with its own run ID and seed. A party can travel to a new run while keeping the room and connections. See [one game process](decisions/one-game-process.md).
-- **Invitation and reservation.** An invitation allows someone to request entry. The [server](../apps/server/rooms.ts) checks eligibility and issues a short-lived seat reservation for connecting. After an unexpected disconnect, a separate grace period lets the same player reclaim a live seat.
+- **Invitation and reservation.** An invitation allows someone to request entry. The [admission service](../apps/server/admission.ts) checks eligibility and issues a short-lived seat reservation for connecting. After an unexpected disconnect, a separate grace period lets the same player reclaim a live seat.
 - **Tick, snapshot and display frame.** A tick advances the simulation by 1/30 second. The server normally publishes a snapshot every two ticks. The browser draws at display refresh using [WebGPU](decisions/webgpu-only.md). Multiple display frames can show movement between the same two snapshots.
 - **Public and private state.** The party shares `Snapshot`. Each player receives their own `PrivateState`, called `pocket` in the browser. It includes personal drops and resident interactions.
 - **Baseline and delta.** A baseline is the complete state against which a change is applied. A public delta names its source tick. A private delta relies on ordered delivery to one player. See [replication](Replication.md).
