@@ -141,9 +141,10 @@ export function defenseProfile(kind: number, stats: Stats, element: number = def
       : Math.min(2 * Math.PI, (spec.arc * Math.PI) / 180 + Math.min(4, stats.homing ?? 0) * 0.3);
   return { kind, range: spec.range * bonus(stats, 'towerRange'), arc, element };
 }
-/** Rebuild private mana costs, placement data and movement modifiers after the active build changes. */
+/** Refresh private placement, movement and per-slot reload bonuses after the active build changes. */
 export function refreshPrivate(m: Member) {
   const build = buildOf(m);
+  m.data.weaponReload = build.weapons.map((tool) => tool.stats?.reload ?? 0);
   m.data.costs = build.defenses.map((t) =>
     buildPrice(t.id, (build.stats?.towerCost ?? 0) + (t.stats?.towerCost ?? 0)),
   );

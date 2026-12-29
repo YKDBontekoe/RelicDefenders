@@ -296,6 +296,8 @@ export interface PrivateState {
   pending?: { xp: number; gold: number; essence: number; crystals: number; valor: number };
   stats: Stats;
   mobility: Mobility[];
+  /** Additional reload percent per active hero weapon slot, excluding the hero’s own stats. */
+  weaponReload?: number[];
   costs: number[];
   /** Active deck slots only. Other players see these properties on placed towers. */
   placement?: DefenseProfile[];
