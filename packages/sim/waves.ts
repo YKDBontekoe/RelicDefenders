@@ -208,8 +208,7 @@ function advanceRegion(a: Arena) {
   w.state = openingState(w.map);
   delete w.liftStep;
   w.heat.fill(0);
-  a.structures.length = 0;
-  w.towers = [];
+  a.clearTowers();
   a.newGeometry();
   a.setCores();
   let index = 0;
@@ -247,9 +246,7 @@ export function resolveWave(a: Arena) {
     finish(a, true);
     return;
   }
-  a.delayed = [];
-  a.shells.length = 0;
-  w.projectiles = [];
+  a.clearShots();
   a.zones.length = 0;
   if (a.activity.rules.travel && finale(a)) {
     w.effects = [];

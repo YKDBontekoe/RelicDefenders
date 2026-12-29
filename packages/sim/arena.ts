@@ -337,6 +337,36 @@ export const alive = (m: Member) => m.view.state === 'alive';
 export const close = (a: Point, b: Point, r: number) => dist2(a, b) <= r * r;
 /** Test inclusive horizontal distance in metres, ignoring elevation when following a lane. */
 export const within = (a: Point, b: Point, r: number) => distance2(a, b) <= r * r;
+// A single owner maintains both arrays. Other systems can update an entity but
+// cannot change iteration order or forget its public view when removing it.
+class Entities<T extends { view: unknown }> {
+  private readonly items: T[] = [];
+  readonly entries: readonly T[] = this.items;
+  readonly views: T['view'][] = [];
+  constructor(private readonly expired: (item: T) => boolean) {}
+  add(item: T) {
+    this.items.push(item);
+    this.views.push(item.view);
+  }
+  clear() {
+    this.items.length = this.views.length = 0;
+  }
+  sweep() {
+    // Stable compaction keeps the original encounter and random draw order.
+    let write = 0;
+    for (let read = 0; read < this.items.length; read++) {
+      const item = this.items[read];
+      if (this.expired(item)) continue;
+      if (write !== read) {
+        this.items[write] = item;
+        this.views[write] = item.view;
+      }
+      write++;
+    }
+    if (write < this.items.length) this.items.length = this.views.length = write;
+  }
+}
+
 /** Mutable per-room state. Public Snapshot contains only view objects and never owner links. */
 export class Arena {
   readonly config: Config;
@@ -347,9 +377,12 @@ export class Arena {
   readonly world: Snapshot;
   readonly members = new Map<string, Member>();
   readonly departed = new Set<string>();
-  readonly foes: EnemyState[] = [];
-  readonly structures: Structure[] = [];
-  readonly shells: Shell[] = [];
+  private readonly enemies = new Entities<EnemyState>((e) => e.view.hp <= 0);
+  private readonly towers = new Entities<Structure>((t) => t.view.hp <= 0);
+  private readonly projectiles = new Entities<Shell>((s) => s.age >= s.duration);
+  readonly foes = this.enemies.entries;
+  readonly structures = this.towers.entries;
+  readonly shells = this.projectiles.entries;
   readonly zones: Zone[] = [];
   readonly rewards: Reward[] = [];
   scene: Layout;
@@ -410,10 +443,10 @@ export class Arena {
         for (const t of this.towers) if (!t.temporary && t.hp > 0) free -= defenses[t.kind].du;
         return free;
       },
-      towers: [],
-      enemies: [],
+      towers: this.towers.views,
+      enemies: this.enemies.views,
       effects: [],
-      projectiles: [],
+      projectiles: this.projectiles.views,
       signals: [],
       notice: '',
       heat: Array(256).fill(0),
@@ -511,12 +544,10 @@ export class Arena {
     this.lastNotice = this.tick + life;
   }
   addFoe(enemy: EnemyState) {
-    this.foes.push(enemy);
-    this.world.enemies.push(enemy.view);
+    this.enemies.add(enemy);
   }
   addTower(t: Structure) {
-    this.structures.push(t);
-    this.world.towers.push(t.view);
+    this.towers.add(t);
     if (!t.view.temporary) {
       const row = defenseReport(t);
       row.placed++;
@@ -524,26 +555,24 @@ export class Arena {
     }
   }
   addShot(s: Shell) {
-    this.shells.push(s);
-    this.world.projectiles.push(s.view);
+    this.projectiles.add(s);
   }
-  /** Do not splice arrays that other systems could be iterating until the tick boundary. */
+  clearTrainingTargets() {
+    this.enemies.clear();
+    this.clearShots();
+  }
+  clearShots() {
+    this.projectiles.clear();
+    this.delayed = [];
+  }
+  clearTowers() {
+    this.towers.clear();
+  }
+  /** Remove expired entities only at a boundary between updates. */
   sweep() {
-    for (let i = this.foes.length - 1; i >= 0; i--)
-      if (this.foes[i].view.hp <= 0) {
-        this.foes.splice(i, 1);
-        this.world.enemies.splice(i, 1);
-      }
-    for (let i = this.structures.length - 1; i >= 0; i--)
-      if (this.structures[i].view.hp <= 0) {
-        this.structures.splice(i, 1);
-        this.world.towers.splice(i, 1);
-      }
-    for (let i = this.shells.length - 1; i >= 0; i--)
-      if (this.shells[i].age >= this.shells[i].duration) {
-        this.shells.splice(i, 1);
-        this.world.projectiles.splice(i, 1);
-      }
+    this.enemies.sweep();
+    this.towers.sweep();
+    this.projectiles.sweep();
     this.world.effects = this.world.effects.filter((f) => f.end > this.tick);
     this.world.signals = this.world.signals.filter((f) => f.end > this.tick);
     for (let i = this.zones.length - 1; i >= 0; i--)

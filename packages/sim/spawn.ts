@@ -128,11 +128,7 @@ export function spawn(
  */
 export function training(a: Arena, kind: number) {
   if (!a.training) return 'Practice targets only exist in the fortress.';
-  a.foes.length = 0;
-  a.world.enemies = [];
-  a.shells.length = 0;
-  a.world.projectiles = [];
-  a.delayed = [];
+  a.clearTrainingTargets();
   for (const p of a.scene.targets) spawn(a, kind, 0, -1, false, p, true);
   a.announce('Training · ' + (enemies[kind]?.name ?? 'Target dummy'));
   return null;
