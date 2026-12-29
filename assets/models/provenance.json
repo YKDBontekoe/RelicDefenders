@@ -343,7 +343,7 @@
     },
     {
       "path": "apps/client/render/core/surface-response.ts",
-      "sha256": "4ea2d1eec7298b6b8c2760ad691085cc84732cd18bd4e89624d37e698dd9e67a"
+      "sha256": "99edba1835d2a29b28042a5eb9e925da6cfb6ccbd0b6d1297e442c69f6a40d99"
     },
     {
       "path": "apps/client/render/core/terrain-shader.ts",

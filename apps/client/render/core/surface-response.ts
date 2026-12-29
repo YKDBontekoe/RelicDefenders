@@ -47,7 +47,7 @@ function material(map: number, surface: Solid | undefined, height: number): Surf
 // for their whole lifetime. Hash for lookup only. Never quantize the sample
 // or reuse a result across decks. Crown of Chains has moving floors.
 const heightSlots = 2048;
-const outlineSlots = 16;
+const outlineSlots = 24;
 const maxStrokes = 24;
 export const surfaceBytes = (heightSlots * 4 + outlineSlots * maxStrokes * 12) * 8;
 const heights = new WeakMap<Layout, Float64Array>();
@@ -196,6 +196,7 @@ export function rangeStroke(
 // Terrain samples and transforms do not change during a stationary cast.
 // The cache never stores opacity, camera decisions or references to events.
 class Outline {
+  lastUse = 0;
   x = NaN;
   y = 0;
   z = 0;
@@ -207,7 +208,7 @@ class Outline {
   length = 0;
   readonly poses = Array.from({ length: maxStrokes }, (): M => [...ID]);
 }
-const outlines = new WeakMap<Layout, Outline[]>();
+const outlines = new WeakMap<Layout, { rows: Outline[]; serial: number }>();
 
 function outlineFor(
   pass: CombatBudget,
@@ -218,38 +219,46 @@ function outlineFor(
   count: number,
   spherical: boolean,
 ) {
+  if (pass.map === RegionId.CrownOfChains) return;
   const layout = pass.lens.layout;
-  let slot: Outline | undefined;
-  if (pass.map !== RegionId.CrownOfChains) {
-    let rows = outlines.get(layout);
-    if (!rows) {
-      rows = Array.from({ length: outlineSlots }, () => new Outline());
-      outlines.set(layout, rows);
-    }
-    const [x, y, z] = center;
-    slot = rows[Math.floor(x * 103 + z * 227 + y * 521 + r * 43 + yaw * 13) & (outlineSlots - 1)];
-    if (
-      slot.x === x &&
-      slot.y === y &&
-      slot.z === z &&
-      slot.radius === r &&
-      slot.spherical === spherical &&
-      slot.count === count &&
-      slot.yaw === yaw &&
-      slot.arc === arc
-    ) {
-      return slot;
-    }
-    slot.x = x;
-    slot.y = y;
-    slot.z = z;
-    slot.radius = r;
-    slot.count = count;
-    slot.arc = arc;
-    slot.yaw = yaw;
-    slot.spherical = spherical;
-    slot.length = 0;
+  let cache = outlines.get(layout);
+  if (!cache) {
+    cache = { rows: Array.from({ length: outlineSlots }, () => new Outline()), serial: 0 };
+    outlines.set(layout, cache);
   }
+  // Gas pockets often sit on a regular grid. A single hashed slot per
+  // position let neighbours evict one another every frame. Check the small
+  // fixed pool for an exact match and reuse the least recently drawn entry.
+  const [x, y, z] = center;
+  const serial = ++cache.serial;
+  let slot = cache.rows[0];
+  for (const candidate of cache.rows) {
+    if (
+      candidate.x === x &&
+      candidate.y === y &&
+      candidate.z === z &&
+      candidate.radius === r &&
+      candidate.spherical === spherical &&
+      candidate.count === count &&
+      candidate.yaw === yaw &&
+      candidate.arc === arc
+    ) {
+      candidate.lastUse = serial;
+      return candidate;
+    }
+    if (candidate.lastUse < slot.lastUse) slot = candidate;
+  }
+  slot.lastUse = serial;
+  slot.x = x;
+  slot.y = y;
+  slot.z = z;
+  slot.radius = r;
+  slot.spherical = spherical;
+  slot.count = count;
+  slot.yaw = yaw;
+  slot.arc = arc;
+  // A range entirely over open air is a valid, empty result.
+  slot.length = -1;
   return slot;
 }
 
@@ -275,10 +284,11 @@ export function boundary(
   const count = strokeCount(pass, r, arc);
   const layout = pass.lens.layout;
   const slot = outlineFor(pass, center, r, yaw, arc, count, spherical);
-  if (slot && slot.length > 0) {
+  if (slot && slot.length >= 0) {
     for (let i = 0; i < slot.length; i++) paintStroke(pass, slot.poses[i], c, alpha);
     return;
   }
+  if (slot) slot.length = 0;
   const width = min(0.58, ((r * arc) / count) * 0.22);
   for (let i = 0; i < count; i++) {
     const a = yaw + arc * ((i + 0.5) / count - 0.5);

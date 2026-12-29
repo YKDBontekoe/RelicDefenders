@@ -372,6 +372,41 @@ await test('Airburst edges use the true sphere section and leave no floor marks 
   assert.ok(!second.some((r) => ['vfx/boundary', 'vfx/scorch', 'vfx/fracture'].includes(r.key)));
 });
 
+await test('A packed line of stationary gas pockets reuses its floor strokes on subsequent frames', (t) => {
+  const { stage, pass, env, lens } = recorder();
+  const view = spellFrames('ignition')[44];
+  lens.width = 1280;
+  lens.height = 720;
+  lens.eye = [0, 2, -14];
+  lens.layout = layout(0);
+  lens.layout.solids = [];
+  lens.layout.water = [];
+  const samples = t.mock.method(pass, 'point');
+  function pockets() {
+    pass.begin(stage, lens, view, env, view.snapshot.tick);
+    for (let i = 0; i < 20; i++)
+      boundary(
+        pass,
+        [((i % 5) - 2) * 0.8, 0, Math.floor(i / 5) * 0.79],
+        3.8,
+        0xb4ec42,
+        0.2,
+        0,
+        2 * Math.PI,
+        false,
+      );
+    pass.finish();
+    return pass.stats.instances;
+  }
+  const first = pockets();
+  assert.ok(first > 20);
+  assert.ok(samples.mock.callCount() > 0);
+  samples.mock.resetCalls();
+  view.snapshot.tick++;
+  assert.equal(pockets(), first);
+  assert.equal(samples.mock.callCount(), 0, 'static outlines were rebuilt during sustain');
+});
+
 await test('Reused range strokes follow the camera, preset, fade and moving decks', () => {
   const { stage, pass, env, lens } = recorder();
   const view = spellFrames('spell4')[8];
