@@ -9,6 +9,9 @@ import { compactPrompt, offeredPrompt, promptResident } from '../apps/client/pla
 import { telegraph } from '../apps/client/render/core/indicators';
 import { Director } from '../apps/client/render/core/camera';
 import type { Stage } from '../apps/client/render/core/pipeline';
+import { sharedRoots, skillTree } from '../packages/progression/skills';
+import { isBranchTitle, layoutSkills } from '../apps/client/ui/skillPaths';
+import { glyph } from '../apps/client/ui/skillIcons';
 import { combatState } from './client.fixture';
 
 const effect: Effect = {
@@ -86,5 +89,26 @@ void test('trigger haste follows the buff ID even when the displayed buff sugges
     });
     assert.ok(shot?.kind === 'shot');
     assert.equal(shot.interval, shotInterval(delay, boost));
+  }
+});
+
+void test('changing a discipline name cannot hide its summary, change its glyph or merge its children', () => {
+  const root = skillTree[sharedRoots.bloodOath];
+  const before = layoutSkills(0).stars.get(root.id)!;
+  const { name, branch } = root;
+  const icon = glyph(root);
+  try {
+    root.name = 'Focus';
+    root.branch = 'Renamed';
+    const after = layoutSkills(0).stars.get(root.id)!;
+    assert.equal(after.branch.summary, before.branch.summary);
+    assert.equal(after.branch.focus, before.branch.focus);
+    assert.equal(glyph(root), icon);
+    assert.ok(isBranchTitle(root));
+    const child = after.branch.nodes[1];
+    assert.equal(child.branchId, root.id);
+    assert.equal(isBranchTitle({ ...child, name: child.branch }), false);
+  } finally {
+    Object.assign(root, { name, branch });
   }
 });

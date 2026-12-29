@@ -29,7 +29,8 @@ import {
   type Star,
 } from './skillPaths';
 import { SkillEffect, SkillPrice, points } from './skillDetails';
-import { glyph, SkillTree } from './skillMap';
+import { SkillTree } from './skillMap';
+import { glyph } from './skillIcons';
 import './skillWeb.css';
 
 function Assign({ h, b }: { h: Hero; b: Branch }) {

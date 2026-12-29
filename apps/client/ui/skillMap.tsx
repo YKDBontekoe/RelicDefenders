@@ -5,13 +5,11 @@ import { padActive } from '../settings';
 
 import { weapons, classes } from '../../../packages/content';
 import { skillWeb, type Hero, type Skill } from '../../../packages/progression';
-import type { Stat } from '../../../packages/sim/types';
 import { Art, IconButton } from './common';
 import { useSkillCamera } from './skillCamera';
 import {
   isBranchTitle,
   planSkill,
-  primaryStat,
   radii,
   treeRadius,
   type Link,
@@ -19,115 +17,8 @@ import {
   type SkillMap,
   type Star,
 } from './skillPaths';
-import {
-  LocateFixed,
-  Maximize,
-  ZoomIn,
-  ZoomOut,
-  Compass,
-  Check,
-  Crown,
-  Sun,
-  MoonStar,
-  Heart,
-  ArrowUpFromLine,
-  Scale,
-  ScanEye,
-  Hourglass,
-  Shield,
-  Swords,
-  Droplet,
-  Feather,
-  Bird,
-  Crosshair,
-  Castle,
-  Gem,
-  HeartPulse,
-  Orbit,
-  WandSparkles,
-  PawPrint,
-  Target,
-  Skull,
-  Bomb,
-  PackageOpen,
-  Wind,
-  ShieldCheck,
-  Dices,
-  Cross,
-  Hammer,
-  Clock,
-  Eye,
-  Bolt,
-  Flame,
-  Zap,
-  ArrowUpRight,
-  Axe,
-  Sprout,
-  RefreshCw,
-  Move,
-  Hand,
-  LockKeyholeOpen,
-  Shell as ShellIcon,
-  CircleDot,
-  Waypoints,
-} from 'lucide-preact';
-const emblems: Partial<Record<Stat, typeof Heart>> = {
-  health: Heart,
-  armor: Shield,
-  damage: Swords,
-  move: Feather,
-  jump: Bird,
-  crit: Crosshair,
-  towerDamage: Castle,
-  mana: Gem,
-  healing: Cross,
-  elemental: Orbit,
-  abilityDamage: WandSparkles,
-  petDamage: PawPrint,
-  eliteDamage: Skull,
-  splash: Bomb,
-  reload: PackageOpen,
-  range: Target,
-  regen: Sprout,
-  dodge: Wind,
-  weakpoint: Eye,
-  lifesteal: Droplet,
-  towerHealth: ShieldCheck,
-  repair: Hammer,
-  towerSpeed: Bolt,
-  towerRange: ScanEye,
-  towerCost: Gem,
-  magazine: ShellIcon,
-  duration: Hourglass,
-  speed: Zap,
-  resource: Flame,
-  cooldown: Clock,
-  petCooldown: RefreshCw,
-  ultimate: Crown,
-  bossDamage: Skull,
-  pierce: ArrowUpRight,
-  critDamage: Dices,
-  execute: Axe,
-  knockback: Hand,
-  split: Waypoints,
-  echoes: CircleDot,
-};
-const icons: Record<NonNullable<Skill['icon']>, typeof Heart> = {
-  sun: Sun,
-  moon: MoonStar,
-  focus: ScanEye,
-  balance: Scale,
-  blood: Droplet,
-  vantage: Target,
-  medicine: HeartPulse,
-  sharpshooter: Crosshair,
-};
-export function glyph(n: Skill) {
-  if (n.icon) return icons[n.icon];
-  if (n.unlock) return LockKeyholeOpen;
-  if (n.mobility) return n.mobility === 'glide' ? Bird : n.mobility === 'wallRun' ? ArrowUpFromLine : Move;
-  return emblems[primaryStat(n)] || Orbit;
-}
+import { LocateFixed, Maximize, ZoomIn, ZoomOut, Compass, Check } from 'lucide-preact';
+import { glyph } from './skillIcons';
 function CompassRose() {
   return (
     <g fill="none" stroke="#d7ae6b" aria-hidden="true">
