@@ -223,11 +223,15 @@
     },
     {
       "path": "apps/client/render/core/combat-shapes.ts",
-      "sha256": "1c91c5dbbf7352dd37ccbf8bb425918a2185a9a6a271c02e34c04d5cf42110df"
+      "sha256": "7e538a55618b0cd9d46534a1e2c2e9ef38669b8b13d7361f0ddcd8ee314789a2"
     },
     {
       "path": "apps/client/render/core/companion-commands.ts",
       "sha256": "a6fdc685cd4673a0513feea5d1a5da937632d820e63ccbe8cb09fc2e00811a6d"
+    },
+    {
+      "path": "apps/client/render/core/contact-forms.ts",
+      "sha256": "fb200f36f02c71e1b7081333ab62edd5e5c47e49dd4618ee9d9ad1e7700bdf3c"
     },
     {
       "path": "apps/client/render/core/details.ts",
@@ -267,7 +271,7 @@
     },
     {
       "path": "apps/client/render/core/impacts.ts",
-      "sha256": "4948c4022e862f38f1e867bb7f2b90886c54e526292c5de4bb69d4083ea0c14e"
+      "sha256": "49d40b2f4ec250d8fb0ccb4c9595e5944a6e8055e29b04f9993904a890de12d5"
     },
     {
       "path": "apps/client/render/core/index.ts",
@@ -367,7 +371,7 @@
     },
     {
       "path": "apps/client/render/core/weapon-impact.ts",
-      "sha256": "006ea1a013c49ebfd46ba3d42963ca384daaa47b165d58d6516d09971fe93fff"
+      "sha256": "2979727b5f39fb97a4ca75fa44b55f0d7fce753463eac67d4657e480a876e156"
     },
     {
       "path": "apps/client/render/defenses/defense-machinery.ts",

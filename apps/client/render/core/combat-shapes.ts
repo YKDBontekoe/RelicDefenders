@@ -1,3 +1,4 @@
+import { registerContacts } from './contact-forms';
 import { registerSpells } from './spell-forms';
 import type { Form } from './combat-budget';
 import { Mat, O, PI, T, TAU, type V, type Recipe, build, sin, cos, blend, tint, random } from './sculpt';
@@ -524,6 +525,7 @@ export const dash = form(
 );
 
 export const spells = registerSpells(form);
+export const contactMarks = registerContacts(form);
 export const formBytes = forms.reduce(
   (sum, f) => sum + f.mesh.vertices.byteLength + f.mesh.indices.byteLength,
   0,

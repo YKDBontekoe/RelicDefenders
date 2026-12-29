@@ -187,10 +187,10 @@ function hitBurst(
     halo(stage, lens, p, 0.463 * radius, tone, power * 0.596);
     if (full && !still) stage.light(sum(p, scale(n, 0.156)), tone, 0.832 * radius, power * 1.58);
   }
-  if (still) return;
   if (pass && info.source === 'weapon' && (full || local)) {
-    weaponImpact(pass, info.weapon, p, info.yaw, f, k, radius, tone, intensity);
+    weaponImpact(pass, info, p, f, k, radius, tone, intensity);
   }
+  if (still) return;
   if (info.guard || info.broken || info.interrupt) {
     const r = radius * (0.206 + 0.476 * (1 - (1 - k) ** 3));
     stage.draw(
