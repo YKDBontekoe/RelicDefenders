@@ -1233,11 +1233,10 @@ function mimic(s: Sculpt, hidden: boolean) {
   if (s.detail)
     s.bind(Torso, () => {
       for (const d of sides)
-        for (let k = 0; k < EnemyId.Shaman; k++) {
-          const y = base + 0.094 + 0.159 * k;
+        for (let studIndex = 0; studIndex < 4; studIndex++) {
+          const y = base + 0.094 + 0.159 * studIndex;
           stud(s, [d * 0.483, y, 0.487], 0.031, brass);
-          if (k > EnemyId.Grunt)
-            s.rod([-0.559, y, 0.469], [0.559, y, 0.469], 0.009, coal, Mat.Wood, 0.008, 5);
+          if (studIndex > 0) s.rod([-0.559, y, 0.469], [0.559, y, 0.469], 0.009, coal, Mat.Wood, 0.008, 5);
         }
     });
   s.bind(Head, () => {
@@ -1284,13 +1283,13 @@ function mimic(s: Sculpt, hidden: boolean) {
             8,
             brass,
           );
-          for (let k = 0; k < EnemyId.Shaman; k++) {
-            const x = d * (0.061 + 0.139 * k);
+          for (let tooth = 0; tooth < 4; tooth++) {
+            const x = d * (0.061 + 0.139 * tooth);
             fang(
               s,
               [x, 0.032, 0.799],
               [x, -0.124, 0.835],
-              [x * 0.944, -0.249 + 0.033 * sin(k * 2), 0.79],
+              [x * 0.944, -0.249 + 0.033 * sin(tooth * 2), 0.79],
               0.063,
               bone,
               wood,
@@ -1403,14 +1402,14 @@ function warlord(s: Sculpt, chain: boolean) {
     });
     s.bind(Torso, () => {
       for (const d of sides)
-        for (let k = 0; k < EnemyId.Burrower; k++) {
+        for (let link = 0; link < 6; link++) {
           s.group(
             T(
-              (0.135 + k * 0.084) * d,
-              1.028 + k * 0.058,
-              0.259 - k * 0.026,
+              (0.135 + link * 0.084) * d,
+              1.028 + link * 0.058,
+              0.259 - link * 0.026,
               0,
-              PI / 2 + (k % 2) * 1.31,
+              PI / 2 + (link % 2) * 1.31,
               -0.749 * d,
             ),
             () => {
