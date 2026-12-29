@@ -1,3 +1,4 @@
+import { exposureNames } from '../content/cues';
 import { tickEnemy } from './timers';
 import { ClassId, DefenseId, EnemyId, BossId, ModifierId, ElementId } from '../content/ids';
 import { reactions, defenses, enemies } from '../content';
@@ -201,14 +202,19 @@ export function control(a: Arena, attack: Attack, e: EnemyState, ticks: number) 
   creditControl(a, attack.tower ?? attack.owner, e, previous);
 }
 /** Drop shield and breakable part, interrupt the current cast and extend vulnerability in ticks. */
-export function expose(a: Arena, e: EnemyState, ticks: number, text = 'Guard broken') {
+export function expose(
+  a: Arena,
+  e: EnemyState,
+  ticks: number,
+  cueKind: keyof typeof exposureNames = 'guardBroken',
+) {
   e.exposed = Math.max(ticks, e.exposed);
   e.view.shield = false;
   e.view.part = 0;
   cancelCast(a, e);
   e.cd = Math.max(e.cd, 24);
   e.stunned = Math.max(e.stunned, 23);
-  a.fx('shock', centerOf(e.view), 2.5, 20, { text, element: 3 });
+  a.fx('shock', centerOf(e.view), 2.5, 20, { text: exposureNames[cueKind], cueKind, element: 3 });
 }
 /**
  * Damage an active destructible hazard. Fire deals extra damage to roots. Breaking the last linked
@@ -230,11 +236,11 @@ export function damageZone(a: Arena, attack: Attack, z: Zone, power: number) {
     const siblings = a.zones.some(
       (q) => q.owner === owner && q.kind === z.kind && q.effect.end > a.tick && q.hp > 0,
     );
-    if (!siblings) expose(a, owner, 240, 'Vulnerable');
+    if (!siblings) expose(a, owner, 240, 'vulnerable');
   }
   attack.owner.data.report.support += 25;
   charge(a, attack.owner, 2, 2);
-  a.fx('explosion', z.effect, 1.8, 13, { element: 3, text: 'Interrupted' });
+  a.fx('explosion', z.effect, 1.8, 13, { element: 3, text: 'Interrupted', cueKind: 'interrupted' });
 }
 function knock(a: Arena, e: EnemyState, p: Point, amount: number) {
   if (e.view.boss >= 0 || !amount || e.view.kind === EnemyId.TrainingDummy) return;
@@ -275,7 +281,7 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
   }
   if ((a.has(ModifierId.Volatile) && v.kind !== EnemyId.TrainingDummy) || v.kind === EnemyId.Sapper) {
     const p = at(v);
-    a.fx('warn', p, 3.8, 26, { hostile: true });
+    a.fx('warn', p, 3.8, 26, { hostile: true, cueKind: 'volatile' });
     a.after(26, () => hostileArea(a, p, 3.8, 35));
   }
   if (
@@ -284,7 +290,7 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
     v.boss < 0 &&
     a.foes.some((n) => n.view.kind === EnemyId.Necromancer && n.view.hp > 0 && within(n.view, v, 12))
   ) {
-    const fx = a.fx('mark', a.nav.nearest(v), 1.2, 95, { hostile: true, text: 'Corpse' });
+    const fx = a.fx('mark', a.nav.nearest(v), 1.2, 95, { hostile: true, text: 'Corpse', cueKind: 'corpse' });
     a.zones.push({ kind: 'corpse', effect: fx, hp: 24, due: a.tick + 90, lane: v.lane });
   }
   creditKill(a, e, attack);
@@ -405,10 +411,15 @@ function reactToElement(a: Arena, attack: Attack, e: EnemyState, amount: number,
   if (index < 0) return;
   e.element = 0;
   e.until = 0;
-  const label = reactions[index].name;
-  a.fx('shock', centerOf(e.view), 2.25, 18, { element: k, text: label, owner: attack.owner.view.id });
+  const { name: label, kind: cueKind } = reactions[index];
+  a.fx('shock', centerOf(e.view), 2.25, 18, {
+    element: k,
+    text: label,
+    cueKind,
+    owner: attack.owner.view.id,
+  });
   if (active(attack.owner).classId === ClassId.Alchemist) grantResource(attack.owner, 10);
-  react[reactions[index].kind](a, attack, e, amount, ticks);
+  react[cueKind](a, attack, e, amount, ticks);
 }
 
 type Reaction = (a: Arena, attack: Attack, e: EnemyState, amount: number, ticks: number) => void;
@@ -440,7 +451,7 @@ export function ignite(a: Arena, attack: Attack, p: Point) {
   for (const zone of a.zones)
     if (zone.kind === 'gas' && zone.effect.end > a.tick && within(zone.effect, p, zone.effect.radius)) {
       zone.effect.end = a.tick;
-      a.fx('explosion', zone.effect, 5.6, 18, { element: 1, text: 'Ignited' });
+      a.fx('explosion', zone.effect, 5.6, 18, { element: 1, text: 'Ignited', cueKind: 'ignited' });
       area(a, attack, zone.effect, 5.6, 168, 1);
     }
 }
@@ -532,7 +543,7 @@ function scaleDamage(a: Arena, attack: Attack, e: EnemyState, amount: number, cr
   if (v.frozen && attack.heavy) {
     amount *= 1.7;
     v.frozen = false;
-    a.fx('explosion', v, 2.1, 14, { element: 2, text: 'Shatter' });
+    a.fx('explosion', v, 2.1, 14, { element: 2, text: 'Shatter', cueKind: 'shatter' });
   }
   return amount;
 }

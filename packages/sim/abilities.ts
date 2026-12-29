@@ -104,7 +104,12 @@ function pet(a: Arena, m: Member) {
   const pack = a.foes.filter((e) => e.view.hp > 0 && close(target, e.view, 8));
   const time = Math.round(150 * bonus(stats, 'duration'));
   h.cooldowns[5] = Math.ceil((spec.cooldown * HZ) / bonus(stats, 'petCooldown'));
-  a.fx('summon', at(p, 1.8), 1.2, 18, { element: attack.element, text: spec.ability, owner: p.id });
+  a.fx('summon', at(p, 1.8), 1.2, 18, {
+    element: attack.element,
+    text: spec.ability,
+    cueKind: 'companion',
+    owner: p.id,
+  });
   companions[tool.id]({ a, m, p, attack, power, target, pack, time, stats });
   return null;
 }
@@ -264,6 +269,7 @@ function prepareCast(
     owner: p.id,
     element: attack.element,
     text: skill.name,
+    cueKind: 'ability',
   });
   function impact(
     where: Point,

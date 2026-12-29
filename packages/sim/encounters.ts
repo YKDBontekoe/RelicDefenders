@@ -1,3 +1,4 @@
+import { bossCueNames, hazardCues, type exposureNames } from '../content/cues';
 import { type CatalogTable, EnemyId, ElementId, BossId, RegionId } from '../content/ids';
 import { liftStop } from '../content/lifts';
 import { inField } from '../content/footprint';
@@ -16,7 +17,6 @@ import {
   type Arena,
   type Member,
   type EnemyState,
-  type Zone,
   alive,
   at,
   centerOf,
@@ -115,20 +115,19 @@ export function useControl(a: Arena, m: Member, index: number, socket?: Point) {
 }
 
 /** Persistent marks are visible and can be attacked as independent targets. */
-export function hazard(a: Arena, e: EnemyState, kind: Zone['kind'], where: Point, life: number, hp: number) {
-  const key =
-    kind === 'roots' ? 'anchor' : kind === 'portal' ? 'portal' : kind === 'tether' ? 'tether' : 'anchor';
-  const text =
-    kind === 'roots'
-      ? 'Burn roots'
-      : kind === 'portal'
-        ? 'Close gate'
-        : kind === 'tether'
-          ? 'Break tether'
-          : 'Break anchor';
-  const effect = a.fx(key, a.nav.nearest(where), 1.24, life, {
+export function hazard(
+  a: Arena,
+  e: EnemyState,
+  kind: keyof typeof hazardCues,
+  where: Point,
+  life: number,
+  hp: number,
+) {
+  const { kind: shape, cueKind, text } = hazardCues[kind];
+  const effect = a.fx(shape, a.nav.nearest(where), 1.24, life, {
     hostile: true,
     text,
+    cueKind,
     to: kind === 'portal' ? undefined : centerOf(e.view),
     element: kind === 'roots' ? 4 : kind === 'anchor' ? 2 : 3,
   });
@@ -141,7 +140,7 @@ export function hazard(a: Arena, e: EnemyState, kind: Zone['kind'], where: Point
     lane: e.view.lane,
   });
 }
-function anchors(a: Arena, e: EnemyState, kind: 'roots' | 'anchor' | 'portal' | 'tether') {
+function anchors(a: Arena, e: EnemyState, kind: keyof typeof hazardCues) {
   const v = e.view;
   const count = a.activity.rules.anchors(a.playersAtStart);
   for (let n = 0; n < count; n++) {
@@ -177,7 +176,7 @@ export function tickZones(a: Arena) {
         if (z.kind === 'roots') v.hp = Math.min(v.maxHp, v.hp + Math.floor(v.maxHp * 0.018));
         else {
           const point = z.effect;
-          a.fx('warn', point, 4.1, 26, { hostile: true });
+          a.fx('warn', point, 4.1, 26, { hostile: true, cueKind: 'zonePulse' });
           a.after(26, () => {
             if (e.view.hp > 0 && z.hp > 0 && z.effect.end > a.tick)
               hostileArea(a, point, 4.1, e.attack * 0.62, e, z.kind === 'anchor');
@@ -227,7 +226,7 @@ const regionalHazards: CatalogTable<typeof RegionId, RegionalHazard | null> = {
       if (!op) return;
       const start = point(x, 20);
       const end = point(x, -12);
-      a.fx('wedge', start, 1.7, 34, { to: end, text: 'Ore cart' });
+      a.fx('wedge', start, 1.7, 34, { to: end, text: 'Ore cart', cueKind: 'oreCart' });
       a.after(34, () => {
         a.fx('strike', start, 1.4, 28, { to: end });
         const attack = naturalAttack(op, start);
@@ -253,7 +252,7 @@ const regionalHazards: CatalogTable<typeof RegionId, RegionalHazard | null> = {
         )
           e.slow = 35;
         if (e.view.boss === BossId.MoltenColossus && e.view.phase === 2 && e.exposed <= 0)
-          expose(a, e, 210, 'Shell cooled');
+          expose(a, e, 210, 'shellCooled');
       }
   },
   [RegionId.GalehookIsles]: (a, w) => {
@@ -277,7 +276,7 @@ const regionalHazards: CatalogTable<typeof RegionId, RegionalHazard | null> = {
     ) {
       const lane = Math.floor(a.roll() * a.scene.lanes.length);
       const p = innerGate(w.map, a.scene.lanes[lane]);
-      a.fx('portal', p, 2.1, 55, { hostile: true, text: 'Unstable route' });
+      a.fx('portal', p, 2.1, 55, { hostile: true, text: 'Unstable route', cueKind: 'unstableRoute' });
       a.after(50, () => {
         if (a.world.state !== 0 && a.world.state !== 3 && a.foes.length < 220)
           spawn(a, EnemyId.RiftMage, lane, -1, false, p, true);
@@ -288,7 +287,7 @@ const regionalHazards: CatalogTable<typeof RegionId, RegionalHazard | null> = {
 
 type BossEvent = (a: Arena, e: EnemyState, v: EnemyState['view']) => void;
 interface Encounter {
-  name: string;
+  kind: keyof typeof bossCueNames;
   element: number;
   radius: number;
   time: number;
@@ -296,7 +295,7 @@ interface Encounter {
   shortRange?: boolean;
   hint?: boolean;
   frost?: boolean;
-  counter?: (a: Arena, e: EnemyState, v: EnemyState['view']) => string | undefined;
+  counter?: (a: Arena, e: EnemyState, v: EnemyState['view']) => keyof typeof exposureNames | undefined;
   phase?: BossEvent;
   windup?: BossEvent;
   impact?: (a: Arena, e: EnemyState, v: EnemyState['view'], dest: Point, radius: number) => void;
@@ -329,7 +328,7 @@ function portal(a: Arena, e: EnemyState) {
 // Radius is in metres. The warning and resolved impact share the same row.
 const encounters: CatalogTable<typeof BossId, Encounter> = {
   [BossId.CinderMarshal]: {
-    name: 'Shield charge',
+    kind: 'shieldCharge',
     time: 48,
     radius: 3.6,
     element: ElementId.Fire,
@@ -338,7 +337,7 @@ const encounters: CatalogTable<typeof BossId, Encounter> = {
     impact: charge,
   },
   [BossId.ThornRegent]: {
-    name: 'Thorn burst',
+    kind: 'thornBurst',
     time: 48,
     radius: 4.4,
     element: ElementId.Poison,
@@ -348,29 +347,29 @@ const encounters: CatalogTable<typeof BossId, Encounter> = {
     impact: (a, e) => anchors(a, e, 'roots'),
   },
   [BossId.Millbreaker]: {
-    name: 'Wheel spin',
+    kind: 'wheelSpin',
     time: 102,
     radius: 5.8,
     element: ElementId.Physical,
     hint: true,
     counter: (a, e, v) =>
-      e.purpose === 'Wheel spin' && v.tell && a.world.state & 1 ? 'Wheel jammed' : undefined,
+      e.purposeKind === 'wheelSpin' && v.tell && a.world.state & 1 ? 'wheelJammed' : undefined,
     impact: (_a, e) => {
       e.speed = Math.min(3, e.speed * 1.12);
     },
   },
   [BossId.QuartzMaw]: {
-    name: 'Crystal beam',
+    kind: 'crystalBeam',
     time: 102,
     radius: 3.6,
     element: ElementId.Electricity,
     wedge: true,
     hint: true,
-    counter: (_a, e, v) => (e.purpose === 'Crystal beam' && v.tell ? 'Beam reflected' : undefined),
+    counter: (_a, e, v) => (e.purposeKind === 'crystalBeam' && v.tell ? 'beamReflected' : undefined),
     impact: beam,
   },
   [BossId.RimeMatron]: {
-    name: 'Whiteout',
+    kind: 'whiteout',
     time: 48,
     radius: 5.4,
     element: ElementId.Ice,
@@ -383,7 +382,7 @@ const encounters: CatalogTable<typeof BossId, Encounter> = {
     },
   },
   [BossId.MoltenColossus]: {
-    name: 'Molten fissure',
+    kind: 'moltenFissure',
     time: 48,
     radius: 5.1,
     element: ElementId.Fire,
@@ -391,11 +390,11 @@ const encounters: CatalogTable<typeof BossId, Encounter> = {
     phase: (a, e, v) => {
       if (v.phase === 2 && flood(a, e)) setState(a, a.world.state ^ 1);
     },
-    counter: (a, e, v) => (v.phase === 2 && flood(a, e) ? 'Shell cooled' : undefined),
+    counter: (a, e, v) => (v.phase === 2 && flood(a, e) ? 'shellCooled' : undefined),
     impact: beam,
   },
   [BossId.TempestRoc]: {
-    name: 'Sky dive',
+    kind: 'skyDive',
     time: 64,
     radius: 5,
     element: ElementId.Electricity,
@@ -407,23 +406,23 @@ const encounters: CatalogTable<typeof BossId, Encounter> = {
       Object.assign(v, a.nav.nearest(v));
       recoverLane(a.scene, e);
       e.air = 0;
-      return 'Harpooned';
+      return 'harpooned';
     },
     impact: charge,
   },
   [BossId.PaleAstronomer]: {
-    name: 'Alignment',
+    kind: 'alignment',
     time: 102,
     radius: 7.4,
     element: ElementId.Electricity,
     hint: true,
-    counter: (_a, e, v) => (v.tell && e.purpose === 'Alignment' ? 'Alignment broken' : undefined),
+    counter: (_a, e, v) => (v.tell && e.purposeKind === 'alignment' ? 'alignmentBroken' : undefined),
     impact: (_a, _e, v) => {
       v.hp = Math.min(v.maxHp, v.hp + Math.round(0.032 * v.maxHp));
     },
   },
   [BossId.ChainSovereign]: {
-    name: 'Chain pull',
+    kind: 'chainPull',
     time: 48,
     radius: 5.2,
     element: ElementId.Physical,
@@ -444,7 +443,7 @@ const encounters: CatalogTable<typeof BossId, Encounter> = {
     },
   },
   [BossId.RiftArchitect]: {
-    name: 'Rift collapse',
+    kind: 'riftCollapse',
     time: 48,
     radius: 5.7,
     element: ElementId.Poison,
@@ -457,7 +456,7 @@ const encounters: CatalogTable<typeof BossId, Encounter> = {
     counter: (a, e) => {
       if (a.world.state !== 0 && a.world.state !== 3) return;
       for (const zone of a.zones) if (zone.owner === e) zone.effect.end = a.tick;
-      return 'Portals synchronized';
+      return 'portalsSynchronized';
     },
     impact: (a, e, _v, dest) => hazard(a, e, 'portal', dest, 200, 155),
   },
@@ -530,7 +529,8 @@ export function bossTell(a: Arena, e: EnemyState, target: Point) {
   const encounter = encounters[b];
   if (encounter.shortRange && !within(v, target, 14)) return;
   const { time, radius, wedge, element } = encounter;
-  e.purpose = encounter.name;
+  e.purposeKind = encounter.kind;
+  e.purpose = bossCueNames[encounter.kind];
   e.target = at(target);
   e.casts++;
   v.tell = time;
@@ -540,6 +540,7 @@ export function bossTell(a: Arena, e: EnemyState, target: Point) {
     to: wedge ? e.target : undefined,
     hostile: true,
     text: e.purpose,
+    cueKind: encounter.kind,
     element,
   });
   if (encounter.hint) a.announce(maps[b].counter, time);
@@ -558,7 +559,7 @@ export function bossImpact(a: Arena, e: EnemyState) {
   hostileArea(a, dest, radius, e.attack * 1.2, e, !!frost);
   if (a.config.difficulty >= 3 || v.phase === 3) {
     const flank = plus(dest, direction(v.yaw + Math.PI / 2), 5);
-    a.fx('warn', flank, 3.8, 34, { hostile: true });
+    a.fx('warn', flank, 3.8, 34, { hostile: true, cueKind: 'flank' });
     a.after(34, () => hostileArea(a, flank, 3.8, e.attack * 0.75, e, !!frost));
   }
 }
