@@ -31,10 +31,6 @@ export async function blocked(tx: Tx, id: string, target: string) {
   return rows.length > 0;
 }
 export async function getSocial(tx: Tx, id: string, realm: Realm): Promise<Social> {
-  const links = await tx.select().from(db.relations).where(addressed(id));
-  const omit = new Set(
-    links.filter((e) => e.state === 'blocked').map((e) => (e.target === id ? e.owner : e.target)),
-  );
   const messages = await tx
     .select()
     .from(db.messages)
@@ -46,22 +42,6 @@ export async function getSocial(tx: Tx, id: string, realm: Realm): Promise<Socia
     )
     .orderBy(desc(db.messages.created))
     .limit(100);
-  const ids = new Set<string>([id]);
-  for (const row of [...messages, ...links]) {
-    ids.add(row.owner);
-    ids.add(row.target);
-  }
-  const players = await tx
-    .select()
-    .from(db.players)
-    .where(inArray(db.players.id, [...ids]));
-  const contacts = new Map(players.map((p) => [p.id, person(p)]));
-  requireRule(contacts.has(id), 'Unknown player.');
-  const party = (uid: string): Person => contacts.get(uid)!;
-  const parties = (state: string, inbound = false) =>
-    links
-      .filter((l) => l.state === state && (inbound ? l.target : l.owner) === id)
-      .map((l) => party(inbound ? l.owner : l.target));
   const trades = await tx
     .select()
     .from(db.trades)
@@ -78,6 +58,28 @@ export async function getSocial(tx: Tx, id: string, realm: Realm): Promise<Socia
     .innerJoin(db.realms, and(eq(db.realms.owner, db.listings.owner), eq(db.realms.realm, db.listings.realm)))
     .where(eq(db.listings.realm, realm))
     .orderBy(desc(db.listings.expires));
+  // Idle polls run at READ COMMITTED without the market lock. Apply the
+  // block list after reading all peer data, including concurrent listings.
+  const links = await tx.select().from(db.relations).where(addressed(id));
+  const omit = new Set(
+    links.filter((e) => e.state === 'blocked').map((e) => (e.target === id ? e.owner : e.target)),
+  );
+  const ids = new Set<string>([id]);
+  for (const row of [...messages, ...links]) {
+    ids.add(row.owner);
+    ids.add(row.target);
+  }
+  const players = await tx
+    .select()
+    .from(db.players)
+    .where(inArray(db.players.id, [...ids]));
+  const contacts = new Map(players.map((p) => [p.id, person(p)]));
+  requireRule(contacts.has(id), 'Unknown player.');
+  const party = (uid: string): Person => contacts.get(uid)!;
+  const parties = (state: string, inbound = false) =>
+    links
+      .filter((l) => l.state === state && (inbound ? l.target : l.owner) === id)
+      .map((l) => party(inbound ? l.owner : l.target));
   const season = realm === 'eternal' ? 'eternal' : await activeSeason(tx);
   const history = await tx
     .select({ name: db.transfers.name, price: db.transfers.price, created: db.transfers.created })
@@ -92,7 +94,7 @@ export async function getSocial(tx: Tx, id: string, realm: Realm): Promise<Socia
     incoming: parties('requested', true),
     outgoing: parties('requested'),
     blocked: parties('blocked'),
-    trades: trades.map((t) => t.data),
+    trades: trades.filter((t) => !omit.has(t.owner) && !omit.has(t.target)).map((t) => t.data),
     listings: listings
       .filter((l) => !omit.has(l.owner))
       .map((l) => ({ ...l.data, shop: l.shop, owner: { ...l.data.owner, name: l.name } })),

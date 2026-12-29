@@ -52,6 +52,8 @@ void test('account routes reject additional keys and enforce linked and recent a
     assert.deepEqual(authRequest(path, body, () => '').data, body);
     assert.throws(() => authRequest(path, { ...body, extra: true }, () => ''));
   }
+  const noRevocation = { ...valid['change-password'], revokeOtherSessions: false };
+  assert.throws(() => authRequest('change-password', noRevocation, () => ''));
   assert.equal(linkedOnly('two-factor/disable'), true);
   assert.equal(needsRecent('passkey/delete-passkey', new Date(0)), true);
   assert.throws(() => authRequest('unknown', {}, () => ''));
