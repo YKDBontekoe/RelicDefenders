@@ -24,21 +24,29 @@ import type {
   Tower,
 } from './types';
 
+/** Copy a world point, optionally offsetting its height by dy metres. Discard live entity fields. */
 export const at = (p: Point, dy = 0): Point => ({ x: p.x, y: p.y + dy, z: p.z });
+/** Return horizontal yaw from a to b in radians, measured from positive Z towards positive X. */
 export const toward = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z);
+/** Wrap the signed difference a minus b to the shortest turn in radians across the ±π seam. */
 export const deltaAngle = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+/** Convert a percentage into a bounded multiplier. A missing stat contributes zero percent. */
 export const bonus = (stats: Stats, key: Stat, min = 0.2, max = 6) =>
   clamp(1 + (stats[key] ?? 0) / 100, min, max);
+/** Add stat contributions by key into a fresh record. Apply caps after all sources are combined. */
 export function combine(...sources: (Stats | undefined)[]): Stats {
   const out: Stats = {};
   for (const s of sources)
     if (s) for (const stat of Object.keys(s) as Stat[]) out[stat] = (out[stat] ?? 0) + (s[stat] ?? 0);
   return out;
 }
+/** Look up enemy or boss dimensions in metres. Training dummies use the fallback dimensions. */
 export function geometryOf(enemy: Enemy) {
   return enemy.boss >= 0 ? maps[enemy.boss] : (enemies[enemy.kind] ?? { height: 1.8, radius: 0.5 });
 }
+/** Aim just above half the target’s height using its catalog dimensions and current foot position. */
 export const centerOf = (enemy: Enemy) => at(enemy, geometryOf(enemy).height * 0.54);
+/** Create independent counters and history arrays for a newly joined player. */
 export const blankReport = (): Report => ({
   deployments: [],
   damage: 0,
@@ -57,6 +65,7 @@ type Earnings = Pick<
   Reward,
   'xp' | 'gold' | 'essence' | 'crystals' | 'valor' | 'weapons' | 'defenses' | 'kills' | 'bosses' | 'secrets'
 >;
+/** Start a fresh set of incremental awards, leaving the previous grant’s arrays and counters intact. */
 export const earnings = (): Earnings => ({
   gold: 0,
   essence: 0,
@@ -69,7 +78,12 @@ export const earnings = (): Earnings => ({
   bosses: [],
   secrets: [],
 });
+/** Stop movement and release actions without changing the last acknowledged sequence or look angles. */
 export const still = (p: Player): Input => ({ seq: p.ack, x: 0, z: 0, pitch: p.pitch, yaw: p.yaw });
+/**
+ * Server state for one seat. Only `view` belongs in the public player list. The loot stream and
+ * request history survive a temporary disconnect. Reconnecting clears queued inputs.
+ */
 export interface Member {
   view: Player;
   decor?: readonly Decoration[];
@@ -110,11 +124,19 @@ export interface Member {
   budgetTick: number;
   earned: boolean;
 }
+/** Return the live hero at the selected deck index. The deck must contain that slot. */
 export const active = (m: Member) => m.view.deck[m.view.active];
+/** Resolve the active hero’s combat build using the same index as the public deck. */
 export const buildOf = (m: Member) => m.build[m.view.active];
+/** Select the current weapon tool from the active build by slot, independent of its catalog ID. */
 export const equipped = (m: Member) => buildOf(m).weapons[active(m).weapon];
+/** Apply any active slow. Treat the result as read-only because it may alias the build’s stats. */
 export const movementStats = (m: Member) =>
   m.slow > 0 ? combine(buildOf(m).stats, { move: -45 }) : (buildOf(m).stats ?? {});
+/**
+ * Resolve effective range in metres and full arc in radians for a valid defense kind. Guidance can
+ * widen directional arcs up to one complete turn.
+ */
 export function defenseProfile(kind: number, stats: Stats, element = defenses[kind].element) {
   const spec = defenses[kind];
   const arc =
@@ -123,6 +145,7 @@ export function defenseProfile(kind: number, stats: Stats, element = defenses[ki
       : Math.min(2 * Math.PI, (spec.arc * Math.PI) / 180 + Math.min(4, stats.homing ?? 0) * 0.3);
   return { kind, range: spec.range * bonus(stats, 'towerRange'), arc, element };
 }
+/** Rebuild private mana costs, placement data and movement modifiers after the active build changes. */
 export function refreshPrivate(m: Member) {
   const build = buildOf(m);
   m.data.costs = build.defenses.map((t) =>
@@ -134,6 +157,10 @@ export function refreshPrivate(m: Member) {
   m.data.mobility = build.mobility ?? [];
   m.data.stats = movementStats(m);
 }
+/**
+ * Server state for a tower. Retain the builder and placement stats after a hero swap. `due` and
+ * summon expiry are absolute ticks. `boost` counts remaining ticks.
+ */
 export interface Structure {
   view: Tower;
   owner: Member;
@@ -144,6 +171,7 @@ export interface Structure {
   cadence?: Cadence;
   expires: number;
 }
+/** An assist can credit a player directly or a permanent defense and its owner. */
 export type Supporter = Member | Structure;
 /** A faster cooldown is an assist only if the next attack actually fires early. */
 interface Cadence {
@@ -169,6 +197,7 @@ export function rallyAt(a: Arena, point: Point, base: number) {
   }
   return best;
 }
+/** Find or create the builder’s cumulative row by defense kind. Mutating it updates the run report. */
 export function defenseReport(t: Structure) {
   const rows = (t.owner.data.report.deployments ??= []);
   let row = rows.find((d) => d.kind === t.view.kind);
@@ -178,6 +207,10 @@ export function defenseReport(t: Structure) {
   }
   return row;
 }
+/**
+ * Server AI state for a public foe. Keep navigation, cast targets and damage sources private. Status
+ * countdowns run in ticks and the linked warning belongs to the current cast.
+ */
 export interface EnemyState {
   view: Enemy;
   speed: number;
@@ -250,6 +283,10 @@ export interface Attack {
   strip?: number;
   stun?: number;
 }
+/**
+ * Server projectile state. Age and duration use ticks, splash radius uses metres and pierced tracks
+ * prior targets. Keep the originating attack for delayed attribution.
+ */
 export interface Shell {
   view: Projectile;
   attack?: Attack;
@@ -263,6 +300,7 @@ export interface Shell {
   bounces: number;
   remote: boolean;
 }
+/** Server hazard linked to a timed public effect. Its owner may disappear before the effect ends. */
 export interface Zone {
   effect: Effect;
   attack?: Attack;
@@ -272,6 +310,7 @@ export interface Zone {
   due: number;
   lane: number;
 }
+/** Queued wave entry. `due` counts ticks from the start of combat for this wave. */
 export interface Spawn {
   due: number;
   kind: number;
@@ -279,11 +318,16 @@ export interface Spawn {
   boss: number;
   elite: boolean;
 }
+/** Count participating seats, including disconnected reservations and excluding extracted players. */
 export const playerCount = (a: Arena) =>
   a.members.size - [...a.members.values()].filter((m) => m.view.state === 'extracted').length;
+/** Include downed, dead and disconnected members until they extract or leave the mission. */
 export const inPlay = (m: Member) => m.view.state !== 'extracted';
+/** Check the combat state only. The caller must separately check connection and input eligibility. */
 export const alive = (m: Member) => m.view.state === 'alive';
+/** Test inclusive three-dimensional distance against a nonnegative radius in metres. */
 export const close = (a: Point, b: Point, r: number) => dist2(a, b) <= r * r;
+/** Test inclusive horizontal distance in metres, ignoring elevation when following a lane. */
 export const within = (a: Point, b: Point, r: number) => distance2(a, b) <= r * r;
 const wavesFor = (map: number, mode: number) =>
   mode === 7 || mode === 6 || mode === 1

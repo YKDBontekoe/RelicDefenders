@@ -28,6 +28,10 @@ import { creditKill } from './rewards';
 import { clamp, dist2, HZ } from './move';
 import type { Tool } from './types';
 
+/**
+ * Capture the active hero slot, tool, origin and combined stats at launch. Child hits must share the
+ * same mutable budget even when they resolve after the player switches heroes.
+ */
 export function originAttack(
   m: Member,
   source: Attack['source'],
@@ -66,6 +70,10 @@ function breakTower(a: Arena, t: Structure) {
     area(a, attack, v, 5, defenses[15].damage * (1 + 0.45 * v.tier) * bonus(t.stats, 'towerDamage'));
   }
 }
+/**
+ * Round incoming loss up before deciding whether a tower breaks. A working wall can reflect against
+ * the supplied attacker. Skip training, temporary and already destroyed defenses.
+ */
 export function hurtTower(a: Arena, t: Structure, damage: number, attacker?: EnemyState) {
   const v = t.view;
   if (v.hp <= 0 || v.temporary || a.training) return;
@@ -90,6 +98,10 @@ export function hurtTower(a: Arena, t: Structure, damage: number, attacker?: Ene
   if (v.hp <= loss) breakTower(a, t);
   else v.hp -= loss;
 }
+/**
+ * Apply a hostile blast in metres to players, defenses and Heartstones with target-specific padding.
+ * The optional frost effect slows players who are inside and not dodging.
+ */
 export function hostileArea(
   a: Arena,
   p: Point,
@@ -149,6 +161,10 @@ function hostileTargets(
 /** Credit only newly covered control time. Freezing a foe who is already
  * rooted must not count the same seconds twice, even across two owners. */
 export const controlWindow = (e: EnemyState) => Math.max(e.stunned, e.rooted, e.slow, e.taunt);
+/**
+ * Compare the current control window with its previous length in ticks. Credit only newly covered
+ * time on a living target, including deployment credit for permanent towers.
+ */
 export function creditControl(a: Arena, source: Supporter, e: EnemyState, previous: number) {
   const added = controlWindow(e) - previous;
   if (added <= 0 || e.view.hp <= 0) return;
@@ -160,11 +176,16 @@ export function creditControl(a: Arena, source: Supporter, e: EnemyState, previo
   m.data.report.control += added;
   charge(a, m, 2, added / 100);
 }
+/** End the linked warning at this tick and clear the windup. Independent hazards remain active. */
 export function cancelCast(a: Arena, e: EnemyState) {
   if (e.warning) e.warning.end = a.tick;
   e.warning = undefined;
   e.view.tell = 0;
 }
+/**
+ * Apply a stun duration in ticks adjusted for bosses and elites. Interrupt a non-boss windup and
+ * credit only the extra time covered by control.
+ */
 export function control(a: Arena, attack: Attack, e: EnemyState, ticks: number) {
   if (ticks <= 0) return;
   if (e.view.boss >= 0) ticks = Math.ceil(ticks * 0.22);
@@ -177,6 +198,7 @@ export function control(a: Arena, attack: Attack, e: EnemyState, ticks: number) 
   }
   creditControl(a, attack.tower ?? attack.owner, e, previous);
 }
+/** Drop shield and breakable part, interrupt the current cast and extend vulnerability in ticks. */
 export function expose(a: Arena, e: EnemyState, ticks: number, text = 'Guard broken') {
   e.exposed = Math.max(ticks, e.exposed);
   e.view.shield = false;
@@ -186,6 +208,10 @@ export function expose(a: Arena, e: EnemyState, ticks: number, text = 'Guard bro
   e.stunned = Math.max(e.stunned, 23);
   a.fx('shock', centerOf(e.view), 2.5, 20, { text, element: 3 });
 }
+/**
+ * Damage an active destructible hazard. Fire deals extra damage to roots. Breaking the last linked
+ * anchor, root or tether of its kind can expose its living owner.
+ */
 export function damageZone(a: Arena, attack: Attack, z: Zone, power: number) {
   if (z.effect.end <= a.tick || z.hp <= 0 || z.kind === 'gas' || z.kind === 'rupture') return;
   const fire = z.kind === 'roots' && attack.element === 1;
@@ -397,6 +423,7 @@ function status(a: Arena, attack: Attack, e: EnemyState, depth: number, amount: 
       break;
   }
 }
+/** Consume each active gas zone covering the point in XZ before applying its secondary blast. */
 export function ignite(a: Arena, attack: Attack, p: Point) {
   for (const zone of a.zones)
     if (zone.kind === 'gas' && zone.effect.end > a.tick && within(zone.effect, p, zone.effect.radius)) {
@@ -468,6 +495,11 @@ function impactPoint(e: EnemyState, attack: Attack, trace?: Contact) {
     point: { x: center.x - x * s, y: center.y - y * s, z: center.z - z * s },
   };
 }
+/**
+ * Resolve a single contact and return HP removed from this target. Dead, immune, over-depth or
+ * exhausted attacks return zero. An accepted contact spends budget even if a boss phase threshold
+ * prevents damage. Secondary contacts share the budget and skip the critical roll.
+ */
 export function hit(
   a: Arena,
   attack: Attack,
@@ -619,6 +651,10 @@ export function hit(
   }
   return amount;
 }
+/**
+ * Scale the blast radius in metres and visit foes in arena order while hit budget remains. Only a
+ * primary blast can ignite gas or directly damage nearby zones.
+ */
 export function area(a: Arena, attack: Attack, p: Point, radius: number, power: number, depth = 0) {
   const r = radius * bonus(attack.stats, 'splash', 0.4, 2.2);
   if (attack.element === 1 && depth === 0) ignite(a, attack, p);
@@ -629,6 +665,10 @@ export function area(a: Arena, attack: Attack, p: Point, radius: number, power: 
   }
   if (!depth) for (const z of a.zones) if (close(p, z.effect, r + 1)) damageZone(a, attack, z, power);
 }
+/**
+ * Jump to the nearest unused living foe strictly within range in metres. Stop when no target
+ * qualifies or the shared budget runs out. Each hop retains 86 percent of the previous power.
+ */
 export function chain(
   a: Arena,
   attack: Attack,

@@ -18,6 +18,10 @@ function pressure(a: Arena) {
     (endless ? 1 + Math.max(0, a.world.wave - 5) * 0.11 : 1)
   );
 }
+/**
+ * Register a foe and its public view, scaling health from the party size at wave start. Supply a
+ * valid lane, explicit spawn point or training target. Boss IDs select the introduction.
+ */
 export function spawn(
   a: Arena,
   kind: number,
@@ -110,6 +114,10 @@ export function spawn(
   } else if (!dummy) a.fx('portal', start, 1, 14, { hostile: true });
   return foe;
 }
+/**
+ * Replace practice targets and clear flying projectiles and delayed actions. Return null on success
+ * or a rejection outside Headquarters. Kind 20 selects the target dummy.
+ */
 export function training(a: Arena, kind: number) {
   if (!a.training) return 'Practice targets only exist in the fortress.';
   a.foes.length = 0;

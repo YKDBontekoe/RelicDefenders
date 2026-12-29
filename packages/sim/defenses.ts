@@ -28,6 +28,10 @@ import { improveCost, repairCost, sellValue, validateOperation, validatePlacemen
 import { attract, provoke } from './abilities';
 
 type BuildAction = Extract<Action, { type: 'place' | 'sell' | 'move' | 'upgrade' | 'repair' | 'target' }>;
+/**
+ * Apply a placement or management command. Return the failed rule or null on success. A move keeps
+ * the existing build stats and clears the previous activation at the old location.
+ */
 export function build(a: Arena, m: Member, c: BuildAction): string | null {
   const v = m.view;
   if (c.type === 'place') {
@@ -256,6 +260,10 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
   if (used || t.evolution === 2 || t.evolution === 3 || t.element) t.activated = a.tick;
   if (used) a.fx('ring', t, t.range, 14, { owner: t.owner, tower: t.id, element: t.element });
 }
+/**
+ * Advance defense timers, expire summons and resolve due attacks and services in placement order.
+ * Leave destroyed structures for the arena sweep.
+ */
 export function runDefenses(a: Arena) {
   for (const structure of a.structures) {
     const t = structure.view;

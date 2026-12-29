@@ -73,6 +73,10 @@ function contacts(a: Arena, from: Point, d: Point, range: number, padding = 0) {
   }
   return hits.sort((x, y) => x.t - y.t);
 }
+/**
+ * Point from the first position to the second. Floor the divisor at one millimetre so identical
+ * positions yield a zero vector and very short displacements remain bounded.
+ */
 export function normalize(from: Point, to: Point) {
   const len = Math.max(0.001, Math.sqrt(dist2(from, to)));
   return { x: (to.x - from.x) / len, y: (to.y - from.y) / len, z: (to.z - from.z) / len };
@@ -92,6 +96,10 @@ function seek(a: Arena, origin: Point, d: Point, range: number, angle = 0.12) {
   }
   return result;
 }
+/**
+ * Resolve aim in metres using a visible target, terrain hit or bounded forward point. Ground aiming
+ * can move an off-field result to the nearest navigable position.
+ */
 export function aimPoint(a: Arena, m: Member, range: number, ground = true) {
   const p = m.view;
   const origin = at(p, 1.35);
@@ -106,6 +114,10 @@ export function aimPoint(a: Arena, m: Member, range: number, ground = true) {
   if (ground && !lock && !inField(a.scene, dest.x, dest.z)) return a.nav.nearest(dest);
   return dest;
 }
+/**
+ * Trace a shot along a unit direction, stopping at terrain. Resolve contacts in distance order and
+ * reduce damage after each penetration. Range and optional blast radius use metres.
+ */
 export function shoot(
   a: Arena,
   attack: Attack,
@@ -322,6 +334,10 @@ function melee(a: Arena, attack: Attack, power: number, range: number, alt: bool
   });
 }
 
+/**
+ * Process one input tick for the active weapon. Only a discharge updates `lastShot`. A draw, shield
+ * raise or remote detonation can consume the input without spending ammunition.
+ */
 export function fire(a: Arena, m: Member, frame: Input) {
   if (!(a.inBattle || a.training) || m.view.state === 'dead' || !inPlayState(m)) return;
   const h = active(m),

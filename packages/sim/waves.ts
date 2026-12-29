@@ -7,6 +7,7 @@ import { bodyAt, HZ } from './move';
 import { closeWave, settle } from './rewards';
 import { spawn } from './spawn';
 
+/** Return connected participants eligible for readiness, excluding players who extracted. */
 export function voters(a: Arena) {
   return [...a.members.values()].filter((m) => m.view.connected && inPlay(m));
 }
@@ -34,6 +35,10 @@ function nextRegion(a: Arena, preferred: number, avoid?: number) {
   return fallback;
 }
 
+/**
+ * Build seeded safe and risky Expedition choices from shared clears. Reset votes if choices change.
+ * Throws when a required unvisited region is unavailable.
+ */
 export function planRoutes(a: Arena) {
   const w = a.world;
   if (a.mode === 3 && a.stage < 2) {
@@ -132,6 +137,10 @@ export function prepare(a: Arena) {
   w.toSpawn = list.length;
   if (a.modifier >= 0) a.announce('Wave modifier · ' + modifiers[a.modifier].name);
 }
+/**
+ * Publish safe then risky vote counts. Retain votes from disconnected seats until they leave or
+ * extract. An undecided player contributes to neither count.
+ */
 export function voteRoutes(a: Arena) {
   const votes = [0, 0];
   for (const m of a.members.values())
@@ -153,6 +162,10 @@ function start(a: Arena) {
       (a.modifier >= 0 ? ' · ' + modifiers[a.modifier].name : ''),
   );
 }
+/**
+ * Advance preparation one tick and start combat on timeout or a strict connected majority. The first
+ * raid wave requires four connected participants.
+ */
 export function checkReady(a: Arena) {
   const w = a.world;
   if (w.phase !== 'prep') return;
@@ -161,6 +174,10 @@ export function checkReady(a: Arena) {
   if (w.remaining > 0) w.remaining--;
   if (w.remaining === 0 || online.filter((m) => m.view.ready).length > online.length / 2) start(a);
 }
+/**
+ * Advance wave and battle clocks one tick. Spawn due entries in queue order up to the foe limit,
+ * leaving excess entries queued for later steps.
+ */
 export function spawnWave(a: Arena) {
   a.waveTime++;
   a.battleTime++;
@@ -182,6 +199,10 @@ export function spawnWave(a: Arena) {
   w.toSpawn = a.queue.length;
   for (const o of w.objectives) if (o.hit > 0) o.hit--;
 }
+/**
+ * Enter a terminal phase and settle each participating seat. Repeated calls leave the first
+ * result and its queued rewards unchanged.
+ */
 export function finish(a: Arena, victory: boolean) {
   if (a.world.phase === 'victory' || a.world.phase === 'defeat') return;
   a.world.phase = victory ? 'victory' : 'defeat';
@@ -220,6 +241,10 @@ function advanceRegion(a: Arena) {
     }
   a.lastControl = -Infinity;
 }
+/**
+ * Check defeat before victory. Wait for queued foes, portals and corpses before closing a wave.
+ * Settle the final wave or prepare the next one, changing region when required.
+ */
 export function resolveWave(a: Arena) {
   const w = a.world;
   if (

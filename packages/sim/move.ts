@@ -3,17 +3,24 @@ import type { Decoration } from '../progression/types';
 import { box, decorBoxes, defenseBox, mapProps } from '../content/props';
 import { waterAt, beneath, floorAt, type Layout, type Point, type Solid } from '../content/layout';
 
+/** Fixed simulation steps per second, shared by authoritative movement and client prediction. */
 export const HZ = 30;
+/** Limit a numeric value to inclusive bounds. Callers must supply ordered limits and a valid number. */
 export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+/** Squared horizontal separation in square metres. Ignores height, including on stacked walkways. */
 export const distance2 = (a: Pick<Point, 'x' | 'z'>, b: Pick<Point, 'x' | 'z'>) =>
   (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+/** Squared three-dimensional separation in square metres. Compare against a squared range. */
 export const dist2 = (a: Point, b: Point) => distance2(a, b) + (a.y - b.y) ** 2;
+/** Unit look vector from yaw and pitch in radians. Zero faces positive Z and positive pitch looks up. */
 export function direction(yaw: number, pitch = 0) {
   return { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) };
 }
+/** Return p translated by v times s. With a unit direction, s is the travel distance in metres. */
 export function plus(p: Point, v: Point, s = 1): Point {
   return { x: p.x + v.x * s, y: p.y + v.y * s, z: p.z + v.z * s };
 }
+/** Create a grounded, stationary body at a valid spawn in metres with fresh input and dodge state. */
 export function bodyAt(p: Point): Body {
   return {
     x: p.x,
@@ -137,6 +144,10 @@ function translate(
     } else b[axis] = s[axis] + Math.sign(delta) * (edge + 0.0001);
   }
 }
+/**
+ * Sweep the body in place by dx and dz metres, resolving X then Z in short steps. Return the nearby
+ * solids for vertical resolution. The sweep itself advances no simulation clock.
+ */
 export function slideBody(
   b: Body,
   scene: Layout,

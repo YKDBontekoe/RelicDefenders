@@ -50,14 +50,21 @@ export type Stat =
   | 'echoes'
   | 'chainOnCrit'
   | 'summonOnCrit';
+/** Sparse modifiers from the build. A missing stat adds zero before the relevant cap or multiplier. */
 export type Stats = Partial<Record<Stat, number>>;
+/** Movement skill requested by a held input. The active hero must have the corresponding unlock. */
 export type Mobility = 'airDash' | 'wallRun' | 'glide' | 'grapple' | 'slam' | 'teleport';
+/** One slot in a combat build. Resolve `id` in the slot’s catalog and apply its own stat bonuses. */
 export interface Tool {
   id: number;
   element?: number;
   stats?: Stats;
   skin?: number;
 }
+/**
+ * Server projection of one equipped hero. The order of weapons and defenses defines command slots.
+ * Keep owned item IDs and unequipped inventory outside the mission.
+ */
 export interface HeroBuild {
   id: string;
   name: string;
@@ -73,6 +80,10 @@ export interface HeroBuild {
   mobility?: Mobility[];
 }
 
+/**
+ * Run identity and starting rules supplied by the server. Keep the initial map and chosen mode here
+ * even when travel changes the live map or a Daily selects another activity.
+ */
 export interface Config {
   /** UUID supplied by the authoritative server. */
   runId: string;
@@ -97,6 +108,10 @@ export interface Loot {
   /** Eligibility for restricted trades. */
   party: string[];
 }
+/**
+ * One player’s grant for an idempotent settlement. Keep the key and original rolls on retry.
+ * Currency and XP are incremental. The report spans the run. `seconds` is combat time rounded up.
+ */
 export interface Reward {
   /** Unique settlement key within player and run. */
   key: string;
@@ -125,6 +140,7 @@ export interface Reward {
   seconds: number;
   partySize: number;
 }
+/** One builder’s totals by defense kind. `spent` tracks mana and `control` counts ticks. */
 export interface DefenseReport {
   kind: number;
   placed: number;
@@ -138,6 +154,10 @@ export interface DefenseReport {
   /** Newly applied crowd control in ticks. */
   control?: number;
 }
+/**
+ * Run totals for one player. Direct and defense damage occupy separate timeline columns. Boss damage
+ * can overlap either column, so adding it again would double count hits.
+ */
 export interface Report {
   /** All deployed defenses, including those sold, destroyed or left in an earlier region. */
   deployments?: DefenseReport[];
@@ -162,6 +182,10 @@ const coord = n.min(-128).max(128);
 const yaw = n.min(-100000).max(100000);
 const slot = i.max(3);
 const key = z.string().min(1).max(100);
+/**
+ * Parse a bounded run configuration. Reject extra fields, duplicate modifiers and incompatible map
+ * and mode pairs. Party eligibility is checked separately at admission.
+ */
 export const configSchema = z
   .strictObject({
     runId: key,
@@ -198,10 +222,15 @@ export const inputSchema = z.strictObject({
   /** Special mobility skill held. */
   moveSkill: z.enum(['airDash', 'wallRun', 'glide', 'grapple', 'slam', 'teleport']).optional(),
 });
+/** One sequenced movement sample. Axes are normalized to −1 through 1 and look angles use radians. */
 export type Input = z.infer<typeof inputSchema>;
 const pos = { x: coord, z: coord };
 const build = { ...pos, y: coord, yaw, surface: z.enum(['ground', 'wall', 'ceiling']).optional() };
 const requestId = key;
+/**
+ * Validate discrete commands by type. Bound slots, world coordinates in metres and the number of
+ * drawing points. The mission still checks the current phase, ownership and available resources.
+ */
 export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), requestId, slot }),
   z.strictObject({ type: z.literal('weapon'), requestId, slot: i.max(1) }),
@@ -224,7 +253,12 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('visit'), requestId, facility: i.max(11) }),
   z.strictObject({ type: z.literal('dismiss'), requestId }),
 ]);
+/** One discrete command. Reuse `requestId` on retry so the seat can replay a cached result. */
 export type Action = z.infer<typeof actionSchema>;
+/**
+ * Shared movement state for simulation and prediction. Positions use metres, velocities metres per
+ * second and angles radians. Preserve held flags across steps to detect new presses.
+ */
 export interface Body extends Point {
   yaw: number;
   pitch: number;
@@ -241,6 +275,10 @@ export interface Body extends Point {
   /** Edge flags retained for held buttons. */
   held: number;
 }
+/**
+ * Public deck entry. The weapon index selects matching ammo and capacity slots. Reload, fire and
+ * draw are tick counters. A missing companion uses pet ID −1.
+ */
 export interface Hero {
   id: string;
   name: string;
@@ -271,6 +309,10 @@ export interface Hero {
   draw: number;
   block: boolean;
 }
+/**
+ * Public seat state. `active` indexes the deck and `ack` identifies the last consumed input.
+ * Connection status is independent of being alive, down, dead or extracted.
+ */
 export interface Player extends Body {
   id: string;
   name: string;
@@ -295,6 +337,10 @@ export interface Player extends Body {
     interval: number;
   };
 }
+/**
+ * Placed defense in world metres. `owner` identifies the player and `hero` the original builder.
+ * Placement yaw and live aim use radians. `spent` tracks mana for the sale refund.
+ */
 export interface Tower extends Point {
   id: number;
   owner: string;
@@ -322,6 +368,10 @@ export interface Tower extends Point {
   repair?: number;
   temporary: boolean;
 }
+/**
+ * Public foe state. `kind` and `boss` select separate catalogs. `tell` counts windup ticks
+ * remaining, while `hit` is a transient flash timer. Neither counter establishes damage dealt.
+ */
 export interface Enemy extends Point {
   id: number;
   kind: number; // -1 for bosses, 20 training dummy
@@ -342,6 +392,10 @@ export interface Enemy extends Point {
   tell: number; // windup ticks left
   hit: number; // hit flash ticks left
 }
+/**
+ * A timed visual cue in world metres. Start and end are absolute ticks. A warning can be cancelled.
+ * Read victim and packed impact on confirmed contacts before showing hit feedback.
+ */
 export interface Effect extends Point {
   id: number;
   kind:
@@ -394,6 +448,7 @@ export interface Effect extends Point {
   impact?: number;
   text?: string;
 }
+/** Public shell pose in metres and velocity in metres per second. The server resolves collisions. */
 export interface Projectile extends Point {
   id: number;
   kind: 'rocket' | 'grenade' | 'arrow' | 'orb' | 'shell';
@@ -403,16 +458,23 @@ export interface Projectile extends Point {
   element: number;
   hostile: boolean;
 }
+/** A Heartstone in the current region. A hit starts a flash in ticks. Zero HP ends the defense. */
 export interface Objective extends Point {
   hp: number;
   maxHp: number;
   hit: number;
 }
+/** Party ping or drawing. Points lie on the XZ plane in metres and end is the expiration tick. */
 export interface Signal {
   owner: string;
   points: { x: number; z: number }[];
   end: number;
 }
+/**
+ * Public baseline for one mission tick. `map` follows region changes and `activity`
+ * resolves Daily rules. Keep private drops and account data out. Apply patches
+ * without mutating earlier render samples.
+ */
 export interface Snapshot {
   previousMaps?: { map: number; state: number; heat: number[] }[];
   activity?: number;
@@ -449,9 +511,11 @@ export interface Snapshot {
   heat: number[];
   reports: Record<string, Report>;
 }
+/** An uncollected private roll at a world position in metres. Only its recipient may claim `loot.id`. */
 export interface Drop extends Point {
   loot: Loot;
 }
+/** Describe the range in metres, full firing arc and element of an equipped defense before placement. */
 export interface DefenseProfile {
   kind: number;
   range: number;
@@ -459,6 +523,10 @@ export interface DefenseProfile {
   arc: number;
   element: number;
 }
+/**
+ * Replicate to the owning seat only. Costs and placement follow the active defense slots. `risk`
+ * holds unbanked rolls. `banked` is a bounded list, so read `secured` for cumulative totals.
+ */
 export interface PrivateState {
   /** Authoritative totals. Unlike client receipts, these survive a socket reconnect. */
   secured?: {

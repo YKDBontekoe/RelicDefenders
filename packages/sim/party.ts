@@ -26,6 +26,7 @@ import { bodyAt, clamp, HZ } from './move';
 import type { Point } from '../content/layout';
 import type { Hero, HeroBuild, Player, Stat } from './types';
 
+/** Compute starting mana for this region, wave and build. Survival gets zero and training gets 9999. */
 export function initialMana(a: Arena, build: HeroBuild) {
   if (a.training) return 9999;
   if (a.mode === 1) return 0;
@@ -150,6 +151,7 @@ function synergies(deck: HeroBuild[]) {
   if (ids.has(5) && ids.has(1)) for (const h of deck) h.stats = combine(h.stats, { elemental: 12 });
   return result;
 }
+/** Offset the scene spawn in metres by zero-based seat index to separate arriving party members. */
 export function spawnPlayer(a: Arena, index: number): Point {
   const offset = [0, -1.7, 1.7, -3.4, 3.4, -5.1, 5.1, 0];
   return {
@@ -168,6 +170,10 @@ function personalLoot(a: Arena, id: string) {
   // must never switch the remaining defender back to the combat stream.
   return () => (a.members.size === 1 && !a.departed.size ? a.roll() : roll());
 }
+/**
+ * Register a new seat with its own loot stream, private state and report. Throws on duplicate entry,
+ * a full party, a finished mission or an invalid deck. Reuse an existing seat on reconnect.
+ */
 export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuild[]) {
   if (a.members.has(id) || a.departed.has(id)) throw Error('This player already entered the run.');
   if (a.members.size >= modes[a.mode].max) throw Error('Party full.');
@@ -242,6 +248,10 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
   refreshPrivate(member);
   return member;
 }
+/**
+ * Refresh a training deck, retaining the selected hero when present and the active weapon slot.
+ * Ignore changes outside training. Invalid training builds throw before replacement.
+ */
 export function updateDeck(a: Arena, m: Member, incoming: HeroBuild[]) {
   if (!a.training) return;
   const previous = active(m);
@@ -256,6 +266,10 @@ export function updateDeck(a: Arena, m: Member, incoming: HeroBuild[]) {
   active(m).weapon = previous.weapon;
   refreshPrivate(m);
 }
+/**
+ * Update connection status and clear the input sequence, held frame, last shot and conversation.
+ * Disconnecting also withdraws readiness. Preserve the member’s build and private loot.
+ */
 export function reconnect(m: Member, connected: boolean) {
   const p = m.view;
   p.connected = connected;
@@ -269,6 +283,10 @@ export function reconnect(m: Member, connected: boolean) {
   m.data.prompt = '';
   if (!connected) p.ready = false;
 }
+/**
+ * Select a living player’s deck slot and refresh private costs. Return a rejection or null.
+ * Selecting the current slot leaves the combat swap timer unchanged.
+ */
 export function changeHero(a: Arena, m: Member, slot: number) {
   const p = m.view;
   if (!alive(m)) return 'Recover before switching heroes.';
@@ -288,6 +306,7 @@ export function changeHero(a: Arena, m: Member, slot: number) {
   a.fx('summon', p, 1.2, 18, { owner: p.id });
   return null;
 }
+/** Scale a gain by the active build’s resource modifier, then clamp the resulting pool to 0–100. */
 export function grantResource(m: Member, value: number) {
   const h = active(m);
   h.resource = clamp(h.resource + value * bonus(buildOf(m).stats ?? {}, 'resource'), 0, 100);
@@ -307,6 +326,7 @@ export function charge(a: Arena, m: Member, source: number, value: number) {
   const rate = bonus(combine(buildOf(m).stats, buildOf(m).ultimate.stats), 'ultimate');
   h.charge = Math.min(100, h.charge + gain * rate);
 }
+/** Restore the living target’s active hero. Return actual HP restored and credit only that amount. */
 export function heal(a: Arena, source: Member, target: Member, power: number) {
   if (!alive(target) || power <= 0) return 0;
   const h = active(target);
@@ -324,11 +344,16 @@ export function empower(m: Member, source: Supporter, duration: number) {
   m.power = duration;
   m.powerFrom = source === m ? undefined : source;
 }
+/** Extend guard to the longer remaining duration in ticks. Self-protection awards no assist. */
 export function fortify(m: Member, source: Supporter, duration: number) {
   if (m.guard >= duration) return;
   m.guard = duration;
   m.guardFrom = source === m ? undefined : source;
 }
+/**
+ * Extend a member or tower speed boost in ticks. Preserve the original source on a tie and suppress
+ * self-credit when the builder boosts their own tower.
+ */
 export function accelerate(target: Member | Structure, source: Supporter, duration: number) {
   if (target.boost >= duration) return;
   target.boost = duration;
@@ -345,6 +370,10 @@ export function haste(a: Arena, target: Member | Structure, interval: number, ac
   if (previous && previous.ready > a.tick)
     return { source: previous.source, fraction: (previous.ready - a.tick) / previous.interval };
 }
+/**
+ * Round the support contribution to whole points. Positive credit feeds the owner’s report and
+ * Ultimate charge. Permanent defenses also earn proficiency and deployment credit.
+ */
 export function assist(a: Arena, source: Supporter, value: number) {
   const amount = Math.round(value);
   if (amount <= 0) return;
@@ -358,6 +387,7 @@ export function assist(a: Arena, source: Supporter, value: number) {
   }
   charge(a, m, 2, amount / 48);
 }
+/** Repair a surviving structure. Return HP actually restored, or zero for a broken or full tower. */
 export function mend(a: Arena, source: Member, t: Structure, power: number) {
   const v = t.view;
   if (v.hp <= 0) return 0;
@@ -370,6 +400,10 @@ export function mend(a: Arena, source: Member, t: Structure, power: number) {
   return amount;
 }
 
+/**
+ * Restore an unextracted player at 55 percent or full HP and grant 75 invulnerable ticks. Credit a
+ * teammate only when reviving a downed or dead player.
+ */
 export function revive(a: Arena, m: Member, source?: Member, full = false) {
   const v = m.view;
   if (!inPlay(m)) return;
@@ -386,6 +420,10 @@ export function revive(a: Arena, m: Member, source?: Member, full = false) {
   m.invuln = 75;
   a.fx('revive', v, 2, 24, { owner: m.view.id });
 }
+/**
+ * Resolve incoming damage against the active hero, using the origin for directional blocking. Ignore
+ * training and invulnerable targets. At zero HP start the 20-second rescue window.
+ */
 export function hurt(a: Arena, m: Member, damage: number, origin: Point) {
   const p = m.view;
   if (!alive(m) || m.invuln > 0 || p.dodgeTicks > 0 || a.training || !a.inBattle) return;
@@ -425,6 +463,10 @@ export function hurt(a: Arena, m: Member, damage: number, origin: Point) {
     a.announce(p.name + ' is down. Hold interact nearby to revive.');
   }
 }
+/**
+ * Advance rescue and respawn timers one tick. Nearby help must continue for four seconds. A negative
+ * death timer disables timed respawn for the rest of the wave.
+ */
 export function processRecovery(a: Arena, m: Member) {
   const p = m.view;
   if (p.state === 'down') {
@@ -448,6 +490,10 @@ export function processRecovery(a: Arena, m: Member) {
     revive(a, m, undefined, true);
   }
 }
+/**
+ * Prepare the deck for the next wave. Refill HP and magazines, clear temporary buffs and restore
+ * solo recovery. Preserve accumulated Ultimate charge and ability cooldowns.
+ */
 export function resetHeroes(a: Arena, m: Member) {
   if (!alive(m)) revive(a, m, undefined, true);
   for (const h of m.view.deck) {
@@ -467,6 +513,10 @@ export function resetHeroes(a: Arena, m: Member) {
   m.guardFrom = m.boostFrom = m.powerFrom = m.cadence = undefined;
   m.hit = 0;
 }
+/**
+ * Advance status, reload and cooldown timers once per step for this seat. Regenerate resources and
+ * eligible heroes’ HP on whole-second boundaries, including reserve deck slots.
+ */
 export function clockMember(a: Arena, m: Member) {
   const p = m.view;
   if (p.swap > 0) p.swap--;

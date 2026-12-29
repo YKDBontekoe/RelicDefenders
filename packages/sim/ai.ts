@@ -444,6 +444,10 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
   while (e.waypoint < lane.length - 1 && within(v, lane[e.waypoint], 0.35)) e.waypoint++;
   advance(a, e, lane[e.waypoint] ?? lane[lane.length - 1]);
 }
+/**
+ * Age living foes before choosing their actions. Visit only the initial roster so reinforcements
+ * wait until the next tick. Training targets recover periodically and skip normal AI.
+ */
 export function runEnemies(a: Arena) {
   if (!a.foes.length) return;
   const heroes = a.training ? [] : Array.from(a.members.values(), (member) => ({ member }));

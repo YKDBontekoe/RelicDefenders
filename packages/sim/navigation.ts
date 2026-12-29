@@ -335,6 +335,10 @@ export class Navigation {
     return dest;
   }
 }
+/**
+ * Resume at the end of the nearest horizontal lane segment. Ties prefer the later segment. With no
+ * assigned lane, leave pursuit state unchanged.
+ */
 export function recoverLane(scene: Layout, e: EnemyState) {
   const lane = scene.lanes[e.view.lane];
   if (!lane) return;

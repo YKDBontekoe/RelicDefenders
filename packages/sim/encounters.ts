@@ -83,10 +83,15 @@ export function setState(a: Arena, state: number) {
     }
   }
 }
+/** Read the label for the next switch state using its zero-based bit index in the current region. */
 export function controlText(a: Arena, index: number) {
   const map = battlefield(a.world.map, a.mode);
   return map ? map.choices[1 - ((a.world.state >> index) & 1)] : '';
 }
+/**
+ * Toggle an authorized switch and resolve any timed boss counter. Ignore activation during lift
+ * travel or within 27 ticks of the previous operation. The caller checks proximity.
+ */
 export function useControl(a: Arena, m: Member, index: number, socket?: Point) {
   if (a.tick - a.lastControl < 27 || a.world.liftStep != null) return;
   a.lastControl = a.tick;
@@ -162,6 +167,10 @@ function anchors(a: Arena, e: EnemyState, kind: 'roots' | 'anchor' | 'portal' | 
   }
   v.shield = true;
 }
+/**
+ * Advance active hazards at their scheduled tick. A delayed strike rechecks both the owning
+ * enemy and its hazard before dealing damage.
+ */
 export function tickZones(a: Arena) {
   for (const z of a.zones) {
     if (z.effect.end <= a.tick || z.hp <= 0) continue;
@@ -193,6 +202,10 @@ export function tickZones(a: Arena) {
     }
   }
 }
+/**
+ * Apply region mechanics using the combat wave clock and current switch bits. Some hazards
+ * schedule impacts after their visible warnings.
+ */
 export function tickMap(a: Arena) {
   const w = a.world;
   if (w.map === 2) {
@@ -263,6 +276,10 @@ export function tickMap(a: Arena) {
     });
   }
 }
+/**
+ * Advance a boss by at most one health threshold per call. Cancel its windup on transition, restore
+ * breakable parts and apply phase-specific summons, hazards and defenses.
+ */
 export function phases(a: Arena, e: EnemyState) {
   const v = e.view,
     b = v.boss;
@@ -332,6 +349,10 @@ const abilities = [
   'Chain pull',
   'Rift collapse',
 ];
+/**
+ * Capture the target position and schedule the boss windup in ticks. Charge and dive stay ready
+ * until a target is within fourteen horizontal metres.
+ */
 export function bossTell(a: Arena, e: EnemyState, target: Point) {
   const v = e.view,
     b = v.boss;
@@ -361,6 +382,10 @@ export function bossTell(a: Arena, e: EnemyState, target: Point) {
     anchors(a, e, 'portal');
   }
 }
+/**
+ * Resolve the completed windup at its recorded target. A charging boss may land short of a
+ * Heartstone while the blast still covers the marked spot.
+ */
 export function bossImpact(a: Arena, e: EnemyState) {
   const v = e.view,
     b = v.boss,

@@ -19,6 +19,10 @@ import { accelerate, charge, empower, fortify, grantResource, heal, mend, revive
 import { direction, HZ, plus, slideBody } from './move';
 import { aimPoint, shoot } from './weapons';
 
+/**
+ * Pull an eligible ground enemy partway toward a point when the path is clear. Bosses, flying
+ * targets and training dummies ignore the displacement.
+ */
 export function attract(a: Arena, e: EnemyState, dest: Point, fraction = 0.6) {
   if (e.view.boss >= 0 || e.view.flying || e.view.kind === 20) return;
   const to = {
@@ -30,6 +34,7 @@ export function attract(a: Arena, e: EnemyState, dest: Point, fraction = 0.6) {
   a.nav.displace(e.view, to.x, to.z);
   e.pulls = 25;
 }
+/** Taunt for the given ticks and credit extra control time. The same lure can only extend a taunt. */
 export function provoke(a: Arena, enemy: EnemyState, lure: Member | Structure, ticks: number) {
   const previous = controlWindow(enemy);
   if (enemy.lure === lure) ticks = Math.max(enemy.taunt, ticks);
@@ -37,6 +42,7 @@ export function provoke(a: Arena, enemy: EnemyState, lure: Member | Structure, t
   enemy.taunt = ticks;
   creditControl(a, lure, enemy, previous);
 }
+/** Clear concealment immediately and replace the reveal countdown with the supplied tick count. */
 export function reveal(e: EnemyState, ticks: number) {
   e.reveal = ticks;
   e.view.hidden = false;
@@ -173,6 +179,10 @@ function pet(a: Arena, m: Member) {
   }
   return null;
 }
+/**
+ * Attempt an equipped ability in slots 0–3, the Ultimate in 4 or companion command in 5. Return a
+ * rejection message or null on success. A successful cast can schedule delayed hits.
+ */
 export function cast(a: Arena, m: Member, slot: number): string | null {
   if (a.mode === 1) return 'Survival is weapons only.';
   const p = m.view,
