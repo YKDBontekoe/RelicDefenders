@@ -4,6 +4,7 @@
 @import './hud/loadout.css';
 @import './hud/menus.css';
 @import './hud/tactical.css';
+@import './hud/desktop.css';
 
 @media (max-height: 760px) {
   .statusLeft {

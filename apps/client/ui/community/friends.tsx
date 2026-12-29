@@ -1,12 +1,50 @@
 import type { Social } from '../../../../packages/progression';
 import { useState, useEffect } from 'preact/hooks';
-import { social, updateSocial, fail, interact, inspect, ask, party } from '../../store';
+import {
+  social,
+  updateSocial,
+  fail,
+  interact,
+  inspect,
+  ask,
+  party,
+  presence,
+  previousRoom,
+  me,
+} from '../../store';
+import { canTravel } from '../../../../packages/contracts';
+import { campaignAccess } from '../../../../packages/progression';
+import { join } from '../../net';
+import { lockReason, roomLocation } from '../party/filters';
 import { FriendCode, AddFriend, PlayerLabel, InviteButton, blockPlayer, Requests } from './contacts';
 import { Button, Tabs, IconButton } from '../common';
 import { tradePeer, Trades } from './trade';
 import { Empty, onlineStatus } from './offers';
 import { Eye, Trash2, Ban, MessageCircle, ArrowLeftRight } from 'lucide-preact';
 import { Messages } from './messages';
+
+function JoinFriend({ id }: { id: string }) {
+  const current = party.value ?? previousRoom.value;
+  const group = presence.value.rooms.find((r) => r.leader === id && r.id !== current?.id);
+  if (!group) return null;
+  const lock = lockReason(group, campaignAccess(me()));
+  return (
+    <Button
+      title={lock}
+      disabled={!group.joinable || !!lock || (!!current && !canTravel(current))}
+      onClick={() => void join(group.id)}
+    >
+      {group.size >= group.limit
+        ? 'Full'
+        : !group.joinable
+          ? 'Closed'
+          : current
+            ? 'Switch party'
+            : 'Join party'}{' '}
+      · {roomLocation(group)}
+    </Button>
+  );
+}
 
 function Blocked({ data }: { data: Social }) {
   return (
@@ -120,6 +158,7 @@ export function Friends() {
                       Trade
                     </Button>
                   </div>
+                  <JoinFriend id={player.id} />
                 </div>
               ))}
           </div>

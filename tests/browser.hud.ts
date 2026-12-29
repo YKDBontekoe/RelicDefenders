@@ -1,0 +1,326 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { createServer } from 'vite';
+import { chromium, type Page } from 'playwright-core';
+import { defaultHud } from '../apps/client/play/hudLayout';
+import { chromeOptions } from './browser.chrome';
+import { merchantHud, raidHud } from './hud/fixture';
+import { checkTouch } from './hud/touch';
+import { checkResults } from './hud/results';
+import type {} from './hud/preview';
+
+const resolutions = [
+  [1280, 720],
+  [1920, 1080],
+  [2560, 1440],
+  [3840, 2160],
+  [2560, 1080],
+  [3440, 1440],
+  [3840, 1080],
+  [5120, 1440],
+];
+const presets = [
+  defaultHud,
+  { ...defaultHud, hud: 1.5, safeX: 10, safeY: 10, minimapLeft: true },
+  { ...defaultHud, hud: 0.7, safeX: 10, hudAspect: 'Native' as const },
+  { ...defaultHud, hud: 1.5, safeY: 10, hudAspect: '21:9' as const },
+];
+const raid = raidHud(),
+  castle = merchantHud();
+const out = '.artifacts/hud';
+await mkdir(out, { recursive: true });
+const shot = (p: Page, name: string) =>
+  p.screenshot({ path: out + '/' + name + '.png', animations: 'disabled' });
+type Fixture = typeof raid.prep;
+const show = (p: Page, fixture: Fixture, panel: 'play' | 'build' | 'settings' | 'cursed' = 'play') =>
+  p.evaluate(([panel, data]) => window.hudChecks.show(panel, data), [panel, fixture] as const);
+
+async function preferenceChecks(p: Page) {
+  await show(p, raid.prep, 'settings');
+  const menu = p.getByRole('button', { name: 'Interface', exact: true });
+  await menu.click();
+  const range = (name: string, value: string) => p.getByLabel(name, { exact: true }).fill(value);
+  await range('HUD scale', '1.4');
+  await p.getByLabel('HUD aspect ratio').selectOption({ label: 'Native' });
+  await range('Horizontal safe zone', '9');
+  await range('Vertical safe zone', '7');
+  await p.getByLabel('Minimap on left').check();
+  await shot(p, 'settings');
+  await p.reload();
+  await p.waitForFunction(() => window.hudChecks);
+  const check = async (expected: typeof defaultHud) => {
+    const settings = await p.evaluate(() => window.hudChecks.preferences());
+    for (const key of Object.keys(defaultHud) as (keyof typeof defaultHud)[])
+      assert.equal(settings[key], expected[key], key);
+  };
+  await check({ hud: 1.4, hudAspect: 'Native', safeX: 9, safeY: 7, minimapLeft: true });
+  await show(p, raid.prep, 'settings');
+  await menu.click();
+  await p.getByRole('button', { name: 'Reset HUD' }).click();
+  await check(defaultHud);
+  await show(p, raid.prep);
+  const heading = p.locator('.pickup h3');
+  const first = await heading.innerText();
+  const next = p.getByRole('button', { name: 'Next drop' });
+  await next.click();
+  assert.notEqual(await heading.innerText(), first);
+  await next.click();
+  await next.click();
+  assert.equal(await heading.innerText(), first);
+  assert.equal(await p.locator('.ally').count(), 7);
+  const full = () => p.evaluate(() => !!document.fullscreenElement);
+  await p.evaluate(() => document.documentElement.requestFullscreen());
+  assert.equal(await full(), true);
+  await p.evaluate(() => document.exitFullscreen());
+  assert.equal(await full(), false);
+}
+
+function inspectHud() {
+  const { x, y, width, height, mini } = window.hudChecks.hudBox();
+  const failures: string[] = [];
+  const root = document.querySelector('.hud')!.getBoundingClientRect();
+  if (
+    Math.abs(root.left - x) > 0.1 ||
+    Math.abs(root.top - y) > 0.1 ||
+    Math.abs(root.width - width) > 0.1 ||
+    Math.abs(root.height - height) > 0.1
+  )
+    failures.push('frame');
+  const elements = [
+    '.quick',
+    '.statusLeft',
+    '.statusTop',
+    '.heroHud',
+    '.abilitiesWrap',
+    '.weaponHud',
+    '.pickup',
+    '.buildInfo',
+    '.notices>div',
+    '.notice',
+    '.cross',
+  ];
+  const rects: [string, Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>][] = [['minimap', mini]];
+  for (const name of elements) {
+    const node = document.querySelector<HTMLElement>(name);
+    if (!node) continue;
+    const r = node.getBoundingClientRect();
+    if (!r.height || !r.width) continue;
+    if (r.left < x - 1 || r.top < y - 1 || r.right > innerWidth - x + 1 || r.bottom > innerHeight - y + 1)
+      failures.push(name + ' outside');
+    if (name === '.statusLeft' && node.scrollHeight > node.clientHeight + 3)
+      failures.push(name + ' vertical scroll ' + (node.scrollHeight - node.clientHeight));
+    if (node.scrollWidth > node.clientWidth + 3)
+      failures.push(name + ' overflow ' + (node.scrollWidth - node.clientWidth));
+    for (const [prior, b] of rects) {
+      const w = Math.min(r.right, b.right) - Math.max(r.left, b.left);
+      const h = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top);
+      if (w > 1 && h > 1)
+        failures.push(prior + ' overlaps ' + name + ' by ' + Math.round(w) + '×' + Math.round(h));
+    }
+    rects.push([name, r]);
+  }
+  return { failures, rects };
+}
+
+async function matrix(p: Page) {
+  const summary = [];
+  const errors: string[] = [];
+  for (const [width, height] of resolutions) {
+    console.log('Checking', width, height);
+    await p.setViewportSize({ width, height });
+    for (const [index, preset] of presets.entries()) {
+      await p.evaluate((prefs) => window.hudChecks.adjust(prefs), preset);
+      for (const scene of ['prep', 'combat', 'build', 'postmatch'] as const) {
+        const name = [scene, width, height, index].join('-');
+        if (scene === 'build') await show(p, raid.prep, 'build');
+        else await show(p, raid[scene]);
+        const metrics = await p.evaluate(inspectHud);
+        summary.push({ name, ...metrics });
+        if (metrics.failures.length) errors.push(name + ' ' + metrics.failures.join(', '));
+        if ((width === 1280 && index < 2) || (errors.length <= 4 && metrics.failures.length))
+          await shot(p, name);
+      }
+    }
+  }
+  await writeFile(out + '/layout.json', JSON.stringify(summary, null, 2));
+  console.log(summary.length + ' HUD layouts, ' + errors.length + ' with collisions');
+  assert.deepEqual(errors, []);
+}
+
+async function briefing(p: Page, render: boolean) {
+  const difficulty = p.getByLabel('Difficulty', { exact: true });
+  const showWave = async (group: boolean, n: number, troops: string, hp: string) => {
+    await p.evaluate(([fixture, group]) => window.hudChecks.showBriefing(fixture, group), [
+      raid.prep,
+      group,
+    ] as const);
+    await difficulty.selectOption(String(n));
+    const label = 'Wave 1 · ' + troops + ' troops';
+    const opening = p.getByText(label, { exact: true });
+    await opening.waitFor();
+    await p.getByText('Heartstone · ' + hp + ' HP', { exact: true }).waitFor();
+    const clipped = await p.locator('.waveOutlook small').evaluateAll((nodes) =>
+      nodes
+        .filter((node) => {
+          const r = node.getBoundingClientRect();
+          const panel = node.closest('.details')!.getBoundingClientRect();
+          return (
+            r.top < Math.max(panel.top, 0) ||
+            r.left < Math.max(panel.left, 0) ||
+            r.bottom > Math.min(panel.bottom, innerHeight) ||
+            r.right > Math.min(panel.right, innerWidth)
+          );
+        })
+        .map((node) => node.textContent),
+    );
+    assert.deepEqual(clipped, [], 'Both forecast values should fit without scrolling');
+    const tabs = p.locator('.worldPage .details .tabs');
+    assert.ok(
+      await tabs.evaluate((bar) => {
+        const bounds = bar.getBoundingClientRect();
+        return Array.from(bar.querySelectorAll('button')).every((button) => {
+          const r = button.getBoundingClientRect();
+          return r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1;
+        });
+      }),
+      'The tabs must retain their full height',
+    );
+  };
+  for (const [width, height] of render
+    ? [[1600, 1000]]
+    : [
+        [1280, 720],
+        [1600, 1000],
+        [3440, 1440],
+        [320, 568],
+        [390, 844],
+        [568, 320],
+        [844, 390],
+      ]) {
+    await p.setViewportSize({ width, height });
+    await showWave(false, 0, '123', '1,200');
+    await showWave(false, 6, '343', '540');
+    await showWave(false, 5, '294', '600');
+    if (render) await p.evaluate(() => window.hudChecks.paint(0.65, false));
+    await shot(p, 'briefing-' + (render ? 'gpu-' : '') + width);
+    await showWave(true, 5, '1,320', '1,450');
+    if (render) await p.evaluate(() => window.hudChecks.paint(0.65, false));
+    await shot(p, 'briefing-raid-' + (render ? 'gpu-' : '') + width);
+    console.log('Verified troop and Heartstone forecasts at', width, height);
+  }
+}
+
+async function webgpu(p: Page) {
+  const frames: unknown[] = [];
+  const take = async (name: string) => {
+    const stats = await p.evaluate(() => window.hudChecks.paint(0.65, false));
+    frames.push({ name, stats });
+    await shot(p, name);
+    console.log('Captured', name);
+  };
+  for (const [width, height] of [
+    [1280, 720],
+    [2560, 1080],
+    [3840, 1080],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.evaluate((prefs) => window.hudChecks.adjust(prefs), {
+      ...defaultHud,
+      hudAspect: width === 2560 ? ('21:9' as const) : ('16:9' as const),
+    });
+    await show(p, width === 3840 ? raid.postmatch : width === 2560 ? raid.combat : raid.prep);
+    await take('raid-' + width);
+  }
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await show(p, castle.approach);
+  await take('alcove');
+  await show(p, castle.conversation);
+  await take('conversation');
+  await show(p, castle.conversation, 'cursed');
+  await p.getByRole('button', { name: 'Weapon', exact: true }).click();
+  await take('sealed');
+  await show(p, castle.conversation);
+  await show(p, castle.revealed, 'cursed');
+  await p.locator('.sealResult h3').waitFor();
+  await take('forbidden');
+  await writeFile(out + '/frames.json', JSON.stringify(frames, null, 2));
+}
+
+const server = await createServer({
+  root: resolve('tests/hud'),
+  configFile: false,
+  publicDir: resolve('apps/client/public'),
+  esbuild: { jsx: 'automatic', jsxImportSource: 'preact' },
+  cacheDir: resolve('node_modules/.vite-hud'),
+  optimizeDeps: {
+    include: [
+      'preact',
+      'preact/hooks',
+      'preact/jsx-runtime',
+      'preact/jsx-dev-runtime',
+      '@preact/signals',
+      'lucide-preact',
+      '@colyseus/sdk',
+      '@msgpack/msgpack',
+      '@babylonjs/lite',
+      '@gltf-transform/core',
+      'meshoptimizer/decoder',
+      'ktx-parse',
+      'zod',
+    ],
+  },
+  server: {
+    hmr: false,
+    watch: null,
+    host: '127.0.0.1',
+    port: 5395,
+    strictPort: true,
+    fs: { allow: [resolve('.')] },
+  },
+});
+try {
+  await server.listen();
+  const browser = await chromium.launch(chromeOptions());
+  try {
+    const mobile = process.argv.includes('--touch');
+    const p = await browser.newPage({
+      hasTouch: mobile,
+      isMobile: mobile,
+      viewport: { width: 1280, height: 720 },
+    });
+    const faults: string[] = [];
+    p.on('pageerror', (err) => {
+      console.error(err.message);
+      faults.push(err.message);
+    });
+    p.on('console', (message) => {
+      if (message.type() === 'error') console.error(message.text().slice(0, 320));
+    });
+    if (process.argv.includes('--gpu'))
+      await p.addInitScript(() => {
+        if (typeof GPUQueue === 'undefined') return;
+        const submit = GPUQueue.prototype.submit;
+        GPUQueue.prototype.submit = function (...args) {
+          window.lastQueue = this;
+          return submit.apply(this, args);
+        };
+      });
+    await p.goto('http://127.0.0.1:5395/');
+    await p.waitForFunction(() => window.hudChecks);
+    if (process.argv.includes('--briefing')) await briefing(p, process.argv.includes('--gpu'));
+    else if (process.argv.includes('--gpu')) await webgpu(p);
+    else if (mobile) await checkTouch(p, raid, out);
+    else if (process.argv.includes('--results')) await checkResults(p, raid.postmatch, out);
+    else {
+      await preferenceChecks(p);
+      await matrix(p);
+      await checkResults(p, raid.postmatch, out);
+    }
+    assert.deepEqual(faults, []);
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await server.close();
+}

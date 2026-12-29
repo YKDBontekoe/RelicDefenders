@@ -2,11 +2,12 @@ import type { memberTimers, enemyTimers } from './timers';
 import { DefenseId, ModeId } from '../content/ids';
 import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
-import { battlefield, daily, defenses, enemyShape, featured, maps, modes } from '../content';
+import { battlefield, daily, defenses, enemyShape, featured, heartstoneHp, maps, modes } from '../content';
 import { layout, openingState, type Layout, type Point } from '../content/layout';
 import { random } from '../content/random';
 import { buildPrice } from './build';
-import { clamp, dist2, distance2 } from './move';
+import { clamp, dist2, distance2, HZ } from './move';
+import { readySecondsSchema } from './schemas';
 import { Geometry } from './physics';
 import type {
   Config,
@@ -93,13 +94,14 @@ export interface Member extends ReturnType<typeof memberTimers> {
   build: HeroBuild[];
   data: PrivateState;
   readonly lootRandom: () => number;
-  auto: (loot: Loot) => boolean;
+  lootContext?: (loot: Loot) => NonNullable<Loot['roll']>;
   queue: Input[];
   frame: Input;
   lastInput: number;
   seq: number;
   requests: Map<string, string | null>;
   earn: Earnings;
+  manaRemainder?: number;
   recovery: boolean;
   deaths: number;
   boostFrom?: Supporter;
@@ -161,6 +163,8 @@ export function refreshPrivate(m: Member) {
 export interface Structure {
   view: Tower;
   owner: Member;
+  /** At most four paid upgrades. Never transfer an ally's investment to the seller. */
+  contributors?: Map<string, number>;
   stats: Stats;
   due: number;
   boost: number;
@@ -220,6 +224,8 @@ export interface EnemyState extends ReturnType<typeof enemyTimers> {
   speed: number;
   reach: number;
   attack: number;
+  /** Fraction of baseline kill earnings after changing scheduled troop density. */
+  credit: number;
   waypoint: number;
   /** Target locations are recorded at windup so players can evade. */
   target: Point;
@@ -243,6 +249,7 @@ export interface EnemyState extends ReturnType<typeof enemyTimers> {
   phaseStart: number;
   aid: number;
   secret: boolean;
+  hunting?: boolean;
   bonusSpawn: boolean;
   disengage: number;
   /** Ground pursuers can call a short-lived breach under a stationary,
@@ -350,8 +357,22 @@ class Entities<T extends { view: unknown }> {
   }
 }
 
+/**
+ * Optional server-side timing sample in milliseconds. Profiling never changes
+ * a simulation decision or enters a replicated or persisted view.
+ */
+export interface StepTiming {
+  now(): number;
+  spawn: number;
+  ai: number;
+  path: number;
+  towers: number;
+  projectiles: number;
+}
+
 /** Mutable per-room state. Public Snapshot contains only view objects and never owner links. */
 export class Arena {
+  timing?: StepTiming;
   readonly config: Config;
   readonly mode: number;
   readonly activity: (typeof modes)[number];
@@ -389,7 +410,9 @@ export class Arena {
   bonusSummoned = false;
   respawnMana = 0;
   private next = 1;
-  constructor(config: Config, day?: number) {
+  readonly readyTicks: number;
+  constructor(config: Config, day?: number, readySeconds?: number) {
+    this.readyTicks = readySecondsSchema.parse(readySeconds) * HZ;
     this.config = { ...config, modifiers: [...config.modifiers] };
     this.mode = config.mode === ModeId.DailyChallenge ? daily(config.seed).mode : config.mode;
     this.activity = modes[this.mode];
@@ -438,7 +461,7 @@ export class Arena {
     this.setCores();
   }
   setCores() {
-    const hp = this.activity.rules.coreHp + this.world.map * 70;
+    const hp = heartstoneHp(this.mode, this.world.map, this.config.difficulty);
     this.world.objectives = this.activity.rules.weaponsOnly
       ? []
       : this.scene.objectives.map((p) => ({ ...p, hp, maxHp: hp, hit: 0 }));

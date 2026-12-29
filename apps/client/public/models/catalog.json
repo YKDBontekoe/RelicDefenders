@@ -6,14 +6,14 @@
     "sha256": "cccee37524fd077cabaf99c99b1a1b8f76453c212bd9c61c3821d545455108e2"
   },
   "surface": {
-    "file": "surface.a04d2dc24db051eda9cd.ktx2",
-    "bytes": 248611,
-    "sha256": "a04d2dc24db051eda9cd9d4deee180a71a0787fe0a44205b3008d4b5f0301a15"
+    "file": "surface.36324f645ffb8055b71d.ktx2",
+    "bytes": 248739,
+    "sha256": "36324f645ffb8055b71d2f233c2d2f4644966209b125ae2e00953eb7548ff979"
   },
   "colors": {
-    "file": "pigment.09c45ec08f3db54d912f.ktx2",
-    "bytes": 405,
-    "sha256": "09c45ec08f3db54d912f397b12737fe3d9a01fcce1346bfc64cc1bfe8ca82f7e"
+    "file": "pigment.a286839b1d023b73202e.ktx2",
+    "bytes": 413,
+    "sha256": "a286839b1d023b73202e2a10bcd31a5814d8aba90a98a58c0e855397021f9a5e"
   },
   "tiles": 256,
   "swatches": 32,

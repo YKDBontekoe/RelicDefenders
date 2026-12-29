@@ -454,7 +454,8 @@
     padding: 0.38em;
     gap: 0.32em;
   }
-  .rdReport .rdActions .btn:nth-of-type(5) {
-    grid-column: span 2;
+  .rdReport .rdTogether .btn {
+    white-space: normal;
+    line-height: 1.1;
   }
 }

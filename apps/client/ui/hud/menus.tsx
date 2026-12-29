@@ -1,23 +1,32 @@
 import { party, me, snap, back, go, ask } from '../../store';
 import { battlefield, modes, difficultyName, abilities, pets } from '../../../../packages/content';
+import { ModeId } from '../../../../packages/content/ids';
 import { Button, Art, IconButton, Panel } from '../common';
 import { vote, leave } from '../../net';
 import type { Player, Snapshot } from '../../../../packages/sim/types';
 import { wheelChoice, choices, pickWheel, cancel, capture } from '../../play/controls';
-import { Check, Hammer, Map as MapIcon, Users, Settings, X } from 'lucide-preact';
+import { Backpack, Check, Hammer, Map as MapIcon, Users, Settings, X } from 'lucide-preact';
 import { Insignia } from '../insignia';
 import { padActive, padKey } from '../../settings';
 import { openDirectory } from '../../play/visits';
 
 export function Proposal() {
-  const v = party.value?.proposal;
-  if (!v) return null;
+  const group = party.value;
+  const v = group?.proposal;
+  if (!group || !v) return null;
+  const home = v.choice.mode === ModeId.Headquarters;
   return (
     <div class="vote glass">
-      <p>Travel together to {battlefield(v.choice.map, v.choice.mode)?.name ?? 'headquarters'}?</p>
+      <p>
+        {home
+          ? 'Return to Headquarters together?'
+          : 'Travel together to ' + battlefield(v.choice.map, v.choice.mode).name + '?'}
+      </p>
       <b>
-        {modes[v.choice.mode].name} · {difficultyName(v.choice.difficulty)} · {v.yes.length}/
-        {party.value?.size}
+        {home
+          ? group.host + '’s castle'
+          : modes[v.choice.mode].name + ' · ' + difficultyName(v.choice.difficulty)}{' '}
+        · {v.yes.length}/{group.size}
       </b>
       <div class="row center">
         <Button data-pad-dismiss="" onClick={() => vote(false)}>
@@ -35,16 +44,20 @@ export function CommandWheel({ player, match }: { player: Player; match: Snapsho
   const hero = player.deck[player.active],
     next = player.deck[(player.active + 1) % player.deck.length],
     selected = wheelChoice.value;
+  const finished = match.phase === 'postmatch';
+  const labels = finished ? choices.map((name, i) => (i === 1 ? 'Inventory' : name)) : choices;
   const readyLabel = match.bossIntro
     ? 'Skip introduction'
-    : match.phase !== 'prep'
+    : match.phase !== 'prep' && !finished
       ? 'During preparation'
       : player.ready
-        ? 'Withdraw readiness'
-        : 'Prepare for the wave';
+        ? 'Cancel Ready'
+        : finished
+          ? 'Ready to Finish'
+          : 'Prepare for the wave';
   const details = [
     readyLabel,
-    'Choose a defense',
+    finished ? 'Inspect and equip gear' : 'Choose a defense',
     'Plan your route',
     player.deck.length > 1 ? 'Switch to ' + next.name : 'One hero in deck',
     abilities[hero.ultimate].name,
@@ -54,7 +67,7 @@ export function CommandWheel({ player, match }: { player: Player; match: Snapsho
   ];
   const marks = [
     <Check />,
-    <Hammer />,
+    finished ? <Backpack /> : <Hammer />,
     <MapIcon />,
     <Insignia name="roster" />,
     <Art sheet="abilities" n={hero.ultimate} />,
@@ -66,12 +79,13 @@ export function CommandWheel({ player, match }: { player: Player; match: Snapsho
     <div class="scrim">
       <div class="wheel" role="group" aria-label="Quick actions">
         <div class="wheelCaption" aria-hidden="true">
-          <strong>{choices[selected]}</strong>
+          <strong>{labels[selected]}</strong>
           <span>{details[selected]}</span>
         </div>
-        {choices.map((name, i) => (
+        {labels.map((name, i) => (
           <button
             class="wheelAction"
+            disabled={finished && (i === 4 || i === 5)}
             aria-pressed={i === selected}
             onClick={() => pickWheel(i)}
             style={{

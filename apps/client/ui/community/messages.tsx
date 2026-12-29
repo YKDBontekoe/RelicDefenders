@@ -33,7 +33,7 @@ function MessageBody({ body, mine }: { body: string; mine: boolean }) {
   if (!params) return <p>{body}</p>;
   const wrong = params.realm !== realm.value;
   const enter = async () => {
-    if (!params || wrong || party.value) return;
+    if (!params || wrong || party.value?.id === params.room) return;
     await joinGame(params.room, params.invite);
   };
   return (
@@ -45,13 +45,11 @@ function MessageBody({ body, mine }: { body: string; mine: boolean }) {
         <span class="leaf">Sent</span>
       ) : wrong ? (
         <small>Switch realms to join.</small>
-      ) : party.value ? (
-        <small>
-          {party.value.id === params.room ? 'In this party' : 'Leave your current party to join.'}
-        </small>
+      ) : party.value?.id === params.room ? (
+        <small>In this party</small>
       ) : (
         <Button accent="teal" onClick={() => void enter()}>
-          Join party
+          {party.value ? 'Switch party' : 'Join party'}
         </Button>
       )}
     </div>

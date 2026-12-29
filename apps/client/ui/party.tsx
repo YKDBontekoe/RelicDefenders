@@ -11,27 +11,19 @@ import {
   MessageCircle,
   Mic,
   MicOff,
-  RefreshCw,
   Send,
   Swords,
   UserPlus,
-  Users,
 } from 'lucide-preact';
-import { battlefield, classes, difficultyName, modes } from '../../../packages/content';
-import {
-  affixText,
-  campaignAccess,
-  campaignLock,
-  effects,
-  slotNames,
-  tiers,
-} from '../../../packages/progression';
-import type { Visibility } from '../../../packages/contracts';
+import { classes } from '../../../packages/content';
+import { affixText, effects, slotNames, tiers } from '../../../packages/progression';
+import { canTravel } from '../../../packages/contracts';
+import { PartyBrowser, PartySettings, VisibilityPicker } from './party/browser';
+import { privacyLabels, roomLocation } from './party/filters';
 import {
   ask,
   back,
   copy,
-  fail,
   go,
   inspect,
   inspected,
@@ -42,29 +34,14 @@ import {
   party,
   presence,
   previousRoom,
-  privacy,
-  realm,
+  partyName,
   snap,
   social,
-  updateSocial,
 } from '../store';
 import { key, settings } from '../settings';
 import { chat, headquarters, join, leave } from '../net';
 import { speaking, toggleVoice, voiceActive } from '../play/voice';
-import {
-  Art,
-  Button,
-  Head,
-  IconButton,
-  ItemArt,
-  Panel,
-  RegionArt,
-  Rule,
-  Shell,
-  Tabs,
-  Tool,
-  useScene,
-} from './common';
+import { Art, Button, Head, IconButton, ItemArt, Panel, Rule, Shell, Tabs, Tool, useScene } from './common';
 import { Friends } from './community';
 import './party.css';
 function GroupChat() {
@@ -110,72 +87,80 @@ function GroupChat() {
     </>
   );
 }
+function PartyRoster() {
+  const g = party.value!,
+    s = snap.value;
+  return (
+    <div class="scroll stack tight grow">
+      {g.leader === me().id && <PartySettings />}
+      {s?.players.map((m) => (
+        <div class="row playerCard" key={m.id}>
+          <Art sheet="heroes" n={m.deck[m.active].classId} />
+          <div class="grow">
+            <div class="row">
+              <b>
+                {m.name}
+                {m.id === me().id ? ' · You' : ''}
+              </b>
+              {g.leader === m.id && <Crown class="honey" />}
+              {m.ready && <Check class="leaf" aria-label="Ready" />}
+              {g.voice.includes(m.id) && <Mic class={speaking.value.includes(m.id) ? 'aqua' : 'muted'} />}
+            </div>
+            <small>
+              {m.connected
+                ? m.deck[m.active].name +
+                  ' · ' +
+                  classes[m.deck[m.active].classId].name +
+                  ' · Lv. ' +
+                  m.deck[m.active].level
+                : 'Reconnecting'}
+              {m.connected &&
+                (s.phase === 'prep' || s.phase === 'postmatch') &&
+                (m.state === 'extracted' ? ' · Extracted' : m.ready ? ' · Ready' : ' · Waiting')}
+            </small>
+          </div>
+          <IconButton title={'Inspect ' + m.name} onClick={() => void inspect(m.id)}>
+            <Eye />
+          </IconButton>
+        </div>
+      ))}
+      <p>
+        {g.visibility === 'friends'
+          ? 'Only the leader’s friends can find this party. Guests can join with a current invitation.'
+          : g.visibility === 'private'
+            ? 'Anyone with a current link can join. Links change every 30 minutes or when the leader changes.'
+            : 'Anyone can find this party in the party browser.'}
+      </p>
+    </div>
+  );
+}
 function ActiveParty() {
   const g = party.value!,
     s = snap.value;
   const [tab, set] = useState(0);
   const hq = g.choice.mode === ModeId.Headquarters;
-  const open =
-    !!s &&
-    (s.phase === 'fortress' ||
-      s.phase === 'victory' ||
-      s.phase === 'defeat' ||
-      (s.phase === 'prep' && s.wave === 1));
+  const open = !!s && canTravel(s);
   return (
     <>
       <div class="row between">
         <div class="grow">
           <div class="kicker">
-            {g.visibility} · {g.size} / {g.limit}
+            {privacyLabels[g.visibility]} · {g.size} / {g.limit} · {roomLocation(g)}
           </div>
-          <h2>{hq ? 'Headquarters' : battlefield(g.choice.map, g.choice.mode).name}</h2>
+          <h2 class="truncate">{g.name || g.host}</h2>
         </div>
         <Button accent="teal" onClick={() => void copy(link())}>
           <Link2 />
           Copy party link
         </Button>
       </div>
-      <Tabs tabs={['Members', 'Party chat', 'Voice']} value={tab} onChange={set} />
+      <Tabs tabs={['Members', 'Party chat', 'Voice', 'Browse']} value={tab} onChange={set} />
       {tab === 0 ? (
-        <div class="scroll stack tight grow">
-          {s?.players.map((m) => (
-            <div class="row playerCard" key={m.id}>
-              <Art sheet="heroes" n={m.deck[m.active].classId} />
-              <div class="grow">
-                <div class="row">
-                  <b>
-                    {m.name}
-                    {m.id === me().id ? ' · You' : ''}
-                  </b>
-                  {g.leader === m.id && <Crown class="honey" />}
-                  {m.ready && <Check class="leaf" />}
-                  {g.voice.includes(m.id) && <Mic class={speaking.value.includes(m.id) ? 'aqua' : 'muted'} />}
-                </div>
-                <small>
-                  {m.connected
-                    ? m.deck[m.active].name +
-                      ' · ' +
-                      classes[m.deck[m.active].classId].name +
-                      ' · Lv. ' +
-                      m.deck[m.active].level
-                    : 'Reconnecting'}
-                </small>
-              </div>
-              <IconButton title={'Inspect ' + m.name} onClick={() => void inspect(m.id)}>
-                <Eye />
-              </IconButton>
-            </div>
-          ))}
-          <p>
-            {g.visibility === 'friends'
-              ? 'Only the leader’s friends can join this party.'
-              : g.visibility === 'private'
-                ? 'Anyone with a current link can join. Links change every 30 minutes or when the leader changes.'
-                : 'This party is visible in the lobby browser.'}
-          </p>
-        </div>
+        <PartyRoster />
       ) : tab === 1 ? (
         <GroupChat />
+      ) : tab === 3 ? (
+        <PartyBrowser />
       ) : (
         <div class="scroll stack grow">
           <Head>Proximity voice</Head>
@@ -211,7 +196,7 @@ function ActiveParty() {
           ))}
         </div>
       )}
-      {open && (
+      {open && tab !== 3 && (
         <div class="row">
           <Button class="grow" onClick={() => go('world')}>
             <Swords />
@@ -243,120 +228,40 @@ function ActiveParty() {
   );
 }
 function Lobby() {
-  const access = campaignAccess(me());
-  const [filter, set] = useState(''),
-    [mode, choose] = useState(-1);
-  const rooms = presence.value.rooms.filter(
-    (r) =>
-      (mode === -1 || r.choice.mode === mode) &&
-      (!filter ||
-        (r.host + ' ' + (battlefield(r.choice.map, r.choice.mode)?.name ?? 'Headquarters'))
-          .toLowerCase()
-          .includes(filter.toLowerCase())),
-  );
   const prior = previousRoom.value;
   return (
     <>
-      <div class="row between">
-        <h2>Start a party</h2>
-        <select
-          aria-label="Party visibility"
-          value={privacy.value}
-          onChange={(e) => (privacy.value = e.currentTarget.value as Visibility)}
-        >
-          <option value="private">Invite only</option>
-          <option value="friends">Friends only</option>
-          <option value="public">Public</option>
-        </select>
-      </div>
-      <p>Choose your destination to host. Share the link from the Party menu once you arrive.</p>
       {prior ? (
         <Button accent="teal" onClick={() => void join(prior.id)}>
           Rejoin {prior.host}
         </Button>
       ) : (
-        <div class="grid">
-          <Button accent="gold" class="cta" onClick={() => go('world')}>
-            <Swords />
-            World map
-          </Button>
-          <Button class="cta" onClick={() => void headquarters()}>
-            <Castle />
-            Headquarters
-          </Button>
-        </div>
+        <>
+          <div class="row partySettings">
+            <input
+              class="grow"
+              maxLength={24}
+              aria-label="Party name"
+              placeholder="Party name (optional)"
+              value={partyName.value}
+              onInput={(e) => (partyName.value = e.currentTarget.value)}
+            />
+            <VisibilityPicker />
+          </div>
+          <div class="grid">
+            <Button accent="gold" class="cta" onClick={() => go('world')}>
+              <Swords />
+              World map
+            </Button>
+            <Button class="cta" onClick={() => void headquarters()}>
+              <Castle />
+              Headquarters
+            </Button>
+          </div>
+        </>
       )}
       <Rule />
-      <Head
-        extra={
-          <IconButton title="Refresh parties" onClick={() => void updateSocial().catch(fail)}>
-            <RefreshCw />
-          </IconButton>
-        }
-      >
-        Join a party · {realm.value === 'seasonal' ? 'Seasonal' : 'Eternal'}
-      </Head>
-      <div class="row">
-        <input
-          type="search"
-          class="grow"
-          aria-label="Find a party"
-          placeholder="Find host or map"
-          value={filter}
-          onInput={(e) => set(e.currentTarget.value)}
-        />
-        <select value={mode} aria-label="Activity" onChange={(e) => choose(+e.currentTarget.value)}>
-          <option value={-1}>All activities</option>
-          {modes.map((m, i) => (
-            <option value={i}>{m.name}</option>
-          ))}
-        </select>
-      </div>
-      <div class="scroll stack grow">
-        {!rooms.length && (
-          <div class="partyEmpty">
-            <Users />
-            <h3>No matching parties</h3>
-            <p>Open a public room or invite a friend to play together.</p>
-          </div>
-        )}
-        {rooms.map((r) => {
-          const d = r.choice,
-            locked = campaignLock(access, d),
-            full = r.size >= r.limit;
-          return (
-            <div class="row playerCard">
-              {d.mode === ModeId.Headquarters ? (
-                <Castle class="honey" />
-              ) : (
-                <RegionArt map={d.map} mode={d.mode} size={58} />
-              )}
-              <div class="grow">
-                <h3>
-                  {r.host} · {r.size}/{r.limit}
-                </h3>
-                <small>
-                  {modes[d.mode].name}
-                  {d.mode !== ModeId.Headquarters
-                    ? ' · ' + battlefield(d.map, d.mode).name + ' · ' + difficultyName(d.difficulty)
-                    : ''}
-                </small>
-                <small>
-                  {r.visibility} · {r.phase}
-                  {d.mode !== ModeId.Headquarters ? ' · Wave ' + r.wave : ''}
-                </small>
-                {locked && <small class="honey">{locked}</small>}
-              </div>
-              <Button
-                disabled={!!locked || full || ['victory', 'defeat'].includes(r.phase)}
-                onClick={() => void join(r.id)}
-              >
-                {locked ? 'Locked' : full ? 'Full' : 'Join'}
-              </Button>
-            </div>
-          );
-        })}
-      </div>
+      <PartyBrowser />
     </>
   );
 }
@@ -420,7 +325,14 @@ export function Inspect() {
             Headquarters · {data.home.decor.length} decorations · {data.pets.length} roaming companions
           </small>
           {data.shop && <p>Shop · {data.shop}</p>}
-          {home && !party.value && <Button onClick={() => void join(home.id)}>Visit headquarters</Button>}
+          {home && home.id !== party.value?.id && (
+            <Button
+              disabled={!home.joinable || (!!party.value && !canTravel(party.value))}
+              onClick={() => void join(home.id)}
+            >
+              Visit headquarters
+            </Button>
+          )}
           {canAdd && (
             <Button
               onClick={() => void interact({ type: 'request', code: data.code }, 'Friend request sent')}

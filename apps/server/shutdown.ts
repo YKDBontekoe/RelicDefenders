@@ -16,10 +16,10 @@ export async function closeInOrder(stages: (() => Promise<unknown>)[]) {
 /** Handle process failures once, omit the exception and signal an unsuccessful exit. Bound cleanup to less than the container grace period. */
 export function installShutdown(close: () => Promise<void>) {
   let stopping = false;
-  const stop = (fatal?: 'uncaught_exception' | 'unhandled_rejection') => {
+  const stop = (fatal?: 'uncaught_exception' | 'unhandled_rejection', error?: unknown) => {
     if (fatal) {
       process.exitCode = 1;
-      log(fatal);
+      log(fatal, { error });
     }
     if (stopping) return;
     stopping = true;
@@ -34,7 +34,7 @@ export function installShutdown(close: () => Promise<void>) {
   };
   process.once('SIGINT', () => stop());
   process.once('SIGTERM', () => stop());
-  process.on('uncaughtException', () => stop('uncaught_exception'));
-  process.on('unhandledRejection', () => stop('unhandled_rejection'));
+  process.on('uncaughtException', (error) => stop('uncaught_exception', error));
+  process.on('unhandledRejection', (error) => stop('unhandled_rejection', error));
   return stop;
 }

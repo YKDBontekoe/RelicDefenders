@@ -1,6 +1,6 @@
 import { validateContent, EnemyId } from '../content';
 import { submitAction } from './actions';
-import { type Member, Arena, alive, inPlay, playerCount } from './arena';
+import { type Member, type StepTiming, Arena, alive, inPlay, playerCount } from './arena';
 import { runEnemies } from './ai';
 import { runDefenses } from './defenses';
 import { tickMap, tickZones } from './encounters';
@@ -8,7 +8,8 @@ import { enqueue, readInput } from './input';
 import { canTalk } from './interactions';
 import { advanceLifts } from './lifts';
 import { addPlayer, processRecovery, reconnect, updateDeck } from './party';
-import { collectNearby, settle } from './rewards';
+import { privateView } from './private';
+import { settle } from './rewards';
 import { training } from './spawn';
 import {
   configSchema,
@@ -16,11 +17,19 @@ import {
   type Config,
   type HeroBuild,
   type Input,
-  type Loot,
   type PrivateState,
   type Snapshot,
 } from './types';
-import { checkReady, finish, planRoutes, prepare, resolveWave, spawnWave, voters } from './waves';
+import {
+  checkReady,
+  finish,
+  planRoutes,
+  prepare,
+  resolveWave,
+  spawnWave,
+  syncCountdown,
+  voters,
+} from './waves';
 import { projectiles } from './weapons';
 
 export * from './types';
@@ -29,18 +38,37 @@ export { HZ, move } from './move';
 export { validatePlacement, improveCost, repairCost, sellValue } from './build';
 
 validateContent();
+
+// A profile of a busy raid puts structuredClone ahead of the AI. These
+// tables have no nested references. A future nested field fails this constraint.
+function detached<T extends { [K in keyof T]: string | boolean | number | undefined }>(row: T): T {
+  return { ...row };
+}
+function stage(a: Arena, name: 'spawn' | 'ai' | 'towers' | 'projectiles', run: (arena: Arena) => void) {
+  const sample = a.timing;
+  if (!sample) return run(a);
+  const started = sample.now();
+  run(a);
+  sample[name] += sample.now() - started;
+}
+
 /** One authoritative 30 Hz room. The caller owns persistence and the transport. */
 export class Mission {
   private readonly a: Arena;
   private disposed = false;
-  constructor(config: Config, day?: number) {
-    this.a = new Arena(configSchema.parse(config), day);
+  constructor(config: Config, day?: number, readySeconds?: number) {
+    this.a = new Arena(configSchema.parse(config), day, readySeconds);
     if (this.a.training) training(this.a, EnemyId.TrainingDummy);
     else prepare(this.a);
   }
   join(id: string, name: string, deck: HeroBuild[]) {
     addPlayer(this.a, id, name, deck);
+    syncCountdown(this.a);
     prepare(this.a);
+  }
+  /** A defender who left a mission cannot receive another starting budget on the same run. */
+  hasDeparted(id: string) {
+    return this.a.departed.has(id);
   }
   /** Recompute the route vote when a late join narrows the destinations.
    * Keep the active wave, enemies and random stream intact. */
@@ -51,12 +79,16 @@ export class Mission {
   }
   disconnect(id: string) {
     const m = this.a.members.get(id);
-    if (m) reconnect(m, false);
+    if (m) {
+      reconnect(m, false);
+      syncCountdown(this.a);
+    }
   }
   reconnect(id: string) {
     const m = this.a.members.get(id);
     if (!m) throw Error('Seat expired.');
     reconnect(m, true);
+    syncCountdown(this.a);
   }
   /** Apply the account name already accepted by the profile service.
    * A reserved seat keeps this name through the next reconnect. */
@@ -68,6 +100,11 @@ export class Mission {
     const m = this.a.members.get(id);
     if (m) updateDeck(this.a, m, deck);
   }
+  /** Only a connected participant may change equipment during a victory interval. */
+  canEquipAfterVictory(id: string) {
+    const m = this.a.members.get(id);
+    return this.a.world.phase === 'postmatch' && !!m?.view.connected && inPlay(m);
+  }
   leave(id: string) {
     const a = this.a,
       m = a.members.get(id);
@@ -76,10 +113,15 @@ export class Mission {
     a.members.delete(id);
     m.view.state = 'extracted';
     if (!a.training) a.departed.add(id);
-    else for (const t of a.structures) if (t.owner === m) t.view.hp = 0;
+    for (const t of a.structures)
+      if (t.owner === m) {
+        if (a.training) t.view.hp = 0;
+        else t.view.ownerName = m.view.name;
+      }
     a.sweep();
     a.world.players = a.world.players.filter((p) => p.id !== id);
     delete a.world.reports[id];
+    syncCountdown(a);
     prepare(a);
     if (!playerCount(a) && a.members.size && !a.training) finish(a, false);
   }
@@ -88,9 +130,10 @@ export class Mission {
     const m = this.a.members.get(id);
     if (m && this.a.training) m.decor = decor;
   }
-  setAutoPickup(id: string, accept: (loot: Loot) => boolean) {
+  /** Snapshot recipient-specific level, pity and targeting only when creating a floor item. */
+  setLootContext(id: string, context: Member['lootContext']) {
     const m = this.a.members.get(id);
-    if (m) m.auto = accept;
+    if (m) m.lootContext = context;
   }
   /** One accepted frame can affect one movement step. A backlog never buys extra speed. */
   input(id: string, frame: Input): boolean {
@@ -102,25 +145,33 @@ export class Mission {
   get beforeFirstWave() {
     return this.a.world.phase === 'prep' && this.a.world.wave === 1;
   }
-  step(holdStart = false) {
+  /** Authoritative phase and region between replication ticks without cloning the entire battle. */
+  get status() {
+    const { phase, wave, map } = this.a.world;
+    return { phase, wave, map };
+  }
+  /** Count all live floor items, including reserved seats, without cloning
+   * private state or disclosing the recipient or roll to any other player. */
+  get dropCount() {
+    let total = 0;
+    for (const member of this.a.members.values()) total += member.data.drops.length;
+    return total;
+  }
+  step(holdStart = false, timing?: StepTiming) {
     const a = this.a,
       w = a.world;
-    if (
-      this.disposed ||
-      w.phase === 'victory' ||
-      w.phase === 'defeat' ||
-      !a.members.size ||
-      !voters(a).length
-    )
-      return;
+    if (this.disposed || w.phase === 'victory' || w.phase === 'defeat' || !a.members.size) return;
+    const online = voters(a);
+    if (!online.length) return;
     w.tick++;
     advanceLifts(a);
     if (a.lastNotice <= a.tick) {
       w.notice = '';
       delete w.noticeBoss;
     }
-    if (!holdStart || !this.beforeFirstWave) checkReady(a);
-    if (a.inBattle) spawnWave(a);
+    if ((!holdStart || !this.beforeFirstWave) && checkReady(a, online)) return;
+    a.timing = timing;
+    if (a.inBattle) stage(a, 'spawn', spawnWave);
     for (const entry of a.delayed) if (entry.at <= a.tick) entry.run();
     if (a.delayed.length) a.delayed = a.delayed.filter((d) => d.at > a.tick);
     for (const m of a.members.values()) if (inPlay(m)) readInput(a, m);
@@ -129,20 +180,36 @@ export class Mission {
         tickZones(a);
         tickMap(a);
       }
-      runDefenses(a);
-      projectiles(a);
-      runEnemies(a);
+      stage(a, 'towers', runDefenses);
+      stage(a, 'projectiles', projectiles);
+      stage(a, 'ai', runEnemies);
       for (const m of a.members.values())
         if (inPlay(m)) {
           processRecovery(a, m);
-          if (alive(m) && m.view.connected && m.data.drops.length) collectNearby(a, m);
         }
     }
+    a.timing = undefined;
     a.sweep();
     if (a.inBattle) resolveWave(a);
   }
   snapshot(): Snapshot {
-    return structuredClone(this.a.world);
+    const world = this.a.world;
+    const frame = structuredClone({
+      ...world,
+      enemies: [],
+      towers: [],
+      projectiles: [],
+      effects: [],
+    } as Snapshot);
+    frame.enemies = world.enemies.map(detached);
+    frame.towers = world.towers.map(detached);
+    frame.projectiles = world.projectiles.map(detached);
+    frame.effects = world.effects.map((effect) => {
+      const row = { ...effect };
+      if (row.to) row.to = detached(row.to);
+      return row;
+    });
+    return frame;
   }
   /** Revalidate a live conversation immediately before a steward service runs. */
   talkingTo(id: string): number | undefined {
@@ -151,11 +218,14 @@ export class Mission {
     const i = m.data.talkingTo;
     if (i != null && canTalk(this.a, m, i, 4)) return i;
   }
-  privateState(id: string): PrivateState {
+  /** Supply only this recipient's previous delivered frame to reuse unchanged receipts. */
+  privateState(id: string, previous?: PrivateState): PrivateState {
     const m = this.a.members.get(id);
     if (!m) throw Error('Not a member of this mission.');
     const { xp, gold, essence, crystals, valor } = m.earn;
-    return structuredClone({ ...m.data, pending: { xp, gold, essence, crystals, valor } });
+    const frame = privateView(m.data, previous);
+    frame.pending = { xp, gold, essence, crystals, valor };
+    return frame;
   }
   drainRewards() {
     return this.a.rewards.splice(0);

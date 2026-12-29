@@ -12,6 +12,7 @@ export const FacilityId = {
   Marketplace: 9,
   Vault: 10,
   DefenseWorkshop: 11,
+  CursedMerchant: 12,
 } as const;
 /** Headquarters services in the same order as residents, conversation targets and travel destinations. */
 export const facilities = [
@@ -27,4 +28,5 @@ export const facilities = [
   { name: 'Marketplace', description: 'Auction and shops' },
   { name: 'Vault', description: 'Shared inventory' },
   { name: 'Defense Workshop', description: 'Tower testing' },
+  { name: 'Veiled Alcove', description: 'Unidentified equipment' },
 ];

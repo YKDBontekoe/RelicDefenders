@@ -23,6 +23,7 @@ import { stopPad } from './pad';
 import { resetTouch, setupTouch } from './touchControls';
 import { touchUI } from './touchViewport';
 import { visit } from './visits';
+import { chosenLoot, cycleLoot } from './lootMap';
 import { heroKeys } from './inputPriority';
 import {
   building,
@@ -75,6 +76,10 @@ function pointer(e: MouseEvent) {
 }
 export function setupControls() {
   setupTouchControls();
+  effect(() => {
+    const choice = chosenLoot.value;
+    if (choice && !pocket.value?.pickupIds?.includes(choice)) chosenLoot.value = undefined;
+  });
   setupMouse();
   document.addEventListener('pointerlockchange', () => {
     captured.value = document.pointerLockElement === canvas;
@@ -282,8 +287,18 @@ function setupMouse() {
     'wheel',
     (e) => {
       e.preventDefault();
-      if (page.peek() === 'play') rotate(Math.sign(e.deltaY));
-      else orbit.yaw += Math.sign(e.deltaY) * 0.14;
+      if (page.peek() === 'play') {
+        const info = pocket.peek();
+        if (
+          allow() &&
+          !mapView.peek() &&
+          !building.peek() &&
+          !decor.peek() &&
+          (info?.pickupIds?.length ?? 0) > 1
+        )
+          cycleLoot(info, e.deltaY);
+        else rotate(Math.sign(e.deltaY));
+      } else orbit.yaw += Math.sign(e.deltaY) * 0.14;
     },
     { passive: false },
   );

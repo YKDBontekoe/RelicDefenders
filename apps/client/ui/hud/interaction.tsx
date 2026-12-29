@@ -1,3 +1,4 @@
+import { useEffect } from 'preact/hooks';
 import { Dialog } from '../common/dialog';
 import type { Context } from './context';
 import {
@@ -10,7 +11,7 @@ import {
   branch,
   slotKeys,
 } from '../../play/controls';
-import { mapView, pocket, chatOpen, messages, snap } from '../../store';
+import { mapView, pocket, chatOpen, messages, snap, toast } from '../../store';
 import { Pickup } from '../pickup';
 import { touchUI } from '../../play/touchViewport';
 import { TouchControls } from '../touch';
@@ -46,7 +47,9 @@ export function Interaction({ s, p, exploring }: Context) {
       {!map && alive && !b && !decor.value && info && info.drops.length > 0 && (
         <Pickup p={p} info={info} difficulty={s.config.difficulty} />
       )}
-      {touchUI.value && !map && <TouchControls p={p} exploring={exploring} />}
+      {touchUI.value && !map && (
+        <TouchControls p={p} exploring={exploring} finished={s.phase === 'postmatch'} />
+      )}
       {!touchUI.value && !map && prompt && (prompt.promptKind !== 'loot' || b || !info?.drops.length) && (
         <MeetPrompt prompt={prompt} />
       )}
@@ -117,7 +120,15 @@ export function Chat() {
   );
 }
 export function Evolution() {
-  const target = snap.value?.towers.find((t) => t.id === upgradeId.value);
+  const quote = upgradeId.value;
+  const target = quote && snap.value?.towers.find((t) => t.id === quote.id && t.tier === quote.tier);
+  const stale = !!quote && !target;
+  useEffect(() => {
+    if (stale && upgradeId.peek() === quote) {
+      upgradeId.value = undefined;
+      toast('Defense changed. Check this defense again.', true);
+    }
+  }, [stale, quote]);
   return (
     <>
       {target && (

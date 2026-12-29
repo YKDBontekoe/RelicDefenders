@@ -2,7 +2,7 @@ import { effect, signal } from '@preact/signals';
 import { tiers, previewLoot } from '../../../packages/progression';
 import type { Drop, Input, Player, Snapshot } from '../../../packages/sim/types';
 import { TriggerQueue } from './trigger';
-import { localPlayer, party, pocket, profile, snap } from '../store';
+import { localPlayer, page, party, pocket, profile, snap } from '../store';
 import { settings } from '../settings';
 import { scene } from './prediction';
 import { courtyardSound } from './courtyardSound';
@@ -13,6 +13,8 @@ import { Foley, footfall, soundFor, spatial, type Cue } from './audioEffects';
 import { contactMix, shotMix, triggerMix } from './combatMix';
 import { switchSounds } from './terrainSound';
 import { reloadCue } from './weaponTimbres';
+import { RealmAmbience } from './realmAudio';
+import { menuRealms, type RealmEvent } from './realms';
 
 const hasTake = new Set(recorded);
 export const caption = signal('');
@@ -43,6 +45,7 @@ class Sound {
   private readonly field = channel(this.c, this.effects);
   private readonly ambience = channel(this.c, this.field);
   private readonly score = new Ensemble(this.c, this.base, this.ambience);
+  readonly landscape = new RealmAmbience(this.c, this.ambience);
   readonly foley = new Foley(this.c, this.field, this.effects);
   private generation = 0;
   private speaking?: AudioBufferSourceNode;
@@ -58,8 +61,7 @@ class Sound {
     this.master.gain.value = 0;
     this.refresh();
   }
-  refresh(opt = settings.peek(), home = party.peek()?.home?.home.music ?? 0) {
-    const s = snap.peek();
+  private levels(opt: typeof settings.value) {
     const signature = [opt.master, opt.music, opt.dialogue, opt.effects, opt.mute, document.hidden].join('/');
     if (this.volumes !== signature) {
       this.volumes = signature;
@@ -70,12 +72,19 @@ class Sound {
       transition(this.effects.gain, opt.effects * 0.01, now);
       transition(this.dialogue.gain, opt.dialogue * 0.01, now);
     }
+  }
+  refresh(opt = settings.peek(), home = party.peek()?.home?.home.music ?? 0, screen = page.peek()) {
+    const s = snap.peek();
+    this.levels(opt);
     const inside = s?.phase === 'fortress';
     if (inside !== this.inside) {
       this.inside = inside;
       this.foley.reverb(inside);
     }
-    if (opt.mute || document.hidden || !opt.master) {
+    const silent = opt.mute || document.hidden || !opt.master;
+    const menu = !s && (screen === 'login' || screen === 'camp');
+    this.landscape.listen(menu && !silent && opt.effects ? menuRealms.selected : undefined);
+    if (silent) {
       if (this.plan) {
         this.score.update({});
         this.plan = '';
@@ -84,6 +93,10 @@ class Sound {
       return;
     }
     const mix = soundtrack(s, home);
+    if (menu) {
+      mix.fire = 0.16;
+      mix.breeze = 0.12;
+    }
     const key = JSON.stringify(mix);
     if (this.plan !== key) {
       this.score.update(mix);
@@ -138,6 +151,15 @@ function activeFoley() {
   const opt = settings.peek();
   return !document.hidden && opt.master && opt.effects && !opt.mute ? player?.foley : undefined;
 }
+export function realmSound(event: RealmEvent) {
+  if (event.kind === 'travel') {
+    player?.refresh();
+    activeFoley()?.play('passage', 0.66);
+  } else {
+    const cue = player?.landscape.secret;
+    if (cue) activeFoley()?.play(cue, 0.65);
+  }
+}
 export function soundInput(s: Snapshot, p: Player, cmd: Input) {
   const result = triggers.submit(s, p, cmd, pocket.peek());
   const weapons = activeFoley()?.weapons;
@@ -151,9 +173,12 @@ export function soundInput(s: Snapshot, p: Player, cmd: Input) {
 function speak(id: string) {
   void player?.speech(id).catch(() => {});
 }
-export function residentLine(index: number, topic: number) {
-  speak('resident' + index + '-' + (topic + 1));
+export function residentLine(index: number, cue: number) {
+  speak('resident' + index + '-' + cue);
   return () => player?.silence();
+}
+export function sealSound(cue: 'seal' | 'crack' | 'reveal', outcome = 0) {
+  activeFoley()?.play(cue, 0.79, 0, cue === 'reveal' ? 0.61 + outcome * 0.112 : 1);
 }
 export function voicePreview(index: number) {
   speak('hero' + index + '-0');
@@ -388,7 +413,7 @@ export function setupAudio() {
     const s = snap.value;
     const preferences = settings.value,
       home = party.value?.home?.home.music;
-    player?.refresh(preferences, home);
+    player?.refresh(preferences, home, page.value);
     session.update(s);
   });
   effect(() => session.loot(pocket.value?.drops ?? []));

@@ -1,77 +1,77 @@
-import { useMemo } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import type { Player, PrivateState } from '../../../packages/sim/types';
-import { countStats, slots, statNames, tiers } from '../../../packages/progression';
+import { bagSpace, tiers } from '../../../packages/progression';
 import { focusDrop, pickupPreview } from '../play/pickups';
 import { interactOnce } from '../play/controls';
-import { key } from '../settings';
-import { me } from '../store';
+import { key, padActive } from '../settings';
+import { me, graphics } from '../store';
 import { Head, ItemArt } from './common';
 import { MapPin, MapPinCheck } from 'lucide-preact';
-import { dropDistance, trackedLoot, toggleTrack, mapItems } from '../play/lootMap';
+import {
+  chosenLoot,
+  cycleLoot,
+  selectedLoot,
+  dropDistance,
+  trackedLoot,
+  toggleTrack,
+  mapItems,
+} from '../play/lootMap';
+
+import { touchUI } from '../play/touchViewport';
+import { EquipmentSummary } from './equipmentSummary';
 
 export function Pickup({ p, info, difficulty }: { p: Player; info: PrivateState; difficulty: number }) {
   const profile = me(),
-    active = p.deck[p.active],
-    drop = focusDrop(p, info.drops, info.promptKind);
+    active = p.deck[p.active];
+  const choice = selectedLoot(info, chosenLoot.value, trackedLoot.value);
+  const drop = focusDrop(p, info.drops, info.promptKind, choice, graphics.value?.lineOfSight);
   const heroId = active.id,
     weapon = active.weapon;
   const view = useMemo(
     () => drop && pickupPreview(profile, { id: heroId, weapon }, drop, difficulty),
     [profile, heroId, weapon, drop, difficulty],
   );
+  const full = useMemo(() => bagSpace(profile) <= 0, [profile]);
+  const [detail, expand] = useState(false);
   if (!view || !drop) return null;
-  const { gear, changes, slot, worn } = view,
-    tier = tiers[gear.tier];
-  const ready = info.promptKind === 'loot';
-  const auto = profile.pickup <= gear.tier;
-  const remaining = Math.ceil(Math.hypot(p.x - drop.x, p.z - drop.z, p.y - drop.y));
+  const { gear } = view,
+    tier = tiers[gear.tier],
+    mobile = touchUI.value;
+  const ready = info.promptKind === 'loot' && !!choice;
+  const ids = info.pickupIds ?? [];
+  const salvaged = gear.unique < 0 && gear.tier < 4 && profile.salvage >= gear.tier;
   return (
-    <aside class="pickup glass" style={{ '--loot': tier.color }} aria-label="Loot comparison">
-      <div class="row">
-        <ItemArt gear={gear} />
-        <div>
-          <small>
-            {tier.name} · Level {gear.level}
-          </small>
-          <h3>{gear.name}</h3>
-        </div>
-      </div>
-      <small>
-        {slots[slot]} · {worn ? 'vs. ' + worn.name : 'Empty slot'}
-      </small>
-      {changes.length === 0 && <span>Same item stats</span>}
-      {[false, true].map((defense) => {
-        const group = changes.filter((d) => d.defense === defense);
-        return (
-          group.length > 0 && (
-            <div class="dropGroup">
-              <small>
-                {defense ? 'Defense' : 'Hero'}
-                {group.length > 2 ? ' · ' + (group.length - 2) + ' more' : ''}
-              </small>
-              {group.slice(0, 2).map((d) => (
-                <span class="row between">
-                  {statNames[d.stat]}
-                  <b class={d.value > 0 ? 'aqua' : 'warn'}>
-                    {d.value > 0 ? '+' : ''}
-                    {d.value}
-                    {countStats.has(d.stat) ? '' : '%'}
-                  </b>
-                </span>
-              ))}
-            </div>
-          )
-        );
-      })}
-      {ready ? (
-        <button onClick={interactOnce}>
-          <kbd>{key('use')}</kbd> Collect loot
-        </button>
-      ) : (
-        <small>
-          {remaining} m · {auto ? 'Auto-pickup' : 'Approach to collect'}
-        </small>
+    <aside
+      class={'pickup glass' + (detail ? ' expanded' : '')}
+      style={{ '--loot': tier.color }}
+      aria-label="Loot comparison"
+    >
+      <EquipmentSummary view={view} profile={profile} />
+      {ready && (salvaged || full) && (
+        <strong class="honey bagNotice">
+          {salvaged ? 'Auto-salvage on pickup' : 'Bag full · Sends to Overflow'}
+        </strong>
       )}
+      <div class="row lootButtons">
+        {mobile && (
+          <button aria-expanded={detail} data-touch="inspect" onClick={() => expand(!detail)}>
+            {detail ? 'Close' : 'Inspect'}
+          </button>
+        )}
+        {ready ? (
+          <button class="collect" data-touch={mobile ? 'use' : undefined} onClick={interactOnce}>
+            <kbd>{key('use')}</kbd> Collect loot
+          </button>
+        ) : (
+          <small>{dropDistance(p, drop)} · Approach to collect</small>
+        )}
+        {ready && ids.length > 1 && (
+          <button data-touch="cycleLoot" aria-label="Next drop" onClick={() => cycleLoot(info)}>
+            {!padActive.value && !mobile && <kbd>{key('cycleLoot')}</kbd>}Next {ids.indexOf(choice) + 1}/
+            {ids.length}
+          </button>
+        )}
+      </div>
     </aside>
   );
 }

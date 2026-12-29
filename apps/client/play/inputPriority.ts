@@ -27,6 +27,7 @@ export function cancelTarget(visible: Record<Layer, boolean>) {
 type Context = { key: Binding; building: boolean; placing: boolean; map: boolean; fortress: boolean };
 const bindings = {
   inventory: 'quick',
+  cycleLoot: 'cycleLoot',
   skills: 'quick',
   party: 'quick',
   help: 'quick',

@@ -48,6 +48,7 @@ void test('Apocalypse twin bosses and per-wave modifiers are playable', () => {
     { ...driver(0, 'hybrid', 85), blueprint: [2, 0], guardCore: true },
   ]);
   verifyRun(run);
+  assert.equal(run.result.objectives[0].maxHp, 600);
   assert.ok(run.result.modifier! >= 0);
   assert.equal(run.rewards.flatMap((r) => r.bosses).length, 2);
 });

@@ -9,6 +9,7 @@ import * as social from './social';
 import * as events from './events';
 import * as db from './schema';
 import { activeSeason, connect, schemaLock, type Database } from './storage';
+import { merchantTotals, type EconomyObserver } from './economy';
 import { rollSeason } from './season';
 
 export type { QueuedReward } from './settlement';
@@ -20,8 +21,14 @@ import type { QueuedReward } from './settlement';
  */
 export class GameStore {
   readonly db: Database;
-  constructor(readonly pool: Pool) {
+  constructor(
+    readonly pool: Pool,
+    private readonly observe?: EconomyObserver,
+  ) {
     this.db = connect(pool);
+  }
+  merchantTotals() {
+    return merchantTotals(this.db);
   }
   async migrate() {
     // Hold a connection-level lock across Drizzle's internally managed transaction.
@@ -59,7 +66,7 @@ export class GameStore {
     return profiles.inspect(this.db, id, realm, targetId);
   }
   async act(id: string, realm: Realm, request: string, input: Action) {
-    return profiles.act(this.db, id, realm, request, input);
+    return profiles.act(this.db, id, realm, request, input, this.observe);
   }
   /** Queue the server's original roll before applying it. A duplicate delivery
    * cannot replace a prior roll with a different payload. */
@@ -70,7 +77,7 @@ export class GameStore {
     return settlement.pendingRewards(this.db);
   }
   async settle(id: string, realm: Realm, incoming: db.RecordedReward) {
-    return settlement.settle(this.db, id, realm, incoming);
+    return settlement.settle(this.db, id, realm, incoming, this.observe);
   }
   async social(id: string, realm: Realm) {
     return (await this.status(id, realm)).social;

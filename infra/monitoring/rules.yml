@@ -95,3 +95,22 @@ groups:
         annotations:
           summary: The game filesystem has less than ten percent free space.
           description: Check host and database volumes separately. Protect backups and pending rewards before freeing space.
+      - alert: RelicCollectorLoss
+        expr: sum by (signal) (increase(relic_export_drops_total[5m])) > 0
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: Logs or traces were discarded by the bounded exporter.
+          description: Check Loki, Tempo, the internal network and volume capacity. Gameplay continues.
+      - alert: RelicDatabaseErrors
+        expr: sum by (stage) (increase(relic_database_failures_total[5m])) > 3
+        labels: { severity: warning }
+        annotations:
+          summary: Repeated database failures.
+          description: Inspect query latency, connection capacity and the database logs privately.
+      - alert: RelicSyncFailures
+        expr: increase(relic_client_events_total{event="sync_failure"}[5m]) > 20
+        labels: { severity: warning }
+        annotations:
+          summary: Clients repeatedly reported an invalid synchronization baseline.
+          description: Compare client and server versions and inspect the match timeline for socket interruptions.

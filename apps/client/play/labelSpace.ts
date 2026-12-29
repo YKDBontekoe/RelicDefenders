@@ -96,11 +96,11 @@ export function gateBadgeDiameter(pins: { x: number; y: number }[], size: number
 
 /** The desktop docks are symmetric. Reserve enough room on each side
  * for a raised gate's name as the HUD scale and font size change. */
-export function desktopMapFrame(width: number, height: number, gap: number, hud: number) {
+export function desktopMapFrame(width: number, height: number, gap: number, hud: number, top = 0) {
   if (gap <= 0) return;
   const unit = clamp(height / 880, 0.81, 1.5) * hud;
   const labelPadding = Math.min(gap * 0.2, Math.max(54, 60 * unit));
-  return { x: (width - gap) / 2, y: 0, width: gap, height, labelPadding };
+  return { x: (width - gap) / 2, y: top, width: gap, height: height - top * 2, labelPadding };
 }
 
 export function miniLayout(
@@ -110,11 +110,19 @@ export function miniLayout(
   scale: number,
   left: boolean,
   safe: number,
+  top = 0,
 ) {
   const wide = Math.min(width, safe);
-  const radius = clamp(Math.min(height * 0.104, wide * 0.071) * scale, 64, 165);
-  const margin = 25 + 10 * size;
-  return { cx: width / 2 + (left ? -1 : 1) * (wide / 2 - radius - margin), cy: radius + margin, radius };
+  const inner = height - top * 2;
+  const margin = clamp(inner * 0.027, 16, 46) + 10 * size;
+  // Leave the bottom rim and the north marker clear of the equipment card.
+  const limit = Math.max(48, (inner * 0.3 - margin - 10 * size) / 2);
+  const radius = clamp(Math.min(inner * 0.104, wide * 0.071) * scale, 48, Math.min(196, limit));
+  return {
+    cx: width / 2 + (left ? -1 : 1) * (wide / 2 - radius - margin),
+    cy: top + radius + margin,
+    radius,
+  };
 }
 /** Keep the compass scale stable as it rotates. The hall extends north of
  * the courtyard. In an enclosed room, allow for the diagonal of the floor. */

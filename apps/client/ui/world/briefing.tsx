@@ -1,9 +1,36 @@
 import { type WorldSetup, patch } from './setup';
 import { Head, timer } from '../common';
-import { TriangleAlert, ShieldCheck, Crown } from 'lucide-preact';
+import { TriangleAlert, ShieldCheck, Crown, Swords, Heart } from 'lucide-preact';
+import { wavePlan } from '../../../../packages/content/assault';
 import { ModeId } from '../../../../packages/content/ids';
-import { maps, indoorMaps, enemyById, difficulties, modifiers } from '../../../../packages/content';
+import {
+  maps,
+  indoorMaps,
+  enemyById,
+  difficulties,
+  heartstoneHp,
+  modifiers,
+} from '../../../../packages/content';
 import { uniques } from '../../../../packages/progression';
+
+export function WaveOutlook({ model }: { model: WorldSetup }) {
+  const { actual, map, d, activity, limit } = model;
+  const health = heartstoneHp(actual, map, d.difficulty);
+  const seats = Math.max(activity.min, Math.min(activity.max, limit));
+  const opening = wavePlan(actual, map, 1, d.difficulty, seats);
+  return (
+    <div class="waveOutlook" aria-live="polite" aria-atomic="true">
+      <small title={'Opening wave for ' + seats + (seats === 1 ? ' player' : ' players')}>
+        <Swords /> Wave 1 · {opening.count.toLocaleString('en-US')} troops
+      </small>
+      {health > 0 && (
+        <small title="Starting health per Heartstone">
+          <Heart /> Heartstone · {health.toLocaleString('en-US')} HP
+        </small>
+      )}
+    </div>
+  );
+}
 
 export function MissionBrief({ model }: { model: WorldSetup }) {
   const {
@@ -93,7 +120,7 @@ export function MissionBrief({ model }: { model: WorldSetup }) {
         ))}
       </small>
       <div class="difficultyText">
-        <small>{difficulties[Math.min(6, d.difficulty)].description}</small>
+        <small>{difficulties[Math.min(difficulties.length - 1, d.difficulty)].description}</small>
         {best !== undefined && (
           <small>
             Best{' '}

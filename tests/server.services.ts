@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Action, Profile, SocialAction, Social } from '../packages/progression';
 import { marketFee } from '../packages/progression';
+import { verifyVesper } from './network.vesper';
 import { Bot, waitFor } from './network';
 
 // Verify that a real multiplayer conversation gates progression requests.
@@ -69,6 +70,10 @@ try {
   await seller.join({ choice: { map: 10, mode: 7, difficulty: 0, modifiers: [] } });
   const invitation = { room: seller.room!.roomId, invite: seller.party!.invite };
   await Promise.all([bidder.join(invitation), rival.join(invitation)]);
+  await verifyVesper(bidder, seller);
+  bidder.profile = (await bidder.api('session', {})).profile;
+  bidder.action({ type: 'dismiss' });
+  await waitFor(() => bidder.own?.talkingTo == null, 'closed Vesper conversation');
   await Promise.all(
     [seller, bidder, rival].map(async (bot) => {
       bot.action({ type: 'visit', facility: 9 });

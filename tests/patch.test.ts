@@ -290,6 +290,17 @@ void test('loot reuse tracks nested drop IDs, protection and the original party 
     assert.ok(reordered.drops[1].loot.party.includes(leaver));
     assert.ok(!reordered.drops[0].loot.party.includes(leaver));
     settle(arena, pc, 'checkpoint');
+    const checkpoint = game.privateState(id);
+    assert.deepEqual(
+      checkpoint.drops.map((d) => d.loot.id),
+      [next.id, first.id, third.id],
+    );
+    assert.deepEqual(
+      checkpoint.banked.map((l) => l.id),
+      [second.id],
+    );
+    for (const { loot } of checkpoint.drops) assert.equal(send(id, { type: 'claim', id: loot.id }), null);
+    settle(arena, pc, 'checkpoint');
     const secured = game.privateState(id);
     const banked = privateStep(rotated, secured, reordered);
     assert.deepEqual(

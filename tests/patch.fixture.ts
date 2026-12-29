@@ -34,7 +34,6 @@ export function testRoom(hq = false, count = 8) {
   const members = participants(count);
   for (const m of members) {
     game.join(m.id, m.name, m.deck);
-    game.setAutoPickup(m.id, () => false);
   }
   // Only fixtures can seed a fight and stage loot without a full mission.
   const arena = (game as unknown as { a: Arena }).a;

@@ -11,6 +11,7 @@ import {
 import { geometryOf } from '../packages/sim/arena';
 import { dist2 } from '../packages/sim/move';
 import type { Intent } from '../packages/contracts';
+import { LootRoute, nextDrop } from './loot.driver';
 
 export function basicHero(classId = 2, id = 'hero-' + classId, level = 1): HeroBuild {
   const tools = Array.from({ length: 4 }, (_, slot) => ({ id: classId * 4 + slot }));
@@ -69,7 +70,7 @@ const offsets: [[number, number], ...[number, number][]] = [
   [-6, 0],
 ];
 /** A deterministic remote builder. Uses only command validation, no private state changes. */
-function construct(state: Snapshot, pilot: Driver, index: number, send: ReturnType<typeof commands>) {
+export function construct(state: Snapshot, pilot: Driver, index: number, send: ReturnType<typeof commands>) {
   if (!['build', 'support', 'hybrid'].includes(pilot.style)) return;
   const p = state.players[index];
   if (!p || p.state === 'extracted' || !state.objectives.length) return;
@@ -137,7 +138,7 @@ function survivalMotion(s: Snapshot, index: number, yaw: number) {
     dodge,
   };
 }
-function drive(
+export function drive(
   s: Snapshot,
   pilot: Driver,
   index: number,
@@ -218,6 +219,37 @@ export type Trial = {
   ms: number;
   trace: string[];
 };
+function collect(
+  s: Snapshot,
+  m: Mission,
+  send: ReturnType<typeof commands>,
+  route: LootRoute,
+  drivers: Driver[],
+) {
+  let collecting = false;
+  for (const [index, p] of s.players.entries()) {
+    if (p.state === 'extracted') continue;
+    if (s.phase !== 'postmatch' && drivers[index].extractAt !== s.wave) continue;
+    const info = m.privateState(p.id);
+    const target =
+      nextDrop(p, info) ??
+      (s.phase === 'prep' && !info.risk.length && !info.secured?.count
+        ? nextDrop(p, info, false)
+        : undefined);
+    if (!target) continue;
+    collecting = true;
+    if (s.tick - route.start > 30 * 65)
+      throw Error(
+        'Unable to reach equipment ' +
+          JSON.stringify({ map: s.map, from: [p.x, p.y, p.z], to: [target.x, target.y, target.z] }),
+      );
+    if (info.pickupIds?.includes(target.loot.id)) {
+      const error = send(p.id, { type: 'claim', id: target.loot.id });
+      if (error) throw Error(error);
+    } else m.input(p.id, { seq: s.tick + 1, ...route.approach(p, target, s.tick) });
+  }
+  return collecting;
+}
 /** Inputs sent every four fixed steps. No faster movement, damage overrides or privileged rewards. */
 export function play(
   config: Config,
@@ -234,8 +266,13 @@ export function play(
   const waves: number[] = [],
     trace: string[] = [];
   const rewards: Reward[] = [];
-  while (s.tick < limit && ['prep', 'combat'].includes(s.phase)) {
-    if (s.phase === 'prep') {
+  let route: LootRoute | undefined;
+  while (s.tick < limit && ['prep', 'combat', 'postmatch'].includes(s.phase)) {
+    if (s.phase === 'postmatch' || (s.phase === 'prep' && drivers.some((d) => d.extractAt === s.wave)))
+      route ??= new LootRoute(s);
+    else route = undefined;
+    const collecting = route && collect(s, m, send, route, drivers);
+    if (s.phase === 'prep' && !collecting) {
       waves.push(s.tick);
       trace.push(
         [
@@ -251,6 +288,9 @@ export function play(
         const id = pilot.id,
           p = s.players[index];
         if (!p || p.state === 'extracted') return;
+        const info = m.privateState(id);
+        for (const drop of info.drops)
+          if (dist2(p, drop) <= 3.5 ** 2) send(id, { type: 'claim', id: drop.loot.id });
         if (pilot.extractAt === s.wave) {
           send(id, { type: 'extract' });
           return;
@@ -259,7 +299,11 @@ export function play(
         if (s.routeOptions?.length) send(id, { type: 'route', risk: !!pilot.risk });
         send(id, { type: 'ready', wave: s.wave, choice: true });
       });
-    } else {
+    } else if (s.phase === 'postmatch' && !collecting) {
+      for (const p of s.players)
+        if (p.state !== 'extracted')
+          send(p.id, { type: 'ready', phase: 'postmatch', wave: s.wave, choice: true });
+    } else if (s.phase === 'combat') {
       drivers.forEach((pilot, index) => {
         const frame = drive(s, pilot, index, send);
         if (frame) m.input(pilot.id, frame);

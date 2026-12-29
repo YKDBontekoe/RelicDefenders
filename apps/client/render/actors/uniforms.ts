@@ -24,6 +24,7 @@ import { head } from './faces';
 import { J } from './costumes';
 import { type CastMember } from './portraits';
 import { arc, bolt, cog, cream, ink, iron, steel } from './weapons';
+import { veiledHead, sealCharm } from './vesper';
 import { props } from '../world/instruments';
 
 const hide = 0x663827;
@@ -73,6 +74,7 @@ function palette(a: CastMember): Livery {
     0xffdcad,
     0x855a3a,
     0x8c4c30,
+    0x221429,
   ][id];
   return {
     id,
@@ -99,6 +101,7 @@ function palette(a: CastMember): Livery {
       0xb05a34,
       0xcc7740,
       0x784426,
+      0x382139,
     ][id],
     mantle: [
       0x283470,
@@ -113,6 +116,7 @@ function palette(a: CastMember): Livery {
       dye,
       0x183e3c,
       0x357d81,
+      0x241733,
     ][id],
     shirt,
     slim,
@@ -546,7 +550,8 @@ function fullRobe(id: number) {
     id === FacilityId.ArcaneLibrary ||
     id === FacilityId.RuneLaboratory ||
     id === FacilityId.TrophyHall ||
-    id === FacilityId.PortalChamber
+    id === FacilityId.PortalChamber ||
+    id === FacilityId.CursedMerchant
   );
 }
 
@@ -569,7 +574,9 @@ function tails(s: Sculpt, p: Livery) {
   const { id, trim, stocky, metal } = p;
   const chest = id === FacilityId.Blacksmith;
   const long = fullRobe(id);
-  const length = [0.472, 0.522, 0.836, 0.718, 0.336, 0.284, 0.786, 0.32, 0.852, 0.576, 0.373, 0.296][id];
+  const length = [0.472, 0.522, 0.836, 0.718, 0.336, 0.284, 0.786, 0.32, 0.852, 0.576, 0.373, 0.296, 0.896][
+    id
+  ];
   const w = stocky ? 0.208 : p.slim ? 0.172 : 0.189;
   const c = chest ? hide : p.mantle;
   const cut = (u: number, v: number): V => {
@@ -581,7 +588,9 @@ function tails(s: Sculpt, p: Livery) {
     const r = (long ? 0.153 : 0.029) * v + (long ? 0.037 : 0.021) * sin(v * PI) + folds;
     return [
       x * (w + r),
-      0.098 - v * (length + 0.02 * sin(a * 4) + 0.083 * (1 - t * t)),
+      0.098 +
+        (id === FacilityId.CursedMerchant ? v ** 8 * (0.073 * sin(a * 13) + 0.043 * sin(a * 29)) : 0) -
+        v * (length + 0.02 * sin(a * 4) + 0.083 * (1 - t * t)),
       z * (0.156 + r + 0.037 * v) - 0.047 * v + 0.053 * Number(chest) * v,
     ];
   };
@@ -1270,7 +1279,8 @@ function distant(s: Sculpt, p: Livery) {
 export function staffModel(s: Sculpt, a: CastMember, withTools = true) {
   const p = palette(a);
   s.bind(J.head, () => {
-    if (s.detail) head(s, a.appearance, a.id === FacilityId.DefenseWorkshop ? 2 : 0, a.id);
+    if (a.id === FacilityId.CursedMerchant) veiledHead(s);
+    else if (s.detail) head(s, a.appearance, a.id === FacilityId.DefenseWorkshop ? 2 : 0, a.id);
     else distant(s, p);
   });
   s.bind(J.torso, () => coat(s, p));
@@ -1301,5 +1311,6 @@ export function staffModel(s: Sculpt, a: CastMember, withTools = true) {
         0.09,
       );
     });
-  if (withTools) props(s, a.id, p.dye, p.trim);
+  if (withTools && a.id === FacilityId.CursedMerchant) sealCharm(s);
+  else if (withTools) props(s, a.id, p.dye, p.trim);
 }

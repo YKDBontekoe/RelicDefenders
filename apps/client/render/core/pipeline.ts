@@ -150,6 +150,8 @@ export interface Environment {
   still?: boolean;
   dialogue?: number;
   paving?: Paving;
+  /** Signed menu transition. Undefined keeps the game post-process unchanged. */
+  slide?: number;
 }
 interface Batch {
   index: number;
@@ -167,8 +169,10 @@ interface Batch {
   lastFrame: number;
 }
 export type Model = Recipe | Geometry;
+type Half = 'departing' | 'arriving';
 export interface Stage {
   readonly heartstone?: AnimatedStone;
+  cached?(key: string, layer: Layer, detail: number): boolean;
   /** A unique key is both geometry identity and an instancing group. */
   draw(
     key: string,
@@ -181,6 +185,7 @@ export interface Stage {
     detail?: number,
     upgrade?: DetailRecipe,
     coverage?: number,
+    half?: Half,
   ): void;
   light(p: V, c: number, radius: number, brightness?: number): void;
   /** Project a sector directly onto terrain. If the pool fills up, callers
@@ -336,6 +341,7 @@ async function configure(
   }
   return {
     reset,
+    cached: (key: string, layer: Layer, detail: number) => cache.has(layer + detail + key),
     draw,
     light,
     field,
@@ -358,7 +364,7 @@ async function allocateTargets(engine: EngineContext, multisample: boolean) {
   const scene = createSceneContext(engine, { defaultRenderTask: false });
   const camera: FreeCamera = createFreeCamera({ x: 0, y: 2, z: -4 }, { x: 0, y: 1, z: 0 });
   addToScene(scene, camera);
-  const uniforms = new Float32Array(140 + 12 * MAX_FIELDS);
+  const uniforms = new Float32Array(144 + 12 * MAX_FIELDS);
   const bones = new Float32Array(16 * MAX_JOINTS),
     pages = new Uint32Array(2 * MAX_BATCHES);
   const globals = createUniformBuffer(engine, uniforms);
@@ -696,6 +702,7 @@ function batchWriter(
     detail = 1,
     upgrade?: DetailRecipe,
     coverage = 1,
+    half?: Half,
   ) {
     const uid = layer + detail + key;
     let b = cache.get(uid);
@@ -713,20 +720,22 @@ function batchWriter(
       b.needsMask = false;
       b.lastFrame = frame.clock;
     }
-    // A single dissolving or cutaway instance opts this batch into clipping.
-    b.needsMask ||= coverage < 1 || opacity < 0;
+    // One cutaway, dissolve or passing landscape opts this batch into clipping.
+    b.needsMask ||= coverage < 1 || !!half || opacity < 0;
     const inc = b.joints * 16;
     if (b.length + inc > b.stream.length) {
       const next = new Float32Array(b.stream.length * 2);
       next.set(b.stream);
       b.stream = next;
     }
-    // A masked instance uses the negative range of the red tint lane to
-    // carry two exact bytes. Keep alpha for hit flashes and dissolution,
-    // and share the original mesh, bone buffer and shadow pass.
+    // Pack the red byte and up to ten bits of mask data exactly in the
+    // negative range of the tint lane. Alpha still carries hit flashes
+    // and dissolution. Mesh, bone buffer and shadow pass stay shared.
     const r = (tint >>> 16) & 255;
+    // Reserve values above full coverage for the two complementary halves
+    // of the menu wipe. Neither requires a second camera or render target.
     const s = b.stream,
-      red = coverage < 1 ? -(1 + r + 256 * Math.round(clamp(coverage) * 255)) : r / 255,
+      red = half || coverage < 1 ? -(1 + r + 256 * maskBits(coverage, half)) : r / 255,
       green = ((tint >>> 8) & 255) / 255,
       blue = (tint & 255) / 255;
     for (let j = 0; j < b.joints; j++) {
@@ -742,6 +751,9 @@ function batchWriter(
   }
 
   return draw;
+}
+function maskBits(coverage: number, half?: Half) {
+  return half === 'departing' ? 510 : half === 'arriving' ? 765 : Math.round(clamp(coverage) * 255);
 }
 function createLighting(engine: EngineContext, { camera, uniforms, globals }: Resources) {
   let lights = 0,
@@ -829,6 +841,12 @@ function createLighting(engine: EngineContext, { camera, uniforms, globals }: Re
     uniforms[137] = e.low ? 0 : (m.shafts ?? 0);
     uniforms[138] = m.shafts && m.strength > 1.3 ? 1 : 0;
     uniforms[139] = e.paving ?? 0;
+    const slide = e.slide ?? 0;
+    put(
+      140 + 12 * MAX_FIELDS,
+      [Math.abs(slide), Math.sign(slide), 1 / Math.max(1, Math.round(lens.width * e.resolution))],
+      Number(e.slide !== undefined),
+    );
     updateUniformBuffer(engine, globals, uniforms);
   }
   return {

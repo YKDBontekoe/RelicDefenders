@@ -52,6 +52,7 @@ export function readInput(a: Arena, m: Member) {
     move(p, still(p), a.scene, {}, [], objects);
   }
   if (!p.connected) return;
-  if (m.data.talkingTo == null && !(a.training && interact)) fire(a, m, frame);
+  if (a.world.phase !== 'postmatch' && m.data.talkingTo == null && !(a.training && interact))
+    fire(a, m, frame);
   if (alive(m)) interactions(a, m, interact);
 }

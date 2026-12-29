@@ -1,4 +1,15 @@
-import { snap, me, started, localPlayer, selectedHero, party, display, go, destination } from '../store';
+import {
+  snap,
+  me,
+  started,
+  localPlayer,
+  selectedHero,
+  party,
+  display,
+  go,
+  destination,
+  connected,
+} from '../store';
 import { History } from './results/history';
 import type { RecordEntry } from '../../../packages/progression';
 import { ModeId } from '../../../packages/content/ids';
@@ -8,13 +19,24 @@ import { useState, useCallback, useEffect } from 'preact/hooks';
 import { settings } from '../settings';
 import { Celebration, Title } from './results/celebration';
 import { useScene, Header, Tabs, Button, Stage, fmt } from './common';
-import { Clock, Crosshair, Swords, Castle, Map, Users, ArrowRight, ArrowUp, RotateCcw } from 'lucide-preact';
+import {
+  Clock,
+  Crosshair,
+  Swords,
+  Castle,
+  Map,
+  Tent,
+  Users,
+  ArrowRight,
+  ArrowUp,
+  RotateCcw,
+} from 'lucide-preact';
 import { Debrief } from './results/debrief';
 import { compact, total } from './results/summary';
 import { Spoils } from './results/spoils';
 import { Performance } from './results/performance';
 import { FieldReport } from './results/towers';
-import { leave, propose } from '../net';
+import { headquarters, leave, propose } from '../net';
 import './results.css';
 
 export { History };
@@ -32,10 +54,22 @@ function ResultActions({ s, entry }: { s: Snapshot; entry?: RecordEntry }) {
   const group = party.value;
   const cfg = group?.choice ?? s.config;
   const next = nextChapter(entry);
+  const together = group && group.size > 1;
   return (
-    <footer class="rdActions row">
+    <footer class={'rdActions row' + (together ? ' rdTogether' : '')}>
+      {together && (
+        <Button
+          accent="teal"
+          title={'Vote to return to ' + group.host + '’s headquarters together'}
+          disabled={!connected.value || !!group.proposal}
+          onClick={() => void headquarters()}
+        >
+          <Castle />
+          Return to Headquarters
+        </Button>
+      )}
       <Button onClick={() => void leave()}>
-        <Castle />
+        <Tent />
         Return to camp
       </Button>
       <Button onClick={() => go('world')}>
@@ -43,7 +77,7 @@ function ResultActions({ s, entry }: { s: Snapshot; entry?: RecordEntry }) {
         World map
       </Button>
       <div class="grow" />
-      {group && group.size > 1 && (
+      {together && (
         <Button accent="bare" onClick={() => go('party')}>
           <Users />
           Party · {group.size}
@@ -84,7 +118,7 @@ function ResultActions({ s, entry }: { s: Snapshot; entry?: RecordEntry }) {
         onClick={() => propose(cfg)}
       >
         <RotateCcw />
-        {group && group.size > 1 ? 'Vote to replay' : 'Play again'}
+        {together ? 'Vote to replay' : 'Play again'}
       </Button>
     </footer>
   );

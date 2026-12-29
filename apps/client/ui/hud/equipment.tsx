@@ -1,13 +1,13 @@
 import type { Player } from '../../../../packages/sim/types';
 import { classes, weapons } from '../../../../packages/content';
 import { send } from '../../net';
-import { Art, timer, Bar, fmt } from '../common';
+import { Art, timer, Bar, Button, fmt } from '../common';
 import { key, padActive, settings } from '../../settings';
 import { heroKeys, building, capture, toggleMap, slot } from '../../play/controls';
 import { Diamond, Heart, Zap, MousePointer2 } from 'lucide-preact';
 import { lowHealth } from '../../play/ally';
 import type { PlayerView } from './status';
-import { captured } from '../../store';
+import { captured, go } from '../../store';
 import { AbilityTray, Supplies } from '../tactical';
 import { touchUI } from '../../play/touchViewport';
 import { TouchReload } from '../touch';
@@ -60,6 +60,24 @@ function HeroHud({ p }: { p: Player }) {
   );
 }
 export function EquipmentHud({ s, p }: PlayerView) {
+  if (s.phase === 'postmatch')
+    return (
+      <>
+        <HeroHud p={p} />
+        {!touchUI.value && (
+          <div class="abilitiesWrap">
+            <div class="keytip row center">
+              <Button onClick={toggleMap}>
+                <kbd>{key('map')}</kbd>Find loot
+              </Button>
+              <Button accent="teal" onClick={() => go('inventory')}>
+                <kbd>{key('inventory')}</kbd>Inventory
+              </Button>
+            </div>
+          </div>
+        )}
+      </>
+    );
   const h = p.deck[p.active],
     weapon = h.weapons[h.weapon],
     gun = weapons[weapon],

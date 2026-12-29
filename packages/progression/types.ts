@@ -109,6 +109,15 @@ type Location = 'equipped' | 'bag' | 'vault' | 'overflow' | 'season' | 'escrow';
 export interface Gear {
   id: string;
   sourceDrop?: string;
+  /** Server-issued seal receipt. Stored with the item and never supplied by a buyer. */
+  merchant?: {
+    outcome: number;
+    price: number;
+    category: number;
+    band: number;
+    curses: number[];
+    baseFactor: number;
+  };
   name: string;
   /** Canonical slot. Weapons=0, rings=8, defense relics=12. */
   slot: number;
@@ -273,6 +282,8 @@ export interface Profile {
   realm: Realm;
   season: string;
   revision: number;
+  /** The latest seal result remains retrievable after a disconnect. */
+  lastUnseal?: string;
   heroes: Hero[];
   /** Ordered, no holes. */
   deck: string[];
@@ -309,7 +320,7 @@ export interface Profile {
   bests: Record<string, number>;
   /** -1 disables auto-salvage, otherwise lowest tiers up to this tier inclusive. */
   salvage: number;
-  /** Rarity threshold for automatic item pickup, 8 disables. */
+  /** Legacy threshold retained for save compatibility. All equipment pickups are now explicit. */
   pickup: number;
   /** Desired slot for targeted drops, -1 is any. */
   target: number;
@@ -351,6 +362,8 @@ export type CraftAction = {
  * access before applying it.
  */
 export type Action =
+  | { type: 'unseal'; category: number; band: number; price: number; revision: number }
+  | { type: 'vend'; item: string }
   | { type: 'name'; name: string }
   | { type: 'create'; classId: number; name: string; appearance?: Partial<Appearance> }
   | { type: 'appearance'; hero: string; appearance: Partial<Appearance>; name?: string }
@@ -380,7 +393,7 @@ export type Action =
   | { type: 'map'; map: number }
   | { type: 'track'; id: string }
   | { type: 'challenge'; op: 'claim' | 'pin' | 'reroll'; id: string }
-  | { type: 'options'; salvage?: number; pickup?: number; target?: number }
+  | { type: 'options'; salvage?: number; target?: number }
   | { type: 'shop'; name: string };
 /**
  * Public social identity. The player ID, display name and friend code are independent of sign-in

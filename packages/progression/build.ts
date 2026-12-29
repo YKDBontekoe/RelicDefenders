@@ -1,3 +1,4 @@
+import { curseStats } from './curses';
 import { classes } from '../content';
 import type { HeroBuild, Mobility, Stats, Tool } from '../sim/types';
 import { addStats, availableAppearance, fits, petGear, petSkills, sets } from './catalog';
@@ -47,11 +48,15 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
     if (n.mobility) mobility.push(n.mobility);
     if (n.tree === 'class' || (n.tree === 'shared' && n.weapon === undefined)) addStats(stats, n.stats);
   }
+  // Curses always affect the wearer, even when carried by a weapon or
+  // a relic. Aggregate separately so swapping hands cannot hide a cost.
+  const sealed = p.items.filter((item) => item.merchant?.curses.length && h.gear.includes(item.id));
+  if (sealed.length) addStats(stats, curseStats(sealed));
   const appearance = availableAppearance(p, h.appearance);
   for (let i = 2; i < 12; i++) {
     const gear = p.items.find((g) => g.id === h.gear[i]);
     if (!gear) continue;
-    addStats(stats, itemStats(p, gear));
+    addStats(stats, itemStats(p, gear, false));
     if (gear.skin && (!appearance.armor || i === 3)) appearance.armor = gear.skin;
   }
   setCounts(p, h).forEach((pieces, i) => {
@@ -70,7 +75,7 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
         if (n.element) part.element = n.element;
       }
     if (gear) {
-      addStats(power, itemStats(p, gear));
+      addStats(power, itemStats(p, gear, false));
       const el = resolvedElement(p, gear);
       if (el) part.element = el;
       part.skin = gear.skin;

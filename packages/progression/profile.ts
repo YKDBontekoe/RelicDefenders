@@ -1,3 +1,4 @@
+import { unseal, vend } from './merchant';
 import { registerActions } from './dispatch';
 import { DecorationId } from '../content/props';
 import { ArmorSkinId, RoomId, SlotId } from './catalog';
@@ -517,12 +518,19 @@ const journal: Pick<Handlers, 'map' | 'track' | 'challenge' | 'options'> = {
     challengeAction(p, a, ctx.now);
   }),
   options: on(self, (p, a) => {
-    for (const field of ['salvage', 'pickup', 'target'] as const)
-      if (a[field] !== undefined) p[field] = a[field];
+    for (const field of ['salvage', 'target'] as const) if (a[field] !== undefined) p[field] = a[field];
   }),
 };
 
-const handlers: Handlers = { ...roster, ...inventory, ...companions, ...fortressActions, ...journal };
+const handlers: Handlers = {
+  unseal,
+  vend,
+  ...roster,
+  ...inventory,
+  ...companions,
+  ...fortressActions,
+  ...journal,
+};
 const actionHandler = registerActions(handlers);
 /**
  * Mutates a working profile for a validated action. The caller checks station access and must discard

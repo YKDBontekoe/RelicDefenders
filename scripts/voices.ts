@@ -12,6 +12,7 @@ import { voices } from '../packages/progression/catalog';
 
 type Take = {
   speaker: string;
+  limitPeaks?: boolean;
   cues: { start: number; end: number; text: string; separate?: boolean }[];
 };
 const takes = JSON.parse(readFileSync('assets/voices.json', 'utf8')) as Record<string, Take>;
@@ -47,17 +48,21 @@ function duration(file: string) {
     throw Error('Check voice level ' + file + ' peak ' + peak + ' RMS ' + rms);
   return seconds;
 }
-function build(input: string, start: number, duration: number, base: string) {
+function build(input: string, start: number, duration: number, base: string, limitPeaks = false) {
   // Keep the first consonant and last breath. Clip boundaries are in the
   // pauses between lines, outside each actor's speech.
   // Some calls last less than the three-second window used for short-term
   // loudness. Match each complete line at -20 dB RMS with peak headroom.
   const trim = ['-ss', String(start), '-t', duration.toFixed(3)];
   const { peak, rms } = measure(input, ...trim);
-  const gain = Math.min(0.74 / peak, Math.pow(10, (-20 - rms) / 20));
+  // Tame isolated plosives in high dynamic range dialogue without turning
+  // the rest of the line down. Keep the existing mix for earlier recordings.
+  const target = Math.pow(10, (-20 - rms) / 20);
+  const gain = limitPeaks ? target : Math.min(0.74 / peak, target);
   const filter =
     'pan=mono|c0=0.5*c0+0.5*c1,volume=' +
     gain.toFixed(5) +
+    (limitPeaks ? ',alimiter=limit=0.74:level=false:attack=1:release=50' : '') +
     ',afade=t=in:d=0.012,afade=t=out:st=' +
     (duration - 0.035).toFixed(3) +
     ':d=0.035';
@@ -85,9 +90,9 @@ let count = 0,
   total = 0,
   size = 0;
 for (const [id, take] of Object.entries(takes)) {
-  if (!/^(?:hero[0-3]|resident(?:[0-9]|1[01]))$/.test(id)) throw Error('Unrecognized speaker ' + id);
+  if (!/^(?:hero[0-3]|resident(?:[0-9]|1[012]))$/.test(id)) throw Error('Unrecognized speaker ' + id);
   const npc = id.startsWith('resident') ? npcs[Number(id.slice(8))] : undefined;
-  const lines = npc ? [npc.greeting, ...npc.topics.map((t) => t.reply)] : heroLines;
+  const lines = npc ? [...(npc.greetings ?? [npc.greeting]), ...npc.topics.map((t) => t.reply)] : heroLines;
   if (take.cues.length !== lines.length) throw Error('Missing spoken line for ' + id);
   let previous = 0;
   for (const [index, cue] of take.cues.entries()) {
@@ -100,7 +105,8 @@ for (const [id, take] of Object.entries(takes)) {
     const dest = out + '/' + name + '.mp3';
     const base = work + '/' + name;
     const length = cue.end - cue.start;
-    if (publish) build(source + '/' + (cue.separate ? name : id) + '.wav', cue.start, length, base);
+    if (publish)
+      build(source + '/' + (cue.separate ? name : id) + '.wav', cue.start, length, base, take.limitPeaks);
     const seconds = duration(publish ? base + '.mp3' : dest);
     if (Math.abs(length - seconds) > 0.04 || (publish && Math.abs(seconds - duration(base + '.wav')) > 0.04))
       throw Error('Check duration of ' + name);

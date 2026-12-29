@@ -10,6 +10,7 @@ import {
   indoorMaps,
   indoorSiege,
   maps,
+  ModeId,
   modes,
   pets,
   weapons,
@@ -33,6 +34,16 @@ import { basicHero, commands, config, driver, play } from './sim.fixture';
 import hashes from './golden.hashes.json' with { type: 'json' };
 import protocolSevenHashes from './golden.protocol-7.hashes.json' with { type: 'json' };
 
+import protocolEightWaves from './golden.protocol-8.hashes.json' with { type: 'json' };
+
+// Only mission waves changed. Keep the two old, independent checks everywhere else.
+const waves: Readonly<Record<string, string>> = protocolEightWaves;
+const rebalanced = new Set([
+  ...[...modes.keys()].filter((id) => id !== ModeId.Headquarters).map((id) => 'mode ' + id),
+  ...[...maps.keys()].slice(1).map((id) => 'campaign ' + id),
+  ...[...indoorMaps.keys()].slice(1).map((id) => 'indoor ' + id),
+  'complete indoor siege',
+]);
 const legacy: Readonly<Record<string, string>> = hashes;
 const expected: Readonly<Record<string, string>> = protocolSevenHashes;
 const registered = new Set<string>();
@@ -71,6 +82,10 @@ function golden(key: string, exercise: (record: RecordFrame) => void) {
       wire.update(JSON.stringify(values)).update('\n');
       hash.update(JSON.stringify(values, protocolSix)).update('\n');
     });
+    if (rebalanced.has(key)) {
+      assert.equal(wire.digest('hex'), waves[key], key + ' on protocol 8');
+      return;
+    }
     assert.equal(hash.digest('hex'), legacy[key], key + ' projected onto protocol 6');
     assert.equal(wire.digest('hex'), expected[key], key + ' on protocol 7');
   });
@@ -172,6 +187,7 @@ for (const confirm of [true, false])
   });
 
 void test('every recorded scenario runs and every ability is exercised', () => {
+  assert.deepEqual(new Set(Object.keys(waves)), rebalanced);
   assert.deepEqual(registered, new Set(Object.keys(legacy)));
   assert.deepEqual(registered, new Set(Object.keys(expected)));
   const casts = classes.flatMap((_, classId) => {

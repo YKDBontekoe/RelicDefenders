@@ -133,6 +133,13 @@
     min-height: 0;
     min-width: 0;
   }
+  /* The bottom edge of a hero hit area can be outside the clipped
+     preview. Show keyboard focus along both visible sides as well. */
+  .campPins button:focus-visible {
+    box-shadow:
+      inset 2px 0 var(--brass),
+      inset -2px 0 var(--brass);
+  }
   .campStage .campr {
     grid-area: journal;
     width: 100%;

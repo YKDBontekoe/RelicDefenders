@@ -1,3 +1,4 @@
+import { stallScene } from './cursed-stall';
 import { DefenseId, WeaponId } from '../../../../packages/content/ids';
 import { FacilityId } from '../../../../packages/content/facilities';
 import type { Director } from '../core/camera';
@@ -1018,7 +1019,9 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
   castleHall(stage, lens, e, r, overhead, labels[castle.armory]);
   gardens(stage, lens, e, r, overhead);
   stage.draw('vaults/' + surface, (s) => hiddenRooms(s, r));
+  drawAlcove(stage, lens, e, residentFrame, overhead, visitor);
   for (const [i, p] of lens.layout.facilities.entries()) {
+    if (i === FacilityId.CursedMerchant) continue;
     const yaw = gateYaw(point(p)),
       wide = i < 3 || (i >= 6 && i < 9),
       w = wide ? 11 : 7;
@@ -1061,6 +1064,11 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
   }
   residents(stage, lens, e, view);
   if (!overhead) townsfolk(stage, lens, e, view, clock);
+  drawDecorations(stage, lens, e, view, overhead);
+}
+
+function drawDecorations(stage: Stage, lens: Director, e: Environment, view: Fortress, overhead: boolean) {
+  const home = view.home;
   for (const d of home?.decor ?? []) {
     if (d.id === view.decorPreview?.id) continue;
     const p = point(d);
@@ -1074,5 +1082,24 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
       ghost: true,
       valid: d.valid,
     });
+  }
+}
+
+function drawAlcove(
+  stage: Stage,
+  lens: Director,
+  e: Environment,
+  residentFrame: Environment,
+  overhead: boolean,
+  visitor?: Fortress['snapshot']['players'][number],
+) {
+  if (overhead) return;
+  const i = FacilityId.CursedMerchant,
+    p = lens.layout.npcs[i];
+  const pos = point(p),
+    distance = hypot(...sub(lens.eye, pos));
+  if (distance < 12 || (distance < 38 && onScreen(lens, pos, 4))) {
+    stallScene(stage, lens, e, T(...pos, p.yaw), distance < 14);
+    attendant(stage, lens, residentFrame, i, false, visitor ? point(visitor) : undefined);
   }
 }

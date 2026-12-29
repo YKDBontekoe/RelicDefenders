@@ -402,5 +402,62 @@
         "text": "Look down the length of a lane. Pick Piercing at tier three and one bolt can catch a whole line. A crowded corner calls for Multishot."
       }
     ]
+  },
+  "resident12": {
+    "speaker": "Vesper",
+    "limitPeaks": true,
+    "sha256": "0ce993e786183f6cdac2239fa4f3f7b3dc775b84ee9e95d4dcc41fb7322014e2",
+    "cues": [
+      {
+        "start": 0.42,
+        "end": 3.27,
+        "text": "Fortune favours the foolish."
+      },
+      {
+        "start": 3.82,
+        "end": 6.87,
+        "text": "Every blessing comes at a price."
+      },
+      {
+        "start": 7.42,
+        "end": 10.77,
+        "text": "Even I don’t know what lies within."
+      },
+      {
+        "start": 11.32,
+        "end": 14.07,
+        "text": "Feeling lucky, adventurer?"
+      },
+      {
+        "start": 14.62,
+        "end": 17.67,
+        "text": "No refunds. No exceptions."
+      },
+      {
+        "start": 18.22,
+        "end": 21.77,
+        "text": "The last owner didn’t need it anymore."
+      },
+      {
+        "start": 22.32,
+        "end": 25.07,
+        "text": "Power is rarely free."
+      },
+      {
+        "start": 25.62,
+        "end": 29.07,
+        "text": "Some treasures are better left buried."
+      },
+      {
+        "start": 29.82,
+        "end": 40.27,
+        "text": "Choose a seal and pay in gold. Break it, and the item is yours. I’ll buy it back for a fraction of the price."
+      },
+      {
+        "start": 41.22,
+        "end": 50.27,
+        "text": "Take the item off. A curse binds only while worn. Two copies of the same curse count once."
+      }
+    ]
   }
 }

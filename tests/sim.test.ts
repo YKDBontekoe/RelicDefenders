@@ -90,7 +90,7 @@ void test('catalog sizes, references, lane geometry and seeded mission rotation'
       }
   }
   assert.deepEqual(seen, new Set(enemies.map((enemy) => enemy.kind)));
-  assert.equal(layout(10).facilities.length, 12);
+  assert.equal(layout(10).facilities.length, 13);
   assert.deepEqual(daily(21550), daily(21550));
   assert.equal(new Set(daily(21550).modifiers).size, 2);
   assert.notDeepEqual(daily(21550), daily(21551));

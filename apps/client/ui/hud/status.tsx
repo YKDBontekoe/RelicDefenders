@@ -28,11 +28,9 @@ import { openDirectory } from '../../play/visits';
 export type PlayerView = { s: Snapshot; p: Player };
 
 export function MissionStatus({ s, p }: PlayerView) {
-  const prep = s.phase === 'prep',
-    info = pocket.value,
-    group = s.players.filter((m) => m.connected && m.state !== 'extracted');
-  const gatheringRaid =
-    s.config.mode === ModeId.Raid && s.wave === 1 && group.length < modes[ModeId.Raid].min;
+  const finished = s.phase === 'postmatch',
+    voting = s.phase === 'prep' || finished,
+    info = pocket.value;
   if (s.phase === 'fortress')
     return (
       <div class="wave glass">
@@ -50,13 +48,17 @@ export function MissionStatus({ s, p }: PlayerView) {
             {s.waves ? ' / ' + s.waves : ''}
           </span>
           <h2>{battlefield(s.map, s.config.mode).name}</h2>
-          <span class={prep ? 'aqua' : 'honey'}>
-            {prep ? (
+          <span class={voting ? 'aqua' : 'honey'}>
+            {voting ? (
               s.remaining < 0 ? (
-                'Preparation'
+                finished ? (
+                  'Victory Secured'
+                ) : (
+                  'Preparation'
+                )
               ) : (
                 <>
-                  <Clock /> {timer(s.remaining / 30)}
+                  <Clock /> {finished ? 'Results in' : 'Wave in'} {timer(s.remaining / 30)}
                 </>
               )
             ) : (
@@ -66,49 +68,86 @@ export function MissionStatus({ s, p }: PlayerView) {
             )}
           </span>
         </div>
-        <div class="objectives">
-          {s.objectives.map((o, i) => (
-            <div class={'objective ' + (o.hit > 0 ? 'underAttack' : '')}>
-              <Diamond />
-              <Bar val={o.hp} max={o.maxHp} />
-              <span>{s.objectives.length > 1 ? String.fromCharCode(65 + i) : 'Heartstone'}</span>
-              <b>{fmt(o.hp)}</b>
-            </div>
-          ))}
-        </div>
-        {s.modifier != null && s.modifier >= 0 && <small>Wave modifier · {modifiers[s.modifier].name}</small>}
+        {finished ? (
+          <div class="finishInfo">
+            {info?.drops.length
+              ? 'Uncollected gear stays behind · ' + info.drops.length + ' left'
+              : 'Inspect and equip your gear'}
+          </div>
+        ) : (
+          <div class="objectives">
+            {s.objectives.map((o, i) => (
+              <div class={'objective ' + (o.hit > 0 ? 'underAttack' : '')}>
+                <Diamond />
+                <Bar val={o.hp} max={o.maxHp} />
+                <span>{s.objectives.length > 1 ? String.fromCharCode(65 + i) : 'Heartstone'}</span>
+                <b>{fmt(o.hp)}</b>
+              </div>
+            ))}
+          </div>
+        )}
+        {!finished && s.modifier != null && s.modifier >= 0 && (
+          <small>Wave modifier · {modifiers[s.modifier].name}</small>
+        )}
       </div>
       {s.bossIntro > 0 && (
         <Button class="skip" onClick={ready}>
           Skip entrance <kbd>{key('ready')}</kbd>
         </Button>
       )}
-      {prep && (
-        <div class="readyGroup">
-          <button class="ready" onClick={ready} aria-pressed={p.ready}>
-            {p.ready ? <Check /> : <Swords />}
-            {p.ready ? 'Ready' : s.players.length === 1 && !gatheringRaid ? 'Start wave' : 'Ready up'}
-            {s.players.length > 1 ? ' · ' + group.filter((m) => m.ready).length + '/' + group.length : ''}
-            <kbd>{key('ready')}</kbd>
-          </button>
-          {gatheringRaid && (
-            <button class="raidInvite" onClick={() => go('party')}>
-              <Users /> {group.length} / {modes[ModeId.Raid].min} needed · Invite players
-            </button>
-          )}
-          {!!s.routeOptions?.length && (
-            <div class="glass stack tight">
-              <div class="kicker">Vote on the next region</div>
-              {s.routeOptions.map((id, i) => (
-                <Button aria-pressed={info?.route === !!i} onClick={() => send({ type: 'route', risk: !!i })}>
-                  {i ? 'Risky' : 'Safe'} · {maps[id].name} · {s.routeVotes?.[i]}
-                </Button>
-              ))}
-            </div>
-          )}
+      {voting && p.state !== 'extracted' && <ReadyControls s={s} p={p} />}
+    </>
+  );
+}
+function ReadyControls({ s, p }: PlayerView) {
+  const prep = s.phase === 'prep',
+    finished = s.phase === 'postmatch',
+    info = pocket.value,
+    group = s.players.filter((m) => m.connected && m.state !== 'extracted');
+  const gatheringRaid =
+    prep && s.config.mode === ModeId.Raid && s.wave === 1 && group.length < modes[ModeId.Raid].min;
+  return (
+    <div class="readyGroup">
+      <button
+        class="ready"
+        onClick={ready}
+        aria-pressed={p.ready}
+        disabled={gatheringRaid && !p.ready}
+        title={
+          p.ready
+            ? 'Cancel your vote'
+            : 'The first vote starts the timer. Everyone ready advances immediately.'
+        }
+      >
+        {p.ready ? <Check /> : <Swords />}
+        {p.ready
+          ? 'Cancel Ready'
+          : finished
+            ? 'Ready to Finish'
+            : group.length === 1 && !gatheringRaid
+              ? 'Start wave'
+              : 'Ready up'}
+        <span>
+          {group.filter((m) => m.ready).length}/{group.length}
+        </span>
+        <kbd>{key('ready')}</kbd>
+      </button>
+      {gatheringRaid && (
+        <button class="raidInvite" onClick={() => go('party')}>
+          <Users /> {group.length} / {modes[ModeId.Raid].min} needed · Invite players
+        </button>
+      )}
+      {prep && !!s.routeOptions?.length && (
+        <div class="glass stack tight">
+          <div class="kicker">Vote on the next region</div>
+          {s.routeOptions.map((id, i) => (
+            <Button aria-pressed={info?.route === !!i} onClick={() => send({ type: 'route', risk: !!i })}>
+              {i ? 'Risky' : 'Safe'} · {maps[id].name} · {s.routeVotes?.[i]}
+            </Button>
+          ))}
         </div>
       )}
-    </>
+    </div>
   );
 }
 function Ally({ player, prep }: { player: Player; prep: boolean }) {
@@ -201,7 +240,9 @@ export function TopHud({ s, p }: PlayerView) {
         )}
       </div>
       <div class="statusLeft">
-        {s.players.map((m) => (m.id === p.id ? null : <Ally key={m.id} player={m} prep={prep} />))}
+        {s.players.map((m) =>
+          m.id === p.id ? null : <Ally key={m.id} player={m} prep={prep || s.phase === 'postmatch'} />,
+        )}
         {prep && !building.value && settings.value.hints && (
           <div class="context glass">
             <div class="row between">

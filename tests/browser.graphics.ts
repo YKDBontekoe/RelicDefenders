@@ -9,7 +9,8 @@ interface Observation {
 type Evidence = Window & { gpuEvidence: Observation };
 
 await scenario('WebGPU edges', async (create, step) => {
-  const page = await create();
+  // The attachment checks need the original native resolution and 4x MSAA.
+  const page = await create({}, true);
   step('checking real WebGPU attachments and material sampling');
   await page.addInitScript(() => {
     const evidence: Observation = { hdrSamples: [], brushLevels: [], anisotropic: 0 };

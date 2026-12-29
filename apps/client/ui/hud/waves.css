@@ -144,6 +144,14 @@
   border-color: #7ef0e1aa;
   background: linear-gradient(90deg, #083143c7, #0e3737ec, #083143c7);
 }
+.finishInfo {
+  margin-top: 0.25em;
+  color: #f9deb1;
+  font: 600 0.98em var(--cond);
+}
+.ready > span {
+  font-variant-numeric: tabular-nums;
+}
 .ready:hover {
   background-color: #643d20b0;
 }
@@ -252,15 +260,6 @@ body:has(.entrance) .closedCaptions {
 }
 body:has(.entrance, .rdCelebrate) .notices {
   display: none;
-}
-body:has(.hud:not(.exploring, .tactical)) .notices {
-  bottom: auto;
-  top: 17%;
-  left: 77%;
-  max-width: 22vw;
-}
-body:has(.hud.flip) .notices {
-  left: 23%;
 }
 body:has(.hud) .notices > div {
   background: #0b1528bd;

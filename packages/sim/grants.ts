@@ -4,6 +4,8 @@ import type { Config } from './schemas';
 export interface Loot {
   id: string;
   seed: number;
+  /** Fixed when gear hits the ground. Older queued grants resolve against the saved profile. */
+  roll?: { level: number; target: number; pity: number };
   /** -1 ordinary, 0-9 specific boss */
   boss: number;
   /** Additional rarity weight in percent. */

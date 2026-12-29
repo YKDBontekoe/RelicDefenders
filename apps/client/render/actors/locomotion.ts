@@ -1,3 +1,4 @@
+import { FacilityId } from '../../../../packages/content/facilities';
 import { RegionId } from '../../../../packages/content/ids';
 import { castle } from '../../../../packages/content/castle';
 import type { Layout, Solid } from '../../../../packages/content/layout';
@@ -5,6 +6,7 @@ import type { Body } from '../../../../packages/sim/types';
 import { beneath, floorAt } from '../../../../packages/content/layout';
 import { TAU, PI, clamp, sin, cos, atan2, abs, min, max, hypot } from '../core/sculpt';
 import { roadDistance } from '../world/paving';
+import { Flip } from './flip';
 
 /** Distance travelled by the hips in a complete left-right cycle.
  * The stride grows before the cadence does, then saturates at a sprint. */
@@ -50,6 +52,7 @@ export const travelResetDistance = 3.18;
 /** Display-only action weights. Keep the last descent speed because the
  * movement solver zeroes it on the very tick the boots hit the ground. */
 export class Traversal {
+  readonly flip = new Flip();
   air = 0;
   rise = 0;
   landing = 0;
@@ -68,7 +71,8 @@ export class Traversal {
   private vx = 0;
   private vz = 0;
 
-  sample(p: Readonly<Body>, yaw: number, dt: number, still: boolean) {
+  sample(p: Readonly<Body>, yaw: number, dt: number, still: boolean, tick?: number) {
+    this.flip.sample(p, dt, still, tick);
     const blend = 1 - Math.exp(-dt * 22);
     const aerial = !p.grounded;
     this.air += (Number(aerial) - this.air) * blend;
@@ -130,6 +134,32 @@ export function topOfStep(s: Solid, z: number) {
   return s.y + (index === n - 1 ? s.h : ((index + 0.5) * s.h) / n);
 }
 
+function courtyardSurface(scene: Layout, x: number, z: number) {
+  const booth = castle.merchant;
+  if (abs(x - booth.x) < 0.729 && z > booth.z - 2.966 && z < booth.z - 0.08) return 0.058;
+  if (z >= 24.7 && abs(x) < 1.28) return 0.077;
+  if (z >= castle.entry && abs(x) <= castle.halfWidth) return 0.024;
+  if (z > 10.039 && z < 18.61 && abs(x) < 1.245) return 0.064;
+  const radial = hypot(x, z);
+  if (radial < 7.57) return 0.044;
+  if (radial < 8.06) return 0.03;
+  if (radial < 9.274) {
+    if (min(abs(x), abs(z)) < radial * sin(0.192)) return 0.051;
+    return radial < 8.218 || radial > 9.072 ? 0.065 : 0.043;
+  }
+  if (radial > 17.61) return alcoveSurface(scene, x, z);
+}
+function alcoveSurface(scene: Layout, x: number, z: number) {
+  for (const [i, p] of scene.facilities.entries()) {
+    if (i === FacilityId.CursedMerchant) continue;
+    const wide = i < 3 || (i >= 6 && i < 9);
+    const lateral = wide ? abs(x - p.x) : abs(z - p.z);
+    const depth = 22 - (wide ? abs(z) : abs(x));
+    if (lateral < 1.244 && abs(depth - 0.339) < 3.04) return 0.079;
+    if (lateral < (wide ? 5.5 : 3.5) && abs(depth - 0.451) < 3.524) return 0.048;
+  }
+}
+
 const meters = new WeakMap<Layout, ReturnType<typeof roadDistance>>();
 /** The simulation walks the ramp envelope. Ankles and shadows use the finished
  * surface, including discrete treads, grass, curb stones and facility carpets.
@@ -146,25 +176,8 @@ export function walkSurface(scene: Layout, map: number, x: number, z: number, re
   if (scene.indoor && map === RegionId.EmberfallKeep && abs(x) < 1.436 && z >= -11.3) return deck + 0.033;
   if (deck > 0.003) return deck;
   if (map === RegionId.Headquarters) {
-    if (z >= 24.7 && abs(x) < 1.28) return 0.077;
-    if (z >= castle.entry && abs(x) <= castle.halfWidth) return 0.024;
-    if (z > 10.039 && z < 18.61 && abs(x) < 1.245) return 0.064;
-    const radial = hypot(x, z);
-    if (radial < 7.57) return 0.044;
-    if (radial < 8.06) return 0.03;
-    if (radial < 9.274) {
-      if (min(abs(x), abs(z)) < radial * sin(0.192)) return 0.051;
-      return radial < 8.218 || radial > 9.072 ? 0.065 : 0.043;
-    }
-    if (radial > 17.61) {
-      for (const [i, p] of scene.facilities.entries()) {
-        const wide = i < 3 || (i >= 6 && i < 9);
-        const lateral = wide ? abs(x - p.x) : abs(z - p.z);
-        const depth = 22 - (wide ? abs(z) : abs(x));
-        if (lateral < 1.244 && abs(depth - 0.339) < 3.04) return 0.079;
-        if (lateral < (wide ? 5.5 : 3.5) && abs(depth - 0.451) < 3.524) return 0.048;
-      }
-    }
+    const floor = courtyardSurface(scene, x, z);
+    if (floor !== undefined) return floor;
   } else
     for (const q of scene.objectives) {
       if ((q.x - x) ** 2 + (q.z - z) ** 2 < 4.24 ** 2) return 0.032;

@@ -37,7 +37,7 @@ Voice starts off. Press **P**, open **Party & friends → Voice** and choose **E
 
 [soundtrack.ts](../apps/client/play/soundtrack.ts) selects the layers. The music shares a 40-second clock. Fire and breeze run on 25-second loops. The client fetches layers on demand, seeks late arrivals to the current position and fades them in. A failed layer retries after 30 seconds if still needed.
 
-[lines.ts](../apps/client/play/lines.ts) lists reviewed recordings. Hero calls cover wave start, objective danger, revival, boss introduction, victory and defeat. A new line supersedes the old one, including a pending download. The [resident conversation](../apps/client/ui/residents.tsx) starts with the greeting, switches to the selected reply and stops speech on exit. The text remains available if a clip fails to load.
+[lines.ts](../apps/client/play/lines.ts) lists reviewed recordings. Hero calls cover wave start, objective danger, revival, boss introduction, victory and defeat. A new line supersedes the old one, including a pending download. The [resident conversation](../apps/client/ui/residents.tsx) starts with the greeting, switches to the selected reply and stops speech on exit. The text remains available if a clip fails to load. Vesper has eight greetings and two replies. One greeting is selected per conversation, using the same index for speech and text. The seal, crack and outcome cues use the effects mixer. Skipping and reduced motion play the outcome without waiting for intermediate stages.
 
 [audioEffects.ts](../apps/client/play/audioEffects.ts) synthesizes general effects, pans sources relative to the listener and adds a stronger room reflection inside headquarters. Footfalls follow distance and ground material. [courtyardSound.ts](../apps/client/play/courtyardSound.ts) places hammer strikes, ripples, wingbeats, applause and footsteps at their sources. Conversations and reduced motion suppress those courtyard events.
 
@@ -54,12 +54,18 @@ Voice starts off. Press **P**, open **Party & friends → Voice** and choose **E
 
 [weaponBank.worker.ts](../apps/client/play/weaponBank.worker.ts) prepares two variants of 52 original effects at 32 kHz mono. The client transfers each waveform into an audio buffer. If a clip is needed early, the playback code can synthesize it directly. [weaponAudio.ts](../apps/client/play/weaponAudio.ts) varies pitch slightly and schedules each source with gain, stereo pan and a room send. New distant sounds stop entering the mix at seven active combat sources, textures at 14, contacts at 20 and trigger sounds at 24. General effects have a separate budget.
 
+## Menu ambience
+
+The title and camp mix [six original soundscapes](../apps/client/play/realmSounds.ts) into the effects bus. Each 19-second mono loop combines filtered wind, gusts and irregular environmental sounds such as birds, cracking ice or distant artillery. On entry, [the ambience mixer](../apps/client/play/realmAudio.ts) asks a temporary worker for a fresh loop and keeps the previous sound playing until it arrives. A later selection cancels the request. Browsers without worker support synthesize the same loop locally. The mixer fades between scenes in about 0.7 seconds and disconnects the outgoing source after its tail. A short shimmer marks a crossing. Interactions use the same effects bus, including a struck bronze bell in the Kingdom. The existing music continues independently.
+
+Mute, zero master or effects volume and a hidden page release the scenery loop. [Menu tests](../tests/client.realms.test.ts) cover peak levels, silent loop boundaries, crossfades and source cleanup. These sounds ship as client code and require no asset export.
+
 ## Sources and exports
 
 | Material                               | Source record                                                                                                                                                                                                                  | Published files                               |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
 | 13 music layers and two ambience loops | [score.json](../assets/score.json) stores the Sound generation prompts and source filenames.                                                                                                                                   | [public/audio](../apps/client/public/audio)   |
-| 24 hero calls and 36 resident lines    | [voices.json](../assets/voices.json) records speakers, text and cue boundaries for the original dry Sound recordings.                                                                                                          | [public/voices](../apps/client/public/voices) |
+| 24 hero calls and 46 resident lines    | [voices.json](../assets/voices.json) records speakers, text and cue boundaries for the original dry Sound recordings.                                                                                                          | [public/voices](../apps/client/public/voices) |
 | Combat and world effects               | Original procedural synthesis in [transient.ts](../apps/client/play/transient.ts), [weaponTimbres.ts](../apps/client/play/weaponTimbres.ts), [contactTimbres.ts](../apps/client/play/contactTimbres.ts) and `audioEffects.ts`. | Included in the client and worker bundles.    |
 
 The public MP3s are sufficient to build and validate the game. Keep source WAVs and companion files in the ignored `.data/audio` and `.data/voices` directories. Only run an export when replacing published assets. The score exporter rewrites every loop. The voice exporter accepts speaker IDs to limit the scope.
@@ -69,7 +75,7 @@ node --import tsx scripts/score.ts --export
 node --import tsx scripts/voices.ts --export hero0 resident1
 ```
 
-[score.ts](../scripts/score.ts) uses FFmpeg to normalize, stretch and crossfade each loop at 48 kHz. [voices.ts](../scripts/voices.ts) cuts a mono clip at each cue, applies short fades and targets −20 dB RMS with peak headroom. It expects one WAV per speaker, such as `hero0.wav`. A cue with `separate` enabled uses its own file, such as `resident2-0.wav`.
+[score.ts](../scripts/score.ts) uses FFmpeg to normalize, stretch and crossfade each loop at 48 kHz. [voices.ts](../scripts/voices.ts) cuts a mono clip at each cue, applies short fades and targets −20 dB RMS with peak headroom. It expects one WAV per speaker, such as `hero0.wav`. Vesper’s dry Sound recording uses `limitPeaks` to tame short peaks after gain matching. Existing speakers keep their original gain calculation. A cue with `separate` enabled uses its own file, such as `resident2-0.wav`.
 
 The greetings for Vaelor, Pippa Moss and Mira Goldleaf and the first two Rugged calls use Sound continuations of their respective original recordings. Vaelor’s source for export has 1.44 seconds of silence removed between sentences. Both Rugged cues use the same two-line continuation.
 

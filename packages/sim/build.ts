@@ -84,19 +84,28 @@ export function repairCost(tower: Tower, player: Player) {
       clamp(1 + (tower.repair ?? 0) / 100, 0.4, 4),
   );
 }
-/** Refund 80 percent of invested mana, discarding the fractional remainder. */
+/** Round the 80 percent refund down separately for each contributor. */
+export const refund = (paid: number) => Math.floor(paid * 0.8);
+/** Quote the builder's share of a sale. */
 export function sellValue(tower: Tower) {
-  return Math.floor(tower.spent * 0.8);
+  return refund(tower.spent - (tower.allySpent ?? 0));
 }
 /**
- * Return the first reason a builder cannot change an existing defense, or null if allowed. Combat
- * requires the owner to be within ten metres, including elevation.
+ * Members of a mission are allies. Only the original builder may sell.
+ * In combat the acting hero must be within ten metres, including elevation.
  */
-export function validateOperation(view: BuildView, p: Player, t: Tower): string | null {
+export function validateOperation(
+  view: BuildView,
+  p: Player,
+  t: Tower,
+  operation: 'manage' | 'sell' = 'manage',
+): string | null {
   if (view.phase !== 'prep' && view.phase !== 'combat' && view.phase !== 'fortress')
     return 'This match has ended.';
+  if (!p.connected) return 'Reconnect first.';
   if (p.state !== 'alive') return 'Recover before managing defenses.';
-  if (t.owner !== p.id) return 'Only the builder can change this defense.';
+  if (operation === 'sell' && t.owner !== p.id) return 'Only the builder can sell this defense.';
+  if (t.hp <= 0) return 'This defense no longer exists.';
   if (t.temporary) return 'Summoned defenses cannot be changed.';
   if (view.phase === 'combat' && dist2(p, t) > combatReach ** 2) return 'Move within 10 m of this defense.';
   return null;

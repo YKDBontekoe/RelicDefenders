@@ -35,4 +35,5 @@ export function clearPrompt(data: PrivateState) {
   data.prompt = '';
   delete data.promptKind;
   delete data.promptResident;
+  delete data.pickupIds;
 }

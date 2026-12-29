@@ -595,32 +595,66 @@
 [data-touch-ui] .hud .downed h2 {
   font-size: 1.4em;
 }
+/* Loot uses a single tappable bar. A separate interact prompt covered the
+   item and the Ready button on short portrait screens. */
 [data-touch-ui] .hud .pickup {
   position: absolute;
+  left: var(--left);
   right: var(--right);
-  top: var(--below-radar);
-  left: auto;
-  bottom: auto;
-  width: max-content;
-  max-width: 24vw;
-  padding: 0.37em 0.58em;
-  gap: 0;
+  bottom: calc(var(--bottom) + var(--slot) + var(--button) + 0.96em);
+  top: auto;
+  margin-inline: auto;
+  width: min(282px, 100% - var(--left) - var(--right) - 7 * var(--button));
+  padding: 0.32em 0.52em 0.12em;
+  gap: 0.14em;
 }
-[data-touch-ui] .hud .pickup > :not(.row),
-[data-touch-ui] .hud .pickup .itemart {
+[data-touch-ui] .hud .pickup:not(.expanded) :is(.lootStats, .itemart) {
   display: none;
 }
-[data-touch-ui] .hud .pickup h3 {
+[data-touch-ui] .hud .pickup:not(.expanded) .lootHeading .grow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.54em;
+}
+[data-touch-ui] .hud .pickup:not(.expanded) .lootHeading small {
+  white-space: nowrap;
+}
+[data-touch-ui] .hud .pickup:not(.expanded) h3 {
+  font-size: 1.12em;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
 }
-[data-touch-ui] .hud .pickup .row > div {
-  max-width: 100%;
+[data-touch-ui] .hud .pickup .lootButtons button {
+  display: inline-flex;
+  position: static;
+  min-height: 36px;
+  padding: 0.18em 0.34em;
+  flex: 1 0 auto;
+  justify-content: center;
+  font-size: 1em;
+  margin: 0;
 }
-[data-touch-ui] .hud.flip .pickup {
-  right: auto;
-  left: var(--left);
+[data-touch-ui] .hud .pickup .lootButtons .collect {
+  order: 1;
+  background: #28474d;
+  color: #a0fff0;
+}
+[data-touch-ui] .hud .pickup.expanded {
+  z-index: 20;
+  top: 50%;
+  bottom: auto;
+  translate: 0 -50%;
+  width: min(340px, 100% - var(--left) - var(--right));
+  max-height: 72vh;
+  pointer-events: auto;
+  gap: 0.4em;
+  padding: 0.9em;
+  background: #0c192cf7;
+}
+[data-touch-ui] body:has(.pickup.expanded) .notices {
+  top: var(--safe-top);
+  bottom: auto;
 }
 [data-touch-ui] .hud .training {
   position: absolute;
@@ -1043,11 +1077,14 @@
     left: auto;
     right: var(--right);
   }
-  [data-touch-ui] .hud .pickup {
-    right: auto;
-    left: var(--left);
-    top: calc(var(--top) + var(--button) + 13.4em);
-    max-width: 42%;
+  [data-touch-ui] .hud .pickup:not(.expanded) {
+    bottom: max(50% + 9px, var(--bottom) + var(--lift) + 4.45 * var(--button));
+    width: min(340px, 100% - var(--left) - var(--right));
+  }
+  [data-touch-ui] body:has(.hud .pickup:not(.expanded)) .notices {
+    top: calc(50% + 1.75em);
+    bottom: auto;
+    max-width: min(53%, 360px);
   }
   [data-touch-ui] .hud [data-touch='use'],
   [data-touch-ui] .hud .streetReply,
@@ -1103,7 +1140,28 @@
     bottom: calc(var(--bottom) + var(--lift) + 2.71 * var(--button));
   }
   [data-touch-ui] .hud .statusTop {
-    top: calc(var(--top) + var(--button) + 4.65em);
+    top: var(--below-radar);
+  }
+  [data-touch-ui] .hud .statusTop .waveTitle h2 {
+    display: none;
+  }
+  [data-touch-ui] .hud .statusTop .waveTitle {
+    grid-template-columns: auto auto;
+  }
+  [data-touch-ui] .hud .bossMeters:has(> :nth-child(2)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-touch-ui] .hud .bossMeters .row b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  [data-touch-ui] .hud .bossMeters .row svg {
+    display: none;
+  }
+  [data-touch-ui] .hud .pickup:not(.expanded) {
+    bottom: calc(50% - 0.28em);
   }
   [data-touch-ui] .hud:not(.tactical) .buildInfo {
     top: calc(var(--top) + var(--button) + 12em);

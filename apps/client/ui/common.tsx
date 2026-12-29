@@ -1,5 +1,6 @@
 import { type ComponentChildren, type JSX } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
+import { CurseDetails } from './curseDetails';
 import { Dialog } from './common/dialog';
 import { TabButtons } from './common/tabs';
 export { Rule } from './common/list';
@@ -9,6 +10,7 @@ import { cancelKey } from '../settings';
 import { ChevronLeft, ChevronRight, Coins, LockKeyhole, Settings, Star, Users, X } from 'lucide-preact';
 import { currencies, CurrencyMark } from './insignia';
 import {
+  FacilityId,
   abilities,
   classes,
   defenses,
@@ -165,7 +167,11 @@ export function Art({
       style={{
         width: size ? size + 'px' : undefined,
         height: size ? size + 'px' : undefined,
-        ...(cover ? {} : image),
+        ...(sheet === 'residents' && n === FacilityId.CursedMerchant
+          ? { backgroundImage: 'url(/art/vesper.svg)', backgroundSize: 'cover' }
+          : cover
+            ? {}
+            : image),
       }}
     >
       {cover && <i style={image} />}
@@ -473,6 +479,7 @@ export function GearDetails({ g, p = me(), compact = false }: { g: Gear; p?: Pro
             </small>
           </div>
         ))}
+      <CurseDetails gear={g} />
       {g.effects.map((i) => (
         <p class="honey">
           <b>{effects[i].name}</b> {effects[i].description}

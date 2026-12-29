@@ -190,7 +190,8 @@ function personalLoot(a: Arena, id: string) {
 export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuild[]) {
   if (a.members.has(id) || a.departed.has(id)) throw Error('This player already entered the run.');
   if (a.members.size >= a.activity.max) throw Error('Party full.');
-  if (a.world.phase === 'defeat' || a.world.phase === 'victory') throw Error('Encounter already complete.');
+  if (a.world.phase === 'defeat' || a.world.phase === 'victory' || a.world.phase === 'postmatch')
+    throw Error('Encounter already complete.');
   const deck = normalize(a, incoming);
   const bonuses = synergies(deck);
   const p: Player = {
@@ -219,7 +220,6 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
     lastInput: -9,
     seq: 0,
     lootRandom: personalLoot(a, id),
-    auto: () => true,
     requests: new Map(),
     earn: earnings(),
     data: {
@@ -258,11 +258,11 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
   return member;
 }
 /**
- * Refresh a training deck, retaining the selected hero when present and the active weapon slot.
- * Ignore changes outside training. Invalid training builds throw before replacement.
+ * Refresh training or post-match equipment, retaining the selected hero and weapon slot.
+ * Keep combat and preparation builds frozen. Invalid builds throw before replacement.
  */
 export function updateDeck(a: Arena, m: Member, incoming: HeroBuild[]) {
-  if (!a.training) return;
+  if (!a.training && (a.world.phase !== 'postmatch' || !inPlay(m))) return;
   const previous = active(m);
   const deck = normalize(a, incoming);
   m.build = deck;

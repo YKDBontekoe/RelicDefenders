@@ -4,6 +4,7 @@ import type { Layout, Solid } from './layout';
  * two-storey hall. Both paths use the same world as the workshops. */
 export const castle = {
   armory: 7,
+  merchant: { x: -7.88, z: 50.565 },
   court: 28,
   entry: 25.1,
   passage: 2.64,

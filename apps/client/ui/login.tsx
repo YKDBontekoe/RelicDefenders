@@ -1,6 +1,7 @@
 import { type LoginProps, useLogin } from './login/session';
-import { Embers, QuickSettings, Start } from './login/welcome';
+import { QuickSettings, Start } from './login/welcome';
 import { Preview } from './preview';
+import { RealmWindow } from './realmWindow';
 import { Crest, Rule, Button } from './common';
 import { gpu, gpuMessage, go } from '../store';
 import { Credentials } from './login/credentials';
@@ -11,7 +12,7 @@ export function Login(props: LoginProps) {
   const { mode, supported, auth, account } = session;
   return (
     <main class={'login ' + (account ? 'account' : '')}>
-      <Embers />
+      {!account && <RealmWindow />}
       <Preview />
       <QuickSettings />
       <section class="sign">

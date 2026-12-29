@@ -14,9 +14,9 @@ try {
     await start((cleanup) => {
       close = cleanup;
     }, controller.signal);
-} catch {
+} catch (error) {
   if (!controller.signal.aborted) {
-    log('startup_error');
+    log('startup_error', { error });
     process.exitCode = 1;
     stop();
   }

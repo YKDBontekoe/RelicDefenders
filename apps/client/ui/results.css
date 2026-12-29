@@ -111,6 +111,28 @@
     padding-inline: 0.52rem;
   }
 }
+@media (max-width: 1180px) {
+  .rdTogether .btn {
+    padding-inline: 0.62rem;
+    min-width: 0;
+  }
+  .rdTogether .btn.gold {
+    min-width: 0;
+  }
+}
+@media (min-width: 501px) and (max-width: 990px) and (min-height: 460px) {
+  .rdReport .rdTogether {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rdTogether .grow {
+    display: none;
+  }
+  .rdTogether .btn {
+    white-space: normal;
+    line-height: 1.1;
+  }
+}
 @media (max-width: 880px) {
   .rdReport header .money,
   .rdChampion,

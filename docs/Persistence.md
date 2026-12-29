@@ -25,7 +25,7 @@ The provider's linking callback calls `GameStore.link`. The game transaction tak
 
 ## Write in a consistent order
 
-Resolve the player from the session. Check the [active resident conversation](../apps/server/stations.ts) for forge and market operations. Parse the action with the [database validators](../packages/db/validation.ts). An item UUID or friend code by itself grants no authority.
+Resolve the player from the session. Check the [active resident conversation](../apps/server/stations.ts) for forge, market and Cursed Merchant operations. Parse the action with the [database validators](../packages/db/validation.ts). An item UUID or friend code by itself grants no authority.
 
 Both paths take the shared season advisory lock. The lock protecting the receipt check differs by operation.
 
@@ -35,6 +35,10 @@ Both paths take the shared season advisory lock. The lock protecting the receipt
 Write affected profiles, balances, ledger rows, receipts and outbox entries in the same transaction. Pure social changes can journal an operation without advancing the profile revision. A failed transaction rolls back its changes.
 
 The [client](../apps/client/api.ts) retries `/api/act` and `/api/social` once on a transport `TypeError`, preserving the UUID, realm and action. Never reuse that UUID for different input. A replay still has to pass session and station checks. An accepted duplicate skips the original mutation and returns current state, which may have changed since the first response. For example, a social retry can settle unrelated expired escrow.
+
+[Sealed purchases](../packages/progression/merchant.ts) carry a category, band, expected profile revision and price. After locking the owner, the server rechecks the quote, gold and bag space. It draws the outcome and commits the bound item, the original price, curse IDs, the optional `lastUnseal` pointer and the gold ledger together. A lost response can be replayed under the same request ID. Two different requests using the same revision cannot charge twice. Buyback removes the original item and credits a fraction of its original price. The item and profile properties are optional JSON fields in format 1. No table backfill is required. Older profiles can retain the legacy pickup preference, which no longer triggers collection.
+
+A private floor roll freezes the level, target slot and boss pity when it drops. This keeps the preview consistent if progression changes before collection. Each mission seat reserves a successful boss guarantee at drop time, including through reconnects. Only claimed and settled loot changes the saved counter. Earlier staged grants without this optional context use the previous calculation. Only an explicit pickup claims a floor item. Existing wave and victory grants still handle earned currency and bonuses.
 
 A status poll first probes listing and trade expiry under the season lock. If anything is due, it takes the market lock and queries again before settlement. Another poll may already have settled it. With no expiry the poll can read social data while a market writer runs. Treat that view as advisory. A purchase must check the listing again and an offer or confirmation must match the current trade revision.
 

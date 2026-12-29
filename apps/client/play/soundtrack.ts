@@ -14,7 +14,8 @@ export function soundtrack(s?: Snapshot, home = 0): Mix {
     };
   }
   const base: Layer = `region${s.map}`;
-  if (s.phase === 'victory' || s.phase === 'defeat') return { hearth: 0.77, breeze: 0.21 };
+  if (s.phase === 'victory' || s.phase === 'defeat' || s.phase === 'postmatch')
+    return { hearth: 0.77, breeze: 0.21 };
   if (s.phase === 'prep') return { [base]: 0.92, breeze: 0.35 };
   const boss = s.enemies.find((e) => e.boss >= 0);
   const phase = boss ? Math.min(3, boss.phase) : -1;

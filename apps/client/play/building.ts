@@ -7,6 +7,8 @@ import {
   validatePlacement,
   type Placement,
   validateOperation,
+  improveCost,
+  repairCost,
   sellValue,
 } from '../../../packages/sim/build';
 import { type Player, type Snapshot, type Tower } from '../../../packages/sim/types';
@@ -52,6 +54,10 @@ let ghost: Ghost | undefined, spot: Placement | undefined;
 export let decorPoint: Decoration | undefined;
 export function setBuild(on: boolean) {
   const s = snap.peek();
+  if (on && s?.phase === 'postmatch') {
+    toast('Victory secured. Collect remaining gear before finishing.');
+    return;
+  }
   if (on && (s?.activity ?? s?.config.mode) === ModeId.Survival) {
     toast('Survival is weapons only.', true);
     return;
@@ -62,6 +68,7 @@ export function setBuild(on: boolean) {
     drawing.value = false;
   }
   building.value = on;
+  upgradeId.value = undefined;
   ghost = spot = undefined;
   selectTower.value = moveTower.value = undefined;
   if (on) {
@@ -96,18 +103,29 @@ export function operation(key: Binding) {
     toast('Point at a defense first.');
     return;
   }
-  const error = validateOperation(s, p, t);
+  const error = validateOperation(s, p, t, key === 'sell' ? 'sell' : 'manage');
   if (error) {
     toast(error, true);
     return;
   }
   const id = t.id;
+  if (key === 'upgrade' || key === 'reload') {
+    const cost = key === 'upgrade' ? improveCost(t) : repairCost(t, p);
+    if (key === 'upgrade' && t.tier >= 5) return toast('Already at maximum level.', true);
+    if (!cost) return toast('Already at full health.', true);
+    if (s.phase !== 'fortress' && p.mana < cost) return toast('Not enough mana.', true);
+  }
   if (key === 'reload') send({ type: 'repair', id });
   if (key === 'target') send({ type: 'target', id, priority: (t.priority + 1) % priorities.length });
   if (key === 'sell')
     ask(
       'Sell ' + defenses[t.kind].name + '?',
-      'Recover ' + sellValue(t) + ' mana and ' + defenses[t.kind].du + ' DU.',
+      'Recover ' +
+        sellValue(t) +
+        ' mana and ' +
+        defenses[t.kind].du +
+        ' DU.' +
+        (t.allySpent ? ' Allies receive their own upgrade refunds.' : ''),
       'Sell',
       () => send({ type: 'sell', id }),
     );
@@ -119,7 +137,7 @@ export function operation(key: Binding) {
   if (key === 'upgrade') {
     if (t.tier === 2 || t.tier === 4) {
       release();
-      upgradeId.value = id;
+      upgradeId.value = { id, tier: t.tier };
     } else send({ type: 'upgrade', id, tier: t.tier });
   }
 }
@@ -159,8 +177,10 @@ export function rotate(dir: number) {
   else adjust({ distance: clamp(settings.peek().distance + dir * 0.4, 1.8, 9.5) });
 }
 export function branch(i: number) {
-  const t = snap.peek()?.towers.find((t) => t.id === upgradeId.peek());
-  if (t && i < upgrades(t).length) send({ type: 'upgrade', id: t.id, tier: t.tier, branch: i });
+  const quote = upgradeId.peek();
+  const t = snap.peek()?.towers.find((t) => t.id === quote?.id);
+  if (!t || t.tier !== quote?.tier) toast('Defense changed. Check this defense again.', true);
+  else if (i < upgrades(t).length) send({ type: 'upgrade', id: t.id, tier: quote.tier, branch: i });
   upgradeId.value = undefined;
 }
 export const placementPreview = () => ghost;

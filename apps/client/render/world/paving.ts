@@ -23,6 +23,7 @@ function crossings(scene: Layout) {
       segment(a, b);
     }
   for (const p of scene.facilities) {
+    if (p.z >= castle.hall) continue;
     const x = p.x,
       z = p.z;
     segment({ x: abs(x) > abs(z) ? 0 : x, y: 0, z: abs(z) > abs(x) ? 0 : z }, p);

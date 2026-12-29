@@ -1,11 +1,9 @@
 import type { Director } from '../core/camera';
 import type { Stage, Environment } from '../core/pipeline';
 import { type V, type Sculpt, T, Mat, O, TAU, PI, sin, cos, abs, random, sides, tint } from '../core/sculpt';
-import { oak, banner, tuft, boulder } from './landscape';
+import { banner, boulder } from './landscape';
 import { arc, brass, wood } from '../actors/weapons';
-import { halo, hearth, lantern, contact, embers, mote } from './ambient';
-import { fir, valley } from './valley';
-import { pavilion, lineOfLamps } from './pavilion';
+import { halo, hearth, lantern, contact, mote } from './ambient';
 import { bonfire } from './ambient';
 
 /** Inlaid, slightly worn paving laid in staggered concentric courses. */
@@ -103,48 +101,6 @@ function encampment(s: Sculpt) {
       r = 3.032 + rand() * 0.515;
     boulder(s, [sin(a) * r, -0.139, cos(a) * r], 0.057 + 0.167 * rand(), 0x75635c, i);
   }
-  for (const side of sides) {
-    const c = side < 0 ? 0x90301e : 0x24576a;
-    const g = side < 0 ? 0x96331e : 0x1e475b;
-    s.group(T(side * 5.176, -0.13, 3.846, PI + 0.621 * side, 0, 0, 1.126), () => pavilion(s, c, side));
-    s.group(T(side * 3.74, -0.146, -1.659, PI + 0.364 * side), () => {
-      const height = 3.421;
-      s.rod(O, [0, height, 0], 0.066, wood, Mat.Wood, 0.044);
-      for (const y of [0.191, 2.924, 3.205]) s.cylinder([0, y, 0], 0.073, 0.113, brass, Mat.Brass);
-      s.crystal([0, height, 0], 0.054, 0.302, brass, Mat.Brass);
-      banner(s, [0, 2.928, 0.078], 0, g, 1.788, 0.868);
-      s.rod([0, 1.432, 0.027], [0.466 * side, 1.498, 0.266], 0.038, wood, Mat.Wood);
-      lantern(s, [0.463 * side, 1.117, 0.261], 0xffb255, 1.225);
-    });
-    const a: V = [side * 5.033, 5.721, -1.128],
-      b: V = [side * 3.227, 3.271, 7.138];
-    s.rod([b[0], -0.39, b[2]], b, 0.068, wood, Mat.Wood, 0.046);
-    lineOfLamps(s, a, b, 0.869, 12);
-    for (let i = 0; i < 6; i++) {
-      const x = side * (4.481 + rand() * 3.14),
-        z = 5.776 + rand() * 3.84;
-      s.group(T(x, -1, z, rand() * TAU), () => fir(s, 4.77 + rand() * 3.65, 0x254652, i + 8 * side, i % 2));
-    }
-    s.group(T(side * 6.37, -0.428, -0.15, -side * 1.849), () =>
-      oak(s, 6.32, side < 0 ? 0xbb542c : 0x95633d, 21),
-    );
-    for (let i = 0; i < 9; i++) {
-      const a = side * (0.383 + i * 0.192),
-        r = 2.843 + rand() * 1.63;
-      boulder(
-        s,
-        [r * sin(a), -0.212, r * cos(a)],
-        0.304 + rand() * 0.387,
-        tint(0x756360, 0.686 + rand() * 0.38),
-        i * 42,
-      );
-    }
-  }
-  for (let i = 0; i < 216; i++) {
-    const a = TAU * rand(),
-      r = 3.031 + rand() * 1.84;
-    tuft(s, [r * sin(a), -0.163, r * cos(a)], rand() > 0.51 ? 0x597341 : 0x9b713a, 0.149 + rand() * 0.437, i);
-  }
   for (let i = 0; i < 83; i++) {
     const a = TAU * rand(),
       r = 1.779 + rand() * 1.081;
@@ -170,7 +126,6 @@ export function campScene(stage: Stage, e: Environment, lens: Director, title = 
   const depth = title ? -1.473 : party ? -1.711 : -1.416;
   stage.draw('campground', encampment);
   stage.draw('fire-circle', hearth, T(center, 0, depth, 0, 0, 0, size));
-  valley(stage, lens, e);
   bonfire(stage, lens, [center, 0.081 * size, depth], t, e.low, size);
   contact(stage, [center, 0.002, depth], 0.785 * size, 0.843);
   stage.light(
@@ -181,15 +136,6 @@ export function campScene(stage: Stage, e: Environment, lens: Director, title = 
   );
   stage.light([-1.12, 2.514, -1.963], 0xffe6c6, 4.653, 0.931);
   stage.light([1.13, 2.38, 0.99], 0x64beff, 4.6, 2.1);
-  for (const side of sides) {
-    const p: V = [side * 3.862, 2.18, 2.014];
-    stage.light(p, 0xff9842, 3.974, 1.469);
-    halo(stage, lens, p, 0.921, 0xff9033, 0.628);
-    const q: V = [side * 4.68, 0.707, 2.319];
-    stage.light(q, 0xff9a4f, 2.089, 1.797);
-    halo(stage, lens, q, 0.814, 0xffbf5c, 0.614);
-  }
-  embers(stage, lens, [0, 0, 0.517], t, 5.175, e.low ? 35 : 124, 'fireflies');
 }
 function rotunda(s: Sculpt) {
   rosette(s, 1.16, 40, 0x485065, 0xb59161);

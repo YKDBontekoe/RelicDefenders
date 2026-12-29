@@ -20,7 +20,7 @@ void test('Indoor siege clears four waves on each map with a fresh Engineer and 
     assert.equal(run.waves.length, room.waves);
     assert.equal(run.result.objectives.length, room.objectives);
     assert.ok(run.result.objectives.every((o) => o.hp > 0));
-    // Nearby loot has its own pickup receipt. Boss credit is banked at the wave boundary.
+    // The boss kill is secured at the boundary, before walking over to collect its item.
     assert.deepEqual(
       run.rewards.flatMap((r) => r.bosses),
       [map],
@@ -31,6 +31,8 @@ void test('Indoor siege clears four waves on each map with a fresh Engineer and 
       [map],
       room.name,
     );
+    const boss = run.rewards.findIndex((r) => r.result === 'pickup' && r.loot.some((d) => d.boss === map));
+    assert.ok(boss > run.rewards.findIndex((r) => r.result === 'victory'), room.name);
   }
 });
 

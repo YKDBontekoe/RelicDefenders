@@ -276,7 +276,7 @@ export class Navigation {
     }
     return true;
   }
-  steer(e: EnemyState, dest: Point) {
+  steer(e: { view: Point & { flying?: boolean }; disengage: number }, dest: Point) {
     const v = e.view;
     if (v.flying) return dest;
     // At a long detour (e.g. behind a raised aqueduct) the next metre

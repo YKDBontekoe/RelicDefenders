@@ -5,16 +5,16 @@ import { delta, privateDelta } from '../../packages/contracts/patch';
 import type { Mission } from '../../packages/sim';
 import type { Snapshot } from '../../packages/sim/types';
 import type { Member } from './registry';
+import { sentTraffic } from './observability/traffic';
 import { metrics } from './metrics';
 
 /** Control messages and private updates count application bytes only. A transport failure never retries a committed transaction. */
 export function sendMessage(client: Client, type: string, payload: unknown): boolean {
   try {
     client.send(type, payload);
-    metrics.sent(
-      type === 'profile' || type === 'receipt' ? 'private' : 'control',
-      encode(payload).byteLength,
-    );
+    const size = encode(payload).byteLength;
+    metrics.sent(type === 'profile' || type === 'receipt' ? 'private' : 'control', size);
+    sentTraffic(client, size);
     return true;
   } catch {
     metrics.deliveryFailures++;
@@ -54,6 +54,7 @@ export class Delivery {
   private sendFrame(client: Client, type: 's' | 'd' | 'p' | 'q', bytes: Uint8Array) {
     try {
       client.sendBytes(type, bytes);
+      sentTraffic(client, bytes.byteLength);
       metrics.sent(type === 's' || type === 'd' ? 'public' : 'private', bytes.byteLength);
       return true;
     } catch {
@@ -100,7 +101,7 @@ export class Delivery {
     metrics.patches++;
   }
   private privateFrame(id: string, m: Member, c: Client, sim: Mission) {
-    const state = sim.privateState(id);
+    const state = sim.privateState(id, m.previous);
     // Keep movement, NPC prompts and ability costs live through an outage.
     // Only a committed roll can increase the recipient's secured totals.
     if (m.pending || this.blocked(id)) {

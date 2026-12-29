@@ -101,12 +101,22 @@ function interpolate<T extends { id: number | string; x: number; y: number; z: n
   next: T[],
   f: number,
 ): T[] {
-  const lookup = new Map(old.map((e) => [e.id, e]));
-  return next.map((b) => {
-    const a = lookup.get(b.id);
-    if (!a || distance2(a, b) > 30) return b;
+  if (old === next || !old.length) return next;
+  // Patches retain row order until a unit leaves the field. Avoid allocating
+  // three sets of key/value pairs per frame just to interpolate a moving pack.
+  let lookup: Map<number | string, T> | undefined;
+  return next.map((b, i) => {
+    let a: T | undefined = old[i];
+    if (a?.id !== b.id) {
+      if (!lookup) {
+        lookup = new Map();
+        for (const row of old) lookup.set(row.id, row);
+      }
+      a = lookup.get(b.id);
+    }
+    if (!a || a === b || distance2(a, b) > 30) return b;
     const c = { ...b, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
-    if (a.yaw !== undefined && b.yaw !== undefined) {
+    if (a.yaw !== b.yaw && a.yaw !== undefined && b.yaw !== undefined) {
       const diff = b.yaw - a.yaw;
       c.yaw = a.yaw + Math.atan2(Math.sin(diff), Math.cos(diff)) * f;
     }
@@ -153,8 +163,8 @@ export function renderState(
   pitch: number,
   step?: MotionFrame,
   now = performance.now(),
-): Snapshot {
-  let next = s;
+): Snapshot & { remoteTick?: number } {
+  let next: Snapshot & { remoteTick?: number } = s;
   const t = clock.read(samples, now);
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1],
@@ -163,6 +173,7 @@ export function renderState(
     const f = clamp((t - a.s.tick) / Math.max(1, b.s.tick - a.s.tick), 0, 1);
     next = {
       ...s,
+      remoteTick: t,
       enemies: interpolate(a.s.enemies, b.s.enemies, f),
       projectiles: interpolate(a.s.projectiles, b.s.projectiles, f),
       players: interpolate(a.s.players, b.s.players, f),

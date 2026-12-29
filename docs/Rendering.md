@@ -1,6 +1,6 @@
 # Rendering and model sources
 
-Relic Defenders draws the title, camp, customization preview, atlas, missions, tactical view and headquarters on one Babylon Lite WebGPU surface. The title and camp share a live mountain valley with a moving sky, rigged party, companions, tents and a fire. Interface artwork, music and voice cues have separate generation records in [illustrations.json](../assets/illustrations.json), [score.json](../assets/score.json) and [voices.json](../assets/voices.json).
+Relic Defenders draws the title, camp, customization preview, atlas, missions, tactical view and headquarters on one Babylon Lite WebGPU surface. The title and camp share a rigged party, companions, a fire and six interactive landscapes. Interface artwork, music and voice cues have separate generation records in [illustrations.json](../assets/illustrations.json), [score.json](../assets/score.json) and [voices.json](../assets/voices.json).
 
 ## Frame ownership
 
@@ -99,7 +99,26 @@ node --import tsx tests/art/capture.ts build0stairsmidturret10tier5size1280x720 
 
 [Showcase timing](../apps/client/render/core/showcase.ts) coordinates the hero's breathing, weight shifts, glances and pet responses. [Menu staging](../apps/client/render/core/menus.ts) places the actual equipped weapons, paired items and companion. Portrait framing tracks the hero's head and reverses the camera move when switching back to full body. Reduced motion removes the transition, holds open eyes and keeps the model inspectable. The title, roster, camp and Codex render live geometry.
 
+[Costume cuts](../apps/client/render/actors/costumes.ts) set chest, shoulder, arm, cuff and boot profiles independently by class. Leather has a distinct grain response. Cloth folds and stitching follow their parent joint. The long front panel on the Arcanist and Reaper has its own attachment at the waist, which rises over the leading knee. [Fit tests](../tests/art-tailoring.test.ts) exercise all six classes, body shapes, ancestries and levels of detail.
+
+The second jump adds one sequence, simulation tick and facing-relative direction to the airborne body. [Flip presentation](../apps/client/render/actors/flip.ts) starts from that edge once, using the interpolated clock for peers. A 540 ms tuck and turn rotates the entire rig around its centre, including weapon sockets. An early landing accelerates the remaining rotation. Collision, camera and the firing ray remain independent of that transform. [Flip tests](../tests/art-flips.test.ts) include prediction, grip transforms and a two-player mission.
+
 [Showcase tests](../tests/art-showcase.test.ts) exercise pose timing, framing and clearance. [Weapon tests](../tests/art-weapons.test.ts) check rendered geometry including the sword inlays. Inspect real renders for all 15 weapon families, including both hands for dual wielding and the shield for sword and shield. Verify the hands, face and pet stay clear of overlays as the camera moves.
+
+### Living menu scenery
+
+[The menu gesture controller](../apps/client/play/realms.ts) saves the index and discovery bits in `relic.realms.v1` on this device. [Input handling](../apps/client/play/realmControls.ts) excludes controls and vertical scrolling. Both menus use the same [scene catalog](../apps/client/render/world/realms/index.ts). Its module loads asynchronously during renderer startup. A settled frame submits one scene. During a crossing, the outgoing and incoming scenery share a sky, interpolated light, depth buffer and two complementary shader masks. Each layer moves at its own rate for parallax. The existing model cache owns the geometry. The hidden battle uses local poses and sockets with the selected hero, without joining a room.
+
+[Scenery](../apps/client/render/world/realms/scenery.ts) prepares unvisited neighbours in a temporary worker. At most two sets of vertex data wait in memory. A first visit consumes the transfer and uploads the visible geometry. If the worker is unavailable or the player moves faster than it can finish, the same recipes run on demand. Leaving the menu discards pending data and stops its worker.
+
+Every interactive prop projects its target through the current camera into CSS pixels. A seed and local clock vary the timing of rare visitors. Reduced motion holds the view still and retains light feedback for interactions. Low effects reduces the number of particles and background actors. [Landscape tests](../tests/art-realms.test.ts) check the visible scenes, their geometry, projected hits, responsive framing and model reuse.
+
+To inspect individual scenes, append `realm0` through `realm5` to a title or camp fixture. Add `passage` for the midpoint of a crossing or `secret` with an optional zero-based target index for an interaction.
+
+```sh
+ART_JPEG=1 node --import tsx tests/art/capture.ts titlerealm0 titlerealm1 titlerealm2 titlerealm3 titlerealm4 titlerealm5
+ART_JPEG=1 node --import tsx tests/art/capture.ts campfourrealm3secret1 titlerealm4passage camp0solorealm5low
+```
 
 ### Cameras and combat
 

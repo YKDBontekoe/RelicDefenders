@@ -236,8 +236,11 @@ function vault(s: Sculpt, r: Region) {
     for (const d of sides) {
       s.box([d * 3.992, 5.866, 0.056], [0.488, 11.714, 0.18], trim, Mat.Stone, 0.048);
       banner(s, [d * 2.881, 5.133, 0.09], 0, wine, 4.447, 1.611, edge);
-      for (let j = 0; j < 2; j++)
-        lancet(s, d * (5.733 + j * 2.865), 1.136, 0.013, 2.187, 7.707, j ? 0xffb964 : 0x8addff, 0.63);
+      for (let j = 0; j < 2; j++) {
+        // Keep the west sill above the Veiled Alcove's shelves and drapes.
+        const sill = d === 1 && j === 1 ? 4.217 : 1.136;
+        lancet(s, d * (5.733 + j * 2.865), sill, 0.013, 2.187, 8.843 - sill, j ? 0xffb964 : 0x8addff, 0.63);
+      }
       s.box([d * 1.871, 1.781, 0.073], [0.141, 3.456, 0.293], brass, Mat.Brass);
     }
     s.box([0, 3.916, 0.099], [3.872, 0.139, 0.282], brass, Mat.Brass);

@@ -7,10 +7,11 @@ import { z } from 'zod';
 import { protocol } from '../../../packages/contracts';
 import type { GameStore } from '../../../packages/db';
 import type { Action, Realm, SocialAction } from '../../../packages/progression';
+import { identifyRequest } from '../observability/tracing';
 import { content } from '../config';
 import type { Availability } from '../availability';
 import { requireStation } from '../stations';
-import { admit } from '../admission';
+import { admit, partySettings } from '../admission';
 import { active, rooms, type Service } from '../registry';
 
 type Dependencies = {
@@ -46,7 +47,13 @@ const admission = common.extend({
     })
     .optional(),
   room: z.string().max(80).optional(),
-  visibility: z.enum(['public', 'friends', 'private']).optional(),
+  ...partySettings.shape,
+  from: z
+    .strictObject({
+      room: z.string().min(1).max(80),
+      seat: z.string().min(1).max(80).optional(),
+    })
+    .optional(),
   invite: z.string().max(80).optional(),
 });
 
@@ -59,14 +66,12 @@ async function presence(
 ) {
   const available = [...rooms.values()]
     .filter((s) => s.visibleTo(id, blocked))
-    .map((s) => s.info())
+    .map((s) => s.info(id))
     .filter(
       (room) =>
         room.size &&
         room.realm === r &&
-        (room.visibility === 'public' ||
-          (room.visibility === 'friends' && friends.includes(room.leader)) ||
-          active.get(id)?.roomId === room.id),
+        (room.visibility === 'public' || (room.visibility === 'friends' && friends.includes(room.leader))),
     );
   const online = friends.length ? await redis.mGet(friends.map((f) => 'here:' + f)) : [];
   return { rooms: available, online: friends.filter((f, i) => online[i] || active.has(f)) };
@@ -82,6 +87,7 @@ export function registerGameRoutes(
     const who = await session(fromNodeHeaders(req.headers));
     if (!who) throw failure('Sign in to continue.', 401);
     const { id: authId, name } = who.user;
+    identifyRequest(authId);
     const id = await store.identify(authId, name);
     return { id, authId };
   }
@@ -135,6 +141,7 @@ export function registerGameRoutes(
           room &&
           room.host.realm === data.realm &&
           room.host.config.mode !== ModeId.Headquarters &&
+          !(data.action.type === 'equip' && room.canEquipAfterVictory(id)) &&
           ['equip', 'deck', 'skills', 'pet', 'tool', 'prestige', 'loadout', 'create'].includes(
             data.action.type,
           )

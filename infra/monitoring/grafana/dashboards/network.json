@@ -1,0 +1,294 @@
+{
+  "uid": "relic-network",
+  "title": "Relic Defenders • Network Performance",
+  "description": "Latency comes from WebSocket round trips. Jitter is the absolute change between consecutive pings in a report. Application bytes exclude transport framing.",
+  "tags": ["relic"],
+  "editable": false,
+  "schemaVersion": 40,
+  "version": 2,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "utc",
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Relic Defenders",
+      "tags": ["relic"],
+      "asDropdown": true,
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "title": "Round-trip distribution · milliseconds",
+      "type": "heatmap",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (le) (rate(relic_client_latency_ms_bucket[$__rate_interval]))",
+          "legendFormat": "{{le}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+          "format": "heatmap"
+        }
+      ],
+      "options": {
+        "calculate": false,
+        "color": { "mode": "scheme", "scheme": "Blues", "steps": 64 },
+        "tooltip": { "show": true, "yHistogram": true }
+      },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 1,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 0 }
+    },
+    {
+      "title": "Round-trip latency",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(relic_client_latency_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p50",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(relic_client_latency_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p95",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(relic_client_latency_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p99",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 2,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 0 }
+    },
+    {
+      "title": "Jitter",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(relic_client_jitter_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p50",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(relic_client_jitter_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p95",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(relic_client_jitter_ms_bucket[$__rate_interval])))",
+          "legendFormat": "p99",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 3,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 8 }
+    },
+    {
+      "title": "Message processing p95",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, channel) (rate(relic_message_ms_bucket[$__rate_interval])))",
+          "legendFormat": "{{channel}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 4,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 8 }
+    },
+    {
+      "title": "Throughput",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_incoming_bytes_total[$__rate_interval])",
+          "legendFormat": "Incoming",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "rate(relic_public_bytes[$__rate_interval])",
+          "legendFormat": "Public snapshots",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "rate(relic_private_bytes[$__rate_interval])",
+          "legendFormat": "Private updates",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "D",
+          "expr": "rate(relic_control_bytes[$__rate_interval])",
+          "legendFormat": "Control",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "Bps", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 5,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 16 }
+    },
+    {
+      "title": "Messages",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_messages_total[$__rate_interval])",
+          "legendFormat": "{{direction}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 6,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 16 }
+    },
+    {
+      "title": "Connections, exits and interruptions",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_connections_total[$__rate_interval])",
+          "legendFormat": "{{event}}",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 7,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 24 }
+    },
+    {
+      "title": "Reconnection success",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_connections_total{event=\"reconnected\"}[$__rate_interval]) / ignoring(event) rate(relic_connections_total{event=\"retry\"}[$__rate_interval])",
+          "legendFormat": "Server",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "rate(relic_client_events_total{event=\"restored\"}[$__rate_interval]) / ignoring(event) rate(relic_client_events_total{event=\"retry\"}[$__rate_interval])",
+          "legendFormat": "Client",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 8,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 24 }
+    },
+    {
+      "title": "Synchronization",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_resync_requests[$__rate_interval])",
+          "legendFormat": "Refresh requests",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "rate(relic_client_events_total{event=\"sync_failure\"}[$__rate_interval])",
+          "legendFormat": "Invalid baselines",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "rate(relic_delivery_failures[$__rate_interval])",
+          "legendFormat": "Delivery failures",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 9,
+      "gridPos": { "w": 12, "h": 8, "x": 0, "y": 32 }
+    },
+    {
+      "title": "Rejected messages",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "relic-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(relic_rejected[$__rate_interval])",
+          "legendFormat": "All rejections",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "rate(relic_socket_rate_limits_total[$__rate_interval])",
+          "legendFormat": "Rate limits",
+          "datasource": { "type": "prometheus", "uid": "relic-prometheus" }
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "noValue": "—" }, "overrides": [] },
+      "id": 10,
+      "gridPos": { "w": 12, "h": 8, "x": 12, "y": 32 }
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+/* Symmetric insets keep the reticle on the original camera ray. The 3D canvas,
+   world labels and projected map pins retain full-viewport CSS coordinates. */
+:root:not([data-touch-ui]) .hud {
+  width: var(--hud-width);
+  height: var(--hud-height);
+  --space: clamp(16px, calc(var(--hud-height) * 0.027), 46px);
+  --hud-font: calc(var(--text-body) * var(--hud));
+  --side-font: min(var(--hud-font), calc(var(--hud-width) / 67), calc(var(--hud-height) / 40));
+  font-size: var(--hud-font);
+}
+:root:not([data-touch-ui])
+  .hud
+  :is(.quick, .heroHud, .weaponHud, .statusLeft, .courtyardControls, .lookHint) {
+  font-size: var(--side-font);
+}
+:root:not([data-touch-ui]) .hud .statusTop {
+  font-size: min(var(--hud-font), calc(var(--hud-width) / 68), calc(var(--hud-height) / 35));
+}
+:root:not([data-touch-ui]) .hud .abilitiesWrap {
+  font-size: min(var(--hud-font), calc(var(--hud-width) / 66), calc(var(--hud-height) / 35));
+}
+:root:not([data-touch-ui]) .hud .statusLeft {
+  top: calc(var(--space) + var(--side-font) * 3);
+  max-height: calc(100% - var(--space) * 2 - 14 * var(--side-font));
+  pointer-events: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+:root:not([data-touch-ui]) .hud .statusLeft:has(.ally:nth-child(4)) {
+  font-size: min(var(--side-font), calc(var(--hud-height) / 51));
+}
+:root:not([data-touch-ui]) .hud .statusLeft:has(.ally:nth-child(4)) .context {
+  padding-block: 0.4em;
+}
+:root:not([data-touch-ui]) .hud .statusLeft:has(.ally:nth-child(4)) .context :is(p, hr) {
+  display: none;
+}
+:root:not([data-touch-ui]) .hud .bossMeters:has(> :nth-child(2)) {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-items: stretch;
+  font-size: 0.88em;
+}
+:root:not([data-touch-ui]) .hud :is(.pickup, .buildInfo):not(.mapDock *) {
+  top: 31%;
+  max-height: 46%;
+  font-size: min(var(--side-font), calc(var(--hud-height) / 51));
+  transform: none;
+  overflow: auto;
+  pointer-events: auto;
+}
+/* The left flank also has to clear the deck portraits above the health bar. */
+:root:not([data-touch-ui]) .hud.flip > :is(.pickup, .buildInfo) {
+  max-height: 39.5%;
+}
+:root:not([data-touch-ui]) .hud.flip > .buildInfo {
+  left: var(--space);
+  right: auto;
+}
+:root:not([data-touch-ui]) .hud.tactical {
+  font-size: min(var(--hud-font), calc(var(--hud-width) / 82), calc(var(--hud-height) / 44));
+  --dock-width: clamp(232px, min(25%, (var(--hud-width) - 87vh)/2), 24.5em);
+}
+:root:not([data-touch-ui]) .hud .cross {
+  scale: var(--hud);
+}
+:root:not([data-touch-ui]) body:has(.hud) .notices {
+  font-size: min(calc(var(--text-body) * var(--hud)), calc(var(--hud-width) / 79));
+  bottom: calc(var(--hud-top) + var(--hud-height) * 0.12);
+}
+:root:not([data-touch-ui]) body:has(.hud:not(.exploring, .tactical)) .notices {
+  bottom: auto;
+  top: calc(var(--hud-top) + var(--hud-height) * 0.328);
+  left: calc(50% + var(--hud-width) * 0.363);
+  width: calc(var(--hud-width) * 0.211);
+}
+:root:not([data-touch-ui]) body:has(.hud.flip:not(.exploring, .tactical)) .notices {
+  left: calc(50% - var(--hud-width) * 0.363);
+}
+:root:not([data-touch-ui])
+  body:has(.hud:not(.exploring, .tactical) > :is(.pickup, .buildInfo, .training))
+  .notices {
+  left: 50%;
+  top: auto;
+  bottom: calc(var(--hud-top) + var(--hud-height) * 0.315);
+  width: calc(var(--hud-width) * 0.36);
+}

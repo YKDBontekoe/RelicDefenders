@@ -9,9 +9,10 @@ import {
   modes,
   pets,
   priorities,
+  facilities,
   npcs,
 } from '../../../packages/content';
-import { decorations, previewLoot, rooms } from '../../../packages/progression';
+import { decorations, previewLoot } from '../../../packages/progression';
 import type { Snapshot, Player, Tower } from '../../../packages/sim/types';
 import { improveCost, repairCost, sellValue } from '../../../packages/sim/build';
 import { ask, me, pocket } from '../store';
@@ -128,7 +129,13 @@ export function AbilityTray({ player: p }: { player: Player }) {
   );
 }
 
-function TowerActions({ t, p }: { t: Tower; p: Player }) {
+function TowerActions({ t, p, s }: { t: Tower; p: Player; s: Snapshot }) {
+  const owner = s.players.find((player) => player.id === t.owner)?.name ?? t.ownerName;
+  const upgrade = improveCost(t),
+    repair = repairCost(t, p);
+  const paid = s.phase !== 'fortress';
+  const blocked = !!reason.value;
+  const low = (price: number) => paid && p.mana < price;
   return (
     <div class="buildInfo glass towerActions">
       <div class="row">
@@ -137,32 +144,44 @@ function TowerActions({ t, p }: { t: Tower; p: Player }) {
           <h3>
             {defenses[t.kind].name} · {t.tier}/5
           </h3>
+          <div class="honey">Built by {owner ?? 'departed ally'}</div>
           <small>
             {fmt(t.damage)} damage · {t.kills} kills · {reachText(t)}
           </small>
           <Bar val={t.hp} max={t.maxHp} />
         </div>
       </div>
-      {t.owner === p.id && !t.temporary && (
+      {!t.temporary && (
         <div class="row wrap tight">
           {t.tier < 5 && (
-            <Button onClick={() => operation('upgrade')}>
-              <kbd>{key('upgrade')}</kbd>Upgrade {improveCost(t)}
+            <Button
+              disabled={blocked || low(upgrade)}
+              title={low(upgrade) ? 'Not enough mana' : undefined}
+              onClick={() => operation('upgrade')}
+            >
+              <kbd>{key('upgrade')}</kbd>Upgrade {paid && upgrade}
             </Button>
           )}
-          <Button onClick={() => operation('target')}>
+          <Button disabled={blocked} onClick={() => operation('target')}>
             <kbd>{key('target')}</kbd>
             {priorities[t.priority]}
           </Button>
-          <Button onClick={() => operation('reload')}>
-            <kbd>{key('reload')}</kbd>Repair {repairCost(t, p)}
+          <Button
+            disabled={blocked || !repair || low(repair)}
+            title={!repair ? 'Already at full health' : low(repair) ? 'Not enough mana' : undefined}
+            onClick={() => operation('reload')}
+          >
+            <kbd>{key('reload')}</kbd>
+            {!repair ? 'Full HP' : paid ? 'Repair ' + repair : 'Repair'}
           </Button>
-          <Button onClick={() => operation('relocate')}>
+          <Button disabled={blocked} onClick={() => operation('relocate')}>
             <kbd>{key('relocate')}</kbd>Move
           </Button>
-          <Button onClick={() => operation('sell')}>
-            <kbd>{key('sell')}</kbd>Sell {sellValue(t)}
-          </Button>
+          {t.owner === p.id && (
+            <Button disabled={blocked} onClick={() => operation('sell')}>
+              <kbd>{key('sell')}</kbd>Sell {paid && sellValue(t)}
+            </Button>
+          )}
         </div>
       )}
       {reason.value && <b class="warn">{reason.value}</b>}
@@ -171,7 +190,7 @@ function TowerActions({ t, p }: { t: Tower; p: Player }) {
 }
 export function BuildCard({ s, p }: { s: Snapshot; p: Player }) {
   const t = s.towers.find((x) => x.id === selectTower.value);
-  if (t) return <TowerActions p={p} t={t} />;
+  if (t) return <TowerActions s={s} p={p} t={t} />;
   const m = s.towers.find((x) => x.id === moveTower.value);
   const kind = m?.kind ?? p.deck[p.active].defenses[buildSlot.value];
   const def = defenses[kind];
@@ -201,9 +220,212 @@ export function BuildCard({ s, p }: { s: Snapshot; p: Player }) {
   );
 }
 
+function MapTools({ s, browsing }: { s: Snapshot; browsing: boolean }) {
+  const b = building.value,
+    hq = s.phase === 'fortress';
+  return (
+    <>
+      {!touchUI.value && (
+        <Button onClick={toggleMap}>
+          <kbd>{padActive.value ? padKey(8) : key('map')}</kbd>Return to hero
+        </Button>
+      )}
+      {hq && (
+        <>
+          <Button onClick={() => openDirectory()}>Residents & rooms</Button>
+          {browsing && <p>Select a portrait on the map to visit a resident.</p>}
+        </>
+      )}
+      {!touchUI.value && (hq || s.phase === 'prep') && (s.activity ?? s.config.mode) !== 1 && (
+        <Button aria-pressed={b} onClick={() => setBuild(!b)}>
+          <kbd>{padActive.value ? padKey(2) : key('build')}</kbd>Remote build
+        </Button>
+      )}
+      <div class="grid">
+        <Button aria-pressed={coverage.value} onClick={() => (coverage.value = !coverage.value)}>
+          <Radar />
+          Range
+        </Button>
+        <Button aria-pressed={heatmap.value} onClick={() => (heatmap.value = !heatmap.value)}>
+          <Flame />
+          Kills
+        </Button>
+      </div>
+      {!touchUI.value && (
+        <Button aria-pressed={drawing.value} onClick={() => (drawing.value = !drawing.value)}>
+          <Pencil />
+          {drawing.value ? 'Stop drawing' : 'Draw route'}
+        </Button>
+      )}
+      <p>
+        {drawing.value
+          ? padActive.value
+            ? `Hold ${padKey(7)} and draw with the right stick. Allies see the line for five seconds.`
+            : 'Drag to draw. Allies see the line for five seconds.'
+          : s.phase === 'postmatch'
+            ? 'Check Party & loot for remaining equipment.'
+            : touchUI.value
+              ? 'Tap to ping. In Build, tap a spot to preview or a defense to manage it.'
+              : `Use ${padActive.value ? padKey(7) : key('ping')} to ping. Select a defense to manage it.`}
+      </p>
+    </>
+  );
+}
+function MapIntel({ s }: { s: Snapshot }) {
+  const [layer, setLayer] = useState(0);
+  const zone = battlefield(s.map, s.config.mode);
+  return (
+    <>
+      {zone && s.phase !== 'postmatch' && (
+        <>
+          <h3>Route control</h3>
+          <p>{zone.mechanic}</p>
+          <h3>Wave {s.wave}</h3>
+          {s.forecast.map((count, i) =>
+            count > 0 ? (
+              <div class="row between" title={enemyById[i].counter}>
+                <span>{enemyById[i].name}</span>
+                <b>{count}</b>
+              </div>
+            ) : null,
+          )}
+          {s.bossCount ? (
+            <span class="warn">
+              {zone.boss} ×{s.bossCount}
+            </span>
+          ) : null}
+        </>
+      )}
+      {!!s.towers.length && (
+        <>
+          <Head>Defenses</Head>
+          <div class="row between">
+            <small>Elevation</small>
+            <select value={layer} onChange={(e) => setLayer(+e.currentTarget.value)}>
+              <option value={0}>All</option>
+              <option value={1}>Ground</option>
+              <option value={2}>Raised</option>
+            </select>
+          </div>
+          {s.towers
+            .filter((t) => layer === 0 || (layer === 2) === t.y > 0.1)
+            .map((t) => (
+              <div class="row tight">
+                <Art sheet="defenses" n={t.kind} size={29} />
+                <div class="grow">
+                  <b>
+                    {defenses[t.kind].name} · {t.tier}
+                  </b>
+                  <small>
+                    Built by {s.players.find((m) => m.id === t.owner)?.name ?? t.ownerName ?? 'departed ally'}
+                  </small>
+                  <small>
+                    {fmt(t.damage)} damage · {t.kills} kills
+                  </small>
+                </div>
+              </div>
+            ))}
+        </>
+      )}
+    </>
+  );
+}
+function MapRewards({ s, p }: { s: Snapshot; p: Player }) {
+  const zone = battlefield(s.map, s.config.mode),
+    data = pocket.value;
+  return (
+    <>
+      {zone && (
+        <>
+          <Head>Run rewards</Head>
+          <Purse balances={{ gold: data?.pending?.gold, essence: data?.pending?.essence }} />
+          <small>
+            {data?.secured?.count ?? data?.banked.length ?? 0} banked · {data?.protectedId ? 1 : 0} protected
+            · {Math.max(0, (data?.risk.length ?? 0) - (data?.protectedId ? 1 : 0))} at risk
+          </small>
+        </>
+      )}
+      {zone && data && data.drops.length > 0 && (
+        <FloorLoot p={p} info={data} difficulty={s.config.difficulty} />
+      )}
+      {data?.risk.map((l) => {
+        const g = previewLoot(me(), l, s.config.difficulty);
+        return (
+          <button
+            class="listrow"
+            onClick={() => send({ type: 'protect', id: l.id })}
+            aria-pressed={data.protectedId === l.id}
+          >
+            <ItemArt gear={g} size={30} />
+            <span>
+              {g.name}
+              <small>{data.protectedId === l.id ? 'Protected' : 'Protect'}</small>
+            </span>
+          </button>
+        );
+      })}
+      {modes[s.activity ?? s.config.mode].risk && s.phase === 'prep' && s.wave > 1 && (
+        <Button
+          accent="teal"
+          onClick={() =>
+            ask(
+              'Extract now?',
+              'Bank this run’s rewards and leave the fight. Allies can continue.',
+              'Extract',
+              () => send({ type: 'extract' }),
+            )
+          }
+        >
+          Extract
+        </Button>
+      )}
+    </>
+  );
+}
+function MapParty({ s, p }: { s: Snapshot; p: Player }) {
+  const data = pocket.value;
+  return (
+    <div class="scroll stack">
+      {(s.activity ?? s.config.mode) !== 1 && (
+        <div class="row between honey">
+          <b>{s.players.length > 1 ? 'Shared DU' : 'Defense Units'}</b>
+          <b>{s.du} remaining</b>
+        </div>
+      )}
+      {s.players.map((m) => (
+        <div class="row">
+          <Art sheet="heroes" n={m.deck[m.active].classId} />
+          <div class="grow">
+            <b>
+              {m.name}
+              {m.id === p.id ? ' · You' : ''}
+            </b>
+            <small>
+              {!m.connected ? (
+                'Reconnecting'
+              ) : m.state === 'extracted' ? (
+                'Extracted'
+              ) : (
+                <>
+                  {s.phase !== 'postmatch' && m.mana + ' mana'}
+                  {s.phase === 'prep' && ' · '}
+                  {(s.phase === 'prep' || s.phase === 'postmatch') && (m.ready ? 'Ready' : 'Waiting')}
+                </>
+              )}
+            </small>
+          </div>
+        </div>
+      ))}
+      {data?.bonuses.map((b) => (
+        <small class="aqua">{b}</small>
+      ))}
+      <MapRewards s={s} p={p} />
+    </div>
+  );
+}
+
 export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children: ComponentChildren }) {
-  const data = pocket.value,
-    zone = battlefield(s.map, s.config.mode),
+  const zone = battlefield(s.map, s.config.mode),
     b = building.value,
     hq = s.phase === 'fortress';
   const touch = touchUI.value;
@@ -226,7 +448,6 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
     };
   }, [touch]);
   const browsing = hq && !b && !decor.value && !drawing.value;
-  const [layer, setLayer] = useState(0);
   return (
     <>
       {touch && <TouchMap s={s} />}
@@ -240,7 +461,7 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
               onClick={() => approachResident(i)}
             >
               <Art sheet="residents" n={i} />
-              <span>{rooms[i]}</span>
+              <span>{facilities[i].name}</span>
             </button>
           ))}
         </div>
@@ -248,95 +469,8 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
       <Panel class="mapPanel mapLeft" title="Tactical map" kicker={zone?.name || 'Headquarters'}>
         {!hq && children}
         <div class="scroll stack">
-          {!touchUI.value && (
-            <Button onClick={toggleMap}>
-              <kbd>{padActive.value ? padKey(8) : key('map')}</kbd>Return to hero
-            </Button>
-          )}
-          {hq && (
-            <>
-              <Button onClick={() => openDirectory()}>Residents & rooms</Button>
-              {browsing && <p>Select a portrait on the map to visit a resident.</p>}
-            </>
-          )}
-          {!touchUI.value && s.phase !== 'combat' && (s.activity ?? s.config.mode) !== 1 && (
-            <Button aria-pressed={b} onClick={() => setBuild(!b)}>
-              <kbd>{padActive.value ? padKey(2) : key('build')}</kbd>Remote build
-            </Button>
-          )}
-          <div class="grid">
-            <Button aria-pressed={coverage.value} onClick={() => (coverage.value = !coverage.value)}>
-              <Radar />
-              Range
-            </Button>
-            <Button aria-pressed={heatmap.value} onClick={() => (heatmap.value = !heatmap.value)}>
-              <Flame />
-              Kills
-            </Button>
-          </div>
-          {!touchUI.value && (
-            <Button aria-pressed={drawing.value} onClick={() => (drawing.value = !drawing.value)}>
-              <Pencil />
-              {drawing.value ? 'Stop drawing' : 'Draw route'}
-            </Button>
-          )}
-          <p>
-            {drawing.value
-              ? padActive.value
-                ? `Hold ${padKey(7)} and draw with the right stick. Allies see the line for five seconds.`
-                : 'Drag to draw. Allies see the line for five seconds.'
-              : touchUI.value
-                ? 'Tap to ping. In Build, tap a spot to preview or a defense to manage it.'
-                : `Use ${padActive.value ? padKey(7) : key('ping')} to ping. Select a defense to manage it.`}
-          </p>
-          {zone && (
-            <>
-              <h3>Route control</h3>
-              <p>{zone.mechanic}</p>
-              <h3>Wave {s.wave}</h3>
-              {s.forecast.map((count, i) =>
-                count > 0 ? (
-                  <div class="row between" title={enemyById[i].counter}>
-                    <span>{enemyById[i].name}</span>
-                    <b>{count}</b>
-                  </div>
-                ) : null,
-              )}
-              {s.bossCount ? (
-                <span class="warn">
-                  {zone.boss} ×{s.bossCount}
-                </span>
-              ) : null}
-            </>
-          )}
-          {!!s.towers.length && (
-            <>
-              <Head>Defenses</Head>
-              <div class="row between">
-                <small>Elevation</small>
-                <select value={layer} onChange={(e) => setLayer(+e.currentTarget.value)}>
-                  <option value={0}>All</option>
-                  <option value={1}>Ground</option>
-                  <option value={2}>Raised</option>
-                </select>
-              </div>
-              {s.towers
-                .filter((t) => layer === 0 || (layer === 2) === t.y > 0.1)
-                .map((t) => (
-                  <div class="row tight">
-                    <Art sheet="defenses" n={t.kind} size={29} />
-                    <div class="grow">
-                      <b>
-                        {defenses[t.kind].name} · {t.tier}
-                      </b>
-                      <small>
-                        {fmt(t.damage)} damage · {t.kills} kills
-                      </small>
-                    </div>
-                  </div>
-                ))}
-            </>
-          )}
+          <MapTools s={s} browsing={browsing} />
+          <MapIntel s={s} />
         </div>
       </Panel>
       <div ref={dock} class="mapDock">
@@ -348,82 +482,13 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
                   <Art sheet="residents" n={i} />
                   <div class="grow">
                     <b>{person.name}</b>
-                    <small>{rooms[i]}</small>
+                    <small>{facilities[i].name}</small>
                   </div>
                 </button>
               ))}
             </div>
           ) : (
-            <>
-              <div class="scroll stack">
-                {(s.activity ?? s.config.mode) !== 1 && (
-                  <div class="row between honey">
-                    <b>{s.players.length > 1 ? 'Shared DU' : 'Defense Units'}</b>
-                    <b>{s.du} remaining</b>
-                  </div>
-                )}
-                {s.players.map((m) => (
-                  <div class="row">
-                    <Art sheet="heroes" n={m.deck[m.active].classId} />
-                    <div class="grow">
-                      <b>
-                        {m.name}
-                        {m.id === p.id ? ' · You' : ''}
-                      </b>
-                      <small>{m.connected ? m.mana + ' mana' : 'Reconnecting'}</small>
-                    </div>
-                  </div>
-                ))}
-                {data?.bonuses.map((b) => (
-                  <small class="aqua">{b}</small>
-                ))}
-                {zone && (
-                  <>
-                    <Head>Run rewards</Head>
-                    <Purse balances={{ gold: data?.pending?.gold, essence: data?.pending?.essence }} />
-                    <small>
-                      {data?.secured?.count ?? data?.banked.length ?? 0} banked · {data?.protectedId ? 1 : 0}{' '}
-                      protected · {Math.max(0, (data?.risk.length ?? 0) - (data?.protectedId ? 1 : 0))} at
-                      risk
-                    </small>
-                  </>
-                )}
-                {zone && data && data.drops.length > 0 && (
-                  <FloorLoot p={p} info={data} difficulty={s.config.difficulty} />
-                )}
-                {data?.risk.map((l) => {
-                  const g = previewLoot(me(), l, s.config.difficulty);
-                  return (
-                    <button
-                      class="listrow"
-                      onClick={() => send({ type: 'protect', id: l.id })}
-                      aria-pressed={data.protectedId === l.id}
-                    >
-                      <ItemArt gear={g} size={30} />
-                      <span>
-                        {g.name}
-                        <small>{data.protectedId === l.id ? 'Protected' : 'Protect'}</small>
-                      </span>
-                    </button>
-                  );
-                })}
-                {modes[s.activity ?? s.config.mode].risk && s.phase === 'prep' && s.wave > 1 && (
-                  <Button
-                    accent="teal"
-                    onClick={() =>
-                      ask(
-                        'Extract now?',
-                        'Bank this run’s rewards and leave the fight. Allies can continue.',
-                        'Extract',
-                        () => send({ type: 'extract' }),
-                      )
-                    }
-                  >
-                    Extract
-                  </Button>
-                )}
-              </div>
-            </>
+            <MapParty s={s} p={p} />
           )}
         </Panel>
         {(b || decor.value) && <BuildCard s={s} p={p} />}

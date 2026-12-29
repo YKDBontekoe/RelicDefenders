@@ -15,6 +15,28 @@ The [mode table](../packages/content/modes.ts) sets room size, wave pacing, boss
 - [Encounters](../packages/sim/encounters.ts) dispatch region hazards and boss events separately. A boss visiting another region uses its own warning, radius, counter and impact on the host’s terrain.
 - [Ability and companion handlers](../packages/sim/abilities.ts) receive the selected targets after resource checks and cooldowns. [Weapon timing](../packages/content/weapons.ts) is shared with local prediction. Apply haste to the unrounded interval. Only the server can confirm contacts.
 
+## Wave density
+
+The [shared wave plan](../packages/content/assault.ts) powers the mission briefing and the server's spawn queue. Multiply the activity's duration by its pace, then increase that base by 23% for each additional participant. Round to the nearest whole troop with a minimum of eight. Apply the count factor and round again. The forecast excludes bosses and encounter summons.
+
+| Difficulty     | Count | Troop HP | Troop damage | Extra troops per pack | Heartstone HP |
+| -------------- | ----: | -------: | -----------: | --------------------: | ------------: |
+| Normal         |  2.5× |    0.43× |        0.42× |                     0 |          100% |
+| Hard           |    3× |    0.56× |        0.51× |                     1 |           90% |
+| Nightmare      | 3.55× |    0.71× |        0.61× |                     2 |           80% |
+| Inferno        |  4.2× |    0.90× |        0.72× |                     3 |           70% |
+| Chaos          |    5× |    1.14× |        0.83× |                     4 |           60% |
+| Apocalypse     |    6× |    1.40× |        0.94× |                     5 |           50% |
+| Numbered Rifts |    7× |    1.70× |        1.05× |                     6 |           45% |
+
+Troop factors apply to [base enemy stats](../packages/content/enemies.ts) before party, elite, region, wave and numbered Rift adjustments. [Stage pressure](../packages/sim/density.ts) keeps increasing in numbered Rifts while count stays bounded. Boss health, boss count and guaranteed drops follow the existing encounter rules. A solo Emberfall Keep opener ranges from 123 troops on Normal to 294 on Apocalypse and 343 in Rifts.
+
+[Preparation](../packages/sim/waves.ts) regenerates a deterministic forecast when the roster changes. Outdoor columns rotate among gates and split across opposite lanes. Starting on Nightmare, one in five packs can attack three gates at once. Grunts, armored leaders, runners and ranged support alternate according to the available roster. The first pack starts eight ticks into combat. Every sixth interval brings the next group forward. Indoor maps retain their authored lane formations. The regular queue waits at 220 live enemies so encounter reinforcements can use the remaining slots up to 240. Due enemies remain queued until space opens. A siege beast shortens its firing range after each volley once the column ends, preventing a repair station and distant mortar from keeping a wave alive indefinitely.
+
+[Kill credit](../packages/sim/rewards.ts) uses the reciprocal count factor for ordinary XP, gold, fractional mana and random essence and gear chances. Each player keeps their mana remainder privately. A tolerance of 10⁻⁸ prevents fractional credits from losing one mana or adding one gold at integer boundaries. Bestiary counts and kill achievements still track actual defeats. Encounter summons grant no additional kill drops. [Density tests](../tests/sim.density.test.ts) exercise all outdoor lanes, every rank, the active cap and budget, snapshot isolation and lossless packed updates. See the [performance guide](Performance.md) for before-and-after measurements.
+
+[Heartstone health](../packages/content/modes.ts) uses the resolved activity's starting HP plus 70 per region index. Multiply that total by the difficulty percentage and round once. Normal through Apocalypse use 100%, 90%, 80%, 70%, 60% and 50%. All numbered Rifts use 45% as enemies continue to scale. Every objective starts with the same full value, including on entry to a new Expedition or Raid region. Party changes never replenish health. Survival has no Heartstones. Headquarters is unchanged.
+
 ## Follow one tick
 
 The [room clock](../apps/server/timestep.ts) schedules 30 fixed steps per second against monotonic deadlines. It runs up to five steps after a stall and discards excess wall time. Every simulated step still takes 1/30 second. Positions use metres, positive Y points up and yaw is measured in radians from positive Z. A normal network update covers two ticks. The browser presents at display refresh.
@@ -27,12 +49,22 @@ A mission with no connected participants in play does not advance. A finished or
 | 2     | Run due delayed actions in queue order.                                                                                                                                                                                          | Barrages and windups can resolve before this tick's movement.                                                                     |
 | 3     | For each participant in play, advance [member timers](../packages/sim/party.ts), consume one input, resolve [movement](../packages/sim/move.ts), then handle firing and interactions.                                            | A frame acknowledges one sequence number. A backlog never buys extra movement.                                                    |
 | 4     | In combat, update [zones and map hazards](../packages/sim/encounters.ts). In combat and training, run [defenses](../packages/sim/defenses.ts), [projectiles](../packages/sim/weapons.ts), then [enemies](../packages/sim/ai.ts). | An enemy killed by a projectile cannot attack later that tick. Summons created during the AI pass first act on the next pass.     |
-| 5     | In combat and training, resolve recovery and nearby automatic pickups. Sweep expired entities in every phase.                                                                                                                    | A revive or pickup can count before a wave closes.                                                                                |
+| 5     | In combat and training, resolve recovery. Sweep expired entities in every phase.                                                                                                                                                 | A revive can count before a wave closes.                                                                                          |
 | 6     | In combat, resolve defeat, continuation, a new preparation phase or victory.                                                                                                                                                     | A destroyed Heartstone takes precedence over clearing the last enemy. Pending spawns, portals and corpses can keep the wave open. |
 
 The [input queue](../packages/sim/input.ts) holds six frames. It rejects stale sequence numbers and drops the oldest queued frame on overflow. When the queue empties, held input can continue for up to six ticks after the last accepted frame. Reconnecting clears the queue, sequence, last shot and resident conversation. [Discrete commands](../packages/sim/actions.ts) run when accepted, outside the movement queue. Duplicate request IDs replay the cached outcome, including a rejected command.
 
 The [interaction pass](../packages/sim/interactions.ts) checks downed allies, drops, lifts, switches and caches in that order. In Headquarters, a throne or resident can offer a prompt afterward. A single press can use only one target. A conversation requires a fresh proximity and line-of-sight check when the service runs.
+
+## Readiness and victory
+
+The [wave controller](../packages/sim/waves.ts) counts connected players who have not extracted. The first ready vote starts the server clock in preparation and after the final clear. Removing the last vote resets the clock to `-1`. A vote carries the wave number and phase. A delayed preparation vote cannot finish a mission. Only a fixed step can advance an active vote. Unanimity skips the remaining ticks, otherwise the timer runs to zero. A first-wave raid must also meet its minimum party size.
+
+After a successful final wave, the simulation enters `postmatch` and queues one victory grant per participant. It clears projectiles, delayed attacks and hazards. Players can move, operate traversable map controls, refresh equipment and manually collect their own drops. Regional travel places outstanding personal drops at the new arrival point without changing the rolls. The final vote advances to `victory` without settling again. Extraction by the last participant skips the vote. See the [ready tests](../tests/sim.ready.test.ts).
+
+## Shared defenses
+
+All connected living members of a mission can maintain permanent defenses. The [build handler](../packages/sim/defenses.ts) validates the current location, tier, branch and acting player's funds before spending. The first upgrade changes the tier, invalidating a simultaneous quote. Repairs use the interacting hero's rate, charge once and restore full HP. The original structure retains its builder, hero, damage and report throughout relocation and upgrades. Only the builder can sell. Each payer's construction and upgrade investment receives its own rounded refund. See the [cooperative defense tests](../tests/sim.coop.test.ts).
 
 ## Trace a hit
 
@@ -54,8 +86,8 @@ Preserve multiplication order, random draws and event order. A reordered calcula
 
 Fix the run ID, seed, day, roster order and input schedule to replay a scenario. Solo loot uses the mission stream until a teammate joins. Each multiplayer seat then uses a stream derived from the seed, run ID and player ID. It survives disconnects and departures.
 
-[Reward rules](../packages/sim/rewards.ts) keep drops and pending earnings private. Ordinary pickups can bank immediately. Risk modes hold loot until a checkpoint, extraction or victory. A loss there keeps only the protected item from the unbanked loot. The room drains grants into the [settlement queue](../apps/server/settlements.ts) and limits each player's secured totals to confirmed writes. See [replication](Replication.md) for private deltas and reconnect baselines.
+[Reward rules](../packages/sim/rewards.ts) keep drops and pending earnings private. The server orders the unobstructed private drops within 3.5 metres by camera direction and distance. Each new interaction can name one drop in the current selection. The pickup path rechecks ownership, three-dimensional distance and the line of sight from the hero. An expired ID cannot consume the next item. Ordinary pickups can bank immediately. Risk modes hold loot until a checkpoint, extraction or victory. A loss there keeps only the protected item from the unbanked loot. The room drains grants into the [settlement queue](../apps/server/settlements.ts) and limits each player's secured totals to confirmed writes. See [replication](Replication.md) for private deltas and reconnect baselines.
 
 ## Verify a change
 
-Use the [state tests](../tests/sim.state.test.ts) to check countdowns, compaction, Daily resolution and weapon timing. Use the [combat tests](../tests/sim.combat.test.ts) to isolate a hit, and the [encounter tests](../tests/sim.encounters.test.ts) to exercise warnings and boss phases. Compare [golden traces](Golden.md) before and after a refactor. Use `npm test` for full mission outcomes. For changes to delivery or rewards, build the client and run `npm run test:integration` with the [local services](CodeQuality.md).
+Use the [ready tests](../tests/sim.ready.test.ts) for vote changes, countdowns and post-match transitions. The [cooperative defense tests](../tests/sim.coop.test.ts) cover payer and builder permissions, stale upgrades and disconnections. Use the [state tests](../tests/sim.state.test.ts) to check compaction, Daily resolution and weapon timing. Use the [combat tests](../tests/sim.combat.test.ts) to isolate a hit, and the [encounter tests](../tests/sim.encounters.test.ts) to exercise warnings and boss phases. Compare [golden traces](Golden.md) before and after a refactor. Use `npm test` for full mission outcomes. For changes to delivery or rewards, build the client and run `npm run test:integration` with the [local services](CodeQuality.md).

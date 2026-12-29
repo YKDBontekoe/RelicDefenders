@@ -1,8 +1,9 @@
+import { chromeOptions, configureDebugGraphics } from './browser.chrome';
 import assert from 'node:assert/strict';
 import { chromium, type BrowserContextOptions, type Locator, type Page } from 'playwright-core';
 
 type Scenario = (
-  create: (options?: BrowserContextOptions) => Promise<Page>,
+  create: (options?: BrowserContextOptions, nativeGraphics?: boolean) => Promise<Page>,
   step: (label: string) => void,
 ) => Promise<void>;
 
@@ -17,26 +18,18 @@ if (
   throw Error('Use npm run test:browser:accounts to start a private test server.');
 
 export async function scenario(label: string, run: Scenario) {
-  const browser = await chromium.launch({
-    channel: process.env.CHROME_CHANNEL || 'chrome',
-    headless: true,
-    args: [
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-      ...(process.env.DEBUG_WEBGPU ? ['--enable-unsafe-webgpu'] : []),
-    ],
-  });
+  const browser = await chromium.launch(chromeOptions());
   let checkpoint = 'starting browser';
   let faults = 0;
   const statuses: number[] = [];
-  const create = async (options?: BrowserContextOptions) => {
+  const create = async (options?: BrowserContextOptions, nativeGraphics = false) => {
     const p = await browser.newPage({
       viewport: { width: 1280, height: 720 },
       ...options,
       acceptDownloads: false,
     });
     p.setDefaultTimeout(15500);
+    await configureDebugGraphics(p, nativeGraphics);
     p.on('pageerror', (error) => {
       faults++;
       const kind =

@@ -1,3 +1,4 @@
+import { telemetry } from './telemetry';
 import type { ComponentChildren } from 'preact';
 import { useErrorBoundary, useLayoutEffect, useRef } from 'preact/hooks';
 import { signal } from '@preact/signals';
@@ -17,6 +18,7 @@ export function ScreenBoundary({ children, inMatch, onReturn }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (!error) return;
+    telemetry.error('screen', error);
     recovering.value = true;
     button.current?.focus();
     return () => {

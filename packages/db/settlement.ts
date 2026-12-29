@@ -1,5 +1,6 @@
+import { committed, type EconomyObserver } from './economy';
 import { and, eq } from 'drizzle-orm';
-import type { Realm } from '../progression/types';
+import type { Profile, Realm } from '../progression/types';
 import { applyReward } from '../progression/profile';
 import { requireRule } from '../progression/loot';
 import * as db from './schema';
@@ -46,11 +47,18 @@ export async function pendingRewards(database: Database) {
 }
 
 /** Settle one checkpoint and its unclaimed drops atomically. A failed write restores the pending row. */
-export async function settle(database: Database, id: string, realm: Realm, incoming: db.RecordedReward) {
+export async function settle(
+  database: Database,
+  id: string,
+  realm: Realm,
+  incoming: db.RecordedReward,
+  observer?: EconomyObserver,
+) {
   requireRule(id === incoming.playerId, 'Invalid reward owner.');
   const run = parseId(incoming.config.runId);
   const operation = 'reward:' + run + ':' + incoming.key;
-  return database.transaction(async (tx) => {
+  let original: Profile | undefined;
+  const result = await database.transaction(async (tx) => {
     await fence(tx);
     const ctx = context(),
       [p] = await openProfiles(tx, [id], realm, ctx.now);
@@ -74,6 +82,7 @@ export async function settle(database: Database, id: string, realm: Realm, incom
       'Inconsistent reward queue.',
     );
     const before = structuredClone(p);
+    original = before;
     await tx
       .insert(db.runs)
       .values({
@@ -114,4 +123,6 @@ export async function settle(database: Database, id: string, realm: Realm, incom
     });
     return p;
   });
+  committed(observer, original, result, 'reward');
+  return result;
 }

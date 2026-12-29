@@ -11,7 +11,7 @@ Use the [measurement history](history/Performance.md) for previous hardware, bui
 | [Presentation](../apps/client/play/prediction.ts)           | One interval per display refresh, about 16.7 ms at 60 Hz or 8.3 ms at 120 Hz                                  | The frame budget includes all work before presentation. Inspect the interval distribution and repeated poses even when average FPS reaches the refresh rate. |
 | [Backing targets](../apps/client/render/core/resolution.ts) | At 4× MSAA, 2.1 million pixels on touch and 8.3 million on desktop. At 1×, 4.2 and 12.5 million respectively. | Both axes are capped at 8,192 pixels. Record actual canvas dimensions, since a requested scale of 1 can still produce a denser camp view.                    |
 
-The browser benchmark checks the workload and reports timings. It has no universal FPS pass mark. For separate rendering tests, see [edge quality and frame cost](Rendering.md#edge-quality-and-frame-cost).
+The browser benchmark checks the workload and reports timings. It has no universal FPS pass mark. The [software WebGPU comparison](history/Performance.md#software-webgpu-comparison-29-december-2026) records a matched solo sample with its limits. For separate rendering tests, see [edge quality and frame cost](Rendering.md#edge-quality-and-frame-cost).
 
 ## Reproduce the workload
 
@@ -49,6 +49,21 @@ Playwright counts WebSocket message payload bytes to and from Chrome. The server
 Chrome DevTools reports the browser JavaScript heap, the sample rate and elapsed time of the realtime Web Audio context, and the number of new audio nodes. These verify the audio workload without recording playback or assessing sound quality. Process RSS is the server's resident memory. Heap and RSS are snapshots taken at the end of each phase. Position corrections are the largest sampled local prediction discrepancy in the last 15 authoritative updates. Initial navigation duration comes from the browser's Navigation Timing entry.
 
 The test covers a single local game server, a single browser view, the active first wave and low-latency loopback connections. It leaves sustained late-wave performance, remote jitter, independent client machines and display latency unmeasured. Use `node --import tsx tests/sim.bench.ts` for controlled high enemy counts and `node --import tsx tests/patch.bench.ts` for paired full and incremental payloads. Those synthetic workloads measure separate parts of the game.
+
+## Five-wave density benchmark
+
+Run `node --import tsx tests/sim.wave-bench.ts` from the checkout root. To isolate one trial, append a seat count and a seed, for example `node --import tsx tests/sim.wave-bench.ts 8 1789`. The [benchmark](../tests/sim.wave-bench.ts) follows the shipped spawn schedule. It runs the first five Emberfall Keep waves for each combination of 1, 4 and 8 seats and seeds 42, 256 and 1789. Campaign uses level-one Engineers. The eight-seat Raid uses level-21 Engineers and stops before the next region. The [controllers](../tests/sim.fixture.ts) place defenses, ready immediately and send combat inputs. The comparison ends when wave five resolves, before the victory collection interval.
+
+To profile an eight-person Apocalypse party, run `WAVE_DIFFICULTY=5 WAVE_LEVEL=85 node --import tsx tests/sim.wave-bench.ts 8 256`. Difficulty indices start at zero on Normal. Use the same level, seed and party size to compare changes to combat. Check the phase and wave count before comparing averages, since a defeat ends the measurement early.
+
+The JSON lines report scheduled and actual spawns, including short-lived reinforcements, and live enemies after every step. The tick sample includes simulation, reward draining, 15 Hz public and per-seat private snapshots, delta calculation and MessagePack encoding. Full frames recur every 300 ticks. Bot decisions, database writes, browser rendering and socket delivery are outside the timed interval. Payload rates count application bytes per simulated second per recipient. Peak resident memory samples the Node process once per simulated second, including allocations from earlier trials. Compare these numbers to the [measurement history](history/Performance.md) on the same host. Use the browser workload above for client FPS and actual socket rates.
+
+For a separate memory diagnosis, run each command in its own Node process. The optional probe reports bytes after explicit garbage collection at startup, at the end of wave five and after disposal. The second command discards private drops in the fixture immediately after generation. Check that the two runs have identical wave lengths and objective health. Exclude these runs from timing comparisons.
+
+```sh
+node --expose-gc --import tsx tests/sim.wave-bench.ts 8 256 --memory
+node --expose-gc --import tsx tests/sim.wave-bench.ts 8 256 --memory-without-drops
+```
 
 ## Delayed connections on loopback
 

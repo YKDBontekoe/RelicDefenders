@@ -1,3 +1,4 @@
+import { validateMerchant } from './merchant';
 import { SlotId } from './catalog';
 import { abilities, classes, defenses, maps, weapons } from '../content';
 import { countStats, effects, runeTypes, sets, statNames, tiers, uniques } from './catalog';
@@ -11,6 +12,7 @@ import type { Stats } from '../sim/types';
  * Run before admitting players.
  */
 export function validateProgression() {
+  validateMerchant();
   requireRule(
     tiers.length === 8 && Math.abs(tiers.reduce((sum, t) => sum + t.chance, 0) - 100) < 1e-6,
     'Invalid reward distribution.',

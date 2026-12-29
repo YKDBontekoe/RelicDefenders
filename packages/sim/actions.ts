@@ -8,7 +8,7 @@ import { changeHero } from './party';
 import { claim, protect, settle } from './rewards';
 import { training } from './spawn';
 import { actionSchema, type Action } from './schemas';
-import { finish, prepare, voteRoutes, voters } from './waves';
+import { finish, prepare, syncCountdown, voteRoutes, voters } from './waves';
 
 /** Parse one discrete command from a connected seat. Replay the cached outcome for a duplicate request ID. */
 export function submitAction(a: Arena, id: string, command: Action): string | null {
@@ -32,6 +32,7 @@ function act(a: Arena, m: Member, c: Action): string | null {
     case 'weapon':
       return switchWeapon(m, c.slot);
     case 'cast':
+      if (w.phase === 'postmatch') return 'Combat has ended.';
       return cast(a, m, c.slot);
     case 'place':
     case 'move':
@@ -62,9 +63,11 @@ function waveCommand(a: Arena, m: Member, c: Command<'ready' | 'route' | 'extrac
     p = m.view;
   switch (c.type) {
     case 'ready':
-      if (w.phase !== 'prep' || w.wave !== c.wave) return 'Vote expired.';
-      if (w.wave === 1 && voters(a).length < a.activity.min) return 'Raids need four defenders to start.';
+      if (w.phase !== (c.phase ?? 'prep') || w.wave !== c.wave) return 'Vote expired.';
+      if (c.choice && w.phase === 'prep' && w.wave === 1 && voters(a).length < a.activity.min)
+        return 'Raids need four defenders to start.';
       p.ready = c.choice;
+      syncCountdown(a);
       return null;
     case 'route':
       if (w.phase !== 'prep' || !w.routeOptions?.length) return 'No route vote is open.';
@@ -81,6 +84,7 @@ function waveCommand(a: Arena, m: Member, c: Command<'ready' | 'route' | 'extrac
       settle(a, m, 'extract');
       p.state = 'extracted';
       p.ready = false;
+      syncCountdown(a);
       prepare(a);
       if (!playerCount(a)) finish(a, true);
       return null;

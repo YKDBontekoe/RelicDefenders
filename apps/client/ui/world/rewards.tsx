@@ -11,8 +11,9 @@ import {
 } from '../../../../packages/progression';
 import { CircleCheck, LockKeyhole, Users } from 'lucide-preact';
 import { ModeId } from '../../../../packages/content/ids';
-import { act, party, privacy, go } from '../../store';
-import type { Visibility, RunChoice } from '../../../../packages/contracts';
+import { act, go } from '../../store';
+import { VisibilityPicker } from '../party/browser';
+import type { RunChoice } from '../../../../packages/contracts';
 
 export function Loot({ model }: { model: WorldSetup }) {
   const { bonus, map, hasBossStyle, zone, p, actual, odds } = model;
@@ -61,15 +62,7 @@ export function PartyOptions({ model }: { model: WorldSetup }) {
       </Head>
       <label class="stack tight">
         Visibility
-        <select
-          value={party.value?.visibility ?? privacy.value}
-          disabled={!!party.value}
-          onChange={(e) => (privacy.value = e.currentTarget.value as Visibility)}
-        >
-          <option value="private">Invite only</option>
-          <option value="public">Public</option>
-          <option value="friends">Friends only</option>
-        </select>
+        <VisibilityPicker />
       </label>
       <label class="stack tight">
         Hero scaling

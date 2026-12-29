@@ -1,6 +1,7 @@
 import type { Snapshot, Drop } from '../../../../packages/sim/types';
 import type { Point } from '../../../../packages/content/layout';
 import type { Appearance, Home, Decoration } from '../../../../packages/progression/index';
+import type { RealmTarget, RealmView } from './realms';
 
 /** Numeric IDs in content order. Extra hero and pet metadata is ignored by rendering. */
 export interface DisplayHero {
@@ -39,7 +40,7 @@ export interface Lens {
   center?: number;
 }
 export type InspectKind =
-  'enemy' | 'boss' | 'pet' | 'weapon' | 'defense' | 'armor' | 'rune' | 'hero' | 'decor' | 'map';
+  'seal' | 'enemy' | 'boss' | 'pet' | 'weapon' | 'defense' | 'armor' | 'rune' | 'hero' | 'decor' | 'map';
 export interface Ghost extends Point {
   /** Defense content ID */
   kind: number;
@@ -57,12 +58,13 @@ export interface Ghost extends Point {
 export type View = Quality &
   Lens &
   (
-    | { mode: 'title' }
-    | { mode: 'camp'; heroes: (DisplayHero | null)[]; selected?: number }
+    | { mode: 'title'; realm?: RealmView }
+    | { mode: 'camp'; heroes: (DisplayHero | null)[]; selected?: number; realm?: RealmView }
     | { mode: 'hero'; hero: DisplayHero; celebrate?: boolean; closeup?: boolean }
     | {
         mode: 'inspect';
         kind: InspectKind;
+        seal?: import('./seals').SealDisplay;
         id: number;
         hero?: DisplayHero;
         stage?: number;
@@ -76,7 +78,8 @@ export type View = Quality &
     | { mode: 'world'; selected: number; scout?: Scout }
     | {
         mode: 'mission';
-        snapshot: Snapshot;
+        /** The optional playout tick follows interpolated peers on this client only. */
+        snapshot: Snapshot & { remoteTick?: number };
         me: string;
         /** Facility index of a live fortress conversation. */
         talkingTo?: number;
@@ -107,7 +110,7 @@ export type View = Quality &
         fireCharge?: number;
         /** Predicted fire interval in simulation ticks, including haste. */
         fireInterval?: number;
-        drops?: (Drop & { rarity?: number })[];
+        drops?: (Drop & { rarity?: number; slot?: number; weapon?: number; targeted?: boolean })[];
         home?: Home;
         decorPreview?: Decoration & { valid?: boolean };
         residents?: DisplayHero[];
@@ -133,6 +136,8 @@ export interface Renderer {
   worldPins(): Projection[];
   /** Screen positions of camp slots in deck order. */
   campPins(): Projection[];
+  /** Projected scenery targets, empty during a transition or outside the menu. */
+  realmTargets(): readonly RealmTarget[];
   /** Omit coordinates for crosshair. */
   ray(x?: number, y?: number): { origin: Point; direction: Point };
   /** First structural surface intersection in the mission, or null if aiming at sky. */

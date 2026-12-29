@@ -62,6 +62,7 @@ export const staff = [
   member(9, 0, 1, 6, 1, '#9b5738', '#642a26', '#946136', 1.008, 1.027),
   member(10, 4, 2, 3, 0, '#75462c', '#2c352a', '#8afbbe', 0.981, 1.238, '#db9247'),
   member(11, 3, 1, 1, 6, '#9494a7', '#302533', '#8eecd6', 0.941, 0.972, '#ef9534', 1),
+  member(12, 0, 0, 4, 0, '#4d344d', '#24162f', '#ca74ff', 1.064, 1.078, '#bf8656', 3),
 ];
 export const staffFloor = 0.088;
 export function eyeHeight(id: number) {

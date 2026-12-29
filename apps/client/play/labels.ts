@@ -2,13 +2,13 @@ import { EnemyId, RegionId } from '../../../packages/content/ids';
 import { FacilityId, battlefield, enemyById, facilities, maps, npcs } from '../../../packages/content';
 import { castle } from '../../../packages/content/castle';
 import { type Point } from '../../../packages/content/layout';
-import { mappedItem, markerFor, dropDistance, trackedLoot } from './lootMap';
+import { visibleGear, markerFor, dropDistance, trackedLoot, selectedLoot } from './lootMap';
 import { tiers } from '../../../packages/progression';
 import type { Renderer, Projection } from '../render/core/api';
 import type { Snapshot, Player, Enemy } from '../../../packages/sim/types';
 import { clamp, distance2 } from '../../../packages/sim/move';
 import { graphics, localPlayer, mapView, me, page, pocket } from '../store';
-import { settings, padActive } from '../settings';
+import { settings, padActive, hudBounds } from '../settings';
 import {
   aiming,
   selectTower,
@@ -51,9 +51,9 @@ const teal = '#69fff5',
   gold = '#ffd483';
 // The engine and the HUD share a single per-frame list of this player's drops.
 export function ratedDrops(s: Snapshot) {
-  return (
-    pocket.peek()?.drops.map((d) => ({ ...d, rarity: mappedItem(me(), d, s.config.difficulty).tier })) ?? []
-  );
+  const info = pocket.peek();
+  if (!info?.drops.length) return [];
+  return visibleGear(me(), info.drops, s.config.difficulty, selectedLoot(info));
 }
 type RatedDrops = ReturnType<typeof ratedDrops>;
 const labels = document.createElement('canvas');
@@ -214,8 +214,8 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
       const cues = compass(
         s,
         p,
-        Math.min(W, pref.safeWidth),
-        H,
+        touchUI.peek() ? W : hudBounds.peek().width,
+        touchUI.peek() ? H : hudBounds.peek().height,
         unit,
         (target, h) => point(target, h).visible,
         tracked,
@@ -299,7 +299,7 @@ function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrop
     me = settings.peek();
   const { cx, cy, radius } = touchUI.peek()
     ? touchMini(w, h, me.minimapLeft, safeInsets)
-    : miniLayout(w, h, u, me.hud, me.minimapLeft, me.safeWidth);
+    : miniLayout(w, h, u, me.hud, me.minimapLeft, hudBounds.peek().width, hudBounds.peek().y);
   ctx.save();
   ctx.translate(cx, cy);
   ctx.strokeStyle = '#d5bc8dd4';
@@ -400,24 +400,24 @@ function reserveHud(
     const mobile = touchUI.peek();
     const { cx, cy, radius } = mobile
       ? touchMini(W, H, pref.minimapLeft, safeInsets)
-      : miniLayout(W, H, unit, pref.hud, pref.minimapLeft, pref.safeWidth);
+      : miniLayout(W, H, unit, pref.hud, pref.minimapLeft, hudBounds.peek().width, hudBounds.peek().y);
     space.reserve(cx, cy, radius * 2 + 16, radius * 2 + 16);
     space.reserve(W / 2, H / 2, 54 * unit, 52 * unit);
-    const edge = (W - Math.min(W, pref.safeWidth)) / 2;
+    const { x: edge, y: inset, width } = hudBounds.peek();
     const statusX = pref.minimapLeft ? W - edge - 151 * unit : edge + 151 * unit;
     const allies = s.players.length - 1;
     const side = hq ? 159 * unit : (allies * (allies > 3 ? 58 : 67) + 79) * unit;
-    const statusWidth = Math.min(W * 0.248, 327 * unit);
+    const statusWidth = Math.min(width * 0.248, 327 * unit);
     if (mobile) reserveMobile(W, H, pref, allies, cx, cy, radius);
-    else space.reserve(statusX, side / 2, statusWidth, side);
+    else space.reserve(statusX, side / 2 + inset, statusWidth, side);
     if (!hq) {
       const boss = s.enemies.some((e) => e.boss >= 0);
       // Portrait stacks the wave below the hero. Landscape keeps it between the corner panels.
       const top = mobile
         ? safeInsets.top + (W <= H ? 202 : boss || s.phase === 'prep' ? 96 : 60)
         : (s.phase === 'prep' ? 153 : boss ? 185 : 111) * unit;
-      space.reserve(W / 2, top / 2, Math.min(W * 0.44, 624 * unit), top);
-      space.reserve(W / 2, H - 52 * unit, W, 104 * unit);
+      space.reserve(W / 2, top / 2 + (mobile ? 0 : inset), Math.min(width * 0.44, 624 * unit), top);
+      space.reserve(W / 2, H - 52 * unit - (mobile ? 0 : inset), mobile ? W : width, 104 * unit);
       if (p.state === 'alive' || p.state === 'down') {
         const feet = point(p),
           head = point(p, p.slideTicks > 0 || p.state === 'down' ? 1.1 : 2.04);
@@ -562,7 +562,11 @@ function drawResidents(
         positionPin(pin, a);
         continue;
       }
-      if (!a.visible || (!map && (p.z >= castle.hall || a.depth > 27 || a.depth < 3.6))) continue;
+      if (
+        !a.visible ||
+        (!map && (p.z >= castle.hall !== (i === FacilityId.CursedMerchant) || a.depth > 27 || a.depth < 3.6))
+      )
+        continue;
       const size = map ? 14 : clamp(20 - a.depth * 0.28, 13, 18) * unit;
       plate(
         map ? facilities[i].name : npcs[i].name,
@@ -714,6 +718,8 @@ function drawDrops(
     const tier = tiers[d.rarity];
     if (map) {
       lootDiamond(a.x, a.y, unit * 5.2, tier.color, d === tracked);
+    } else if (d.targeted) {
+      lootDiamond(a.x, a.y, unit * 5, tier.color, true);
     } else if (a.depth < 15 && d !== tracked) {
       const free = space.place(a.x, a.y, 108 * unit, Math.max(14, 17 * unit), 18 * unit);
       if (free != null) text(tier.icon + ' ' + tier.name, a.x, free, tier.color, 14 * unit);

@@ -25,6 +25,8 @@ const coord = n.min(-128).max(128);
 const yaw = n.min(-100000).max(100000);
 const slot = i.max(3);
 const key = z.string().min(1).max(100);
+/** Host policy in whole seconds. A party cannot override the server's timer. */
+export const readySecondsSchema = z.int().min(1).max(300).default(45);
 /**
  * Parse a bounded run configuration. Reject extra fields, duplicate modifiers and incompatible map
  * and mode pairs. Party eligibility is checked separately at admission.
@@ -61,6 +63,8 @@ export const inputSchema = z.strictObject({
   alt: z.boolean().optional(),
   aim: z.boolean().optional(),
   interact: z.boolean().optional(),
+  /** Explicit choice for one interaction, never authority over distance or ownership. */
+  pickupId: key.optional(),
   reload: z.boolean().optional(),
   /** Special mobility skill held. */
   moveSkill: z.enum(['airDash', 'wallRun', 'glide', 'grapple', 'slam', 'teleport']).optional(),
@@ -84,7 +88,14 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('repair'), requestId, id: i }),
   z.strictObject({ type: z.literal('upgrade'), requestId, id: i, tier: i.max(4), branch: slot.optional() }),
   z.strictObject({ type: z.literal('target'), requestId, id: i, priority: i.max(priorities.length - 1) }),
-  z.strictObject({ type: z.literal('ready'), requestId, wave: i, choice: z.boolean() }),
+  z.strictObject({
+    type: z.literal('ready'),
+    requestId,
+    wave: i,
+    // Missing phase means preparation only. A delayed wave vote can never finish a run.
+    phase: z.enum(['prep', 'postmatch']).optional(),
+    choice: z.boolean(),
+  }),
   z.strictObject({ type: z.literal('route'), requestId, risk: z.boolean() }),
   z.strictObject({ type: z.literal('extract'), requestId }),
   z.strictObject({ type: z.literal('claim'), requestId, id: key }),

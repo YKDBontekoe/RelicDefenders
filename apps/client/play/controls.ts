@@ -3,12 +3,13 @@ import { weapons } from '../../../packages/content';
 import { clamp } from '../../../packages/sim/move';
 import { type Input, type Snapshot } from '../../../packages/sim/types';
 import { graphics, localPlayer, mapView, page, pocket } from '../store';
-import { settings } from '../settings';
+import { settings, hudBounds } from '../settings';
 import { touch } from './touchControls';
 import { safeInsets, touchUI } from './touchViewport';
 import { touchMapFrame } from './touch';
 import { desktopMapFrame } from './labelSpace';
 import { input } from '../net';
+import { selectedLoot } from './lootMap';
 import { advanceInputs, type MotionFrame } from './prediction';
 import { aimAngles, lockable, selectTarget } from './targeting';
 import { voiceFrame } from './voice';
@@ -78,6 +79,7 @@ function frameInput(live: boolean): Omit<Input, 'seq'> {
     interact: active('use'),
     reload: shoot && active('reload'),
   };
+  if (frame.interact && pocket.peek()?.promptKind === 'loot') frame.pickupId = selectedLoot(pocket.peek());
   const move = pocket.peek()?.mobility.find((k) => active(k));
   if (move) frame.moveSkill = move;
   return frame;
@@ -146,7 +148,13 @@ export function consumeView(frame: Snapshot) {
       ? undefined
       : touchUI.peek()
         ? touchMapFrame(innerWidth, innerHeight, safeInsets, building.peek() || !!decor.peek())
-        : desktopMapFrame(innerWidth, innerHeight, tacticalGap.peek(), settings.peek().hud),
+        : desktopMapFrame(
+            innerWidth,
+            innerHeight,
+            tacticalGap.peek(),
+            settings.peek().hud,
+            hudBounds.peek().y,
+          ),
     building: building.peek(),
     ghost: placementPreview(),
     selectedTower: selectTower.peek(),

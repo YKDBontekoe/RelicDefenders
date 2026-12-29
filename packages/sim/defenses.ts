@@ -26,7 +26,7 @@ import {
 import { area, chain, damageZone, hit } from './damage';
 import { accelerate, empower, fortify, haste, heal, mend } from './party';
 import { direction, dist2, plus } from './move';
-import { improveCost, repairCost, sellValue, validateOperation, validatePlacement } from './build';
+import { improveCost, repairCost, refund, sellValue, validateOperation, validatePlacement } from './build';
 import { attract, provoke } from './abilities';
 
 type BuildAction = Extract<Action, { type: 'place' | 'sell' | 'move' | 'upgrade' | 'repair' | 'target' }>;
@@ -83,7 +83,7 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
   const tower = a.structures.find((t) => t.view.id === c.id);
   if (!tower) return 'This defense no longer exists.';
   const t = tower.view;
-  const error = validateOperation(a.world, v, t);
+  const error = validateOperation(a.world, v, t, c.type === 'sell' ? 'sell' : 'manage');
   if (error) return error;
   switch (c.type) {
     case 'move': {
@@ -95,44 +95,19 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       break;
     }
     case 'sell': {
-      if (!a.training) v.mana += sellValue(t);
+      if (!a.training) {
+        v.mana += sellValue(t);
+        for (const [id, paid] of tower.contributors ?? []) {
+          const ally = a.members.get(id);
+          if (ally) ally.view.mana += refund(paid);
+        }
+      }
       t.hp = 0;
       a.sweep();
       break;
     }
-    case 'upgrade': {
-      if (c.tier !== t.tier) return 'The tier changed. Check this defense again.';
-      if (t.tier >= 5) return 'Already at maximum level.';
-      if (t.tier === 2 && (c.branch === undefined || c.branch >= 2)) return 'Choose a specialization.';
-      if (t.tier === 4 && c.branch === undefined) return 'Choose a final evolution.';
-      const price = improveCost(t);
-      if (!a.training && v.mana < price) return 'Not enough mana.';
-      if (!a.training) v.mana -= price;
-      t.spent += price;
-      defenseReport(tower).spent += price;
-      t.tier++;
-      if (t.tier === 3) {
-        t.branch = c.branch!;
-        if (defenses[t.kind].support) {
-          if (t.branch === 1) t.range *= 1.35;
-          else tower.stats.towerDamage = (tower.stats.towerDamage ?? 0) + 32;
-        } else if (t.branch === 0) tower.stats.pierce = (tower.stats.pierce ?? 0) + 2;
-        else tower.stats.multishot = (tower.stats.multishot ?? 0) + 1;
-      }
-      if (t.tier === 4) t.range *= 1.22;
-      if (t.tier === 5) {
-        t.evolution = c.branch!;
-        if (t.evolution === 0) {
-          if (defenses[t.kind].support) t.maxHp = Math.round(t.maxHp * 1.6);
-          tower.stats.bossDamage = (tower.stats.bossDamage ?? 0) + 100;
-        }
-        if (t.evolution === 2) t.element = 3;
-      }
-      t.maxHp = Math.round(t.maxHp * 1.31);
-      t.hp = t.maxHp;
-      a.fx('summon', t, 1.4, 21, { element: t.element, owner: v.id });
-      break;
-    }
+    case 'upgrade':
+      return upgrade(a, m, tower, c);
     case 'repair': {
       const price = repairCost(t, v);
       if (!price) return 'Already at full health.';
@@ -146,6 +121,54 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       break;
   }
   return null;
+}
+
+function upgrade(a: Arena, m: Member, tower: Structure, c: Extract<BuildAction, { type: 'upgrade' }>) {
+  const v = m.view,
+    t = tower.view;
+  if (c.tier !== t.tier) return 'The tier changed. Check this defense again.';
+  if (t.tier >= 5) return 'Already at maximum level.';
+  if (t.tier === 2 && (c.branch === undefined || c.branch >= 2)) return 'Choose a specialization.';
+  if (t.tier === 4 && c.branch === undefined) return 'Choose a final evolution.';
+  const price = improveCost(t);
+  if (!a.training && v.mana < price) return 'Not enough mana.';
+  if (!a.training) {
+    v.mana -= price;
+    if (v.id !== t.owner) {
+      const contributors = (tower.contributors ??= new Map());
+      contributors.set(v.id, (contributors.get(v.id) ?? 0) + price);
+      t.allySpent = (t.allySpent ?? 0) + price;
+    }
+  }
+  t.spent += price;
+  defenseReport(tower).spent += price;
+
+  evolve(tower, c.branch);
+  a.fx('summon', t, 1.4, 21, { element: t.element, owner: v.id });
+  return null;
+}
+function evolve(tower: Structure, branch?: number) {
+  const t = tower.view;
+  t.tier++;
+  if (t.tier === 3) {
+    t.branch = branch!;
+    if (defenses[t.kind].support) {
+      if (t.branch === 1) t.range *= 1.35;
+      else tower.stats.towerDamage = (tower.stats.towerDamage ?? 0) + 32;
+    } else if (t.branch === 0) tower.stats.pierce = (tower.stats.pierce ?? 0) + 2;
+    else tower.stats.multishot = (tower.stats.multishot ?? 0) + 1;
+  }
+  if (t.tier === 4) t.range *= 1.22;
+  if (t.tier === 5) {
+    t.evolution = branch!;
+    if (t.evolution === 0) {
+      if (defenses[t.kind].support) t.maxHp = Math.round(t.maxHp * 1.6);
+      tower.stats.bossDamage = (tower.stats.bossDamage ?? 0) + 100;
+    }
+    if (t.evolution === 2) t.element = 3;
+  }
+  t.maxHp = Math.round(t.maxHp * 1.31);
+  t.hp = t.maxHp;
 }
 
 function score(a: Arena, t: Tower, e: EnemyState) {

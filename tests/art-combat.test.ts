@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { type Effect } from '../packages/sim/types';
 import { packImpact, type Impact } from '../packages/content/impact';
 import { layout } from '../packages/content/layout';
-import { indoorMaps, indoorSiege, maps, weapons } from '../packages/content';
+import { EnemyId, indoorMaps, indoorSiege, maps, weapons } from '../packages/content';
 import { spawn } from '../packages/sim/spawn';
 import { TriggerQueue } from '../apps/client/play/trigger';
 import { type View } from '../apps/client/render/core/api';
@@ -687,6 +687,36 @@ await test('A miss in open air produces no false surface contact', () => {
   surfaceDust(stage, camera, [1.58, 0, -3.69], 0.47, 116);
   assert.equal(draws('powder smoke').length, 1);
   assert.equal(draws('contact flash').length, 0);
+});
+
+await test('A crowd outside the lens skips rigs while edge crossings, flyers and locks stay visible', () => {
+  const { snapshot, camera, view, rows, frame } = fixture();
+  frame();
+  function foe(id: number, depth: number, offset = 0) {
+    const position = camera.eye.map((n, i) => n + depth * camera.forward[i] + offset * camera.right[i]);
+    return target({ id, x: position[0], y: position[1] - 1, z: position[2] });
+  }
+  const edge = (10 * Math.tan(camera.fov / 2) * camera.width) / camera.height;
+  snapshot.enemies = [
+    foe(1, 10),
+    foe(2, 10, edge + 0.3),
+    foe(3, 10, -edge - 0.3),
+    { ...foe(4, -16), kind: EnemyId.SiegeBeast },
+    { ...foe(5, -12), flying: true },
+    ...Array.from({ length: 60 }, (_, i) => foe(6 + i, 10, edge + 18 + i / 3)),
+  ];
+  const visible = () => rows.filter((row) => row.key.startsWith('foe/')).length;
+  const copy = structuredClone(snapshot);
+  frame();
+  assert.equal(visible(), 4);
+  assert.deepEqual(snapshot, copy);
+  snapshot.enemies[5] = foe(6, 8);
+  frame();
+  assert.equal(visible(), 5);
+  // Target locking swings the camera around to face the chosen enemy.
+  view.focusEnemy = 4;
+  frame();
+  assert.ok(rows.some((row) => row.key === 'foe/' + EnemyId.SiegeBeast));
 });
 
 await test('A visible defeated enemy reuses one opaque mesh while fading, then leaves no body', () => {

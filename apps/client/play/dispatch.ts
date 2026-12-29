@@ -50,9 +50,11 @@ import {
   pointAtCursor,
   clearStroke,
 } from './inputState';
+import { cycleLoot } from './lootMap';
 import { setBuild, toggleMap, slot, operation, place, rotate, branch } from './building';
 export function pickWheel(i: number) {
   wheelOpen.value = false;
+  if (snap.peek()?.phase === 'postmatch' && i === 1) return go('inventory');
   if (i === 3) {
     const p = localPlayer();
     if (p) send({ type: 'switch', slot: (p.active + 1) % p.deck.length });
@@ -66,11 +68,12 @@ export function ready() {
     send({ type: 'skip' });
     return;
   }
-  if (s?.phase !== 'prep' || !p) return;
-  send({ type: 'ready', wave: s.wave, choice: !p.ready });
+  if ((s?.phase !== 'prep' && s?.phase !== 'postmatch') || !p || p.state === 'extracted') return;
+  send({ type: 'ready', phase: s.phase, wave: s.wave, choice: !p.ready });
 }
 export function cast(n: number) {
   const s = snap.peek();
+  if (s?.phase === 'postmatch') return;
   if ((s?.activity ?? s?.config.mode) === ModeId.Survival) {
     toast('Survival is weapons only.');
     return;
@@ -149,6 +152,7 @@ export function facility(n: number) {
     'market',
     'inventory',
     'play',
+    'cursed',
   ];
   if (n === FacilityId.Vault || n === FacilityId.Armory) storageFilter.value = n === FacilityId.Vault ? 3 : 2;
   if (route[n]) go(route[n]);
@@ -165,6 +169,9 @@ const commands: Record<Command, (key: Binding, s: Snapshot) => void> = {
     const prompt = interactPrompt.peek();
     if (prompt?.promptKind === 'siege') openMap(0, indoorSiege);
     else if (!prompt) greetPasserby(s);
+  },
+  cycleLoot: () => {
+    if (!building.peek() && !mapView.peek()) cycleLoot(pocket.peek());
   },
   quick: (key) => go(quick[key]),
   map: toggleMap,

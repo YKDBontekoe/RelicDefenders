@@ -45,7 +45,7 @@ const radius = 0.41;
 const height = 1.77;
 
 interface MovementObjects {
-  world: Pick<Snapshot, 'towers' | 'objectives' | 'enemies'>;
+  world: Pick<Snapshot, 'towers' | 'objectives' | 'enemies'> & Partial<Pick<Snapshot, 'tick'>>;
   decor?: readonly Decoration[];
 }
 
@@ -197,6 +197,7 @@ function vertical(b: Body, scene: Layout, solids: Solid[], sweep = false) {
     b.vy = 0;
     b.grounded = true;
     b.jumps = 0;
+    if (b.flip) delete b.flip;
     if (sweep) return;
     for (const pad of scene.pads)
       if (distance2(pad, b) < 1.12 * 1.12 && Math.abs(b.y - pad.y) < 0.2) {
@@ -210,8 +211,22 @@ function vertical(b: Body, scene: Layout, solids: Solid[], sweep = false) {
   }
 }
 
+function takeOff(b: Body, frame: Input, stats: Stats, objects?: MovementObjects) {
+  b.vy = 10.4 * Math.sqrt(clamp(1 + (stats.jump || 0) / 100, 0.45, 2));
+  b.grounded = false;
+  b.jumps++;
+  b.slideTicks = 0;
+  if (b.jumps === 2) {
+    // Axes are already relative to the facing direction. Keep this choice
+    // through steering and replay, using forward for stationary takeoff.
+    const { x, z, seq } = frame;
+    const direction = Math.abs(x) > Math.abs(z) ? (x > 0 ? 'right' : 'left') : z < 0 ? 'backward' : 'forward';
+    b.flip = { seq, direction, tick: objects?.world.tick ?? seq };
+  }
+}
+
 /**
- * Shared fixed step, exactly 1/30 second. No world tick, render delta or random input.
+ * Shared fixed step, exactly 1/30 second. World time stamps visual events only.
  * The server computes identical motion and checks weapons against the Rapier proxies.
  */
 export function move(
@@ -246,12 +261,7 @@ export function move(
     b.dodges++;
     b.recharge = b.dodges === 2 ? 0 : Math.ceil(82 / clamp(1 + (stats.dodge || 0) / 100, 0.45, 3));
   }
-  if (pressed & 1 && (b.grounded || b.jumps < 2)) {
-    b.vy = 10.4 * Math.sqrt(clamp(1 + (stats.jump || 0) / 100, 0.45, 2));
-    b.grounded = false;
-    b.jumps++;
-    b.slideTicks = 0;
-  }
+  if (pressed & 1 && (b.grounded || b.jumps < 2)) takeOff(b, frame, stats, objects);
   const wading = b.grounded && b.y < 0.23 && waterAt(scene, b.x, b.z);
   const speed =
     (wading ? 0.62 : 1) *

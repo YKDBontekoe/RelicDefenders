@@ -8,7 +8,7 @@ import { focusDrop, gearChanges, pickupPreview } from '../apps/client/play/picku
 import { aimAngles, aimCenter, selectTarget, lockable } from '../apps/client/play/targeting';
 import { previewLoot, rollItem } from '../packages/progression';
 import { combatState, target } from './client.fixture';
-import { dropDistance, mapItems, markerFor, toggleTrack } from '../apps/client/play/lootMap';
+import { dropDistance, mapItems, markerFor, toggleTrack, visibleGear } from '../apps/client/play/lootMap';
 import { fixture, drop } from './progress.fixture';
 import {
   LabelSpace,
@@ -215,6 +215,36 @@ void test('unclaimed loot markers belong to one player and clear when the item d
   assert.ok(!compass(s, hero, 1280, 720, 1, () => true, marker).some((c) => c.kind === 'loot'));
   toggleTrack(upper.loot.id);
   assert.equal(markerFor(floor), undefined);
+});
+
+void test('stacked arrivals display one model per floor while every item remains selectable', () => {
+  const { p } = fixture();
+  const stack = Array.from({ length: 1024 }, (_, i) => ({
+    x: 1,
+    y: 0,
+    z: 3,
+    loot: drop(p, { id: 'item-' + i, seed: 95607 * (i + 1) }),
+  }));
+  const items = mapItems(p, stack, 0);
+  const rare = items[0].drop;
+  const ordinary = items.at(-1)!.drop;
+  assert.ok(items[0].gear.tier > items.at(-1)!.gear.tier);
+  const upper = { ...rare, y: 3, loot: { ...rare.loot, id: 'on the bridge' } };
+  const floor = [...stack, upper];
+  const initial = visibleGear(p, floor, 0);
+  assert.equal(initial.length, 2);
+  assert.equal(initial.find((d) => d.y === 0)?.loot, rare.loot);
+  toggleTrack(ordinary.loot.id);
+  try {
+    assert.equal(markerFor(visibleGear(p, floor, 0))?.loot, ordinary.loot);
+    const chosen = visibleGear(p, floor, 0, rare.loot.id);
+    assert.equal(chosen.length, 2);
+    assert.equal(chosen.find((d) => d.targeted)?.loot, rare.loot);
+    assert.equal(visibleGear(p, floor, 0, rare.loot.id), chosen);
+    assert.equal(mapItems(p, floor, 0).length, 1025);
+  } finally {
+    toggleTrack(ordinary.loot.id);
+  }
 });
 
 void test('combat labels avoid the reticle, HUD, other labels and both minimap positions', () => {

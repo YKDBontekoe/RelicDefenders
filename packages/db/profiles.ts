@@ -1,3 +1,4 @@
+import { committed, type EconomyObserver } from './economy';
 import { and } from 'drizzle-orm';
 import { realms } from './schema';
 import { saveFormat } from './upgrades';
@@ -48,19 +49,30 @@ export async function inspect(database: Database, id: string, realm: Realm, targ
 }
 
 /** Parse before locking, then apply at most one mutation per player, realm and request UUID. */
-export async function act(database: Database, id: string, realm: Realm, request: string, input: Action) {
+export async function act(
+  database: Database,
+  id: string,
+  realm: Realm,
+  request: string,
+  input: Action,
+  observer?: EconomyObserver,
+) {
   const action = parseAction(input),
     operation = 'action:' + parseId(request);
-  return database.transaction(async (tx) => {
+  let original: Profile | undefined;
+  const result = await database.transaction(async (tx) => {
     await fence(tx);
     const ctx = context(),
       [p] = await openProfiles(tx, [id], realm, ctx.now);
     if (await seen(tx, id, realm, operation)) return p;
     const before = structuredClone(p);
+    original = before;
     applyAction(p, action, ctx);
     await writeProfiles(tx, [{ before, after: p }], operation, action.type, { action });
     return p;
   });
+  committed(observer, original, result, action.type);
+  return result;
 }
 
 /** Send the newest report immediately for the results screen. Older entries
