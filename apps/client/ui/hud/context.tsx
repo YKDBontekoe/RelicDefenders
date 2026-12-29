@@ -65,14 +65,11 @@ export function MainHud({ s, p, exploring }: Context) {
         <>
           <TopHud s={s} p={p} />
           {hq && training.value && <Training s={s} p={p} />}
-          {s.notice &&
-            !s.enemies.some(
-              (e) => e.boss >= 0 && s.notice === maps[e.boss].boss + ' · ' + maps[e.boss].counter,
-            ) && (
-              <div class="notice glass" key={s.notice} role="status">
-                {s.notice}
-              </div>
-            )}
+          {s.notice && !s.enemies.some((e) => e.boss === s.noticeBoss) && (
+            <div class="notice glass" key={s.notice} role="status">
+              {s.notice}
+            </div>
+          )}
           {(b || decor.value) && <BuildCard s={s} p={p} />}
           <EquipmentHud s={s} p={p} />
         </>

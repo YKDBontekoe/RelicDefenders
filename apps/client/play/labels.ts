@@ -551,7 +551,7 @@ function drawResidents(
     if (map) {
       const hall = point({ x: 0, y: 0, z: (castle.balcony + castle.foot) / 2 });
       if (hall.visible) plate('Castle', hall.x, hall.y, gold, 14, 'Indoor siege');
-    } else if (settings.peek().hints && p.z >= castle.hall && p.y < 3 && !pocket.peek()?.prompt) {
+    } else if (settings.peek().hints && p.z >= castle.hall && p.y < 3 && !pocket.peek()?.promptKind) {
       const crown = point(castle.throne, 3.58);
       if (crown.visible && crown.depth > 7) plate('Indoor siege', crown.x, crown.y, gold, 14 * unit);
     }

@@ -47,7 +47,7 @@ export function Interaction({ s, p, exploring }: Context) {
         <Pickup p={p} info={info} difficulty={s.config.difficulty} />
       )}
       {touchUI.value && !map && <TouchControls p={p} exploring={exploring} />}
-      {!touchUI.value && !map && prompt && (prompt !== 'Collect loot' || b || !info?.drops.length) && (
+      {!touchUI.value && !map && prompt && (prompt.promptKind !== 'loot' || b || !info?.drops.length) && (
         <MeetPrompt prompt={prompt} />
       )}
     </>

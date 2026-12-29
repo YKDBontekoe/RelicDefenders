@@ -1,6 +1,6 @@
+import { offeredPrompt } from './prompts';
 import { recovering } from '../recovery';
 import { signal, computed } from '@preact/signals';
-import { castle } from '../../../packages/content/castle';
 import { clamp, distance2 } from '../../../packages/sim/move';
 import {
   canvas,
@@ -30,11 +30,7 @@ export const coverage = signal(true),
   heatmap = signal(false),
   drawing = signal(false);
 export const decor = signal<{ kind: number; variant: number; id?: string } | undefined>(undefined);
-export const interactPrompt = computed(() => {
-  const prompt = pocket.value?.prompt;
-  // Do not invite players into a new mission while they are placing a defense or furnishing.
-  return prompt === castle.siegePrompt && (building.value || decor.value) ? undefined : prompt;
-});
+export const interactPrompt = computed(() => offeredPrompt(pocket.value, building.value || !!decor.value));
 export const training = signal(false);
 export const practicingUntil = signal(-1);
 export const trainingStart = signal({ time: 0, damage: 0 });

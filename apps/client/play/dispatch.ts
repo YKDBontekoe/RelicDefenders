@@ -1,5 +1,4 @@
 import { FacilityId } from '../../../packages/content/facilities';
-import { castle } from '../../../packages/content/castle';
 import { indoorSiege } from '../../../packages/content';
 import { type Player, type Snapshot } from '../../../packages/sim/types';
 import {
@@ -164,7 +163,7 @@ type Command = NonNullable<ReturnType<typeof commandFor>>;
 const commands: Record<Command, (key: Binding, s: Snapshot) => void> = {
   use(_key, s) {
     const prompt = interactPrompt.peek();
-    if (prompt === castle.siegePrompt) openMap(0, indoorSiege);
+    if (prompt?.promptKind === 'siege') openMap(0, indoorSiege);
     else if (!prompt) greetPasserby(s);
   },
   quick: (key) => go(quick[key]),

@@ -86,7 +86,7 @@ export function Courtyard({ s, p }: PlayerView) {
         </button>
       </div>
       {nearby &&
-        !pocket.value?.prompt &&
+        !pocket.value?.promptKind &&
         (nearby.speaking ? (
           <div class="interact streetReply" role="status">
             <b>{nearby.visitor.name}</b> {nearby.visitor.line}
@@ -102,12 +102,16 @@ export function Courtyard({ s, p }: PlayerView) {
             <span>Greet {nearby.visitor.name}</span>
           </button>
         ))}
-      {settings.value.hints && !captured.value && !padActive.value && !pocket.value?.prompt && !nearby && (
-        <button class="lookHint" onClick={() => void capture()}>
-          <MousePointer2 />
-          Click to look around
-        </button>
-      )}
+      {settings.value.hints &&
+        !captured.value &&
+        !padActive.value &&
+        !pocket.value?.promptKind &&
+        !nearby && (
+          <button class="lookHint" onClick={() => void capture()}>
+            <MousePointer2 />
+            Click to look around
+          </button>
+        )}
     </>
   );
 }

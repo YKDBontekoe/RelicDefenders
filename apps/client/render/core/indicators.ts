@@ -172,14 +172,14 @@ export function telegraph(stage: Stage, camera: Director, f: Effect, k: number, 
     d = sub(p, a);
   const length = hypot(d[0], d[2]),
     width =
-      f.text === 'Crystal beam' || f.text === 'Molten fissure'
+      f.cueKind === 'crystalBeam' || f.cueKind === 'moltenFissure'
         ? 1.4
-        : f.text === 'Ore cart'
+        : f.cueKind === 'oreCart'
           ? 1.573
           : min(1.48, r * 0.557);
   if (length < 0.1) return;
   const m = T(...a, atan2(d[0], d[2]), -atan2(d[1], length), 0, width, 1, hypot(...d));
-  const shape = f.text === 'Slam' || f.text === 'Ambush';
+  const shape = f.cueKind === 'slam' || f.cueKind === 'ambush';
   const v = shape ? 0.128 : 1;
   stage.draw(
     'attack-wedge' + shape,

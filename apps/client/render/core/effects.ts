@@ -377,7 +377,7 @@ function pickup(stage: Stage, lens: Director, p: V, t: number, tier: number, low
 function anchor(stage: Stage, lens: Director, q: V, f: Effect, _k: number, t: number, low: boolean) {
   const c = elements[f.element] || 0xb068ff;
   const p = sum(q, [0, 0.82 + 0.07 * sin(t * 3), 0]);
-  if (f.text === 'Burn roots') {
+  if (f.cueKind === 'burnRoots') {
     stage.draw(
       'root prison',
       (s) => {
@@ -679,12 +679,22 @@ export class EffectPass {
       telegraph(stage, lens, f, k, time);
       return;
     }
-    if (f.kind === 'anchor' || (f.kind === 'tether' && f.text === 'Break tether')) {
+    if (f.kind === 'anchor' || (f.kind === 'tether' && f.cueKind === 'breakTether')) {
       anchor(stage, lens, q, f, k, time, low);
       return;
     }
     if (f.kind === 'portal') {
-      portal(stage, lens, q, r, c, pulse, time, k, !!f.text || detail);
+      portal(
+        stage,
+        lens,
+        q,
+        r,
+        c,
+        pulse,
+        time,
+        k,
+        f.cueKind === 'portal' || f.cueKind === 'unstableRoute' || detail,
+      );
       return;
     }
     if (f.kind === 'shot' || f.kind === 'beam' || f.kind === 'bolt' || f.kind === 'tether') {
@@ -811,7 +821,7 @@ export class EffectPass {
     else if (f.kind === 'beam') {
       return this.beam(f, k, p, v);
     } else {
-      const heal = f.text === 'Heal';
+      const heal = f.cueKind === 'heal';
       const tone = heal ? 0x5dff93 : c;
       tracer(stage, lens, p, v, max(0.022, min(0.061, f.radius * 0.47)), tone, pulse, true);
       if (detail)

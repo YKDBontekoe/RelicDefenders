@@ -10,7 +10,7 @@ export function streetScene(s: Snapshot) {
   return visit?.run === s.config.runId && s.phase === 'fortress' ? visit : undefined;
 }
 export function passerby(s: Snapshot) {
-  if (s.phase !== 'fortress' || pocket.value?.prompt || pocket.value?.talkingTo != null) return;
+  if (s.phase !== 'fortress' || pocket.value?.promptKind || pocket.value?.talkingTo != null) return;
   const player = localPlayer(s);
   if (!player) return;
   const scene = streetScene(s);
