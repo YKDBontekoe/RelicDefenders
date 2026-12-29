@@ -16,7 +16,7 @@
     "@relic/contracts": "0.1.0",
     "@relic/progression": "0.1.0",
     "@relic/sim": "0.1.0",
-    "@simplewebauthn/browser": "13.3.0",
+    "@simplewebauthn/browser": "14.2.0",
     "ktx-parse": "2.0.0",
     "lucide-preact": "1.96.0",
     "meshoptimizer": "1.3.0",
