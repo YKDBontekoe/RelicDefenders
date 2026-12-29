@@ -349,6 +349,57 @@ await test('Directional shake is bounded, non-stacking, suppressible and leaves 
   assert.notDeepEqual(a.right, b.right);
 });
 
+await test('A packed line of towers keeps its elemental cues and the endpoints of every secondary bolt', () => {
+  const view = spellFrames('crowd')[11];
+  const { effects, tick } = view.snapshot;
+  const warning = effects.find((f) => f.hostile && f.kind === 'warn')!;
+  const pulse = {
+    x: 2,
+    y: 0,
+    z: -4,
+    start: tick - 3,
+    end: tick + 11,
+    owner: 'p0',
+    hostile: false,
+    element: 2,
+    radius: 1.6,
+  };
+  const bolt = {
+    ...pulse,
+    kind: 'bolt' as const,
+    id: 900,
+    y: 1.1,
+    radius: 0.1,
+    element: 3,
+    to: { x: 1, y: 1.2, z: -1 },
+  };
+  view.snapshot.effects = [warning, bolt];
+  for (let i = 0; i < 60; i++)
+    view.snapshot.effects.push({
+      ...pulse,
+      kind: 'ring',
+      id: 1000 + i,
+      tower: i,
+      x: (i % 10) - 2,
+      z: Math.floor(i / 10) - 3,
+    });
+  for (const lowEffects of [true, false]) {
+    const { fields, rows, stats } = sample({ ...view, lowEffects });
+    assert.ok(fields);
+    assert.ok(rows.some((row) => row.key === 'vfx/frost'));
+    const flash = rows.find((row) => row.key === 'vfx/short-arc')!;
+    assert.deepEqual([flash.m[3], flash.m[7], flash.m[11]], [bolt.x, bolt.y, bolt.z]);
+    assert.deepEqual(
+      [flash.m[3] + flash.m[1], flash.m[7] + flash.m[5], flash.m[11] + flash.m[9]],
+      [bolt.to.x, bolt.to.y, bolt.to.z],
+    );
+    assert.ok(stats.instances <= 121);
+  }
+  const quiet = sample({ ...view, particleDensity: 0, reducedMotion: true });
+  assert.ok(quiet.fields && quiet.rows.some((row) => row.key === 'vfx/glint'));
+  assert.ok(!quiet.stats.particles && !quiet.stats.lights);
+});
+
 await test('Friendly attenuation and adaptive cuts preserve the hostile telegraph and resolved impact endpoints', () => {
   const v = spellFrames('battery')[36];
   const before = sample(v);

@@ -58,6 +58,7 @@ const halo = nearFade(glow);
 const haze = nearFade(smoke);
 
 interface Phase extends Emitter {
+  sparse?: boolean;
   f: Effect;
   p: V;
   k: number;
@@ -90,7 +91,8 @@ function release(phase: Phase, c: number) {
   haze(stage, lens, core, reach * 1.9, 0x211638, 0.64 * power);
   halo(stage, lens, core, reach * 1.67, c, 0.47 * power);
   // Tiny flecks lift from the ground in the wake of a pair of swirls.
-  for (let i = 0; i < (detail ? 44 : 13); i++) {
+  const flecks = phase.sparse ? 5 : detail ? 44 : 13;
+  for (let i = 0; i < flecks; i++) {
     const a = 2.4 * i;
     const t = clamp(k * 1.43 - rng() * 0.43);
     const v = radial(p, a + 2.17 * t, reach * (0.52 + 0.78 * rng()), 0.1 + t * (0.57 + 2.44 * rng()));
@@ -112,6 +114,7 @@ function release(phase: Phase, c: number) {
       c,
       0.78 * power,
     );
+    if (phase.sparse) break;
   }
 }
 

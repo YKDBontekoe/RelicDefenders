@@ -8,6 +8,7 @@ import {
   droplet,
   eddy,
   flame,
+  gleam,
   plume,
   prism,
   ray,
@@ -361,7 +362,9 @@ export function detonate(pass: CombatBudget, f: Effect, k: number) {
     min(star ? 5.4 : 4.7, max(0.35, f.radius)) *
     (secondary ? 0.36 : magic ? 0.69 : pass.level === 0 ? 0.72 : 1);
   const scene = pass.lens.layout;
-  const ground = surfaceHeight(scene, pass.map, f.x, f.z, f.y);
+  // Reactions are already anchored at the enemy's centre. They leave no
+  // ground mark and can arrive by the hundred during an elemental chain.
+  const ground = reaction ? -Infinity : surfaceHeight(scene, pass.map, f.x, f.z, f.y);
   const p = pass.point(f.x, max(ground + 0.038, f.y) + (secondary ? 0.24 : 0.015), f.z);
   const alpha = pass.strength * (secondary ? 0.69 : 1) * ease((1 - k) * 3.72);
   const age = pass.quiet ? 0.33 : k;
@@ -375,6 +378,25 @@ export function detonate(pass: CombatBudget, f: Effect, k: number) {
     return;
   }
   blastSurface(pass, f, p, type, ground, age, r, alpha, full, magic);
+}
+
+/** The tower model already opens, fires and closes at its confirmed tick.
+ * Add a small elemental kick at its base. Placement range and enemy warnings
+ * are separate, so these accents need no radius mesh or terrain query. */
+export function towerPulse(pass: CombatBudget, f: Effect, k: number) {
+  const y = f.y + 0.35;
+  const depth = pass.visibleDepth(f.x, y, f.z, 1.9);
+  if (depth <= -1.9) return;
+  const type = element(f.element);
+  const size = min(1.48, max(0.52, f.radius * 0.6));
+  const p = pass.point(f.x, y, f.z);
+  const sparse = pass.crowded || !pass.level || depth > 24;
+  if (sparse || pass.quiet) {
+    const age = pass.quiet ? 0.37 : k;
+    const radius = size * (0.18 + 0.24 * sin(age * PI));
+    pass.put(gleam, pass.billboard(...p, radius, radius * 1.6), palette[type], (1 - k) * 0.98, 'body');
+  }
+  if (!pass.quiet) infuse(pass, type, p, f.id, k, size, 0.89, sparse ? 1 : 5);
 }
 
 function slam(pass: CombatBudget, f: Effect, k: number) {

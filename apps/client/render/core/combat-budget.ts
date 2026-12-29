@@ -382,7 +382,19 @@ export class CombatBudget implements Stage {
   private compare = (a: number, b: number) =>
     this.priority[b] - this.priority[a] || this.entries[a].id - this.entries[b].id;
   sort() {
-    if (this.count > 1) this.order.subarray(0, this.count).sort(this.compare);
+    // Most frames have a handful of already ordered events. Avoid
+    // allocating a typed view and sort workspace for those.
+    if (this.count > 32) this.order.subarray(0, this.count).sort(this.compare);
+    else
+      for (let i = 1; i < this.count; i++) {
+        const index = this.order[i];
+        let j = i;
+        while (j > 0 && this.compare(index, this.order[j - 1]) < 0) {
+          this.order[j] = this.order[j - 1];
+          j--;
+        }
+        this.order[j] = index;
+      }
     return this.count;
   }
   select(index: number) {
