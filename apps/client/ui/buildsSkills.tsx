@@ -19,7 +19,15 @@ import { touchUI } from '../play/touchViewport';
 import { act, ask, me, selectedHero, working } from '../store';
 import { Art, Bar, Button, Header, HeroChoice, IconButton, Panel } from './common';
 import { Training, useSource } from './buildsCommon';
-import { findSkills, layoutSkills, pathBonuses, planSkill, type Branch, type Star } from './skillPaths';
+import {
+  isBranchTitle,
+  findSkills,
+  layoutSkills,
+  pathBonuses,
+  planSkill,
+  type Branch,
+  type Star,
+} from './skillPaths';
 import { SkillEffect, SkillPrice, points } from './skillDetails';
 import { glyph, SkillTree } from './skillMap';
 import './skillWeb.css';
@@ -137,7 +145,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
         </h4>
         {values.map((node) => (
           <div>
-            <b>{node.name === node.branch ? node.name : node.branch + ' · ' + node.name}</b>
+            <b>{isBranchTitle(node) ? node.name : node.branch + ' · ' + node.name}</b>
             <small>{node.description}</small>
           </div>
         ))}
@@ -255,7 +263,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
               </div>
             </div>
             <div class="branchFocus">
-              <b>{b.name === n.name ? b.focus : b.name}</b> · {b.summary}
+              <b>{isBranchTitle(n) ? b.focus : b.name}</b> · {b.summary}
             </div>
             <SkillEffect star={selected} hero={h} plan={plan} />
             {!active && (extra.length > 0 || delta.loss.length > 0) && (
@@ -270,7 +278,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
                 <div class="stack tight">
                   {extra.map((skill) => (
                     <small>
-                      <b>{skill.name === skill.branch ? skill.name : skill.branch + ' · ' + skill.name}</b> ·{' '}
+                      <b>{isBranchTitle(skill) ? skill.name : skill.branch + ' · ' + skill.name}</b> ·{' '}
                       {skill.description}
                     </small>
                   ))}

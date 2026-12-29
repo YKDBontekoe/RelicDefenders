@@ -4,7 +4,7 @@ import { abilities, elements } from '../../../packages/content';
 import { formatStats, skillCost, skillTree, unlocked, type Hero } from '../../../packages/progression';
 import { key } from '../settings';
 import { touchUI } from '../play/touchViewport';
-import { skillTip, type SkillPlan, type Star } from './skillPaths';
+import { isBranchTitle, skillTip, type SkillPlan, type Star } from './skillPaths';
 
 export const points = (count: number) => count + (count === 1 ? ' point' : ' points');
 
@@ -108,7 +108,7 @@ export function SkillTooltip({
   return (
     <div class="skillTooltip" id="skillTooltip" role="tooltip" ref={box} style={{ '--tone': star.color }}>
       <div class="kicker">
-        {node.name === branch.name ? branch.focus : branch.name}
+        {isBranchTitle(node) ? branch.focus : branch.name}
         {node.excludes?.length ? ' · Keystone' : ''}
       </div>
       <h3>{node.name}</h3>

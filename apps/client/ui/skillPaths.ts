@@ -1,3 +1,4 @@
+import { sharedRoots } from '../../../packages/progression/skills';
 import { abilities, classes, defenses, elements, weapons } from '../../../packages/content';
 import {
   addStats,
@@ -26,26 +27,28 @@ export type Branch = {
 };
 
 // Describe each branch independently. Routes can cross into other sectors.
-const sharedFocus: Record<string, [string, string]> = {
-  Vigor: ['Survival', 'Health, armor and recovery'],
-  Arcanum: ['Abilities', 'Ability power, resource gain and shorter cooldowns'],
-  Siegecraft: ['Defenses', 'Stronger, faster defenses with longer range'],
-  'Swift step': ['Movement', 'Speed, air dash and wall run'],
-  'Blood oath': ['Weapons', 'Weapon damage, lifesteal and critical hits'],
-  Runesmith: ['Elements', 'Elemental power, heavy slam and teleport'],
-  Rampart: ['Fortification', 'Armor, repairs and tougher defenses'],
-  'Field medicine': ['Healing', 'Healing, regeneration and pet cooldowns'],
-  Bondkeeper: ['Pets', 'Pet attacks, pet commands and healing'],
-  'Supply line': ['Building', 'Mana income, cheaper building and repairs'],
-  Vantage: ['Range', 'Range, weak points and critical hits'],
-  'Cloud dancer': ['Aerial travel', 'Jump height, glide and grapple'],
-  Sharpshooter: ['Precision', 'Critical hits and weak-point damage'],
-  'Bounty hunter': ['Bosses & elites', 'Elite damage, boss damage and executions'],
-  Ordnance: ['Area attacks', 'Area size, knockback and elemental power'],
-  Quartermaster: ['Reloading', 'Reload speed, magazine size and fire rate'],
-};
+type SharedRoot = (typeof sharedRoots)[keyof typeof sharedRoots];
+type Focus = [title: string, summary: string];
+const sharedFocus: Record<number, Focus> = {
+  [sharedRoots.vigor]: ['Survival', 'Health, armor and recovery'],
+  [sharedRoots.arcanum]: ['Abilities', 'Ability power, resource gain and shorter cooldowns'],
+  [sharedRoots.siegecraft]: ['Defenses', 'Stronger, faster defenses with longer range'],
+  [sharedRoots.swiftStep]: ['Movement', 'Speed, air dash and wall run'],
+  [sharedRoots.bloodOath]: ['Weapons', 'Weapon damage, lifesteal and critical hits'],
+  [sharedRoots.runesmith]: ['Elements', 'Elemental power, heavy slam and teleport'],
+  [sharedRoots.rampart]: ['Fortification', 'Armor, repairs and tougher defenses'],
+  [sharedRoots.fieldMedicine]: ['Healing', 'Healing, regeneration and pet cooldowns'],
+  [sharedRoots.bondkeeper]: ['Pets', 'Pet attacks, pet commands and healing'],
+  [sharedRoots.supplyLine]: ['Building', 'Mana income, cheaper building and repairs'],
+  [sharedRoots.vantage]: ['Range', 'Range, weak points and critical hits'],
+  [sharedRoots.cloudDancer]: ['Aerial travel', 'Jump height, glide and grapple'],
+  [sharedRoots.sharpshooter]: ['Precision', 'Critical hits and weak-point damage'],
+  [sharedRoots.bountyHunter]: ['Bosses & elites', 'Elite damage, boss damage and executions'],
+  [sharedRoots.ordnance]: ['Area attacks', 'Area size, knockback and elemental power'],
+  [sharedRoots.quartermaster]: ['Reloading', 'Reload speed, magazine size and fire rate'],
+} satisfies Record<SharedRoot, Focus>;
 
-function describe(nodes: Skill[]): [string, string] {
+function describe(nodes: Skill[]): Focus {
   const root = nodes[0];
   if (root.tree === 'ability')
     return [abilities[root.subject].ultimate ? 'Ultimate' : 'Ability', abilities[root.subject].description];
@@ -54,7 +57,7 @@ function describe(nodes: Skill[]): [string, string] {
     const w = weapons[root.weapon];
     return ['Weapon', w.primary + ' · ' + w.alternate];
   }
-  if (root.tree === 'shared') return sharedFocus[root.branch];
+  if (root.tree === 'shared') return sharedFocus[root.id];
   const stats = nodes.slice(0, 3).map((n) => statNames[primaryStat(n)]);
   return [stats[0], stats.join(' · ')];
 }
@@ -66,6 +69,14 @@ function titleOf(tree: PathKind, subject: number) {
   if (tree === 'defense') return classes[defenses[subject].classId].name + ' defense';
   const entry = abilities[subject];
   return classes[entry.classId].name + (entry.ultimate ? ' ultimate' : ' ability');
+}
+
+// Shared and class branches name their root after the branch. A weapon,
+// defense or ability root has its own skill title.
+export function isBranchTitle(node: Skill) {
+  return (
+    node.id === node.branchId && (node.tree === 'class' || (node.tree === 'shared' && node.weapon == null))
+  );
 }
 
 export function primaryStat(n: Skill) {

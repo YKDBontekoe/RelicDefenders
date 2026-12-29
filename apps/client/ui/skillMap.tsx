@@ -9,6 +9,7 @@ import type { Stat } from '../../../packages/sim/types';
 import { Art, IconButton } from './common';
 import { useSkillCamera } from './skillCamera';
 import {
+  isBranchTitle,
   planSkill,
   primaryStat,
   radii,
@@ -111,15 +112,18 @@ const emblems: Partial<Record<Stat, typeof Heart>> = {
   split: Waypoints,
   echoes: CircleDot,
 };
+const icons: Record<NonNullable<Skill['icon']>, typeof Heart> = {
+  sun: Sun,
+  moon: MoonStar,
+  focus: ScanEye,
+  balance: Scale,
+  blood: Droplet,
+  vantage: Target,
+  medicine: HeartPulse,
+  sharpshooter: Crosshair,
+};
 export function glyph(n: Skill) {
-  if (n.name.endsWith(' · Sun')) return Sun;
-  if (n.name.endsWith(' · Moon')) return MoonStar;
-  if (n.name === 'Focus') return ScanEye;
-  if (n.name === 'Balance') return Scale;
-  if (n.name === 'Blood oath') return Droplet;
-  if (n.name === 'Vantage') return Target;
-  if (n.name === 'Field medicine') return HeartPulse;
-  if (n.name === 'Sharpshooter') return Crosshair;
+  if (n.icon) return icons[n.icon];
   if (n.unlock) return LockKeyholeOpen;
   if (n.mobility) return n.mobility === 'glide' ? Bird : n.mobility === 'wallRun' ? ArrowUpFromLine : Move;
   return emblems[primaryStat(n)] || Orbit;
@@ -364,7 +368,7 @@ export function SkillTree({
 
             const major = root && !tier;
             const status = active ? 'active' : route.has(n.id) ? 'route' : ready ? 'ready' : '';
-            const name = (n.name === n.branch ? '' : n.branch + ' · ') + n.name + ' · ' + n.description;
+            const name = (isBranchTitle(n) ? '' : n.branch + ' · ') + n.name + ' · ' + n.description;
             return (
               <button
                 type="button"
