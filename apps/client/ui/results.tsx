@@ -1,3 +1,4 @@
+import { SavedReport } from './savedReport';
 import { ModeId } from '../../../packages/content/ids';
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import {
@@ -1343,7 +1344,12 @@ export function History() {
         </div>
       </Panel>
       {chosen ? (
-        <RecordDetails key={chosen.runId} entry={chosen} />
+        <SavedReport
+          key={[p.id, p.realm, chosen.runId].join('/')}
+          profile={p}
+          entry={chosen}
+          details={RecordDetails}
+        />
       ) : (
         <Panel class="rdEmpty grow">
           <Crest />
