@@ -1,4 +1,4 @@
-import { actionHandler } from '../packages/progression/dispatch';
+import { registerActions } from '../packages/progression/dispatch';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classes, maps, pets, weapons } from '../packages/content';
@@ -506,11 +506,12 @@ void test('station rules follow the validated routes, including portable salvage
 
 void test('action dispatch accepts only own registrations before mutating a profile', () => {
   const handlers: Record<string, () => number> = { listed: () => 1 };
-  assert.equal(actionHandler(handlers, 'listed')(), 1);
+  const actionHandler = registerActions(handlers);
+  assert.equal(actionHandler('listed')(), 1);
   const { act, p } = fixture();
   const before = structuredClone(p);
   for (const type of ['toString', '__proto__', 'constructor', 'unknown']) {
-    assert.throws(() => actionHandler(handlers, type), /Unknown action/);
+    assert.throws(() => actionHandler(type), /Unknown action/);
     // Exercise the runtime check independently of the strict request parser.
     assert.throws(() => act({ type } as Parameters<typeof act>[0]), /Unknown action/);
   }

@@ -1,4 +1,4 @@
-import { actionHandler } from './dispatch';
+import { registerActions } from './dispatch';
 import { DecorationId } from '../content/props';
 import { ArmorSkinId, RoomId, SlotId } from './catalog';
 import { RegionId, ModeId } from '../content/ids';
@@ -523,12 +523,13 @@ const journal: Pick<Handlers, 'map' | 'track' | 'challenge' | 'options'> = {
 };
 
 const handlers: Handlers = { ...roster, ...inventory, ...companions, ...fortressActions, ...journal };
+const actionHandler = registerActions(handlers);
 /**
  * Mutates a working profile for a validated action. The caller checks station access and must discard
  * the working copy on RuleError.
  */
 export function applyAction<K extends keyof Requests>(p: Profile, a: Requests[K] & { type: K }, ctx: Source) {
-  const handle = actionHandler(handlers, a.type);
+  const handle = actionHandler(a.type);
   refreshChallenges(p, ctx.now);
   handle(p, a, ctx);
   updateCollection(p);

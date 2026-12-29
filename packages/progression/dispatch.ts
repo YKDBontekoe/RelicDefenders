@@ -1,10 +1,18 @@
 import { requireRule } from './loot';
 
 /**
- * Resolve a validated action to its registered handler before changing a profile or opening a trade.
- * Reject missing or inherited properties with RuleError even if an internal caller skips parsing.
+ * Capture the registry's own handlers once, keeping the request key out of object property access.
+ * The returned lookup throws RuleError for unregistered actions before any mutation or trade lookup.
  */
-export function actionHandler<T extends object, K extends keyof T>(handlers: T, type: K): T[K] {
-  requireRule(typeof type === 'string' && Object.hasOwn(handlers, type), 'Unknown action.');
-  return handlers[type];
+export function registerActions<T extends object>(handlers: T) {
+  const registered = new Map<keyof T, T[keyof T]>();
+  for (const name in handlers) {
+    if (Object.hasOwn(handlers, name)) registered.set(name, handlers[name]);
+  }
+  return <K extends keyof T>(type: K): T[K] => {
+    const handler = registered.get(type);
+    requireRule(typeof handler === 'function', 'Unknown action.');
+    // Each entry was copied from the same key. Map.get loses that key-to-handler relationship.
+    return handler as T[K];
+  };
 }

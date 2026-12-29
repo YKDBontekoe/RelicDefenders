@@ -1,4 +1,4 @@
-import { actionHandler } from '../progression/dispatch';
+import { registerActions } from '../progression/dispatch';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { marketFee } from '../progression/catalog';
@@ -516,6 +516,7 @@ const marketplace: Pick<Handlers, 'list' | 'order' | 'bid' | 'purchase' | 'withd
 };
 
 const handlers: Handlers = { ...community, ...direct, ...marketplace };
+const actionHandler = registerActions(handlers);
 /**
  * Apply one validated social operation under the season and market locks. The caller checks the
  * receipt first. Stale offers, unauthorized actions and invalid balances abort the transaction.
@@ -529,7 +530,7 @@ export async function exchange<K extends keyof Requests>(
   a: Requests[K] & { type: K },
   now: number,
 ) {
-  const handle = actionHandler(handlers, a.type);
+  const handle = actionHandler(a.type);
   const { target, changed, listing, trade } = await authorize(tx, id, realm, a, now);
   const owners = target && changed ? [id, target] : [id];
   const bidder = listing?.auction?.bidder;
