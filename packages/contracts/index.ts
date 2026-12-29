@@ -5,7 +5,7 @@ import type { CampaignAccess, Realm, Inspection } from '../progression/types';
  * Wire compatibility version checked at room admission. Increment for incompatible message changes
  * and release both peers together.
  */
-export const protocol = 6;
+export const protocol = 7;
 /**
  * Player-selectable mission settings. The server assigns the run ID and seed and resolves Daily
  * choices.

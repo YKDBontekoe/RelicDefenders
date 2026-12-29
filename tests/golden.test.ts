@@ -35,6 +35,13 @@ import hashes from './golden.hashes.json' with { type: 'json' };
 const expected: Readonly<Record<string, string>> = hashes;
 const registered = new Set<string>();
 
+// Only the additive fields in protocol 7 are absent from the protocol 6 baseline.
+// Keep all labels, values, array positions and the order of the pre-existing fields.
+const additions = new Set(['cueKind', 'buffKinds', 'promptKind', 'promptResident', 'noticeBoss']);
+function protocolSix(key: string, value: unknown) {
+  return additions.has(key) ? undefined : value;
+}
+
 await initPhysics();
 
 void test('catalog and saved skill IDs retain their identities', () => {
@@ -51,7 +58,7 @@ function golden(key: string, exercise: (record: RecordFrame) => void) {
   void test('golden ' + key, () => {
     const hash = createHash('sha256');
     exercise((...values) => {
-      hash.update(JSON.stringify(values)).update('\n');
+      hash.update(JSON.stringify(values, protocolSix)).update('\n');
     });
     assert.equal(hash.digest('hex'), expected[key], key);
   });
