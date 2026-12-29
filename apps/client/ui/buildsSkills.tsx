@@ -26,7 +26,7 @@ import './skillWeb.css';
 
 function Assign({ h, b }: { h: Hero; b: Branch }) {
   const defense = b.tree === 'defense';
-  const ult = b.tree === 'ability' && b.subject >= 24;
+  const ult = b.tree === 'ability' && abilities[b.subject].ultimate;
   const kind = defense ? 'defense' : ult ? 'ultimate' : 'ability';
   const tools = defense ? h.defenses : ult ? [h.ultimate] : h.abilities;
   const [slot, pick] = useState(0);

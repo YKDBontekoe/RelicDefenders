@@ -1,3 +1,4 @@
+import { abilities } from '../../../packages/content/abilities';
 import type { DisplayHero } from './api';
 import type { Gesture } from './showcase';
 import {
@@ -316,7 +317,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     !action.parry &&
     !action.celebrate &&
     !action.reducedMotion
-      ? releases[cast.id - 24]
+      ? releases[abilities[cast.id].classId]
       : undefined;
   const phase = cast?.progress ?? 0;
   const peak = 0.27;

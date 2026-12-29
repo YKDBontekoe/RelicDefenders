@@ -146,7 +146,7 @@ export function Art({
   class?: string;
 }) {
   const [x, y] = iconMaps[sheet];
-  if (sheet === 'abilities') n = n < 24 ? n + Math.floor(n / 4) : 5 * (n - 24) + 4;
+  if (sheet === 'abilities') n = abilities[n].icon;
   const image = {
     backgroundImage: 'url(/art/' + sheet + '.webp)',
     backgroundSize: x * 100 + '% ' + y * 100 + '%',

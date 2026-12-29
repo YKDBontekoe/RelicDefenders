@@ -43,7 +43,7 @@ import {
   slots,
   statNames,
   tiers,
-  uniqueOffset,
+  ordinaryEffect,
   weaponSkins,
   type CraftAction,
   type CraftOperation,
@@ -825,7 +825,7 @@ function ForgeAction({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) 
   const sources = p.effects.flatMap((count, id) =>
     count && acceptsEffect(g, id) && !g.effects.includes(id) ? [id] : [],
   );
-  const replaceable = g.effects.flatMap((id, k) => (id < uniqueOffset ? [k] : []));
+  const replaceable = g.effects.flatMap((id, k) => (ordinaryEffect(id) ? [k] : []));
   const looks = g.slot === 0 ? weaponSkins.map((_, i) => i) : p.cosmetics;
   const names = g.slot === 0 ? weaponSkins : armorSkins;
   const options =

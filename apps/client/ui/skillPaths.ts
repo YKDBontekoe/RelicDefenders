@@ -48,7 +48,7 @@ const sharedFocus: Record<string, [string, string]> = {
 function describe(nodes: Skill[]): [string, string] {
   const root = nodes[0];
   if (root.tree === 'ability')
-    return [root.subject >= 24 ? 'Ultimate' : 'Ability', abilities[root.subject].description];
+    return [abilities[root.subject].ultimate ? 'Ultimate' : 'Ability', abilities[root.subject].description];
   if (root.tree === 'defense') return ['Defense', defenses[root.subject].description];
   if (root.weapon !== undefined) {
     const w = weapons[root.weapon];
@@ -63,9 +63,9 @@ function titleOf(tree: PathKind, subject: number) {
   if (tree === 'shared') return 'Hero path';
   if (tree === 'weapon') return 'Weapon';
   if (tree === 'class') return classes[subject].name + ' path';
-  if (tree === 'defense') return classes[Math.floor(subject / 4)].name + ' defense';
-  if (subject >= 24) return classes[subject - 24].name + ' ultimate';
-  return classes[Math.floor(subject / 4)].name + ' ability';
+  if (tree === 'defense') return classes[defenses[subject].classId].name + ' defense';
+  const entry = abilities[subject];
+  return classes[entry.classId].name + (entry.ultimate ? ' ultimate' : ' ability');
 }
 
 export function primaryStat(n: Skill) {

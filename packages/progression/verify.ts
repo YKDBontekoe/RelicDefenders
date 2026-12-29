@@ -1,5 +1,5 @@
 import { abilities, classes, defenses, maps, weapons } from '../content';
-import { countStats, effects, runeTypes, sets, statNames, tiers, uniqueOffset, uniques } from './catalog';
+import { countStats, effects, runeTypes, sets, statNames, tiers, uniques } from './catalog';
 import { codex } from './collection';
 import { requireRule } from './loot';
 import { skillTree, skillWeb } from './skills';
@@ -24,7 +24,9 @@ export function validateProgression() {
     'Invalid tier capacity.',
   );
   requireRule(
-    uniques.length === maps.length && effects.length === uniqueOffset + maps.length,
+    uniques.length === maps.length &&
+      new Set(uniques.map((u) => u.signature)).size === uniques.length &&
+      uniques.every((u) => !!effects[u.signature]),
     'Missing boss equipment.',
   );
   requireRule(

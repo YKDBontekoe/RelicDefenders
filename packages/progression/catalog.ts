@@ -15,6 +15,25 @@ export const tiers = [
   { name: 'Ascendant', color: '#66f6f7', icon: '❖', chance: 0.19, affixes: 7, sockets: 5, effects: 2 },
   { name: 'Divine', color: '#ffe288', icon: '✵', chance: 0.01, affixes: 8, sockets: 6, effects: 2 },
 ];
+/** Stable slots identifiers. Keep numeric values when changing display names. */
+export const SlotId = {
+  MainHand: 0,
+  OffHand: 1,
+  Helm: 2,
+  Chest: 3,
+  Legs: 4,
+  Gloves: 5,
+  Boots: 6,
+  Necklace: 7,
+  LeftRing: 8,
+  RightRing: 9,
+  Belt: 10,
+  Cape: 11,
+  RelicI: 12,
+  RelicIi: 13,
+  RelicIii: 14,
+  RelicIv: 15,
+} as const;
 /** Labels for the ordered positions in Hero.gear, including both hands and each individual relic. */
 export const slots = [
   'Main hand',
@@ -69,6 +88,8 @@ export function canonical(slot: number): number {
 export function fits(item: Gear, slot: number): boolean {
   return item.slot === canonical(slot);
 }
+/** Stable species identifiers. Keep numeric values when changing display names. */
+export const SpeciesId = { Human: 0, Elf: 1, Dwarf: 2, Beastfolk: 3, Construct: 4 } as const;
 /** Ancestry labels keyed by the saved appearance. Species selection has no combat modifiers. */
 export const species = ['Human', 'Elf', 'Dwarf', 'Beastfolk', 'Construct'];
 /** Silhouette choices indexed by Appearance.body. Preserve the order used by saved heroes. */
@@ -92,6 +113,21 @@ export const voices = ['Resolute', 'Radiant', 'Rugged', 'Quiet'];
 export const poses = ['Ready', 'Watchful', 'Proud', 'Resting'];
 /** Victory pose choices in the order stored on each hero. */
 export const celebrations = ['Salute', 'Cheer', 'Bow', 'Triumph'];
+/** Stable rooms identifiers. Keep numeric values when changing display names. */
+export const RoomId = {
+  GreatHall: 0,
+  Blacksmith: 1,
+  ArcaneLibrary: 2,
+  RuneLaboratory: 3,
+  TrainingGrounds: 4,
+  PetSanctuary: 5,
+  TrophyHall: 6,
+  Armory: 7,
+  PortalChamber: 8,
+  Marketplace: 9,
+  Vault: 10,
+  DefenseWorkshop: 11,
+} as const;
 /**
  * Restoration tracks indexed by Home.rooms. Keep these positions aligned with facility discounts and
  * benefits.
@@ -110,6 +146,21 @@ export const rooms = [
   'Vault',
   'Defense Workshop',
 ];
+/** Stable decorations identifiers. Keep numeric values when changing display names. */
+export const DecorationId = {
+  Brazier: 0,
+  Banner: 1,
+  Oak: 2,
+  Spire: 3,
+  Statue: 4,
+  Bench: 5,
+  Chest: 6,
+  Crystal: 7,
+  Trophy: 8,
+  WeaponStand: 9,
+  RuneCircle: 10,
+  Archway: 11,
+} as const;
 /**
  * Placeable models indexed by Decoration.kind. Trophy and weapon stand variants refer to discovered
  * content.
@@ -149,6 +200,25 @@ export const regions = [
   'Black iron',
   'Riftstone',
 ];
+/** Stable armorSkins identifiers. Keep numeric values when changing display names. */
+export const ArmorSkinId = {
+  ClassRegalia: 0,
+  CinderMarshal: 1,
+  ThornRegent: 2,
+  Millbreaker: 3,
+  QuartzMaw: 4,
+  RimeMatron: 5,
+  MoltenColossus: 6,
+  TempestRoc: 7,
+  PaleAstronomer: 8,
+  ChainSovereign: 9,
+  RiftArchitect: 10,
+  AstralRegalia: 11,
+  Sunfire: 12,
+  Moonsteel: 13,
+  CrownGuard: 14,
+  Runebound: 15,
+} as const;
 /** Account cosmetic IDs used for armor unlocks and transmog. Zero selects class regalia. */
 export const armorSkins = [
   'Class regalia',
@@ -168,6 +238,8 @@ export const armorSkins = [
   'Crown guard',
   'Runebound',
 ];
+/** Stable styleEffects identifiers. Keep numeric values when changing display names. */
+export const StyleId = { Off: 0, Ember: 1, Ice: 2, Storm: 3, Grove: 4, Gold: 5 } as const;
 /**
  * Palette IDs saved for aura and trail. Each column gives the boss armor unlock required across both
  * realms.
@@ -460,25 +532,24 @@ export const effects: Effect[] = [
   effect('Open rift', { summonOnCrit: 1, crit: 6 }),
 ];
 /**
- * First boss signature in effects. Existing saves rely on the numeric mapping from boss ID to
- * signature.
- */
-export const uniqueOffset = 12;
-/**
  * Boss equipment templates keyed by encounter ID. The template fixes slot, weapon family and element.
  */
 export const uniques = [
-  { name: 'Ashen Oath', slot: 0, weapon: 13, element: 1 },
-  { name: 'Briar Crown', slot: 2, weapon: -1, element: 4 },
-  { name: 'Waterwheel', slot: 12, weapon: -1, element: 3 },
-  { name: 'Shardspitter', slot: 0, weapon: 2, element: 3 },
-  { name: 'Mantle of White', slot: 11, weapon: -1, element: 2 },
-  { name: 'Vulcan', slot: 0, weapon: 12, element: 1 },
-  { name: 'Skyrunner', slot: 6, weapon: -1, element: 3 },
-  { name: 'Equinox', slot: 7, weapon: -1, element: 2 },
-  { name: 'Crown Breaker', slot: 0, weapon: 11, element: 4 },
-  { name: 'Event Horizon', slot: 12, weapon: -1, element: 3 },
+  { signature: 12, name: 'Ashen Oath', slot: 0, weapon: 13, element: 1 },
+  { signature: 13, name: 'Briar Crown', slot: 2, weapon: -1, element: 4 },
+  { signature: 14, name: 'Waterwheel', slot: 12, weapon: -1, element: 3 },
+  { signature: 15, name: 'Shardspitter', slot: 0, weapon: 2, element: 3 },
+  { signature: 16, name: 'Mantle of White', slot: 11, weapon: -1, element: 2 },
+  { signature: 17, name: 'Vulcan', slot: 0, weapon: 12, element: 1 },
+  { signature: 18, name: 'Skyrunner', slot: 6, weapon: -1, element: 3 },
+  { signature: 19, name: 'Equinox', slot: 7, weapon: -1, element: 2 },
+  { signature: 20, name: 'Crown Breaker', slot: 0, weapon: 11, element: 4 },
+  { signature: 21, name: 'Event Horizon', slot: 12, weapon: -1, element: 3 },
 ];
+/** Only ordinary effects can roll freely, be extracted or replace an existing imprint. */
+export function ordinaryEffect(id: number) {
+  return !!effects[id] && !uniques.some((u) => u.signature === id);
+}
 /**
  * Checks the effect's gear category. Extraction and imprinting rules are enforced separately by
  * previewCraft.

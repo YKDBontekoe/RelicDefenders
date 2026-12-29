@@ -53,10 +53,9 @@ function normalize(a: Arena, incoming: HeroBuild[]) {
       h.abilities.length !== 4 ||
       h.weapons.some((w) => !weapons[w.id]) ||
       h.defenses.some((t) => !defenses[t.id]) ||
-      h.abilities.some((t) => t.id >= 24 || !abilities[t.id]) ||
+      h.abilities.some((t) => abilities[t.id]?.ultimate !== false) ||
       (h.pet && !pets[h.pet.id]) ||
-      h.ultimate.id < 24 ||
-      !abilities[h.ultimate.id]
+      !abilities[h.ultimate.id]?.ultimate
     )
       throw Error('Invalid loadout.');
     // Mentors scale down. Synchronized parties also scale up under-level heroes.

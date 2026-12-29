@@ -1,3 +1,4 @@
+import { abilities } from '../../../packages/content/abilities';
 import type { TowerSockets } from './fortifications';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
@@ -514,7 +515,7 @@ export function effects(
   for (const f of snap.effects) {
     const k = eventTime(f, tick);
     if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
-    if (f.ultimate != null && f.ultimate >= 24 && f.ultimate <= 29) {
+    if (f.ultimate != null && abilities[f.ultimate]?.ultimate) {
       if (tick < f.start) continue;
       if (f.kind === 'shot' && f.to) {
         const offset = sub(point(f.to), lens.eye);

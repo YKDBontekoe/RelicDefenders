@@ -1,8 +1,9 @@
+import { weapons, defenses, pets as species } from '../content';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, sql, type AnyColumn } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool, PoolClient } from 'pg';
-import { currencies, fits } from '../progression/catalog';
+import { currencies, fits, effects, regions } from '../progression/catalog';
 import { freshProfile, type Source } from '../progression/profile';
 import { requireRule } from '../progression/loot';
 import { refreshChallenges, updateCollection } from '../progression/collection';
@@ -260,6 +261,11 @@ export async function readProfile(
   };
   for (const [key, value] of Object.entries(balances(p)))
     requireRule((index.get(key) ?? 0) === value, 'Inventory and ledger disagree.');
+  // A pre-expansion save has no counters for the newly appended IDs.
+  // Never truncate an existing balance or infer an unlock from a missing row.
+  const counters = { weapons, defenses, effects, eggs: species, materials: regions, pity: regions };
+  for (const field of Object.keys(counters) as (keyof typeof counters)[])
+    while (p[field].length < counters[field].length) p[field].push(0);
   if (awaitingEntry) {
     requireRule(
       realm === 'seasonal' &&

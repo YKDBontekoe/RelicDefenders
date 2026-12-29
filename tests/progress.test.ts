@@ -41,7 +41,6 @@ import {
   toLoadout,
   tradeRule,
   uniqueChance,
-  uniqueOffset,
   uniques,
   updateCollection,
   validateProgression,
@@ -236,7 +235,7 @@ void test('each rarity, gear slot, weapon and boss has a valid roll and publishe
     const item = previewLoot(p, drop(p, { boss: i, map: i }), 6);
     assert.equal(item.name, uniques[i].name);
     assert.equal(item.unique, i);
-    assert.equal(item.effects[0], uniqueOffset + i);
+    assert.equal(item.effects[0], 12 + i);
     assert.ok(item.tier >= 4);
     assert.ok(codex.find((c) => c.id === 'Uniques-' + i)?.source.includes(map.boss));
     applyReward(p, reward(p, { loot: [drop(p, { boss: i, map: i })] }), ctx);

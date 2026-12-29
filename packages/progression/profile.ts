@@ -1,4 +1,4 @@
-import { classes, defenses, pets, weapons } from '../content';
+import { ultimateFor, nativeTools, abilities, classes, defenses, pets, weapons } from '../content';
 import { inField } from '../content/footprint';
 import { beneath, floorAt, layout } from '../content/layout';
 import { random } from '../content/random';
@@ -68,7 +68,6 @@ export interface Source {
   rand: () => number;
 }
 const zeros = (count: number): number[] => Array(count).fill(0);
-const heroTools = (kind: number) => [0, 1, 2, 3].map((i) => kind * 4 + i);
 /** Companion kind granted to the first hero in a realm, indexed by that hero's class. */
 export const starterPets = [3, 2, 1, 0, 10, 5];
 /**
@@ -144,9 +143,9 @@ function addHero(p: Profile, a: Extract<Action, { type: 'create' }>, ctx: Source
     gear: Array(16).fill(null),
     pet: null,
     skills: [],
-    abilities: heroTools(c),
-    defenses: heroTools(c),
-    ultimate: 24 + c,
+    abilities: nativeTools('ability', c),
+    defenses: nativeTools('defense', c),
+    ultimate: ultimateFor(c),
     loadouts: [],
   };
   checkAppearance(p, hero.appearance);
@@ -194,7 +193,7 @@ function wearTool(p: Profile, h: Hero, a: Extract<Action, { type: 'tool' }>) {
     if (old !== -1) list[old] = list[a.slot];
     list[a.slot] = a.id;
   }
-  if ((a.kind === 'ultimate' ? a.id - 24 : Math.floor(a.id / 4)) !== h.classId) advance(p, 'hybrid');
+  if ((a.kind === 'defense' ? defenses : abilities)[a.id].classId !== h.classId) advance(p, 'hybrid');
 }
 function addRuneXP(r: Rune, xp: number) {
   r.xp += xp;
@@ -365,9 +364,9 @@ export function applyAction(p: Profile, a: Action, ctx: Source) {
       h.level = 1;
       h.xp = 0;
       h.prestige++;
-      h.abilities = heroTools(h.classId);
-      h.defenses = heroTools(h.classId);
-      h.ultimate = 24 + h.classId;
+      h.abilities = nativeTools('ability', h.classId);
+      h.defenses = nativeTools('defense', h.classId);
+      h.ultimate = ultimateFor(h.classId);
       changeSkills(h, []);
       unlockSkin(p, 12);
       break;

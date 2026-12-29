@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { ReadonlySignal } from '@preact/signals';
-import { elements } from '../../../packages/content';
+import { abilities, elements } from '../../../packages/content';
 import { formatStats, skillCost, skillTree, unlocked, type Hero } from '../../../packages/progression';
 import { key } from '../settings';
 import { touchUI } from '../play/touchViewport';
@@ -14,7 +14,11 @@ export function SkillEffect({ star, hero, plan }: { star: Star; hero: Hero; plan
   const tool = b.tree === 'ability' || b.tree === 'defense';
   const unlock =
     n.unlock &&
-    !unlocked(hero, b.tree === 'defense' ? 'defense' : b.subject >= 24 ? 'ultimate' : 'ability', b.subject);
+    !unlocked(
+      hero,
+      b.tree === 'defense' ? 'defense' : abilities[b.subject].ultimate ? 'ultimate' : 'ability',
+      b.subject,
+    );
   const replacing = !plan.active && plan.delta.loss.length > 0;
   return (
     <div class="stack tight skillEffect">

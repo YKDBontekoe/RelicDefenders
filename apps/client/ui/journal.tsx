@@ -56,7 +56,6 @@ import {
   runeTypes,
   slotNames,
   uniqueChance,
-  uniqueOffset,
   uniques,
   type Challenge,
   type CraftOperation,
@@ -312,7 +311,7 @@ function EntryInfo({ entry: d, p }: { entry: Discovery; p: Profile }) {
     }
     case 'Uniques': {
       const u = uniques[n],
-        special = effects[uniqueOffset + n];
+        special = effects[u.signature];
       return (
         <>
           {field('Type', u.weapon >= 0 ? weapons[u.weapon].name : slotNames[u.slot])}
@@ -634,7 +633,7 @@ export function Codex() {
             maps[d.map]?.name ?? '',
             d.category === 'Maps' || d.category === 'Bosses' ? (indoorMaps[d.map]?.name ?? '') : '',
             regions[d.map] ?? '',
-            d.category === 'Uniques' ? effects[uniqueOffset + d.kind].description : '',
+            d.category === 'Uniques' ? effects[uniques[d.kind].signature].description : '',
           ].join(' ')
       )
         .toLowerCase()

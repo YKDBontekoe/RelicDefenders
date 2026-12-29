@@ -1,3 +1,4 @@
+import { enemies, modes, facilities, priorities, modifiers } from '../content';
 import type { Appearance } from '../progression/types';
 import { z } from 'zod';
 import type { Point } from '../content/layout';
@@ -191,9 +192,9 @@ export const configSchema = z
     runId: key,
     seed: i.max(0xffffffff),
     map: i.max(10),
-    mode: i.max(indoorSiege),
+    mode: i.max(modes.length - 1),
     difficulty: i.max(10005),
-    modifiers: z.array(i.max(5)).max(6),
+    modifiers: z.array(i.max(modifiers.length - 1)).max(modifiers.length),
     scaling: z.enum(['open', 'sync', 'mentor']).optional(),
   })
   .refine(
@@ -240,7 +241,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('sell'), requestId, id: i }),
   z.strictObject({ type: z.literal('repair'), requestId, id: i }),
   z.strictObject({ type: z.literal('upgrade'), requestId, id: i, tier: i.max(4), branch: slot.optional() }),
-  z.strictObject({ type: z.literal('target'), requestId, id: i, priority: i.max(5) }),
+  z.strictObject({ type: z.literal('target'), requestId, id: i, priority: i.max(priorities.length - 1) }),
   z.strictObject({ type: z.literal('ready'), requestId, wave: i, choice: z.boolean() }),
   z.strictObject({ type: z.literal('route'), requestId, risk: z.boolean() }),
   z.strictObject({ type: z.literal('extract'), requestId }),
@@ -249,8 +250,8 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ping'), requestId, ...pos }),
   z.strictObject({ type: z.literal('draw'), requestId, points: z.array(z.strictObject(pos)).min(2).max(32) }),
   z.strictObject({ type: z.literal('skip'), requestId }),
-  z.strictObject({ type: z.literal('train'), requestId, kind: i.max(20) }),
-  z.strictObject({ type: z.literal('visit'), requestId, facility: i.max(11) }),
+  z.strictObject({ type: z.literal('train'), requestId, kind: i.max(enemies.length) }),
+  z.strictObject({ type: z.literal('visit'), requestId, facility: i.max(facilities.length - 1) }),
   z.strictObject({ type: z.literal('dismiss'), requestId }),
 ]);
 /** One discrete command. Reuse `requestId` on retry so the seat can replay a cached result. */

@@ -20,7 +20,7 @@ import {
   slotNames,
   statNames,
   tiers,
-  uniqueOffset,
+  ordinaryEffect,
   uniques,
   weaponSkins,
 } from './catalog';
@@ -191,7 +191,7 @@ function fillCapacity(item: Gear, rand: () => number) {
   while (item.effects.length < cap.effects) {
     const choices = effects
       .map((_, i) => i)
-      .filter((i) => i < uniqueOffset && acceptsEffect(item, i) && !item.effects.includes(i));
+      .filter((i) => ordinaryEffect(i) && acceptsEffect(item, i) && !item.effects.includes(i));
     item.effects.push(choose(choices, rand));
   }
 }
@@ -332,7 +332,7 @@ export function rollItem(
     unique,
     element: spec?.element ?? (rand() < 0.22 ? 1 + Math.floor(rand() * 4) : 0),
     affixes: [],
-    effects: spec ? [uniqueOffset + unique] : [],
+    effects: spec ? [spec.signature] : [],
     sockets: [],
     skin: slot === 0 ? Math.floor(rand() * weaponSkins.length) : 0,
     favorite: false,
@@ -465,22 +465,16 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
       };
     case 'extract':
       loose(i);
-      requireRule(
-        i.effects[index] !== undefined && i.effects[index] < uniqueOffset,
-        'Only standard effects can be extracted.',
-      );
+      requireRule(ordinaryEffect(i.effects[index]), 'Only standard effects can be extracted.');
       return {
         cost: { consume: i.id },
         description: 'Dismantle ' + i.name + ' for ' + effects[i.effects[index]].name + '. Return all runes.',
       };
     case 'imprint': {
-      requireRule(index >= 0 && index < uniqueOffset && acceptsEffect(i, index), 'Incompatible effect.');
+      requireRule(ordinaryEffect(index) && acceptsEffect(i, index), 'Incompatible effect.');
       requireRule(!i.effects.includes(index), 'Already imprinted.');
       const k = a.replace ?? 0;
-      requireRule(
-        i.effects[k] !== undefined && i.effects[k] < uniqueOffset,
-        'Choose a replaceable effect on Legendary or better gear.',
-      );
+      requireRule(ordinaryEffect(i.effects[k]), 'Choose a replaceable effect on Legendary or better gear.');
       return {
         cost: { effect: index, essence: 18 },
         description: 'Replace ' + effects[i.effects[k]].name + ' with ' + effects[index].name + '.',

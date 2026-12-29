@@ -1,4 +1,4 @@
-import { abilities, classes, defenses, elements, weapons } from '../content';
+import { ultimateFor, nativeTools, abilities, classes, defenses, elements, weapons } from '../content';
 import type { Mobility, Stat, Stats } from '../sim/types';
 import type { Hero, Skill } from './types';
 import { addStats, formatStats, statNames } from './catalog';
@@ -412,14 +412,46 @@ const studyParents = [[], [0], [0], [1], [2], [3, 4], [5], [5], [6], [7], [8], [
  * adding branches.
  */
 export const skillTree: Skill[] = [];
+// Save coordinates, independent of catalog lengths and of the order in which
+// factories run. Pin every released branch by appending its starting ID here.
+// New drafts occupy only the unallocated tail. Never insert into a released range.
+const branchStarts: Record<'shared' | 'weapon' | 'class' | 'ability' | 'defense', number[]> = {
+  shared: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150],
+  weapon: [160, 170, 180, 190, 200, 210, 220, 230, 240, 250, 260, 270, 280, 290, 300],
+  class: [
+    310, 320, 330, 340, 350, 360, 370, 380, 390, 400, 410, 420, 430, 440, 450, 460, 470, 480, 490, 500, 510,
+    520, 530, 540, 550, 560, 570, 580, 590, 600,
+  ],
+  ability: [
+    610, 622, 634, 646, 658, 670, 682, 694, 706, 718, 730, 742, 754, 766, 778, 790, 802, 814, 826, 838, 850,
+    862, 874, 886, 898, 910, 922, 934, 946, 958,
+  ],
+  defense: [
+    970, 982, 994, 1006, 1018, 1030, 1042, 1054, 1066, 1078, 1090, 1102, 1114, 1126, 1138, 1150, 1162, 1174,
+    1186, 1198, 1210, 1222, 1234, 1246,
+  ],
+};
+let nextDraft = Math.max(
+  ...Object.entries(branchStarts).map(
+    ([kind, starts]) => Math.max(...starts) + (kind === 'defense' || kind === 'ability' ? 12 : 10),
+  ),
+);
+function branchOffset(kind: keyof typeof branchStarts, index: number, size: number) {
+  const pinned = branchStarts[kind][index];
+  if (pinned !== undefined) return pinned;
+  const start = nextDraft;
+  nextDraft += size;
+  return start;
+}
 function addBranch(
   tree: Skill['tree'],
   subject: number,
   branch: string,
   nodes: Partial<Skill>[],
+  index: number,
   weapon?: number,
 ) {
-  const offset = skillTree.length,
+  const offset = branchOffset(weapon === undefined ? tree : 'weapon', index, nodes.length),
     n = nodes.length,
     parents = n === 12 ? studyParents : branchParents;
   nodes.forEach((node, i) => {
@@ -434,7 +466,8 @@ function addBranch(
     ]
       .filter(Boolean)
       .join(' · ');
-    skillTree.push({
+    if (skillTree[offset + i]) throw Error('Duplicate skill ID');
+    skillTree[offset + i] = {
       id: offset + i,
       tree,
       subject,
@@ -447,10 +480,10 @@ function addBranch(
       excludes: terminal ? [offset + (i === n - 1 ? n - 2 : n - 1)] : [],
       ...node,
       stats,
-    });
+    };
   });
 }
-function discipline([title, a, b, c, d, first, last]: Branch, subject = -1) {
+function discipline([title, a, b, c, d, first, last]: Branch, index: number, subject = -1) {
   const talent: Partial<Skill>[] = [
     { name: title, stats: amount(a) },
     { stats: amount(b) },
@@ -464,7 +497,7 @@ function discipline([title, a, b, c, d, first, last]: Branch, subject = -1) {
     { name: title + ' · Moon', stats: last },
   ];
   if (subject === -1) {
-    const t = shared.findIndex((s) => s[0] === title);
+    const t = index;
     const m = t === 3 || t === 4 || t === 9 ? (t === 3 ? 0 : t === 4 ? 2 : 4) : -1;
     if (m >= 0)
       for (let i = 0; i < 2; i++) {
@@ -472,9 +505,9 @@ function discipline([title, a, b, c, d, first, last]: Branch, subject = -1) {
         Object.assign(talent[1 + i], { name, mobility, cost: 2 });
       }
   }
-  addBranch(subject === -1 ? 'shared' : 'class', subject, title, talent);
+  addBranch(subject === -1 ? 'shared' : 'class', subject, title, talent, index);
 }
-shared.forEach((b) => discipline(b));
+shared.forEach((b, i) => discipline(b, i));
 weapons.forEach((weapon, id) => {
   const ranged = !weapon.melee;
   addBranch(
@@ -494,51 +527,64 @@ weapons.forEach((weapon, id) => {
       { name: 'Pinpoint', stats: ranged ? { pierce: 2, weakpoint: 10 } : { lifesteal: 4, execute: 6 } },
     ],
     id,
+    id,
   );
 });
-schools.forEach((school, i) => school.forEach((b) => discipline(b, i)));
+schools.forEach((school, i) => school.forEach((b, j) => discipline(b, i * 5 + j, i)));
 abilities.forEach((ability, subject) => {
   const support = [1, 2, 9, 10, 14, 23, 28].includes(subject);
   const element = ability.element === 1 ? 2 : ability.element === 2 ? 3 : ability.element === 3 ? 4 : 1;
-  const ult = subject >= 24;
-  addBranch('ability', subject, ability.name, [
-    { name: 'Attunement', stats: { abilityDamage: 7 }, unlock: true, cost: 2 },
-    { name: 'Momentum', stats: ult ? { ultimate: 7 } : { resource: 9 } },
-    { name: 'Projection', stats: { range: 10 } },
-    { name: 'Cadence', stats: { cooldown: 8 } },
-    { name: 'Well spring', stats: support ? { duration: 14 } : { crit: 5 } },
-    { name: 'Amplify', stats: { abilityDamage: 10 } },
-    { name: 'Tide', stats: { ultimate: 12 } },
-    { name: 'Echo', stats: { elemental: 12 } },
-    { name: 'Overflow', stats: { abilityDamage: 8, range: 6 } },
-    { name: 'Resonance', stats: { cooldown: 6, duration: 8 } },
-    {
-      name: 'Burst',
-      stats: support ? { abilityDamage: 24, cooldown: -6 } : { abilityDamage: 20, crit: 6, range: -8 },
-    },
-    { name: elements[element].name + ' casting', stats: { elemental: 16, cooldown: 6 }, element },
-  ]);
+  const ult = ability.ultimate;
+  addBranch(
+    'ability',
+    subject,
+    ability.name,
+    [
+      { name: 'Attunement', stats: { abilityDamage: 7 }, unlock: true, cost: 2 },
+      { name: 'Momentum', stats: ult ? { ultimate: 7 } : { resource: 9 } },
+      { name: 'Projection', stats: { range: 10 } },
+      { name: 'Cadence', stats: { cooldown: 8 } },
+      { name: 'Well spring', stats: support ? { duration: 14 } : { crit: 5 } },
+      { name: 'Amplify', stats: { abilityDamage: 10 } },
+      { name: 'Tide', stats: { ultimate: 12 } },
+      { name: 'Echo', stats: { elemental: 12 } },
+      { name: 'Overflow', stats: { abilityDamage: 8, range: 6 } },
+      { name: 'Resonance', stats: { cooldown: 6, duration: 8 } },
+      {
+        name: 'Burst',
+        stats: support ? { abilityDamage: 24, cooldown: -6 } : { abilityDamage: 20, crit: 6, range: -8 },
+      },
+      { name: elements[element].name + ' casting', stats: { elemental: 16, cooldown: 6 }, element },
+    ],
+    subject,
+  );
 });
 defenses.forEach((defense, subject) => {
   const element = defense.element === 4 ? 1 : defense.element + 1;
   const barrier = defense.block;
-  addBranch('defense', subject, defense.name, [
-    { name: 'Blueprint', stats: { towerDamage: 8 }, unlock: true, cost: 2 },
-    { name: 'Bracing', stats: { towerHealth: 12 } },
-    { name: 'Sight line', stats: { towerRange: 9 } },
-    { name: 'Salvaged parts', stats: { towerCost: 6 } },
-    { name: 'Gearing', stats: { towerSpeed: 9 } },
-    { name: 'Overdrive', stats: { towerDamage: 10 } },
-    { name: 'Standard fittings', stats: { repair: 16 } },
-    { name: 'Calibration', stats: { crit: 6 } },
-    { name: 'Temper', stats: { towerHealth: 12, towerSpeed: 5 } },
-    { name: 'Extended reach', stats: { towerRange: 10, elemental: 8 } },
-    {
-      name: 'Reinforced',
-      stats: barrier ? { towerHealth: 35, towerCost: -5 } : { towerDamage: 24, towerSpeed: -6 },
-    },
-    { name: elements[element].name + ' core', stats: { elemental: 16, towerSpeed: 7 }, element },
-  ]);
+  addBranch(
+    'defense',
+    subject,
+    defense.name,
+    [
+      { name: 'Blueprint', stats: { towerDamage: 8 }, unlock: true, cost: 2 },
+      { name: 'Bracing', stats: { towerHealth: 12 } },
+      { name: 'Sight line', stats: { towerRange: 9 } },
+      { name: 'Salvaged parts', stats: { towerCost: 6 } },
+      { name: 'Gearing', stats: { towerSpeed: 9 } },
+      { name: 'Overdrive', stats: { towerDamage: 10 } },
+      { name: 'Standard fittings', stats: { repair: 16 } },
+      { name: 'Calibration', stats: { crit: 6 } },
+      { name: 'Temper', stats: { towerHealth: 12, towerSpeed: 5 } },
+      { name: 'Extended reach', stats: { towerRange: 10, elemental: 8 } },
+      {
+        name: 'Reinforced',
+        stats: barrier ? { towerHealth: 35, towerCost: -5 } : { towerDamage: 24, towerSpeed: -6 },
+      },
+      { name: elements[element].name + ' core', stats: { elemental: 16, towerSpeed: 7 }, element },
+    ],
+    subject,
+  );
 });
 
 // The catalog keeps its stable save IDs. Each hero sees the same six sectors,
@@ -578,12 +624,19 @@ function createWeb(classId: number) {
       [weapon(2), weapon(5), weapon(6)],
       [weapon(10), school[3], weapon(11)],
       [weapon(4), school[4], weapon(14)],
-    ].flatMap((group, i) => [...group, tool('ability', 24 + i)]),
+    ].flatMap((group, i) => [...group, tool('ability', ultimateFor(i))]),
     classes.flatMap((_, i) => [
-      ...[0, 1, 2, 3].map((j) => tool('ability', 4 * i + j)),
-      ...[0, 1, 2, 3].map((j) => tool('defense', 4 * i + j)),
+      ...nativeTools('ability', i).map((id) => tool('ability', id)),
+      ...nativeTools('defense', i).map((id) => tool('defense', id)),
     ]),
   ];
+  // Keep the original spokes and bridge parents. Append new disciplines
+  // in saved order beyond the last spoke, regardless of catalog.
+  const placed = new Set(rings.flat());
+  for (const group of clusters) {
+    const [root] = group;
+    if (!placed.has(group) && (root.tree !== 'class' || root.subject === classId)) rings.at(-1)!.push(group);
+  }
   // Two neighboring forks feed each junction. Either approach opens both
   // outward routes. Edges only point outwards, so no loop can fund itself.
   const bridges = new Map<number, number[]>();
@@ -682,8 +735,9 @@ export function skillPreview(hero: Hero, ids: number[]): string {
  * tree.
  */
 export function unlocked(hero: Hero, kind: 'ability' | 'ultimate' | 'defense', id: number): boolean {
-  if (kind === 'ultimate' ? id < 24 || id > 29 : id < 0 || id >= 24) return false;
-  if ((kind === 'ultimate' ? id - 24 : Math.floor(id / 4)) === hero.classId) return true;
+  const entry = kind === 'defense' ? defenses[id] : abilities[id];
+  if (!entry || (kind !== 'defense' && abilities[id].ultimate !== (kind === 'ultimate'))) return false;
+  if (entry.classId === hero.classId) return true;
   return hero.skills.some((x) => {
     const n = skillTree[x];
     return n.unlock && n.subject === id && n.tree === (kind === 'defense' ? 'defense' : 'ability');
@@ -693,12 +747,12 @@ export function unlocked(hero: Hero, kind: 'ability' | 'ultimate' | 'defense', i
 export function resetUnavailable(hero: Hero) {
   for (const kind of ['ability', 'defense'] as const) {
     const list = kind === 'ability' ? hero.abilities : hero.defenses;
-    const native = Array.from({ length: 4 }, (_, i) => hero.classId * 4 + i);
+    const native = nativeTools(kind, hero.classId);
     list.forEach((id, i) => {
       if (!unlocked(hero, kind, id)) list[i] = native.find((n) => !list.includes(n))!;
     });
   }
-  if (!unlocked(hero, 'ultimate', hero.ultimate)) hero.ultimate = 24 + hero.classId;
+  if (!unlocked(hero, 'ultimate', hero.ultimate)) hero.ultimate = ultimateFor(hero.classId);
 }
 /**
  * Projects added and removed IDs onto catalog entries in the order of the new and old selections

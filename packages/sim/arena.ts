@@ -137,7 +137,7 @@ export const movementStats = (m: Member) =>
  * Resolve effective range in metres and full arc in radians for a valid defense kind. Guidance can
  * widen directional arcs up to one complete turn.
  */
-export function defenseProfile(kind: number, stats: Stats, element = defenses[kind].element) {
+export function defenseProfile(kind: number, stats: Stats, element: number = defenses[kind].element) {
   const spec = defenses[kind];
   const arc =
     spec.arc === 360

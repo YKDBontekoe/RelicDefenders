@@ -1,3 +1,4 @@
+import { classes, maps, weapons, pets, abilities, defenses } from '../content';
 import { z } from 'zod';
 import type { Action, SocialAction } from '../progression/types';
 const integer = (max: number, min = 0) => z.int().min(min).max(max);
@@ -43,7 +44,12 @@ const decor = z.strictObject({
 const kind = <T extends string>(type: T) => ({ type: z.literal(type) });
 const action = z.discriminatedUnion('type', [
   z.strictObject({ ...kind('name'), name }),
-  z.strictObject({ ...kind('create'), classId: integer(5), name, appearance: appearance.optional() }),
+  z.strictObject({
+    ...kind('create'),
+    classId: integer(classes.length - 1),
+    name,
+    appearance: appearance.optional(),
+  }),
   z.strictObject({ ...kind('appearance'), hero: id, appearance, name: name.optional() }),
   z.strictObject({ ...kind('deck'), deck: z.array(id).min(1).max(4) }),
   z.strictObject({ ...kind('equip'), hero: id, slot: integer(15), item: id.nullable() }),
@@ -60,7 +66,7 @@ const action = z.discriminatedUnion('type', [
     hero: id,
     kind: z.enum(['ability', 'defense', 'ultimate']),
     slot: integer(3),
-    id: integer(29),
+    id: integer(Math.max(abilities.length, defenses.length) - 1),
   }),
   z.strictObject({ ...kind('prestige'), hero: id, confirm: z.literal(true) }),
   z.strictObject({ ...kind('favorite'), item: id }),
@@ -90,7 +96,7 @@ const action = z.discriminatedUnion('type', [
   z.strictObject({ ...kind('rune'), kind: integer(10) }),
   z.strictObject({ ...kind('fuse'), rune: id, consume: id }),
   z.strictObject({ ...kind('specialize'), rune: id, spec: integer(3) }),
-  z.strictObject({ ...kind('hatch'), kind: integer(14) }),
+  z.strictObject({ ...kind('hatch'), kind: integer(pets.length - 1) }),
   z.strictObject({ ...kind('pet'), hero: id, pet: id.nullable() }),
   z.strictObject({ ...kind('petSkill'), pet: id, skills: z.array(integer(6)).max(5) }),
   z.strictObject({
@@ -99,7 +105,11 @@ const action = z.discriminatedUnion('type', [
     gear: integer(3).optional(),
     accessory: integer(3).optional(),
   }),
-  z.strictObject({ ...kind('buy'), kind: z.enum(['egg', 'weapon', 'cosmetic', 'armor']), id: integer(14) }),
+  z.strictObject({
+    ...kind('buy'),
+    kind: z.enum(['egg', 'weapon', 'cosmetic', 'armor']),
+    id: integer(Math.max(weapons.length, pets.length, 15) - 1),
+  }),
   z.strictObject({
     ...kind('home'),
     theme: integer(3).optional(),
@@ -110,7 +120,7 @@ const action = z.discriminatedUnion('type', [
   z.strictObject({ ...kind('room'), room: integer(11) }),
   z.strictObject({ ...kind('decorate'), decor }),
   z.strictObject({ ...kind('remove'), id }),
-  z.strictObject({ ...kind('map'), map: integer(9) }),
+  z.strictObject({ ...kind('map'), map: integer(maps.length - 1) }),
   z.strictObject({ ...kind('track'), id: z.string().min(1).max(80) }),
   z.strictObject({
     ...kind('challenge'),
@@ -135,7 +145,7 @@ const offer = z.strictObject({
 });
 const order = z.strictObject({
   kind: z.enum(['weapon', 'armor', 'rune', 'material']),
-  id: integer(14),
+  id: integer(Math.max(weapons.length, pets.length, 15) - 1),
   tier: integer(6).optional(),
   quantity: integer(1_000_000, 1).optional(),
 });

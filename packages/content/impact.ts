@@ -36,7 +36,11 @@ export function packImpact(hit: Impact): number {
   const yaw = Math.round((hit.yaw * 256) / tau) & 255;
   const pitch = 63 + Math.round((hit.pitch * 126) / Math.PI);
   const family = hit.boss < 0 ? hit.kind : 21 + hit.boss;
-  const tool = hit.source === 'weapon' ? hit.weapon : 15 + otherSources.indexOf(hit.source);
+  // Codes 15 through 18 already identify non-weapon hits in existing replays.
+  const tool =
+    hit.source === 'weapon'
+      ? hit.weapon + (hit.weapon < 15 ? 0 : otherSources.length)
+      : 15 + otherSources.indexOf(hit.source);
   return (
     yaw |
     (pitch << 8) |
@@ -87,8 +91,8 @@ export function impactOf(f: { impact?: number }): (Impact & { surface: ImpactSur
   return {
     kind,
     boss,
-    source: tool < 15 ? 'weapon' : otherSources[tool - 15],
-    weapon: tool < 15 ? tool : -1,
+    source: otherSources[tool - 15] ?? 'weapon',
+    weapon: tool < 15 ? tool : otherSources[tool - 15] ? -1 : tool - otherSources.length,
     yaw: ((bits << 24) >> 24) * (tau / 256),
     pitch: (((bits >>> 8) & 127) - 63) * (Math.PI / 126),
     guard,
