@@ -1,0 +1,52 @@
+# Browser client
+
+Start with [main.tsx](../apps/client/main.tsx) for boot, screen selection and the display loop. The [store](../apps/client/store.ts) owns Preact signals, menu history and HTTP operations. [net.ts](../apps/client/net.ts) owns the live room connection. Use [Architecture](Architecture.md) for server ownership and [Rendering](Rendering.md) for GPU resources.
+
+## From the title screen to camp
+
+1. Boot checks the secure context and WebGPU, requests a high-performance adapter and probes a temporary device. An unsupported browser gets an explanation and a retry button.
+2. The [release watcher](../apps/client/maintenance.ts) polls `GET /api/release` with one request in flight. Boot waits for a valid response outside the validating phase. It then reads `GET /api/auth/get-session`, checks the content revision and protocol against the client, and creates the renderer. The title screen can show **Continue** or **Play as guest**.
+3. Entering checks the account again, chooses the realm from the invitation or saved preference and calls `POST /api/session`. This returns the game profile and any active room. A player with heroes goes to camp. An empty roster opens creation. An invitation can take an existing hero directly into a party.
+4. The visible tab polls `POST /api/status` for social changes, presence and newer profile data. Polling slows outside the party and market screens. A response for a different viewer or realm is discarded. A newer local social result takes precedence over an outstanding poll.
+
+`user` describes the account. `profile` represents a player in one realm. Use the player ID to find the local actor. For the same player and realm, `apply` ignores older profile revisions. A progression action retries a network `TypeError` once with the same request ID. Social actions have a separate path. Read [Persistence](Persistence.md) before changing retry behavior.
+
+## Receive and publish state
+
+The browser posts a choice or room reference, realm, protocol and content revision to `/api/admit`. It consumes the returned Colyseus reservation on the page's origin, registers listeners and requests a fresh baseline. Successful admission removes invitation parameters from the address bar. Keep invitations and account material out of diagnostics.
+
+| Signal         | Producer                         | Purpose                                                                                               |
+| -------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `party`        | Room control message             | Membership summary, travel vote, voice peers, shared Campaign access and visible headquarters details |
+| `snap`         | Public frames `s` and `d`        | Last authoritative snapshot, shared across the party                                                  |
+| `pocket`       | Private frames `p` and `q`       | This player's personal drops, costs, mobility and resident interaction                                |
+| `receipts`     | Private receipt messages         | Reward feedback deduplicated by key                                                                   |
+| `page`, `view` | Navigation and screen components | Active UI and presentation outside the mission view                                                   |
+
+The first public snapshot of a run clears the prior receipts, records the starting profile, resets prediction and opens play. A change to victory or defeat opens results. A wave transition closes the tactical map. An open menu does not stop the server clock.
+
+[Control validators](../apps/client/validate.ts) check session, release, party and chat data. A signed-out session is JSON `null`. Invalid sessions raise an error, invalid releases trigger another poll and invalid party or chat messages are ignored. These checks cover selected fields. The generic `request<T>` annotation supplies no runtime validation. Review the [server's account response projections](../apps/server/auth-routes.ts) and each consuming screen together. Keep authorization and eligibility checks on the server.
+
+Distinguish Colyseus control messages from binary snapshots. The [room](../apps/server/rooms.ts) uses `send` for controls and `sendBytes` for the four frame types. The current Colyseus codec preserves `undefined` in controls. The binary frame codec encodes an explicit `undefined` as `null`. Check both absent and null values wherever the wire permits them. Preserve the difference between a maintenance notice with no deadline and a countdown at zero.
+
+Public deltas identify their source tick. Private deltas rely on the same player's previous state and ordered delivery. A failed decode, missing baseline or rejected patch suspends deltas on that stream until a full frame arrives. The client limits recovery requests to one per 300 ms across both streams. Successful decoding alone cannot establish that every nested field is valid. See [Replication](Replication.md) for patch semantics.
+
+## From input to a visible frame
+
+[Controls](../apps/client/play/controls.ts) combine keyboard, pointer, [gamepad](../apps/client/play/pad.ts) and [touch](../apps/client/play/touchControls.ts) actions. Keep binding changes in [settings](../apps/client/settings.ts). Blur and tab hiding release held input. When a dialog, conversation, chat or the tactical map suppresses movement, the input frame carries zero movement and the camera angles. Discrete commands such as switching heroes use `send` with a fresh request ID.
+
+- **Simulation input.** At 30 Hz, `input` assigns a sequence number through [prediction](../apps/client/play/prediction.ts) and sends the command. A slow display frame advances at most three input ticks. A fractional preview uses a temporary pose and consumes no extra press.
+- **Reconciliation.** Normal public updates arrive at 15 Hz. The client discards acknowledged commands and replays the remaining inputs on a copy of the authoritative local player. The queue retains up to 45 commands. Small corrections decay over display frames. A large correction snaps to the reconciled pose.
+- **Remote motion.** The [remote clock](../apps/client/play/remoteClock.ts) targets a four-tick delay within up to nine snapshots. It clamps playback to available samples. Players, enemies and projectiles interpolate by ID. Moving lifts and grounded passengers share the displayed platform position.
+- **Presentation.** Each visible animation frame calls `controlsFrame` and passes a display view to the [renderer](../apps/client/render/api.ts). Keep interpolated poses out of the network baseline. A local trigger can animate immediately. Hits, kills, spending and reward grants require server confirmation.
+
+## Recovery limits
+
+- **Connection loss.** The client stops voice and requests new admissions to the same room, with up to 24 attempts and a delay capped at three seconds between attempts. Some admission errors stop retries early. The [server grace period](../apps/server/config.ts) defaults to 75 seconds. A deliberate leave or server shutdown can release the seat immediately. Rejoining requires a live room and valid session.
+- **Reload or tab crash.** Return with the same browser session and realm. Camp offers **Rejoin** if the server still reports an active room. Settings are stored locally. In-memory prediction, menu state and unsubmitted input disappear on reload. A server restart ends the mission. Check the refreshed profile for durable progress and allow pending saves to recover before retrying an operation.
+- **Graphics failure.** On [device loss](../apps/client/render/pipeline.ts) the client releases pointer lock, disposes of the renderer and tries to recreate it. If 4× multisampling fails, creation retries with single sampling. If recovery fails, **Graphics interrupted** offers a page reload. A draw exception is logged and shown once per consecutive sequence of failures. The loop schedules another frame. This cannot repair corrupt application state or recover every UI exception.
+- **Release change.** A healthy open release with a different recognized build can reload the page when the client is idle. A session storage marker prevents repeated reloads for that build. If the marker already exists or storage is unavailable, the UI asks for a manual refresh. Persistent invalid release responses can leave startup waiting.
+
+## Verify a change
+
+Run `node --import tsx --test tests/client.motion.test.ts tests/touch.test.ts tests/patch.test.ts tests/security.test.ts` for focused checks. Follow [Code quality](CodeQuality.md) for local services, the build and Chrome. Use `npm run test:latency` for corrections and reconnects, `npm run test:browser:accounts` for account and party changes, `npm run test:mobile` for touch and `npm run test:graphics` for graphics settings. Verify device loss and recovery separately when changing that path.
