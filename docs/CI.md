@@ -6,14 +6,14 @@ Open a draft pull request to get feedback on a branch. [Code quality](../.github
 
 **Quality gate** is the check to require on `main`. It waits for the change filter and every job below. A failure, cancellation or unexpected skip fails the gate. When a job fails, open that job's log for details.
 
-| Job        | When it runs                                                                                                 | What it covers                                                                    |
-| ---------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| Static     | Always                                                                                                       | Release policy, ShellCheck, lint, formatting, architecture, types, docs and audio |
-| Unit       | All except documentation-only pull requests                                                                  | Build and general tests                                                           |
-| Simulation | Same as unit                                                                                                 | Combat, complete runs, snapshot patches and golden tests                          |
-| Database   | Same as unit                                                                                                 | PostgreSQL, authentication, recovery and Chrome community panels                  |
-| Network    | Same as unit                                                                                                 | Build, game server, Redis, multiplayer, reconnects and services                   |
-| Image      | Every push to `main` and pull requests touching Dockerfile, .dockerignore, package.json or package-lock.json | Build game and web targets locally on the runner                                  |
+| Job        | When it runs                                                                                                 | What it covers                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Static     | Always                                                                                                       | Release policy, ShellCheck, lint, formatting, architecture, unused exports, types, docs and audio |
+| Unit       | All except documentation-only pull requests                                                                  | Build and general tests                                                                           |
+| Simulation | Same as unit                                                                                                 | Combat, complete runs, snapshot patches and golden tests                                          |
+| Database   | Same as unit                                                                                                 | PostgreSQL, authentication, recovery and Chrome community panels                                  |
+| Network    | Same as unit                                                                                                 | Build, game server, Redis, multiplayer, reconnects and services                                   |
+| Image      | Every push to `main` and pull requests touching Dockerfile, .dockerignore, package.json or package-lock.json | Build game and web targets locally on the runner                                                  |
 
 Only the documentation paths in [the filter](../scripts/quality/gate.mjs) can skip tests. It checks the pull request merge commit against the base, including deleted paths. A missing diff fails the filter. An empty diff runs everything. Deployment verification runs the full test suite before the separate authorized image publish step.
 

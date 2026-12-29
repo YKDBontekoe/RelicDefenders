@@ -11,19 +11,19 @@ npm run check
 
 ## During development
 
-| Command                     | What it checks                                                                           |
-| --------------------------- | ---------------------------------------------------------------------------------------- |
-| `npm run lint`              | ESLint for JavaScript, TypeScript and TSX. Warnings fail the run.                        |
-| `npm run format:check`      | Prettier across the source tree, configuration and documentation.                        |
-| `npm run architecture`      | Package direction, browser dependencies and runtime cycles.                              |
-| `npm run check:exports`     | Unconsumed exports in application and package code, including type-only exports.         |
-| `npm run typecheck`         | Four strict TypeScript projects, without emitted files.                                  |
-| `npm run check:docs`        | Relative Markdown links, public guide index, section anchors and referenced npm scripts. |
-| `npm run check:audio`       | All music, ambience and speech assets, including duration, levels and cue boundaries.    |
-| `npm run quality`           | Lint, formatting, architecture, types, documentation and audio validation.               |
-| `npm test`                  | Gameplay, progression, rendering logic, architecture and enabled integration fixtures.   |
-| `npm run test:architecture` | Small positive and negative module graphs in temporary directories.                      |
-| `npm run build`             | Typecheck, produce the Vite build, emit dependency notices and hash all release files.   |
+| Command                     | What it checks                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| `npm run lint`              | ESLint for JavaScript, TypeScript and TSX. Warnings fail the run.                          |
+| `npm run format:check`      | Prettier across the source tree, configuration and documentation.                          |
+| `npm run architecture`      | Package direction, browser dependencies and runtime cycles.                                |
+| `npm run check:exports`     | Unconsumed exports in application and package code, including type-only exports.           |
+| `npm run typecheck`         | Four strict TypeScript projects, without emitted files.                                    |
+| `npm run check:docs`        | Relative Markdown links, public guide index, section anchors and referenced npm scripts.   |
+| `npm run check:audio`       | All music, ambience and speech assets, including duration, levels and cue boundaries.      |
+| `npm run quality`           | Lint, formatting, architecture, unused exports, types, documentation and audio validation. |
+| `npm test`                  | Gameplay, progression, rendering logic, architecture and enabled integration fixtures.     |
+| `npm run test:architecture` | Small positive and negative module graphs in temporary directories.                        |
+| `npm run build`             | Typecheck, produce the Vite build, emit dependency notices and hash all release files.     |
 
 Use `npm run lint:fix` and `npm run format` for repository-wide edits. Review the diff before committing, especially removal of unused imports. Use an explicit side-effect import for modules that must run at startup. For a smaller change, scope the tools directly.
 

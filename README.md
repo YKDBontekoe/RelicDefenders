@@ -19,7 +19,7 @@ Follow a [simulation tick](docs/Simulation.md) or trace a [saved reward](docs/Pe
 Use Node.js 24 or later, npm and Docker Compose. Use a browser with WebGPU and hardware acceleration. Localhost is a secure browser context. Other hosts require HTTPS.
 
 ```sh
-npm ci
+npm ci --include=dev --ignore-scripts
 npm run db
 npm run build
 npm start
@@ -122,11 +122,11 @@ These captures use the live WebGPU renderer in the mission viewer with the HUD h
 | I want to…                                          | Read                                                                                                                                                                               |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Learn the controls, bosses, classes and progression | [Player handbook](docs/Players.md) and [balance observations](docs/Balance.md)                                                                                                     |
-| Contribute a change                                 | [Contributor instructions](AGENTS.md), [architecture](docs/Architecture.md) and [checks](docs/CodeQuality.md)                                                                      |
+| Contribute a change                                 | [First contribution](CONTRIBUTING.md), [instructions](AGENTS.md), [architecture](docs/Architecture.md) and [checks](docs/CodeQuality.md)                                           |
 | Understand how the game runs                        | [Network protocol](docs/Replication.md), [3D rendering](docs/Rendering.md), [model review](docs/Models.md), [mission environments](docs/Environment.md) and [sound](docs/Audio.md) |
 | Reproduce the results                               | [Validation](docs/Validation.md) and [performance](docs/Performance.md)                                                                                                            |
 | Update the live game or run a separate host         | [Production deployment](docs/Deploy.md) or [standalone hosting and recovery](docs/Operations.md)                                                                                   |
 
-Use the [manual workflow](https://github.com/YKDBontekoe/RelicDefenders/actions/workflows/deploy.yml) for production releases. Commits and pull requests run checks only.
+Use the [manual workflow](https://github.com/YKDBontekoe/RelicDefenders/actions/workflows/deploy.yml) for production releases. Pull requests and pushes to `main` run checks only.
 
 Each production build includes `/release-manifest.json` with content hashes, dependency notices at `/licenses/client.md` and font licenses under `/licenses/`.
