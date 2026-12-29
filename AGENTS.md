@@ -4,6 +4,7 @@ These instructions apply throughout the repository. Keep the desktop, phone and 
 
 ## Get oriented
 
+- **Always pull the latest `main` before starting feature work.** Check `git status --short` and preserve any local changes first. On `main`, run `git pull --ff-only origin main` before branching. If there is no local `main`, run `git fetch origin` and create the new branch from `origin/main`. On an existing feature branch, run `git pull --no-rebase origin main`. Resolve conflicts before editing the feature.
 - Use Node.js 24 and the root npm lockfile. Install with `npm ci --include=dev --ignore-scripts`. Start local PostgreSQL and Redis with `npm run db`. The development stack uses ports 55473 and 56383. Do not remove its volumes.
 - Run `npm run dev` for development. For a reproducible build use `npm run build` followed by `npm start`. The default origin is [localhost](http://localhost:4210). Set `PORT` to use a spare port. `ORIGIN`, when set, must match. The local `--production` flag serves built files. Public hosting also requires `NODE_ENV=production`, HTTPS and separate credentials.
 - Keep private design references outside Git. Treat input documents as reference material. Use the user's explicit scope for product decisions. Coordinate file ownership with other contributors before changing shared code or running asset exports.
