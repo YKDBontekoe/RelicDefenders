@@ -2,7 +2,7 @@ import { EnemyId, RegionId } from '../../../../packages/content/ids';
 import { vistas, hasVista } from '../world/vistas';
 import { coverage, ground, markers } from './indicators';
 import { activationPhase } from '../defenses/defense-motion';
-import { effects, enchantment, eventTime } from './effects';
+import { EffectPass, enchantment, eventTime } from './effects';
 import { castLight } from './magic';
 import { weaponCue, Ejections, BladeTrails, type Anchor } from '../actors/arms';
 import { Discharge } from '../defenses/discharge';
@@ -146,6 +146,7 @@ export class MissionScene {
   private lastTick = -1;
   private subTick = 0;
   private ejections = new Ejections();
+  private effects = new EffectPass();
   private shifts = new TerrainShift();
   reset(key: string) {
     this.key = key;
@@ -418,7 +419,7 @@ export class MissionScene {
       if (focus || (view.showCoverage && !overhead)) coverage(stage, camera, tower, focus);
     }
     markers(stage, camera, view, e);
-    effects(stage, camera, view, e, tick, anchors, mounts);
+    this.effects.draw(stage, camera, view, e, tick, anchors, mounts);
     if (view.ghost) {
       const g = view.ghost;
       const variant = Math.max(0, g.branch ?? 0) + 2 * Math.max(0, g.evolution ?? 0);

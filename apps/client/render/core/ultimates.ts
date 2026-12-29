@@ -593,27 +593,13 @@ function transmute(phase: Phase) {
 /** All stages sample immutable event time. Late snapshots join mid-animation,
  * and no client timer can produce a delayed strike after a wave ends. */
 export function ultimateEffect(phase: Phase, still: boolean) {
-  const { stage, p, f, k } = phase;
+  const { f, k } = phase;
   if (f.ultimate == null) return;
   const c =
     f.ultimate === AbilityId.Transmutation && f.kind !== 'summon'
       ? elements[f.element]
       : colors[abilities[f.ultimate].classId];
-  if (still) {
-    const center = f.to ? up(point(f.to), 0.09) : p;
-    const size = f.kind === 'shot' ? 0.86 : f.kind === 'beam' ? 1.33 : f.radius;
-    band(stage, center, size, c, 0.59 * clamp(4 * (1 - k)), true);
-    if (f.kind !== 'shot')
-      stage.draw(
-        'ultimate dial',
-        dial,
-        T(...center, 0, 0, 0, min(2, size)),
-        c,
-        0.4 * clamp(4 * (1 - k)),
-        'add',
-      );
-    return;
-  }
+  if (still) return reducedUltimate(phase, c);
   if (f.kind === 'summon') return release(phase, c);
   if (f.kind === 'beam') return column(phase, c);
   switch (f.ultimate) {
@@ -635,4 +621,20 @@ export function ultimateEffect(phase: Phase, still: boolean) {
     case AbilityId.Transmutation:
       return transmute(phase);
   }
+}
+
+function reducedUltimate({ stage, p, f, k }: Phase, c: number) {
+  const center = f.to ? up(point(f.to), 0.09) : p;
+  const size = f.kind === 'shot' ? 0.86 : f.kind === 'beam' ? 1.33 : f.radius;
+  band(stage, center, size, c, 0.59 * clamp(4 * (1 - k)), true);
+  if (f.kind !== 'shot')
+    stage.draw(
+      'ultimate dial',
+      dial,
+      T(...center, 0, 0, 0, min(2, size)),
+      c,
+      0.4 * clamp(4 * (1 - k)),
+      'add',
+    );
+  return;
 }

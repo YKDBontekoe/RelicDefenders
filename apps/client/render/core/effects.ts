@@ -549,52 +549,101 @@ function portal(
 /** Effects consume replicated lifetimes. Predicted feedback is restricted to the
  * local muzzle, recoil and pose. Damage, explosions and hits always originate
  * from the simulation, including in an offline run. */
-export function effects(
-  stage: Stage,
-  lens: Director,
-  view: Mission,
-  e: Environment,
-  tick: number,
-  anchors: Map<string, Anchor>,
-  mounts: Map<number, TowerSockets>,
-) {
-  const snap = view.snapshot;
-  const low = !!view.overhead || e.low;
-  const time = e.time;
-  for (const s of snap.projectiles) projectile(stage, lens, s, time, low || !!e.still);
-  confirmedContacts(stage, lens, e, tick, snap.effects, view.me, !!view.overhead);
-  let weight = 0;
-  let dust = 0;
-  let arrows = 0;
-  const volleys = new Map<string, number>();
-  for (const f of snap.effects) {
-    const k = eventTime(f, tick);
-    if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
-    if (f.ultimate != null && abilities[f.ultimate]?.ultimate) {
-      if (tick < f.start) continue;
-      if (f.kind === 'shot' && f.to) {
-        const offset = sub(point(f.to), lens.eye);
-        const d = dot(offset, lens.forward);
-        if (
-          d < 1.2 ||
-          abs(dot(offset, lens.right)) > (d * Math.tan(lens.fov / 2) * lens.width) / lens.height + 2.4
-        )
-          continue;
-        if (++arrows > (low ? 12 : 32)) continue;
+export class EffectPass {
+  private readonly volleys = new Map<string, number>();
+  private dust = 0;
+  private arrows = 0;
+  private weight = 0;
+  private inspect = false;
+  private stage!: Stage;
+  private lens!: Director;
+  private view!: Mission;
+  private e!: Environment;
+  private anchors!: Map<string, Anchor>;
+  private time = 0;
+  private low = false;
+
+  // Reuse the current event's projected points. All handlers finish synchronously.
+  private a!: V;
+  private b?: V;
+  private q!: V;
+  private mount?: TowerSockets;
+  private c = 0;
+  private r = 0;
+  private pulse = 0;
+  private fade = 0;
+  private detail = false;
+  draw(
+    stage: Stage,
+    lens: Director,
+    view: Mission,
+    e: Environment,
+    tick: number,
+    anchors: Map<string, Anchor>,
+    mounts: Map<number, TowerSockets>,
+  ) {
+    const snap = view.snapshot;
+    const low = !!view.overhead || e.low;
+    const time = e.time;
+    for (const s of snap.projectiles) projectile(stage, lens, s, time, low || !!e.still);
+    confirmedContacts(stage, lens, e, tick, snap.effects, view.me, !!view.overhead);
+
+    this.dust = this.arrows = this.weight = 0;
+    this.volleys.clear();
+    this.stage = stage;
+    this.lens = lens;
+    this.view = view;
+    this.e = e;
+    this.anchors = anchors;
+    this.time = time;
+    this.low = low;
+    for (const f of snap.effects) {
+      const k = eventTime(f, tick);
+      if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
+      if (f.ultimate != null && abilities[f.ultimate]?.ultimate) {
+        this.ultimate(f, k, tick);
+        continue;
       }
-      const p = ground(lens.layout, f, 0.09);
-      const detail = !low && !e.still && near(lens, p, 38);
-      const caster = f.kind === 'summon' && f.owner ? anchors.get(f.owner) : undefined;
-      const yaw =
-        caster && f.ultimate === AbilityId.Citadel
-          ? ((f.owner === view.me ? view.yaw : undefined) ?? snap.players.find((p) => p.id === f.owner)?.yaw)
-          : undefined;
-      ultimateEffect(
-        { stage, lens, p, f, k, caster, yaw, detail: detail && (f.kind !== 'shot' || arrows <= 10) },
-        !!e.still || !!view.overhead,
-      );
-      continue;
+      this.prepare(f, k, mounts);
+      this.event(f, k);
     }
+    let index = 0;
+    for (const drop of view.drops ?? []) {
+      const p = ground(lens.layout, drop);
+      const tier = clamp(drop.rarity ?? 0, 0, 7);
+      const far = !near(lens, p, 24);
+      if ((far || low) && tier < 2 && index > 24) continue;
+      pickup(stage, lens, p, time + index++ * 0.573, tier, low || far);
+    }
+  }
+  private ultimate(f: Effect, k: number, tick: number) {
+    const { stage, lens, view, e, anchors, low } = this;
+    const snap = view.snapshot;
+    if (tick < f.start) return;
+    if (f.kind === 'shot' && f.to) {
+      const offset = sub(point(f.to), lens.eye);
+      const d = dot(offset, lens.forward);
+      if (
+        d < 1.2 ||
+        abs(dot(offset, lens.right)) > (d * Math.tan(lens.fov / 2) * lens.width) / lens.height + 2.4
+      )
+        return;
+      if (++this.arrows > (low ? 12 : 32)) return;
+    }
+    const p = ground(lens.layout, f, 0.09);
+    const detail = !low && !e.still && near(lens, p, 38);
+    const caster = f.kind === 'summon' && f.owner ? anchors.get(f.owner) : undefined;
+    const yaw =
+      caster && f.ultimate === AbilityId.Citadel
+        ? ((f.owner === view.me ? view.yaw : undefined) ?? snap.players.find((p) => p.id === f.owner)?.yaw)
+        : undefined;
+    ultimateEffect(
+      { stage, lens, p, f, k, caster, yaw, detail: detail && (f.kind !== 'shot' || this.arrows <= 10) },
+      !!e.still || !!view.overhead,
+    );
+  }
+  private prepare(f: Effect, k: number, mounts: Map<number, TowerSockets>) {
+    const { lens, time, low, e } = this;
     const emitter = f.tower == null ? undefined : mounts.get(f.tower);
     const mount =
       emitter && f.owner === emitter.owner && f.weapon == null && !f.hostile ? emitter : undefined;
@@ -610,161 +659,66 @@ export function effects(
     const r = max(f.radius, 0.12),
       fade = 1 - k;
     const inspect = near(lens, a, 24);
-    const detail = inspect && !low && !e.still && weight < 132;
-    weight += inspect ? 1 : 0.249;
+    const detail = inspect && !low && !e.still && this.weight < 132;
+    this.weight += inspect ? 1 : 0.249;
+
+    this.mount = mount;
+    this.pulse = pulse;
+    this.a = a;
+    this.b = b;
+    this.q = q;
+    this.c = c;
+    this.r = r;
+    this.fade = fade;
+    this.detail = detail;
+    this.inspect = inspect;
+  }
+  private event(f: Effect, k: number) {
+    const { stage, lens, q, r, c, pulse, time, detail, low } = this;
     if (f.kind === 'warn' || f.kind === 'wedge') {
       telegraph(stage, lens, f, k, time);
-      continue;
+      return;
     }
     if (f.kind === 'anchor' || (f.kind === 'tether' && f.text === 'Break tether')) {
       anchor(stage, lens, q, f, k, time, low);
-      continue;
+      return;
     }
     if (f.kind === 'portal') {
       portal(stage, lens, q, r, c, pulse, time, k, !!f.text || detail);
-      continue;
+      return;
     }
     if (f.kind === 'shot' || f.kind === 'beam' || f.kind === 'bolt' || f.kind === 'tether') {
-      if (!b) continue;
-      const player = f.owner ? snap.players.find((p) => p.id === f.owner) : undefined;
-      const actor =
-        player &&
-        f.weapon != null &&
-        player.deck[player.active]?.weapons[player.deck[player.active].weapon] === f.weapon &&
-        distance(f, player, 1.35) < 1.76
-          ? anchors.get(player.id)
-          : undefined;
-      const socket = mount?.exits[mount.next++ % mount.exits.length];
-      const p = actor?.muzzle ?? socket ?? (f.kind === 'tether' ? sum(a, [0, 0.819, 0]) : a);
-      const v = f.kind === 'tether' ? sum(b, [0, 0.672, 0]) : b;
-      if (f.kind === 'shot') {
-        const shell = f.radius > 0.141;
-        const bow =
-          f.weapon === WeaponId.Bow ||
-          f.weapon === WeaponId.Crossbow ||
-          mount?.kind === DefenseId.Ballista ||
-          mount?.kind === DefenseId.CeilingVolley;
-        const wand = f.weapon === WeaponId.Wand;
-        let strength = 1;
-        if (f.weapon != null && f.owner) {
-          const key = f.owner + '/' + f.start;
-          const count = volleys.get(key) ?? 0;
-          if (count >= (low ? 3 : 9)) continue;
-          volleys.set(key, count + 1);
-          // Keep the spread legible without stacking a full-alpha tracer at the sight.
-          if (count) strength = f.weapon === WeaponId.Shotgun ? 0.443 : 0.287;
-        }
-        const distanceToHit = hypot(...sub(v, p));
-        // Hitscan impacts still appear immediately. Limit the visible trail
-        // to the last few metres of its flight, including for crossfire.
-        const head = min(1, (bow ? 0.181 : 0.294) + (bow ? 1.39 : 2.527) * k);
-        const loft = mount?.kind === DefenseId.Mortar ? 10 : 2.58;
-        const dest = shell ? shellPosition(p, v, k, loft) : lerp(p, v, head);
-        const tail = max(k * 0.872, head - 6.718 / max(0.01, distanceToHit));
-        const source = shell ? shellPosition(p, v, max(0, k - 0.083), loft) : lerp(p, v, tail);
-        const tone = f.hostile ? c : shotTone(f.weapon ?? 0, f.element);
-        if (bow && head < 1 && !low && !e.still) {
-          const delta = unit(sub(v, p));
-          stage.draw(
-            'arrow-flight',
-            arrow,
-            T(...dest, atan2(delta[0], delta[2]), -atan2(delta[1], hypot(delta[0], delta[2])), 0, 0.87),
-          );
-        }
-        if (wand && head < 1 && !e.still) {
-          mote(stage, dest, 0.087, tone, strength, 1.376, time * 3.86, 0.393);
-          halo(stage, lens, dest, 0.279, tone, 0.568 * strength);
-        }
-        tracer(
-          stage,
-          lens,
-          source,
-          dest,
-          min(0.092, (f.weapon === WeaponId.SniperRifle ? 0.717 : bow ? 0.357 : 0.522) * f.radius),
-          tone,
-          clamp(fade * 1.9) * 0.918 * strength * (e.still ? 0.53 : 1),
-          f.hostile || shell,
-        );
-        if (shell)
-          stage.draw(
-            'round',
-            (s) => s.oval(O, [0.175, 0.175, 0.175], white, Mat.Hot, 8, 6),
-            T(...dest),
-            tone,
-          );
-        if (detail && !shell && f.owner === view.me && f.weapon != null && dust < 4 && head >= 1) {
-          surfaceDust(stage, lens, v, k, f.id);
-          dust++;
-        }
-      } else if (f.kind === 'bolt')
-        arcBolt(stage, lens, p, v, time, 0.511 * f.radius, c, clamp(2 * fade), !detail);
-      else if (f.kind === 'beam') {
-        const beamTone = f.weapon != null ? shotTone(f.weapon, f.element) : c;
-        tracer(
-          stage,
-          lens,
-          p,
-          v,
-          f.radius * 0.411,
-          beamTone,
-          clamp(fade * 3) * (e.still && !f.hostile ? 0.591 : 1),
-          true,
-        );
-        if (detail) {
-          if (f.weapon === WeaponId.Staff) {
-            const d = unit(sub(v, p));
-            const across = unit(cross(d, UP));
-            const up = cross(d, across);
-            for (let i = 0; i < 5; i++) {
-              const u = (i * 0.2 + k * 1.713) % 1;
-              const a = TAU * (u * 1.513 - k * 1.233);
-              const pos = sum(lerp(p, v, u), sum(scale(across, 0.086 * cos(a)), scale(up, 0.086 * sin(a))));
-              if (dot(sub(pos, lens.eye), lens.forward) > 2.1)
-                mote(stage, pos, 0.031, beamTone, fade * 0.746);
-            }
-          } else if (dot(sub(v, lens.eye), lens.forward) > 2.1) {
-            halo(stage, lens, v, min(1.073, f.radius * 2.444 + 0.417), beamTone, 0.611 * fade);
-            if (f.weapon == null) sparks(stage, v, c, k, min(1.896, 0.817 + f.radius), 4, f.id);
-          }
-        }
-      } else {
-        const heal = f.text === 'Heal';
-        const tone = heal ? 0x5dff93 : c;
-        tracer(stage, lens, p, v, max(0.022, min(0.061, f.radius * 0.47)), tone, pulse, true);
-        if (detail)
-          for (let i = 0; i < 4; i++) {
-            const progress = (time * 1.683 + 0.243 * i) % 1;
-            const q = lerp(p, v, progress);
-            mote(stage, q, 0.126, tone, 0.851, 1, time * 0.59, 0.52);
-          }
-        band(stage, ground(lens.layout, f.to!), 0.766, tone, pulse, true);
-      }
-      continue;
+      return this.ray(f, k);
     }
+    if (this.movement(f, k)) return;
+    this.impact(f, k);
+  }
+  private movement(f: Effect, k: number) {
+    const { stage, lens, view, anchors, a, b, q, r, c, pulse, time, detail, fade } = this;
     if (f.kind === 'loot') {
       if (f.hostile) {
         stage.draw('false hoard', (s) => chest(s, 0x713e2d), T(...q, time * 0.461, 0, 0, 0.766));
         band(stage, q, 0.743, 0xffcb58, pulse, true);
       } else pickup(stage, lens, q, time, 1, !detail);
-      continue;
+      return true;
     }
     if (f.kind === 'mana' && b) {
       const v = sum(lerp(a, b, k), [0, 1.14 * sin(k * PI), 0]);
       mote(stage, v, 0.143, arc, 0.94, 1.33, time, 0.561);
       halo(stage, lens, v, 0.478, arc, 0.584);
       line(stage, v, lerp(v, a, 0.173), 0.028, arc, 0.798);
-      continue;
+      return true;
     }
     if (f.kind === 'strike') {
       // Weapon arcs attach to the presented blade. The end of the range
       // vector is not evidence that a target was hit.
-      if (f.weapon != null && f.owner && anchors.has(f.owner)) continue;
+      if (f.weapon != null && f.owner && anchors.has(f.owner)) return true;
       if (b) {
         const yaw = atan2(b[0] - a[0], b[2] - a[2]);
         if (f.owner !== view.me) arcTrail(stage, a, yaw, r, k, c);
         if (detail && f.weapon == null) sparks(stage, b, c, k, 0.918, 7, f.id);
       } else wave(stage, q, r, c, k, 0.924);
-      continue;
+      return true;
     }
     if (f.kind === 'dash' || f.kind === 'jump') {
       if (b)
@@ -773,75 +727,33 @@ export function effects(
           line(stage, sum(a, [0, y, 0]), sum(b, [0, y + 0.031, 0]), 0.043, c, fade * 0.56);
         }
       wave(stage, q, r, c, k, 0.981);
-      continue;
+      return true;
     }
+    return false;
+  }
+  private impact(f: Effect, k: number) {
+    const { stage, lens, e, a, b, c, detail, fade, low, inspect } = this;
     if (
       f.kind === 'shock' &&
       (f.weapon === WeaponId.Greatsword || f.weapon === WeaponId.Hammer) &&
       b &&
       !f.hostile
     ) {
-      // Only a replicated shock can start the front. Let the blade lead
-      // it on the way down, catching up before the event expires even if
-      // a snapshot was late. Hit markers and reactions are independent.
-      const slam = f.owner ? anchors.get(f.owner)?.slam : undefined;
-      const progress = slam?.tick === f.start ? slam.progress : 1;
-      const u = e.still ? k : max((k - 0.59) / 0.41, min(k, (progress - 0.33) / 0.196));
-      if (!e.still && u <= 0) continue;
-      const yaw = atan2(b[0] - a[0], b[2] - a[2]);
-      const hammer = f.weapon === WeaponId.Hammer;
-      const reach = e.still ? r : max(0.1, r * (1 - (1 - u) ** 1.55));
-      const tone = shotTone(f.weapon, f.element);
-      stage.draw(
-        hammer ? 'hammer shockwave' : 'ground slam',
-        (s) => heavyCrest(s, hammer),
-        T(...q, yaw, 0, 0, reach, min(0.69, 0.198 * reach), reach),
-        tone,
-        e.still ? 0.42 * fade : clamp(1.7 * (1 - u)),
-        'add',
-      );
-      if (detail) {
-        const p = ground(lens.layout, { x: f.x + 1.23 * sin(yaw), y: f.y, z: f.z + 1.23 * cos(yaw) }, 0.093);
-        sparks(stage, p, tone, u, 1.23, 11, f.id);
-        halo(stage, lens, p, 0.829, tone, 0.68 * (1 - u));
-        stage.light(p, tone, 2.71, 1.45 * (1 - u));
-      }
-      continue;
+      return this.slam(f, k, b, f.weapon);
     }
     if (f.kind === 'explosion' || f.kind === 'death' || f.kind === 'shock') {
-      const core = sum(a, [0, 0.293, 0]);
-      const radius = min(f.kind === 'death' ? 1.644 : 3.774, r);
-      wave(stage, q, r, c, k, 0.972);
-      const size = radius * (0.285 + 0.625 * sin(PI * k));
-      if (f.kind === 'explosion') {
-        const bright = blend(c, 0xffcc79, 0.549);
-        stage.draw(
-          'burst',
-          (s) => s.oval(O, [0.71, 0.62, 0.71], white, Mat.Mark, 9, 6, false),
-          T(...core, time, 0, 0, size),
-          bright,
-          0.137 * fade,
-          'add',
-        );
-        halo(stage, lens, core, size * 1.425, c, 0.668 * fade);
-        if (detail) stage.light(core, c, r + 1.141, fade * 2.73);
-      }
-      if (f.kind === 'shock' && detail) {
-        for (let j = 0; j < 5; j++) {
-          const a = (TAU * j) / 5 + k;
-          const v: V = sum(core, [sin(a) * size, 0.413, cos(a) * size]);
-          arcBolt(stage, lens, core, v, time, 0.027, c, fade, true);
-        }
-      }
-      if (!e.still && (inspect || !low)) sparks(stage, core, c, k, radius * 1.191, detail ? 13 : 4, f.id);
-      continue;
+      return this.blast(f, k);
     }
     if (f.kind === 'spark') {
       const hit = f.crit ? 0xffbe47 : f.element || f.hostile ? c : 0xffdba4;
       if (!low || inspect) halo(stage, lens, a, f.crit ? 0.772 : 0.473, hit, fade * 0.714);
       if (!e.still) sparks(stage, a, hit, k, f.crit ? 1.321 : 0.774, detail ? 8 : 3, f.id);
-      continue;
+      return;
     }
+    this.field(f, k);
+  }
+  private field(f: Effect, k: number) {
+    const { stage, time, a, q, r, c, fade } = this;
     if (
       f.kind === 'gas' ||
       f.kind === 'soak' ||
@@ -850,65 +762,7 @@ export function effects(
       f.kind === 'freeze' ||
       f.kind === 'pull'
     ) {
-      const shade =
-        f.kind === 'gas'
-          ? 0x9fe947
-          : f.kind === 'burn'
-            ? 0xff612f
-            : f.kind === 'soak' || f.kind === 'freeze'
-              ? 0x65c8ff
-              : c;
-      if (f.kind === 'burn' && mount?.kind === DefenseId.FlameJet && b) {
-        const target = sum(b, [0, 0.64, 0]);
-        for (const tip of mount.exits) {
-          const forward = unit(sub(target, tip));
-          const axis = unit(cross(forward, abs(forward[1]) > 0.98 ? [1, 0, 0] : UP));
-          const width = min(1.2, hypot(...sub(target, tip)) * 0.21);
-          const n = detail ? 13 : 5;
-          for (let j = 0; j < n; j++) {
-            const t = (k * 2 + j / n) % 1;
-            const fire = sum(lerp(tip, target, t), scale(axis, width * t * sin(j * 4.74 + f.id)));
-            fire[1] += 0.13 * t + 0.241 * t * sin(j * 13.39 + k * 7);
-            const flame = t < 0.21 ? 0xffdb82 : t < 0.53 ? 0xff8832 : 0xff4222;
-            halo(stage, lens, fire, 0.291 + 0.516 * t, flame, 0.514 * fade * (1 - 0.65 * t));
-            if (detail) mote(stage, fire, 0.063 + 0.087 * t, flame, fade * (1 - t), 1.9);
-          }
-        }
-        continue;
-      }
-      const pull = f.kind === 'pull';
-      const power = clamp(fade * 5);
-      band(stage, q, r, shade, pulse * power, true, f.hostile);
-      decal(stage, q, r, shade, 0.075 * power);
-      if (pull) band(stage, q, r * (1 - ((time * 1.45) % 1)), shade, pulse * 0.682);
-      if (f.kind === 'mark') continue;
-      for (let i = 0; i < (detail ? 14 : 4); i++) {
-        const progress = (i * 0.618 + taper(f.kind) * time) % 1;
-        const ang = i * 1.487 + time * (pull ? 4.615 : 0.438);
-        const d = r * (pull ? 1 - progress : 0.533 + 0.384 * sin(i * 3.976));
-        const h = f.kind === 'freeze' ? 0.343 : progress * 0.917;
-        const v = sum(q, [d * sin(ang), h, d * cos(ang)]);
-        if (f.kind === 'gas') halo(stage, lens, v, min(r, 1.572), shade, power * (1 - progress) * 0.346);
-        if (f.kind === 'freeze')
-          stage.draw(
-            'ice splinter',
-            (s) => s.crystal(O, 0.187, 0.957, white, Mat.Crystal),
-            T(...v, ang, 0.374, 0, power),
-            shade,
-          );
-        else
-          mote(
-            stage,
-            v,
-            pull ? 0.058 : 0.041,
-            shade,
-            power * (1 - progress),
-            pull ? 3.469 : 1.829,
-            ang,
-            pull ? PI / 2 : 0.037,
-          );
-      }
-      continue;
+      return this.area(f, k);
     }
     if (f.kind === 'shield') {
       const m = T(a[0], max(a[1], q[1] + 0.782), a[2], time, 0, 0, r);
@@ -931,8 +785,271 @@ export function effects(
         0.477 * fade,
         'add',
       );
-      continue;
+      return;
     }
+    this.status(f, k);
+  }
+  private ray(f: Effect, k: number) {
+    const { stage, lens, view, anchors, a, b, c, time, pulse, detail, fade, mount } = this;
+    const snap = view.snapshot;
+    if (!b) return;
+    const player = f.owner ? snap.players.find((p) => p.id === f.owner) : undefined;
+    const actor =
+      player &&
+      f.weapon != null &&
+      player.deck[player.active]?.weapons[player.deck[player.active].weapon] === f.weapon &&
+      distance(f, player, 1.35) < 1.76
+        ? anchors.get(player.id)
+        : undefined;
+    const socket = mount?.exits[mount.next++ % mount.exits.length];
+    const p = actor?.muzzle ?? socket ?? (f.kind === 'tether' ? sum(a, [0, 0.819, 0]) : a);
+    const v = f.kind === 'tether' ? sum(b, [0, 0.672, 0]) : b;
+    if (f.kind === 'shot') {
+      return this.shot(f, k, p, v);
+    } else if (f.kind === 'bolt')
+      arcBolt(stage, lens, p, v, time, 0.511 * f.radius, c, clamp(2 * fade), !detail);
+    else if (f.kind === 'beam') {
+      return this.beam(f, k, p, v);
+    } else {
+      const heal = f.text === 'Heal';
+      const tone = heal ? 0x5dff93 : c;
+      tracer(stage, lens, p, v, max(0.022, min(0.061, f.radius * 0.47)), tone, pulse, true);
+      if (detail)
+        for (let i = 0; i < 4; i++) {
+          const progress = (time * 1.683 + 0.243 * i) % 1;
+          const q = lerp(p, v, progress);
+          mote(stage, q, 0.126, tone, 0.851, 1, time * 0.59, 0.52);
+        }
+      band(stage, ground(lens.layout, f.to!), 0.766, tone, pulse, true);
+    }
+  }
+  private volleyStrength(f: Effect) {
+    const { low, volleys } = this;
+    let strength = 1;
+    if (f.weapon != null && f.owner) {
+      const key = f.owner + '/' + f.start;
+      const count = volleys.get(key) ?? 0;
+      if (count >= (low ? 3 : 9)) return 0;
+      volleys.set(key, count + 1);
+      // Keep the spread legible without stacking a full-alpha tracer at the sight.
+      if (count) strength = f.weapon === WeaponId.Shotgun ? 0.443 : 0.287;
+    }
+    return strength;
+  }
+  private shot(f: Effect, k: number, p: V, v: V) {
+    const { stage, lens, e, view, mount, detail, fade, c } = this;
+    const shell = f.radius > 0.141;
+    const bow =
+      f.weapon === WeaponId.Bow ||
+      f.weapon === WeaponId.Crossbow ||
+      mount?.kind === DefenseId.Ballista ||
+      mount?.kind === DefenseId.CeilingVolley;
+    const wand = f.weapon === WeaponId.Wand;
+    const strength = this.volleyStrength(f);
+    if (!strength) return;
+    const distanceToHit = hypot(...sub(v, p));
+    // Hitscan impacts still appear immediately. Limit the visible trail
+    // to the last few metres of its flight, including for crossfire.
+    const head = min(1, (bow ? 0.181 : 0.294) + (bow ? 1.39 : 2.527) * k);
+    const loft = mount?.kind === DefenseId.Mortar ? 10 : 2.58;
+    const dest = shell ? shellPosition(p, v, k, loft) : lerp(p, v, head);
+    const tail = max(k * 0.872, head - 6.718 / max(0.01, distanceToHit));
+    const source = shell ? shellPosition(p, v, max(0, k - 0.083), loft) : lerp(p, v, tail);
+    const tone = f.hostile ? c : shotTone(f.weapon ?? 0, f.element);
+    this.trail(tone, p, v, head, dest, bow, wand, strength);
+    tracer(
+      stage,
+      lens,
+      source,
+      dest,
+      min(0.092, (f.weapon === WeaponId.SniperRifle ? 0.717 : bow ? 0.357 : 0.522) * f.radius),
+      tone,
+      clamp(fade * 1.9) * 0.918 * strength * (e.still ? 0.53 : 1),
+      f.hostile || shell,
+    );
+    if (shell)
+      stage.draw('round', (s) => s.oval(O, [0.175, 0.175, 0.175], white, Mat.Hot, 8, 6), T(...dest), tone);
+    if (detail && !shell && f.owner === view.me && f.weapon != null && this.dust < 4 && head >= 1) {
+      surfaceDust(stage, lens, v, k, f.id);
+      this.dust++;
+    }
+  }
+  private trail(
+    tone: number,
+    p: V,
+    v: V,
+    head: number,
+    dest: V,
+    bow: boolean,
+    wand: boolean,
+    strength: number,
+  ) {
+    const { stage, lens, e, low, time } = this;
+    if (bow && head < 1 && !low && !e.still) {
+      const delta = unit(sub(v, p));
+      stage.draw(
+        'arrow-flight',
+        arrow,
+        T(...dest, atan2(delta[0], delta[2]), -atan2(delta[1], hypot(delta[0], delta[2])), 0, 0.87),
+      );
+    }
+    if (wand && head < 1 && !e.still) {
+      mote(stage, dest, 0.087, tone, strength, 1.376, time * 3.86, 0.393);
+      halo(stage, lens, dest, 0.279, tone, 0.568 * strength);
+    }
+  }
+  private beam(f: Effect, k: number, p: V, v: V) {
+    const { stage, lens, e, c, detail, fade } = this;
+    const beamTone = f.weapon != null ? shotTone(f.weapon, f.element) : c;
+    tracer(
+      stage,
+      lens,
+      p,
+      v,
+      f.radius * 0.411,
+      beamTone,
+      clamp(fade * 3) * (e.still && !f.hostile ? 0.591 : 1),
+      true,
+    );
+    if (detail) {
+      if (f.weapon === WeaponId.Staff) {
+        const d = unit(sub(v, p));
+        const across = unit(cross(d, UP));
+        const up = cross(d, across);
+        for (let i = 0; i < 5; i++) {
+          const u = (i * 0.2 + k * 1.713) % 1;
+          const a = TAU * (u * 1.513 - k * 1.233);
+          const pos = sum(lerp(p, v, u), sum(scale(across, 0.086 * cos(a)), scale(up, 0.086 * sin(a))));
+          if (dot(sub(pos, lens.eye), lens.forward) > 2.1) mote(stage, pos, 0.031, beamTone, fade * 0.746);
+        }
+      } else if (dot(sub(v, lens.eye), lens.forward) > 2.1) {
+        halo(stage, lens, v, min(1.073, f.radius * 2.444 + 0.417), beamTone, 0.611 * fade);
+        if (f.weapon == null) sparks(stage, v, c, k, min(1.896, 0.817 + f.radius), 4, f.id);
+      }
+    }
+  }
+  private slam(f: Effect, k: number, b: V, weapon: number) {
+    const { stage, lens, e, anchors, a, q, r, detail, fade } = this;
+    // Only a replicated shock can start the front. Let the blade lead
+    // it on the way down, catching up before the event expires even if
+    // a snapshot was late. Hit markers and reactions are independent.
+    const slam = f.owner ? anchors.get(f.owner)?.slam : undefined;
+    const progress = slam?.tick === f.start ? slam.progress : 1;
+    const u = e.still ? k : max((k - 0.59) / 0.41, min(k, (progress - 0.33) / 0.196));
+    if (!e.still && u <= 0) return;
+    const yaw = atan2(b[0] - a[0], b[2] - a[2]);
+    const hammer = f.weapon === WeaponId.Hammer;
+    const reach = e.still ? r : max(0.1, r * (1 - (1 - u) ** 1.55));
+    const tone = shotTone(weapon, f.element);
+    stage.draw(
+      hammer ? 'hammer shockwave' : 'ground slam',
+      (s) => heavyCrest(s, hammer),
+      T(...q, yaw, 0, 0, reach, min(0.69, 0.198 * reach), reach),
+      tone,
+      e.still ? 0.42 * fade : clamp(1.7 * (1 - u)),
+      'add',
+    );
+    if (detail) {
+      const p = ground(lens.layout, { x: f.x + 1.23 * sin(yaw), y: f.y, z: f.z + 1.23 * cos(yaw) }, 0.093);
+      sparks(stage, p, tone, u, 1.23, 11, f.id);
+      halo(stage, lens, p, 0.829, tone, 0.68 * (1 - u));
+      stage.light(p, tone, 2.71, 1.45 * (1 - u));
+    }
+  }
+  private blast(f: Effect, k: number) {
+    const { stage, lens, e, a, q, c, r, detail, fade, time, inspect, low } = this;
+    const core = sum(a, [0, 0.293, 0]);
+    const radius = min(f.kind === 'death' ? 1.644 : 3.774, r);
+    wave(stage, q, r, c, k, 0.972);
+    const size = radius * (0.285 + 0.625 * sin(PI * k));
+    if (f.kind === 'explosion') {
+      const bright = blend(c, 0xffcc79, 0.549);
+      stage.draw(
+        'burst',
+        (s) => s.oval(O, [0.71, 0.62, 0.71], white, Mat.Mark, 9, 6, false),
+        T(...core, time, 0, 0, size),
+        bright,
+        0.137 * fade,
+        'add',
+      );
+      halo(stage, lens, core, size * 1.425, c, 0.668 * fade);
+      if (detail) stage.light(core, c, r + 1.141, fade * 2.73);
+    }
+    if (f.kind === 'shock' && detail) {
+      for (let j = 0; j < 5; j++) {
+        const a = (TAU * j) / 5 + k;
+        const v: V = sum(core, [sin(a) * size, 0.413, cos(a) * size]);
+        arcBolt(stage, lens, core, v, time, 0.027, c, fade, true);
+      }
+    }
+    if (!e.still && (inspect || !low)) sparks(stage, core, c, k, radius * 1.191, detail ? 13 : 4, f.id);
+  }
+  private area(f: Effect, k: number) {
+    const { stage, lens, b, q, c, r, mount, pulse, time, detail, fade } = this;
+    const shade =
+      f.kind === 'gas'
+        ? 0x9fe947
+        : f.kind === 'burn'
+          ? 0xff612f
+          : f.kind === 'soak' || f.kind === 'freeze'
+            ? 0x65c8ff
+            : c;
+    if (f.kind === 'burn' && mount?.kind === DefenseId.FlameJet && b) {
+      return this.flame(f, k, b, mount);
+    }
+    const pull = f.kind === 'pull';
+    const power = clamp(fade * 5);
+    band(stage, q, r, shade, pulse * power, true, f.hostile);
+    decal(stage, q, r, shade, 0.075 * power);
+    if (pull) band(stage, q, r * (1 - ((time * 1.45) % 1)), shade, pulse * 0.682);
+    if (f.kind === 'mark') return;
+    for (let i = 0; i < (detail ? 14 : 4); i++) {
+      const progress = (i * 0.618 + taper(f.kind) * time) % 1;
+      const ang = i * 1.487 + time * (pull ? 4.615 : 0.438);
+      const d = r * (pull ? 1 - progress : 0.533 + 0.384 * sin(i * 3.976));
+      const h = f.kind === 'freeze' ? 0.343 : progress * 0.917;
+      const v = sum(q, [d * sin(ang), h, d * cos(ang)]);
+      if (f.kind === 'gas') halo(stage, lens, v, min(r, 1.572), shade, power * (1 - progress) * 0.346);
+      if (f.kind === 'freeze')
+        stage.draw(
+          'ice splinter',
+          (s) => s.crystal(O, 0.187, 0.957, white, Mat.Crystal),
+          T(...v, ang, 0.374, 0, power),
+          shade,
+        );
+      else
+        mote(
+          stage,
+          v,
+          pull ? 0.058 : 0.041,
+          shade,
+          power * (1 - progress),
+          pull ? 3.469 : 1.829,
+          ang,
+          pull ? PI / 2 : 0.037,
+        );
+    }
+  }
+  private flame(f: Effect, k: number, b: V, mount: TowerSockets) {
+    const { stage, lens, detail, fade } = this;
+    const target = sum(b, [0, 0.64, 0]);
+    for (const tip of mount.exits) {
+      const forward = unit(sub(target, tip));
+      const axis = unit(cross(forward, abs(forward[1]) > 0.98 ? [1, 0, 0] : UP));
+      const width = min(1.2, hypot(...sub(target, tip)) * 0.21);
+      const n = detail ? 13 : 5;
+      for (let j = 0; j < n; j++) {
+        const t = (k * 2 + j / n) % 1;
+        const fire = sum(lerp(tip, target, t), scale(axis, width * t * sin(j * 4.74 + f.id)));
+        fire[1] += 0.13 * t + 0.241 * t * sin(j * 13.39 + k * 7);
+        const flame = t < 0.21 ? 0xffdb82 : t < 0.53 ? 0xff8832 : 0xff4222;
+        halo(stage, lens, fire, 0.291 + 0.516 * t, flame, 0.514 * fade * (1 - 0.65 * t));
+        if (detail) mote(stage, fire, 0.063 + 0.087 * t, flame, fade * (1 - t), 1.9);
+      }
+    }
+  }
+  private status(f: Effect, k: number) {
+    const { stage, lens, time, r, c, q, fade, detail } = this;
     const tone = f.kind === 'mana' ? arc : f.kind === 'revive' || f.kind === 'heal' ? 0x61ff91 : c;
     const p = sum(q, [0, 0.614 + k * 0.618, 0]);
     band(stage, q, min(r, 1.779), tone, 0.788 * fade, true);
@@ -945,14 +1062,6 @@ export function effects(
       } else mote(stage, v, 0.048, tone, fade, 2.343, k);
     }
     halo(stage, lens, p, 0.97, tone, 0.36 * fade);
-  }
-  let index = 0;
-  for (const drop of view.drops ?? []) {
-    const p = ground(lens.layout, drop);
-    const tier = clamp(drop.rarity ?? 0, 0, 7);
-    const far = !near(lens, p, 24);
-    if ((far || low) && tier < 2 && index > 24) continue;
-    pickup(stage, lens, p, time + index++ * 0.573, tier, low || far);
   }
 }
 function taper(kind: Effect['kind']) {

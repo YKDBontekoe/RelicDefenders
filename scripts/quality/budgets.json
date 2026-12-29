@@ -11,12 +11,6 @@
   "apps/client/play/feedback.ts": {
     "complexity: Method 'ingest'": [32]
   },
-  "apps/client/play/labels.ts": {
-    "max-lines-per-function: Function 'drawLabels'": [425],
-    "complexity: Function 'drawLabels'": [243],
-    "max-lines-per-function: Function 'drawMini'": [144],
-    "complexity: Function 'drawMini'": [34]
-  },
   "apps/client/play/pad.ts": {
     "complexity: Function 'navigatePad'": [35]
   },
@@ -158,10 +152,6 @@
   "apps/client/render/defenses/discharge.ts": {
     "complexity: Method 'sample'": [90]
   },
-  "apps/client/render/core/effects.ts": {
-    "max-lines-per-function: Function 'effects'": [429],
-    "complexity: Function 'effects'": [229]
-  },
   "apps/client/render/world/escarpment.ts": {
     "max-lines-per-function: Function 'cliff'": [135],
     "complexity: Function 'cliff'": [43],
@@ -202,10 +192,6 @@
   },
   "apps/client/render/actors/locomotion.ts": {
     "complexity: Function 'walkSurface'": [41]
-  },
-  "apps/client/render/world/machinery.ts": {
-    "max-lines-per-function: Function 'machines'": [711],
-    "complexity: Function 'machines'": [79]
   },
   "apps/client/render/actors/melee-motion.ts": {
     "max-lines-per-function: Function 'meleePose'": [136],
