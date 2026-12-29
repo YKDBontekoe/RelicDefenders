@@ -1,3 +1,4 @@
+import { actionHandler } from './dispatch';
 import { DecorationId } from '../content/props';
 import { ArmorSkinId, RoomId, SlotId } from './catalog';
 import { RegionId, ModeId } from '../content/ids';
@@ -527,8 +528,9 @@ const handlers: Handlers = { ...roster, ...inventory, ...companions, ...fortress
  * the working copy on RuleError.
  */
 export function applyAction<K extends keyof Requests>(p: Profile, a: Requests[K] & { type: K }, ctx: Source) {
+  const handle = actionHandler(handlers, a.type);
   refreshChallenges(p, ctx.now);
-  handlers[a.type](p, a, ctx);
+  handle(p, a, ctx);
   updateCollection(p);
 }
 /** A level cap converts excess hero XP to account mastery once per award. */

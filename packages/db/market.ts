@@ -1,3 +1,4 @@
+import { actionHandler } from '../progression/dispatch';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { marketFee } from '../progression/catalog';
@@ -528,6 +529,7 @@ export async function exchange<K extends keyof Requests>(
   a: Requests[K] & { type: K },
   now: number,
 ) {
+  const handle = actionHandler(handlers, a.type);
   const { target, changed, listing, trade } = await authorize(tx, id, realm, a, now);
   const owners = target && changed ? [id, target] : [id];
   const bidder = listing?.auction?.bidder;
@@ -539,7 +541,7 @@ export async function exchange<K extends keyof Requests>(
   const links = target ? await tx.select().from(db.relations).where(between(id, target)) : [];
 
   const ctx: Exchange = { tx, id, realm, now, self, other, outbid, target, links, trade, listing };
-  await handlers[a.type](ctx, a);
+  await handle(ctx, a);
   if (changed) {
     const changes = [{ before: ownBefore, after: self }];
     if (ctx.peerWrite) changes.push({ before: peerBefore, after: other });
