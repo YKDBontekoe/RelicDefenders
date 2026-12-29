@@ -380,8 +380,18 @@ export interface Effect extends Point {
   owner?: string;
   amount?: number;
   crit?: boolean;
-  /** Weapon that produced this trail. Confirmed impacts use impactOf instead. */
+  /** Source at release, including delayed detonations. Contacts use impactOf. */
   weapon?: number;
+  /** Presentation only. A summon is the cast root, identified by its own id. */
+  ability?: number;
+  pet?: number;
+  casterSlot?: number;
+  /** Root effect id on subsequent phases of a cast. */
+  cast?: number;
+  /** Quantized incoming azimuth in turns of 1/256, independent of current aim. */
+  heading?: number;
+  /** Authoritative half-width of a line attack, independent of beam thickness. */
+  width?: number;
   /** Direct activation only. Ricochets and secondary effects keep their own origins. */
   tower?: number;
   /** Enemy id and compact contact details on confirmed hit sparks and deaths. */
@@ -391,6 +401,7 @@ export interface Effect extends Point {
 }
 export interface Projectile extends Point {
   id: number;
+  owner?: string;
   kind: 'rocket' | 'grenade' | 'arrow' | 'orb' | 'shell';
   vx: number;
   vy: number;

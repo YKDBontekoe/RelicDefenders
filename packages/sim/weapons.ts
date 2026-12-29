@@ -23,7 +23,7 @@ import {
   toward,
   within,
 } from './arena';
-import { area, control, damageZone, hit, hostileArea, originAttack } from './damage';
+import { area, areaRadius, control, damageZone, hit, hostileArea, originAttack } from './damage';
 import { clamp, direction, dist2, HZ, plus, slideBody } from './move';
 import { charge as chargeUltimate, haste } from './party';
 import type { Input, Projectile } from './types';
@@ -106,6 +106,14 @@ export function aimPoint(a: Arena, m: Member, range: number, ground = true) {
   if (ground && !lock && !inField(a.scene, dest.x, dest.z)) return a.nav.nearest(dest);
   return dest;
 }
+function weaponBlast(a: Arena, attack: Attack, p: Point, radius: number, life: number, x: number, z: number) {
+  a.fx('explosion', p, areaRadius(attack, radius), life, {
+    owner: attack.owner.view.id,
+    element: attack.element || 1,
+    weapon: attack.weapon,
+    heading: Math.round((Math.atan2(x, z) * 128) / Math.PI) & 255,
+  });
+}
 export function shoot(
   a: Arena,
   attack: Attack,
@@ -138,10 +146,14 @@ export function shoot(
     to: dest,
     owner: attack.owner.view.id,
     element: attack.element,
-    ...(attack.source === 'weapon' ? { weapon: attack.weapon } : {}),
+    ...(attack.source === 'weapon'
+      ? { weapon: attack.weapon }
+      : attack.source === 'spell'
+        ? { ability: attack.weapon, cast: attack.cast }
+        : {}),
   });
   if (radius > 0) {
-    a.fx('explosion', dest, radius, 13, { owner: attack.owner.view.id, element: attack.element || 1 });
+    weaponBlast(a, attack, dest, radius, 13, d.x, d.z);
     area(a, attack, dest, radius, damage * 0.7);
   }
 }
@@ -161,6 +173,7 @@ function launch(
   if (kind === 'grenade') speed *= clamp(reach, 0.5, 1.8);
   const view: Projectile = {
     id: a.uid(),
+    owner: attack.owner.view.id,
     kind,
     ...at(attack.origin),
     vx: d.x * speed,
@@ -183,7 +196,7 @@ function launch(
 }
 function detonate(a: Arena, s: Shell) {
   if (s.attack && s.radius > 0) {
-    a.fx('explosion', s.view, s.radius, 16, { element: s.view.element || 1, owner: s.attack.owner.view.id });
+    weaponBlast(a, s.attack, s.view, s.radius, 16, s.view.vx, s.view.vz);
     area(a, s.attack, s.view, s.radius, s.damage);
   } else if (s.view.hostile) hostileArea(a, s.view, s.radius, s.damage);
   s.age = s.duration;
@@ -291,7 +304,7 @@ function melee(a: Arena, attack: Attack, power: number, range: number, alt: bool
     const d = direction(p.yaw);
     slideBody(p, a.scene, d.x * 6, d.z * 6);
     p.dodgeTicks = 6;
-    a.fx('dash', attack.origin, 1, 13, { owner: p.id, to: p });
+    a.fx('dash', attack.origin, 1, 13, { owner: p.id, weapon: id, to: p });
   }
   if (alt && id === 11) attack.drain = 25;
   const shock = alt && id === 12;
@@ -341,7 +354,11 @@ export function fire(a: Arena, m: Member, frame: Input) {
   if (id === 13 && alt) {
     if (!h.block) {
       h.draw = 0;
-      a.fx('shield', at(p, 1), 1.35, 12, { owner: p.id });
+      a.fx('shield', at(p, 1), 1.35, 12, {
+        owner: p.id,
+        weapon: id,
+        heading: Math.round((p.yaw * 128) / Math.PI) & 255,
+      });
       for (const e of a.foes)
         if (e.view.tell > 0 && close(p, e.view, 4) && Math.abs(deltaAngle(toward(p, e.view), p.yaw)) < 1.6) {
           const attack = originAttack(m, 'weapon', tool, 0, p);
@@ -439,7 +456,7 @@ export function fire(a: Arena, m: Member, frame: Input) {
       case 5:
         if (useAlt) {
           const dest = aimPoint(a, m, range);
-          a.fx('mark', dest, 4.6, 14, { owner: p.id });
+          a.fx('mark', dest, areaRadius(attack, 4.6), 14, { owner: p.id, weapon: id });
           a.after(13, () => {
             for (let k = 0; k < 8; k++) {
               const offset = plus(dest, direction((k * Math.PI) / 4), 2);
@@ -459,7 +476,7 @@ export function fire(a: Arena, m: Member, frame: Input) {
       case 8:
         if (useAlt) {
           const dest = aimPoint(a, m, range);
-          a.fx('explosion', dest, 5, 16, { element: attack.element, owner: p.id });
+          weaponBlast(a, attack, dest, 5, 16, d.x, d.z);
           area(a, attack, dest, 5, damage * 4.6);
         } else shoot(a, attack, d, range, damage);
         break;

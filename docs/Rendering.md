@@ -93,13 +93,40 @@ The [camera director](../apps/client/render/camera.ts) positions the active camp
 
 During target lock, the shoulder camera rises as the target approaches. It aims at the live target from that position, keeping the camera clear of the ground when the hero looks nearly straight up. A close boss also gets room in a zoomed view, subject to wall clearance. Character and tower meshes between the eye and the hero fade with a common screen-space pattern across their limbs and equipment. Repeated surfaces cannot stack into an opaque obstruction. The shader keeps each object's original geometry and shadow. The cutaway leaves terrain, sight checks, attack warnings and the tactical view unchanged.
 
-[Tracer ribbons](../apps/client/render/effects.ts) clip at the near plane and use separate widths at their ends. This keeps crossfire narrow even when one endpoint passes directly beside the shoulder camera. The [shader](../apps/client/render/shaders.ts) softens the edges and dims the portion near the reticle. Sustained beams have a wider core. A hit still occurs at the point and time reported by the simulation. The same camera projection limits the size of lever diamonds at short range.
+[Tracer ribbons](../apps/client/render/ribbons.ts) clip at the near plane and use separate widths at their ends. This keeps crossfire narrow even when one endpoint passes directly beside the shoulder camera. The [shader](../apps/client/render/shaders.ts) softens the edges and dims the portion near the reticle. Sustained beams have a wider core. A hit still occurs at the point and time reported by the simulation. The same camera projection limits the size of lever diamonds at short range.
 
 The [release animation](../apps/client/render/discharge.ts) follows one shot per input sequence. Local input immediately drives the grip, recoil and [weapon effects](../apps/client/render/arms.ts). A matching server confirmation updates the firing interval without a second muzzle flash. Remote characters use the confirmed shot. The barrel socket emits a brief crown of powder, staff casts project an expanding glyph and melee strokes trace a tapered arc from the moving blade. Kneeling heroes can still fire. The lens impulse follows the sightline so recoil preserves the centre ray. Steady, fixed and reduced motion modes disable camera kick. The melee camera can pass through the defensive crystal at spawn. Its animated mesh disappears when the lens overlaps the crystal, retaining the light and floor markings.
 
 [Confirmed contacts](../apps/client/render/impacts.ts) use the simulation's [impact data](../packages/content/impact.ts) for the hit point, direction, material and outcome. Shield deflections, armor chips, wood splinters and warm sparks use different shapes or colors. Pellets striking the same target on one tick share a single burst. Local weapon hits, weak points and interrupted attacks receive priority. At most 32 visible contacts receive particles per frame, including at most 11 with extra detail. Low effects limits the total to 12 and omits brass, smoke and chips. Reduced motion retains a small stationary flash. An open-air miss never generates a hit response.
 
 The [defeat animation](../apps/client/render/bestiary-reactions.ts) reuses the last visible enemy pose. Its limbs fold and the body falls along the incoming strike direction. Bind-space noise dissolves the original opaque mesh and lights the broken edges, while fragments fall and small motes rise. This keeps the original mesh batch and avoids compiling a second body for every hit or defeat. Both reduced motion and low effects simplify the sequence.
+
+### Combat effects
+
+The [simulation](../packages/sim/abilities.ts) identifies a cast by the existing summon event ID. The optional ability or pet ID, deck slot and parent cast ID keep the gesture and its phases together. Beams carry their confirmed endpoints and half-width. [Weapon detonations](../packages/sim/weapons.ts) carry the splash radius and horizontal heading in 256 steps per turn. The server sends no individual particles. A visual seed uses the effect ID and a fixed particle index. Fire, frost, lightning and poison keep their catalog IDs. Other [motifs](../apps/client/render/elemental.ts) describe the art.
+
+The [Arcanist](../apps/client/render/arcanist.ts) raises ice from the floor, connects confirmed targets with arcs, focuses a solar lance through prisms, pulls fragments into a collapsing core and calls down a meteor. The left palm follows the current caster. Shots, movement and the cast blend in the existing rig. A switch of hero or the caster leaving cannot move a delayed attack. The meteor follows its mark for 22 ticks. Only the authoritative explosion starts an impact. An expired or rejected action has no pending client timer. Joining during an effect evaluates its current age. Missing metadata falls back to the existing event kind. The five Arcanist skills are the first class using these dedicated sequences.
+
+The [surface response](../apps/client/render/surface-response.ts) samples walkable height, grade, side faces, water and local paving. Wood splinters, stone cracks, foliage, powder, sparks, sand and ripples are cosmetic. Unknown materials use neutral chips. Temporary scorch marks follow a moving lift, fade within 3.9 seconds and clear between layouts. A blast in open air only leaves ground marks if it reaches a nearby supported face. Short edge strokes follow the intersection of a sphere with the floor. Melee sectors retain their horizontal radius.
+
+The [combat pass](../apps/client/render/combat-budget.ts) prioritizes local abilities and merges nearby lighting requests. Initial intensity weights run from ordinary defenses (15%), remote shots (25%), companions (35%) and local shots (50%) to remote skills (55%), local skills (75%), remote ultimates (80%) and local ultimates (100%). Distance and overlap in a 12 by 8 screen grid reduce detail. Several simultaneous detonations share a detailed impact with smaller accents at the other locations. Enemy tells, hostile projectiles, objectives, loot and the HUD stay outside the friendly budget. Fire and smoke soften near the reticle and in front of prominent visible subjects.
+
+| Friendly effects per camera      |      Low |   Medium |      High |
+| -------------------------------- | -------: | -------: | --------: |
+| Instances                        |      384 |    1,024 |     2,048 |
+| Light requests                   |        1 |        2 |         4 |
+| Particles / debris               | 128 / 24 | 384 / 64 | 768 / 128 |
+| Transparent triangles            |   12,000 |   32,000 |    64,000 |
+| Estimated screen areas           |      0.5 |        1 |       1.5 |
+| Scorch marks                     |        6 |       16 |        32 |
+| Detailed blasts                  |        2 |        5 |        10 |
+| Draw allowance including shadows |       20 |       40 |        65 |
+| CPU / GPU targets in ms          |  0.6 / 1 |    1 / 2 |   1.5 / 3 |
+| Buffer target in MiB             |        8 |       16 |        32 |
+
+The first eight rows are submission limits. Screen area estimates the combined projected footprints of the submitted meshes. Actual overdraw depends on visibility, blending and fragment coverage. The [pipeline](../apps/client/render/pipeline.ts) prewarms the [shared meshes](../apps/client/render/combat-shapes.ts) and batches their poses. It accepts up to eight lights for the whole scene. The combat counters estimate mesh and stream storage, count each friendly batch and time CPU preparation. The GPU timer, when available, covers the entire frame. Isolate the cost of effects with matched frames on the same adapter. A zero timestamp cannot establish GPU performance.
+
+Auto begins at medium. It reduces detail after a second of sustained pressure, restores a step after five seconds of headroom and holds each level for at least three seconds. The target is 60 fps with a 30 fps floor on slower touch devices. **Reduced effects** selects low. **Reduced motion** suppresses casting gestures, moving fragments and combat lights. The fixed levels can also be selected by the render fixtures.
 
 ### Headquarters
 
@@ -118,6 +145,27 @@ The [focused tests](../tests/art-assets.test.ts) exercise the asset streams, fin
 The [square tests](../tests/client.square.test.ts) additionally cover visitor routes and gestures.
 
 The [combat rendering tests](../tests/art-combat.test.ts) check all 15 weapon releases, acknowledgement timing, pellet grouping, incoming direction, material cues, misses, sightline stability, kneeling fire, camera clipping and the lifetime of a defeated actor. The [firing fixture](../tests/art/firing.ts) supplies controlled events at normal play distance. In a scene name, `salvo` selects the weapon index, `mob` selects the target and `age` selects how many display frames after firing to expose the image. Optional flags include `weak`, `beam`, `kill`, `still` and `low`.
+
+The [spell tests](../tests/art-spells.test.ts) also cover delayed and rejected casts, deltas, duplicate delivery, hero changes, every weapon mode, surfaces, quality switches and simultaneous ultimates. The [cast fixture](../tests/art/spells.ts) holds enemy movement and the spawn queue while the simulation resolves attacks. Use `battle` for the moving first wave with ordinary player inputs, live spawns and confirmed kills. Both use the WebGPU mission view. Tick zero is release. A filename of `008.png` is tick zero because the sequence includes eight lead-in ticks. Add `VFX_LABELS=1` to capture the game's aiming sight, floating labels and minimap. This view omits menus, skill controls and resource panels.
+
+```sh
+node --import tsx --test tests/art-spells.test.ts tests/art-combat.test.ts
+node --import tsx tests/art/spell-capture.ts battle@0,13,23,26,31 spell4@6 spell5@3 spell6@5 spell7@10 spell25@18,23,26,30
+VFX_RUN=compact VFX_SINGLE=1 node --import tsx tests/art/spell-capture.ts spell4lowsize390x844@7 spell25stillsize1024x768@18
+VFX_RUN=labels VFX_LABELS=1 node --import tsx tests/art/spell-capture.ts crowd@20,24 spell25@22,26
+VFX_RUN=overlap VFX_PROFILE=1 ART_METRICS_ONLY=1 VFX_TICKS=10,18,24,30 node --import tsx tests/art/spell-capture.ts crowd stars battery mixed
+node --import tsx tests/art/spell-bench.ts
+node --expose-gc --import tsx tests/art/spell-soak.ts
+node --import tsx tests/art/spell-load.ts
+```
+
+The [capture tool](../tests/art/spell-capture.ts) uses port 5308. It writes frames and metrics to `.artifacts/vfx/` under the selected run name. Omit the ticks to capture a sequence at 30 samples per simulated second. Append `near`, `far`, `observer`, `inside`, `low`, `med` or `still` to a scene name for different views or levels. Use `weapon4` for the rocket or `weapon14alt` for a remote grenade. `crowd` staggers eight Arcanists. `stars` fires eight meteors together. `battery` schedules 96 orbital strikes. `mixed` combines all six ultimates across eight heroes. Task profiling waits for GPU completion and reports the interval from the first to the last GPU task. Use metrics-only mode for elapsed times without PNG readback.
+
+The [CPU replay](../tests/art/spell-bench.ts) takes three samples of 20 repetitions per scene after warmup. It records effect submission time, instance counts, unique batches, requested lights, transparent triangles and encoded 15 Hz snapshot deltas. The [15-minute endurance replay](../tests/art/spell-soak.ts) uses one camera, four presentations per replicated sample and a bounded recording. It checks every cap and compares retained heap after garbage collection. Both exclude the GPU, transport framing and full game loop.
+
+The [load probes](../tests/art/spell-load.ts) submit the effects of staggered attacks from a full training defense budget and continuous weapon fire into a synthetic 240-enemy wave. They exercise all three detail levels, rapid changes, repeated companion requests and a concurrent hostile warning. The [eight-client test](../tests/browser.spells.ts) checks Falling star synchronization and a mid-Singularity reconnect on the [disposable integration server](CodeQuality.md).
+
+For device sign-off, compare three matched [browser benchmarks](Performance.md) on each adapter at the same resolution, sample count, settings, map and party size. Record average fps, 1% lows, frame times, memory, network load and draw counts. Investigate losses above 5% in average fps or 10% in the 1% low, increases above 5% in normal delta bytes, more than 2 MiB of retained heap growth in the endurance replay, or any missed warning, duplicate cast or wrong impact tick. Keep software and physical device results separate.
 
 The browser fixture uses native WebGPU in an isolated headless Chrome profile. Reserve `DEBUG_WEBGPU=1` for explicitly requested local cloud debugging. It starts Vite on loopback port 5308 and uses a local simulation snapshot. It needs no game accounts or database. The default capture size is 1280 × 720. Images and measurement logs are written to `.artifacts/art`. Set `ART_METRICS_ONLY=1` to skip image files.
 

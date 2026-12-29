@@ -70,28 +70,38 @@ export function multiply(a: M, b: M): M {
   ];
 }
 /** +yaw turns toward +X. Rotation order Y, X, Z. Scale is local. */
-export function T(x = 0, y = 0, z = 0, yaw = 0, pitch = 0, roll = 0, sx = 1, sy = sx, sz = sx): M {
-  if (!(yaw || pitch || roll)) return [sx, 0, 0, x, 0, sy, 0, y, 0, 0, sz, z];
+export function T(x = 0, y = 0, z = 0, yaw = 0, pitch = 0, roll = 0, sx = 1, sy = sx, sz = sx, out?: M): M {
+  if (!(yaw || pitch || roll)) {
+    if (!out) return [sx, 0, 0, x, 0, sy, 0, y, 0, 0, sz, z];
+    out[0] = sx;
+    out[5] = sy;
+    out[10] = sz;
+    out[3] = x;
+    out[7] = y;
+    out[11] = z;
+    out[1] = out[2] = out[4] = out[6] = out[8] = out[9] = 0;
+    return out;
+  }
   const a = cos(yaw),
     b = sin(yaw),
     c = cos(pitch),
     d = sin(pitch),
     e = cos(roll),
     f = sin(roll);
-  return [
-    (a * e + b * d * f) * sx,
-    (-a * f + b * d * e) * sy,
-    b * c * sz,
-    x,
-    c * f * sx,
-    c * e * sy,
-    -d * sz,
-    y,
-    (-b * e + a * d * f) * sx,
-    (b * f + a * d * e) * sy,
-    a * c * sz,
-    z,
-  ];
+  const m = out ?? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  m[0] = (a * e + b * d * f) * sx;
+  m[1] = (-a * f + b * d * e) * sy;
+  m[2] = b * c * sz;
+  m[3] = x;
+  m[4] = c * f * sx;
+  m[5] = c * e * sy;
+  m[6] = -d * sz;
+  m[7] = y;
+  m[8] = (-b * e + a * d * f) * sx;
+  m[9] = (b * f + a * d * e) * sy;
+  m[10] = a * c * sz;
+  m[11] = z;
+  return m;
 }
 export function pivot(p: V, yaw = 0, pitch = 0, roll = 0): M {
   const m = T(...p, yaw, pitch, roll);
@@ -182,6 +192,11 @@ export const Mat = {
   // Planks run across the path. World-space grain follows their long axis.
   DeckX: 43,
   DeckZ: 44,
+  Glass: 45,
+  Eclipse: 46,
+  Plume: 47,
+  BlastFire: 48,
+  Liquid: 49,
 } as const;
 export type Material = (typeof Mat)[keyof typeof Mat];
 export interface Geometry {

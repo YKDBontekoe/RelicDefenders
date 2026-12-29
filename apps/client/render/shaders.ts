@@ -34,6 +34,8 @@ struct Uniforms {
   presentation: vec4f,
   fieldCount: vec4f,
   fields: array<Field, 16>,
+  sightCount: vec4f,
+  sightlines: array<vec4f, 8>,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 fn shadowPosition(p:vec3f) -> vec3f {
@@ -106,7 +108,7 @@ fn deform(v:Vertex,m:Bone) -> vec3f {
   if(kind==31u){
     w.y+=.007*sin(w.x*2.7+t*1.76+w.z*1.21)+.006*cos(w.z*3.1+w.x*.87-t*1.5);
   }
-  if(kind==32u){
+  if(kind==32u || kind==48u){
     let k=clamp(v.p.y,0.,1.);
     let wave=3.12*w.x+4.71*w.z-t*7.+k*8.;
     let tongues=.057*sin(wave)+.038*sin(wave*1.637+v.p.x*6.+t*.917);
@@ -294,6 +296,19 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   return painted;
 }
 ${terrainSource}
+// A projected patch for each prioritized silhouette. Only the fragment in
+// front of the subject softens. Neither actors nor the depth pass change.
+fn clarity(eye:vec3f,depth:f32)->f32{
+  let ray=vec2f(dot(-eye,u.right.xyz),dot(-eye,u.up.xyz))/max(.001,dot(-eye,u.fwd.xyz));
+  var a=1.;
+  for(var i=0u;i<u32(u.sightCount.x);i++){
+    let s=u.sightlines[i];
+    let delta=ray-s.xy;
+    let attenuation=.21+.79*smoothstep(.04,1.18,dot(delta,delta)*s.w);
+    a=min(a,mix(attenuation,1.,smoothstep(s.z-.42,s.z,depth)));
+  }
+  return a;
+}
 @fragment fn fragmentMain(f:Visible) -> @location(0) vec4f {
   let packed=u32(round(f.surface.a*255.));
   let material=packed & 127u;
@@ -370,14 +385,21 @@ ${terrainSource}
     return vec4f(color*select(2.42,2.52,beam),alpha);
   }
   if(id==18u){return vec4f(albedo,dep);}
-  if(id==32u){
+  // Fade layered combat fire and smoke in a narrow cone about the reticle.
+  // Keep the flame tips and outer silhouette, including on an aiming zoom.
+  var aimClearance=1.;
+  if(id==47u || id==48u){
+    let sight=.28+.72*smoothstep(.002,.047,(1.+dot(eye,u.fwd.xyz))/(u.up.w*u.up.w));
+    aimClearance=min(sight,clarity(eye,dep));
+  }
+  if(id==32u || id==48u){
     let y=clamp(f.original.y,0.,1.);
     let plume=mask(Mapping(f.p.xy,dx.xy,dy.xy),vec2f(2.2,1.17),-vec2f(.153,.922)*t);
     let h=clamp(y*.98+.38*(plume.x-.5)+.28*(plume.y-.5)+.19*(1.-ndv),0.,1.);
     let orange=mix(vec3f(3.393,2.104,.219),vec3f(2.882,.412,.016),smoothstep(.064,.634,h));
     let color=mix(orange,vec3f(.887,.023,.011),smoothstep(.576,.97,h));
     let opacity=f.tint.a*(1.-smoothstep(.702,1.,h))*(.219+.781*ndv);
-    return vec4f(color*albedo,opacity);
+    return vec4f(color*albedo,opacity*aimClearance);
   }
   if(id==33u){
     let r=length(f.original.xz);
@@ -385,6 +407,37 @@ ${terrainSource}
       bindX.xz*.281+dx.xz*.413,bindY.xz*.281+dy.xz*.413);
     let density=smoothstep(.329,.682,.563*mist.x+.437*mist.y);
     return vec4f(albedo,f.tint.a*density*(1.-smoothstep(.17,1.,r)));
+  }
+  if(id==47u){
+    let uv=f.original.xy+f.original.z*vec2f(.36,.26);
+    let swirls=textureSampleGrad(brush,wrap,uv*.47-vec2f(.041,.183)*t,
+      (bindX.xy+bindX.z*vec2f(.36,.26))*.47,(bindY.xy+bindY.z*vec2f(.36,.26))*.47);
+    let soot=clamp(.42+f.original.y*.51+(swirls.g-.51)*1.13+(swirls.r-.48)*.49,.0,1.);
+    let heat=mix(vec3f(2.98,1.29,.116),vec3f(1.59,.174,.017),smoothstep(.0,.54,soot));
+    let ash=vec3f(.041,.032,.048)+vec3f(.094,.082,.118)*max(0.,n.y)+rim*.041;
+    return vec4f(mix(heat,ash,smoothstep(.35,.76,soot))*albedo,
+      f.tint.a*smoothstep(.0,.42,ndv)*(.73+.27*swirls.a)*aimClearance);
+  }
+  if(id==45u){
+    // Rim-lit facets, independent of the region's ambient colour.
+    let key=.76+.54*max(0.,dot(n,vec3f(-.48,.76,.44)));
+    let edge=pow(1.-ndv,3.);
+    return vec4f(albedo*key+edge*(.47*albedo+vec3f(.09,.15,.19)),f.tint.a*(.46+.54*clarity(eye,dep)));
+  }
+  if(id==46u){
+    // Keep an unlit core inside a very narrow, bright gravitational lens.
+    let edge=pow(1.-ndv,3.);
+    let c=vec3f(.009,.002,.023)+edge*(albedo*3.+vec3f(.25,.03,.17));
+    return vec4f(c,f.tint.a);
+  }
+  if(id==49u){
+    let reflection=reflect(-eye,n);
+    let sky=smoothstep(.04,.77,reflection.y);
+    let glint=smoothstep(.929,.989,dot(reflection,vec3f(-.461,.792,-.4)));
+    let lip=smoothstep(.29,.92,1.-ndv);
+    let liquid=albedo*(.62+sky*.7+lip*.71);
+    let highlight=vec3f(.91,1.,.72)*(glint*1.72+lip*.31);
+    return vec4f(liquid+highlight,f.tint.a*(.63+.34*lip)*clarity(eye,dep));
   }
   if(id==34u){
     let light=2.86+.446*sin(1.472*t+4.11*f.p.x+2.6*f.p.y);

@@ -12,6 +12,8 @@ export interface DisplayHero {
   pet?: { kind: number; stage?: number; rare?: boolean; accessory?: number };
 }
 export interface Quality {
+  /** Optional fixed combat detail. Low Effects always takes priority. */
+  effectQuality?: 'auto' | import('./combat-budget').EffectQuality;
   /** Resolution relative to the CSS canvas. 1 uses the default pixel budget. */
   scale?: number;
   reducedMotion?: boolean;
@@ -141,7 +143,10 @@ export interface Renderer {
     samples: number;
     mipLevels?: number;
     draws: number;
+    lights?: number;
+    gpuTiming?: boolean;
     gpuMs: number;
+    combat?: import('./combat-budget').CombatStats;
     adapter: string;
     model: string;
     surface: string;

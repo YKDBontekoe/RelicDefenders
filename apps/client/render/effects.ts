@@ -1,3 +1,11 @@
+import { arcanist, arcanistSkill } from './arcanist';
+import { CombatBudget, intensity } from './combat-budget';
+import { flame, droplet } from './combat-shapes';
+import { lightning } from './elemental';
+import { detonate, weaponAction } from './detonation';
+import { drawResidue } from './surface-response';
+import { tracer } from './ribbons';
+export { tracer } from './ribbons';
 import type { TowerSockets } from './fortifications';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
@@ -188,47 +196,6 @@ function sparks(stage: Stage, p: V, c: number, k: number, size: number, count: n
     if (i % 3 === 0) mote(stage, v, max(0.014, size * 0.031), c, 1 - k, 1.618, a, a + 3 * k);
   }
 }
-/** A single tapered ribbon avoids the double brightness of both sides of
- * a tube. Clip in view space first so a beam passing behind the camera
- * never projects a giant triangle across the near plane. */
-export function tracer(
-  stage: Stage,
-  lens: Director,
-  from: V,
-  to: V,
-  radius: number,
-  c: number,
-  alpha: number,
-  beam = false,
-) {
-  const front = 0.25;
-  const a = sub(from, lens.eye),
-    b = sub(to, lens.eye);
-  const da = dot(a, lens.forward),
-    db = dot(b, lens.forward);
-  if (max(da, db) <= front || !(radius > 0) || alpha < 0.005) return;
-  const start = da < front ? lerp(from, to, (front - da) / (db - da)) : from;
-  const end = db < front ? lerp(to, from, (front - db) / (da - db)) : to;
-  const projected = sub(scale(b, da), scale(a, db));
-  const across = cross(projected, lens.forward);
-  if (dot(across, across) < 1e-10) return;
-  const side = unit(across);
-  const span = sub(end, start);
-  const pixelRadius = (beam ? 7.79 : 2.37) * clamp(lens.height / 842, 1, 1.56);
-  const slope = (2 * Math.tan(lens.fov / 2) * pixelRadius) / lens.height;
-  const u = scale(side, min(radius, max(front, da) * slope));
-  const v = scale(side, min(radius, max(front, db) * slope));
-  stage.draw(
-    beam ? 'energy ribbon' : 'tracer',
-    (s) => {
-      s.quad([-1, 0, 0], [1, 0, 0], [0, 1, 1], [0, 1, -1], white, beam ? Mat.Beam : Mat.Tracer);
-    },
-    [u[0], span[0], v[0], start[0], u[1], span[1], v[1], start[1], u[2], span[2], v[2], start[2]],
-    c,
-    alpha,
-    'add',
-  );
-}
 function arrow(s: Sculpt) {
   s.rod([0, 0, -0.7], [0, 0, 0.046], 0.024, wood, Mat.Wood, 0.024, 6);
   s.rod([0, 0, -0.052], [0, 0, 0.156], 0.065, steel, Mat.Metal, 0.004, 4);
@@ -285,6 +252,26 @@ function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low:
     );
   } else {
     stage.draw('orb-flight', (s) => s.oval(O, [0.146, 0.146, 0.146], white, Mat.Hot, 10, 7), q, c);
+  }
+  if (stage instanceof CombatBudget && !low && depth > 1.3) {
+    if (s.kind === 'rocket') {
+      const exhaust = sum(p, scale(dir, -0.34));
+      const jet = sum(p, scale(dir, -1.27 - 0.13 * sin(t * 34 + s.id)));
+      stage.put(flame, stage.between(exhaust, jet, 0.154), 0xfff5e1, 0.87);
+    }
+    if (s.kind === 'grenade') {
+      for (let i = 0; i < 3; i++) {
+        const d = (t * 4.3 + i / 3) % 1;
+        const drip = sum(p, scale(dir, -0.14 - d * 0.91));
+        drip[1] -= 0.18 * d * d;
+        stage.put(
+          droplet,
+          stage.pose(...drip, yaw, pitch + PI / 2, 0, 0.047, 0.118, 0.047),
+          c,
+          0.84 * (1 - d),
+        );
+      }
+    }
   }
   const tail = sum(p, scale(dir, s.kind === 'arrow' ? -1.251 : -0.843));
   tracer(
@@ -459,27 +446,97 @@ export function eventTime(f: Effect, tick: number) {
 export function shellPosition(from: V, to: V, t: number, lift: number): V {
   return sum(lerp(from, to, t), [0, 4 * t * (1 - t) * lift, 0]);
 }
+const passes = new WeakMap<Director, CombatBudget>();
+function budget(lens: Director) {
+  let pass = passes.get(lens);
+  if (!pass) {
+    pass = new CombatBudget();
+    passes.set(lens, pass);
+  }
+  return pass;
+}
+function directed(f: Effect) {
+  if (f.hostile) return false;
+  return (
+    f.kind === 'explosion' ||
+    arcanistSkill(f.ability) ||
+    (f.kind === 'shock' && (!!f.text || f.weapon === 9 || f.weapon === 12)) ||
+    (f.weapon != null && (f.kind === 'dash' || f.kind === 'shield' || f.kind === 'mark'))
+  );
+}
+
 /** Effects consume replicated lifetimes. Predicted feedback is restricted to the
  * local muzzle, recoil and pose. Damage, explosions and hits always originate
  * from the simulation, including in an offline run. */
 export function effects(
-  stage: Stage,
+  world: Stage,
   lens: Director,
   view: Mission,
   e: Environment,
   tick: number,
   anchors: Map<string, Anchor>,
   mounts: Map<number, TowerSockets>,
+  combat?: CombatBudget,
 ) {
   const snap = view.snapshot;
-  const low = !!view.overhead || e.low;
+  const pass = combat ?? budget(lens).begin(world, lens, view, e, tick);
+  if (combat) pass.resume();
+  const low = pass.level === 0;
   const time = e.time;
-  for (const s of snap.projectiles) projectile(stage, lens, s, time, low || !!e.still);
-  confirmedContacts(stage, lens, e, tick, snap.effects, view.me, !!view.overhead);
+  pass.source(0.5);
+  drawResidue(pass);
+  for (const f of snap.effects) {
+    if (!directed(f)) continue;
+    // The pull and meteor carry their own full animation. Do not spend a
+    // second density slot on the simultaneous damage or vertical beam cue.
+    if (
+      (f.ability === 7 && f.kind === 'shock') ||
+      (f.ability === 25 && (f.kind === 'beam' || (f.kind === 'mark' && tick >= f.end - 1)))
+    )
+      continue;
+    pass.queue(f, view.me);
+  }
+  const count = pass.sort();
+  for (let i = 0; i < count; i++) {
+    const f = pass.select(i);
+    if (!f) continue;
+    const k = eventTime(f, tick);
+    if (arcanistSkill(f.ability)) {
+      const anchor = f.owner ? anchors.get(f.owner) : undefined;
+      const root = f.kind === 'summon' ? f.id : f.cast;
+      arcanist(pass, f, k, root != null && anchor?.cast === root ? anchor : undefined);
+    } else if (f.kind === 'explosion' || f.text) detonate(pass, f, k);
+    else weaponAction(pass, f, k);
+  }
+  for (const s of snap.projectiles) {
+    projectile(
+      s.hostile ? world : pass.source(s.owner === view.me ? 0.5 : 0.25),
+      lens,
+      s,
+      time,
+      low || !!e.still,
+    );
+  }
+  confirmedContacts(pass, lens, e, tick, snap.effects, view.me, !!view.overhead);
   let weight = 0;
   let dust = 0;
-  const volleys = new Map<string, number>();
+  const volleys = pass.volleys;
   for (const f of snap.effects) {
+    if (directed(f) || tick < f.start) continue;
+    // Enemy tells, objective markers, pickups and player resources never
+    // compete with optional friendly detail for a place in a batch.
+    const stage =
+      f.hostile ||
+      f.kind === 'warn' ||
+      f.kind === 'wedge' ||
+      f.kind === 'anchor' ||
+      f.kind === 'portal' ||
+      f.kind === 'loot' ||
+      f.kind === 'mana' ||
+      f.kind === 'revive' ||
+      f.kind === 'tether'
+        ? world
+        : pass.source(intensity(f, view.me));
     const k = eventTime(f, tick);
     if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
     const emitter = f.tower == null ? undefined : mounts.get(f.tower);
@@ -488,7 +545,6 @@ export function effects(
     const pulse = 0.686 + 0.228 * sin(time * 6.112 + f.id * 0.412);
     const a = point(f),
       b = f.to ? point(f.to) : undefined;
-    const q = ground(lens.layout, f, 0.062);
     const c = f.hostile
       ? warning
       : f.kind === 'heal' || f.kind === 'revive'
@@ -497,17 +553,19 @@ export function effects(
     const r = max(f.radius, 0.12),
       fade = 1 - k;
     const inspect = near(lens, a, 24);
-    const detail = inspect && !low && !e.still && weight < 132;
+    const detail =
+      inspect && !low && !e.still && weight < 132 && (!pass.crowded || f.hostile || f.owner === view.me);
     weight += inspect ? 1 : 0.249;
     if (f.kind === 'warn' || f.kind === 'wedge') {
       telegraph(stage, lens, f, k, time);
       continue;
     }
     if (f.kind === 'anchor' || (f.kind === 'tether' && f.text === 'Break tether')) {
-      anchor(stage, lens, q, f, k, time, low);
+      anchor(stage, lens, ground(lens.layout, f, 0.062), f, k, time, low);
       continue;
     }
     if (f.kind === 'portal') {
+      const q = ground(lens.layout, f, 0.062);
       const v = sum(q, [0, 0.035, 0]);
       band(stage, v, r, c, pulse, true, true);
       stage.draw(
@@ -619,9 +677,11 @@ export function effects(
           surfaceDust(stage, lens, v, k, f.id);
           dust++;
         }
-      } else if (f.kind === 'bolt')
-        arcBolt(stage, lens, p, v, time, 0.511 * f.radius, c, clamp(2 * fade), !detail);
-      else if (f.kind === 'beam') {
+      } else if (f.kind === 'bolt') {
+        if (!f.hostile && pass.crowded)
+          lightning(pass, p, v, f.id, k, 0.39 * f.radius, c, clamp(2 * fade), false);
+        else arcBolt(stage, lens, p, v, time, 0.511 * f.radius, c, clamp(2 * fade), !detail);
+      } else if (f.kind === 'beam') {
         const beamTone = f.weapon != null ? shotTone(f.weapon, f.element) : c;
         tracer(
           stage,
@@ -664,6 +724,7 @@ export function effects(
       }
       continue;
     }
+    const q = ground(lens.layout, f, 0.062);
     if (f.kind === 'loot') {
       if (f.hostile) {
         stage.draw('false hoard', (s) => chest(s, 0x713e2d), T(...q, time * 0.461, 0, 0, 0.766));
@@ -836,13 +897,14 @@ export function effects(
     }
     halo(stage, lens, p, 0.97, tone, 0.36 * fade);
   }
+  pass.finish();
   let index = 0;
   for (const drop of view.drops ?? []) {
     const p = ground(lens.layout, drop);
     const tier = clamp(drop.rarity ?? 0, 0, 7);
     const far = !near(lens, p, 24);
     if ((far || low) && tier < 2 && index > 24) continue;
-    pickup(stage, lens, p, time + index++ * 0.573, tier, low || far);
+    pickup(world, lens, p, time + index++ * 0.573, tier, low || far);
   }
 }
 function taper(kind: Effect['kind']) {

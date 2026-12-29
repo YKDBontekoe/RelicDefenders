@@ -11,10 +11,11 @@ import {
   alive,
   buildOf,
   bonus,
+  centerOf,
   close,
   inPlay,
 } from './arena';
-import { area, chain, controlWindow, creditControl, hit, ignite, originAttack } from './damage';
+import { area, areaRadius, chain, controlWindow, creditControl, hit, ignite, originAttack } from './damage';
 import { accelerate, charge, empower, fortify, grantResource, heal, mend, revive } from './party';
 import { direction, HZ, plus, slideBody } from './move';
 import { aimPoint, shoot } from './weapons';
@@ -45,7 +46,21 @@ function line(a: Arena, attack: Attack, range: number, width: number, damage: nu
   const p = attack.owner.view,
     dir = direction(p.yaw);
   const length = a.physics.trace(at(p, 1), dir, range)?.t ?? range;
-  a.fx('beam', at(p, 1), 0.3, 12, { owner: p.id, to: plus(at(p, 1), dir, length), element: attack.element });
+  a.fx(
+    'beam',
+    at(p, 1),
+    0.3,
+    12,
+    {
+      owner: p.id,
+      to: plus(at(p, 1), dir, length),
+      element: attack.element,
+      width,
+      ...(attack.source === 'spell' ? { ability: attack.weapon } : { pet: attack.weapon }),
+      cast: attack.cast,
+    },
+    true,
+  );
   for (const e of a.foes) {
     const x = e.view.x - p.x,
       z = e.view.z - p.z,
@@ -55,12 +70,19 @@ function line(a: Arena, attack: Attack, range: number, width: number, damage: nu
   }
 }
 function barrage(a: Arena, attack: Attack, p: Point, count: number, radius: number, damage: number) {
-  a.fx('mark', p, radius, count * 4 + 10, { owner: attack.owner.view.id, element: attack.element });
+  const cue = {
+    owner: attack.owner.view.id,
+    element: attack.element,
+    ability: attack.weapon,
+    cast: attack.cast,
+  };
+  a.fx('mark', p, radius, count * 4 + 10, cue);
   for (let n = 0; n < count; n++) {
     const dest = n === 0 ? at(p) : plus(p, direction(n * 2.398), radius * (0.21 + 0.53 * a.roll()));
     a.after(10 + n * 4, () => {
-      a.fx('beam', at(dest, 14), 0.3, 7, { to: dest, element: attack.element, owner: attack.owner.view.id });
-      a.fx('explosion', dest, radius * 0.57, 12, { element: attack.element });
+      a.fx('beam', at(dest, 14), 0.3, 7, { to: dest, ...cue });
+      // One required location per scheduled strike, even if its decorative beam was culled.
+      a.fx('explosion', dest, areaRadius(attack, radius * 0.57), 12, cue, true);
       area(a, attack, dest, radius * 0.57, damage);
     });
   }
@@ -79,7 +101,20 @@ function pet(a: Arena, m: Member) {
   const pack = a.foes.filter((e) => e.view.hp > 0 && close(target, e.view, 8));
   const time = Math.round(150 * bonus(stats, 'duration'));
   h.cooldowns[5] = Math.ceil((spec.cooldown * HZ) / bonus(stats, 'petCooldown'));
-  a.fx('summon', at(p, 1.8), 1.2, 18, { element: attack.element, text: spec.ability, owner: p.id });
+  attack.cast = a.fx(
+    'summon',
+    at(p, 1.8),
+    1.2,
+    18,
+    {
+      element: attack.element,
+      text: spec.ability,
+      owner: p.id,
+      pet: tool.id,
+      casterSlot: p.active,
+    },
+    true,
+  ).id;
   switch (tool.id) {
     case 0:
       line(a, attack, 19, 3.8, 145 * power);
@@ -194,20 +229,35 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
   const dir = direction(p.yaw);
   const friends = [...a.members.values()].filter(near);
   const id = tool.id;
-  a.fx('summon', at(p, 0.6), 1, 15, { owner: p.id, element: attack.element, text: skill.name });
+  const root = a.fx(
+    'summon',
+    at(p, 0.6),
+    1,
+    15,
+    {
+      owner: p.id,
+      element: attack.element,
+      text: skill.name,
+      ability: id,
+      casterSlot: p.active,
+    },
+    true,
+  );
+  attack.cast = root.id;
+  const cue = { owner: p.id, ability: id, cast: root.id };
   function impact(
     where: Point,
     damage = power,
     kind: 'explosion' | 'freeze' | 'shock' | 'burn' | 'ring' | 'mark' = 'explosion',
   ) {
-    a.fx(kind, where, r, 18, { element: attack.element, owner: p.id });
+    a.fx(kind, where, areaRadius(attack, r), 18, { element: attack.element, ...cue }, true);
     area(a, attack, where, r, damage);
   }
   switch (id) {
     case 0:
     case 17:
       slideBody(p, a.scene, dir.x * 7, dir.z * 7);
-      a.fx('dash', attack.origin, 1, 13, { to: p, owner: p.id });
+      a.fx('dash', attack.origin, 1, 13, { to: p, ...cue });
       p.dodgeTicks = 7;
       attack.knockback = id === 0 ? 2.7 : 0;
       attack.stun = id === 0 ? 20 : 9;
@@ -226,7 +276,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
         if (id === 2) empower(ally, m, duration);
         else fortify(ally, m, duration);
       }
-      a.fx('ring', p, r, 18, { owner: p.id, element: attack.element || 2 });
+      a.fx('ring', p, r, 18, { ...cue, element: attack.element || 2 });
       if (attack.element) impact(p, power * 0.3, 'ring');
       break;
     case 3:
@@ -240,7 +290,8 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
       break;
     case 5:
       if (atTarget[0]) {
-        hit(a, attack, atTarget[0], power);
+        const first = centerOf(atTarget[0].view);
+        if (hit(a, attack, atTarget[0], power)) root.to = first;
         chain(a, attack, atTarget[0], power, 7, r, 0);
       } else impact(dest, power, 'shock');
       break;
@@ -250,7 +301,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
     case 7:
       for (const e of atTarget) attract(a, e, dest, 0.92);
       attack.root = 48;
-      a.fx('pull', dest, r, 40, { owner: p.id, element: 3 });
+      a.fx('pull', dest, r, 40, { ...cue, element: 3 });
       impact(dest, power, 'shock');
       break;
     case 8:
@@ -263,14 +314,14 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
           t.view.disabled = 0;
         }
       for (const friend of friends) heal(a, m, friend, support * 0.45 * bonus(stats, 'healing'));
-      a.fx('ring', p, r, 18, { owner: p.id, element: 2 });
+      a.fx('ring', p, r, 18, { ...cue, element: 2 });
       if (attack.element) impact(p, power * 0.25, 'ring');
       break;
     case 10:
       for (const t of a.structures)
         if (close(p, t.view, r)) accelerate(t, m, Math.ceil((duration * support) / 50));
       for (const friend of friends) accelerate(friend, m, Math.ceil((duration * support) / 50));
-      a.fx('ring', p, r, 20, { owner: p.id, element: 3 });
+      a.fx('ring', p, r, 20, { ...cue, element: 3 });
       impact(p, power, 'shock');
       break;
     case 11:
@@ -320,7 +371,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
       break;
     case 22:
       for (const e of atTarget) e.wet = duration;
-      a.fx('soak', dest, r, 30, { element: 2, owner: p.id });
+      a.fx('soak', dest, r, 30, { element: 2, ...cue });
       impact(dest, power, 'shock');
       break;
     case 24:
@@ -333,9 +384,9 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
       break;
     case 25:
       area(a, { ...attack, element: 2, freeze: 48 }, dest, r, power * 0.29);
-      a.fx('mark', dest, r, 23, { element: 1 });
+      a.fx('mark', dest, areaRadius(attack, r), 23, { element: 1, ...cue }, true);
       a.after(22, () => {
-        a.fx('beam', at(dest, 18), 1.3, 9, { to: dest, owner: p.id, element: attack.element });
+        a.fx('beam', at(dest, 18), 1.3, 9, { to: dest, ...cue, element: attack.element });
         attack.heavy = true;
         impact(dest);
       });
@@ -347,7 +398,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
       attack.mark = baseDuration;
       for (const e of a.foes)
         if (close(p, e.view, r)) {
-          a.fx('shot', at(e.view, 10), 0.12, 9, { to: e.view, owner: p.id });
+          a.fx('shot', at(e.view, 10), 0.12, 9, { to: e.view, ...cue });
           hit(a, attack, e, power);
         }
       break;
@@ -361,7 +412,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
         a.after(1 + i * 6, () => {
           const element = ((i + attack.element + 3) % 4) + 1;
           area(a, { ...attack, element }, dest, r, power);
-          a.fx('explosion', dest, r, 10, { element, owner: p.id });
+          a.fx('explosion', dest, areaRadius(attack, r), 10, { element, ...cue }, true);
         });
       break;
   }

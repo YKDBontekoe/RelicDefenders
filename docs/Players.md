@@ -229,6 +229,8 @@ Use **Add hero** at camp to recruit into a roster of up to 24 heroes. Open **Her
 | Reaper    | Sweep through groups with the scythe. Kills restore Souls and health.                        |
 | Alchemist | Use launchers to cover a wide area. Elemental hits and reactions generate Catalysts.         |
 
+When playing Arcanist, look for the ice spires of **Hoarfrost**, the branches of **Forked Spark**, the gold beam of **Sun Prism** and the inward spiral of **Singularity**. **Falling Star** freezes the ground first. The meteor hits a little under a second later. Faint broken edges show the reach of your attack. Enemy warnings remain red. **Reduced effects** keeps the main shapes and cuts down on debris. **Reduced motion** holds the meteor above the impact point until it lands.
+
 In **Skills**, preview paths and refunds, then choose **Apply skills**. Review any abilities or defenses you'll lose access to. Using weapons and defenses builds proficiency.
 
 At hero level 100, extra XP goes toward **Account mastery**. You can choose **Prestige** to reset that hero to level one, refund skills and restore their starting abilities and defenses. You keep equipment, companions, mastery and proficiencies. Saved builds need enough skill points before you can apply them again.

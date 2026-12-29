@@ -1,0 +1,180 @@
+import type { View } from '../../apps/client/render/api';
+import type { Anchor } from '../../apps/client/render/arms';
+import { T } from '../../apps/client/render/sculpt';
+import { point } from '../../packages/content/layout';
+import { Mission } from '../../packages/sim';
+import { cast } from '../../packages/sim/abilities';
+import { active, Arena, still } from '../../packages/sim/arena';
+import { ageEnemy } from '../../packages/sim/damage';
+import { addPlayer, clockMember } from '../../packages/sim/party';
+import { spawn } from '../../packages/sim/spawn';
+import { fire, projectiles } from '../../packages/sim/weapons';
+import { basicHero, commands, config } from '../sim.fixture';
+
+export type CombatView = Extract<View, { mode: 'mission' }>;
+
+/** A moving first-wave encounter using only normal player inputs and actions. */
+function fightFrames() {
+  const mission = new Mission(config({ difficulty: 1 }), 20800);
+  try {
+    const me = 'mage';
+    const send = commands(mission);
+    mission.join(me, 'Aster', [basicHero(1)]);
+    const ready = send(me, { type: 'ready', wave: mission.snapshot().wave, choice: true });
+    if (ready) throw Error(ready);
+    for (let i = 0; i < 610; i++) mission.step();
+    const frames: CombatView[] = [];
+    let snapshot = mission.snapshot();
+    for (let t = -8; t <= 55; t++) {
+      const p = snapshot.players[0];
+      const yaw = Math.atan2(4.3 - p.x, -4.5 - p.z);
+      mission.input(me, { seq: snapshot.tick + 1, x: 0.31, z: -0.27, yaw, pitch: -0.08, fire: t >= 5 });
+      mission.step();
+      if (t === 0 || t === 23) {
+        const reason = send(me, { type: 'cast', slot: t === 0 ? 0 : 1 });
+        if (reason) throw Error(reason);
+      }
+      snapshot = mission.snapshot();
+      frames.push({
+        mode: 'mission',
+        snapshot,
+        me,
+        yaw,
+        pitch: -0.13,
+        distance: 4.7,
+        fov: 61,
+        effectQuality: 'high',
+        smoothing: 0,
+      });
+    }
+    return frames;
+  } finally {
+    mission.dispose();
+  }
+}
+
+/** Reproducible casts with real targeting, effects, damage and delayed actions.
+ * Hold the spawn queue and enemy movement so captures stay aligned. Call
+ * initPhysics once before constructing a sequence. Tick zero is the cast. */
+export function spellFrames(key: string) {
+  if (key === 'battle') return fightFrames();
+  const skill = Number(key.match(/spell(\d+)/)?.[1] ?? 4);
+  const weapon = Number(key.match(/weapon(\d+)/)?.[1] ?? -1);
+  const alt = key.includes('alt');
+  const crowd = key.includes('crowd');
+  const battery = key.includes('battery');
+  const mixed = key.includes('mixed');
+  const stars = key.includes('stars');
+  const inside = key.includes('inside');
+  const observer = key.includes('observer');
+  const ids =
+    battery || stars
+      ? Array<number>(8).fill(stars ? 25 : 26)
+      : mixed
+        ? [25, 24, 26, 27, 28, 29, 25, 26]
+        : crowd
+          ? [25, 4, 5, 6, 7, 5, 6, 4]
+          : [skill];
+  const a = new Arena(config({ mode: ids.length > 4 ? 4 : 0, runId: 'vfx-' + key }));
+  try {
+    const party = ids.map((id, i) => {
+      const hero = basicHero(weapon >= 0 ? 5 : id >= 24 ? id - 24 : Math.floor(id / 4));
+      if (weapon >= 0) hero.weapons[0] = { id: weapon };
+      const m = addPlayer(a, 'p' + i, 'Defender ' + i, [hero]);
+      const offset = [0, -2.2, 2.2, -4.4, 4.4, -3.4, 3.4, -1.2][i];
+      const z = weapon >= 9 && weapon <= 13 && !(weapon === 10 && alt) ? -5.33 : i < 5 ? -10 : -8;
+      Object.assign(m.view, point(2 + offset, z), { yaw: Math.atan2(-offset, -3.4 - z), pitch: 0.008 });
+      active(m).resource = active(m).charge = 100;
+      return m;
+    });
+    const spectator = observer || inside ? addPlayer(a, 'witness', 'Observer', [basicHero(3)]) : undefined;
+    if (spectator)
+      Object.assign(spectator.view, inside ? point(2, -1.59) : point(9, -5.4), { yaw: inside ? 0 : -1.32 });
+    a.world.phase = 'combat';
+    const positions = [
+      [0, 0],
+      [-2.7, 0.1],
+      [2.4, 0.45],
+      [1.08, 2.03],
+      [-1.4, 1.8],
+      [-3.6, 2.32],
+      [3.8, 2.8],
+      [0.2, 4.15],
+    ];
+    for (const [i, [x, z]] of positions.entries()) {
+      const e = spawn(
+        a,
+        [1, 0, 8, 3, 10, 4, 11, 0][i],
+        0,
+        -1,
+        false,
+        point(2 + x, z + (key.includes('lane') ? 2.8 : -3.4)),
+      );
+      e.view.hp = e.view.maxHp = 30000;
+      e.view.yaw = Math.PI + x * 0.11;
+    }
+    a.world.effects.length = 0;
+    const frames: CombatView[] = [];
+    for (let t = -8; t <= (battery || mixed ? 70 : weapon === 14 ? 99 : 53); t++) {
+      a.world.tick = 100 + t;
+      for (const m of party) clockMember(a, m);
+      for (const e of a.foes) ageEnemy(a, e);
+      for (const entry of a.delayed) if (entry.at <= a.tick) entry.run();
+      a.delayed = a.delayed.filter((d) => d.at > a.tick);
+      if (t === 0 && ids.length > 1) a.fx('warn', point(4, -6), 1.8, 60, { hostile: true });
+      for (const [i, m] of party.entries()) {
+        if (weapon === 14 && alt && t === 4) fire(a, m, { ...still(m.view), alt: true });
+        if (t !== (crowd ? [0, 3, 6, 10, 13, 18, 19, 21][i] : 0)) continue;
+        if (weapon >= 0) {
+          // Start on the final charge tick for the burst rifle and longbow.
+          if (weapon === 0 && alt) active(m).draw = 14;
+          if (weapon === 5 && !alt) active(m).draw = 22;
+          fire(a, m, { ...still(m.view), [alt && weapon !== 14 ? 'alt' : 'fire']: true });
+        } else {
+          const reason = cast(a, m, ids[i] >= 24 ? 4 : ids[i] % 4);
+          if (reason) throw Error(reason);
+        }
+      }
+      projectiles(a);
+      a.sweep();
+      frames.push({
+        mode: 'mission',
+        snapshot: structuredClone(a.world),
+        me: spectator?.view.id ?? party[0].view.id,
+        distance: inside ? 1.8 : key.includes('near') ? 2.9 : key.includes('far') ? 8.6 : 4.7,
+        fov: 61,
+        pitch: key.includes('far') ? -0.36 : -0.125,
+        yaw: spectator?.view.yaw ?? (key.includes('side') ? 0.67 : -0.046),
+        shoulder: inside ? 0 : undefined,
+        smoothing: 0,
+        effectQuality: key.includes('med') ? 'medium' : key.includes('auto') ? 'auto' : 'high',
+        lowEffects: key.includes('low'),
+        reducedMotion: key.includes('still'),
+      });
+    }
+    return frames;
+  } finally {
+    a.dispose();
+  }
+}
+
+/** Static sockets for CPU-only replays. The browser uses the actual rig. */
+export function replaySockets(view: CombatView) {
+  return new Map<string, Anchor>(
+    view.snapshot.players.map((p) => [
+      p.id,
+      {
+        muzzle: [p.x + 0.37, 1.43, p.z + 0.68],
+        hand: [p.x + 0.28, 1.2, p.z + 0.2],
+        palm: [p.x - 0.29, 1.4, p.z + 0.47],
+        head: [p.x, 1.7, p.z],
+        weaponPose: T(),
+      },
+    ]),
+  );
+}
+
+export function assignCasts(anchors: Map<string, Anchor>, frame: CombatView) {
+  for (const [owner, anchor] of anchors)
+    anchor.cast = frame.snapshot.effects.find((f) => f.owner === owner && f.kind === 'summon')?.id;
+}

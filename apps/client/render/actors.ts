@@ -65,6 +65,8 @@ export interface ActionPose {
   draw?: number;
   /** Attack or reload progress, 0 to 1. */
   strike?: number;
+  /** Authoritative spell release. Progress never feeds back into the input. */
+  cast?: { ability: number; progress: number };
   kick?: number;
   alt?: boolean;
   shotAge?: number;
@@ -267,6 +269,41 @@ const stance = [
   [0.199, 0.207, -0.379, 0.234, -0.048, 0.159],
   [0.212, 0.083, 0.176, -0.266, 0.034, 0.079],
 ];
+// Keep each wrist inside the two-bone reach. The grip, staff and its muzzle
+// share one pose. A shot keeps priority over the additive release gesture.
+function castPose(pose: Pose, ability: number, k: number, shot: number, weapon: number) {
+  const recover = 1 - clamp((k - 0.37) / 0.63);
+  const drive = sin((PI / 2) * clamp(k * 4.83)) * recover * recover * (3 - 2 * recover);
+  const recoil = sin(PI * clamp((k - 0.23) * 1.47)) * recover;
+  const weight = drive * (1 - 0.72 * shot);
+  const star = ability === 25,
+    pull = ability === 7,
+    frost = ability === 4,
+    prism = ability === 6;
+  const sweep = sin(PI * k);
+  const turn = (drive * (pull ? -0.17 : 0.21) - 0.16 * recoil + 0.06 * sweep) * (1 - 0.79 * shot);
+  // An off-class weapon may occupy both hands. Keep both grips and their
+  // sockets intact while the chest and shoulders carry the gesture.
+  if (weapon !== 7 && weapon !== 8) return turn * 0.81;
+  const left: V = star
+    ? [-0.29, 0.86, 0.23]
+    : pull
+      ? [-0.49 + 0.29 * recoil, 0.42, 0.47 - 0.27 * recoil]
+      : frost
+        ? [-0.61, 0.19, 0.34]
+        : prism
+          ? [-0.14, 0.39, 0.575]
+          : [-0.38, 0.52, 0.53];
+  pose.offhand = lerp(pose.offhand, left, drive * (1 - 0.31 * shot));
+  const tilt = (star ? -0.42 : frost ? 0.76 : pull ? 0.28 : 0.61) * drive - 0.36 * recoil;
+  const grip = pose.weapon;
+  grip[3] += weight * (frost ? 0.11 : prism ? -0.14 : 0.035);
+  grip[7] += weight * (star ? 0.49 : pull ? 0.23 : 0.17);
+  grip[11] += weight * (star ? -0.12 : 0.16) - 0.073 * recoil;
+  pose.weapon = multiply(grip, T(0, 0, 0, 0.33 * weight, tilt * (1 - shot), weight * (star ? 0.13 : -0.17)));
+  return turn;
+}
+
 export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPose) {
   const id = hero.classId;
   const a = { ...defaultAppearance(id), ...hero.appearance };
@@ -316,6 +353,10 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     !!action.alt,
     gesture,
   );
+  const casting =
+    id === 1 && action.cast && !fall && !dash && !slide && !reload && !action.block
+      ? castPose(pose, action.cast.ability, action.cast.progress, clamp(attack + kick + drawing), weapon)
+      : 0;
   const [spread, lead, hipTurn, spine, hipShift, bend] = stance[id];
   const stanceWeight = action.battle ? 0.574 * still : still;
   const poseShift = action.battle ? 0 : ([0, -0.041, 0.051, 0.097][idle] ?? 0);
@@ -375,8 +416,8 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
       0,
       0.098,
       0,
-      yaw - pivot,
-      lean + (a.celebration === 2 ? 0.35 * cheer : 0),
+      yaw - pivot + casting,
+      lean + 0.43 * casting + (a.celebration === 2 ? 0.35 * cheer : 0),
       fall ? 0.271 : -0.054 * stride - 1.36 * hipShift * stanceWeight,
     ),
   );
@@ -619,5 +660,6 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     weaponPose: main,
     head: position(matrices[J.head]),
     hand: position(matrices[J.handR]),
+    palm: at(matrices[J.handL], [0, 0.048, 0.093]),
   };
 }

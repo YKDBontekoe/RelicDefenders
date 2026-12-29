@@ -1,3 +1,4 @@
+import { forms, reservedInstances } from './combat-shapes';
 import {
   addRenderDraw,
   addTask,
@@ -150,6 +151,9 @@ export interface Environment {
   resolution: number;
   focus?: number;
   still?: boolean;
+  gpuFrameMs?: number;
+  touch?: boolean;
+  sightlines?: Float32Array;
   dialogue?: number;
   paving?: Paving;
 }
@@ -251,7 +255,8 @@ async function configure(
   camera.nearPlane = 0.045;
   camera.farPlane = 480;
   addToScene(scene, camera);
-  const uniforms = new Float32Array(140 + 12 * MAX_FIELDS);
+  const sightlinesOffset = 140 + 12 * MAX_FIELDS;
+  const uniforms = new Float32Array(sightlinesOffset + 4 + 8 * 4);
   const bones = new Float32Array(16 * MAX_JOINTS),
     pages = new Uint32Array(2 * MAX_BATCHES);
   const globals = createUniformBuffer(engine, uniforms);
@@ -485,7 +490,7 @@ async function configure(
     slots.push(b.index);
   }
   function compile(key: string, model: Model, layer: Layer, detail: number): Batch {
-    if (!slots.length) for (const [k, b] of cache) if (!b.length && b.lastFrame !== clock) free(k, b);
+    if (!slots.length) for (const [k, b] of cache) if (!b.length && b.lastFrame < clock) free(k, b);
     const index = slots.pop();
     if (index === undefined) throw new Error('Renderer instance page budget exceeded');
     const g = typeof model === 'function' ? build(model, detail) : model;
@@ -554,7 +559,7 @@ async function configure(
     if (!b.length) {
       active.push(b);
       b.needsMask = false;
-      b.lastFrame = clock;
+      if (b.lastFrame !== Infinity) b.lastFrame = clock;
     }
     // A single dissolving or cutaway instance opts this batch into clipping.
     b.needsMask ||= coverage < 1 || opacity < 0;
@@ -684,6 +689,8 @@ async function configure(
     uniforms[137] = e.low ? 0 : (m.shafts ?? 0);
     uniforms[138] = m.shafts && m.strength > 1.3 ? 1 : 0;
     uniforms[139] = e.paving ?? 0;
+    if (e.sightlines) uniforms.set(e.sightlines, sightlinesOffset);
+    else uniforms[sightlinesOffset] = 0;
     updateUniformBuffer(engine, globals, uniforms);
     let p = 0;
     for (const b of active) {
@@ -712,6 +719,8 @@ async function configure(
       samples: multisample ? 4 : 1,
       mipLevels: getTextureMetadata(texture)?.mipLevelCount,
       draws: engine.drawCallCount,
+      lights,
+      gpuTiming: isGpuTimingSupported(engine),
       gpuMs: engine.gpuFrameTimeMs,
       adapter,
       model,
@@ -732,6 +741,13 @@ async function configure(
     if (geometry !== hdr) disposeRenderTargetTexture(geometry);
     for (const rt of [shadow, hdr, bloom]) disposeRenderTargetTexture(rt);
     disposeEngine(engine);
+  }
+  // Reserve the shared effect silhouettes and instance streams while the scene
+  // is loading. Keep these small batches across map changes and quality switches.
+  for (const shape of forms) {
+    const b = compile(shape.layer + '1' + shape.key, shape.mesh, shape.layer, 1);
+    b.lastFrame = Infinity;
+    b.stream = new Float32Array(16 * reservedInstances(shape));
   }
   return {
     reset,

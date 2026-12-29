@@ -1,7 +1,9 @@
 import { vistas, hasVista } from './vistas';
 import { coverage, ground, markers } from './indicators';
 import { activationPhase } from './defense-motion';
-import { effects, enchantment } from './effects';
+import { arcanistSkill } from './arcanist';
+import { CombatBudget } from './combat-budget';
+import { effects, enchantment, eventTime } from './effects';
 import { weaponCue, Ejections, type Anchor } from './arms';
 import { Discharge } from './discharge';
 import { weapons, enemies, defenses, maps } from '../../../packages/content';
@@ -46,6 +48,7 @@ interface Motion extends Stride {
   petYaw?: number;
 }
 export class MissionScene {
+  readonly combat = new CombatBudget();
   private key = '';
   private people = new Map<string, Motion>();
   private lastTick = -1;
@@ -193,6 +196,8 @@ export class MissionScene {
     // The authoritative cooldown can be a few ticks behind the input.
     // Keep the muzzle and strike pose responsive while snapshots catch up.
     const anchors = new Map<string, Anchor>();
+    const pass = this.combat.begin(stage, camera, view, e, tick);
+    pass.pause();
     for (const [index, p] of snap.players.entries()) {
       const h = p.deck[p.active];
       if (!h || p.state === 'extracted' || p.state === 'dead') continue;
@@ -237,6 +242,18 @@ export class MissionScene {
       state.lowered = peaceful ? (e.still ? 1 : 1 - (1 - state.lowered) * Math.exp(-e.dt * 7.53)) : 0;
       contact(stage, shadow, 0.593, 0.511 / (1 + max(0, p.y - level)), 0.387, yaw);
       const body = cutaway(stage, visible);
+      const cast =
+        h.classId === 1 && p.state === 'alive'
+          ? snap.effects.findLast(
+              (f) =>
+                f.owner === p.id &&
+                f.kind === 'summon' &&
+                f.casterSlot === p.active &&
+                arcanistSkill(f.ability) &&
+                f.start <= tick &&
+                tick < f.end,
+            )
+          : undefined;
       const model = actor(body, T(p.x, p.y + feet, p.z, yaw), hero, {
         surface,
         time: t + index * 0.757,
@@ -248,6 +265,10 @@ export class MissionScene {
         step: state.gait,
         sidestep: state.strafe,
         strike: release.progress,
+        cast:
+          cast && !e.still && !overhead
+            ? { ability: cast.ability!, progress: eventTime(cast, tick) }
+            : undefined,
         shotAge: e.still ? undefined : release.age,
         kick: e.still ? 0 : release.kick,
         alt: release.alt,
@@ -261,10 +282,11 @@ export class MissionScene {
         down: p.state === 'down',
         detail: near && !e.low && !overhead ? 1 : 0,
       });
-      anchors.set(p.id, model);
+      anchors.set(p.id, cast ? { ...model, cast: cast.id } : model);
       if (!overhead) {
+        pass.resume();
         weaponCue(
-          body,
+          pass.source(self ? 0.5 : 0.25, visible),
           camera,
           p,
           model,
@@ -275,10 +297,19 @@ export class MissionScene {
           self,
           this.ejections,
         );
+        pass.pause();
         if (p.state !== 'alive') continue;
         enchantment(body, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
         if (hero.pet) {
-          const fx = snap.effects.find((q) => q.owner === p.id && q.kind === 'summon' && q.end >= tick);
+          const fx = snap.effects.find(
+            (q) =>
+              q.owner === p.id &&
+              q.kind === 'summon' &&
+              q.pet === h.pet &&
+              q.casterSlot === p.active &&
+              q.start <= tick &&
+              q.end > tick,
+          );
           const cast = fx ? clamp((tick - fx.start) / max(1, fx.end - fx.start)) : 0;
           const side = self && view.shoulder === -1 ? 1 : -1;
           const x = clamp(p.x + side * 0.989 * cos(yaw) - 0.32 * sin(yaw), -b + 0.44, b - 0.44);
@@ -308,8 +339,13 @@ export class MissionScene {
         }
       }
     }
-    this.ejections.draw(stage, camera, e, e.low || overhead || !!camera.entrance);
+    pass.resume();
+    this.ejections.draw(pass.source(0.5), camera, e, e.low || overhead || !!camera.entrance);
+    pass.pause();
     prepareBestiary(snap, camera, tick);
+    if (snap.effects.length)
+      for (const objective of snap.objectives)
+        if (objective.hp > 0) pass.protect(objective.x, objective.y + 1.23, objective.z, 1.19, true);
     for (const mob of snap.enemies) {
       if (camera.entrance && camera.entrance.id !== mob.id) {
         const def = enemies[mob.kind];
@@ -319,6 +355,16 @@ export class MissionScene {
         if (camera.coversEntrance(point(mob), extent, def?.height ?? 2)) continue;
       }
       const def = mob.boss >= 0 ? maps[mob.boss] : enemies[mob.kind];
+      if (snap.effects.length && !mob.hidden && mob.hp > 0) {
+        const height = def?.height ?? 1.8;
+        pass.protect(
+          mob.x,
+          mob.y + height * 0.68,
+          mob.z,
+          max((def?.radius ?? 0.5) * 1.12, height * 0.413),
+          mob.id === view.focusEnemy || mob.boss >= 0 || mob.tell > 0,
+        );
+      }
       const visible = camera.foreground(
         point(mob),
         def?.radius ?? 0.5,
@@ -345,7 +391,7 @@ export class MissionScene {
       if (focus || (view.showCoverage && !overhead)) coverage(stage, camera, tower, focus);
     }
     markers(stage, camera, view, e);
-    effects(stage, camera, view, e, tick, anchors, mounts);
+    effects(stage, camera, view, e, tick, anchors, mounts, pass);
     if (view.ghost) {
       const g = view.ghost;
       const variant = Math.max(0, g.branch ?? 0) + 2 * Math.max(0, g.evolution ?? 0);

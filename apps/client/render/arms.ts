@@ -31,7 +31,7 @@ import {
   sides,
 } from './sculpt';
 
-export type Anchor = { head: V; hand: V; muzzle: V; weaponPose: M };
+export type Anchor = { palm?: V; cast?: number; head: V; hand: V; muzzle: V; weaponPose: M };
 const white = 0xffffff;
 export function shotTone(id: number, element: number) {
   return element

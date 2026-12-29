@@ -54,6 +54,7 @@ async function run() {
     'party',
     'bench',
     'latency',
+    'spells',
     'headquarters',
     'motion',
     'play',

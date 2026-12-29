@@ -74,6 +74,8 @@ Only the databases created by this invocation are dropped during cleanup. The br
 
 For an existing local test game, `TEST_ORIGIN=http://127.0.0.1:4210 npm run test:network` exercises only the room protocol. That command creates accounts and missions on the target server. Use `npm run smoke` separately to test the full game with a WebGPU-capable browser.
 
+Use `node scripts/quality/integration.mjs --spells` for [eight networked Arcanists](../tests/browser.spells.ts) at headquarters. The clients retry their cast, attempt another during cooldown, compare confirmed impact IDs and ticks and rejoin during a pull. Set `VFX_LATENCY=1` to route one client through the two-way loopback delay fixture with 80 ms of delay and 22 ms of jitter per direction. The script uses the SDK without Chrome.
+
 ## Browser checks for accounts and parties
 
 With the same local services, a current client build and WebGPU-enabled Chrome, run `npm run test:browser:accounts`. The command starts a temporary server on a free loopback port and creates its own database. It serves the production client on `localhost` so Chrome can use a domain for the WebAuthn relying party. Third-party sign-ins stay disabled. It uses fresh headless profiles and removes the database on exit. The scenarios log named steps only. They never save screenshots, credentials, QR images, session tokens or message content.

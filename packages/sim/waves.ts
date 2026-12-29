@@ -247,7 +247,13 @@ export function resolveWave(a: Arena) {
     // The enemy dies and preparation starts on the same tick. Keep the
     // last shot, contact and defeat until their normal expiry so even a
     // client receiving every other tick can confirm the kill. No hazards.
-    w.effects = w.effects.filter((f) => !f.hostile && (f.victim != null || f.weapon != null));
+    w.effects = w.effects.filter(
+      (f) =>
+        !f.hostile &&
+        (f.victim != null ||
+          f.kind === 'explosion' ||
+          (f.weapon != null && f.kind !== 'mark' && f.kind !== 'shield' && f.kind !== 'dash')),
+    );
     a.announce('Wave cleared · Prepare your defenses');
   }
   w.phase = 'prep';

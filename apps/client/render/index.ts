@@ -17,15 +17,26 @@ export async function createRenderer(
   multisample = true,
 ): Promise<Renderer> {
   const stage = await makePipeline(canvas, onLost, multisample);
+  return bindRenderer(canvas, stage, multisample);
+}
+
+/** Drive the same surface with the display clock or a fixed-step art replay. */
+export function bindRenderer(
+  canvas: HTMLCanvasElement,
+  stage: Awaited<ReturnType<typeof makePipeline>>,
+  multisample: boolean,
+  clock = performance.now.bind(performance),
+): Renderer {
   const touch = matchMedia('(any-pointer: coarse)');
   const camera = new Director();
   const game = new MissionScene();
-  let last = performance.now(),
+  let inMission = false;
+  let last = clock(),
     time = 0,
     dead = false;
   const frame = (view: View) => {
     if (dead) return;
-    const now = performance.now(),
+    const now = clock(),
       dt = clamp((now - last) * 0.001, 0.0001, 0.075);
     last = now;
     const w = canvas.clientWidth,
@@ -35,6 +46,7 @@ export async function createRenderer(
     camera.update(view, w, h, dt);
     const low = !!view.lowEffects;
     const menu = view.mode !== 'mission';
+    inMission = !menu;
     const portrait = menu || camera.dialogueBlend > 0.019;
     const res = surfaceScale(
       w,
@@ -78,6 +90,8 @@ export async function createRenderer(
       focus,
       dialogue: camera.dialogueBlend,
       still: view.reducedMotion,
+      gpuFrameMs: stage.engine.gpuFrameTimeMs,
+      touch: touch.matches,
     };
     stage.reset(env);
     if (view.mode === 'mission') game.draw(stage, view, env, camera, style!);
@@ -99,7 +113,7 @@ export async function createRenderer(
     aim: (x, y) => camera.aim(x, y),
     lineOfSight: (from, to) => camera.lineOfSight(from, to),
     fireAim: () => camera.fireAim(),
-    stats: stage.stats,
+    stats: () => ({ ...stage.stats(), combat: inMission ? { ...game.combat.stats } : undefined }),
     dispose() {
       if (dead) return;
       dead = true;
