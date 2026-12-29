@@ -1,3 +1,4 @@
+import { ElementId } from './ids';
 /** Damage element IDs are shared by weapons, gear, abilities and defenses. Index zero is physical. */
 export const elements = [
   { name: 'Physical', color: '#f9e6ba' },
@@ -7,14 +8,43 @@ export const elements = [
   { name: 'Poison', color: '#9dde63' },
 ];
 /**
- * Unordered element pairs that trigger a combined effect. The simulation dispatches by the matching
- * row index.
+ * Unordered element pairs that trigger a combined effect. The stable kind selects its handler.
  */
 export const reactions = [
-  { name: 'Gas', elements: [1, 4], description: 'Ignite the lingering cloud with fire.' },
-  { name: 'Corrosion', elements: [3, 4], description: 'Strip armor for six seconds.' },
-  { name: 'Blast', elements: [1, 2], description: 'Damage enemies around the target.' },
-  { name: 'Magnetic', elements: [2, 3], description: 'Disrupt shields and stagger.' },
-  { name: 'Plasma', elements: [1, 3], description: 'Chain explosions to nearby targets.' },
-  { name: 'Viral', elements: [2, 4], description: 'Increase damage received for six seconds.' },
+  {
+    kind: 'gas' as const,
+    name: 'Gas',
+    elements: [ElementId.Fire, ElementId.Poison] as number[],
+    description: 'Ignite the lingering cloud with fire.',
+  },
+  {
+    kind: 'corrosion' as const,
+    name: 'Corrosion',
+    elements: [ElementId.Electricity, ElementId.Poison] as number[],
+    description: 'Strip armor for six seconds.',
+  },
+  {
+    kind: 'blast' as const,
+    name: 'Blast',
+    elements: [ElementId.Fire, ElementId.Ice] as number[],
+    description: 'Damage enemies around the target.',
+  },
+  {
+    kind: 'magnetic' as const,
+    name: 'Magnetic',
+    elements: [ElementId.Ice, ElementId.Electricity] as number[],
+    description: 'Disrupt shields and stagger.',
+  },
+  {
+    kind: 'plasma' as const,
+    name: 'Plasma',
+    elements: [ElementId.Fire, ElementId.Electricity] as number[],
+    description: 'Chain explosions to nearby targets.',
+  },
+  {
+    kind: 'viral' as const,
+    name: 'Viral',
+    elements: [ElementId.Ice, ElementId.Poison] as number[],
+    description: 'Increase damage received for six seconds.',
+  },
 ];
