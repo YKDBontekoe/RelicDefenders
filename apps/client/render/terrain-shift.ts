@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import { floorAt, groundAt, type Layout, type Solid } from '../../../packages/content/layout';
 import type { Snapshot } from '../../../packages/sim/types';
 import type { Stage } from './pipeline';
@@ -66,9 +67,9 @@ export class TerrainShift {
     if (this.age >= 1 || !scene) return;
     const map = this.map,
       t = this.age;
-    const ice = map === 4,
-      wood = map === 1 || map === 6;
-    const color = ice ? 0x92e8ff : wood ? 0xb5e072 : map === 9 ? 0xd781ff : 0xffb451;
+    const ice = map === RegionId.FrostveilPass,
+      wood = map === RegionId.VerdantRuins || map === RegionId.GalehookIsles;
+    const color = ice ? 0x92e8ff : wood ? 0xb5e072 : map === RegionId.RiftNexus ? 0xd781ff : 0xffb451;
     // Automatic reversals affect the same parts as a pull at the console.
     for (const [i, p] of scene.switches.entries())
       if (this.changed & (1 << i)) {

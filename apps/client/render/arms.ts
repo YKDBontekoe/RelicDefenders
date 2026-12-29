@@ -1,3 +1,4 @@
+import { WeaponId } from '../../../packages/content/ids';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
 import type { Discharge } from './discharge';
@@ -47,19 +48,19 @@ const white = 0xffffff;
 export function shotTone(id: number, element: number) {
   return element
     ? (elements[element] ?? cream)
-    : id === 2
+    : id === WeaponId.SniperRifle
       ? 0xb8ebff
-      : id === 5 || id === 6
+      : id === WeaponId.Bow || id === WeaponId.Crossbow
         ? 0xffd791
-        : id === 7
+        : id === WeaponId.Staff
           ? 0x83dcff
-          : id === 8
+          : id === WeaponId.Wand
             ? 0xcb87ff
-            : id === 10
+            : id === WeaponId.DualDaggers
               ? 0xe095ff
-              : id === 11
+              : id === WeaponId.Scythe
                 ? 0x82ffdc
-                : id === 9 || id === 13
+                : id === WeaponId.Greatsword || id === WeaponId.SwordAndShield
                   ? 0xffda76
                   : 0xffae51;
 }
@@ -201,7 +202,7 @@ function blade(
       hypot(...sub(tip, last.tip)) > 1.94)
   )
     samples.length = 0;
-  const span = id === 10 ? 0.056 : id === 13 ? 0.087 : 0.108;
+  const span = id === WeaponId.DualDaggers ? 0.056 : id === WeaponId.SwordAndShield ? 0.087 : 0.108;
   while (samples.length >= 20 || (samples.length > 1 && samples[1].age < age - span)) samples.shift();
   const grip = position(pose);
   samples.push({ tip, grip, age });
@@ -217,7 +218,7 @@ function blade(
       a = samples[max(0, j - 1)];
     const f = a === b ? 0 : clamp((t - a.age) / (b.age - a.age));
     const point = sum(edgeAt(samples, j, f), scale(glint, u * (1 - window / span)));
-    const inner = scale(sub(lerp(a.grip, b.grip, f), point), id === 10 ? 0.32 : 0.234);
+    const inner = scale(sub(lerp(a.grip, b.grip, f), point), id === WeaponId.DualDaggers ? 0.32 : 0.234);
     const motion = j ? sub(b.tip, a.tip) : glint;
     // From directly behind the hero a long cut can project to a line.
     // Widen just its glint as the wash turns edge-on to the viewer.
@@ -261,7 +262,7 @@ function caseModel(s: Sculpt) {
 export class Ejections {
   private shells: Shell[] = [];
   add(anchor: Anchor, release: Discharge, p: Player, yaw: number) {
-    const shot = release.weapon === 1;
+    const shot = release.weapon === WeaponId.Shotgun;
     const speed = 1.89 + 0.341 * sin(release.number * 2.612);
     const origin = at(anchor.weaponPose, [0.099, 0.146, 0.094]);
     const velocity: V = [
@@ -321,9 +322,9 @@ export function weaponCue(
   const h = p.deck[p.active],
     id = release.weapon,
     age = release.age;
-  const magic = id === 7 || id === 8,
-    archery = id === 5 || id === 6,
-    charge = h?.draw && !h.block && age > 0.104 ? clamp(h.draw / (id === 5 ? 23 : 15)) : 0;
+  const magic = id === WeaponId.Staff || id === WeaponId.Wand,
+    archery = id === WeaponId.Bow || id === WeaponId.Crossbow,
+    charge = h?.draw && !h.block && age > 0.104 ? clamp(h.draw / (id === WeaponId.Bow ? 23 : 15)) : 0;
   if (!h || id < 0 || (age > 0.651 && !charge)) return;
   const tone = shotTone(id, h.elements[h.weapon]);
   if (weapons[id]?.melee) {
@@ -332,9 +333,9 @@ export function weaponCue(
       return;
     }
     const both = release.alt || release.combo === 3;
-    if (id !== 10 || both || release.combo !== 2)
+    if (id !== WeaponId.DualDaggers || both || release.combo !== 2)
       blade(stage, lens, trails.main, anchor.weaponPose, release, tone, e, local);
-    if (id === 10 && anchor.secondaryPose && (both || release.combo === 2))
+    if (id === WeaponId.DualDaggers && anchor.secondaryPose && (both || release.combo === 2))
       blade(stage, lens, trails.second, anchor.secondaryPose, release, tone, e, local);
     return;
   }
@@ -344,8 +345,18 @@ export function weaponCue(
   const strength = clamp((depth - 0.37) * 0.807) * (local ? 1 : 0.614) * (e.still ? 0.49 : 1);
   const radius = min(1, depth * Math.tan(lens.fov / 2) * 0.795);
   const dir: V = [sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)];
-  const thick = id === 1 || id === 4 || id === 14;
-  const span = magic ? 0.212 : archery ? 0.137 : thick ? 0.104 : id === 2 ? 0.091 : id === 3 ? 0.049 : 0.078;
+  const thick = id === WeaponId.Shotgun || id === WeaponId.RocketLauncher || id === WeaponId.GrenadeLauncher;
+  const span = magic
+    ? 0.212
+    : archery
+      ? 0.137
+      : thick
+        ? 0.104
+        : id === WeaponId.SniperRifle
+          ? 0.091
+          : id === WeaponId.Minigun
+            ? 0.049
+            : 0.078;
   const k = clamp(age / span);
   const alpha = (1 - k) * strength;
   if (charge) {
@@ -359,7 +370,8 @@ export function weaponCue(
       }
     }
   }
-  if (release.fresh && local && !e.low && !e.still && id <= 3) shells.add(anchor, release, p, yaw);
+  if (release.fresh && local && !e.low && !e.still && id <= WeaponId.Minigun)
+    shells.add(anchor, release, p, yaw);
   if (!e.low && !e.still && !archery && !magic && age > 0.035 && age < 0.238) {
     const front = sum(muzzle, scale(dir, 0.173 + age * 1.298));
     front[1] += age * 0.879;
@@ -368,7 +380,7 @@ export function weaponCue(
   if (alpha < 0.012) return;
   const front = sum(muzzle, scale(dir, radius * (0.156 + 0.187 * k)));
   if (magic) {
-    const r = radius * (id === 7 ? 0.266 : 0.177);
+    const r = radius * (id === WeaponId.Staff ? 0.266 : 0.177);
     const axis = unit(dir);
     stage.draw(
       'cast glyph',
@@ -399,10 +411,20 @@ export function weaponCue(
     );
     halo(stage, lens, muzzle, 0.161 * radius, tone, alpha * 0.461);
   } else {
-    const size = radius * (id === 1 ? 1.024 : id === 2 ? 1.29 : id === 3 ? 0.678 : thick ? 1.499 : 0.907);
-    const length = (id === 2 ? 0.611 : thick ? 0.422 : 0.399) * (1 - k * 0.515) * size;
+    const size =
+      radius *
+      (id === WeaponId.Shotgun
+        ? 1.024
+        : id === WeaponId.SniperRifle
+          ? 1.29
+          : id === WeaponId.Minigun
+            ? 0.678
+            : thick
+              ? 1.499
+              : 0.907);
+    const length = (id === WeaponId.SniperRifle ? 0.611 : thick ? 0.422 : 0.399) * (1 - k * 0.515) * size;
     const width = (thick ? 0.208 : 0.178) * (1 - 0.21 * k) * size;
-    for (const side of id === 1 ? sides : [0]) {
+    for (const side of id === WeaponId.Shotgun ? sides : [0]) {
       const root = side ? at(anchor.weaponPose, muzzleSocket(id, side)) : muzzle;
       stage.draw(
         'muzzle crown',

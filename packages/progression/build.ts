@@ -1,3 +1,4 @@
+import { RoomId } from './catalog';
 import { classes } from '../content';
 import type { HeroBuild, Mobility, Stats, Tool } from '../sim/types';
 import { addStats, availableAppearance, fits, petGear, petSkills, sets } from './catalog';
@@ -156,7 +157,9 @@ export function setEquipment(p: Profile, hero: Hero, slot: number, id: string | 
   if (previous) {
     const old = findById(p.items, previous, 'equipment');
     old.location =
-      p.items.filter((i) => i.location === 'bag').length >= 80 + p.home.rooms[10] * 20 ? 'overflow' : 'bag';
+      p.items.filter((i) => i.location === 'bag').length >= 80 + p.home.rooms[RoomId.Vault] * 20
+        ? 'overflow'
+        : 'bag';
   }
   hero.gear[slot] = id;
 }

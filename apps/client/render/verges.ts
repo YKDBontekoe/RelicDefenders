@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import { inField } from '../../../packages/content/footprint';
 import { beneath, floorAt, waterAt, type Layout } from '../../../packages/content/layout';
 import type { Director } from './camera';
@@ -34,7 +35,7 @@ export function vergeSites(scene: Layout, map: number): Patch[] {
         !inField(scene, x, z, radius) ||
         !clearOfDevices(scene, x, z, radius) ||
         waterAt(scene, x, z, radius) ||
-        (map === 2 && inMillChannel(x, z, radius + 0.19))
+        (map === RegionId.BrasswaterMill && inMillChannel(x, z, radius + 0.19))
       )
         continue;
       if (
@@ -54,7 +55,7 @@ export function vergeSites(scene: Layout, map: number): Patch[] {
 
 export function vergePatch(s: Sculpt, r: Region, map: number, kind: number) {
   const rng = random(0x3712 + kind);
-  const snow = map === 4;
+  const snow = map === RegionId.FrostveilPass;
   const base = blend(r.tree, r.turf, 0.458);
   const shoot = blend(base, snow ? 0xb6e5fc : 0xe9ed69, 0.593);
   const stone = blend(r.stone, r.trim, 0.347);
@@ -114,7 +115,14 @@ export function vergePatch(s: Sculpt, r: Region, map: number, kind: number) {
 const sites = new WeakMap<Layout, Patch[]>();
 
 export function wayside(stage: Stage, lens: Director, r: Region, map: number, low: boolean) {
-  if (map !== 0 && map !== 1 && map !== 2 && map !== 4 && map !== 6) return;
+  if (
+    map !== RegionId.EmberfallKeep &&
+    map !== RegionId.VerdantRuins &&
+    map !== RegionId.BrasswaterMill &&
+    map !== RegionId.FrostveilPass &&
+    map !== RegionId.GalehookIsles
+  )
+    return;
   const scene = lens.layout;
   let patches = sites.get(scene);
   if (!patches) {

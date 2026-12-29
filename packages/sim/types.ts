@@ -1,3 +1,4 @@
+import { RegionId, ModeId } from '../content/ids';
 import { enemies, modes, facilities, priorities, modifiers } from '../content';
 import type { Appearance } from '../progression/types';
 import { z } from 'zod';
@@ -191,7 +192,7 @@ export const configSchema = z
   .strictObject({
     runId: key,
     seed: i.max(0xffffffff),
-    map: i.max(10),
+    map: i.max(RegionId.Headquarters),
     mode: i.max(modes.length - 1),
     difficulty: i.max(10005),
     modifiers: z.array(i.max(modifiers.length - 1)).max(modifiers.length),
@@ -199,7 +200,7 @@ export const configSchema = z
   })
   .refine(
     (c) =>
-      (c.map === 10) === (c.mode === 7) &&
+      (c.map === RegionId.Headquarters) === (c.mode === ModeId.Headquarters) &&
       (c.mode !== indoorSiege || c.map < indoorSites.length) &&
       new Set(c.modifiers).size === c.modifiers.length,
   );

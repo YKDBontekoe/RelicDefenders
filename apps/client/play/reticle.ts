@@ -1,3 +1,4 @@
+import { WeaponId } from '../../../packages/content/ids';
 import { weapons } from '../../../packages/content';
 import { clamp } from '../../../packages/sim/move';
 import type { Player } from '../../../packages/sim/types';
@@ -36,9 +37,9 @@ export function drawReticle(
     weapon = h.weapons[h.weapon];
   const gun = weapons[weapon],
     impact = hitFeedback.current(now),
-    ring = weapon === 7 || weapon === 8;
+    ring = weapon === WeaponId.Staff || weapon === WeaponId.Wand;
   const kick = still ? 0 : hitFeedback.recoil(now);
-  const extended = weapon === 1 ? 4 : weapon === 2 ? -2 : 0;
+  const extended = weapon === WeaponId.Shotgun ? 4 : weapon === WeaponId.SniperRifle ? -2 : 0;
   const gap = (ring ? 8 : 6.25) + kick + extended;
   ctx.save();
   ctx.translate(innerWidth / 2, innerHeight / 2);
@@ -67,8 +68,9 @@ export function drawReticle(
   }
   ctx.globalAlpha = impact ? 0.56 : 0.94;
   line(base);
-  if (h.reload > 0 || (h.draw > 0 && [0, 5].includes(weapon))) {
-    const t = h.reload > 0 ? 1 - h.reload / Math.max(1, gun.reload) : h.draw / (weapon === 5 ? 22 : 14);
+  if (h.reload > 0 || (h.draw > 0 && ([WeaponId.AssaultRifle, WeaponId.Bow] as number[]).includes(weapon))) {
+    const t =
+      h.reload > 0 ? 1 - h.reload / Math.max(1, gun.reload) : h.draw / (weapon === WeaponId.Bow ? 22 : 14);
     ctx.beginPath();
     ctx.arc(0, 0, 20, -Math.PI / 2, tau * clamp(t, 0, 1) - Math.PI / 2);
     line(h.reload > 0 ? '#ffd88f' : '#88fff1', 2.2);

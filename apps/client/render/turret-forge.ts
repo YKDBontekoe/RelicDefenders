@@ -1,3 +1,4 @@
+import { DefenseId } from '../../../packages/content/ids';
 import { Mat, O, PI, T, TAU, sides, tint, type Sculpt, type V } from './sculpt';
 import { arc, brass, edge, ember, ink, iron, steel } from './weapons';
 
@@ -10,9 +11,9 @@ const black = 0x141526,
   red = 0x9e2635;
 
 export function gunSettings(m: Chassis) {
-  const cannon = m.id === 2,
-    bolt = m.id === 8,
-    mortar = m.id === 10;
+  const cannon = m.id === DefenseId.SiegeCannon,
+    bolt = m.id === DefenseId.BoltTurret,
+    mortar = m.id === DefenseId.Mortar;
   const split = m.tier >= 3 && m.branch === 1;
   const long = m.tier >= 3 && m.branch === 0;
   const height = cannon ? 0.889 : mortar ? 0.622 : bolt ? 1.013 : 0.948;
@@ -30,9 +31,9 @@ export function borePoint(m: Chassis, side: number): V {
 
 function bore(s: Sculpt, m: Chassis) {
   const { radius: r, length: l, spacing } = gunSettings(m);
-  const bolt = m.id === 8,
-    flame = m.id === 21,
-    mortar = m.id === 10;
+  const bolt = m.id === DefenseId.BoltTurret,
+    flame = m.id === DefenseId.FlameJet,
+    mortar = m.id === DefenseId.Mortar;
   const tone = bolt ? 0x5cd9ff : flame ? 0xff963a : ember;
   const body = bolt ? blued : flame ? red : iron;
   const n = bolt || flame ? 10 : 14;
@@ -175,15 +176,15 @@ export function drawBarrels(s: Sculpt, m: Chassis) {
   const { height, angle, spacing } = gunSettings(m);
   for (const d of spacing ? sides : [0])
     s.group(T(d * spacing, height, -0.134, 0, PI / 2 - angle), () => bore(s, m));
-  if (m.id === 8) scope(s, m);
+  if (m.id === DefenseId.BoltTurret) scope(s, m);
 }
 
 /** Angular flared mantlets and charged ammunition cradles turn with the
  * carriage. Keep the recessed sights and barrel bores unobstructed. */
 export function mantlet(s: Sculpt, m: Chassis) {
-  const mortar = m.id === 10,
-    cannon = m.id === 2,
-    flame = m.id === 21;
+  const mortar = m.id === DefenseId.Mortar,
+    cannon = m.id === DefenseId.SiegeCannon,
+    flame = m.id === DefenseId.FlameJet;
   const { height, spacing } = gunSettings(m);
   if (flame) {
     if (s.detail)

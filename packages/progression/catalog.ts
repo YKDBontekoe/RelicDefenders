@@ -82,7 +82,7 @@ export const slotNames = [
  * left ring, and all relics to the first relic slot.
  */
 export function canonical(slot: number): number {
-  return slot === 1 ? 0 : slot === 9 ? 8 : slot >= 12 ? 12 : slot;
+  return slot === SlotId.OffHand ? 0 : slot === SlotId.RightRing ? 8 : slot >= SlotId.RelicI ? 12 : slot;
 }
 /** Tests slot compatibility only. The caller must still check ownership and escrow. */
 export function fits(item: Gear, slot: number): boolean {
@@ -92,8 +92,21 @@ export function fits(item: Gear, slot: number): boolean {
 export const SpeciesId = { Human: 0, Elf: 1, Dwarf: 2, Beastfolk: 3, Construct: 4 } as const;
 /** Ancestry labels keyed by the saved appearance. Species selection has no combat modifiers. */
 export const species = ['Human', 'Elf', 'Dwarf', 'Beastfolk', 'Construct'];
+/** Stable bodies identifiers. Keep numeric values when changing display names. */
+export const BodyId = { Balanced: 0, Slender: 1, Broad: 2 } as const;
 /** Silhouette choices indexed by Appearance.body. Preserve the order used by saved heroes. */
 export const bodyTypes = ['Balanced', 'Slender', 'Broad'];
+/** Stable hair identifiers. Keep numeric values when changing display names. */
+export const HairId = {
+  Windswept: 0,
+  Tied: 1,
+  Spiked: 2,
+  Long: 3,
+  TwinTails: 4,
+  SweptFringe: 5,
+  Bangs: 6,
+  Bun: 7,
+} as const;
 /** Hair model names indexed by Appearance.hair. Hair color is stored separately. */
 export const hairStyles = [
   'Windswept',
@@ -105,6 +118,8 @@ export const hairStyles = [
   'Bangs',
   'Bun',
 ];
+/** Stable markings identifiers. Keep numeric values when changing display names. */
+export const MarkId = { None: 0, Pigment: 1, Scar: 2, GoldStreak: 3, Glowing: 4 } as const;
 /** Face detail choices indexed by Appearance.mark. Zero leaves the face unmarked. */
 export const markings = ['None', 'Pigment', 'Scar', 'Gold streak', 'Glowing'];
 /** Voice set labels keyed by the hero's saved voice index. */
@@ -146,21 +161,6 @@ export const rooms = [
   'Vault',
   'Defense Workshop',
 ];
-/** Stable decorations identifiers. Keep numeric values when changing display names. */
-export const DecorationId = {
-  Brazier: 0,
-  Banner: 1,
-  Oak: 2,
-  Spire: 3,
-  Statue: 4,
-  Bench: 5,
-  Chest: 6,
-  Crystal: 7,
-  Trophy: 8,
-  WeaponStand: 9,
-  RuneCircle: 10,
-  Archway: 11,
-} as const;
 /**
  * Placeable models indexed by Decoration.kind. Trophy and weapon stand variants refer to discovered
  * content.
@@ -254,7 +254,7 @@ export const styleEffects = [
 ];
 /** Checks the armor unlock for one effect channel. Either channel can always be switched off. */
 export function styleUnlocked(p: Profile, kind: 'aura' | 'trail', id: number) {
-  return id === 0 || p.cosmetics.includes(styleEffects[id]?.[kind]);
+  return id === StyleId.Off || p.cosmetics.includes(styleEffects[id]?.[kind]);
 }
 /** Older heroes could select any effect. Keep those preferences dormant until earned. */
 export function availableAppearance(p: Profile, a: Appearance): Appearance {
@@ -269,6 +269,8 @@ export function styleReward(skin: number) {
   const effect = styleEffects.find((e) => e.aura === skin || e.trail === skin);
   if (skin && effect) return effect.name + (effect.aura === skin ? ' aura' : ' trail');
 }
+/** Stable weaponSkins identifiers. Keep numeric values when changing display names. */
+export const WeaponSkinId = { Plain: 0, Ivory: 1, Copper: 2, Verdant: 3, Obsidian: 4, Runic: 5 } as const;
 /** Weapon finishes indexed by Gear.skin for weapons. Zero is the plain finish. */
 export const weaponSkins = ['Plain', 'Ivory', 'Copper', 'Verdant', 'Obsidian', 'Runic'];
 const armorPrices = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 40, 60];
@@ -556,7 +558,10 @@ export function ordinaryEffect(id: number) {
  */
 export function acceptsEffect(item: Gear, index: number): boolean {
   const group = effects[index]?.group;
-  return group === 'all' || group === (item.slot === 0 ? 'weapon' : item.slot === 12 ? 'relic' : 'armor');
+  return (
+    group === 'all' ||
+    group === (item.slot === SlotId.MainHand ? 'weapon' : item.slot === SlotId.RelicI ? 'relic' : 'armor')
+  );
 }
 type Specialization = { name: string; stats: Stats };
 type RuneKind = {
@@ -693,6 +698,8 @@ export const petGear: { name: string; stats: Stats }[] = [
   { name: 'Silk harness', stats: { move: 4, petCooldown: 6 } },
   { name: 'Spirit bell', stats: { resource: 8, healing: 6 } },
 ];
+/** Accessories apply to any pet and use an independent index from the species. */
+export const AccessoryId = { None: 0, Scarf: 1, Circlet: 2, Goggles: 3 } as const;
 /** Cosmetic companion attachments indexed by Pet.accessory. Zero removes the attachment. */
 export const petAccessories = ['None', 'Scarf', 'Circlet', 'Goggles'];
 const buyPrices = { egg: 90, weapon: 55, armor: 45 };
@@ -746,15 +753,15 @@ export function formatCost(cost: Cost): string {
  * slots.
  */
 export function capacity(p: Profile): number {
-  return 80 + p.home.rooms[10] * 20;
+  return 80 + p.home.rooms[RoomId.Vault] * 20;
 }
 /** Maximum placed decorations after Great Hall and Trophy Hall upgrades. */
 export function decorationLimit(p: Profile): number {
-  return 24 + p.home.rooms[0] * 12 + p.home.rooms[6] * 4;
+  return 24 + p.home.rooms[RoomId.GreatHall] * 12 + p.home.rooms[RoomId.TrophyHall] * 4;
 }
 /** Gold deducted from seller proceeds, rounded up after the seller's Marketplace discount. */
 export function marketFee(p: Profile, price: number): number {
-  return Math.ceil((price * (5 - p.home.rooms[9])) / 100);
+  return Math.ceil((price * (5 - p.home.rooms[RoomId.Marketplace])) / 100);
 }
 /**
  * Quotes a validated vendor selection using the relevant facility discount or the skin's Valor price.
@@ -771,5 +778,5 @@ export function roomCost(p: Profile, index: number): Cost {
 }
 /** Essence spent to craft one rune after the Rune Laboratory discount. */
 export function runeCost(p: Profile): Cost {
-  return { essence: 20 - p.home.rooms[3] * 3 };
+  return { essence: 20 - p.home.rooms[RoomId.RuneLaboratory] * 3 };
 }

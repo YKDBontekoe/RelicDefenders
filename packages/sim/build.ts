@@ -1,3 +1,4 @@
+import { ClassId, ModeId } from '../content/ids';
 import { inField } from '../content/footprint';
 import { decorBoxes, defenseBox, mapProps } from '../content/props';
 import type { Decoration } from '../progression/types';
@@ -79,7 +80,7 @@ export function repairCost(tower: Tower, player: Player) {
   return Math.ceil(
     ((1 - clamp(tower.hp / tower.maxHp, 0, 1)) *
       defenses[tower.kind].cost *
-      (player.deck[player.active]?.classId === 2 ? 0.28 : 0.4)) /
+      (player.deck[player.active]?.classId === ClassId.Engineer ? 0.28 : 0.4)) /
       clamp(1 + (tower.repair ?? 0) / 100, 0.4, 4),
   );
 }
@@ -116,7 +117,7 @@ export function validatePlacement(
 ): string | null {
   if (view.phase !== 'prep' && view.phase !== 'combat' && view.phase !== 'fortress')
     return 'This match has ended.';
-  if (view.config.mode === 1) return 'Survival is weapons only.';
+  if (view.config.mode === ModeId.Survival) return 'Survival is weapons only.';
   if (p.state !== 'alive') return 'Recover before building.';
   if (![a.x, a.y, a.z, a.yaw].every(Number.isFinite)) return 'Invalid coordinates.';
   const moving = a.id === undefined ? undefined : view.towers.find((t) => t.id === a.id);

@@ -1,3 +1,4 @@
+import { CompanionId } from '../../../packages/content/ids';
 import {
   type V,
   type Sculpt,
@@ -28,7 +29,7 @@ export function wings(s: Sculpt, p: Coat) {
       s.group(
         T(wingOrigin[0] * d, wingOrigin[1], wingOrigin[2], d * 0.098, 0, 0, d * length, length, length),
         () => {
-          if (id === 0) {
+          if (id === CompanionId.BabyDragon) {
             const elbows: V[] = [
               [0, -0.015, 0.026],
               [0.193, 0.168, 0.022],
@@ -78,7 +79,7 @@ export function wings(s: Sculpt, p: Coat) {
                 0.001,
                 8,
               );
-          } else if (id === 10) {
+          } else if (id === CompanionId.GlassMoth) {
             for (const z of [-1, 1]) {
               const top = z === 1;
               const arc = (u: number, v: number): V => {
@@ -139,7 +140,7 @@ export function wings(s: Sculpt, p: Coat) {
                 oval(s, tip, [0.026, 0.043, 0.016], accent, Mat.Crystal);
               }
             }
-          } else if (id === 14) {
+          } else if (id === CompanionId.RiftRay) {
             const sail = (u: number, v: number): V => {
               const x = 0.746 * v;
               return [
@@ -187,8 +188,8 @@ export function wings(s: Sculpt, p: Coat) {
               );
             }
           } else {
-            const owl = id === 1,
-              bird = id === 4;
+            const owl = id === CompanionId.MechanicalOwl,
+              bird = id === CompanionId.Phoenix;
             const n = (owl ? 5 : bird ? 7 : 6) + age;
             for (let i = 0; i < n; i++) {
               const u = i / (n - 1);
@@ -297,8 +298,8 @@ export function wings(s: Sculpt, p: Coat) {
 }
 export function bird(s: Sculpt, p: Coat, acc: number) {
   const { id, main, dark, light, accent, eye: iris, age } = p;
-  const owl = id === 1,
-    phoenix = id === 4;
+  const owl = id === CompanionId.MechanicalOwl,
+    phoenix = id === CompanionId.Phoenix;
   const mat = owl ? Mat.Brass : Mat.Fur;
   const finch = !owl && !phoenix;
   oval(s, [0, 0.396, -0.025], [phoenix ? 0.192 : 0.226, 0.226, phoenix ? 0.301 : 0.256], dark, mat, main);
@@ -579,7 +580,7 @@ export function bird(s: Sculpt, p: Coat, acc: number) {
 export function spirit(s: Sculpt, p: Coat, acc: number) {
   const { id, main, dark, light, accent, eye: iris, age } = p;
   wings(s, p);
-  if (id === 10) {
+  if (id === CompanionId.GlassMoth) {
     oval(s, [0, 0.406, 0], [0.147, 0.196, 0.183], dark, Mat.Fur, main);
     for (let i = 0; i < 4; i++)
       oval(

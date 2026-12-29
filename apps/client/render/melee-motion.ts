@@ -1,3 +1,4 @@
+import { WeaponId } from '../../../packages/content/ids';
 import {
   type M,
   type V,
@@ -75,7 +76,7 @@ export function clearFloor(pose: MeleePose, torso: M, id: number) {
     const height = dot(up, reach);
     if (height >= limit) continue;
     if (!along) {
-      const axis = vector(m, [0, 1, id === 11 ? 0.35 : 0]);
+      const axis = vector(m, [0, 1, id === WeaponId.Scythe ? 0.35 : 0]);
       along = unit(sub(axis, scale(up, dot(up, axis))));
     }
     const forward = dot(along, reach);
@@ -95,18 +96,18 @@ export function clearFloor(pose: MeleePose, torso: M, id: number) {
 }
 
 function support(m: M, id: number): V {
-  return at(m, [0, id === 11 ? -0.283 : -0.164, 0]);
+  return at(m, [0, id === WeaponId.Scythe ? -0.283 : -0.164, 0]);
 }
 
 export function meleePose(id: number, action: AttackPose, pitch: number, lowered: number): MeleePose {
   const { strike: phase = 0, combo = 1, alt, guard = Number(!!action.block), time, carry = 0 } = action;
-  const sword = id === 13,
-    daggers = id === 10,
-    hook = id === 11,
-    hammer = id === 12;
+  const sword = id === WeaponId.SwordAndShield,
+    daggers = id === WeaponId.DualDaggers,
+    hook = id === WeaponId.Scythe,
+    hammer = id === WeaponId.Hammer;
   const backhand = !alt && combo === 2;
   const finish = !alt && combo === 3;
-  const chop = (id === 9 || hammer) && (finish || alt);
+  const chop = (id === WeaponId.Greatsword || hammer) && (finish || alt);
   const thrust = sword && finish;
   const side = backhand ? -1 : 1;
   // The hips break first, followed by the shoulders, the pommel, then

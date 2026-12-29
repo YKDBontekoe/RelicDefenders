@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { Environment } from './pipeline';
 import type { Region } from './regions';
 import {
@@ -199,7 +200,7 @@ function fragment(s: Sculpt, seed: number) {
 }
 
 export function monuments(draw: Draw, r: Region, map: number, b: number, e: Environment) {
-  if (map === 7) {
+  if (map === RegionId.HollowObservatory) {
     for (let j = 0; j < 4; j++) {
       const wall = T(0, 0, 0, (j * PI) / 2);
       const seat = multiply(wall, T(j === 0 ? 52 : 17, 1.534, b + 22, -0.817, 0, 0, j === 0 ? 1.072 : 0.91));
@@ -214,7 +215,7 @@ export function monuments(draw: Draw, r: Region, map: number, b: number, e: Envi
         );
       }
     }
-  } else if (map === 8) {
+  } else if (map === RegionId.CrownOfChains) {
     draw('windlass', (s) => windlass(s, r), T(0, 0, b + 18.46));
     for (let j = 1; j < 4; j++)
       draw(
@@ -222,7 +223,7 @@ export function monuments(draw: Draw, r: Region, map: number, b: number, e: Envi
         (s) => windlass(s, r),
         multiply(T(0, 0, 0, (j * PI) / 2), T(-17, 0, b + 24, 0, 0, 0, 0.768)),
       );
-  } else if (map === 9) {
+  } else if (map === RegionId.RiftNexus) {
     for (let j = 0; j < 4; j++) {
       const wall = T(0, 0, 0, (j * PI) / 2);
       for (let i = -2; i <= 2; i++) {

@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import { boulder, tuft } from './landscape';
 import type { Region } from './regions';
 import { Mat, O, PI, T, TAU, blend, cos, random, sin, tint, type Sculpt, type V } from './sculpt';
@@ -68,20 +69,25 @@ function frost(s: Sculpt, rng: () => number) {
 }
 
 function crystals(s: Sculpt, map: number, r: Region, rng: () => number) {
-  const colors = map === 9 ? [0x8744d6, 0x5a77ed] : map === 7 ? [0xbfc6ff, 0x707cd6] : [0xdc9073, 0x8c5c94];
+  const colors =
+    map === RegionId.RiftNexus
+      ? [0x8744d6, 0x5a77ed]
+      : map === RegionId.HollowObservatory
+        ? [0xbfc6ff, 0x707cd6]
+        : [0xdc9073, 0x8c5c94];
   for (let i = 0; i < (s.detail ? 4 : 2); i++) {
     const h = 0.211 + rng() * 0.409;
     s.group(T((i - 1.5) * 0.118, h * 0.232, 0.176 + 0.125 * rng(), rng(), 0.2, (1.5 - i) * 0.318), () => {
       s.crystal(O, 0.08 + 0.057 * rng(), h, colors[i % 2], Mat.Crystal);
     });
   }
-  if (map === 7) {
+  if (map === RegionId.HollowObservatory) {
     s.group(T(0, 0.276, 0.24, 0, PI * 0.49), () => s.hoop(O, 0.238, 0.018, r.metal, Mat.Brass, 13, 4));
   }
 }
 
 function ironwork(s: Sculpt, r: Region, map: number) {
-  const vent = map === 5;
+  const vent = map === RegionId.AshenFoundry;
   s.box([0, 0.096, 0.032], [0.507, 0.246, 0.332], r.roof, Mat.Metal, 0.036);
   if (vent) {
     s.box([0, 0.222, 0.032], [0.406, 0.016, 0.257], r.light, Mat.Hot);
@@ -97,31 +103,32 @@ function ironwork(s: Sculpt, r: Region, map: number) {
  * the origin lies on its surface, and the walkable deck stays clear. */
 export function bankDetail(s: Sculpt, map: number, r: Region, seed: number) {
   const rng = random(0xb153 + seed * 31 + map);
-  if (map === 4) {
+  if (map === RegionId.FrostveilPass) {
     if (rng() > 0.317) frost(s, rng);
     return;
   }
-  if (map === 5 || map === 8) {
+  if (map === RegionId.AshenFoundry || map === RegionId.CrownOfChains) {
     if (seed % 4 === 1) ironwork(s, r, map);
     else if (rng() < 0.54) boulder(s, [0, -0.209, 0.108], 0.351 + rng() * 0.15, r.roof, seed);
     return;
   }
-  if (map === 3 || map === 7 || map === 9) {
+  if (map === RegionId.LanternQuarry || map === RegionId.HollowObservatory || map === RegionId.RiftNexus) {
     if (rng() < 0.436) {
       boulder(s, [0, -0.115, 0.208], 0.287, blend(r.roof, r.stone, 0.311), seed);
       crystals(s, map, r, rng);
     }
     return;
   }
-  if (map === 2 && seed % 5 === 1) {
+  if (map === RegionId.BrasswaterMill && seed % 5 === 1) {
     ironwork(s, r, map);
     return;
   }
-  const lilyColor = map === 1 ? 0xe589b5 : map === 6 ? 0xd6e8fe : 0xffdd9d;
+  const lilyColor =
+    map === RegionId.VerdantRuins ? 0xe589b5 : map === RegionId.GalehookIsles ? 0xd6e8fe : 0xffdd9d;
   const foliage = blend(r.tree, r.turf, 0.328);
   if (rng() < 0.514) tuft(s, [0.116, -0.267, -0.224], foliage, 0.258 + rng() * 0.271, seed);
   if (rng() < 0.384) boulder(s, [0.121, -0.183, 0.136], 0.259 + rng() * 0.219, blend(r.stone, r.roof), seed);
-  if (rng() < (map === 1 ? 0.693 : 0.274))
+  if (rng() < (map === RegionId.VerdantRuins ? 0.693 : 0.274))
     lily(s, [0, 0.021 + rng() * 0.008, 0.418 + rng() * 0.283], 0.177 + rng() * 0.105, rng() * TAU, lilyColor);
   if (rng() > 0.51) return;
   // Tapered reeds and leaf clusters have a small irregular lean. The base

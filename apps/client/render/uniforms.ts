@@ -1,3 +1,5 @@
+import { SpeciesId, BodyId } from '../../../packages/progression/catalog';
+import { FacilityId } from '../../../packages/content/facilities';
 import {
   Mat,
   O,
@@ -53,8 +55,8 @@ interface Livery {
 function palette(a: CastMember): Livery {
   const { appearance: v, id } = a;
   const dye = color(v.dye);
-  const stocky = v.body === 2,
-    slim = v.body === 1;
+  const stocky = v.body === BodyId.Broad,
+    slim = v.body === BodyId.Slender;
   const trim = color(v.trim),
     seam = blend(dye, ink, 0.61),
     lining = blend(dye, 0xf8c87a, 0.37);
@@ -114,9 +116,9 @@ function palette(a: CastMember): Livery {
     ][id],
     shirt,
     slim,
-    metal: v.species === 4,
+    metal: v.species === SpeciesId.Construct,
     stocky,
-    fur: v.species === 3,
+    fur: v.species === SpeciesId.Beastfolk,
   };
 }
 /** A tiny front-facing jewel, coin or fastening, turned to the local surface. */
@@ -154,10 +156,14 @@ function chain(s: Sculpt, a: V, b: V, fall: number, r: number, c: number) {
 }
 function coat(s: Sculpt, p: Livery) {
   const { id, dye, lining, velvet, seam: shade, trim, skin, waist: w, shoulders: r, slim, stocky, metal } = p;
-  const runic = id === 3,
-    plated = metal || id === 7;
+  const runic = id === FacilityId.RuneLaboratory,
+    plated = metal || id === FacilityId.Armory;
   const chest = slim ? 0.159 : stocky ? 0.167 : 0.143;
-  const lapels = id !== 1 && id !== 4 && id !== 7 && id !== 11;
+  const lapels =
+    id !== FacilityId.Blacksmith &&
+    id !== FacilityId.TrainingGrounds &&
+    id !== FacilityId.Armory &&
+    id !== FacilityId.DefenseWorkshop;
   const profile: Cut[] = [
     [-0.143, 0.177, 0.125],
     [-0.068, 0.173, 0.123],
@@ -171,7 +177,14 @@ function coat(s: Sculpt, p: Livery) {
     [0.461, 0.079, 0.077, 0.009],
     [0.473, 0.047, 0.046, 0.006],
   ];
-  const main = id === 1 ? 0x653328 : id === 7 ? 0x465575 : id === 9 ? 0x892d48 : dye;
+  const main =
+    id === FacilityId.Blacksmith
+      ? 0x653328
+      : id === FacilityId.Armory
+        ? 0x465575
+        : id === FacilityId.Marketplace
+          ? 0x892d48
+          : dye;
   const jacket = (u: number, v: number, p: V) => {
     const t = cos(u * TAU),
       pattern = cos(v * 43 + u * 23);
@@ -200,7 +213,7 @@ function coat(s: Sculpt, p: Livery) {
     metal ? Mat.Brass : Mat.Skin,
     20,
   );
-  if (id === 1) {
+  if (id === FacilityId.Blacksmith) {
     // The split apron and its reinforced straps sit proud of the linen.
     shape(
       s,
@@ -259,8 +272,18 @@ function coat(s: Sculpt, p: Livery) {
       s.rod([x, 0.234, 0.182], [x + 0.013, 0.268 + i * 0.009, 0.197], 0.005, steel, Mat.Metal, 0.003);
     }
   } else {
-    const c = metal ? trim : id === 4 ? 0xd4ac84 : id === 9 ? linen : shade;
-    const collarHeight = metal ? 0.531 : id === 0 || id === 2 || id === 8 ? 0.518 : 0.486;
+    const c = metal
+      ? trim
+      : id === FacilityId.TrainingGrounds
+        ? 0xd4ac84
+        : id === FacilityId.Marketplace
+          ? linen
+          : shade;
+    const collarHeight = metal
+      ? 0.531
+      : id === FacilityId.GreatHall || id === FacilityId.ArcaneLibrary || id === FacilityId.PortalChamber
+        ? 0.518
+        : 0.486;
     // Turned collar with a high back and dipped front.
     const roll = (u: number, v: number): V => {
       const a = u * TAU,
@@ -281,9 +304,16 @@ function coat(s: Sculpt, p: Livery) {
     );
     piping(s, 23, (t) => roll(t, 0.973), metal ? 0.009 : 0.004, trim);
     if (lapels) {
-      const cravat = id === 0 || id === 2 || id === 9;
-      const lapel = id === 9 ? dye : id === 8 ? 0x2f7092 : p.mantle;
-      const placket = id === 9 || id === 6 || id === 0 ? linen : id === 10 ? 0xd5833e : lining;
+      const cravat =
+        id === FacilityId.GreatHall || id === FacilityId.ArcaneLibrary || id === FacilityId.Marketplace;
+      const lapel =
+        id === FacilityId.Marketplace ? dye : id === FacilityId.PortalChamber ? 0x2f7092 : p.mantle;
+      const placket =
+        id === FacilityId.Marketplace || id === FacilityId.TrophyHall || id === FacilityId.GreatHall
+          ? linen
+          : id === FacilityId.Vault
+            ? 0xd5833e
+            : lining;
       const undercoat = (u: number, v: number, extra = 0, padding = 0): V => {
         const a = (u - 0.5) * (0.065 + 0.96 * v) + extra;
         const [y, rx, rz, z] = seam(profile, 0.272 + v * 0.634);
@@ -304,9 +334,9 @@ function coat(s: Sculpt, p: Livery) {
         };
         s.patch(5, 14, lapelEdge, (u) => tint(lapel, 0.814 + 0.278 * sin(PI * u)), Mat.Cloth);
         for (const k of [0.017, 0.981]) piping(s, 17, (v) => lapelEdge(k, v), 0.003, trim);
-        if (id === 2 || id === 8 || metal)
+        if (id === FacilityId.ArcaneLibrary || id === FacilityId.PortalChamber || metal)
           piping(s, 17, (v) => lapelEdge(0.693, v), 0.004, velvet, Mat.Cloth);
-        if (id === 0 || id === 6 || id === 10)
+        if (id === FacilityId.GreatHall || id === FacilityId.TrophyHall || id === FacilityId.Vault)
           for (let i = 0; i < 4; i++) {
             const y = 0.112 + i * 0.041;
             const z = 0.127 + 0.043 * (i / 3);
@@ -335,10 +365,16 @@ function coat(s: Sculpt, p: Livery) {
           );
         }
       }
-      clasp(s, [0, 0.381, 0.191], 0.027, trim, runic ? arc : id === 9 ? 0xee385f : p.iris);
+      clasp(
+        s,
+        [0, 0.381, 0.191],
+        0.027,
+        trim,
+        runic ? arc : id === FacilityId.Marketplace ? 0xee385f : p.iris,
+      );
     }
   }
-  if (id === 4) {
+  if (id === FacilityId.TrainingGrounds) {
     const red = 0x822526;
     for (let i = 0; i < 3; i++) {
       const scarf = (u: number, v: number): V => {
@@ -352,7 +388,7 @@ function coat(s: Sculpt, p: Livery) {
       if (i === 2) piping(s, 24, (u) => scarf(u, 0.963), 0.007, trim);
     }
   }
-  if (id === 0) {
+  if (id === FacilityId.GreatHall) {
     // Braided aiguillette, two decorated shoulder epaulettes, and three service medals.
     for (let i = 0; i < 3; i++) {
       const a: V = [-0.197, 0.393, 0.097],
@@ -367,7 +403,11 @@ function coat(s: Sculpt, p: Livery) {
         clasp(s, [0, -0.026, 0], 0.012, trim, i ? 0 : 0xc53745);
       });
     }
-  } else if (id === 2 || id === 8 || id === 3) {
+  } else if (
+    id === FacilityId.ArcaneLibrary ||
+    id === FacilityId.PortalChamber ||
+    id === FacilityId.RuneLaboratory
+  ) {
     // Constellations trace the yoke and rise up the back.
     for (const d of sides) {
       for (let i = 0; i < 2; i++)
@@ -396,7 +436,7 @@ function coat(s: Sculpt, p: Livery) {
       });
       for (let i = 0; i < 3; i++) s.crystal([0, 0.092 + 0.041 * i, 0.141 + 0.009 * i], 0.012, 0.03, p.iris);
     }
-  } else if (id === 4) {
+  } else if (id === FacilityId.TrainingGrounds) {
     for (const d of sides)
       tab(
         s,
@@ -432,7 +472,7 @@ function coat(s: Sculpt, p: Livery) {
           () => s.crystal(O, 0.013, 0.067, cream, Mat.Paint),
         );
       }
-  } else if (id === 5) {
+  } else if (id === FacilityId.PetSanctuary) {
     const c = 0x8faa3d;
     for (const d of sides) {
       chain(s, [d * 0.113, 0.414, 0.09], [0, 0.289, 0.207], 0.026, 0.004, trim);
@@ -457,7 +497,7 @@ function coat(s: Sculpt, p: Livery) {
     s.oval([0, 0.269, 0.211], [0.027, 0.04, 0.027], trim, Mat.Brass, 10, 7);
     s.oval([0, 0.29, 0.211], [0.032, 0.023, 0.032], hide, Mat.Wood, 10, 6);
     s.rod([0, 0.297, 0.211], [0.012, 0.32, 0.231], 0.004, trim, Mat.Brass);
-  } else if (id === 7) {
+  } else if (id === FacilityId.Armory) {
     for (let i = 0; i < 3; i++) {
       const skirt = (u: number, v: number): V => {
         const a = (u - 0.5) * 2.436;
@@ -481,7 +521,7 @@ function coat(s: Sculpt, p: Livery) {
         trim,
       );
     clasp(s, knot, 0.031, trim, 0x409bd8);
-  } else if (id === 10) {
+  } else if (id === FacilityId.Vault) {
     for (let i = 0; i < 2; i++)
       chain(s, [-0.14, 0.287, 0.109], [0.097, 0.137, 0.129], 0.058 + 0.029 * i, 0.004, trim);
     s.group(T(0.109, 0.13, 0.136, 0.516, PI / 2), () => {
@@ -489,7 +529,7 @@ function coat(s: Sculpt, p: Livery) {
       s.cylinder([0, 0.013, 0], 0.033, 0.008, linen, Mat.Paint, 13);
       for (const d of sides) s.rod([0, 0.018, 0], [d * 0.018, 0.018, 0.018 * d * d], 0.002, ink, Mat.Metal);
     });
-  } else if (id === 11) {
+  } else if (id === FacilityId.DefenseWorkshop) {
     for (const d of sides) {
       const h: V = [0.131 * d, 0.298, 0.143];
       tab(
@@ -513,12 +553,17 @@ function coat(s: Sculpt, p: Livery) {
 }
 
 function fullRobe(id: number) {
-  return id === 2 || id === 3 || id === 6 || id === 8;
+  return (
+    id === FacilityId.ArcaneLibrary ||
+    id === FacilityId.RuneLaboratory ||
+    id === FacilityId.TrophyHall ||
+    id === FacilityId.PortalChamber
+  );
 }
 
 function tails(s: Sculpt, p: Livery) {
   const { id, trim, stocky, metal } = p;
-  const chest = id === 1;
+  const chest = id === FacilityId.Blacksmith;
   const long = fullRobe(id);
   const length = [0.472, 0.522, 0.836, 0.718, 0.336, 0.284, 0.786, 0.32, 0.852, 0.576, 0.373, 0.296][id];
   const w = stocky ? 0.208 : p.slim ? 0.172 : 0.189;
@@ -637,7 +682,11 @@ function breeches(s: Sculpt, p: Livery, d: number) {
       13,
       ([x, y, z], a, v) => [x + 0.005 * sin(4 * a + 8 * v), y, z],
     );
-    if (p.id === 4 || p.id === 7 || p.id === 11)
+    if (
+      p.id === FacilityId.TrainingGrounds ||
+      p.id === FacilityId.Armory ||
+      p.id === FacilityId.DefenseWorkshop
+    )
       s.lathe(
         [0, 0.438, 0],
         [
@@ -652,7 +701,7 @@ function breeches(s: Sculpt, p: Livery, d: number) {
       );
   });
   s.bind(left ? J.shinL : J.shinR, () => {
-    const boot = p.metal ? 0x463839 : p.id === 4 ? 0x482729 : 0x492626;
+    const boot = p.metal ? 0x463839 : p.id === FacilityId.TrainingGrounds ? 0x482729 : 0x492626;
     s.lathe(
       O,
       [
@@ -683,9 +732,9 @@ function breeches(s: Sculpt, p: Livery, d: number) {
         true,
       );
     }
-    if (p.metal || p.id === 7) {
+    if (p.metal || p.id === FacilityId.Armory) {
       s.oval([0, 0.073, 0.031], [0.084, 0.166, 0.064], p.metal ? p.trim : steel, Mat.Metal, 9, 6);
-    } else if (p.id === 4 && s.detail)
+    } else if (p.id === FacilityId.TrainingGrounds && s.detail)
       for (let i = 0; i < 8; i++) {
         const y = 0.167 + i * 0.063;
         const r = 0.089 - (i / 8) ** 2 * 0.038;
@@ -726,13 +775,18 @@ function legs(s: Sculpt, p: Livery, d: number) {
       12,
       true,
     );
-    if (p.metal || p.id === 7 || p.id === 1)
+    if (p.metal || p.id === FacilityId.Armory || p.id === FacilityId.Blacksmith)
       s.oval([0, -0.043, 0.119], [0.067, 0.041, 0.067], tint(p.trim, 0.66), Mat.Metal, 9, 5);
   });
 }
 function hand(s: Sculpt, p: Livery, d: number, open: boolean) {
   const { id, skin, metal } = p;
-  const glove = id === 1 || id === 7 || id === 11 || id === 4 || id === 0;
+  const glove =
+    id === FacilityId.Blacksmith ||
+    id === FacilityId.Armory ||
+    id === FacilityId.DefenseWorkshop ||
+    id === FacilityId.TrainingGrounds ||
+    id === FacilityId.GreatHall;
   const c = glove ? hide : skin;
   const mat = metal ? Mat.Brass : glove ? Mat.Wood : Mat.Skin;
   if (!s.detail) {
@@ -846,9 +900,11 @@ function hand(s: Sculpt, p: Livery, d: number, open: boolean) {
 function arms(s: Sculpt, p: Livery, d: number) {
   const left = d < 0;
   const { id, trim, shirt, metal, stocky } = p;
-  const bare = id === 1 || id === 4;
-  const puff = id === 9 || id === 5 || id === 6;
-  const wide = id === 2 || id === 8 || id === 3;
+  const bare = id === FacilityId.Blacksmith || id === FacilityId.TrainingGrounds;
+  const puff =
+    id === FacilityId.Marketplace || id === FacilityId.PetSanctuary || id === FacilityId.TrophyHall;
+  const wide =
+    id === FacilityId.ArcaneLibrary || id === FacilityId.PortalChamber || id === FacilityId.RuneLaboratory;
   s.bind(left ? J.left : J.right, () => {
     const profile: Cut[] = [
       [-0.232, 0.008, 0.007],
@@ -956,7 +1012,7 @@ function arms(s: Sculpt, p: Livery, d: number) {
       );
       for (let i = 0; i < 6; i++)
         bolt(s, [0.111 * sin((i * TAU) / 6), 0.428, 0.104 * cos((i * TAU) / 6)], 0.009, trim);
-      if (id === 4)
+      if (id === FacilityId.TrainingGrounds)
         for (let i = 0; i < 3; i++)
           s.lathe(
             [0, 0.541 + 0.103 * i, 0],
@@ -971,7 +1027,7 @@ function arms(s: Sculpt, p: Livery, d: number) {
             false,
           );
     }
-    if (puff || id === 11) {
+    if (puff || id === FacilityId.DefenseWorkshop) {
       s.lathe(
         [0, 0.812, 0],
         [
@@ -1002,7 +1058,7 @@ function arms(s: Sculpt, p: Livery, d: number) {
   });
   if (!bare && !puff) {
     s.bind(left ? J.armourL : J.armourR, () => {
-      const hard = id === 0 || id === 7 || metal;
+      const hard = id === FacilityId.GreatHall || id === FacilityId.Armory || metal;
       const shoulder = hard ? blend(p.dye, steel, 0.232) : p.mantle;
       const cap = (u: number, v: number): V => {
         const a = TAU * u,
@@ -1012,20 +1068,25 @@ function arms(s: Sculpt, p: Livery, d: number) {
       s.patch(23, 9, cap, (_u, v) => tint(shoulder, 1.118 - 0.297 * v), hard ? Mat.Metal : Mat.Cloth, true);
       piping(s, 23, (u) => cap(u, 0.969), 0.008, trim);
       if (hard) piping(s, 23, (u) => cap(u, 0.682), 0.005, trim);
-      if (id === 0 && s.detail)
+      if (id === FacilityId.GreatHall && s.detail)
         for (let j = 0; j < 12; j++) {
           const t = j / 11;
           const a = cap(d * t * 0.531, 1);
           const b = sum(a, [d * (0.03 + 0.032 * sin(PI * t)), -0.063 - 0.021 * sin(t * PI), 0.003]);
           s.rod(a, b, 0.006, j % 2 ? trim : gold, Mat.Brass, 0.008, 6);
         }
-      if (id === 7 || metal) {
+      if (id === FacilityId.Armory || metal) {
         for (let i = -1; i <= 1; i++) s.crystal([d * 0.092, 0.056, 0.048 * i], 0.021, 0.067, trim, Mat.Brass);
       }
     });
   }
   s.bind(left ? J.foreL : J.foreR, () => {
-    const c = bare || id === 5 || id === 9 ? p.skin : id === 11 ? hide : shirt;
+    const c =
+      bare || id === FacilityId.PetSanctuary || id === FacilityId.Marketplace
+        ? p.skin
+        : id === FacilityId.DefenseWorkshop
+          ? hide
+          : shirt;
     s.lathe(
       O,
       [
@@ -1047,7 +1108,12 @@ function arms(s: Sculpt, p: Livery, d: number) {
     s.oval(
       [0, 0.932, 0],
       [0.039, 0.109, 0.039],
-      id === 1 || id === 7 || id === 11 || id === 0 ? hide : p.skin,
+      id === FacilityId.Blacksmith ||
+        id === FacilityId.Armory ||
+        id === FacilityId.DefenseWorkshop ||
+        id === FacilityId.GreatHall
+        ? hide
+        : p.skin,
       metal ? Mat.Brass : Mat.Skin,
       11,
       6,
@@ -1098,8 +1164,12 @@ function arms(s: Sculpt, p: Livery, d: number) {
       };
       s.patch(18, 5, cut, (u, v) => tint(p.mantle, 0.743 + 0.182 * sin(6 * TAU * u + v)), Mat.Cloth, true);
       for (const v of [0.878, 0.984]) piping(s, 18, (u) => cut(u, v), 0.005, trim);
-    } else if (id === 9 || id === 5 || id === 4) {
-      const n = id === 4 ? 8 : 3;
+    } else if (
+      id === FacilityId.Marketplace ||
+      id === FacilityId.PetSanctuary ||
+      id === FacilityId.TrainingGrounds
+    ) {
+      const n = id === FacilityId.TrainingGrounds ? 8 : 3;
       for (let i = 0; i < n; i++) {
         const k = i / n,
           r = 0.076 - 0.032 * k;
@@ -1109,15 +1179,15 @@ function arms(s: Sculpt, p: Livery, d: number) {
             [0, r],
             [0.719 / n, r - 0.024 / n],
           ],
-          id === 4 ? (i % 2 ? 0xe6bf8f : linen) : i === 1 ? p.cuff : trim,
-          id === 4 ? Mat.Cloth : Mat.Brass,
+          id === FacilityId.TrainingGrounds ? (i % 2 ? 0xe6bf8f : linen) : i === 1 ? p.cuff : trim,
+          id === FacilityId.TrainingGrounds ? Mat.Cloth : Mat.Brass,
           12,
           true,
           false,
         );
       }
     } else {
-      const mat = metal || id === 7 ? Mat.Metal : Mat.Wood;
+      const mat = metal || id === FacilityId.Armory ? Mat.Metal : Mat.Wood;
       s.lathe(
         O,
         [
@@ -1157,17 +1227,20 @@ function arms(s: Sculpt, p: Livery, d: number) {
 /** The distant silhouette swaps facial topology for a handful of broad shapes. */
 function distant(s: Sculpt, p: Livery) {
   s.oval([0, -0.008, 0.006], [0.089, 0.117, 0.091], p.skin, p.metal ? Mat.Brass : Mat.Skin, 9, 6);
-  if (!p.metal && p.id !== 6) s.oval([0, 0.069, -0.031], [0.103, 0.079, 0.117], p.hair, Mat.Fur, 9, 5);
-  if (p.id === 1 || p.id === 6) s.crystal([0, -0.108, 0.069], 0.116, 0.277, p.hair, Mat.Fur);
+  if (!p.metal && p.id !== FacilityId.TrophyHall)
+    s.oval([0, 0.069, -0.031], [0.103, 0.079, 0.117], p.hair, Mat.Fur, 9, 5);
+  if (p.id === FacilityId.Blacksmith || p.id === FacilityId.TrophyHall)
+    s.crystal([0, -0.108, 0.069], 0.116, 0.277, p.hair, Mat.Fur);
   if (p.fur) for (const d of sides) s.crystal([d * 0.077, 0.096, 0], 0.05, 0.17, p.skin, Mat.Fur);
-  if (p.id === 2 || p.id === 8) s.oval([0, -0.061, -0.092], [0.107, 0.194, 0.069], p.hair, Mat.Fur, 9, 5);
+  if (p.id === FacilityId.ArcaneLibrary || p.id === FacilityId.PortalChamber)
+    s.oval([0, -0.061, -0.092], [0.107, 0.194, 0.069], p.hair, Mat.Fur, 9, 5);
   for (const d of sides)
     s.oval([0.032 * d, 0, 0.095], [0.014, 0.009, 0.004], p.iris, p.metal ? Mat.Light : Mat.Paint, 6, 4);
 }
 export function staffModel(s: Sculpt, a: CastMember, withTools = true) {
   const p = palette(a);
   s.bind(J.head, () => {
-    if (s.detail) head(s, a.appearance, a.id === 11 ? 2 : 0, a.id);
+    if (s.detail) head(s, a.appearance, a.id === FacilityId.DefenseWorkshop ? 2 : 0, a.id);
     else distant(s, p);
   });
   s.bind(J.torso, () => coat(s, p));

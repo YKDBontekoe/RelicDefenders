@@ -21,7 +21,16 @@ import {
   BookMarked,
   ShieldHalf,
 } from 'lucide-preact';
-import { abilities, classes, defenses, featured, maps, modes, weapons } from '../../../packages/content';
+import {
+  nativeTools,
+  abilities,
+  classes,
+  defenses,
+  featured,
+  maps,
+  modes,
+  weapons,
+} from '../../../packages/content';
 import {
   campaignAccess,
   nextCampaign,
@@ -296,7 +305,7 @@ export function CreateHero() {
             <div class="kicker classLabel">Starting weapons</div>
             {hero.weapons.map((i) => (
               <div class="row classGun">
-                <Art sheet="equipment" n={i} />
+                <Art sheet="equipment" n={weapons[i].icon} />
                 <div>
                   <b>{weapons[i].name}</b>
                   <small>
@@ -307,8 +316,8 @@ export function CreateHero() {
             ))}
             <div class="kicker classLabel">Defenses</div>
             <div class="row startingDefenses">
-              {[0, 1, 2, 3].map((i) => (
-                <Art sheet="defenses" n={c * 4 + i} title={defenses[c * 4 + i].name} />
+              {nativeTools('defense', c).map((id) => (
+                <Art sheet="defenses" n={id} title={defenses[id].name} />
               ))}
             </div>
             {!p.heroes.length && (

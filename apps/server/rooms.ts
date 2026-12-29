@@ -1,12 +1,12 @@
+import { ModeId } from '../../packages/content/ids';
 import { MessageBudget } from './security';
 import { RuleError } from '../../packages/progression/loot';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { Room, matchMaker, type Client, type AuthContext, CloseCode } from '@colyseus/core';
 import { encode } from '@msgpack/msgpack';
 import { z } from 'zod';
-import { daily } from '../../packages/content';
+import { daily, roomLimit } from '../../packages/content';
 import {
-  roomLimit,
   type Party,
   type RoomInfo,
   type RunChoice,
@@ -62,7 +62,7 @@ const signal = z.strictObject({
 /** Validate the requested run and assign server randomness. Daily runs share the UTC day seed, map and modifiers. */
 export function validateChoice(c: unknown): Config {
   const cfg = configSchema.parse({ ...(c as object), runId: randomUUID(), seed: randomInt(0xffffffff) });
-  if (cfg.mode === 5) {
+  if (cfg.mode === ModeId.DailyChallenge) {
     cfg.seed = Math.floor(Date.now() / 86400000);
     const { map, modifiers } = daily(cfg.seed);
     Object.assign(cfg, { map, modifiers });
@@ -217,7 +217,7 @@ export class Siege extends Room {
       this.disposed ||
       this.transitioning ||
       this.host.realm !== realm ||
-      this.host.config.mode !== 7 ||
+      this.host.config.mode !== ModeId.Headquarters ||
       !this.members.get(player)?.client
     )
       return;
@@ -235,7 +235,7 @@ export class Siege extends Room {
       choice: { mode, map, difficulty, modifiers, scaling },
       size: this.members.size,
       limit: roomLimit(mode),
-      phase: this.last?.phase || (mode === 7 ? 'fortress' : 'prep'),
+      phase: this.last?.phase || (mode === ModeId.Headquarters ? 'fortress' : 'prep'),
       wave: this.last?.wave || 1,
     };
   }
@@ -321,7 +321,7 @@ export class Siege extends Room {
         home: this.blocked(id, this.host.owner) ? undefined : this.home,
         voice: [...this.voice].filter((other) => !this.blocked(other, id)),
       };
-      if (this.host.config.mode === 7) this.sim.setDecor(id, data.home?.home.decor);
+      if (this.host.config.mode === ModeId.Headquarters) this.sim.setDecor(id, data.home?.home.decor);
       this.sendMessage(client, 'party', data);
     }
   }
@@ -414,7 +414,7 @@ export class Siege extends Room {
         return this.reject(c, 'Finish this encounter or leave the party first.');
       try {
         const config = validateChoice(options);
-        if (this.game.draining() && config.mode !== 7)
+        if (this.game.draining() && config.mode !== ModeId.Headquarters)
           return this.reject(c, 'Update pending. Only travel to headquarters is available.');
         const { mode, map, difficulty, modifiers, scaling } = config;
         const locked = campaignLock(this.access(), config, this.members.size > 1);
@@ -599,7 +599,7 @@ export class Siege extends Room {
   }
   private updateHome() {
     const profile = this.members.get(this.host.owner)?.profile;
-    this.home = profile && this.host.config.mode === 7 ? inspection(profile) : undefined;
+    this.home = profile && this.host.config.mode === ModeId.Headquarters ? inspection(profile) : undefined;
   }
   refresh(p: Profile, notify = false) {
     const m = this.members.get(p.id);
@@ -613,7 +613,7 @@ export class Siege extends Room {
       if (this.phaseEnded && m.client) this.full.add(m.client);
     }
     let homeChanged = false;
-    if (this.host.config.mode === 7 && !this.transitioning) {
+    if (this.host.config.mode === ModeId.Headquarters && !this.transitioning) {
       this.sim.updateDeck(p.id, toLoadout(p));
       if (p.id === this.host.owner) {
         const previous = this.home;
@@ -626,7 +626,11 @@ export class Siege extends Room {
   private vote(c: Client, yes: boolean) {
     const vote = this.proposal;
     if (!vote || this.transitioning) return;
-    if (!yes || (this.game.draining() && vote.choice.mode !== 7) || vote.expires <= Date.now()) {
+    if (
+      !yes ||
+      (this.game.draining() && vote.choice.mode !== ModeId.Headquarters) ||
+      vote.expires <= Date.now()
+    ) {
       this.proposal = undefined;
       this.party();
       return;
@@ -661,7 +665,7 @@ export class Siege extends Room {
       );
       if (
         this.disposed ||
-        (config.mode !== 7 && (this.game.draining() || epoch !== this.travelEpoch)) ||
+        (config.mode !== ModeId.Headquarters && (this.game.draining() || epoch !== this.travelEpoch)) ||
         this.commits.size ||
         profiles.length > roomLimit(config.mode) ||
         profiles.length !== this.members.size ||
@@ -757,7 +761,7 @@ export class Siege extends Room {
     // The victory snapshot waits for outstanding writes. A held reward can
     // recover later without another phase change, so republish shared
     // access when settlement succeeds, including on recovery.
-    if (reward.config.mode === 0 && reward.result === 'victory') this.party();
+    if (reward.config.mode === ModeId.Campaign && reward.result === 'victory') this.party();
     const { key, result, xp, gold, crystals, essence, valor } = reward;
     m.receipts.push({ key, result, xp, gold, crystals, essence, valor, count: reward.loot.length });
   }
@@ -778,11 +782,13 @@ export class Siege extends Room {
   updateMaintenance(now = Date.now()) {
     if (this.disposed) return;
     const draining = this.game.draining();
-    const eligible = draining && (this.host.config.mode === 7 || this.phaseEnded || this.sim.beforeFirstWave);
+    const eligible =
+      draining &&
+      (this.host.config.mode === ModeId.Headquarters || this.phaseEnded || this.sim.beforeFirstWave);
     if (this.maintenance === draining && eligible === (this.closeAt !== undefined)) return;
     if (draining && !this.maintenance) {
       this.travelEpoch++;
-      if (this.proposal?.choice.mode !== 7) this.proposal = undefined;
+      if (this.proposal?.choice.mode !== ModeId.Headquarters) this.proposal = undefined;
     }
     this.maintenance = draining;
     this.closeAt = eligible ? now + 60_000 : undefined;

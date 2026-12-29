@@ -1,3 +1,4 @@
+import { ClassId, WeaponId } from '../../../packages/content/ids';
 import { abilities } from '../../../packages/content/abilities';
 import type { DisplayHero } from './api';
 import type { Gesture } from './showcase';
@@ -128,9 +129,9 @@ function hold(
   const ready = action.ready ?? Number(!!action.aim);
   const lift = gesture?.lift ?? 0;
   const inset = gesture?.inset ?? 0;
-  const gun = id < 5 || id === 6 || id === 14;
-  const bow = id === 5;
-  const magic = id === 7 || id === 8;
+  const gun = id < WeaponId.Bow || id === WeaponId.Crossbow || id === WeaponId.GrenadeLauncher;
+  const bow = id === WeaponId.Bow;
+  const magic = id === WeaponId.Staff || id === WeaponId.Wand;
   const moving = sin(t * 1.77);
   let weapon: M, offhand: V;
   let secondary: M | undefined;
@@ -142,7 +143,7 @@ function hold(
       (battle ? mix(-0.724 * pitch + 0.013 - 0.112 * ready, 0.436, lowered) : resting - 0.18 * lift) +
       moving * 0.016 +
       loader * (0.411 + pitch * 0.623) -
-      kick * (id === 1 ? 0.139 : id === 4 ? 0.071 : 0.091);
+      kick * (id === WeaponId.Shotgun ? 0.139 : id === WeaponId.RocketLauncher ? 0.071 : 0.091);
     const grip: V = battle
       ? [
           0.172 + 0.026 * ready,
@@ -150,18 +151,18 @@ function hold(
           0.219 - 0.063 * kick + 0.051 * loader,
         ]
       : [0.176 - 0.032 * lift, 0.073 + 0.086 * lift, 0.261 + 0.043 * lift];
-    const size = id === 4 ? 0.802 : battle ? 0.898 : 0.807;
+    const size = id === WeaponId.RocketLauncher ? 0.802 : battle ? 0.898 : 0.807;
     weapon = T(...lerp(grip, [0.171, 0.119, 0.289], lowered), yaw, p, -0.298 * loader, size);
     offhand = at(weapon, [0, -0.009, 0.401]);
     if (reload > 0) {
       const seat: V =
-        id === 0 || id === 2
+        id === WeaponId.AssaultRifle || id === WeaponId.SniperRifle
           ? sum([0, -0.099, 0.19], magazineOffset(reload))
-          : id === 6
+          : id === WeaponId.Crossbow
             ? [-0.081, 0.171, 0.169]
-            : id === 14 || id === 3
+            : id === WeaponId.GrenadeLauncher || id === WeaponId.Minigun
               ? [-0.157, 0.023, 0.227]
-              : id === 4
+              : id === WeaponId.RocketLauncher
                 ? [-0.154, 0.112, 0.023]
                 : [0, -0.127, 0.19];
       const grasp = clamp(min(reload, 1 - reload) / 0.255);
@@ -181,18 +182,18 @@ function hold(
       : T(0.343, 0.029 + 0.073 * lift, 0.226 + 0.03 * lift, -0.538 + 0.172 * lift, 0.126, -0.374, 0.883);
     offhand = battle ? position(weapon) : [-0.258, -0.146, 0.174];
   } else if (magic) {
-    const wand = id === 8;
+    const wand = id === WeaponId.Wand;
     const flick = sin(PI * (1 - (1 - strike) ** (wand ? 2.26 : 1.53)));
     const attacking = wand ? 0.38 * ready + 0.62 * flick : alt ? ready : max(ready * 0.39, flick);
     weapon = T(
       0.397 - (wand ? 0.221 : 0.101) * attacking + 0.031 * lowered,
-      0.102 + 0.151 * attacking + 0.021 * moving - (id === 8 ? 0.204 : 0.123) * lowered,
+      0.102 + 0.151 * attacking + 0.021 * moving - (id === WeaponId.Wand ? 0.204 : 0.123) * lowered,
       0.268 + (wand ? 0.279 : 0.183) * attacking - 0.128 * lowered,
       battle ? -0.34 : 0.34,
       battle
         ? mix(
             0.22 + (wand ? 1.145 : alt ? 0.861 : 0.698) * attacking - pitch * 0.42 - kick * 0.17,
-            id === 8 ? -2.24 : -0.151,
+            id === WeaponId.Wand ? -2.24 : -0.151,
             lowered,
           )
         : 0.014 + moving * 0.051,
@@ -210,11 +211,11 @@ function hold(
     );
   } else {
     // The title, camp and portrait have a separate, one-handed carry.
-    weapon = T(0.38, 0.092, 0.221, -0.13, id === 12 ? 0.36 : 0.52, -0.47, 0.812);
-    if (id === 9 || id === 11 || id === 12) {
-      if (id === 9)
+    weapon = T(0.38, 0.092, 0.221, -0.13, id === WeaponId.Hammer ? 0.36 : 0.52, -0.47, 0.812);
+    if (id === WeaponId.Greatsword || id === WeaponId.Scythe || id === WeaponId.Hammer) {
+      if (id === WeaponId.Greatsword)
         weapon = T(0.282, 0.063 + 0.035 * lift, 0.323, -0.228 + 0.117 * lift, -0.258, PI + 0.148, 0.783);
-      if (id === 11)
+      if (id === WeaponId.Scythe)
         weapon = T(
           0.386 - 0.021 * lift,
           0.046 + 0.041 * lift,
@@ -224,8 +225,8 @@ function hold(
           -0.279 + 0.235 * inset,
           0.817,
         );
-      offhand = id === 9 ? [-0.236, -0.078, 0.124] : [-0.277, -0.14, 0.153];
-    } else if (id === 13) {
+      offhand = id === WeaponId.Greatsword ? [-0.236, -0.078, 0.124] : [-0.277, -0.14, 0.153];
+    } else if (id === WeaponId.SwordAndShield) {
       offhand = [-0.374, 0.085, 0.276];
       secondary = T(...offhand, -0.417, -0.19, 0.12 * moving, 0.921);
     } else {
@@ -288,8 +289,8 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     reload = action.reload ?? 0,
     kick = action.kick ?? 0;
   const drawing = clamp((action.draw ?? 0) / 22);
-  const handle = weapon < 5 || weapon === 6 || weapon === 14;
-  const ranged = handle || weapon === 5;
+  const handle = weapon < WeaponId.Bow || weapon === WeaponId.Crossbow || weapon === WeaponId.GrenadeLauncher;
+  const ranged = handle || weapon === WeaponId.Bow;
   // A kneeling shooter cannot point a full-length barrel as far down
   // as a standing hero. Only the displayed pose has this limit.
   const pitch = clamp(
@@ -349,7 +350,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     bob -
     (cut?.sink ?? 0) -
     (release?.[3] ?? 0) * lift -
-    (id === 4 ? 0.04 : 0) -
+    (id === ClassId.Reaper ? 0.04 : 0) -
     (action.battle ? 0.061 * (1 - lowered) : 0) +
     0.006 * sin(t * 1.57);
   const hipY = fall ? 0.469 : mix(mix(standing - 0.158 * landing, 0.659, dash), 0.377, slide);
@@ -372,7 +373,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
   const cheer = action.celebrate ? clamp(0.65 + 0.43 * sin(t * 4)) : 0;
   const raiseHand = cheer > 0 && a.celebration !== 2;
   const twist = action.battle
-    ? weapon === 5
+    ? weapon === WeaponId.Bow
       ? 0.563
       : handle
         ? 0.364
@@ -446,7 +447,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
   // A shoulder-height orbit repeatedly occludes the face in the roster. Keep
   // the stones below the collarbone in portraits, including the still pose.
   const device =
-    id === 2
+    id === ClassId.Engineer
       ? T(0, 0.212, -0.302, 0, 0, -t * 0.96)
       : gesture
         ? T(0, 0.146, -0.032, t * 1.09 + 0.723)
@@ -469,7 +470,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
       pose.secondary[11] += reach;
     }
   }
-  if ((fall || slide) && (weapon === 11 || weapon === 7)) {
+  if ((fall || slide) && (weapon === WeaponId.Scythe || weapon === WeaponId.Staff)) {
     // Lift a long haft just enough for the ferrule to clear the floor.
     const heel = at(torso, at(pose.weapon, [0, -1.009, 0]));
     const lift = max(0, 0.035 - heel[1]) / torso[5];
@@ -481,22 +482,23 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     left = pose.offhand;
   const handPose: HandPose = handle
     ? 'gun'
-    : weapon === 7 || weapon === 8
+    : weapon === WeaponId.Staff || weapon === WeaponId.Wand
       ? 'spell'
-      : (!action.battle && weapon === 5) ||
-          ((!action.battle || lowered > 0.382) && [9, 11, 12].includes(weapon))
+      : (!action.battle && weapon === WeaponId.Bow) ||
+          ((!action.battle || lowered > 0.382) &&
+            ([WeaponId.Greatsword, WeaponId.Scythe, WeaponId.Hammer] as number[]).includes(weapon))
         ? 'free'
         : 'grip';
   if (handPose === 'free') left = sum(left, [-0.011 * sin(t * 1.351), 0.009 * breath, 0.012 * sin(t * 1.37)]);
-  const bowInLeft = weapon === 5 && action.battle;
+  const bowInLeft = weapon === WeaponId.Bow && action.battle;
   if (bowInLeft) {
     // The string snaps forward before the fingers leave the cheek.
     const follow = clamp((action.charge ?? 0) / 22) * clamp(1 - (action.shotAge ?? 2) / 0.172);
     right = at(pose.weapon, stringGrip(max(drawing, follow)));
   }
-  const shoulderSpan = id === 0 ? 0.228 : id === 5 ? 0.223 : 0.192;
+  const shoulderSpan = id === ClassId.Vanguard ? 0.228 : id === ClassId.Alchemist ? 0.223 : 0.192;
   if (action.battle && (ranged || (cut && !cut.secondary))) fitGrip(pose.weapon, left, right, shoulderSpan);
-  if (!action.battle && idle === 1 && weapon === 7) left = sum(left, [-0.021, 0.067, 0.042]);
+  if (!action.battle && idle === 1 && weapon === WeaponId.Staff) left = sum(left, [-0.021, 0.067, 0.042]);
   if (handsDown) {
     right = [0.273, -0.231, 0.287];
     left = [-0.345, -0.25, 0.285];
@@ -590,7 +592,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     const shoulder = at(torso, [side * shoulderSpan, 0.356, 0]);
     const hand = at(torso, l ? left : right);
     const pole: V =
-      weapon === 5 && action.battle
+      weapon === WeaponId.Bow && action.battle
         ? l
           ? [-1, 0.048, -0.742]
           : [1, -0.15, -0.26]
@@ -606,7 +608,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
       multiply(
         torso,
         T(
-          side * (id === 0 ? 0.224 : id === 5 ? 0.221 : 0.197),
+          side * (id === ClassId.Vanguard ? 0.224 : id === ClassId.Alchemist ? 0.221 : 0.197),
           0.38,
           0,
           0,
@@ -615,12 +617,15 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
         ),
       ),
     );
-    set(l ? J.foreL : J.foreR, segment(elbow, hand, id === 2 || id === 3 ? 0.846 : 1));
+    set(
+      l ? J.foreL : J.foreR,
+      segment(elbow, hand, id === ClassId.Engineer || id === ClassId.Huntress ? 0.846 : 1),
+    );
     const raised = raiseHand && (bowInLeft ? !l : l);
     if (!handsDown && !raised && (!l || (handPose !== 'free' && handPose !== 'spell'))) {
       const socket = l && pose.secondary ? pose.secondary : pose.weapon;
       const norm = Math.hypot(socket[1], socket[5], socket[9]);
-      const inverted = weapon === 9 && !action.battle;
+      const inverted = weapon === WeaponId.Greatsword && !action.battle;
       const offset = handle ? (l ? -0.081 : 0.116) : 0;
       const grip = multiply(
         multiply(torso, socket),
@@ -667,7 +672,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
     );
     if (pose.secondary && !raiseHand) {
       secondary = multiply(multiply(base, torso), pose.secondary);
-      if (weapon === 13)
+      if (weapon === WeaponId.SwordAndShield)
         stage.draw(
           'guard' + a.dye + a.trim,
           (s) => shield(s, color(a.dye), color(a.trim), arc, 0.84),
@@ -678,7 +683,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
         );
       else drawWeapon(stage, secondary, weapon, hero.element, hero.skin, opacity, action.detail);
     }
-    if (id === 1 && !action.battle && !cheer) {
+    if (id === ClassId.Arcanist && !action.battle && !cheer) {
       const p = at(matrices[J.handL], [0, 0.126 + 0.016 * sin(t * 2), 0]);
       stage.draw(
         'orison',

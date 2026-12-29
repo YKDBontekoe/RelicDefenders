@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { Stage } from './pipeline';
 import type { Layout } from '../../../packages/content/layout';
 import type { Region } from './regions';
@@ -371,8 +372,8 @@ export function castle(s: Sculpt, r: Region, seed = 1, crystal = true) {
 export function alpineRange(s: Sculpt, r: Region, map: number, b: number) {
   const rand = random(0x71bc + map);
   const rock = blend(r.roof, 0x44496e, 0.637);
-  const frost = map === 4 || map === 6;
-  const ash = map === 3 || map === 5 || map === 9;
+  const frost = map === RegionId.FrostveilPass || map === RegionId.GalehookIsles;
+  const ash = map === RegionId.LanternQuarry || map === RegionId.AshenFoundry || map === RegionId.RiftNexus;
   const snow = ash ? blend(r.light, rock, 0.688) : 0xe9f3ff;
   for (let layer = 0; layer < 2; layer++) {
     const count = layer ? 161 : 213;
@@ -429,7 +430,15 @@ export function horizon(stage: Stage, r: Region, map: number, b: number, camp = 
         const h = d * (0.165 + 0.122 * rng());
         const w = d * (0.087 + 0.102 * rng());
         const p: V = [sin(a) * d, -0.113 * d - 8, cos(a) * d];
-        rockSpire(s, p, w, h + 6, blend(r.roof, 0x374268, 0.42), map === 4 || map === 6 || i % 4 === 0, i);
+        rockSpire(
+          s,
+          p,
+          w,
+          h + 6,
+          blend(r.roof, 0x374268, 0.42),
+          map === RegionId.FrostveilPass || map === RegionId.GalehookIsles || i % 4 === 0,
+          i,
+        );
       }
       for (let i = 0; i < 22; i++) {
         const a = (TAU * i) / 22;
@@ -440,7 +449,7 @@ export function horizon(stage: Stage, r: Region, map: number, b: number, camp = 
           7 + rng() * 8,
           7 + 10 * rng(),
           blend(r.tree, r.roof, 0.56),
-          map === 4,
+          map === RegionId.FrostveilPass,
           77 + i,
         );
       }
@@ -450,15 +459,15 @@ export function horizon(stage: Stage, r: Region, map: number, b: number, camp = 
     1,
     'backdrop',
   );
-  if (camp || map === 0 || map === 10) {
+  if (camp || map === RegionId.EmberfallKeep || map === RegionId.Headquarters) {
     // At Emberfall the elevated north gate hides a small keep directly
     // behind it. Offset the citadel to the east of the portal silhouette.
     const d = camp ? 51 : b + 23;
-    const x = camp ? -2 : map === 0 ? 18.9 : -0.446 * d;
+    const x = camp ? -2 : map === RegionId.EmberfallKeep ? 18.9 : -0.446 * d;
     stage.draw(
       prefix + 'castle',
       (s) => castle(s, r, map),
-      T(x, camp ? -1 : 5.193, d, 0.455, 0, 0, camp ? 0.821 : map === 0 ? 2.094 : 1.17),
+      T(x, camp ? -1 : 5.193, d, 0.455, 0, 0, camp ? 0.821 : map === RegionId.EmberfallKeep ? 2.094 : 1.17),
       0xffffff,
       1,
       'backdrop',

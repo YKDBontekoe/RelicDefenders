@@ -1,3 +1,4 @@
+import { FacilityId } from '../../../packages/content/facilities';
 import type { Director } from './camera';
 import type { Environment, Stage } from './pipeline';
 import {
@@ -486,7 +487,7 @@ function books(s: Sculpt, p: V, count: number) {
 }
 function sundries(s: Sculpt, id: number, dye: number) {
   switch (id) {
-    case 0:
+    case FacilityId.GreatHall:
       feast(s);
       s.group(T(2.939, 0.052, 0.418, -0.266), () => expedition(s));
       s.group(T(-2.87, 0.052, 0.395, 0.215), () => {
@@ -502,10 +503,10 @@ function sundries(s: Sculpt, id: number, dye: number) {
         lantern(s, [-0.54, 1.054, 0.043], 0xffb664, 1.174);
       });
       break;
-    case 1:
+    case FacilityId.Blacksmith:
       forge(s);
       break;
-    case 2:
+    case FacilityId.ArcaneLibrary:
       s.group(T(2.644, 0.052, -1.774), () => libraryLadder(s));
       for (const d of sides) {
         s.group(T(2.484 * d, 0.052, 0.354, -d * 0.294), () => {
@@ -516,7 +517,7 @@ function sundries(s: Sculpt, id: number, dye: number) {
         });
       }
       break;
-    case 3:
+    case FacilityId.RuneLaboratory:
       s.group(T(-2.048, 0.052, 0.667), () => stockPot(s, 0x77c493));
       s.group(T(2.119, 0.052, 0.573, -0.144), () => {
         stall(s, 1.114, 0.873, dye);
@@ -527,7 +528,7 @@ function sundries(s: Sculpt, id: number, dye: number) {
         }
       });
       break;
-    case 4:
+    case FacilityId.TrainingGrounds:
       s.group(T(-2.09, 0.052, 0.064, 0.167), () => {
         stall(s, 1.204, 0.637, dye);
         for (const d of sides)
@@ -536,7 +537,7 @@ function sundries(s: Sculpt, id: number, dye: number) {
           );
       });
       break;
-    case 5:
+    case FacilityId.PetSanctuary:
       for (const d of sides)
         s.group(T(d * 2.345, 0.052, 1.188, d * 0.417), () => {
           s.lathe(
@@ -556,7 +557,7 @@ function sundries(s: Sculpt, id: number, dye: number) {
           s.oval([0, 0.304, 0], [0.463, 0.086, 0.467], 0xc68448, Mat.Fur, 10, 5, true, 0xf5bd71);
         });
       break;
-    case 6:
+    case FacilityId.TrophyHall:
       for (const d of sides) {
         s.group(T(d * 3.943, 0.058, 0.644, -0.322 * d), () => {
           stall(s, 1.399, 0.756, dye);
@@ -567,7 +568,7 @@ function sundries(s: Sculpt, id: number, dye: number) {
         });
       }
       break;
-    case 7:
+    case FacilityId.Armory:
       for (const j of sides) {
         const x = j * 3.779;
         for (const d of sides) {
@@ -576,7 +577,7 @@ function sundries(s: Sculpt, id: number, dye: number) {
         }
       }
       break;
-    case 8:
+    case FacilityId.PortalChamber:
       for (const d of sides) {
         s.group(T(d * 3.974, 0.052, 1.248), () => {
           s.lathe(
@@ -603,10 +604,10 @@ function sundries(s: Sculpt, id: number, dye: number) {
         });
       }
       break;
-    case 9:
+    case FacilityId.Marketplace:
       bazaar(s);
       break;
-    case 10:
+    case FacilityId.Vault:
       s.group(T(2.186, 0.052, 0.611, -0.163), () => {
         stall(s, 1.303, 0.754, 0x476267);
         s.group(T(0, 0.761, 0), () => balance(s));
@@ -616,7 +617,7 @@ function sundries(s: Sculpt, id: number, dye: number) {
         books(s, [0.139, 0.747, 0], 4);
       });
       break;
-    case 11:
+    case FacilityId.DefenseWorkshop:
       s.group(T(-2.166, 0.052, 0.336, 0.301), () => engine(s));
       s.group(T(2.095, 0.052, 0.658, -0.317), () => {
         stall(s, 1.374, 0.843, 0x396581);
@@ -717,7 +718,7 @@ export function activity(
     near && !e.low ? 1 : 0,
   );
   switch (id) {
-    case 0: {
+    case FacilityId.GreatHall: {
       if (!near) break;
       const map = multiply(root, T(2.939, 0.052, 0.418, -0.266));
       const k = (sin(t * 0.781) + 1) * 0.5;
@@ -736,7 +737,7 @@ export function activity(
       }
       break;
     }
-    case 1: {
+    case FacilityId.Blacksmith: {
       for (const d of sides) {
         const p = at(root, [d * 3.834, 2.127, 1.351]);
         fire(stage, lens, p, t + d, 0.427, !near || e.low);
@@ -750,7 +751,7 @@ export function activity(
       }
       break;
     }
-    case 2: {
+    case FacilityId.ArcaneLibrary: {
       const desk = multiply(
         root,
         T(
@@ -767,7 +768,7 @@ export function activity(
       stage.draw('scribe/page', page, multiply(desk, T(0.018, 0.138, -0.316, 0, 0, turn, 2.927)));
       break;
     }
-    case 3: {
+    case FacilityId.RuneLaboratory: {
       const p = at(root, [-2.048, 0.863, 0.667]);
       halo(stage, lens, p, 0.91, 0x37ed9f, 0.246);
       if (near) {
@@ -776,13 +777,13 @@ export function activity(
       }
       break;
     }
-    case 4: {
+    case FacilityId.TrainingGrounds: {
       const rig = multiply(root, T(2.117, 4.132, 1.351, 0, 0.097 * sin(t * 2.766), 0.149 * sin(t * 2.216)));
       stage.draw('yard/sack', hangingSack, rig);
       contact(stage, at(root, [2.12, 0.071, 1.349]), 0.413, 0.42);
       break;
     }
-    case 5: {
+    case FacilityId.PetSanctuary: {
       for (const d of sides) {
         const p = at(root, [2.345 * d, 0.422, 1.188]);
         const heading = Math.atan2(root[2], root[10]) + sin(t * 0.59) * 0.298 - d * 0.41;
@@ -798,7 +799,7 @@ export function activity(
       }
       break;
     }
-    case 6: {
+    case FacilityId.TrophyHall: {
       for (const d of sides) {
         const frame = multiply(
           root,
@@ -821,7 +822,7 @@ export function activity(
       }
       break;
     }
-    case 7: {
+    case FacilityId.Armory: {
       for (const j of sides) {
         const frame = multiply(
           root,
@@ -838,7 +839,7 @@ export function activity(
       }
       break;
     }
-    case 8: {
+    case FacilityId.PortalChamber: {
       for (const d of sides) {
         const base = at(root, [d * 3.974, 1.324, 1.248]);
         const pos = sum(base, [0, 0.703 + 0.111 * sin(1.862 * t + d), 0]);
@@ -860,7 +861,7 @@ export function activity(
       }
       break;
     }
-    case 9: {
+    case FacilityId.Marketplace: {
       const p = at(root, [2.219, 0.863, 0.822]);
       halo(stage, lens, p, 0.687, 0x9951ff, 0.296);
       if (near) {
@@ -869,11 +870,11 @@ export function activity(
       }
       break;
     }
-    case 10: {
+    case FacilityId.Vault: {
       balanceMotion(stage, lens, multiply(root, T(2.186, 0.813, 0.611, -0.163)), t);
       break;
     }
-    case 11: {
+    case FacilityId.DefenseWorkshop: {
       const machine = multiply(root, T(-2.166, 0.052, 0.336, 0.301));
       for (const d of sides) {
         const size = d < 0 ? 0.423 : 0.317;

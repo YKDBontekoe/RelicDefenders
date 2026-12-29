@@ -1,3 +1,4 @@
+import { FacilityId } from '../../../packages/content/facilities';
 import { type Sculpt, type V, Mat, O, T, sin, cos, sides, tint, blend, PI, TAU } from './sculpt';
 import { flute, piping, strand } from './tailor';
 import { cream, iron, steel, arc, cog, bolt, shield } from './weapons';
@@ -370,16 +371,16 @@ function wrench(s: Sculpt, trim: number) {
 export function props(s: Sculpt, id: number, dye: number, trim: number) {
   s.bind(handwork.main, () => {
     switch (id) {
-      case 0:
+      case FacilityId.GreatHall:
         dispatch(s, trim);
         break;
-      case 1:
+      case FacilityId.Blacksmith:
         hammer(s, trim);
         break;
-      case 2:
+      case FacilityId.ArcaneLibrary:
         book(s, dye, trim);
         break;
-      case 3: {
+      case FacilityId.RuneLaboratory: {
         s.crystal(O, 0.074, 0.249, arc);
         for (const d of sides)
           s.group(T(0, 0.139 * d, 0), () => {
@@ -388,19 +389,19 @@ export function props(s: Sculpt, id: number, dye: number, trim: number) {
           });
         break;
       }
-      case 4:
+      case FacilityId.TrainingGrounds:
         sword(s, trim);
         break;
-      case 5:
+      case FacilityId.PetSanctuary:
         clutch(s, dye, trim);
         break;
-      case 6:
+      case FacilityId.TrophyHall:
         chalice(s, trim);
         break;
-      case 7:
+      case FacilityId.Armory:
         shield(s, blend(dye, steel), trim, 0x71d7ff, 0.734);
         break;
-      case 8: {
+      case FacilityId.PortalChamber: {
         for (let i = 0; i < 2; i++)
           s.group(T(0, 0, 0, 0.436 * i, PI * 0.5 - 0.76 * i), () =>
             s.hoop(O, 0.169 - 0.027 * i, 0.009, trim, Mat.Brass, 26),
@@ -409,7 +410,7 @@ export function props(s: Sculpt, id: number, dye: number, trim: number) {
         for (const d of sides) s.rod([0, 0.062 * d, 0], [0, 0.18 * d, 0], 0.005, trim, Mat.Brass);
         break;
       }
-      case 9: {
+      case FacilityId.Marketplace: {
         s.lathe(
           O,
           [
@@ -432,20 +433,20 @@ export function props(s: Sculpt, id: number, dye: number, trim: number) {
           s.group(T(i * 0.013, 0.076, 0.008 * i, 0, 0, 0.32 * i), () => coin(s, trim));
         break;
       }
-      case 10:
+      case FacilityId.Vault:
         keys(s, trim);
         break;
-      case 11:
+      case FacilityId.DefenseWorkshop:
         wrench(s, trim);
         break;
     }
   });
   s.bind(handwork.moving, () => {
     switch (id) {
-      case 2:
+      case FacilityId.ArcaneLibrary:
         leaf(s);
         break;
-      case 3: {
+      case FacilityId.RuneLaboratory: {
         for (let i = 0; i < 4; i++) {
           const a = (i * TAU) / 4;
           s.crystal(
@@ -458,7 +459,7 @@ export function props(s: Sculpt, id: number, dye: number, trim: number) {
         s.hoop(O, 0.156, 0.004, trim, Mat.Brass, 26);
         break;
       }
-      case 8: {
+      case FacilityId.PortalChamber: {
         s.hoop(O, 0.126, 0.008, trim, Mat.Brass, 19);
         for (let i = 0; i < 9; i++) {
           const a = (TAU * i) / 9;
@@ -473,13 +474,13 @@ export function props(s: Sculpt, id: number, dye: number, trim: number) {
         }
         break;
       }
-      case 9:
+      case FacilityId.Marketplace:
         coin(s, trim);
         break;
-      case 11:
+      case FacilityId.DefenseWorkshop:
         cog(s, O, 0.084, trim, 11);
         break;
     }
   });
-  if (id === 1) s.bind(handwork.fixed, () => anvil(s, trim));
+  if (id === FacilityId.Blacksmith) s.bind(handwork.fixed, () => anvil(s, trim));
 }

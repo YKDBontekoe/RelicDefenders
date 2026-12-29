@@ -1,3 +1,4 @@
+import { DecorationId } from '../../../packages/content/props';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
 import {
@@ -178,10 +179,10 @@ function decorModel(s: Sculpt, kind: number, variant: number) {
   const c = glaze[variant] ?? glaze[0],
     cloth = dye[variant] ?? dye[0];
   switch (kind) {
-    case 0:
+    case DecorationId.Brazier:
       brazier(s, c);
       break;
-    case 1: {
+    case DecorationId.Banner: {
       s.lathe(
         O,
         [
@@ -201,7 +202,7 @@ function decorModel(s: Sculpt, kind: number, variant: number) {
       s.crystal([0, 2.677, 0], 0.083, 0.277, c);
       break;
     }
-    case 2: {
+    case DecorationId.Oak: {
       s.lathe(
         O,
         [
@@ -229,7 +230,7 @@ function decorModel(s: Sculpt, kind: number, variant: number) {
       }
       break;
     }
-    case 3: {
+    case DecorationId.Spire: {
       s.group(T(0, 0, 0, 0, 0, 0, 1, 0.61, 1), () => gemStand(s, c));
       s.lathe(
         O,
@@ -258,20 +259,20 @@ function decorModel(s: Sculpt, kind: number, variant: number) {
       s.crystal([0, 2.787, 0], 0.161, 0.562, c);
       break;
     }
-    case 4:
-    case 8:
+    case DecorationId.Statue:
+    case DecorationId.Trophy:
       gemStand(s, c);
       break;
-    case 5:
+    case DecorationId.Bench:
       bench(s, cloth);
       break;
-    case 6:
+    case DecorationId.Chest:
       chest(s, cloth, brass, c);
       break;
-    case 7:
+    case DecorationId.Crystal:
       reliquary(s, c);
       break;
-    case 9: {
+    case DecorationId.WeaponStand: {
       gemStand(s, arc);
       const id = variant,
         gun = id < 5 || id === 6 || id === 14;
@@ -295,10 +296,10 @@ function decorModel(s: Sculpt, kind: number, variant: number) {
       );
       break;
     }
-    case 10:
+    case DecorationId.RuneCircle:
       runeCircle(s, c);
       break;
-    case 11: {
+    case DecorationId.Archway: {
       ogee(s, 2.53, 1.017, 0.584, stone, brass);
       for (const d of sides) {
         s.box([d * 1.163, 0.314, 0], [0.579, 0.628, 0.742], plinth, Mat.Stone, 0.042);
@@ -372,11 +373,11 @@ export function decorate(
     undefined,
     detail,
   );
-  if (kind === 4) {
+  if (kind === DecorationId.Statue) {
     const statue = castStage(paint, [0xbf8761, 0xa9d2ec, 0x6ba798, 0xb5a6bf][variant], c, true);
     actor(statue, multiply(root, T(0, 0.691, 0, 0, 0, 0, 0.771)), { classId: 0 }, { time: 0, detail });
   }
-  if (kind === 8) {
+  if (kind === DecorationId.Trophy) {
     const trophy = castStage(paint, 0xd78f43, 0xffdb94, false);
     const mob = exhibitEnemy(variant, true, yaw);
     mob.x = pos[0];
@@ -387,7 +388,7 @@ export function decorate(
       scale: (1.048 * size) / (maps[variant]?.height ?? 4),
     });
   }
-  if (kind === 7) {
+  if (kind === DecorationId.Crystal) {
     const p = at(root, [0, 1.432 + 0.116 * sin(e.time * 2), 0]);
     paint.draw(
       'display-crystal',
@@ -408,7 +409,7 @@ export function decorate(
     band(stage, p, 0.784, hue, 0.886, true);
     line(stage, p, at(root, [0, 0.095, 1.196]), 0.039, hue, 0.96);
   } else {
-    if (kind === 0 && d < 27) {
+    if (kind === DecorationId.Brazier && d < 27) {
       const p = at(root, [0, 1.118, 0]);
       // Painted flame volume is tinted only for ornamental braziers.
       if (!variant) fire(stage, lens, p, e.time, size * 0.694, e.low || d > 9);
@@ -443,16 +444,16 @@ export function decorate(
       }
       if (d < 9) stage.light(p, c, 4, 1.64 + 0.251 * sin(e.time * 4));
     }
-    if (kind === 10) {
+    if (kind === DecorationId.RuneCircle) {
       for (let i = 0; i < (e.low ? 6 : 23); i++) {
         const a = i * 2.841 + e.time * 0.491,
           t = (i * 0.2481 + e.time * 0.426) % 1;
         mote(stage, at(root, [sin(a), 0.195 + t * 0.394, cos(a)]), size * 0.025, c, 1 - t, 2);
       }
     }
-    if (kind !== 10) {
+    if (kind !== DecorationId.RuneCircle) {
       const foot = at(root, [0, 0.041, 0]);
-      contact(stage, foot, size * (kind === 1 ? 0.469 : 0.79), 0.631, 0.598 * size);
+      contact(stage, foot, size * (kind === DecorationId.Banner ? 0.469 : 0.79), 0.631, 0.598 * size);
     }
   }
 }

@@ -1,3 +1,4 @@
+import { EnemyId, BossId } from './ids';
 /**
  * On the wire each confirmed enemy contact needs only a victim id and one
  * integer in the existing effect. Keep indices aligned with the combat catalog.
@@ -56,22 +57,23 @@ export function packImpact(hit: Impact): number {
 
 function material(kind: number, boss: number, guard: boolean, weak: boolean): ImpactSurface {
   if (guard) return 'shield';
-  if (kind === 20 || boss === 1 || (kind === 9 && !weak)) return 'wood';
+  if (kind === EnemyId.TrainingDummy || boss === BossId.ThornRegent || (kind === EnemyId.Mimic && !weak))
+    return 'wood';
   if (
-    boss === 0 ||
-    boss === 2 ||
-    boss === 3 ||
-    boss === 5 ||
-    boss === 8 ||
-    boss === 9 ||
-    kind === 8 ||
-    kind === 13 ||
-    kind === 15 ||
-    kind === 16 ||
-    kind === 17
+    boss === BossId.CinderMarshal ||
+    boss === BossId.Millbreaker ||
+    boss === BossId.QuartzMaw ||
+    boss === BossId.MoltenColossus ||
+    boss === BossId.ChainSovereign ||
+    boss === BossId.RiftArchitect ||
+    kind === EnemyId.Shieldbearer ||
+    kind === EnemyId.FrostHerald ||
+    kind === EnemyId.BannerCarrier ||
+    kind === EnemyId.MirrorWisp ||
+    kind === EnemyId.Golem
   )
     return 'armor';
-  if (!weak && (kind === 1 || kind === 10)) return 'armor';
+  if (!weak && (kind === EnemyId.Brute || kind === EnemyId.SiegeBeast)) return 'armor';
   return 'flesh';
 }
 

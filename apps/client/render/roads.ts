@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import { castle } from '../../../packages/content/castle';
 import { floorSections, inField } from '../../../packages/content/footprint';
 import { approachHeight, beneath, floorAt, waterAt } from '../../../packages/content/layout';
@@ -34,21 +35,22 @@ function foliageFits(layout: Layout, map: number, x: number, z: number, reach: n
     (!layout.cutouts.length || inField(layout, x, z, reach)) &&
     clearOfDevices(layout, x, z, reach) &&
     !waterAt(layout, x, z, reach) &&
-    (map !== 2 || !inMillChannel(x, z, reach + 0.19))
+    (map !== RegionId.BrasswaterMill || !inMillChannel(x, z, reach + 0.19))
   );
 }
 
 function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: number, z: number) => boolean) {
-  const b = map === 10 ? castle.court : layout.bounds;
+  const b = map === RegionId.Headquarters ? castle.court : layout.bounds;
   const count = Math.floor(b * b * (s.detail ? 3.35 : 1.26));
-  const spring = map === 1 || map === 2;
+  const spring = map === RegionId.VerdantRuins || map === RegionId.BrasswaterMill;
   // Each candidate gets its own sequence. A switch may pave over one
   // patch without moving the flowers in the rest of the courtyard.
   for (let i = 0; i < count; i++) {
     const rng = random((i << 16) + 0xe912 + map);
     const x = (rng() - 0.5) * (2 * b - 2.117),
       z = (rng() - 0.5) * (2 * b - 2.117);
-    if (map === 10 && (Math.abs(z) > 17.7 || Math.abs(x) > 17.7 || hypot(x, z) < 8.71)) continue;
+    if (map === RegionId.Headquarters && (Math.abs(z) > 17.7 || Math.abs(x) > 17.7 || hypot(x, z) < 8.71))
+      continue;
     if (road(x, z) || !foliageFits(layout, map, x, z, 0.55)) continue;
     if (layout.solids.some((q) => !isTerrace(q) && q.y === 0 && beneath(q, x, z, 0.036))) continue;
     const surface = terraceAt(layout, x, z);
@@ -115,14 +117,20 @@ function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: num
 }
 
 export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
-  const b = map === 10 ? castle.court : layout.bounds;
-  const organic = !layout.indoor && (map === 1 || map === 6 || map === 10 || map === 0 || map === 2);
+  const b = map === RegionId.Headquarters ? castle.court : layout.bounds;
+  const organic =
+    !layout.indoor &&
+    (map === RegionId.VerdantRuins ||
+      map === RegionId.GalehookIsles ||
+      map === RegionId.Headquarters ||
+      map === RegionId.EmberfallKeep ||
+      map === RegionId.BrasswaterMill);
   const c = organic ? blend(r.ground, r.turf, 0.83) : r.ground;
 
   // Only the enclosed Headquarters needs an apron under its parapets.
   // Missions end at their actual shorelines, clipped like the colliders.
-  const material = map === 4 ? Mat.Snow : organic ? Mat.Floor : Mat.Ground;
-  const pad = map === 10 ? 1.476 : 0;
+  const material = map === RegionId.FrostveilPass ? Mat.Snow : organic ? Mat.Floor : Mat.Ground;
+  const pad = map === RegionId.Headquarters ? 1.476 : 0;
   // Evaluate across the whole region so the weathering follows the land
   // over a grade change. Shared edges sample the same pigment.
   const weathering = (_u: number, _v: number, [wx, , wz]: V) => {
@@ -138,7 +146,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
   };
   for (const q of floorSections(layout)) {
     const { x, z, w, d } = q;
-    if (map === 10 && z > castle.court) {
+    if (map === RegionId.Headquarters && z > castle.court) {
       s.box([x, -0.5, z], [w, 1, d], r.stone, Mat.Ground);
       continue;
     }
@@ -151,7 +159,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
       material,
     );
   }
-  if (map === 10) {
+  if (map === RegionId.Headquarters) {
     // Continue the Armory tiles across the old grass apron and into the hall.
     const start = castle.entry - 0.2,
       end = castle.north;
@@ -171,7 +179,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
   terraces(s, layout, r, map, material, weathering);
   const inside = paving(s, layout, r, map);
   if (organic) meadow(s, r, layout, map, inside);
-  if (map === 10) {
+  if (map === RegionId.Headquarters) {
     for (const rad of [11.44, 14.18, 16.79]) {
       for (let i = 0; i < 180; i++) {
         const a = (i / 180) * TAU,
@@ -200,7 +208,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
   }
   if (layout.indoor) return;
   // Shrubs grow at the base of walls, clear of gates, usable floor and lamps.
-  if (map !== 5 && map !== 9 && map !== 8) {
+  if (map !== RegionId.AshenFoundry && map !== RegionId.RiftNexus && map !== RegionId.CrownOfChains) {
     for (let i = 0; i < 4; i++) {
       const k = (i * PI) / 2;
       s.group(T(0, 0, 0, k), () => {
@@ -212,7 +220,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
             wz = z * cos(k) - x * sin(k);
           // The second cluster can spread an extra metre along the wall.
           const reach = s.detail ? 1.83 : 0.81;
-          if (map === 10 && i === 2 && Math.abs(x) < castle.passage + reach) continue;
+          if (map === RegionId.Headquarters && i === 2 && Math.abs(x) < castle.passage + reach) continue;
           if (!foliageFits(layout, map, wx, wz, reach)) continue;
           if (layout.lanes.some(([p]) => hypot(p.x - wx, p.z - wz) < 2.18 + reach)) continue;
           const surface = terraceAt(layout, wx, wz);
@@ -251,7 +259,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
       if (surface && !beneath(surface, pos[0], pos[2], -0.573)) continue;
       if (surface) pos[1] += floorAt(surface, pos[0], pos[2]);
       if (i % 3) boulder(s, pos, stone, r.stone, i + 24);
-      if (organic || map === 4) tuft(s, pos, r.tree, grass, i + 151);
+      if (organic || map === RegionId.FrostveilPass) tuft(s, pos, r.tree, grass, i + 151);
     }
   }
   if (!organic) return;
@@ -261,7 +269,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
       z = b * (rng() * 2 - 1);
     if (inside(x, z) || approachHeight(layout, x, z) > 0) continue;
     if (!foliageFits(layout, map, x, z, 0.367)) continue;
-    if (map === 10 && (Math.abs(z) > 17.81 || Math.abs(x) > 17.81)) continue;
+    if (map === RegionId.Headquarters && (Math.abs(z) > 17.81 || Math.abs(x) > 17.81)) continue;
     // A folded leaf rests on its spine. Vary the bearing so these never
     // read as a second set of directional markers beside the road.
     const c = tint(

@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import { castle } from '../../../packages/content/castle';
 import { floorAt, type Layout, type Point } from '../../../packages/content/layout';
 import { clipRoad, isTerrace, type Surface } from './terraces';
@@ -62,7 +63,7 @@ function split(poly: Sample[], d: number) {
 }
 export function roadDistance(scene: Layout, map: number) {
   const spans = crossings(scene);
-  const width = map === 0 ? 1.812 : map > 6 ? 1.422 : 1.602;
+  const width = map === RegionId.EmberfallKeep ? 1.812 : map > RegionId.GalehookIsles ? 1.422 : 1.602;
   const submerged = [...scene.water, ...scene.solids.filter((s) => s.approach && !isTerrace(s))];
   return (x: number, z: number) => {
     let d = distance(spans, x, z) - width;
@@ -82,7 +83,7 @@ export function paving(s: Sculpt, scene: Layout, r: Region, map: number) {
   const shadow = tint(r.road, 0.613);
   const border = blend(r.road, r.trim, 0.71);
   const inside = 0.012;
-  const b = map === 10 ? castle.court : scene.bounds;
+  const b = map === RegionId.Headquarters ? castle.court : scene.bounds;
   function poly(
     points: Sample[],
     c: number,

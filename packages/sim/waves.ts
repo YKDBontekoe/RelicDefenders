@@ -1,3 +1,4 @@
+import { ModeId, ModifierId } from '../content/ids';
 import { battlefield, indoorMaps, indoorSiege, maps, modifiers } from '../content';
 import { openingState } from '../content/layout';
 import { random } from '../content/random';
@@ -15,8 +16,9 @@ function finale(a: Arena) {
   const w = a.world;
   return (
     w.wave === w.waves ||
-    (a.mode === 3 && w.wave % 3 === 0) ||
-    ((a.mode === 4 || a.mode === 6 || a.mode === 1) && w.wave % 5 === 0)
+    (a.mode === ModeId.Expedition && w.wave % 3 === 0) ||
+    ((a.mode === ModeId.Raid || a.mode === ModeId.EndlessRift || a.mode === ModeId.Survival) &&
+      w.wave % 5 === 0)
   );
 }
 /** Prefer the seeded route when it is cleared. Never send a party back
@@ -41,7 +43,7 @@ function nextRegion(a: Arena, preferred: number, avoid?: number) {
  */
 export function planRoutes(a: Arena) {
   const w = a.world;
-  if (a.mode === 3 && a.stage < 2) {
+  if (a.mode === ModeId.Expedition && a.stage < 2) {
     const next = random(a.config.seed ^ ((a.stage + 1) * 283));
     const safe = nextRegion(a, w.map + 1 + Math.floor(next() * 4));
     const risky = nextRegion(a, w.map + 5 + Math.floor(next() * 5), safe);
@@ -65,10 +67,10 @@ export function prepare(a: Arena) {
   w.modifier = a.modifier;
   planRoutes(a);
   const boss = finale(a);
-  const hunt = a.mode === 2;
-  const raid = a.mode === 4;
-  const endless = a.mode === 1 || a.mode === 6;
-  const expedition = a.mode === 3;
+  const hunt = a.mode === ModeId.BossHunt;
+  const raid = a.mode === ModeId.Raid;
+  const endless = a.mode === ModeId.Survival || a.mode === ModeId.EndlessRift;
+  const expedition = a.mode === ModeId.Expedition;
   const formation = a.mode === indoorSiege ? indoorMaps[w.map].formation : undefined;
   const duration = formation
     ? 48 + w.wave * 9
@@ -110,7 +112,7 @@ export function prepare(a: Arena) {
     const lane = gates ? gates[(n % group) % gates.length] : (groupNo + Math.floor(rand() * 2)) % scene.gates;
     const kind = n < 2 && w.wave === 1 ? 0 : rand() < 0.4 ? 0 : roster[Math.floor(rand() * roster.length)];
     const chance =
-      (a.has(3) ? 0.19 : 0) +
+      (a.has(ModifierId.Vanguard) ? 0.19 : 0) +
       (a.config.difficulty ? Math.min(0.4, 0.055 * a.config.difficulty) : 0) +
       a.danger * 0.045;
     const due =
@@ -118,7 +120,7 @@ export function prepare(a: Arena) {
     list.push({ kind, due, lane, boss: -1, elite: rand() < chance });
     w.forecast[kind]++;
   }
-  w.bossCount = boss ? (a.has(5) || a.config.difficulty >= 5 ? 2 : 1) : 0;
+  w.bossCount = boss ? (a.has(ModifierId.Twins) || a.config.difficulty >= 5 ? 2 : 1) : 0;
   for (let i = 0; i < w.bossCount; i++) {
     const lane = (w.wave + i * Math.ceil(scene.gates / 2)) % scene.gates;
     list.push({
@@ -170,7 +172,7 @@ export function checkReady(a: Arena) {
   const w = a.world;
   if (w.phase !== 'prep') return;
   const online = voters(a);
-  if (!online.length || (a.mode === 4 && w.wave === 1 && online.length < 4)) return;
+  if (!online.length || (a.mode === ModeId.Raid && w.wave === 1 && online.length < 4)) return;
   if (w.remaining > 0) w.remaining--;
   if (w.remaining === 0 || online.filter((m) => m.view.ready).length > online.length / 2) start(a);
 }
@@ -214,7 +216,7 @@ export function finish(a: Arena, victory: boolean) {
 function advanceRegion(a: Arena) {
   const w = a.world;
   w.previousMaps!.push({ map: w.map, state: w.state, heat: [...w.heat] });
-  if (a.mode === 3) {
+  if (a.mode === ModeId.Expedition) {
     voteRoutes(a);
     const risky = w.routeVotes![1] > w.routeVotes![0];
     w.map = w.routeOptions![Number(risky)];
@@ -250,7 +252,7 @@ export function resolveWave(a: Arena) {
   if (
     w.objectives.some((o) => o.hp <= 0) ||
     !playerCount(a) ||
-    (a.mode === 1 && ![...a.members.values()].some((m) => alive(m) || m.view.state === 'down'))
+    (a.mode === ModeId.Survival && ![...a.members.values()].some((m) => alive(m) || m.view.state === 'down'))
   ) {
     finish(a, false);
     return;
@@ -270,7 +272,7 @@ export function resolveWave(a: Arena) {
   a.shells.length = 0;
   w.projectiles = [];
   a.zones.length = 0;
-  if ((a.mode === 3 && w.wave % 3 === 0) || (a.mode === 4 && w.wave % 5 === 0)) {
+  if ((a.mode === ModeId.Expedition && w.wave % 3 === 0) || (a.mode === ModeId.Raid && w.wave % 5 === 0)) {
     w.effects = [];
     advanceRegion(a);
   } else {

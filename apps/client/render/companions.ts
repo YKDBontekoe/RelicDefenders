@@ -1,3 +1,4 @@
+import { CompanionId } from '../../../packages/content/ids';
 import type { Environment, Stage } from './pipeline';
 import type { Director } from './camera';
 import {
@@ -66,14 +67,24 @@ function blinkAt(t: number, id: number) {
 
 function wingJoints(p: M, bones: M[], id: number, d: number, t: number, activity: number, pulse: number) {
   const wing = d > 0 ? B.rightWing : B.leftWing;
-  const beetle = id === 9,
-    ray = id === 14;
+  const beetle = id === CompanionId.ClockworkBeetle,
+    ray = id === CompanionId.RiftRay;
   const base: V = [d * wingOrigin[0], wingOrigin[1], wingOrigin[2]];
-  const rate = ray ? 3.9 : id === 10 ? 12.52 : id === 4 ? 5.2 : id === 13 ? 10.1 : id === 1 ? 6.43 : 7.6;
+  const rate = ray
+    ? 3.9
+    : id === CompanionId.GlassMoth
+      ? 12.52
+      : id === CompanionId.Phoenix
+        ? 5.2
+        : id === CompanionId.FrostFinch
+          ? 10.1
+          : id === CompanionId.MechanicalOwl
+            ? 6.43
+            : 7.6;
   // A fast downstroke, then a short pause while the wings collect air.
   const flap = (sin(t * rate) * 0.338 - 0.046 * sin(2 * t * rate) + 0.068) * activity;
   const roll = beetle ? 0.17 + flap * 0.35 : ray ? flap * 0.69 - 0.064 : flap + 0.062 + pulse * 0.5;
-  const yaw = id === 10 ? 0.413 - 0.4 * flap : beetle ? 0.012 : 0.242 + flap * 0.24;
+  const yaw = id === CompanionId.GlassMoth ? 0.413 - 0.4 * flap : beetle ? 0.012 : 0.242 + flap * 0.24;
   bones[wing] = multiply(p, pivot(base, yaw * d, flap * 0.333, d * roll));
 }
 /** Keep the lowest support point on the ground through the stance phase.
@@ -103,19 +114,20 @@ export function drawPet(
   const f = e.still ? 0 : 1;
   const pulse = sin(PI * (pose.cast ?? 0)) ** 2;
   const size = (pose.scale ?? 1) * (0.909 + 0.061 * age);
-  const walk = t * (id === 3 ? 8.21 : id === 9 ? 17.43 : 11.37);
+  const walk =
+    t * (id === CompanionId.StoneGolem ? 8.21 : id === CompanionId.ClockworkBeetle ? 17.43 : 11.37);
   const legs = quadruped(id);
-  const otter = id === 11;
-  const beetle = id === 9;
-  const jump = id === 7 || id === 5;
+  const otter = id === CompanionId.TideOtter;
+  const beetle = id === CompanionId.ClockworkBeetle;
+  const jump = id === CompanionId.Mimic || id === CompanionId.Slime;
   const stride = abs(cos(walk));
   const bounce = jump
-    ? (0.009 + speed * 0.111) * abs(sin(t * (id === 5 ? 4.7 : 3.64)))
+    ? (0.009 + speed * 0.111) * abs(sin(t * (id === CompanionId.Slime ? 4.7 : 3.64)))
     : beetle
       ? 0.012 * speed * stride
       : (legs ? 0.038 : 0.034) * stride * speed;
   // The moth's long hindwing streamers sweep below its body on a downstroke.
-  const clearance = id === 10 ? Math.max(flight, 0.337) : flight;
+  const clearance = id === CompanionId.GlassMoth ? Math.max(flight, 0.337) : flight;
   const hover = air ? clearance + 0.046 * f * sin(3.9 * t) + 0.024 * f * cos(2.2 * t) : bounce * f;
   const pitch =
     (air ? 0.054 * f * sin(2.4 * t) + 0.089 * speed : jump ? 0.066 * f * cos(t * 3.1) : 0) - 0.071 * pulse;
@@ -123,8 +135,8 @@ export function drawPet(
   const breath =
     f *
     (jump
-      ? (id === 5 ? 0.068 : 0.027) * cos(t * 5)
-      : (beetle || id === 3 ? 0.003 : 0.012) * sin(t * (2.91 + id * 0.052)));
+      ? (id === CompanionId.Slime ? 0.068 : 0.027) * cos(t * 5)
+      : (beetle || id === CompanionId.StoneGolem ? 0.003 : 0.012) * sin(t * (2.91 + id * 0.052)));
   const width = size * (1 + 0.5 * breath);
   const tall = size * (1 - breath);
   const root = T(
@@ -140,34 +152,50 @@ export function drawPet(
   );
   const joints: M[] = [];
   const attention = (pose.attention ?? 0) * f;
-  const owl = id === 1;
+  const owl = id === CompanionId.MechanicalOwl;
   const glance = owl
     ? 0.419 * Math.tanh(3.2 * sin(1.217 * t)) * cos(0.78 * t)
     : 0.215 * sin(t * 0.97) * cos(t * 0.65);
-  const headAngle = (glance * f * (1 - speed * 0.64) + attention * 0.51) * (id === 3 ? 0.815 : 1);
-  const neck: V = id === 3 ? [0, 0.546, 0] : id === 7 ? [0, 0.447, -0.212] : id === 9 ? [0, 0.372, 0.171] : H;
+  const headAngle =
+    (glance * f * (1 - speed * 0.64) + attention * 0.51) * (id === CompanionId.StoneGolem ? 0.815 : 1);
+  const neck: V =
+    id === CompanionId.StoneGolem
+      ? [0, 0.546, 0]
+      : id === CompanionId.Mimic
+        ? [0, 0.447, -0.212]
+        : id === CompanionId.ClockworkBeetle
+          ? [0, 0.372, 0.171]
+          : H;
   joints[B.head] = multiply(
     root,
     pivot(
       neck,
-      id === 7 ? 0 : headAngle,
-      id === 7
+      id === CompanionId.Mimic ? 0 : headAngle,
+      id === CompanionId.Mimic
         ? -0.247 - f * 0.109 * sin(t * 3.91) - pulse * 0.229
         : 0.044 * f * sin(t * 2.35) - 0.24 * pulse - 0.297 * Math.abs(attention),
-      id === 7 ? 0 : 0.095 * f * cos(t * 1.83) - 0.158 * attention,
+      id === CompanionId.Mimic ? 0 : 0.095 * f * cos(t * 1.83) - 0.158 * attention,
     ),
   );
-  const face = id === 5 || id === 14 ? root : joints[B.head];
+  const face = id === CompanionId.Slime || id === CompanionId.RiftRay ? root : joints[B.head];
   const blink = f * blinkAt(t, id);
   const shut = 1 - blink * (owl ? 0.853 : 0.949);
   joints[B.iris] = multiply(face, T(0, (eyeLine[id] ?? H[1]) * (1 - shut), 0, 0, 0, 0, 1, shut, 1));
-  const tail = id === 7 ? 0.066 : id === 2 || id === 8 ? 0.411 : id === 6 ? 0.289 : 0.224;
+  const tail =
+    id === CompanionId.Mimic
+      ? 0.066
+      : id === CompanionId.SpiritFox || id === CompanionId.MossStag
+        ? 0.411
+        : id === CompanionId.ThunderWolf
+          ? 0.289
+          : 0.224;
   joints[B.tail] = multiply(
     root,
     pivot(
-      id === 7 ? [0, 0.397, 0] : rump,
-      tail * f * sin(t * (otter ? 4.93 : id === 12 ? 2.963 : 3.52)) * (1 + 0.54 * speed) - 0.247 * attention,
-      f * (id === 7 ? 0.049 : 0.108) * sin(t * 2.58) + 0.28 * pulse,
+      id === CompanionId.Mimic ? [0, 0.397, 0] : rump,
+      tail * f * sin(t * (otter ? 4.93 : id === CompanionId.EmberLynx ? 2.963 : 3.52)) * (1 + 0.54 * speed) -
+        0.247 * attention,
+      f * (id === CompanionId.Mimic ? 0.049 : 0.108) * sin(t * 2.58) + 0.28 * pulse,
     ),
   );
   joints[B.crest] = multiply(
@@ -176,9 +204,9 @@ export function drawPet(
   );
   for (const d of sides) {
     if (air || beetle) wingJoints(root, joints, id, d, t, f, pulse);
-    if (legs || otter || id === 10) {
+    if (legs || otter || id === CompanionId.GlassMoth) {
       const ear = d > 0 ? B.rightEar : B.leftEar;
-      const base: V = id === 10 ? [d * 0.046, 0.758, 0.181] : [0.147 * d, 0.731, 0.177];
+      const base: V = id === CompanionId.GlassMoth ? [d * 0.046, 0.758, 0.181] : [0.147 * d, 0.731, 0.177];
       const twitch = sin(21.3 * t) * clamp((cos(1.81 * t + d * 0.579 + id) - 0.886) / 0.114);
       joints[ear] = multiply(
         face,
@@ -214,14 +242,18 @@ export function drawPet(
         const side = rear ? 1 : -1;
         const atHip = pivot([0.125 * d, 0.375, rear ? -0.131 : 0.129], 0, side * 0.497 * swing);
         const paw = rear ? -0.157 : 0.188;
-        alignSole(atHip, paw, id === 8, bounce, -lift * side);
+        alignSole(atHip, paw, id === CompanionId.MossStag, bounce, -lift * side);
         joints[rear ? hip : arm] = multiply(root, atHip);
       }
     } else {
       const legMotion = air ? d * 0.173 * f * sin(t * 2.4) : jump ? 0 : 0.479 * swing;
-      const leg = pivot([0.117 * d, 0.294, id === 3 ? 0 : -0.106], 0, legMotion - 0.12 * pulse);
+      const leg = pivot(
+        [0.117 * d, 0.294, id === CompanionId.StoneGolem ? 0 : -0.106],
+        0,
+        legMotion - 0.12 * pulse,
+      );
       if (otter) alignSole(leg, -0.157, false, bounce, -lift);
-      if (id === 3) {
+      if (id === CompanionId.StoneGolem) {
         const heel = -0.087 * leg[6];
         const toe = 0.161 * leg[6];
         leg[7] = 0.068 * Math.max(0, -lift) - bounce - Math.min(heel, toe);
@@ -229,7 +261,7 @@ export function drawPet(
       joints[hip] = multiply(root, leg);
       const reach = otter
         ? f * 0.146 * sin(3.116 * t) + 0.29 * abs(attention)
-        : id === 3
+        : id === CompanionId.StoneGolem
           ? 0.067 * f * cos(t * 1.917)
           : 0;
       joints[arm] = multiply(
@@ -237,8 +269,10 @@ export function drawPet(
         pivot(
           [0.136 * d, 0.417, 0.108],
           0,
-          -legMotion - reach - (id === 3 || id === 0 || otter ? pulse * 1.144 : 0),
-          d * (id === 3 ? 0.115 * sin(t * 2.319) * f : otter ? -0.049 * f : 0),
+          -legMotion -
+            reach -
+            (id === CompanionId.StoneGolem || id === CompanionId.BabyDragon || otter ? pulse * 1.144 : 0),
+          d * (id === CompanionId.StoneGolem ? 0.115 * sin(t * 2.319) * f : otter ? -0.049 * f : 0),
         ),
       );
     }
@@ -255,7 +289,13 @@ export function drawPet(
     size * 0.434,
   );
   const focus = at(root, [0, 0.422, 0.063]);
-  if (rare || id === 2 || id === 4 || id === 14 || pulse > 0.01) {
+  if (
+    rare ||
+    id === CompanionId.SpiritFox ||
+    id === CompanionId.Phoenix ||
+    id === CompanionId.RiftRay ||
+    pulse > 0.01
+  ) {
     const c = coat(spec).accent;
     halo(stage, lens, focus, size * (0.542 + pulse * 0.5), c, 0.136 + 0.472 * pulse);
     for (let i = 0; i < (e.low ? 3 : 8); i++) {
@@ -281,7 +321,7 @@ export function drawPet(
         true,
       );
       stage.light(focus, c, 3, pulse);
-      if (id === 0 || id === 6 || id === 13) {
+      if (id === CompanionId.BabyDragon || id === CompanionId.ThunderWolf || id === CompanionId.FrostFinch) {
         const from = at(joints[B.head], [0, 0.555, 0.437]),
           dist = 3 + pulse * 5;
         const target = at(root, [0, 0.94, dist]);

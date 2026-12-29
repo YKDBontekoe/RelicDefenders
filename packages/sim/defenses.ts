@@ -1,3 +1,4 @@
+import { ClassId, DefenseId, RegionId } from '../content/ids';
 import { defenses, mortarDeadZone, supportDefenses } from '../content';
 import type { Action, Tower } from './types';
 import {
@@ -44,7 +45,11 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
     const hp = Math.round(def.hp * bonus(stats, 'towerHealth'));
     const profile = defenseProfile(tool.id, stats, tool.element);
     const { element } = profile;
-    if (element && m.build.some((h) => h.classId === 1) && m.build.some((h) => h.classId === 2))
+    if (
+      element &&
+      m.build.some((h) => h.classId === ClassId.Arcanist) &&
+      m.build.some((h) => h.classId === ClassId.Engineer)
+    )
       stats.towerSpeed = (stats.towerSpeed ?? 0) + 15;
     const t: Tower = {
       id: a.uid(),
@@ -171,27 +176,73 @@ function targets(a: Arena, structure: Structure) {
   }
   const list = a.foes.filter((e) => {
     const v = e.view;
-    if (v.hp <= 0 || (v.hidden && ![1, 4, 7, 13, 20, 22, 23].includes(t.kind)) || !close(v, t, t.range))
+    if (
+      v.hp <= 0 ||
+      (v.hidden &&
+        !(
+          [
+            DefenseId.SpikeTrench,
+            DefenseId.FrostAura,
+            DefenseId.GravityWell,
+            DefenseId.Snare,
+            DefenseId.PoisonVent,
+            DefenseId.AcidBath,
+            DefenseId.VolatileMine,
+          ] as number[]
+        ).includes(t.kind)) ||
+      !close(v, t, t.range)
+    )
       return false;
-    if (t.kind === 10 && within(t, v, mortarDeadZone)) return false;
-    if (v.flying && [0, 1, 7, 13, 15, 16, 19, 20, 22, 23].includes(t.kind)) return false;
+    if (t.kind === DefenseId.Mortar && within(t, v, mortarDeadZone)) return false;
+    if (
+      v.flying &&
+      (
+        [
+          DefenseId.IronWall,
+          DefenseId.SpikeTrench,
+          DefenseId.GravityWell,
+          DefenseId.Snare,
+          DefenseId.Decoy,
+          DefenseId.BoneGuard,
+          DefenseId.SpectralBlades,
+          DefenseId.PoisonVent,
+          DefenseId.AcidBath,
+          DefenseId.VolatileMine,
+        ] as number[]
+      ).includes(t.kind)
+    )
+      return false;
     if (spec.arc < 360 && Math.abs(deltaAngle(t.yaw, toward(t, v))) > arc) return false;
-    if ([2, 5, 6, 8, 12, 14, 21].includes(t.kind) && !a.physics.clear(from, centerOf(v))) return false;
+    if (
+      (
+        [
+          DefenseId.SiegeCannon,
+          DefenseId.LightningSpire,
+          DefenseId.PrismBeam,
+          DefenseId.BoltTurret,
+          DefenseId.Ballista,
+          DefenseId.CeilingVolley,
+          DefenseId.FlameJet,
+        ] as number[]
+      ).includes(t.kind) &&
+      !a.physics.clear(from, centerOf(v))
+    )
+      return false;
     return true;
   });
   return list.sort((x, y) => score(a, t, x) - score(a, t, y));
 }
 function volley(a: Arena, attack: Attack, t: Tower, targets: EnemyState[], damage: number) {
   const origin = attack.origin;
-  const beam = t.kind === 6;
+  const beam = t.kind === DefenseId.PrismBeam;
   const pierce = Math.min(5, (attack.stats.pierce ?? 0) + (beam ? 3 : 0));
-  const shots = 1 + Math.min(4, attack.stats.multishot ?? 0) + (t.kind === 9 ? 1 : 0);
+  const shots = 1 + Math.min(4, attack.stats.multishot ?? 0) + (t.kind === DefenseId.DroneNest ? 1 : 0);
   for (let n = 0; n < shots; n++) {
     const target = targets[n % targets.length];
     if (target.view.hp <= 0) continue;
     const amount = n ? damage * 0.67 : damage;
     const to = centerOf(target.view);
-    if (t.kind === 9) {
+    if (t.kind === DefenseId.DroneNest) {
       const perch = plus(at(origin, 1.36), direction(a.tick * 0.05 + n * 2.85), 1.85);
       a.fx('bolt', perch, 0.12, 7, { to, element: t.element, owner: t.owner, tower: t.id });
     } else {
@@ -222,7 +273,7 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
   let used = false;
   let healing = 0,
     repairs = 0;
-  if (t.kind === 11) {
+  if (t.kind === DefenseId.RepairStation) {
     for (const friend of a.members.values())
       if (close(friend.view, t, t.range)) {
         healing += heal(a, structure.owner, friend, power * 0.66 * bonus(attack.stats, 'healing'));
@@ -231,7 +282,7 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
       if (close(tower.view, t, t.range)) {
         repairs += mend(a, structure.owner, tower, power * bonus(attack.stats, 'repair'));
       }
-  } else if (t.kind === 3) {
+  } else if (t.kind === DefenseId.RallyStandard) {
     for (const friend of a.members.values())
       if (alive(friend) && close(friend.view, t, t.range)) {
         if (t.branch === 0 || crit) empower(friend, structure, 39);
@@ -280,7 +331,7 @@ export function runDefenses(a: Arena) {
     }
     if (structure.due > a.tick) continue;
     const spec = defenses[t.kind];
-    const support = t.kind === 3 || t.kind === 11;
+    const support = t.kind === DefenseId.RallyStandard || t.kind === DefenseId.RepairStation;
     const all = support ? [] : targets(a, structure);
     const hazard =
       !support &&
@@ -297,7 +348,12 @@ export function runDefenses(a: Arena) {
       continue;
     }
     const stats = structure.stats;
-    const cooled = a.world.map === 2 && !(a.world.state & 1) && [2, 8, 10, 12].includes(t.kind);
+    const cooled =
+      a.world.map === RegionId.BrasswaterMill &&
+      !(a.world.state & 1) &&
+      (
+        [DefenseId.SiegeCannon, DefenseId.BoltTurret, DefenseId.Mortar, DefenseId.Ballista] as number[]
+      ).includes(t.kind);
     const speed =
       bonus(stats, 'towerSpeed') *
       (cooled ? 1.35 : 1) *
@@ -340,44 +396,48 @@ export function runDefenses(a: Arena) {
     ) {
       a.fx('shot', origin, 0.07, 6, { to: hazard.effect, owner: t.owner, tower: t.id, element: t.element });
       damageZone(a, attack, hazard, damage);
-      if (!all.length || t.kind !== 1) continue;
+      if (!all.length || t.kind !== DefenseId.SpikeTrench) continue;
     }
     const target = all[0];
     t.aim = toward(t, target.view);
-    if (![6, 8, 9, 12].includes(t.kind))
+    if (
+      !(
+        [DefenseId.PrismBeam, DefenseId.BoltTurret, DefenseId.DroneNest, DefenseId.Ballista] as number[]
+      ).includes(t.kind)
+    )
       damage *= 1 + 0.12 * Math.min(4, stats.pierce ?? 0) + 0.17 * Math.min(4, stats.multishot ?? 0);
     if (t.evolution === 2) chain(a, attack, target, damage * 0.74, 3, 7, 1);
     switch (t.kind) {
-      case 0:
-      case 16:
+      case DefenseId.IronWall:
+      case DefenseId.BoneGuard:
         hit(a, attack, target, damage);
         a.fx('strike', origin, 1.8, 9, { to: target.view, owner: t.owner, tower: t.id });
-        if (t.kind === 16)
+        if (t.kind === DefenseId.BoneGuard)
           defenseReport(structure).repairs += mend(a, structure.owner, structure, damage * 0.3);
         break;
-      case 1:
-      case 4:
-      case 13:
-      case 14:
-      case 19:
-      case 20:
-      case 21:
-      case 22:
-      case 23:
-        if (t.kind === 13) attack.root = 48;
-        if (t.kind === 4 || t.kind === 22) attack.slow = 55;
-        if (t.kind === 22) attack.strip ??= 125;
+      case DefenseId.SpikeTrench:
+      case DefenseId.FrostAura:
+      case DefenseId.Snare:
+      case DefenseId.CeilingVolley:
+      case DefenseId.SpectralBlades:
+      case DefenseId.PoisonVent:
+      case DefenseId.FlameJet:
+      case DefenseId.AcidBath:
+      case DefenseId.VolatileMine:
+        if (t.kind === DefenseId.Snare) attack.root = 48;
+        if (t.kind === DefenseId.FrostAura || t.kind === DefenseId.AcidBath) attack.slow = 55;
+        if (t.kind === DefenseId.AcidBath) attack.strip ??= 125;
         for (const foe of all) hit(a, attack, foe, damage);
         a.fx(
-          t.kind === 4
+          t.kind === DefenseId.FrostAura
             ? 'freeze'
-            : t.kind === 23
+            : t.kind === DefenseId.VolatileMine
               ? 'explosion'
-              : t.kind === 20
+              : t.kind === DefenseId.PoisonVent
                 ? 'gas'
-                : t.kind === 21
+                : t.kind === DefenseId.FlameJet
                   ? 'burn'
-                  : t.kind === 19
+                  : t.kind === DefenseId.SpectralBlades
                     ? 'strike'
                     : 'ring',
           t,
@@ -385,16 +445,16 @@ export function runDefenses(a: Arena) {
           14,
           { to: target.view, owner: t.owner, tower: t.id, element: t.element },
         );
-        if (t.kind === 14)
+        if (t.kind === DefenseId.CeilingVolley)
           for (const e of all.slice(0, 6))
             a.fx('shot', t, 0.08, 6, { to: e.view, owner: t.owner, tower: t.id, element: t.element });
         break;
-      case 2:
-      case 10: {
+      case DefenseId.SiegeCannon:
+      case DefenseId.Mortar: {
         const dest = at(target.view);
-        const delay = t.kind === 2 ? 5 : 21;
-        const radius = t.kind === 2 ? 3.9 : 5.2;
-        if (t.kind === 2) {
+        const delay = t.kind === DefenseId.SiegeCannon ? 5 : 21;
+        const radius = t.kind === DefenseId.SiegeCannon ? 3.9 : 5.2;
+        if (t.kind === DefenseId.SiegeCannon) {
           attack.stun = 12;
           attack.heavy = true;
         }
@@ -416,7 +476,7 @@ export function runDefenses(a: Arena) {
         });
         break;
       }
-      case 5:
+      case DefenseId.LightningSpire:
         a.fx('bolt', origin, 0.15, 9, {
           to: centerOf(target.view),
           owner: t.owner,
@@ -426,14 +486,14 @@ export function runDefenses(a: Arena) {
         hit(a, attack, target, damage);
         chain(a, attack, target, damage, 3, 8, 0);
         break;
-      case 6:
-      case 8:
-      case 9:
-      case 12:
-        if (t.kind === 12) attack.strip ??= 48;
+      case DefenseId.PrismBeam:
+      case DefenseId.BoltTurret:
+      case DefenseId.DroneNest:
+      case DefenseId.Ballista:
+        if (t.kind === DefenseId.Ballista) attack.strip ??= 48;
         volley(a, attack, t, all, damage);
         break;
-      case 7:
+      case DefenseId.GravityWell:
         attack.slow = 38;
         for (const e of all) {
           attract(a, e, t, 0.74);
@@ -441,7 +501,7 @@ export function runDefenses(a: Arena) {
         }
         a.fx('pull', t, t.range, 30, { element: t.element, owner: t.owner, tower: t.id });
         break;
-      case 15: {
+      case DefenseId.Decoy: {
         let held = 0;
         for (const e of all) {
           held += Math.max(0, 59 - e.taunt);
@@ -454,7 +514,7 @@ export function runDefenses(a: Arena) {
           area(a, attack, t, t.range, damage * 0.45);
         break;
       }
-      case 17:
+      case DefenseId.SoulLantern:
         for (const e of all.slice(0, 4)) {
           hit(a, attack, e, damage);
           a.fx('tether', t, 0.13, 12, { to: e.view, owner: t.owner, tower: t.id, element: t.element });
@@ -469,7 +529,7 @@ export function runDefenses(a: Arena) {
             );
           }
         break;
-      case 18: {
+      case DefenseId.GraveGate: {
         const flank = plus(target.view, direction(target.view.yaw + Math.PI), 1);
         attack.origin = flank;
         attack.stun = 9;

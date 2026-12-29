@@ -1,3 +1,4 @@
+import { ModeId } from '../../../packages/content/ids';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   ArrowRight,
@@ -113,7 +114,7 @@ function ActiveParty() {
   const g = party.value!,
     s = snap.value;
   const [tab, set] = useState(0);
-  const hq = g.choice.mode === 7;
+  const hq = g.choice.mode === ModeId.Headquarters;
   const open =
     !!s &&
     (s.phase === 'fortress' ||
@@ -325,20 +326,24 @@ function Lobby() {
             full = r.size >= r.limit;
           return (
             <div class="row playerCard">
-              {d.mode === 7 ? <Castle class="honey" /> : <RegionArt map={d.map} mode={d.mode} size={58} />}
+              {d.mode === ModeId.Headquarters ? (
+                <Castle class="honey" />
+              ) : (
+                <RegionArt map={d.map} mode={d.mode} size={58} />
+              )}
               <div class="grow">
                 <h3>
                   {r.host} · {r.size}/{r.limit}
                 </h3>
                 <small>
                   {modes[d.mode].name}
-                  {d.mode !== 7
+                  {d.mode !== ModeId.Headquarters
                     ? ' · ' + battlefield(d.map, d.mode).name + ' · ' + difficultyName(d.difficulty)
                     : ''}
                 </small>
                 <small>
                   {r.visibility} · {r.phase}
-                  {d.mode !== 7 ? ' · Wave ' + r.wave : ''}
+                  {d.mode !== ModeId.Headquarters ? ' · Wave ' + r.wave : ''}
                 </small>
                 {locked && <small class="honey">{locked}</small>}
               </div>
@@ -374,7 +379,9 @@ export function Inspect() {
   const pet = hero?.pet;
   const friend = social.value?.friends.some((p) => p.id === data.id);
   const canAdd = !friend && data.id !== me().id && !social.value?.outgoing.some((p) => p.id === data.id);
-  const home = presence.value.rooms.find((r) => r.leader === data.id && r.choice.mode === 7);
+  const home = presence.value.rooms.find(
+    (r) => r.leader === data.id && r.choice.mode === ModeId.Headquarters,
+  );
   useScene(
     hero
       ? {

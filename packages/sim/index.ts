@@ -1,3 +1,4 @@
+import { ModeId } from '../content/ids';
 import { castle } from '../content/castle';
 import { inField } from '../content/footprint';
 import { npcs, validateContent } from '../content';
@@ -61,7 +62,7 @@ export class Mission {
   /** Recompute the route vote when a late join narrows the destinations.
    * Keep the active wave, enemies and random stream intact. */
   shareRegions(regions: number[]) {
-    if (this.a.mode !== 3 && this.a.mode !== 4) return;
+    if (this.a.mode !== ModeId.Expedition && this.a.mode !== ModeId.Raid) return;
     this.a.routePool = [...regions];
     planRoutes(this.a);
   }
@@ -244,7 +245,8 @@ function act(a: Arena, m: Member, c: Action): string | null {
     }
     case 'ready':
       if (w.phase !== 'prep' || w.wave !== c.wave) return 'Vote expired.';
-      if (a.mode === 4 && w.wave === 1 && voters(a).length < 4) return 'Raids need four defenders to start.';
+      if (a.mode === ModeId.Raid && w.wave === 1 && voters(a).length < 4)
+        return 'Raids need four defenders to start.';
       p.ready = c.choice;
       return null;
     case 'route':
@@ -316,7 +318,7 @@ function readInput(a: Arena, m: Member) {
     if (!skillTicks && p.skillTicks > 0 && frame.moveSkill === 'slam') m.slam = true;
     if (!wasGrounded && p.grounded && m.slam) {
       m.slam = false;
-      if (a.mode !== 1 && (a.inBattle || a.training)) {
+      if (a.mode !== ModeId.Survival && (a.inBattle || a.training)) {
         const attack = originAttack(m, 'spell', { id: -1 }, 0, p);
         attack.heavy = true;
         attack.stun = 28;

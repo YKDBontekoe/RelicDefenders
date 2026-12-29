@@ -99,3 +99,6 @@ export const modifiers = [
   { name: 'Hardcore', description: 'No in-wave respawns.' },
   { name: 'Twins', description: 'Two bosses arrive at once.' },
 ];
+
+/** Seat limit for the chosen mode. Admission and travel check the same catalog row. */
+export const roomLimit = (mode: number) => modes[mode]?.max ?? 4;

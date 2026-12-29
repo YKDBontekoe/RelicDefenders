@@ -1,3 +1,4 @@
+import { EnemyId, BossId, RegionId, ModeId, ModifierId } from '../content/ids';
 import { enemies, maps } from '../content';
 import type { Point } from '../content/layout';
 import { type Arena, type EnemyState, at, toward } from './arena';
@@ -7,7 +8,7 @@ import type { Enemy } from './types';
 
 function pressure(a: Arena) {
   const d = a.config.difficulty;
-  const endless = a.mode === 1 || a.mode === 6;
+  const endless = a.mode === ModeId.Survival || a.mode === ModeId.EndlessRift;
   const map = a.world.map;
   const level = [1, 1.36, 1.89, 2.52, 3.38, 4.35][d] ?? 5 + Math.pow(Math.max(0, d - 5), 0.82) * 0.45;
   return (
@@ -33,18 +34,25 @@ export function spawn(
   secret = false,
 ) {
   const isBoss = boss >= 0,
-    dummy = kind === 20;
+    dummy = kind === EnemyId.TrainingDummy;
   const base = enemies[kind] ?? enemies[0];
   const party = a.playersAtStart;
   const hpMultiplier = pressure(a) * (1 + (party - 1) * (isBoss ? 0.72 : 0.22));
-  const bossHp = a.mode === 4 ? 11500 : a.mode === 2 ? 9300 : secret ? 2350 : 4050;
+  const bossHp = a.mode === ModeId.Raid ? 11500 : a.mode === ModeId.BossHunt ? 9300 : secret ? 2350 : 4050;
   const hp = dummy ? 999999 : Math.round((isBoss ? bossHp : base.hp * (elite ? 1.85 : 1)) * hpMultiplier);
   const path = a.scene.lanes[lane];
   const start = where ?? path?.[0] ?? a.scene.targets[0];
-  const flying = kind === 7 || kind === 16 || boss === 6;
-  const y = kind === 16 ? 1.2 : flying ? 3.2 : 0;
-  const hidden = kind === 6 || kind === 9 || (a.world.map === 7 && kind === 2);
-  const part = isBoss ? Math.ceil(hp * 0.145) : kind === 8 || kind === 17 ? Math.round(hp * 0.3) : 0;
+  const flying = kind === EnemyId.Wyvern || kind === EnemyId.MirrorWisp || boss === BossId.TempestRoc;
+  const y = kind === EnemyId.MirrorWisp ? 1.2 : flying ? 3.2 : 0;
+  const hidden =
+    kind === EnemyId.Burrower ||
+    kind === EnemyId.Mimic ||
+    (a.world.map === RegionId.HollowObservatory && kind === EnemyId.Assassin);
+  const part = isBoss
+    ? Math.ceil(hp * 0.145)
+    : kind === EnemyId.Shieldbearer || kind === EnemyId.Golem
+      ? Math.round(hp * 0.3)
+      : 0;
   const view: Enemy = {
     id: a.uid(),
     kind: isBoss ? -1 : kind,
@@ -58,7 +66,7 @@ export function spawn(
     phase: 0,
     part,
     maxPart: part,
-    shield: kind === 8 || boss === 0 || boss === 5,
+    shield: kind === EnemyId.Shieldbearer || boss === BossId.CinderMarshal || boss === BossId.MoltenColossus,
     flying,
     hidden,
     frozen: false,
@@ -68,7 +76,7 @@ export function spawn(
   };
   const foe: EnemyState = {
     view,
-    speed: (isBoss ? 1.37 : base.speed) * (elite ? 1.15 : 1) * (a.has(0) ? 1.25 : 1),
+    speed: (isBoss ? 1.37 : base.speed) * (elite ? 1.15 : 1) * (a.has(ModifierId.Haste) ? 1.25 : 1),
     reach: isBoss ? 3.8 : base.reach,
     attack: Math.round((isBoss ? 53 : base.damage) * (elite ? 1.4 : 1) * Math.pow(pressure(a), 0.52)),
     cd: 0,

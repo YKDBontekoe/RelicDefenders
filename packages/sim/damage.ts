@@ -1,3 +1,4 @@
+import { ClassId, DefenseId, EnemyId, BossId, ModeId, ModifierId, ElementId } from '../content/ids';
 import { reactions, defenses } from '../content';
 import { packImpact } from '../content/impact';
 import type { Point } from '../content/layout';
@@ -55,7 +56,7 @@ function breakTower(a: Arena, t: Structure) {
   if (v.hp <= 0) return;
   v.hp = 0;
   a.fx('death', v, 1.3, 18, { owner: v.owner });
-  if (v.kind === 15) {
+  if (v.kind === DefenseId.Decoy) {
     const attack: Attack = {
       owner: t.owner,
       source: 'defense',
@@ -77,7 +78,7 @@ function breakTower(a: Arena, t: Structure) {
 export function hurtTower(a: Arena, t: Structure, damage: number, attacker?: EnemyState) {
   const v = t.view;
   if (v.hp <= 0 || v.temporary || a.training) return;
-  if (v.kind === 0 && attacker && v.disabled <= 0) {
+  if (v.kind === DefenseId.IronWall && attacker && v.disabled <= 0) {
     v.activated = a.tick;
     const attack: Attack = {
       owner: t.owner,
@@ -214,7 +215,7 @@ export function expose(a: Arena, e: EnemyState, ticks: number, text = 'Guard bro
  */
 export function damageZone(a: Arena, attack: Attack, z: Zone, power: number) {
   if (z.effect.end <= a.tick || z.hp <= 0 || z.kind === 'gas' || z.kind === 'rupture') return;
-  const fire = z.kind === 'roots' && attack.element === 1;
+  const fire = z.kind === 'roots' && attack.element === ElementId.Fire;
   z.hp -= power * (fire ? 4 : 1);
   a.fx('spark', z.effect, 0.75, 12, {
     owner: attack.owner.view.id,
@@ -235,7 +236,7 @@ export function damageZone(a: Arena, attack: Attack, z: Zone, power: number) {
   a.fx('explosion', z.effect, 1.8, 13, { element: 3, text: 'Interrupted' });
 }
 function knock(a: Arena, e: EnemyState, p: Point, amount: number) {
-  if (e.view.boss >= 0 || !amount || e.view.kind === 20) return;
+  if (e.view.boss >= 0 || !amount || e.view.kind === EnemyId.TrainingDummy) return;
   const v = e.view;
   const theta = toward(p, v);
   const x = v.x + amount * Math.sin(theta),
@@ -255,7 +256,7 @@ function knock(a: Arena, e: EnemyState, p: Point, amount: number) {
 function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boolean) {
   const m = attack.owner,
     v = e.view;
-  if (a.training && v.kind === 20) {
+  if (a.training && v.kind === EnemyId.TrainingDummy) {
     v.hp = v.maxHp;
     return;
   }
@@ -271,16 +272,16 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
     a.world.bossIntro = 0;
     for (const z of a.zones) if (z.owner === e) z.effect.end = a.tick;
   }
-  if ((a.has(2) && v.kind !== 20) || v.kind === 14) {
+  if ((a.has(ModifierId.Volatile) && v.kind !== EnemyId.TrainingDummy) || v.kind === EnemyId.Sapper) {
     const p = at(v);
     a.fx('warn', p, 3.8, 26, { hostile: true });
     a.after(26, () => hostileArea(a, p, 3.8, 35));
   }
   if (
-    v.kind !== 20 &&
+    v.kind !== EnemyId.TrainingDummy &&
     !e.bonusSpawn &&
     v.boss < 0 &&
-    a.foes.some((n) => n.view.kind === 5 && n.view.hp > 0 && within(n.view, v, 12))
+    a.foes.some((n) => n.view.kind === EnemyId.Necromancer && n.view.hp > 0 && within(n.view, v, 12))
   ) {
     const fx = a.fx('mark', a.nav.nearest(v), 1.2, 95, { hostile: true, text: 'Corpse' });
     a.zones.push({ kind: 'corpse', effect: fx, hp: 24, due: a.tick + 90, lane: v.lane });
@@ -288,11 +289,14 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
   creditKill(a, e, attack);
   if (!inPlay(m)) return;
   if (m.view.state === 'down') revive(a, m, m);
-  if (active(m).classId === 4) {
+  if (active(m).classId === ClassId.Reaper) {
     grantResource(m, 9);
     heal(a, m, m, 7);
   }
-  if (m.build.some((h) => h.classId === 4) && m.build.some((h) => h.classId === 2)) {
+  if (
+    m.build.some((h) => h.classId === ClassId.Reaper) &&
+    m.build.some((h) => h.classId === ClassId.Engineer)
+  ) {
     const wounded = a.structures.filter((t) => t.owner === m && t.view.hp > 0 && t.view.hp < t.view.maxHp);
     if (wounded.length) mend(a, m, wounded[Math.floor(a.roll() * wounded.length)], 8);
   }
@@ -335,15 +339,21 @@ function record(a: Arena, attack: Attack, e: EnemyState, amount: number, crit: b
   if (!inPlay(m)) return;
   const hero = active(m);
   if (attack.source !== 'environment') charge(a, m, attack.tower ? 1 : 0, amount / (attack.tower ? 51 : 36));
-  if (attack.tower && hero.classId === 2) grantResource(m, amount * 0.014);
-  if (hero.classId === 0) grantResource(m, amount * 0.033);
+  if (attack.tower && hero.classId === ClassId.Engineer) grantResource(m, amount * 0.014);
+  if (hero.classId === ClassId.Vanguard) grantResource(m, amount * 0.033);
   if (attack.source === 'weapon') {
-    if (hero.classId === 2) grantResource(m, 1.2);
-    if (hero.classId === 3 && crit) grantResource(m, 7);
+    if (hero.classId === ClassId.Engineer) grantResource(m, 1.2);
+    if (hero.classId === ClassId.Huntress && crit) grantResource(m, 7);
   }
-  if (hero.classId === 3 && attack.tower && [1, 13, 14, 23].includes(attack.tower.view.kind))
+  if (
+    hero.classId === ClassId.Huntress &&
+    attack.tower &&
+    (
+      [DefenseId.SpikeTrench, DefenseId.Snare, DefenseId.CeilingVolley, DefenseId.VolatileMine] as number[]
+    ).includes(attack.tower.view.kind)
+  )
     grantResource(m, 2);
-  if (attack.element && hero.classId === 5) grantResource(m, 1);
+  if (attack.element && hero.classId === ClassId.Alchemist) grantResource(m, 1);
   const steal = (attack.stats.lifesteal ?? 0) + (attack.drain ?? 0);
   if (steal > 0) heal(a, m, m, Math.min(20, amount * steal * 0.01));
 }
@@ -398,7 +408,7 @@ function status(a: Arena, attack: Attack, e: EnemyState, depth: number, amount: 
   e.until = 0;
   const label = reactions[index].name;
   a.fx('shock', centerOf(e.view), 2.25, 18, { element: k, text: label, owner: attack.owner.view.id });
-  if (active(attack.owner).classId === 5) grantResource(attack.owner, 10);
+  if (active(attack.owner).classId === ClassId.Alchemist) grantResource(attack.owner, 10);
   switch (index) {
     case 0: {
       const fx = a.fx('gas', e.view, 3.8, 130, { element: 4 });
@@ -434,7 +444,7 @@ export function ignite(a: Arena, attack: Attack, p: Point) {
 }
 function turret(a: Arena, attack: Attack, p: Point) {
   const m = attack.owner;
-  if (a.mode === 1 || m.summon > a.tick || !inPlay(m)) return;
+  if (a.mode === ModeId.Survival || m.summon > a.tick || !inPlay(m)) return;
   m.summon = a.tick + 135;
   a.addTower({
     owner: m,
@@ -540,29 +550,35 @@ export function hit(
   const part = v.part > 0;
   const frontal = Math.abs(deltaAngle(v.yaw, toward(v, attack.origin))) < 1.38;
   const shield = v.shield && e.magnetic <= 0 && e.exposed <= 0;
-  const guard = shield && ((v.kind !== 8 && v.boss !== 0) || frontal);
+  const guard = shield && ((v.kind !== EnemyId.Shieldbearer && v.boss !== BossId.CinderMarshal) || frontal);
   if (shield) {
-    if (v.kind === 16) amount *= 0.08;
-    else if (v.kind === 8 || v.boss === 0) amount *= frontal ? 0.17 : 1.3;
+    if (v.kind === EnemyId.MirrorWisp) amount *= 0.08;
+    else if (v.kind === EnemyId.Shieldbearer || v.boss === BossId.CinderMarshal)
+      amount *= frontal ? 0.17 : 1.3;
     else amount *= 0.36;
   }
   if (v.part > 0) {
-    const effect = attack.element === 1 && v.boss === 1 ? 2.2 : 1;
+    const effect = attack.element === ElementId.Fire && v.boss === BossId.ThornRegent ? 2.2 : 1;
     v.part = Math.max(0, v.part - Math.max(1, Math.round(amount * effect * (weak ? 1.7 : 1))));
     if (!v.part) expose(a, e, 180);
   }
-  if (v.kind === 17 || v.kind === 1 || v.kind === 10 || v.boss === 5) {
-    if (e.corrosion <= 0 && !weak) amount *= v.kind === 17 ? 0.6 : 0.79;
+  if (
+    v.kind === EnemyId.Golem ||
+    v.kind === EnemyId.Brute ||
+    v.kind === EnemyId.SiegeBeast ||
+    v.boss === BossId.MoltenColossus
+  ) {
+    if (e.corrosion <= 0 && !weak) amount *= v.kind === EnemyId.Golem ? 0.6 : 0.79;
     else amount *= 1.12;
   }
-  if (v.boss === 5 && v.phase === 2 && e.exposed <= 0) amount *= 0.09;
-  if (v.boss === 6 && v.flying && !attack.tower && attack.heavy) amount *= 0.65;
-  if (v.kind === 6 && v.hidden && attack.source === 'weapon') amount *= 0.1;
+  if (v.boss === BossId.MoltenColossus && v.phase === 2 && e.exposed <= 0) amount *= 0.09;
+  if (v.boss === BossId.TempestRoc && v.flying && !attack.tower && attack.heavy) amount *= 0.65;
+  if (v.kind === EnemyId.Burrower && v.hidden && attack.source === 'weapon') amount *= 0.1;
   let executed = false;
   if (depth === 0) {
     amount *= bonus(stats, 'elemental', 0.3, 5);
     const threshold = clamp((attack.execute ?? 0) + (stats.execute ?? 0), 0, 35);
-    if (v.boss < 0 && v.kind !== 20 && v.hp <= (v.maxHp * threshold) / 100) {
+    if (v.boss < 0 && v.kind !== EnemyId.TrainingDummy && v.hp <= (v.maxHp * threshold) / 100) {
       amount = v.hp;
       executed = true;
     }
@@ -578,10 +594,14 @@ export function hit(
   v.hp -= amount;
   v.hit = 5;
   record(a, attack, e, amount, crit, uncapped);
-  if (weak && active(m).classId === 3) grantResource(m, 6);
+  if (weak && active(m).classId === ClassId.Huntress) grantResource(m, 6);
   if (
     v.tell > 0 &&
-    (v.kind === 1 || v.kind === 3 || v.kind === 4 || v.kind === 19 || v.kind === 5) &&
+    (v.kind === EnemyId.Brute ||
+      v.kind === EnemyId.Saboteur ||
+      v.kind === EnemyId.Shaman ||
+      v.kind === EnemyId.StormDrummer ||
+      v.kind === EnemyId.Necromancer) &&
     (weak || amount >= v.maxHp * 0.18 || attack.heavy)
   )
     control(a, attack, e, 20);
@@ -626,7 +646,7 @@ export function hit(
       weak,
       broken: (part && !v.part) || (shield && !v.shield),
       interrupt: !!trace?.parry || (casting && !v.tell),
-      lethal: lethal && !(a.training && v.kind === 20),
+      lethal: lethal && !(a.training && v.kind === EnemyId.TrainingDummy),
     });
     if (spark) spark.impact = impact;
     if (lethal) kill(a, attack, e, impact, crit);
@@ -657,7 +677,7 @@ export function hit(
  */
 export function area(a: Arena, attack: Attack, p: Point, radius: number, power: number, depth = 0) {
   const r = radius * bonus(attack.stats, 'splash', 0.4, 2.2);
-  if (attack.element === 1 && depth === 0) ignite(a, attack, p);
+  if (attack.element === ElementId.Fire && depth === 0) ignite(a, attack, p);
   for (const e of a.foes) {
     if (!attack.budget.left) break;
     if (e.view.hp > 0 && close(e.view, p, r + geometryOf(e.view).radius))

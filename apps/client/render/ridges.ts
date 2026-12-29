@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { Solid } from '../../../packages/content/layout';
 import type { Region } from './regions';
 import {
@@ -124,9 +125,9 @@ export function orePocket(s: Sculpt, color: number, seed: number) {
 export function ridge(s: Sculpt, r: Region, q: Solid, map: number) {
   const c = q.crest!;
   const h = q.h - c.rise;
-  const ice = map === 4,
-    green = map === 1 || map === 6,
-    rift = map === 9;
+  const ice = map === RegionId.FrostveilPass,
+    green = map === RegionId.VerdantRuins || map === RegionId.GalehookIsles,
+    rift = map === RegionId.RiftNexus;
   const rock = ice ? 0x526980 : green ? 0x5d6960 : rift ? 0x50335a : 0x684459;
   const seam = ice ? 0x74b7d2 : green ? 0x879277 : rift ? 0xf981fc : 0xb87867;
   const crown = ice ? 0xe8f7ff : green ? r.turf : rift ? 0x9367be : 0xb06e65;

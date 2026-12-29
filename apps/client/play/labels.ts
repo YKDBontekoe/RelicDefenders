@@ -1,3 +1,4 @@
+import { EnemyId, RegionId } from '../../../packages/content/ids';
 import { battlefield, enemies, facilities, maps, npcs } from '../../../packages/content';
 import { castle } from '../../../packages/content/castle';
 import { type Point } from '../../../packages/content/layout';
@@ -385,7 +386,8 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
   const targets = [];
   const selected = locked.peek();
   for (const enemy of s.enemies) {
-    if (enemy.hidden || (hq && !map && enemy.kind === 20 && distance2(p, enemy) > 128)) continue;
+    if (enemy.hidden || (hq && !map && enemy.kind === EnemyId.TrainingDummy && distance2(p, enemy) > 128))
+      continue;
     const boss = enemy.boss >= 0;
     const def = boss ? maps[enemy.boss] : enemies[enemy.kind];
     const a = point(enemy, map ? 0.5 : (def?.height || 1.8) + 0.31);
@@ -727,7 +729,7 @@ function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrop
       ctx.restore();
     } else dot(gate.x * f, -gate.z * f, 3.8 * radar.mark, red, true);
   }
-  if (s.map === 10) castleRoute(radar, p.yaw, p.z < castle.entry);
+  if (s.map === RegionId.Headquarters) castleRoute(radar, p.yaw, p.z < castle.entry);
   for (const q of l.npcs) {
     ctx.save();
     ctx.translate(q.x * f, -q.z * f);

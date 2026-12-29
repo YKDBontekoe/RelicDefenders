@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { Solid } from '../../../packages/content/layout';
 import type { Region } from './regions';
 import {
@@ -55,9 +56,15 @@ export function outcrop(s: Sculpt, r: Region, q: Solid, map: number) {
   const { w, d, h } = q;
   const seed = Math.floor(q.x * 373 + q.z * 389);
   const rng = random(seed);
-  const glacier = map === 4,
-    meadow = map === 6 || map === 1;
-  const stone = glacier ? 0x668eb6 : map === 3 ? 0x725070 : map === 9 ? 0x4c3766 : r.stone;
+  const glacier = map === RegionId.FrostveilPass,
+    meadow = map === RegionId.GalehookIsles || map === RegionId.VerdantRuins;
+  const stone = glacier
+    ? 0x668eb6
+    : map === RegionId.LanternQuarry
+      ? 0x725070
+      : map === RegionId.RiftNexus
+        ? 0x4c3766
+        : r.stone;
   const cap = glacier ? 0xdcedfc : meadow ? r.turf : r.trim;
   const rings: V[][] = [[], [], [], [], [], []];
   const base = tint(stone, 0.54);
@@ -83,12 +90,12 @@ export function outcrop(s: Sculpt, r: Region, q: Solid, map: number) {
       }
     }
     s.group(T(depth * sin(angle), 0, depth * cos(angle), angle), () => {
-      if (map === 3 && q.landmark === 'cliff' && h > 4 && length >= 4.7) {
+      if (map === RegionId.LanternQuarry && q.landmark === 'cliff' && h > 4 && length >= 4.7) {
         shoring(s, length, h, i % 2 === 1 || q.z > 0);
       }
       for (let j = 0; j < n; j++) {
         const x = length * ((j + 0.5) / n - 0.5);
-        if (glacier || map === 3) {
+        if (glacier || map === RegionId.LanternQuarry) {
           const height = h * (0.49 + 0.469 * rng());
           const width = (length / n) * (0.39 + 0.121 * rng());
           const color = glacier ? (j % 2 ? 0x5391b5 : 0x4c7498) : j % 2 ? 0x885874 : 0x6d4669;
@@ -143,12 +150,12 @@ export function outcrop(s: Sculpt, r: Region, q: Solid, map: number) {
               Mat.Leaf,
             );
           }
-        } else if (map === 3 && j % 3 === 1) {
+        } else if (map === RegionId.LanternQuarry && j % 3 === 1) {
           const size = min(h * 0.427, 0.475 + 0.433 * rng());
           const y = h * (0.183 + 0.446 * rng());
           const hue = (seed + i + j) % 2 ? 0xff9621 : 0x23b7ea;
           s.group(T(x, y, 0.132, 0, 0, 0, size), () => orePocket(s, hue, seed + i * 23 + j));
-        } else if (map === 9 && j % 3 === 0) {
+        } else if (map === RegionId.RiftNexus && j % 3 === 0) {
           const c = r.light;
           for (const k of sides)
             s.group(T(x + k * 0.089, h * 0.45, 0.09, 0, 0, k * 0.46), () =>
@@ -161,8 +168,8 @@ export function outcrop(s: Sculpt, r: Region, q: Solid, map: number) {
   s.loft(rings.slice(0, 2), base, Mat.Stone, false, false, tint(stone, 0.83));
   s.loft(
     rings.slice(1, 3),
-    glacier ? 0xa9d8ee : map === 9 ? r.light : tint(r.trim, 0.66),
-    map === 9 ? Mat.Crystal : Mat.Stone,
+    glacier ? 0xa9d8ee : map === RegionId.RiftNexus ? r.light : tint(r.trim, 0.66),
+    map === RegionId.RiftNexus ? Mat.Crystal : Mat.Stone,
     false,
     false,
   );

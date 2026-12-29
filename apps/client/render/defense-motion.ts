@@ -1,3 +1,4 @@
+import { DefenseId } from '../../../packages/content/ids';
 import type { Tower } from '../../../packages/sim/types';
 import { PI, TAU, T, at, clamp, cos, multiply, pivot, segment, sides, sin, type M, type V } from './sculpt';
 import { gunSettings } from './turret-forge';
@@ -70,7 +71,7 @@ export function animateTower(
   };
   joints[Aim] = aim;
   switch (k) {
-    case 0: {
+    case DefenseId.IronWall: {
       // The shield and stakes thrust out and recoil into their sleepers.
       const drive = action(p, 0.14, 0.29);
       for (const [i, d] of sides.entries())
@@ -81,49 +82,62 @@ export function animateTower(
       set(Barrel, T(0, 0.236 * action(p, 0.261, 0.443), 0));
       break;
     }
-    case 1:
-    case 14: {
+    case DefenseId.SpikeTrench:
+    case DefenseId.CeilingVolley: {
       // Ground triggers travel from the front row to the rear. The overhead
       // cartridge drops centre first, then its two flanking volleys.
       for (const [i, joint] of rows.entries()) {
-        const u = staggered(p, k === 1 ? (2 - i) * 0.077 : [0.12, 0, 0.24][i]);
-        const y = k === 1 ? 0.456 * action(u, 0.142, 0.54) : 0.494 * action(u, 0.182, 0.264);
+        const u = staggered(p, k === DefenseId.SpikeTrench ? (2 - i) * 0.077 : [0.12, 0, 0.24][i]);
+        const y =
+          k === DefenseId.SpikeTrench ? 0.456 * action(u, 0.142, 0.54) : 0.494 * action(u, 0.182, 0.264);
         set(joint, T(0, y, 0));
-        if (k === 1) set(Drone + i, T(0, 0.176, 0, 0, 0, 0, 1, 0.194 + y, 1));
+        if (k === DefenseId.SpikeTrench) set(Drone + i, T(0, 0.176, 0, 0, 0, 0, 1, 0.194 + y, 1));
       }
       break;
     }
-    case 2:
-    case 8:
-    case 10:
-    case 21: {
+    case DefenseId.SiegeCannon:
+    case DefenseId.BoltTurret:
+    case DefenseId.Mortar:
+    case DefenseId.FlameJet: {
       const { height, angle } = gunSettings({ id: k, tier: tower.tier, branch: tower.branch });
-      const artillery = k === 2 || k === 10;
-      const kick = action(p, k === 8 ? 0.198 : 0.134, k === 10 ? 0.223 : 0.202);
+      const artillery = k === DefenseId.SiegeCannon || k === DefenseId.Mortar;
+      const kick = action(
+        p,
+        k === DefenseId.BoltTurret ? 0.198 : 0.134,
+        k === DefenseId.Mortar ? 0.223 : 0.202,
+      );
       const rebound = sin(TAU * p) * swell;
       // The cannon kicks up against its heavy carriage, the bolt slide
       // snaps straight back, and the mortar beds down on its trunnions.
-      const stroke = (k === 2 ? 0.29 : k === 10 ? 0.217 : k === 8 ? 0.156 : 0.087) * kick;
+      const stroke =
+        (k === DefenseId.SiegeCannon
+          ? 0.29
+          : k === DefenseId.Mortar
+            ? 0.217
+            : k === DefenseId.BoltTurret
+              ? 0.156
+              : 0.087) * kick;
       const lift =
-        k === 2
+        k === DefenseId.SiegeCannon
           ? -0.187 * kick + 0.043 * rebound
-          : k === 10
+          : k === DefenseId.Mortar
             ? 0.212 * kick - 0.069 * rebound
-            : k === 8
+            : k === DefenseId.BoltTurret
               ? -0.042 * kick
               : 0.079 * rebound;
-      const sweep = k === 21 ? 0.234 * rebound : 0;
+      const sweep = k === DefenseId.FlameJet ? 0.234 * rebound : 0;
       const turn = pivot([0, height, -0.134], sweep, lift);
       const bed = artillery
-        ? T(0, -(k === 10 ? 0.096 : 0.034) * kick, -0.031 * kick)
+        ? T(0, -(k === DefenseId.Mortar ? 0.096 : 0.034) * kick, -0.031 * kick)
         : T(0, 0, 0, sweep * 0.32);
       joints[Aim] = multiply(aim, bed);
       set(Barrel, multiply(T(0, -stroke * sin(angle), -stroke * cos(angle)), turn), joints[Aim]);
-      if (k === 8) set(Gear, pivot([0, 1.304, 0], 0, 0, PI * 0.49 * swell), joints[Barrel]);
-      if (k === 21) set(Trigger, T(0, 0.141 * action(p, 0.25, 0.57), 0), joints[Aim]);
+      if (k === DefenseId.BoltTurret)
+        set(Gear, pivot([0, 1.304, 0], 0, 0, PI * 0.49 * swell), joints[Barrel]);
+      if (k === DefenseId.FlameJet) set(Trigger, T(0, 0.141 * action(p, 0.25, 0.57), 0), joints[Aim]);
       break;
     }
-    case 3: {
+    case DefenseId.RallyStandard: {
       // Banner unfurls away from the pole as the rally reaches its allies.
       const flare = action(p, 0.263, 0.34);
       set(
@@ -137,7 +151,7 @@ export function animateTower(
       );
       break;
     }
-    case 4: {
+    case DefenseId.FrostAura: {
       const surge = action(p, 0.248, 0.456);
       set(
         Rotary,
@@ -156,7 +170,7 @@ export function animateTower(
       set(Trigger, T(0, 0.153 * surge, 0));
       break;
     }
-    case 5: {
+    case DefenseId.LightningSpire: {
       const charge = action(p, 0.169, 0.299);
       set(Orb, T(0, 0.053 * breath + 0.26 * charge, 0, time * 0.687 + 1.06 * swell));
       set(
@@ -175,7 +189,7 @@ export function animateTower(
       );
       break;
     }
-    case 6: {
+    case DefenseId.PrismBeam: {
       const travel = action(p, 0.193, 0.476);
       set(
         Barrel,
@@ -185,13 +199,13 @@ export function animateTower(
       set(Orb, T(0, 0.076 * breath + 0.143 * travel, 0, -time), aim);
       break;
     }
-    case 7: {
+    case DefenseId.GravityWell: {
       const fold = action(p, 0.191, 0.518);
       set(Rotary, pivot([0, 1.021, 0], 0.449 * fold, 0.222 * swell, time * 0.742 - 1.291 * swell));
       set(Orb, pivot([0, 1.021, 0], -0.296, 0.217 + 1.052 * fold, -time * 2.267 + 1.821 * swell));
       break;
     }
-    case 9: {
+    case DefenseId.DroneNest: {
       // Bank on approach and dive away from the hatch on launch.
       const count = split ? 4 : tower.tier >= 3 ? 3 : 2;
       for (let j = 0; j < count; j++) {
@@ -216,14 +230,14 @@ export function animateTower(
       set(Trigger, T(0, 0.121 * swell, 0, time * 0.213 + 0.372 * swell));
       break;
     }
-    case 11: {
+    case DefenseId.RepairStation: {
       const pump = action(p, 0.27, 0.39);
       set(Gear, pivot([0, 0.464, 0.42], 0, 0, time * 0.894 + 1.849 * swell));
       for (const i of [0, 1]) set(Arm + i, T(0, 0.148 * action(staggered(p, i * 0.256), 0.217, 0.492), 0));
       set(Orb, T(0, 0.124 * pump, 0));
       break;
     }
-    case 12: {
+    case DefenseId.Ballista: {
       // Draw a real string between each moving bow tip and the shared nock.
       // Splitting the string into rigid arm geometry leaves a visible gap.
       const recoil = action(p, 0.139, 0.208);
@@ -237,13 +251,13 @@ export function animateTower(
       }
       break;
     }
-    case 13: {
+    case DefenseId.Snare: {
       const snap = action(p, 0.153, 0.544);
       set(Trigger, T(0, -0.091 * action(p, 0.112, 0.607), 0));
       for (const [i, d] of sides.entries()) set(Arm + i, pivot([0, 0.229, 0], 0, -d * 1.092 * snap));
       break;
     }
-    case 15: {
+    case DefenseId.Decoy: {
       // A sharp bow followed by a damped side-to-side wobble.
       const wobble = sin(p * 3.5 * PI) * swell;
       set(
@@ -252,7 +266,7 @@ export function animateTower(
       );
       break;
     }
-    case 16: {
+    case DefenseId.BoneGuard: {
       // The guard follows through with its sword and lifts its off-hand shield.
       for (const [i, d] of sides.entries()) {
         const swing = action(staggered(p, i * 0.092), 0.24, 0.354);
@@ -270,7 +284,7 @@ export function animateTower(
       }
       break;
     }
-    case 17: {
+    case DefenseId.SoulLantern: {
       const draw = action(p, 0.329, 0.618);
       // The lanterns have separate hang points. Each chain swings inwards.
       for (const [i, d] of sides.entries()) {
@@ -287,7 +301,7 @@ export function animateTower(
       }
       break;
     }
-    case 18: {
+    case DefenseId.GraveGate: {
       // Stagger the portcullis and its suspended soul seal.
       const raised = action(p, 0.251, 0.621);
       set(Trigger, T(0, 0.428 * raised, 0));
@@ -297,7 +311,7 @@ export function animateTower(
       );
       break;
     }
-    case 19: {
+    case DefenseId.SpectralBlades: {
       const throwOut = action(p, 0.18, 0.38);
       set(Orb, T(0, 0.047 * breath + 0.241 * throwOut, 0, -time * 1.27));
       const count = split ? 6 : tower.tier >= 3 ? 4 : 3;
@@ -310,7 +324,7 @@ export function animateTower(
       }
       break;
     }
-    case 20: {
+    case DefenseId.PoisonVent: {
       // Each louvre turns around its own long axis.
       for (let j = -3; j <= 3; j++) {
         const lift = action(staggered(p, (j + 3) * 0.035), 0.171, 0.54);
@@ -319,13 +333,13 @@ export function animateTower(
       set(Drone, T(0, 0.052 * breath + 0.493 * swell, 0, -time * 0.837 + 0.417 * swell));
       break;
     }
-    case 22: {
+    case DefenseId.AcidBath: {
       const boil = action(p, 0.396, 0.424);
       set(Orb, T(0, 0.054 * breath + 0.297 * boil, 0, time * 0.993 + 1.164 * swell));
       set(Trigger, T(0, 0.056 * boil, 0, 0, 0.074 * sin(TAU * p) * swell));
       break;
     }
-    case 23: {
+    case DefenseId.VolatileMine: {
       const press = action(p, 0.121, 0.389);
       set(Trigger, T(0, -0.125 * press + 0.113 * sin(TAU * p * 2) * swell, 0));
       set(Rotary, T(0, 0.043 * press, 0, 0.419 * action(p, 0.279, 0.55)));

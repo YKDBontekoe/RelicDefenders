@@ -1,3 +1,4 @@
+import { ModeId } from '../../../packages/content/ids';
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import {
   ArrowRight,
@@ -98,7 +99,8 @@ const resultText: Record<string, string> = {
   extract: 'Extracted',
   leave: 'Withdrew',
 };
-const goal = (r: RecordEntry) => ([1, 6].includes(r.mode) ? 'Wave ' + r.wave : timer(r.seconds));
+const goal = (r: RecordEntry) =>
+  ([ModeId.Survival, ModeId.EndlessRift] as number[]).includes(r.mode) ? 'Wave ' + r.wave : timer(r.seconds);
 const total = (r: Report) => r.damage + r.defenseDamage;
 const compact = (n: number) =>
   n >= 1e6 ? (n / 1e6).toFixed(2) + 'm' : n >= 10000 ? (n / 1000).toFixed(1) + 'k' : fmt(n);
@@ -253,7 +255,7 @@ function Debrief({ s, p, prior, entry }: { s: Snapshot; p: Profile; prior: Profi
       ] as const,
   );
   const previous = prior.bests[[s.config.map, s.config.mode, s.config.difficulty].join('-')];
-  const endless = [1, 6].includes(s.config.mode);
+  const endless = ([ModeId.Survival, ModeId.EndlessRift] as number[]).includes(s.config.mode);
   const best =
     entry &&
     (endless
@@ -276,7 +278,7 @@ function Debrief({ s, p, prior, entry }: { s: Snapshot; p: Profile; prior: Profi
       </div>
       <div class="scroll stack grow">
         {entry?.result === 'victory' &&
-          entry.mode === 0 &&
+          entry.mode === ModeId.Campaign &&
           !campaignAccess(prior).cleared.includes(entry.map) && (
             <div class="rdBest chapterReward">
               <Check />
@@ -1091,7 +1093,9 @@ function RunResults({ s }: { s: Snapshot }) {
   const cfg = group?.choice ?? s.config;
   const seconds = entry?.seconds ?? Math.max(1, Math.ceil(s.tick / 30));
   const next =
-    entry?.mode === 0 && entry.result === 'victory' && maps[entry.map + 1] ? entry.map + 1 : undefined;
+    entry?.mode === ModeId.Campaign && entry.result === 'victory' && maps[entry.map + 1]
+      ? entry.map + 1
+      : undefined;
   useScene({
     mode: 'hero',
     hero: display(p, mainHero),
@@ -1232,7 +1236,10 @@ function RecordDetails({ entry }: { entry: RecordEntry }) {
         </small>
         {best !== undefined && (
           <small class="honey">
-            <Trophy /> Personal best · {[1, 6].includes(entry.mode) ? 'Wave ' + best : timer(best)}
+            <Trophy /> Personal best ·{' '}
+            {([ModeId.Survival, ModeId.EndlessRift] as number[]).includes(entry.mode)
+              ? 'Wave ' + best
+              : timer(best)}
           </small>
         )}
       </div>
@@ -1264,7 +1271,7 @@ function RecordDetails({ entry }: { entry: RecordEntry }) {
           go('world');
         }}
       >
-        {entry.mode === 5 ? 'View today’s challenge' : 'View mission'}
+        {entry.mode === ModeId.DailyChallenge ? 'View today’s challenge' : 'View mission'}
         <ArrowRight />
       </Button>
     </Panel>

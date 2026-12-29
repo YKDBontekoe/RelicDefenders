@@ -1,3 +1,4 @@
+import { SlotId } from './catalog';
 import { abilities, classes, defenses, maps, weapons } from '../content';
 import { countStats, effects, runeTypes, sets, statNames, tiers, uniques } from './catalog';
 import { codex } from './collection';
@@ -30,7 +31,7 @@ export function validateProgression() {
     'Missing boss equipment.',
   );
   requireRule(
-    uniques.every((i) => (i.slot === 0 ? !!weapons[i.weapon] : i.weapon === -1)),
+    uniques.every((i) => (i.slot === SlotId.MainHand ? !!weapons[i.weapon] : i.weapon === -1)),
     'Invalid unique category.',
   );
   requireRule(new Set(codex.map((v) => v.id)).size === codex.length, 'Duplicate codex IDs.');

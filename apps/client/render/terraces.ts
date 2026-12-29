@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import {
   beneath,
   floorAt,
@@ -213,7 +214,7 @@ export function terraces(
       weathering,
       mat,
     );
-    if (map === 7) astrolabe(s, q, r);
+    if (map === RegionId.HollowObservatory) astrolabe(s, q, r);
   }
   for (const edge of terraceEdges(scene)) {
     s.group(T(edge.x, 0, edge.z, edge.yaw), () => escarpment(s, edge, r, map));

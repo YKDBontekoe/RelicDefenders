@@ -1,3 +1,4 @@
+import { DecorationId } from '../../../packages/content/props';
 import { useState } from 'preact/hooks';
 import {
   BookOpen,
@@ -186,9 +187,9 @@ function Decorate() {
           <div class="grow">
             <b>{decorations[d.kind]}</b>
             <small>
-              {d.kind === 8
+              {d.kind === DecorationId.Trophy
                 ? maps[d.variant].boss
-                : d.kind === 9
+                : d.kind === DecorationId.WeaponStand
                   ? weapons[d.variant].name
                   : styles[d.variant]}{' '}
               · {d.x.toFixed(1)}, {d.z.toFixed(1)}

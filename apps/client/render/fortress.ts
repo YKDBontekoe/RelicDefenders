@@ -1,3 +1,4 @@
+import { FacilityId } from '../../../packages/content/facilities';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
 import type { Region } from './regions';
@@ -89,7 +90,7 @@ function hallmark(s: Sculpt, id: number, light: number) {
   const wheel = (r: number) =>
     s.group(T(0, 0, 0, 0, PI / 2), () => s.hoop(O, r, 0.038, light, Mat.Light, 16, 5));
   switch (id) {
-    case 0:
+    case FacilityId.GreatHall:
       stroke(
         [-0.239, -0.171],
         [-0.317, 0.164],
@@ -102,33 +103,33 @@ function hallmark(s: Sculpt, id: number, light: number) {
       );
       stroke([-0.181, -0.264], [0.181, -0.264]);
       break;
-    case 1:
+    case FacilityId.Blacksmith:
       s.group(T(0, 0, 0, 0, 0, -0.637), () => {
         s.box([0, 0.164, 0], [0.502, 0.164, 0.099], light, Mat.Light, 0.041);
         stroke([0, -0.32], [0, 0.171]);
       });
       break;
-    case 2:
+    case FacilityId.ArcaneLibrary:
       for (const d of sides)
         stroke([0, -0.221], [0, 0.16], [0.257 * d, 0.241], [0.257 * d, -0.153], [0, -0.221]);
       break;
-    case 3:
+    case FacilityId.RuneLaboratory:
       stroke([0, 0.308], [-0.24, 0], [0, -0.31], [0.24, 0], [0, 0.308]);
       disk(0, 0, 0.074);
       break;
-    case 4:
+    case FacilityId.TrainingGrounds:
       wheel(0.237);
       disk(0, 0, 0.067);
       stroke([0, 0], [0.319, 0.311]);
       break;
-    case 5:
+    case FacilityId.PetSanctuary:
       disk(0, -0.104, 0.154);
       for (const d of sides) {
         disk(d * 0.116, 0.171, 0.071);
         disk(d * 0.251, 0.051, 0.056);
       }
       break;
-    case 6:
+    case FacilityId.TrophyHall:
       stroke(
         [-0.181, 0.251],
         [0.181, 0.251],
@@ -142,7 +143,7 @@ function hallmark(s: Sculpt, id: number, light: number) {
       stroke([0, -0.106], [0, -0.28]);
       stroke([-0.139, -0.289], [0.139, -0.289]);
       break;
-    case 7:
+    case FacilityId.Armory:
       stroke(
         [0, -0.293],
         [-0.217, -0.082],
@@ -154,21 +155,21 @@ function hallmark(s: Sculpt, id: number, light: number) {
       );
       stroke([0, 0.201], [0, -0.148]);
       break;
-    case 8:
+    case FacilityId.PortalChamber:
       wheel(0.256);
       stroke([-0.16, 0], [0.15, 0]);
       stroke([0, 0.149], [0, -0.15]);
       break;
-    case 9:
+    case FacilityId.Marketplace:
       stroke([-0.232, 0.141], [0.232, 0.141], [0.276, -0.227], [-0.276, -0.227], [-0.232, 0.141]);
       stroke([-0.176, 0.149], [0, 0.312], [0.176, 0.149]);
       break;
-    case 10:
+    case FacilityId.Vault:
       wheel(0.267);
       disk(0, 0.086, 0.093);
       stroke([0, 0.086], [0, -0.142]);
       break;
-    case 11:
+    case FacilityId.DefenseWorkshop:
       s.group(T(0, 0, 0, 0, PI / 2), () => cog(s, O, 0.31, light, 8));
       disk(0, 0, 0.063);
       break;
@@ -742,40 +743,40 @@ function interior(s: Sculpt, r: Region, id: number) {
   const c = labels[id],
     light = lights[id];
   switch (id) {
-    case 0:
+    case FacilityId.GreatHall:
       greatHall(s, c, light);
       break;
-    case 1:
+    case FacilityId.Blacksmith:
       blacksmith(s, c);
       break;
-    case 2:
+    case FacilityId.ArcaneLibrary:
       library(s, c);
       break;
-    case 3:
+    case FacilityId.RuneLaboratory:
       laboratory(s, light);
       break;
-    case 4:
+    case FacilityId.TrainingGrounds:
       training(s, c);
       break;
-    case 5:
+    case FacilityId.PetSanctuary:
       nursery(s, r, light);
       break;
-    case 6:
+    case FacilityId.TrophyHall:
       trophyHall(s, c, light);
       break;
-    case 7:
+    case FacilityId.Armory:
       armory(s, c, light);
       break;
-    case 8:
+    case FacilityId.PortalChamber:
       portal(s, r);
       break;
-    case 9:
+    case FacilityId.Marketplace:
       marketplace(s, c);
       break;
-    case 10:
+    case FacilityId.Vault:
       vault(s, light);
       break;
-    case 11:
+    case FacilityId.DefenseWorkshop:
       workshop(s, c);
       break;
   }
@@ -795,17 +796,21 @@ function serviceMotion(
   const c = lights[id];
   const anchor = at(root, [0, 1.869, -0.317]);
   if (near) {
-    stage.light(anchor, c, 5.64, id === 1 ? 2.36 + 0.127 * sin(t * 4.68) : 1.056);
+    stage.light(anchor, c, 5.64, id === FacilityId.Blacksmith ? 2.36 + 0.127 * sin(t * 4.68) : 1.056);
     stage.light(at(root, [0, 2.638, 2.39]), 0xffdbac, 5.97, 0.856);
   }
   switch (id) {
-    case 0:
-    case 8: {
+    case FacilityId.GreatHall:
+    case FacilityId.PortalChamber: {
       for (const d of sides) {
-        const p = at(root, [d * (id === 0 ? 2.417 : 3.174), 1.182, id === 0 ? -1.662 : -2.019]);
+        const p = at(root, [
+          d * (id === FacilityId.GreatHall ? 2.417 : 3.174),
+          1.182,
+          id === FacilityId.GreatHall ? -1.662 : -2.019,
+        ]);
         fire(stage, lens, p, t + d, 0.811, !near || e.low);
       }
-      if (id !== 8) break;
+      if (id !== FacilityId.PortalChamber) break;
       const p = at(root, [0, 1.452, -2.337]);
       stage.draw(
         'portal-spiral',
@@ -829,7 +834,7 @@ function serviceMotion(
       halo(stage, lens, p, 2.076, arc, 0.626);
       break;
     }
-    case 1: {
+    case FacilityId.Blacksmith: {
       const p = at(root, [0, 0.786, -2.083]);
       fire(stage, lens, p, t, 1.082, e.low || !near);
       halo(stage, lens, p, 2.217, ember, 0.492);
@@ -841,7 +846,7 @@ function serviceMotion(
         }
       break;
     }
-    case 2: {
+    case FacilityId.ArcaneLibrary: {
       const p = at(root, [-0.573, 1.418 + 0.056 * sin(t * 1.941), -1.127]);
       stage.draw(
         'library/codex',
@@ -856,7 +861,7 @@ function serviceMotion(
       }
       break;
     }
-    case 3: {
+    case FacilityId.RuneLaboratory: {
       const p = at(root, [0, 1.77 + 0.059 * sin(t * 1.77), -1.707]);
       stage.draw('focus/3/2', (s) => runeModel(s, 3, 2), T(...p, yaw + t * 0.381, 0, 0, 0.92));
       for (let j = 0; j < 2; j++)
@@ -874,7 +879,7 @@ function serviceMotion(
       halo(stage, lens, p, 1.62, c, 0.519);
       break;
     }
-    case 5: {
+    case FacilityId.PetSanctuary: {
       for (let j = -1; j < 2; j++)
         halo(
           stage,
@@ -886,19 +891,19 @@ function serviceMotion(
         );
       break;
     }
-    case 6: {
+    case FacilityId.TrophyHall: {
       const p = at(root, [0, 2.691 + 0.051 * sin(t * 1.781), -1.567]);
       stage.draw('trophy/jewel', (s) => s.crystal(O, 0.227, 0.681, c, Mat.Crystal), T(...p, yaw + t * 0.77));
       halo(stage, lens, p, 1.073, c, 0.614);
       break;
     }
-    case 10: {
+    case FacilityId.Vault: {
       const p = at(root, [0, 1.917, -2.349]);
       stage.draw('vault/key', (s) => s.crystal(O, 0.111, 0.434, c, Mat.Light), T(...p, yaw, t * 0.567));
       halo(stage, lens, p, 0.772, c, 0.321);
       break;
     }
-    case 11: {
+    case FacilityId.DefenseWorkshop: {
       const model = exhibitTower(0, yaw + 0.196 * sin(t * 2), 1 + level, level % 2);
       const p = at(root, [0, 1.137, -1.33]);
       [model.x, model.y, model.z] = p;

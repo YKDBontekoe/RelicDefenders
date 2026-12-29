@@ -1,3 +1,4 @@
+import { ModeId } from '../../../packages/content/ids';
 import { useMemo, useState } from 'preact/hooks';
 import { layout, openingState } from '../../../packages/content/layout';
 import {
@@ -76,15 +77,16 @@ const modesPlay = [
   [6, Loop],
 ] as const;
 function missionChoice(choice: RunChoice): RunChoice {
-  if (choice.mode === 7) return { ...choice, mode: 0, map: 0 };
+  if (choice.mode === ModeId.Headquarters) return { ...choice, mode: 0, map: 0 };
   if (choice.mode === indoorSiege && !indoorMaps[choice.map]) return { ...choice, map: 0 };
   return choice;
 }
 function patch(d: Partial<RunChoice>) {
   const current = missionChoice(destination.peek());
   const next = { ...current, ...d };
-  if (next.mode === 5) Object.assign(next, { map: daily().map, modifiers: daily().modifiers });
-  else if (current.mode === 5) next.modifiers = [];
+  if (next.mode === ModeId.DailyChallenge)
+    Object.assign(next, { map: daily().map, modifiers: daily().modifiers });
+  else if (current.mode === ModeId.DailyChallenge) next.modifiers = [];
   destination.value = missionChoice(next);
 }
 export function World() {
@@ -93,7 +95,7 @@ export function World() {
   const canScale = !group || group.leader === p.id;
   const proposed = missionChoice(destination.value);
   const d = canScale ? proposed : { ...proposed, scaling: group.choice.scaling ?? 'open' };
-  const dailyRun = d.mode === 5,
+  const dailyRun = d.mode === ModeId.DailyChallenge,
     map = dailyRun ? daily().map : d.map,
     indoor = d.mode === indoorSiege,
     sites = indoor ? indoorMaps : maps,
@@ -395,8 +397,9 @@ export function World() {
             <RegionArt map={map} mode={d.mode} key={d.mode + '-' + map} />
             <div key={'region' + map}>
               <div class="kicker">
-                {d.mode === 0 ? 'Chapter' : indoor ? 'Interior' : 'Region'} {String(map + 1).padStart(2, '0')}{' '}
-                · {cleared ? 'Cleared' : locked ? 'Locked' : dimensions} · {zone.weather}
+                {d.mode === ModeId.Campaign ? 'Chapter' : indoor ? 'Interior' : 'Region'}{' '}
+                {String(map + 1).padStart(2, '0')} · {cleared ? 'Cleared' : locked ? 'Locked' : dimensions} ·{' '}
+                {zone.weather}
               </div>
               <h2>{zone.name}</h2>
             </div>
@@ -492,7 +495,7 @@ export function World() {
                 </Head>
                 {locked ? (
                   <p class="campaignRule">{locked}</p>
-                ) : d.mode === 0 ? (
+                ) : d.mode === ModeId.Campaign ? (
                   <p>
                     {cleared
                       ? 'Campaign complete here. Replay for loot and a faster time.'
@@ -543,7 +546,12 @@ export function World() {
                 <div class="difficultyText">
                   <small>{difficulties[Math.min(6, d.difficulty)].description}</small>
                   {best !== undefined && (
-                    <small>Best {[1, 6].includes(d.mode) ? 'wave ' + best : timer(best)}</small>
+                    <small>
+                      Best{' '}
+                      {([ModeId.Survival, ModeId.EndlessRift] as number[]).includes(d.mode)
+                        ? 'wave ' + best
+                        : timer(best)}
+                    </small>
                   )}
                 </div>
               </>
@@ -644,7 +652,7 @@ export function World() {
                 </p>
                 <p>
                   Share the party link from the party menu during setup.{' '}
-                  {d.mode === 4 ? 'Raids need four players to start.' : ''}
+                  {d.mode === ModeId.Raid ? 'Raids need four players to start.' : ''}
                 </p>
                 <Button onClick={() => go('party')}>
                   <Users />
@@ -711,7 +719,11 @@ export function World() {
                 disabled={limit > mode.max}
                 onClick={() => void join(undefined, undefined, { ...d, map })}
               >
-                {party.value ? 'Propose mission' : d.mode === 4 ? 'Open raid lobby' : 'Start mission'}
+                {party.value
+                  ? 'Propose mission'
+                  : d.mode === ModeId.Raid
+                    ? 'Open raid lobby'
+                    : 'Start mission'}
                 <ArrowRight />
               </Button>
             </>

@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import { castle } from '../../../packages/content/castle';
 import { indoorSites } from '../../../packages/content/indoor';
 import type { Layout } from '../../../packages/content/layout';
@@ -123,7 +124,7 @@ export function radarFrame(
   field: Pick<Layout, 'bounds' | 'indoor'>,
   unit: number,
 ) {
-  const centerZ = map === 10 ? (castle.north - castle.court) / 2 : 0;
+  const centerZ = map === RegionId.Headquarters ? (castle.north - castle.court) / 2 : 0;
   let extent = (field.bounds - centerZ) * 1.28;
   if (field.indoor) {
     const { halfWidth, halfDepth } = indoorSites[map];

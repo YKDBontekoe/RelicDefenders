@@ -1,3 +1,4 @@
+import { EnemyId } from '../../../packages/content/ids';
 /** The ash clan. A narrow, forward-set head and mobile jaw leave room for
  * a charge. An asymmetric harness carries each raider's scavenged equipment. */
 import { type Sculpt, type V, T, O, PI, TAU, Mat, sides, sin, cos, abs, tint, blend } from './sculpt';
@@ -29,7 +30,12 @@ import {
   ironBuckle,
 } from './bestiary-sculpt';
 
-export const ashClan = (id: number) => id === 0 || id === 1 || id === 3 || id === 14 || id === 19;
+export const ashClan = (id: number) =>
+  id === EnemyId.Grunt ||
+  id === EnemyId.Brute ||
+  id === EnemyId.Saboteur ||
+  id === EnemyId.Sapper ||
+  id === EnemyId.StormDrummer;
 const soot = 0x211d29,
   bruise = 0x69312e,
   moss = 0x607a42,
@@ -83,17 +89,17 @@ function ear(s: Sculpt, d: number, big: boolean, c: number) {
 }
 
 function crest(s: Sculpt, id: number, style: number) {
-  const big = id === 1;
+  const big = id === EnemyId.Brute;
   const light =
     style === 2
       ? 0xd4bf88
       : style === 1
         ? 0x927168
-        : id === 19
+        : id === EnemyId.StormDrummer
           ? 0xc287fb
-          : id === 0
+          : id === EnemyId.Grunt
             ? scarlet
-            : id === 14
+            : id === EnemyId.Sapper
               ? 0xf9bd68
               : 0x69403b;
   const main =
@@ -101,11 +107,11 @@ function crest(s: Sculpt, id: number, style: number) {
       ? 0x915e37
       : style === 1
         ? 0x312337
-        : id === 19
+        : id === EnemyId.StormDrummer
           ? 0x48306b
-          : id === 0
+          : id === EnemyId.Grunt
             ? red
-            : id === 14
+            : id === EnemyId.Sapper
               ? 0x973616
               : soot;
   const dark = tint(main, 0.54);
@@ -298,7 +304,7 @@ function jaw(s: Sculpt, big: boolean, c: number) {
   }
 }
 export function faceSpace(id: number) {
-  const big = id === 1;
+  const big = id === EnemyId.Brute;
   return T(
     0,
     big ? 1.602 : 1.619,
@@ -312,7 +318,7 @@ export function faceSpace(id: number) {
   );
 }
 function face(s: Sculpt, id: number, c: number, style: number) {
-  const big = id === 1;
+  const big = id === EnemyId.Brute;
   const deep = tint(c, 0.47),
     pale = blend(c, 0xe6cc83, 0.3);
   s.bind(J.head, () =>
@@ -337,7 +343,7 @@ function face(s: Sculpt, id: number, c: number, style: number) {
       );
       for (const d of sides) {
         ear(s, d, big, c);
-        if (id !== 3)
+        if (id !== EnemyId.Saboteur)
           fieryEye(s, [d * 0.091, 0.002, 0.171], 0.054, 0.021, d, big ? ember : fire, 0.312, 0.369);
         if (s.detail) {
           // Heavy supraorbital ridges and high zygomatic arches separate the
@@ -384,7 +390,15 @@ function face(s: Sculpt, id: number, c: number, style: number) {
             tint(c, 1.32),
           );
           const paint =
-            style === 1 ? bone : style === 2 ? 0x2d233b : big ? 0x362231 : id === 19 ? 0x594076 : 0xa52b22;
+            style === 1
+              ? bone
+              : style === 2
+                ? 0x2d233b
+                : big
+                  ? 0x362231
+                  : id === EnemyId.StormDrummer
+                    ? 0x594076
+                    : 0xa52b22;
           s.quad(
             [d * 0.088, -0.032, 0.197],
             [d * 0.138, -0.019, 0.194],
@@ -445,7 +459,7 @@ function face(s: Sculpt, id: number, c: number, style: number) {
         }
         if (big) loop(s, [0, -0.102, 0.288], 0.031, gold);
       }
-      if (id === 3) {
+      if (id === EnemyId.Saboteur) {
         belt(s, [0, 0.022, 0], 0.213, 0.19, 0.061, leather);
         for (const d of sides) {
           s.group(T(d * 0.096, 0.017, 0.175, 0.332 * d, PI / 2), () => {
@@ -470,7 +484,7 @@ function face(s: Sculpt, id: number, c: number, style: number) {
 /** A staggered stance in bind space. Knee, ankle and wrist pivots are
  * shared by the march and the attack controller. */
 export function limb(id: number, d: number) {
-  const h = id === 1;
+  const h = id === EnemyId.Brute;
   const hip: V = [d * (h ? 0.172 : 0.126), 0.73, -0.091];
   const knee: V = [d * (h ? 0.269 : 0.211), 0.404, 0.127 - d * 0.046];
   const ankle: V = [d * (h ? 0.331 : 0.239), 0.117, -0.038 - d * 0.094];
@@ -480,7 +494,7 @@ export function limb(id: number, d: number) {
   return { hip, knee, ankle, shoulder, elbow, hand };
 }
 export function marchLegs(s: Sculpt, id: number, pants: number, cloth: number, plate = false) {
-  const big = id === 1;
+  const big = id === EnemyId.Brute;
   for (const [i, d] of sides.entries()) {
     const { hip, knee, ankle } = limb(id, d);
     const [x, y, z] = knee,
@@ -603,7 +617,7 @@ export function marchLegs(s: Sculpt, id: number, pants: number, cloth: number, p
   }
 }
 function torso(s: Sculpt, id: number, c: number, cloth: number) {
-  const big = id === 1,
+  const big = id === EnemyId.Brute,
     scale = big ? 1.298 : 1;
   const pants = big ? 0x362033 : 0x493033;
   marchLegs(s, id, pants, cloth);
@@ -748,7 +762,7 @@ function torso(s: Sculpt, id: number, c: number, cloth: number) {
             stud(s, [d * x, y, z + 0.011], 0.016, big ? gold : bronze);
           }
         }
-        if (id === 19) {
+        if (id === EnemyId.StormDrummer) {
           for (let j = -4; j <= 4; j++) {
             const u = j / 4;
             const x = u * 0.218,
@@ -764,7 +778,7 @@ function torso(s: Sculpt, id: number, c: number, cloth: number) {
                 0.024,
               );
           }
-        } else if (id === 0) {
+        } else if (id === EnemyId.Grunt) {
           for (let j = 0; j < 3; j++)
             s.tri(
               [-0.211 + j * 0.044, 1.321, 0.264 + 0.017 * j],
@@ -841,7 +855,7 @@ function shoulderGuard(s: Sculpt, p: V, d: number, big: boolean, c: number) {
   });
 }
 function arms(s: Sculpt, id: number, c: number) {
-  const big = id === 1;
+  const big = id === EnemyId.Brute;
   for (const [i, d] of sides.entries()) {
     const { shoulder, elbow, hand } = limb(id, d);
     const [sx, sy, sz] = shoulder,
@@ -1058,24 +1072,29 @@ function buckler(s: Sculpt) {
 }
 export function raider(s: Sculpt, id: number, style: number) {
   const c =
-    id === 1
+    id === EnemyId.Brute
       ? [ash, 0x8e3932, 0x794635][style]
       : style === 1
         ? 0x55775d
         : style === 2
           ? 0x717c45
-          : id === 3
+          : id === EnemyId.Saboteur
             ? 0x788754
-            : id === 14
+            : id === EnemyId.Sapper
               ? 0x9cad57
-              : id === 19
+              : id === EnemyId.StormDrummer
                 ? 0x64978d
                 : moss;
-  const cloth = id === 19 ? 0x674487 : id === 3 ? 0xb16224 : [red, 0x77353d, 0x8e441f][style];
+  const cloth =
+    id === EnemyId.StormDrummer
+      ? 0x674487
+      : id === EnemyId.Saboteur
+        ? 0xb16224
+        : [red, 0x77353d, 0x8e441f][style];
   torso(s, id, c, cloth);
   arms(s, id, c);
   face(s, id, c, style);
-  if (id === 0) {
+  if (id === EnemyId.Grunt) {
     s.bind(J.palm + 1, () => s.group(T(...limb(id, 1).hand), () => jaggedBlade(s)));
     s.bind(J.palm, () => s.group(T(...limb(id, -1).hand), () => buckler(s)));
   }

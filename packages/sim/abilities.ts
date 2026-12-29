@@ -1,3 +1,5 @@
+import { ClassId, AbilityId, CompanionId, EnemyId, ModeId } from '../content/ids';
+const CastSlot = { Ultimate: 4, Companion: 5 } as const;
 import { abilities, pets } from '../content';
 import type { Point } from '../content/layout';
 import {
@@ -24,7 +26,7 @@ import { aimPoint, shoot } from './weapons';
  * targets and training dummies ignore the displacement.
  */
 export function attract(a: Arena, e: EnemyState, dest: Point, fraction = 0.6) {
-  if (e.view.boss >= 0 || e.view.flying || e.view.kind === 20) return;
+  if (e.view.boss >= 0 || e.view.flying || e.view.kind === EnemyId.TrainingDummy) return;
   const to = {
     x: e.view.x + (dest.x - e.view.x) * fraction,
     y: e.view.y,
@@ -61,7 +63,7 @@ function line(a: Arena, attack: Attack, range: number, width: number, damage: nu
   }
 }
 function barrage(a: Arena, attack: Attack, p: Point, count: number, radius: number, damage: number) {
-  const battery = attack.weapon === 26;
+  const battery = attack.weapon === AbilityId.SkyBattery;
   const source = battery ? { ultimate: 26 } : {};
   a.fx('mark', p, radius, count * 4 + 10, {
     ...source,
@@ -105,74 +107,74 @@ function pet(a: Arena, m: Member) {
   h.cooldowns[5] = Math.ceil((spec.cooldown * HZ) / bonus(stats, 'petCooldown'));
   a.fx('summon', at(p, 1.8), 1.2, 18, { element: attack.element, text: spec.ability, owner: p.id });
   switch (tool.id) {
-    case 0:
+    case CompanionId.BabyDragon:
       line(a, attack, 19, 3.8, 145 * power);
       break;
-    case 1:
+    case CompanionId.MechanicalOwl:
       for (const e of pack) {
         e.marked = time;
         reveal(e, time);
       }
       area(a, attack, target, 8, 46 * power);
       break;
-    case 2:
+    case CompanionId.SpiritFox:
       if (a.inBattle) p.mana += Math.round(42 * power);
       grantResource(m, 35 * power);
       break;
-    case 3:
+    case CompanionId.StoneGolem:
       for (const e of a.foes) if (close(p, e.view, 15)) provoke(a, e, m, time);
       fortify(m, m, time);
       area(a, attack, p, 9, 65 * power);
       break;
-    case 4: {
+    case CompanionId.Phoenix: {
       const fallen = [...a.members.values()].find((c) => c.view.state === 'down');
       if (fallen) revive(a, fallen, m, true);
       else for (const friend of a.members.values()) if (inPlay(friend)) heal(a, m, friend, 95 * power);
       break;
     }
-    case 5:
+    case CompanionId.Slime:
       m.ward = Math.ceil(time * power);
       break;
-    case 6:
+    case CompanionId.ThunderWolf:
       if (pack[0]) {
         hit(a, attack, pack[0], 176 * power);
         chain(a, attack, pack[0], 128 * power, 6, 9, 0);
       }
       break;
-    case 7:
+    case CompanionId.Mimic:
       // No scenery or preparation loop can create economic progress.
       if (a.inBattle && m.earned && a.foes.some((e) => e.view.hp > 0)) m.earn.essence += Math.ceil(power * 2);
       p.mana += a.inBattle ? 25 : 0;
       break;
-    case 8:
+    case CompanionId.MossStag:
       for (const c of a.members.values())
         if (close(p, c.view, 18)) heal(a, m, c, 100 * power * bonus(stats, 'healing'));
       break;
-    case 9:
+    case CompanionId.ClockworkBeetle:
       for (const t of a.structures)
         if (close(p, t.view, 18)) mend(a, m, t, 164 * power * bonus(stats, 'repair'));
       break;
-    case 10:
+    case CompanionId.GlassMoth:
       for (const e of a.foes) {
         reveal(e, time * 2);
         e.marked = time;
       }
       break;
-    case 11:
+    case CompanionId.TideOtter:
       for (const e of pack) e.wet = time;
       a.fx('soak', target, 8, time, { owner: p.id, element: 2 });
       area(a, attack, target, 8, 55 * power);
       break;
-    case 12:
+    case CompanionId.EmberLynx:
       ignite(a, attack, target);
       for (const z of a.zones) if (z.kind === 'gas') ignite(a, attack, z.effect);
       area(a, attack, target, 6, 132 * power);
       break;
-    case 13:
+    case CompanionId.FrostFinch:
       attack.freeze = 54;
       area(a, attack, target, 6, 72 * power);
       break;
-    case 14:
+    case CompanionId.RiftRay:
       for (const e of pack) attract(a, e, target, 0.86);
       area(a, attack, target, 6, 108 * power);
       break;
@@ -184,14 +186,15 @@ function pet(a: Arena, m: Member) {
  * rejection message or null on success. A successful cast can schedule delayed hits.
  */
 export function cast(a: Arena, m: Member, slot: number): string | null {
-  if (a.mode === 1) return 'Survival is weapons only.';
+  if (a.mode === ModeId.Survival) return 'Survival is weapons only.';
   const p = m.view,
     h = active(m);
   if (!a.inBattle && !a.training) return 'Abilities are available during combat.';
-  if (!alive(m) && !(slot === 5 && h.pet === 4 && m.view.state === 'down')) return 'Recover before casting.';
+  if (!alive(m) && !(slot === CastSlot.Companion && h.pet === CompanionId.Phoenix && m.view.state === 'down'))
+    return 'Recover before casting.';
   if (h.cooldowns[slot] > 0) return 'Recharging.';
-  if (slot === 5) return pet(a, m);
-  const ult = slot === 4,
+  if (slot === CastSlot.Companion) return pet(a, m);
+  const ult = slot === CastSlot.Ultimate,
     build = buildOf(m),
     tool = ult ? build.ultimate : build.abilities[slot];
   const skill = abilities[tool.id];
@@ -206,7 +209,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
   else {
     h.resource -= cost;
     charge(a, m, 2, 1.4 * bonus(tool.stats ?? {}, 'ultimate'));
-    if (h.classId === 1) grantResource(m, 7);
+    if (h.classId === ClassId.Arcanist) grantResource(m, 7);
   }
   const r = skill.radius * bonus(stats, 'range', 0.5, 2);
   const power = skill.power * bonus(stats, 'abilityDamage') * (m.power ? 1.32 : 1);
@@ -224,7 +227,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
   const id = tool.id;
   const source = ult ? { ultimate: id } : {};
   // Keep the cast light through the delayed meteor and final orbital strike.
-  const lightTicks = id === 25 ? 44 : id === 26 ? 58 : 32;
+  const lightTicks = id === AbilityId.FallingStar ? 44 : id === AbilityId.SkyBattery ? 58 : 32;
   a.fx('summon', at(p, 0.6), 1, ult ? lightTicks : 15, {
     ...source,
     owner: p.id,
@@ -240,59 +243,59 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
     area(a, attack, where, r, damage);
   }
   switch (id) {
-    case 0:
-    case 17:
+    case AbilityId.ShieldRush:
+    case AbilityId.ShadeStep:
       slideBody(p, a.scene, dir.x * 7, dir.z * 7, false, { world: a.world, decor: m.decor });
       a.fx('dash', attack.origin, 1, 13, { to: p, owner: p.id });
       p.dodgeTicks = 7;
-      attack.knockback = id === 0 ? 2.7 : 0;
-      attack.stun = id === 0 ? 20 : 9;
-      attack.drain = id === 17 ? 15 : 0;
+      attack.knockback = id === AbilityId.ShieldRush ? 2.7 : 0;
+      attack.stun = id === AbilityId.ShieldRush ? 20 : 9;
+      attack.drain = id === AbilityId.ShadeStep ? 15 : 0;
       impact(p, power, 'shock');
       break;
-    case 1:
+    case AbilityId.IronOath:
       fortify(m, m, duration);
       for (const e of a.foes) if (close(p, e.view, r)) provoke(a, e, m, duration);
       impact(p, support, 'ring');
       break;
-    case 2:
-    case 23:
+    case AbilityId.WarHorn:
+    case AbilityId.Elixir:
       for (const ally of friends) {
         heal(a, m, ally, support * bonus(stats, 'healing'));
-        if (id === 2) empower(ally, m, duration);
+        if (id === AbilityId.WarHorn) empower(ally, m, duration);
         else fortify(ally, m, duration);
       }
       a.fx('ring', p, r, 18, { owner: p.id, element: attack.element || 2 });
       if (attack.element) impact(p, power * 0.3, 'ring');
       break;
-    case 3:
+    case AbilityId.Earthsplitter:
       attack.heavy = true;
       attack.stun = 32;
       line(a, attack, 23, r, power);
       break;
-    case 4:
+    case AbilityId.Hoarfrost:
       attack.freeze = 78;
       impact(dest, power, 'freeze');
       break;
-    case 5:
+    case AbilityId.ForkedSpark:
       if (atTarget[0]) {
         hit(a, attack, atTarget[0], power);
         chain(a, attack, atTarget[0], power, 7, r, 0);
       } else impact(dest, power, 'shock');
       break;
-    case 6:
+    case AbilityId.SunPrism:
       line(a, attack, 36, r, power);
       break;
-    case 7:
+    case AbilityId.Singularity:
       for (const e of atTarget) attract(a, e, dest, 0.92);
       attack.root = 48;
       a.fx('pull', dest, r, 40, { owner: p.id, element: 3 });
       impact(dest, power, 'shock');
       break;
-    case 8:
+    case AbilityId.ScatterCharge:
       impact(dest);
       break;
-    case 9:
+    case AbilityId.FieldRepair:
       for (const t of a.structures)
         if (close(p, t.view, r)) {
           mend(a, m, t, support * bonus(stats, 'repair'));
@@ -302,64 +305,64 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
       a.fx('ring', p, r, 18, { owner: p.id, element: 2 });
       if (attack.element) impact(p, power * 0.25, 'ring');
       break;
-    case 10:
+    case AbilityId.Overclock:
       for (const t of a.structures)
         if (close(p, t.view, r)) accelerate(t, m, Math.ceil((duration * support) / 50));
       for (const friend of friends) accelerate(friend, m, Math.ceil((duration * support) / 50));
       a.fx('ring', p, r, 20, { owner: p.id, element: 3 });
       impact(p, power, 'shock');
       break;
-    case 11:
+    case AbilityId.Bombardment:
       barrage(a, attack, dest, 5, r, power);
       break;
-    case 12:
+    case AbilityId.SplitShot:
       for (let i = -3; i <= 3; i++)
         shoot(a, attack, direction(p.yaw + (i * 0.1 * r) / 4, p.pitch), 27, power * 0.74, 1);
       break;
-    case 13:
+    case AbilityId.BriarField:
       attack.root = 105;
       impact(dest, power, 'mark');
       break;
-    case 14:
+    case AbilityId.Quarry:
       for (const e of atTarget) {
         e.marked = duration;
         reveal(e, duration);
       }
       impact(dest, power, 'mark');
       break;
-    case 15:
+    case AbilityId.Vault:
       p.vy = 9;
       p.grounded = false;
       slideBody(p, a.scene, -dir.x * 4, -dir.z * 4, false, { world: a.world, decor: m.decor });
       attack.slow = 90;
       impact(dest, power, 'freeze');
       break;
-    case 16:
+    case AbilityId.BloodPrice:
       attack.drain = 16;
       impact(p, power, 'ring');
       break;
-    case 18:
+    case AbilityId.GraveChill:
       attack.mark = baseDuration;
       attack.slow = baseDuration;
       impact(dest, power, 'freeze');
       break;
-    case 19:
+    case AbilityId.Harvest:
       attack.execute = 35;
       impact(p, power, 'shock');
       break;
-    case 20:
+    case AbilityId.VenomFlask:
       impact(dest, power, 'ring');
       break;
-    case 21:
+    case AbilityId.FlashFire:
       ignite(a, attack, dest);
       impact(dest, power, 'burn');
       break;
-    case 22:
+    case AbilityId.StormVial:
       for (const e of atTarget) e.wet = duration;
       a.fx('soak', dest, r, 30, { element: 2, owner: p.id });
       impact(dest, power, 'shock');
       break;
-    case 24:
+    case AbilityId.Citadel:
       for (const friend of friends) fortify(friend, m, duration * 2);
       for (const e of a.foes) if (close(p, e.view, r)) provoke(a, e, m, duration);
       attack.heavy = true;
@@ -367,7 +370,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
       attack.stun = 45;
       impact(p, power, 'shock');
       break;
-    case 25:
+    case AbilityId.FallingStar:
       area(a, { ...attack, element: 2, freeze: 48 }, dest, r, power * 0.29);
       a.fx('mark', dest, r, 22, { ...source, element: 1 }, true);
       a.after(22, () => {
@@ -383,10 +386,10 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
         impact(dest);
       });
       break;
-    case 26:
+    case AbilityId.SkyBattery:
       barrage(a, attack, dest, 12, r, power);
       break;
-    case 27: {
+    case AbilityId.WildHunt: {
       // Keep a small volley even when the ordinary effect budget is full.
       let arrows = 0;
       attack.mark = baseDuration;
@@ -397,12 +400,12 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
         }
       break;
     }
-    case 28:
+    case AbilityId.NightParade:
       for (const friend of friends) if (friend.view.state === 'down') revive(a, friend, m);
       attack.drain = 18;
       impact(p, power, 'ring');
       break;
-    case 29:
+    case AbilityId.Transmutation:
       for (let i = 0; i < 4; i++)
         a.after(1 + i * 6, () => {
           const element = ((i + attack.element + 3) % 4) + 1;

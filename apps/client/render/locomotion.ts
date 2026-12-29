@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import { castle } from '../../../packages/content/castle';
 import type { Layout, Solid } from '../../../packages/content/layout';
 import type { Body } from '../../../packages/sim/types';
@@ -142,9 +143,9 @@ export function walkSurface(scene: Layout, map: number, x: number, z: number, re
     if (floor > reference + 0.397 || floor < deck) continue;
     deck = s.approach === 'steps' ? topOfStep(s, z) : floor;
   }
-  if (scene.indoor && map === 0 && abs(x) < 1.436 && z >= -11.3) return deck + 0.033;
+  if (scene.indoor && map === RegionId.EmberfallKeep && abs(x) < 1.436 && z >= -11.3) return deck + 0.033;
   if (deck > 0.003) return deck;
-  if (map === 10) {
+  if (map === RegionId.Headquarters) {
     if (z >= 24.7 && abs(x) < 1.28) return 0.077;
     if (z >= castle.entry && abs(x) <= castle.halfWidth) return 0.024;
     if (z > 10.039 && z < 18.61 && abs(x) < 1.245) return 0.064;

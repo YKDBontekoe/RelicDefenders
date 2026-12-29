@@ -1,3 +1,4 @@
+import { EnemyId, RegionId } from '../../../packages/content/ids';
 import { vistas, hasVista } from './vistas';
 import { coverage, ground, markers } from './indicators';
 import { activationPhase } from './defense-motion';
@@ -197,12 +198,22 @@ export class MissionScene {
     const closure = this.shifts.sample(snap, scene, e.dt, overhead || !!e.still);
     machines(stage, camera, e, r, snap, overhead, closure);
     this.shifts.draw(stage, e.low);
-    if (snap.map === 10) fortress(stage, camera, e, r, view);
+    if (snap.map === RegionId.Headquarters) fortress(stage, camera, e, r, view);
     heartstones(stage, camera, snap, e);
     interactables(stage, camera, snap, e);
     if (snap.phase === 'prep' || view.building || overhead)
       routeMarkers(stage, camera, scene, e, !!view.building, overhead);
-    if (!overhead) embers(stage, camera, camera.eye, t, 14, e.low ? 124 : 437, r.weather, snap.map === 10);
+    if (!overhead)
+      embers(
+        stage,
+        camera,
+        camera.eye,
+        t,
+        14,
+        e.low ? 124 : 437,
+        r.weather,
+        snap.map === RegionId.Headquarters,
+      );
     // The authoritative cooldown can be a few ticks behind the input.
     // Keep the muzzle and strike pose responsive while snapshots catch up.
     const anchors = new Map<string, Anchor>();
@@ -226,7 +237,7 @@ export class MissionScene {
         release: new Discharge(),
         trails: new BladeTrails(),
         reloadTicks: 0,
-        lowered: snap.map === 10 ? 1 : 0,
+        lowered: snap.map === RegionId.Headquarters ? 1 : 0,
         x: p.x,
         z: p.z,
       };
@@ -256,8 +267,8 @@ export class MissionScene {
       // The practice dummies are always present in town. Only a live opponent
       // or a deliberate attack, block or lock-on should put heroes on guard.
       const peaceful =
-        snap.map === 10 &&
-        !snap.enemies.some((enemy) => enemy.kind !== 20 && enemy.hp > 0) &&
+        snap.map === RegionId.Headquarters &&
+        !snap.enemies.some((enemy) => enemy.kind !== EnemyId.TrainingDummy && enemy.hp > 0) &&
         !h.block &&
         !h.draw &&
         !h.reload &&

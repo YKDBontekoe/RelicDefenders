@@ -1,3 +1,4 @@
+import { SlotId } from '../../../packages/progression/catalog';
 import type { Point } from '../../../packages/content/layout';
 import type { Drop, Hero, Stat } from '../../../packages/sim/types';
 import { dist2 } from '../../../packages/sim/move';
@@ -52,7 +53,7 @@ export function pickupPreview(
     fits(gear, slot) ? [{ slot, worn: id ? profile.items.find((it) => it.id === id) : undefined }] : [],
   );
   const target =
-    gear.slot === 0
+    gear.slot === SlotId.MainHand
       ? slots.find((s) => s.slot === hero.weapon)
       : slots.sort((a, b) => (a.worn?.level ?? 0) - (b.worn?.level ?? 0))[0];
   if (!target) return;

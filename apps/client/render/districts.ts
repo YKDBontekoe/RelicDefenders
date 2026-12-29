@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import { street, threshold, shutters, bracket } from './frontage';
 import type { Layout, Solid } from '../../../packages/content/layout';
 import type { Region } from './regions';
@@ -120,7 +121,7 @@ function vents(s: Sculpt, r: Region, w: number, h: number, map: number, active: 
       const u = span * 0.324;
       const v = h * 0.217;
       s.box([0, 0, 0.026], [2 * u + 0.184, v * 2 + 0.26, 0.069], ink, Mat.Metal);
-      const color = active ? 0xff6423 : map === 5 ? 0xaa3e19 : 0xbb5722;
+      const color = active ? 0xff6423 : map === RegionId.AshenFoundry ? 0xaa3e19 : 0xbb5722;
       s.box([0, 0, 0.067], [2 * u, v * 2, 0.035], color, active ? Mat.Hot : Mat.Window);
       for (let j = 0; j < 7; j++) {
         const a = u * ((j - 3) / 3);
@@ -438,11 +439,12 @@ function anchor(s: Sculpt, r: Region, q: Solid) {
 
 function district(s: Sculpt, r: Region, q: Solid, map: number, overhead: boolean, scene: Layout) {
   const { w, d, h, landmark } = q;
-  const timber = map === 2 || map === 6;
+  const timber = map === RegionId.BrasswaterMill || map === RegionId.GalehookIsles;
   const striking = landmark === 'chain';
   const base = timber ? blend(r.trim, 0xf6da94, 0.433) : r.stone;
-  const cap = map === 8 || map === 5 ? r.roof : r.trim;
-  const body = timber || map === 0 || map === 1 ? h - 0.966 : h - 0.444;
+  const cap = map === RegionId.CrownOfChains || map === RegionId.AshenFoundry ? r.roof : r.trim;
+  const body =
+    timber || map === RegionId.EmberfallKeep || map === RegionId.VerdantRuins ? h - 0.966 : h - 0.444;
   s.box([0, body * 0.5, 0], [w - 0.035, body, d - 0.035], base, Mat.Masonry, 0.072);
   s.box([0, 0.297, 0], [w + 0.143, 0.558, d + 0.143], tint(r.stone, 0.72), Mat.Stone, 0.066);
   if (body < h - 0.5) {
@@ -463,8 +465,10 @@ function district(s: Sculpt, r: Region, q: Solid, map: number, overhead: boolean
     if (span < 1.6 || h < 2.1) return;
     const width = span - 0.419;
     if (timber) millwork(s, width, body, side, scene, q);
-    else if (map === 5 || map === 8) vents(s, r, width, body, map, striking);
-    else if (map === 7 || map === 0) gallery(s, r, width, body, map === 7);
+    else if (map === RegionId.AshenFoundry || map === RegionId.CrownOfChains)
+      vents(s, r, width, body, map, striking);
+    else if (map === RegionId.HollowObservatory || map === RegionId.EmberfallKeep)
+      gallery(s, r, width, body, map === RegionId.HollowObservatory);
     else {
       for (const dir of sides) {
         const x = dir * width * 0.277;
@@ -483,9 +487,9 @@ function district(s: Sculpt, r: Region, q: Solid, map: number, overhead: boolean
       );
       s.box([x, body - 0.209, 0.021], [0.389, 0.217, 0.254], r.metal, Mat.Brass);
     }
-    if (map === 8 && striking)
+    if (map === RegionId.CrownOfChains && striking)
       s.group(T(0, body * 0.622, 0.23, 0, PI / 2), () => cog(s, O, 1.26, r.metal, 14, 0.317));
-    if ((map === 8 || map === 0) && span > 5.6 && side % 2 === 0)
+    if ((map === RegionId.CrownOfChains || map === RegionId.EmberfallKeep) && span > 5.6 && side % 2 === 0)
       banner(s, [0, body - 0.139, 0.249], 0, r.cloth, min(3.28, body * 0.72), 1.21, r.metal);
   });
 }
@@ -513,8 +517,8 @@ function rotunda(s: Sculpt, r: Region, q: Solid, map: number) {
   const u = q.w / 2,
     v = q.d / 2,
     h = q.h;
-  const temple = map === 7;
-  const wind = map === 6;
+  const temple = map === RegionId.HollowObservatory;
+  const wind = map === RegionId.GalehookIsles;
   const wall = temple ? 0x524772 : wind ? 0xffdda0 : 0x452a35;
   const trim = temple ? r.trim : wind ? wood : iron;
   const mat = wind ? Mat.Wood : temple ? Mat.Stone : Mat.Metal;
@@ -654,13 +658,13 @@ export function landmark(s: Sculpt, r: Region, q: Solid, map: number, overhead: 
   if (
     q.landmark === 'mast' ||
     q.landmark === 'chain' ||
-    (map === 7 && q.landmark === 'ward' && max(q.w, q.d) < 8)
+    (map === RegionId.HollowObservatory && q.landmark === 'ward' && max(q.w, q.d) < 8)
   )
     return rotunda(s, r, q, map);
   if (q.landmark === 'kiln') return boiler(s, r, q);
   if (q.landmark === 'flue') return flue(s, q);
   if (q.landmark === 'gable') return loftHouse(s, r, q, scene, overhead);
-  if (q.landmark === 'rift' || (map === 9 && q.landmark === 'ward')) return anchor(s, r, q);
+  if (q.landmark === 'rift' || (map === RegionId.RiftNexus && q.landmark === 'ward')) return anchor(s, r, q);
   if (q.landmark === 'terrace') return chartDeck(s, q);
 
   if (q.kind === 'platform' || q.landmark === 'spire' || q.landmark === 'cliff') return outcrop(s, r, q, map);

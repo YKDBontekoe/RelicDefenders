@@ -1,3 +1,4 @@
+import { SlotId } from '../../../packages/progression/catalog';
 import { useEffect, useState } from 'preact/hooks';
 import {
   ArrowRight,
@@ -191,7 +192,7 @@ function model(p: Profile, entry: Discovery, step: number, replay: number): View
       const data = uniques[id];
       if (data.weapon >= 0)
         return { ...base, kind: 'weapon', id: data.weapon, element: data.element, variant: 5 };
-      if (data.slot === 12) return { ...base, kind: 'rune', id: data.element };
+      if (data.slot === SlotId.RelicI) return { ...base, kind: 'rune', id: data.element };
       return { ...base, kind: 'armor', id: id + 1, hero };
     }
   }
@@ -354,7 +355,7 @@ function EntryInfo({ entry: d, p }: { entry: Discovery; p: Profile }) {
       return (
         <>
           <p>{tower.description}</p>
-          {field('Class', classes[Math.floor(n / 4)].name)}
+          {field('Class', classes[tower.classId].name)}
           {field('Build cost', tower.cost + ' mana · ' + tower.du + ' DU')}
           {field('Surface', title(tower.surface))}
           {field('Base coverage', reachText({ kind: n, range: tower.range }))}

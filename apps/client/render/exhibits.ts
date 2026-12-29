@@ -1,3 +1,4 @@
+import { BossId, EnemyId } from '../../../packages/content/ids';
 import type { Enemy, Tower } from '../../../packages/sim/types';
 import { defenses } from '../../../packages/content';
 import { PI } from './sculpt';
@@ -17,10 +18,10 @@ export function exhibitEnemy(id: number, boss: boolean, yaw = PI): Enemy {
     part: 100,
     maxPart: 100,
     yaw,
-    shield: (boss && id === 0) || (!boss && id === 8),
+    shield: boss ? id === BossId.CinderMarshal : id === EnemyId.Shieldbearer,
     hidden: false,
     frozen: false,
-    flying: boss ? id === 6 : id === 7 || id === 16,
+    flying: boss ? id === BossId.TempestRoc : id === EnemyId.Wyvern || id === EnemyId.MirrorWisp,
     phase: 0,
     element: 0,
     tell: 0,

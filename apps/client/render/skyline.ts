@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { Stage, Environment } from './pipeline';
 import type { Region } from './regions';
 import {
@@ -63,10 +64,11 @@ function copse(s: Sculpt, r: Region, map: number, seed: number) {
   for (let i = 0; i < 5; i++) {
     const a = (TAU * i) / 5;
     const h = 7.684 + gen() * 7.8;
-    const c = blend(r.tree, r.leaves, gen() * (map === 0 ? 1 : 0.63));
+    const c = blend(r.tree, r.leaves, gen() * (map === RegionId.EmberfallKeep ? 1 : 0.63));
     s.group(T(4.27 * sin(a), 0, 4.27 * cos(a), a), () => {
-      if (map !== 4 && (i === seed || (map === 1 && i % 2))) oak(s, h, c, i, true);
-      else pine(s, h, tint(r.tree, 0.62 + gen() * 0.547), map === 4, i, true);
+      if (map !== RegionId.FrostveilPass && (i === seed || (map === RegionId.VerdantRuins && i % 2)))
+        oak(s, h, c, i, true);
+      else pine(s, h, tint(r.tree, 0.62 + gen() * 0.547), map === RegionId.FrostveilPass, i, true);
     });
   }
 }
@@ -392,11 +394,11 @@ function airship(s: Sculpt) {
 }
 
 export function skyline(stage: Stage, r: Region, map: number, b: number, e: Environment) {
-  if (map === 10 || map === 5) return;
+  if (map === RegionId.Headquarters || map === RegionId.AshenFoundry) return;
   const draw = (name: string, model: Recipe, root?: M, detail = 0) =>
     stage.draw('skyline/' + map + '/' + name, model, root, 0xffffff, 1, 'backdrop', undefined, detail);
-  if (map >= 7) return monuments(draw, r, map, b, e);
-  if (map === 6) {
+  if (map >= RegionId.HollowObservatory) return monuments(draw, r, map, b, e);
+  if (map === RegionId.GalehookIsles) {
     for (const [x, y, z, yaw, size] of [
       [-44, 32, b + 17, 0.214, 1.135],
       [66, 31, b + 37, PI - 0.172, 0.664],
@@ -416,7 +418,7 @@ export function skyline(stage: Stage, r: Region, map: number, b: number, e: Envi
     }
     return;
   }
-  if (map === 3) {
+  if (map === RegionId.LanternQuarry) {
     for (let i = 0; i < 4; i++) {
       const face = T(0, 0, 0, (i * PI) / 2);
       const rail = multiply(face, T(0, 0, b + 6.6));
@@ -449,16 +451,16 @@ export function skyline(stage: Stage, r: Region, map: number, b: number, e: Envi
       const y = gen() * 4.68 - 3.32;
       if (
         j === 0 &&
-        ((map === 2 && Math.abs(along) < 17) ||
-          (map === 0 && along > 4) ||
-          (map === 4 && Math.abs(along - 33) < 14))
+        ((map === RegionId.BrasswaterMill && Math.abs(along) < 17) ||
+          (map === RegionId.EmberfallKeep && along > 4) ||
+          (map === RegionId.FrostveilPass && Math.abs(along - 33) < 14))
       )
         continue;
       if (e.low && i % 2) continue;
       draw('copse/' + variant, (s) => copse(s, r, map, variant), T(x, y, z, along, 0, 0, size));
     }
-  if (map === 0) draw('valley', (s) => keepValley(s, r, b));
-  if (map === 1) {
+  if (map === RegionId.EmberfallKeep) draw('valley', (s) => keepValley(s, r, b));
+  if (map === RegionId.VerdantRuins) {
     for (const [x, z, size] of [
       [23, b + 37, 1.148],
       [-b - 32, 3, 1.132],
@@ -467,7 +469,7 @@ export function skyline(stage: Stage, r: Region, map: number, b: number, e: Envi
     ])
       draw('canopy', (s) => canopy(s, r), T(x, 0, z, x, 0, 0, size));
   }
-  if (map === 2) {
+  if (map === RegionId.BrasswaterMill) {
     draw('headworks', (s) => headworks(s, r), T(1.075, 0, b + 14));
     draw(
       'wheel',
@@ -475,7 +477,7 @@ export function skyline(stage: Stage, r: Region, map: number, b: number, e: Envi
       T(1.075, 17.031, b + 10.97, PI, 0, 0.192 + e.time * 0.134, 3.704),
     );
   }
-  if (map === 4) {
+  if (map === RegionId.FrostveilPass) {
     draw('alps', (s) => alpineRange(s, r, map, b), T(0, -4.11, 0, 0, 0, 0, 1.16, 1.47, 1.16));
     draw('abbey', (s) => monastery(s, r), T(33, 8.483, b + 23, -0.216));
   }

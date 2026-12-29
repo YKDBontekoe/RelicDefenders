@@ -1,3 +1,4 @@
+import { EnemyId, RegionId } from './ids';
 import { ModeId } from './ids';
 import { random } from './random';
 import { npcs } from './npcs';
@@ -66,7 +67,7 @@ export function validateContent() {
   ];
   if (facilities.length !== npcs.length || modifiers.length < 2)
     throw Error('Invalid service or rotation catalog');
-  if (weapons.length > 28 || enemies.length > 21 || maps.length > 11)
+  if (weapons.length > 28 || enemies.length > EnemyId.TrainingDummy || maps.length > RegionId.Headquarters)
     throw Error('Impact encoding exhausted');
   for (const tool of [...abilities, ...defenses])
     if (!classes[tool.classId]) throw Error('Invalid class for ' + tool.name);

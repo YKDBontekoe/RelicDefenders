@@ -1,3 +1,4 @@
+import { WeaponId } from '../../../packages/content/ids';
 import { weapons } from '../../../packages/content';
 import { impactOf } from '../../../packages/content/impact';
 import type { Player, Snapshot } from '../../../packages/sim/types';
@@ -18,7 +19,7 @@ function parryAge(s: Snapshot, owner: string) {
   const caught = s.effects.some((e) => {
     if (e.kind !== 'spark' || e.owner !== owner || e.start !== guard.start) return false;
     const hit = impactOf(e);
-    return hit?.weapon === 13 && hit.interrupt;
+    return hit?.weapon === WeaponId.SwordAndShield && hit.interrupt;
   });
   return caught ? (s.tick - guard.start) / 30 : 1;
 }
@@ -90,7 +91,7 @@ export class Discharge {
     const known = shot && shot.weapon === id && shot.tick > this.latest;
     if (shot) this.latest = max(this.latest, shot.tick);
     if (!p.connected) return;
-    if (id === 3 && this.age < 0.36) {
+    if (id === WeaponId.Minigun && this.age < 0.36) {
       // Integrate the shaft instead of starting the barrels over for each
       // bullet. Coast to a stop after the last round, even during reload.
       const coast = (t: number) => t - max(0, t - 0.115) ** 2 / 0.49;
@@ -101,7 +102,7 @@ export class Discharge {
     // extended between pulses. Let both settle smoothly after release.
     const lifting = pulse?.aiming || (h?.draw && !h.block) || this.age < 0.194;
     this.ready = clamp(this.ready + dt * (lifting ? 13 : -4.85));
-    const blocking = id === 13 && h.block;
+    const blocking = id === WeaponId.SwordAndShield && h.block;
     this.deflection = blocking && !this.blocking ? parryAge(s, p.id) : this.deflection + dt;
     // Finish the raise even if the guard only lasted one snapshot.
     // A genuine new attack can take over at any point in the recovery.
@@ -174,7 +175,7 @@ export class Discharge {
     const spec = weapons[this.weapon];
     return spec?.melee
       ? clamp(0.94 * this.interval, 0.067, this.alt ? 0.664 : 0.568)
-      : this.weapon === 7
+      : this.weapon === WeaponId.Staff
         ? 0.289
         : 0.232;
   }
@@ -185,14 +186,20 @@ export class Discharge {
     const t = max(0.015, this.phase);
     // Put more of a heavy swing into the opening frames so the blade
     // crosses the target while the confirmed contact is still visible.
-    return weapons[this.weapon]?.melee && this.weapon !== 10 ? t + 0.61 * t * (1 - t) ** 3 : t;
+    return weapons[this.weapon]?.melee && this.weapon !== WeaponId.DualDaggers
+      ? t + 0.61 * t * (1 - t) ** 3
+      : t;
   }
   get kick() {
     if (this.age >= 0.26) return 0;
     const id = this.weapon;
     const k = clamp(this.age / min(0.247, max(0.103, this.interval * 0.86)));
     const drive = sin(PI * (0.13 + 0.87 * k ** 0.571)) * (1 - k);
-    return (impulse[id] ?? 0.571) * drive * (this.alt && id === 0 ? 1 + 0.014 * this.charge : 1);
+    return (
+      (impulse[id] ?? 0.571) *
+      drive *
+      (this.alt && id === WeaponId.AssaultRifle ? 1 + 0.014 * this.charge : 1)
+    );
   }
   get parry() {
     if (!this.guard || this.deflection >= 0.3) return 0;

@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
 import type { Region } from './regions';
@@ -18,7 +19,8 @@ function shell(s: Sculpt, scene: Layout, r: Region, map: number, cut: boolean) {
   for (const q of scene.solids) {
     if (q.indoor === 'ceiling' && !cut) {
       s.box([q.x, q.y + q.h / 2, q.z], [q.w, q.h, q.d], tint(r.roof, 0.79), Mat.Tile);
-      if (map === 1) s.box([0, q.y - 0.029, 0], [q.w - 0.26, 0.048, q.d - 0.26], 0x70bdac, Mat.Window);
+      if (map === RegionId.VerdantRuins)
+        s.box([0, q.y - 0.029, 0], [q.w - 0.26, 0.048, q.d - 0.26], 0x70bdac, Mat.Window);
     }
     if (q.indoor !== 'wall') continue;
     const h = cut ? 0.65 : q.h;
@@ -46,7 +48,7 @@ function shell(s: Sculpt, scene: Layout, r: Region, map: number, cut: boolean) {
       }
       s.box([0, h - 0.45, 0.5], [length, 0.9, 0.61], r.roof, Mat.Stone);
       s.box([0, h - 0.86, 0.796], [length, 0.126, 0.14], r.metal, Mat.Brass);
-      if (map === 2) {
+      if (map === RegionId.BrasswaterMill) {
         for (const dy of [1.71, 2.38])
           s.rod(
             [-length / 2, h - dy, 0.756],
@@ -173,11 +175,11 @@ export function chamber(
     );
   }
   // Wayfinding emblems over the junction turn along with the dial.
-  if (map <= 1) {
+  if (map <= RegionId.VerdantRuins) {
     const sign = state & 1 ? 1 : -1;
-    const x = map === 0 ? -9.5 : 0,
-      z = map === 0 ? 2.5 : 11;
-    const turn = map === 0 ? (sign === 1 ? PI / 2 : PI) : (sign * PI) / 2;
+    const x = map === RegionId.EmberfallKeep ? -9.5 : 0,
+      z = map === RegionId.EmberfallKeep ? 2.5 : 11;
+    const turn = map === RegionId.EmberfallKeep ? (sign === 1 ? PI / 2 : PI) : (sign * PI) / 2;
     stage.draw(
       'indoor/turn',
       (s) => {
@@ -191,13 +193,13 @@ export function chamber(
   }
   if (cut) return;
   const { halfDepth } = indoorSites[map];
-  if (map === 0) {
+  if (map === RegionId.EmberfallKeep) {
     for (const side of sides) {
       stage.light([side * 4.68, 3.974, -2], 0xffb468, 7.53, 2.18);
       stage.light([side * 4.68, 4.542, 7], 0xffb468, 8.17, 2.24);
     }
     stage.light([0, 7.637, halfDepth - 4.917], 0x7bbaff, 10.48, 1.751);
-  } else if (map === 1) blossom(stage, camera, e, state);
-  else if (map === 2) flywheels(stage, scene, r, e, state);
+  } else if (map === RegionId.VerdantRuins) blossom(stage, camera, e, state);
+  else if (map === RegionId.BrasswaterMill) flywheels(stage, scene, r, e, state);
   else geode(stage, e);
 }

@@ -1,3 +1,4 @@
+import { DefenseId } from '../../../packages/content/ids';
 import {
   crown,
   gravityRings,
@@ -94,7 +95,7 @@ export function drawTower(
   const detail = Number(inspect || ghost || distance < (e.low ? 6 : 17));
   const size = (options.scale ?? 1) * towerScale(tier);
   const wall = tower.surface === 'wall';
-  const hanging = inspect && id === 14;
+  const hanging = inspect && id === DefenseId.CeilingVolley;
   const flip = tower.surface === 'ceiling' || hanging;
   // Values over 1.9 select the depth-writing preview material in sceneSource.
   const visible = ghost ? 2 : tower.temporary ? 0.79 : 1;
@@ -428,7 +429,7 @@ function flag(s: Sculpt, m: Model) {
 }
 function breech(s: Sculpt, m: Model) {
   s.bind(Barrel, () => drawBarrels(s, m));
-  if (m.id === 8 && s.detail) {
+  if (m.id === DefenseId.BoltTurret && s.detail) {
     // The brass collar indexes on the sight axis, independent of recoil.
     s.bind(Gear, () =>
       s.group(T(0, 1.304, 0.142, 0, PI / 2), () => {
@@ -475,8 +476,8 @@ function cannon(s: Sculpt, m: Model) {
   breech(s, m);
 }
 function turret(s: Sculpt, m: Model) {
-  const flame = m.id === 21,
-    mortar = m.id === 10;
+  const flame = m.id === DefenseId.FlameJet,
+    mortar = m.id === DefenseId.Mortar;
   ringBase(s, m, mortar ? 0.811 : 0.654);
   if (!mortar) supportPost(s, m, flame ? wine : iron);
   s.bind(Aim, () => {
@@ -1446,24 +1447,31 @@ function turretBody(s: Sculpt, m: Model) {
 function evolution(s: Sculpt, id: number) {
   const color = upgrades[id];
   if (!s.detail) {
-    s.crystal([0, 0.241, 0], id === 1 ? 0.146 : 0.105, id === 3 ? 0.534 : 0.36, color, Mat.Light, 4);
+    s.crystal(
+      [0, 0.241, 0],
+      id === DefenseId.SpikeTrench ? 0.146 : 0.105,
+      id === DefenseId.RallyStandard ? 0.534 : 0.36,
+      color,
+      Mat.Light,
+      4,
+    );
     return;
   }
   s.cylinder([0, 0.037, 0], 0.084, 0.082, iron, Mat.Metal, 8);
-  if (id === 0) {
+  if (id === DefenseId.IronWall) {
     s.cylinder([0, 0.152, 0], 0.114, 0.127, brass, Mat.Brass, 8, 0.162);
     radial(s, 5, () => {
       s.rod([0, 0.193, 0.109], [0, 0.409, 0.172], 0.066, edge, Mat.Brass, 0, 4);
     });
     s.crystal([0, 0.34, 0], 0.088, 0.173, color, Mat.Light);
-  } else if (id === 1) {
+  } else if (id === DefenseId.SpikeTrench) {
     for (let j = -1; j <= 1; j++) {
       s.group(T(0, 0.098, 0, 0, 0.566 * j, 0), () => {
         s.cylinder([0, 0.105, 0], 0.047, 0.25, brass, Mat.Brass, 6);
         s.crystal([0, 0.281, 0], 0.061, 0.144, color, Mat.Light, 4);
       });
     }
-  } else if (id === 2) {
+  } else if (id === DefenseId.SiegeCannon) {
     for (const d of sides) s.rod([0, 0, 0], [d * 0.112, 0.408, 0], 0.052, steel, Mat.Metal, 0.017, 5);
     s.crystal([0, 0.38, 0], 0.094, 0.409, color, Mat.Light);
   } else {
@@ -1521,11 +1529,11 @@ function shotSockets(tower: Tower, joints: (M | undefined)[], root: M): TowerSoc
   const barrels = twin(model) ? sides : [0];
   let exits: V[];
   if ([2, 8, 10, 21].includes(id)) exits = barrels.map((side) => at(muzzle, borePoint(model, side)));
-  else if (id === 6)
+  else if (id === DefenseId.PrismBeam)
     exits = barrels.map((side) => at(muzzle, [side * 0.159, 1.037, long(model) ? 0.564 : 0.485]));
-  else if (id === 12)
+  else if (id === DefenseId.Ballista)
     exits = barrels.map((side) => at(muzzle, [side * 0.113, 1.167, long(model) ? 1.114 : 0.867]));
-  else if (id === 14) {
+  else if (id === DefenseId.CeilingVolley) {
     exits = [];
     // Match the server's maximum of six arrows to the actual launcher rows.
     for (const j of [1, 0, 2])
@@ -1534,13 +1542,13 @@ function shotSockets(tower: Tower, joints: (M | undefined)[], root: M): TowerSoc
         head[1] += arrowPoint;
         exits.push(at(joints[rows[j]] ?? root, head));
       }
-  } else if (id === 17) {
+  } else if (id === DefenseId.SoulLantern) {
     const pair = twin(model);
     exits = (pair ? sides : [1]).map((d) =>
       at(joints[Arm + (d > 0 ? 1 : 0)] ?? root, [pair ? d * 0.337 : 0.18, 1.149, 0.256 * (pair ? 0.754 : 1)]),
     );
-  } else if (id === 5) exits = [at(joints[Orb] ?? root, [0, 1.49, 0])];
-  else if (id === 9)
+  } else if (id === DefenseId.LightningSpire) exits = [at(joints[Orb] ?? root, [0, 1.49, 0])];
+  else if (id === DefenseId.DroneNest)
     exits = Array.from({ length: twin(model) ? 4 : tier >= 3 ? 3 : 2 }, (_, i) =>
       at(joints[Drone + i] ?? root, [0, 0, 0.19]),
     );

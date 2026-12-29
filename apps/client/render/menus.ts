@@ -1,3 +1,4 @@
+import { ClassId, WeaponId } from '../../../packages/content/ids';
 import { enchantment } from './effects';
 import { continent, landmark } from './atlas';
 import { drawEnemy } from './bestiary';
@@ -42,7 +43,7 @@ export function showCamp(stage: Stage, view: Camp, e: Environment, camera: Direc
     contact(stage, [p[0], 0.018, p[2]], 0.575, 0.744, 0.363);
     enchantment(stage, camera, hero, p, t, e.low);
     const side = p[0] < 0 ? -1 : 1;
-    const left = hero.classId === 0 || hero.classId === 4;
+    const left = hero.classId === ClassId.Vanguard || hero.classId === ClassId.Reaper;
     const offset = camera.solo ? -0.812 : i >= 2 ? -side * 0.19 : left ? 0.087 : side * 0.357;
     const time = t + i * 0.96;
     const gesture = camera.showcase.gesture(hero.classId, time, hero.pet ? Math.sign(offset) : 0, light);
@@ -142,17 +143,21 @@ export function showHero(stage: Stage, view: Inspect, e: Environment, camera: Di
   const id = worn.classId;
   const weapon = worn.weapon ?? classes[id]?.weapons[0] ?? 0;
   // Keep the companion away from the muzzle and within the central gap at 4:3.
-  const side = worn.pet ? (weapon < 5 || weapon === 6 || weapon === 14 ? -1 : 1) : 0;
+  const side = worn.pet
+    ? weapon < WeaponId.Bow || weapon === WeaponId.Crossbow || weapon === WeaponId.GrenadeLauncher
+      ? -1
+      : 1
+    : 0;
   const compact = clamp((1.786 - camera.width / camera.height) / 0.44);
   const close = camera.showcase.portrait;
   const entry = camera.showcase.entrance;
   const gesture = camera.showcase.gesture(id, e.time, side, 1, mix(0.65, 1, compact));
   const balance =
-    weapon === 4
+    weapon === WeaponId.RocketLauncher
       ? -0.093 * compact
-      : weapon === 11
+      : weapon === WeaponId.Scythe
         ? 0.065
-        : weapon === 7
+        : weapon === WeaponId.Staff
           ? -0.014
           : -side * mix(0.081, 0.055, compact);
   const center: V = [balance * (1 - close), 0, 0];

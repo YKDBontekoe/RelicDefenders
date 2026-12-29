@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { Director } from './camera';
 import type { Region } from './regions';
 import type { Stage, Environment } from './pipeline';
@@ -374,11 +375,11 @@ export function machines(
   const state = snap.state,
     side = state & 1 ? 1 : -1;
   // Prism Crypt uses the regional cart tracks without the open-pit rig.
-  if (map === 10 || (layout.indoor && map !== 3)) return;
+  if (map === RegionId.Headquarters || (layout.indoor && map !== RegionId.LanternQuarry)) return;
   const key = 'mechanic/' + map + '/' + state;
   const fixed = 'mechanic/' + map;
   const low = e.low ? 0 : 1;
-  if (map === 0) {
+  if (map === RegionId.EmberfallKeep) {
     // The western portcullis is suspended from the keep, just over the lane.
     // Show dropping teeth at the turn when diverted, fading as players approach.
     if (overhead) return;
@@ -484,7 +485,7 @@ export function machines(
       );
     return;
   }
-  if (map === 1) {
+  if (map === RegionId.VerdantRuins) {
     if (!overhead)
       stage.draw(
         fixed + 'temple',
@@ -538,7 +539,7 @@ export function machines(
   // plates. Mark only floor geometry. Cart bodies and moving parts stay clear.
   const floorMechanism = (model: (s: Sculpt) => void) =>
     stage.draw(key, (s) => s.terrain(() => model(s)), undefined, 0xffffff, 1, 'opaque', undefined, low);
-  if (map === 2) {
+  if (map === RegionId.BrasswaterMill) {
     floorMechanism((s) => millChannels(s, innerBounds(map), Boolean(state & 1), r));
     if (!overhead)
       for (const d of sides) {
@@ -595,7 +596,7 @@ export function machines(
       }
     return;
   }
-  if (map === 3) {
+  if (map === RegionId.LanternQuarry) {
     if (!overhead && !layout.indoor)
       stage.draw(
         'ore crane',
@@ -685,7 +686,7 @@ export function machines(
     }
     return;
   }
-  if (map === 4) {
+  if (map === RegionId.FrostveilPass) {
     floorMechanism((s) => {
       for (const d of sides) {
         const p: V = [10 * d, 0.008, 6];
@@ -718,7 +719,7 @@ export function machines(
     return;
   }
 
-  if (map === 5) {
+  if (map === RegionId.AshenFoundry) {
     if (!overhead) {
       stage.draw(
         'smelter cogs',
@@ -828,7 +829,7 @@ export function machines(
       }
     return;
   }
-  if (map === 6) {
+  if (map === RegionId.GalehookIsles) {
     if (!overhead) gulls(stage, e.still ? 0 : t, e.low);
     if (!overhead)
       for (const mast of layout.solids) {
@@ -876,7 +877,7 @@ export function machines(
     });
     return;
   }
-  if (map === 7) {
+  if (map === RegionId.HollowObservatory) {
     if (!overhead) {
       stage.draw(
         'aperture',
@@ -945,7 +946,7 @@ export function machines(
     );
     return;
   }
-  if (map === 8) {
+  if (map === RegionId.CrownOfChains) {
     for (const q of layout.solids) {
       if (q.kind !== 'lift') continue;
       drawHoist(stage, q, r, overhead, low);
@@ -1008,7 +1009,7 @@ export function machines(
     }
     return;
   }
-  if (map === 9) {
+  if (map === RegionId.RiftNexus) {
     const closed = state === 0 || state === 3;
     const energy = closed ? arc : 0xe262ff;
     if (!overhead) {

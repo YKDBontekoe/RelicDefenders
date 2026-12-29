@@ -1,3 +1,4 @@
+import { EnemyId, BossId } from '../../../packages/content/ids';
 import { type Sculpt, type V, T, O, PI, TAU, Mat, sides, sin, cos, abs, lerp, tint } from './sculpt';
 import {
   Joint as J,
@@ -20,7 +21,8 @@ import {
   belt,
 } from './bestiary-sculpt';
 
-export const onFourLegs = (kind: number, boss: number) => kind === 10 || kind === 12 || boss === 3;
+export const onFourLegs = (kind: number, boss: number) =>
+  kind === EnemyId.SiegeBeast || kind === EnemyId.AshRunner || boss === BossId.QuartzMaw;
 type Breed = 'runner' | 'siege' | 'maw';
 const frost = 0x5bcde9,
   glow = 0xeb70ff,

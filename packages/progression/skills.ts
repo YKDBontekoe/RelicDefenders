@@ -1,3 +1,4 @@
+import { WeaponId, ElementId } from '../content/ids';
 import { ultimateFor, nativeTools, abilities, classes, defenses, elements, weapons } from '../content';
 import type { Mobility, Stat, Stats } from '../sim/types';
 import type { Hero, Skill } from './types';
@@ -533,7 +534,14 @@ weapons.forEach((weapon, id) => {
 schools.forEach((school, i) => school.forEach((b, j) => discipline(b, i * 5 + j, i)));
 abilities.forEach((ability, subject) => {
   const support = [1, 2, 9, 10, 14, 23, 28].includes(subject);
-  const element = ability.element === 1 ? 2 : ability.element === 2 ? 3 : ability.element === 3 ? 4 : 1;
+  const element =
+    ability.element === ElementId.Fire
+      ? 2
+      : ability.element === ElementId.Ice
+        ? 3
+        : ability.element === ElementId.Electricity
+          ? 4
+          : 1;
   const ult = ability.ultimate;
   addBranch(
     'ability',
@@ -560,7 +568,7 @@ abilities.forEach((ability, subject) => {
   );
 });
 defenses.forEach((defense, subject) => {
-  const element = defense.element === 4 ? 1 : defense.element + 1;
+  const element = defense.element === ElementId.Poison ? 1 : defense.element + 1;
   const barrier = defense.block;
   addBranch(
     'defense',
@@ -618,12 +626,12 @@ function createWeb(classId: number) {
       named('Quartermaster'),
     ],
     [
-      [weapon(13), weapon(9), weapon(12)],
-      [weapon(7), school[2], weapon(8)],
-      [weapon(0), weapon(1), weapon(3)],
-      [weapon(2), weapon(5), weapon(6)],
-      [weapon(10), school[3], weapon(11)],
-      [weapon(4), school[4], weapon(14)],
+      [weapon(WeaponId.SwordAndShield), weapon(WeaponId.Greatsword), weapon(WeaponId.Hammer)],
+      [weapon(WeaponId.Staff), school[2], weapon(WeaponId.Wand)],
+      [weapon(WeaponId.AssaultRifle), weapon(WeaponId.Shotgun), weapon(WeaponId.Minigun)],
+      [weapon(WeaponId.SniperRifle), weapon(WeaponId.Bow), weapon(WeaponId.Crossbow)],
+      [weapon(WeaponId.DualDaggers), school[3], weapon(WeaponId.Scythe)],
+      [weapon(WeaponId.RocketLauncher), school[4], weapon(WeaponId.GrenadeLauncher)],
     ].flatMap((group, i) => [...group, tool('ability', ultimateFor(i))]),
     classes.flatMap((_, i) => [
       ...nativeTools('ability', i).map((id) => tool('ability', id)),

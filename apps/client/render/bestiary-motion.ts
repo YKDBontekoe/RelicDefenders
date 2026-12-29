@@ -1,3 +1,4 @@
+import { EnemyId } from '../../../packages/content/ids';
 import type { Director } from './camera';
 import type { Stage } from './pipeline';
 import { type M, type V, T, at, PI, TAU, abs, sin, cos, hypot, max, clamp, multiply, pivot } from './sculpt';
@@ -174,7 +175,7 @@ export function shadowFeet(
     const t = joints[(hind ? J.palm : J.ankle) + i];
     if (!t) continue;
     const side = i * 2 - 1;
-    const [x, , z] = (beast ? beastLeg(kind === 12, side, hind) : limb(kind, side)).ankle;
+    const [x, , z] = (beast ? beastLeg(kind === EnemyId.AshRunner, side, hind) : limb(kind, side)).ankle;
     const foot = at(t, [x, 0.025, z + 0.06]);
     const floor = ramp
       ? roadHeight(ramp, foot[0], foot[2])
@@ -189,7 +190,7 @@ export function shadowFeet(
         stage,
         ramp,
         p,
-        r * (kind === 1 ? 0.278 : 0.214),
+        r * (kind === EnemyId.Brute ? 0.278 : 0.214),
         amount * 0.94,
         r * 0.32,
         yaw + side * 0.232,

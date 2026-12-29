@@ -1,3 +1,4 @@
+import { DefenseId } from './ids';
 import { defenses } from './index';
 import { beneath, floorAt, gradient, type FacingPoint, type Layout, type Point, type Solid } from './layout';
 
@@ -20,7 +21,7 @@ export function footing(layout: Layout, t: Site) {
     (s) => s.kind === 'ramp' && beneath(s, t.x, t.z) && Math.abs(floorAt(s, t.x, t.z) - t.y) < 0.105,
   );
   if (!ramp) return;
-  const r = defenses[t.kind].radius * (t.kind === 0 ? 0.955 : 0.889) * towerScale(t.tier);
+  const r = defenses[t.kind].radius * (t.kind === DefenseId.IronWall ? 0.955 : 0.889) * towerScale(t.tier);
   const slope = gradient(ramp);
   const rise = r * Math.abs(slope);
   const yaw = (ramp.grade?.axis === 'x' ? Math.PI / 2 : 0) + (slope < 0 ? Math.PI : 0);
@@ -63,8 +64,8 @@ export function defenseBox(scene: Layout, t: Site & FacingPoint) {
     return box({ ...t, y: t.y - h * ceilingScale }, w * ceilingScale, h * ceilingScale);
   const fit = footing(scene, t);
   const height = h + (fit?.lift ?? 0);
-  if (t.kind === 0) return box(t, 2.45 * size, height, 0.86 * size, t.yaw);
-  if (t.kind === 18) return box(t, 1.82 * size, height, 0.69 * size, t.yaw);
+  if (t.kind === DefenseId.IronWall) return box(t, 2.45 * size, height, 0.86 * size, t.yaw);
+  if (t.kind === DefenseId.GraveGate) return box(t, 1.82 * size, height, 0.69 * size, t.yaw);
   return box(t, w, height);
 }
 
@@ -136,35 +137,35 @@ export function decorBoxes(decor: Decor) {
   const props: Solid[] = [];
   for (const p of decor) {
     switch (p.kind) {
-      case 0:
+      case DecorationId.Brazier:
         props.push(box(p, 0.79, 1.15));
         break;
-      case 1:
+      case DecorationId.Banner:
         props.push(box(p, 0.38, 2.7));
         break;
-      case 2:
+      case DecorationId.Oak:
         props.push(box(p, 0.83, 2.92));
         break;
-      case 3:
+      case DecorationId.Spire:
         props.push(box(p, 0.94, 2.38));
         break;
-      case 4:
+      case DecorationId.Statue:
         props.push(box(p, 1.03, 2.05));
         break;
-      case 5:
+      case DecorationId.Bench:
         props.push(box(p, 1.71, 0.98, 0.63, p.yaw));
         break;
-      case 6:
+      case DecorationId.Chest:
         props.push(box(p, 1.04, 0.81, 0.65, p.yaw));
         break;
-      case 7:
+      case DecorationId.Crystal:
         props.push(box(p, 0.87, 1.93));
         break;
-      case 8:
-      case 9:
+      case DecorationId.Trophy:
+      case DecorationId.WeaponStand:
         props.push(box(p, 1.03, 1.76));
         break;
-      case 11:
+      case DecorationId.Archway:
         for (const side of [-1, 1]) {
           const x = p.x + side * 1.163 * Math.cos(p.yaw);
           const z = p.z - side * 1.163 * Math.sin(p.yaw);
@@ -176,3 +177,19 @@ export function decorBoxes(decor: Decor) {
   furnishings.set(decor, props);
   return props;
 }
+
+/** Stable decorations identifiers. Keep numeric values when changing display names. */
+export const DecorationId = {
+  Brazier: 0,
+  Banner: 1,
+  Oak: 2,
+  Spire: 3,
+  Statue: 4,
+  Bench: 5,
+  Chest: 6,
+  Crystal: 7,
+  Trophy: 8,
+  WeaponStand: 9,
+  RuneCircle: 10,
+  Archway: 11,
+} as const;

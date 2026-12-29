@@ -1,3 +1,4 @@
+import { ModeId } from '../../../packages/content/ids';
 import { useState } from 'preact/hooks';
 import { allyStatus, lowHealth } from '../play/ally';
 import { upgrades } from '../play/defensePlacement';
@@ -143,7 +144,7 @@ function MissionStatus({ s, p }: PlayerView) {
   const prep = s.phase === 'prep',
     info = pocket.value,
     group = s.players.filter((m) => m.connected && m.state !== 'extracted');
-  const gatheringRaid = s.config.mode === 4 && s.wave === 1 && group.length < modes[4].min;
+  const gatheringRaid = s.config.mode === ModeId.Raid && s.wave === 1 && group.length < modes[4].min;
   if (s.phase === 'fortress')
     return (
       <div class="wave glass">
@@ -513,7 +514,7 @@ function EquipmentHud({ s, p }: PlayerView) {
           disabled={b}
           onClick={() => slot(h.weapon ? 0 : 1)}
         >
-          <Art sheet="equipment" n={weapon} />
+          <Art sheet="equipment" n={gun.icon} />
           <div class="grow">
             <h3>{gun.name}</h3>
             <small>

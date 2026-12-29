@@ -1,3 +1,4 @@
+import { RoomId } from '../../../packages/progression/catalog';
 import type { ComponentChildren } from 'preact';
 import { loadoutWarning, useSource, visitSource } from './buildsCommon';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -1177,8 +1178,8 @@ export function Market() {
           </div>
           <div class="marketFoot">
             <Rule />
-            <small>Marketplace · Rank {p.home.rooms[9]}</small>
-            <b class="honey">{5 - p.home.rooms[9]}% sale fee</b>
+            <small>Marketplace · Rank {p.home.rooms[RoomId.Marketplace]}</small>
+            <b class="honey">{5 - p.home.rooms[RoomId.Marketplace]}% sale fee</b>
           </div>
         </Panel>
         {section === 'Stock' ? (

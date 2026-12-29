@@ -1,8 +1,9 @@
+import { ModeId } from './ids';
 import type { Layout, Solid } from './layout';
 import type { Terrain } from './terrain';
 
 /** Mode ID that selects an interior while preserving the regional boss, equipment table and save key. */
-export const indoorSiege = 8;
+export const indoorSiege = ModeId.IndoorSiege;
 /**
  * Interior plans by region. Half-extents and ceilings use metres. Each formation step names the gates
  * that share one enemy pack.

@@ -1,3 +1,4 @@
+import { WeaponId } from '../../../packages/content/ids';
 import { weapons } from '../../../packages/content';
 import { clamp } from '../../../packages/sim/move';
 import type { Input, Player, PrivateState, Snapshot } from '../../../packages/sim/types';
@@ -21,11 +22,11 @@ function delay(weapon: number, alt: boolean, p: Player, speed: number) {
   const w = weapons[weapon];
   let ticks = w.interval;
   if (w.melee && alt) ticks *= 1.8;
-  if (weapon === 0 && alt) ticks = 7;
-  if (weapon === 3 && alt) ticks = 1.5;
-  if (weapon === 5 && !alt) ticks = 4;
-  if (weapon === 7 && alt) ticks = 3;
-  if (weapon === 8 && alt) ticks = 32;
+  if (weapon === WeaponId.AssaultRifle && alt) ticks = 7;
+  if (weapon === WeaponId.Minigun && alt) ticks = 1.5;
+  if (weapon === WeaponId.Bow && !alt) ticks = 4;
+  if (weapon === WeaponId.Staff && alt) ticks = 3;
+  if (weapon === WeaponId.Wand && alt) ticks = 32;
   const rate = clamp(1 + speed / 100, 0.2, 6);
   return Math.max(1, Math.round(ticks / rate / (p.buffs.includes('Overclock') ? 1.45 : 1)));
 }
@@ -47,7 +48,7 @@ function advance(
     chamber.reload = w.reload;
     chamber.draw = 0;
   }
-  if (weapon === 14 && alt) {
+  if (weapon === WeaponId.GrenadeLauncher && alt) {
     const pressed = !chamber.remote;
     chamber.remote = true;
     if (pressed) return { kind: 'detonate', weapon };
@@ -55,7 +56,7 @@ function advance(
   }
   chamber.remote = false;
   if (chamber.reload) return;
-  if (weapon === 13 && alt) {
+  if (weapon === WeaponId.SwordAndShield && alt) {
     if (chamber.block) return;
     chamber.block = true;
     return { kind: 'guard', weapon };
@@ -65,8 +66,9 @@ function advance(
     chamber.draw = 0;
   }
   if (chamber.fire > 0) return;
-  const drawing = (weapon === 5 && !alt && frame.fire) || (weapon === 0 && alt);
-  if (drawing && ++chamber.draw <= (weapon === 5 ? 22 : 14)) {
+  const drawing =
+    (weapon === WeaponId.Bow && !alt && frame.fire) || (weapon === WeaponId.AssaultRifle && alt);
+  if (drawing && ++chamber.draw <= (weapon === WeaponId.Bow ? 22 : 14)) {
     if (chamber.draw === 1 && (!w.ammo || chamber.ammo > 0)) return { kind: 'draw', weapon };
     return;
   }
@@ -77,8 +79,8 @@ function advance(
     chamber.reload = w.reload;
     return;
   }
-  const alternate = alt || (weapon === 0 && charge > 0);
-  if (w.ammo) chamber.ammo = Math.max(0, chamber.ammo - (weapon === 3 && alternate ? 2 : 1));
+  const alternate = alt || (weapon === WeaponId.AssaultRifle && charge > 0);
+  if (w.ammo) chamber.ammo = Math.max(0, chamber.ammo - (weapon === WeaponId.Minigun && alternate ? 2 : 1));
   chamber.fire = delay(weapon, alternate, p, speed);
   return { kind: 'shot', seq: frame.seq, weapon, alt: alternate, charge, interval: chamber.fire };
 }

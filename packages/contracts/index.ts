@@ -110,8 +110,6 @@ export interface Receipt {
   crystals: number;
   valor: number;
 }
-/** Maximum seats for the chosen mode. Admission and travel must both respect the destination’s limit. */
-export const roomLimit = (mode: number) => (mode === 7 || mode === 4 ? 8 : 4);
 /**
  * Fresh default Campaign selection. Each call creates an independent modifier list for the mission
  * picker.

@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { Stage } from './pipeline';
 import type { Region } from './regions';
 import { type V, type Sculpt, Mat, T, O, PI, TAU, random, min, sin, cos, tint, sides } from './sculpt';
@@ -415,23 +416,33 @@ function eclipse(s: Sculpt, r: Region, b: number, rift: boolean) {
   }
 }
 
-export const hasVista = (map: number) => [3, 4, 5, 6, 7, 9].includes(map);
+export const hasVista = (map: number) =>
+  (
+    [
+      RegionId.LanternQuarry,
+      RegionId.FrostveilPass,
+      RegionId.AshenFoundry,
+      RegionId.GalehookIsles,
+      RegionId.HollowObservatory,
+      RegionId.RiftNexus,
+    ] as number[]
+  ).includes(map);
 export function vistas(stage: Stage, r: Region, map: number, b: number) {
   stage.draw(
     'vista/' + map,
     (s) => {
       switch (map) {
-        case 3:
+        case RegionId.LanternQuarry:
           return cavern(s, b);
-        case 4:
+        case RegionId.FrostveilPass:
           return pass(s, b);
-        case 5:
+        case RegionId.AshenFoundry:
           return caldera(s, b);
-        case 6:
+        case RegionId.GalehookIsles:
           return reefs(s, r, b);
-        case 7:
-        case 9:
-          return eclipse(s, r, b, map === 9);
+        case RegionId.HollowObservatory:
+        case RegionId.RiftNexus:
+          return eclipse(s, r, b, map === RegionId.RiftNexus);
       }
     },
     undefined,

@@ -1,3 +1,4 @@
+import { DefenseId } from '../../../packages/content/ids';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
 import type { Ghost, View } from './api';
@@ -59,7 +60,7 @@ export function coverage(stage: Stage, camera: Director, q: Tower | Ghost, focus
   const radius = max(0.07, q.range);
   const angle = clamp(arcRadians, 0.043, TAU);
   const m = T(...center, q.yaw, 0, 0, radius);
-  const blind = q.kind === 10 ? mortarDeadZone : 0;
+  const blind = q.kind === DefenseId.Mortar ? mortarDeadZone : 0;
   const inner = Math.min(1, blind / radius);
   const key = Math.round(angle * 1000) + '/' + Math.round(inner * 1000);
   // A translucent footprint and projected arc use the exact range of the tower.

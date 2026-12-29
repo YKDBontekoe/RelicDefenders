@@ -1,3 +1,4 @@
+import { EnemyId, BossId } from '../../../packages/content/ids';
 import { type Sculpt, type V, T, O, PI, TAU, Mat, sides, sin, cos, abs, tint, blend, lerp } from './sculpt';
 import {
   Joint as J,
@@ -23,7 +24,11 @@ import {
 import { limb, marchLegs } from './bestiary-raiders';
 
 export const armored = (kind: number, boss: number) =>
-  kind === 8 || kind === 13 || kind === 15 || boss === 0 || boss === 8;
+  kind === EnemyId.Shieldbearer ||
+  kind === EnemyId.FrostHerald ||
+  kind === EnemyId.BannerCarrier ||
+  boss === BossId.CinderMarshal ||
+  boss === BossId.ChainSovereign;
 type Regiment = 'guard' | 'frost' | 'standard' | 'marshal' | 'king';
 type Uniform = { shell: number; trim: number; field: number; eye: number };
 const uniforms: Record<Regiment, Uniform> = {

@@ -1,3 +1,6 @@
+import { DecorationId } from '../content/props';
+import { RoomId, SlotId } from './catalog';
+import { RegionId, ModeId } from '../content/ids';
 import { ultimateFor, nativeTools, abilities, classes, defenses, pets, weapons } from '../content';
 import { inField } from '../content/footprint';
 import { beneath, floorAt, layout } from '../content/layout';
@@ -154,7 +157,15 @@ function addHero(p: Profile, a: Extract<Action, { type: 'create' }>, ctx: Source
   if (p.deck.length < 4) p.deck.push(hero.id);
   // Repeated creation never yields sellable goods or salvage materials.
   for (const [slot, weapon] of classes[c].weapons.entries()) {
-    const item = rollItem(ctx.uuid(), random(weapon + 372), 0, weapon, first && slot === 0 ? 2 : 0, 1, 0);
+    const item = rollItem(
+      ctx.uuid(),
+      random(weapon + 372),
+      0,
+      weapon,
+      first && slot === SlotId.MainHand ? 2 : 0,
+      1,
+      0,
+    );
     item.name = 'Recruit’s ' + weapons[weapon].name;
     item.set = -1;
     item.element = 0;
@@ -225,7 +236,7 @@ function socket(p: Profile, a: Extract<Action, { type: 'socket' }>) {
     requireRule(!rune.escrow, 'Withdraw this rune first.');
     // Elemental and attack runes only affect weapons and defense relics.
     requireRule(
-      item.slot === 0 || item.slot === 12 || !runeTypes[rune.kind].element,
+      item.slot === SlotId.MainHand || item.slot === SlotId.RelicI || !runeTypes[rune.kind].element,
       'Elemental runes need a weapon or relic.',
     );
     const old = socketOf(p, rune.id);
@@ -300,11 +311,14 @@ export function decorationIssue(p: Profile, d: Omit<Decoration, 'id'> & { id?: s
   if (solids.some((s) => s.y < d.y + 1 && floorAt(s, d.x, d.z) > d.y + 0.01)) return 'Clear the wall.';
   if (Math.abs(d.y) > 0.01 && !solids.some((s) => Math.abs(floorAt(s, d.x, d.z) - d.y) < 0.01))
     return 'Place on a floor or roof.';
-  if (d.kind === 8 && !p.discovered.includes('Bosses-' + d.variant))
+  if (d.kind === DecorationId.Trophy && !p.discovered.includes('Bosses-' + d.variant))
     return 'Defeat this boss to display its trophy.';
-  if (d.kind === 9 && !p.discovered.includes('Weapons-' + d.variant)) return 'Collect this weapon first.';
-  if (d.kind === 10 && !p.achievements.includes('collection-50')) return 'Complete half the codex first.';
-  if (d.kind !== 8 && d.kind !== 9 && d.variant > 3) return 'Unknown decoration color.';
+  if (d.kind === DecorationId.WeaponStand && !p.discovered.includes('Weapons-' + d.variant))
+    return 'Collect this weapon first.';
+  if (d.kind === DecorationId.RuneCircle && !p.achievements.includes('collection-50'))
+    return 'Complete half the codex first.';
+  if (d.kind !== DecorationId.Trophy && d.kind !== DecorationId.WeaponStand && d.variant > 3)
+    return 'Unknown decoration color.';
   return '';
 }
 
@@ -546,14 +560,14 @@ function grantLoot(p: Profile, loot: Loot, difficulty: number, ctx: Source, prot
 export function applyReward(p: Profile, r: Reward & { contentRevision?: string }, ctx: Source) {
   refreshChallenges(p, ctx.now);
   requireRule(r.playerId === p.id, 'Wrong reward owner.');
-  if (r.config.map === 10 || r.config.mode === 7) {
+  if (r.config.map === RegionId.Headquarters || r.config.mode === ModeId.Headquarters) {
     for (const index of r.secrets) if (!p.home.secrets.includes(index)) p.home.secrets.push(index);
     updateCollection(p);
     return;
   }
   discover(p, 'Maps', r.config.map);
   for (const key of currencies) p.money[key] += r[key];
-  p.money.gold += Math.floor(r.gold * p.home.rooms[8] * 0.03);
+  p.money.gold += Math.floor(r.gold * p.home.rooms[RoomId.PortalChamber] * 0.03);
   advance(p, 'gold', r.gold);
   for (const loot of r.loot) grantLoot(p, loot, r.config.difficulty, ctx, r.protectedId);
   if (r.xp > 0) progressDeck(p, r);
@@ -598,7 +612,7 @@ export function applyReward(p: Profile, r: Reward & { contentRevision?: string }
     p.records.unshift(record);
     p.records.length = Math.min(30, p.records.length);
     for (const stat of ['revives', 'repairs', 'crits'] as const) advance(p, stat, r.stats[stat]);
-    if (mode === 1 || mode === 6) {
+    if (mode === ModeId.Survival || mode === ModeId.EndlessRift) {
       p.bests[key] = Math.max(p.bests[key] ?? 0, r.wave);
       p.stats.endless = Math.max(p.stats.endless ?? 0, r.wave);
     }
@@ -611,7 +625,7 @@ export function applyReward(p: Profile, r: Reward & { contentRevision?: string }
         if (!r.stats.deaths) advance(p, 'flawless');
       }
       if (modifiers.length >= 3) advance(p, 'modded');
-      if (mode === 4) advance(p, 'raids');
+      if (mode === ModeId.Raid) advance(p, 'raids');
     }
   }
   updateCollection(p);

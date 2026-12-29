@@ -1,3 +1,4 @@
+import { DefenseId } from './ids';
 import { ClassId, ElementId } from './ids';
 /**
  * Physical plane selected for placement. A defense that supports several planes still has one
@@ -407,4 +408,9 @@ export const supportBranches = ['Amplify', 'Extend'];
 /** Tier-five options for support defenses, indexed by the tower’s final evolution. */
 export const supportEvolutions = ['Reinforce', 'Rapid pulse', 'Conduct', 'Cripple'];
 /** Defense kinds that use the support specialization and evolution choices. */
-export const supportDefenses = [0, 3, 11, 15];
+export const supportDefenses: number[] = [
+  DefenseId.IronWall,
+  DefenseId.RallyStandard,
+  DefenseId.RepairStation,
+  DefenseId.Decoy,
+];

@@ -1,3 +1,4 @@
+import { WeaponId, DefenseId, AbilityId } from '../../../packages/content/ids';
 import { abilities } from '../../../packages/content/abilities';
 import type { TowerSockets } from './fortifications';
 import type { Director } from './camera';
@@ -531,7 +532,7 @@ export function effects(
       const detail = !low && !e.still && near(lens, p, 38);
       const caster = f.kind === 'summon' && f.owner ? anchors.get(f.owner) : undefined;
       const yaw =
-        caster && f.ultimate === 24
+        caster && f.ultimate === AbilityId.Citadel
           ? ((f.owner === view.me ? view.yaw : undefined) ?? snap.players.find((p) => p.id === f.owner)?.yaw)
           : undefined;
       ultimateEffect(
@@ -624,8 +625,12 @@ export function effects(
       const v = f.kind === 'tether' ? sum(b, [0, 0.672, 0]) : b;
       if (f.kind === 'shot') {
         const shell = f.radius > 0.141;
-        const bow = f.weapon === 5 || f.weapon === 6 || mount?.kind === 12 || mount?.kind === 14;
-        const wand = f.weapon === 8;
+        const bow =
+          f.weapon === WeaponId.Bow ||
+          f.weapon === WeaponId.Crossbow ||
+          mount?.kind === DefenseId.Ballista ||
+          mount?.kind === DefenseId.CeilingVolley;
+        const wand = f.weapon === WeaponId.Wand;
         let strength = 1;
         if (f.weapon != null && f.owner) {
           const key = f.owner + '/' + f.start;
@@ -633,13 +638,13 @@ export function effects(
           if (count >= (low ? 3 : 9)) continue;
           volleys.set(key, count + 1);
           // Keep the spread legible without stacking a full-alpha tracer at the sight.
-          if (count) strength = f.weapon === 1 ? 0.443 : 0.287;
+          if (count) strength = f.weapon === WeaponId.Shotgun ? 0.443 : 0.287;
         }
         const distanceToHit = hypot(...sub(v, p));
         // Hitscan impacts still appear immediately. Limit the visible trail
         // to the last few metres of its flight, including for crossfire.
         const head = min(1, (bow ? 0.181 : 0.294) + (bow ? 1.39 : 2.527) * k);
-        const loft = mount?.kind === 10 ? 10 : 2.58;
+        const loft = mount?.kind === DefenseId.Mortar ? 10 : 2.58;
         const dest = shell ? shellPosition(p, v, k, loft) : lerp(p, v, head);
         const tail = max(k * 0.872, head - 6.718 / max(0.01, distanceToHit));
         const source = shell ? shellPosition(p, v, max(0, k - 0.083), loft) : lerp(p, v, tail);
@@ -661,7 +666,7 @@ export function effects(
           lens,
           source,
           dest,
-          min(0.092, (f.weapon === 2 ? 0.717 : bow ? 0.357 : 0.522) * f.radius),
+          min(0.092, (f.weapon === WeaponId.SniperRifle ? 0.717 : bow ? 0.357 : 0.522) * f.radius),
           tone,
           clamp(fade * 1.9) * 0.918 * strength * (e.still ? 0.53 : 1),
           f.hostile || shell,
@@ -692,7 +697,7 @@ export function effects(
           true,
         );
         if (detail) {
-          if (f.weapon === 7) {
+          if (f.weapon === WeaponId.Staff) {
             const d = unit(sub(v, p));
             const across = unit(cross(d, UP));
             const up = cross(d, across);
@@ -756,7 +761,12 @@ export function effects(
       wave(stage, q, r, c, k, 0.981);
       continue;
     }
-    if (f.kind === 'shock' && (f.weapon === 9 || f.weapon === 12) && b && !f.hostile) {
+    if (
+      f.kind === 'shock' &&
+      (f.weapon === WeaponId.Greatsword || f.weapon === WeaponId.Hammer) &&
+      b &&
+      !f.hostile
+    ) {
       // Only a replicated shock can start the front. Let the blade lead
       // it on the way down, catching up before the event expires even if
       // a snapshot was late. Hit markers and reactions are independent.
@@ -765,7 +775,7 @@ export function effects(
       const u = e.still ? k : max((k - 0.59) / 0.41, min(k, (progress - 0.33) / 0.196));
       if (!e.still && u <= 0) continue;
       const yaw = atan2(b[0] - a[0], b[2] - a[2]);
-      const hammer = f.weapon === 12;
+      const hammer = f.weapon === WeaponId.Hammer;
       const reach = e.still ? r : max(0.1, r * (1 - (1 - u) ** 1.55));
       const tone = shotTone(f.weapon, f.element);
       stage.draw(
@@ -834,7 +844,7 @@ export function effects(
             : f.kind === 'soak' || f.kind === 'freeze'
               ? 0x65c8ff
               : c;
-      if (f.kind === 'burn' && mount?.kind === 21 && b) {
+      if (f.kind === 'burn' && mount?.kind === DefenseId.FlameJet && b) {
         const target = sum(b, [0, 0.64, 0]);
         for (const tip of mount.exits) {
           const forward = unit(sub(target, tip));

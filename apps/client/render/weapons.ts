@@ -1,3 +1,5 @@
+import { WeaponSkinId } from '../../../packages/progression/catalog';
+import { WeaponId } from '../../../packages/content/ids';
 import {
   type V,
   type M,
@@ -279,16 +281,16 @@ function scattergun(s: Sculpt, metal: number, gem: number, trim: number) {
   s.crystal([0, 0.218, 0.786], 0.022, 0.063, gem, Mat.Light, 4);
 }
 function gun(s: Sculpt, id: number, metal: number, gem: number, trim: number) {
-  const rockets = id === 4,
-    grenade = id === 14,
-    snipe = id === 2,
-    mini = id === 3;
+  const rockets = id === WeaponId.RocketLauncher,
+    grenade = id === WeaponId.GrenadeLauncher,
+    snipe = id === WeaponId.SniperRifle,
+    mini = id === WeaponId.Minigun;
   const l = rockets ? 0.89 : grenade ? 0.66 : snipe ? 1.17 : 0.86;
   const radius = rockets ? 0.155 : grenade ? 0.112 : mini ? 0.136 : 0.057;
   const height = rockets ? 0.2 : 0.132;
   // Engine core and polished stock.
   firearmGrip(s, trim);
-  if (id === 1) return scattergun(s, metal, gem, trim);
+  if (id === WeaponId.Shotgun) return scattergun(s, metal, gem, trim);
   s.box([0, 0.088, -0.21], [0.118, 0.148, 0.34], wood, Mat.Wood, 0.032);
   s.group(T(0, 0.157, -0.244, 0, -0.058), () => s.box(O, [0.109, 0.054, 0.241], metal, Mat.Metal, 0.016));
   for (const hand of sides) {
@@ -692,9 +694,9 @@ function crescent(s: Sculpt, metal: number, trim: number, gem: number) {
   }
 }
 function staff(s: Sculpt, id: number, metal: number, trim: number, gem: number) {
-  const wand = id === 8,
-    scythe = id === 11,
-    hammer = id === 12;
+  const wand = id === WeaponId.Wand,
+    scythe = id === WeaponId.Scythe,
+    hammer = id === WeaponId.Hammer;
   const h = wand ? 0.44 : scythe ? haft : hammer ? 0.84 : 0.99;
   const low = wand ? -0.114 : hammer ? -0.31 : -0.86;
   const r = wand ? 0.028 : 0.039;
@@ -790,21 +792,25 @@ function staff(s: Sculpt, id: number, metal: number, trim: number, gem: number) 
 }
 /** The outer point on the moving cutting edge or hammer face, in grip space. */
 export function strikingPoint(id: number): V {
-  if (id === 11) return tip;
-  if (id === 12) return [0, 0.84, 0.349];
-  return [0, id === 9 ? 1.395 : id === 10 ? 0.63 : 1.07, 0];
+  if (id === WeaponId.Scythe) return tip;
+  if (id === WeaponId.Hammer) return [0, 0.84, 0.349];
+  return [0, id === WeaponId.Greatsword ? 1.395 : id === WeaponId.DualDaggers ? 0.63 : 1.07, 0];
 }
 export function cuttingEdge(id: number): readonly V[] {
-  return id === 11 ? crescentBounds : id === 12 ? hammerBounds : [strikingPoint(id)];
+  return id === WeaponId.Scythe
+    ? crescentBounds
+    : id === WeaponId.Hammer
+      ? hammerBounds
+      : [strikingPoint(id)];
 }
 /** Local origin is the dominant hand. The projectile path is +Z. */
 export function weaponModel(s: Sculpt, id: number, element = 0, skin = 0) {
   const metal = skins[skin] ?? iron,
     gem = elements[element] ?? arc;
-  const trim = skin === 2 ? 0xa4ecde : skin === 4 ? 0xb9a0ff : brass;
-  if (id < 5 || id === 14) gun(s, id, metal, gem, trim);
-  else if (id === 5) bow(s, metal, trim, gem);
-  else if (id === 6) {
+  const trim = skin === WeaponSkinId.Copper ? 0xa4ecde : skin === WeaponSkinId.Obsidian ? 0xb9a0ff : brass;
+  if (id < WeaponId.Bow || id === WeaponId.GrenadeLauncher) gun(s, id, metal, gem, trim);
+  else if (id === WeaponId.Bow) bow(s, metal, trim, gem);
+  else if (id === WeaponId.Crossbow) {
     s.group(T(0, rail, prod, 0, 0, PI / 2), () => bow(s, metal, trim, gem, true));
     s.box([0, 0.083, 0.176], [0.103, 0.13, 0.915], wood, Mat.Wood, 0.027);
     s.box([0, 0.162, 0.22], [0.147, 0.052, 0.538], metal, Mat.Metal, 0.014);
@@ -821,23 +827,38 @@ export function weaponModel(s: Sculpt, id: number, element = 0, skin = 0) {
     }
     s.box([0, 0.083, 0.589], [0.128, 0.132, 0.052], trim, Mat.Brass, 0.013);
   } else if ([7, 8, 11, 12].includes(id)) staff(s, id, metal, trim, gem);
-  else blade(s, metal, trim, gem, strikingPoint(id)[1], id === 9 ? 0.154 : id === 10 ? 0.079 : 0.11);
+  else
+    blade(
+      s,
+      metal,
+      trim,
+      gem,
+      strikingPoint(id)[1],
+      id === WeaponId.Greatsword ? 0.154 : id === WeaponId.DualDaggers ? 0.079 : 0.11,
+    );
 }
 export function muzzle(id: number, barrel = 0, motion?: Mechanism): V {
-  if (id === 7 || id === 8) return [0, id === 7 ? 0.99 + 0.131 : 0.44 + 0.131 * 0.55, 0];
-  if (id === 3) {
+  if (id === WeaponId.Staff || id === WeaponId.Wand)
+    return [0, id === WeaponId.Staff ? 0.99 + 0.131 : 0.44 + 0.131 * 0.55, 0];
+  if (id === WeaponId.Minigun) {
     const angle = motion?.rotor ?? 0;
     return [-rotorRadius * sin(angle), 0.132 + rotorRadius * cos(angle), 0.87];
   }
-  if (id === 5) {
+  if (id === WeaponId.Bow) {
     const [x, y] = stringGrip(0);
     return [x, y, 0.62 - bowPull * (motion?.draw ?? 0)];
   }
-  if (id === 6) return [0, rail, prod + 0.613];
+  if (id === WeaponId.Crossbow) return [0, rail, prod + 0.613];
   return [
-    id === 1 ? barrelOffset * barrel : 0,
-    id === 4 ? 0.2 : 0.132,
-    id === 2 ? 1.2 : id === 14 ? 0.698 : id === 4 ? 0.932 : 0.895,
+    id === WeaponId.Shotgun ? barrelOffset * barrel : 0,
+    id === WeaponId.RocketLauncher ? 0.2 : 0.132,
+    id === WeaponId.SniperRifle
+      ? 1.2
+      : id === WeaponId.GrenadeLauncher
+        ? 0.698
+        : id === WeaponId.RocketLauncher
+          ? 0.932
+          : 0.895,
   ];
 }
 /** Shared slide for the magazine mesh and the palm holding it. */
@@ -852,11 +873,12 @@ interface Mechanism {
   reload: number;
 }
 function weaponJoints(root: M, id: number, { draw, age, rotor, reload }: Mechanism) {
-  if (id === 3 && rotor) return [root, multiply(root, pivot([0, 0.132, 0], 0, 0, rotor))];
-  if ((id === 0 || id === 2) && reload) return [root, multiply(root, T(...magazineOffset(reload)))];
-  if ((id === 5 || id === 6) && (draw || age < 0.235)) {
+  if (id === WeaponId.Minigun && rotor) return [root, multiply(root, pivot([0, 0.132, 0], 0, 0, rotor))];
+  if ((id === WeaponId.AssaultRifle || id === WeaponId.SniperRifle) && reload)
+    return [root, multiply(root, T(...magazineOffset(reload)))];
+  if ((id === WeaponId.Bow || id === WeaponId.Crossbow) && (draw || age < 0.235)) {
     // The crossbow snaps forward and recocks while the next bolt seats.
-    const crossbow = id === 6;
+    const crossbow = id === WeaponId.Crossbow;
     const [x, y, nockZ] = stringGrip(0, crossbow);
     const recoil = crossbow ? clamp(1 - (age - 0.061) / 0.141) : sin(age * 88) * Math.exp(-age * 24);
     const travel = draw ? bowPull * draw : -(crossbow ? 0.15 : 0.04) * recoil;

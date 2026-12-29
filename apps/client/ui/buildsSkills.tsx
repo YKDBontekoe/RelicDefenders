@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import { ChevronLeft, ChevronRight, ChevronsUpDown, Minus, Plus, RotateCcw, Search, X } from 'lucide-preact';
-import { abilities, defenses } from '../../../packages/content';
+import { weapons, abilities, defenses } from '../../../packages/content';
 import {
   buildHero,
   masteryRequired,
@@ -244,7 +244,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
                 {b.tree === 'ability' || b.tree === 'defense' ? (
                   <Art sheet={b.tree === 'defense' ? 'defenses' : 'abilities'} n={b.subject} />
                 ) : b.tree === 'weapon' ? (
-                  <Art sheet="equipment" n={b.subject} />
+                  <Art sheet="equipment" n={weapons[b.subject].icon} />
                 ) : (
                   <Icon />
                 )}

@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { Home } from '../../../packages/progression/types';
 import { DAY, type Mood } from './pipeline';
 
@@ -458,7 +459,7 @@ const courtyardLight: Mood[] = [
   },
 ];
 export function regionStyle(map: number, home?: Home): Region {
-  if (map !== 10) return regions[map] ?? keep;
+  if (map !== RegionId.Headquarters) return regions[map] ?? keep;
   const style = regions[[10, 4, 6, 9][home?.theme ?? 0] ?? 10];
   const mood = courtyardLight[home?.light ?? 1] ?? courtyardLight[0];
   return { ...style, mood, weather: ['', 'rain', 'snow', 'fireflies'][home?.weather ?? 0] ?? '' };

@@ -198,7 +198,11 @@ export function ItemArt({ gear: g, size }: { gear: Pick<Gear, 'weapon' | 'slot' 
     >
       <Art
         sheet="equipment"
-        n={g.weapon >= 0 ? g.weapon : [0, 0, 15, 16, 17, 18, 19, 20, 21, 21, 22, 23, 24][canonical(g.slot)]}
+        n={
+          g.weapon >= 0
+            ? weapons[g.weapon].icon
+            : [0, 0, 15, 16, 17, 18, 19, 20, 21, 21, 22, 23, 24][canonical(g.slot)]
+        }
       />
       <b>{tiers[g.tier].icon}</b>
     </span>

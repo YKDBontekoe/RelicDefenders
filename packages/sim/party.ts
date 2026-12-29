@@ -1,3 +1,4 @@
+import { ClassId, ModeId, ModifierId } from '../content/ids';
 import { abilities, classes, defenses, modes, pets, weapons } from '../content';
 import { random } from '../content/random';
 import {
@@ -29,10 +30,10 @@ import type { Hero, HeroBuild, Player, Stat } from './types';
 /** Compute starting mana for this region, wave and build. Survival gets zero and training gets 9999. */
 export function initialMana(a: Arena, build: HeroBuild) {
   if (a.training) return 9999;
-  if (a.mode === 1) return 0;
+  if (a.mode === ModeId.Survival) return 0;
   return Math.round(
     (390 + 28 * a.world.map + Math.min(a.world.wave - 1, 8) * 28) *
-      (a.has(1) ? 0.7 : 1) *
+      (a.has(ModifierId.Drought) ? 0.7 : 1) *
       bonus(build.stats ?? {}, 'mana'),
   );
 }
@@ -99,7 +100,11 @@ function normalize(a: Arena, incoming: HeroBuild[]) {
         towerHealth: growth * 0.4,
         petDamage: growth * 0.55,
       },
-      h.classId === 3 ? { weakpoint: 20 } : h.classId === 5 ? { splash: 15 } : {},
+      h.classId === ClassId.Huntress
+        ? { weakpoint: 20 }
+        : h.classId === ClassId.Alchemist
+          ? { splash: 15 }
+          : {},
     );
   }
   return builds;
@@ -142,12 +147,18 @@ function publicHero(h: HeroBuild): Hero {
 function synergies(deck: HeroBuild[]) {
   const ids = new Set(deck.map((h) => h.classId));
   const result: string[] = [];
-  if (ids.has(1) && ids.has(2)) result.push('Arcanist + Engineer · Elemental defenses fire 15% faster');
-  if (ids.has(4) && ids.has(2)) result.push('Reaper + Engineer · Kills repair damaged defenses');
-  if (ids.has(0) && ids.has(3)) result.push('Vanguard + Huntress · +8% maximum health');
-  if (ids.has(5) && ids.has(1)) result.push('Alchemist + Arcanist · +12% elemental power');
-  if (ids.has(0) && ids.has(3)) for (const h of deck) h.stats = combine(h.stats, { health: 8 });
-  if (ids.has(5) && ids.has(1)) for (const h of deck) h.stats = combine(h.stats, { elemental: 12 });
+  if (ids.has(ClassId.Arcanist) && ids.has(ClassId.Engineer))
+    result.push('Arcanist + Engineer · Elemental defenses fire 15% faster');
+  if (ids.has(ClassId.Reaper) && ids.has(ClassId.Engineer))
+    result.push('Reaper + Engineer · Kills repair damaged defenses');
+  if (ids.has(ClassId.Vanguard) && ids.has(ClassId.Huntress))
+    result.push('Vanguard + Huntress · +8% maximum health');
+  if (ids.has(ClassId.Alchemist) && ids.has(ClassId.Arcanist))
+    result.push('Alchemist + Arcanist · +12% elemental power');
+  if (ids.has(ClassId.Vanguard) && ids.has(ClassId.Huntress))
+    for (const h of deck) h.stats = combine(h.stats, { health: 8 });
+  if (ids.has(ClassId.Alchemist) && ids.has(ClassId.Arcanist))
+    for (const h of deck) h.stats = combine(h.stats, { elemental: 12 });
   return result;
 }
 /** Offset the scene spawn in metres by zero-based seat index to separate arriving party members. */
@@ -431,7 +442,7 @@ export function hurt(a: Arena, m: Member, damage: number, origin: Point) {
   if (m.guard > 0) damage *= 0.4;
   if (h.block && (origin.x - p.x) * Math.sin(p.yaw) + (origin.z - p.z) * Math.cos(p.yaw) > 0)
     damage *= h.draw <= 10 ? 0 : 0.18;
-  if (h.classId === 0) {
+  if (h.classId === ClassId.Vanguard) {
     grantResource(m, damage * 0.3);
     if (h.hp <= h.maxHp * 0.3) damage *= 0.6;
   }
@@ -476,13 +487,16 @@ export function processRecovery(a: Arena, m: Member) {
     if (helper) {
       if (++p.revive >= 4 * HZ) revive(a, m, helper);
     } else p.revive = 0;
-    if (p.timer <= 16 * HZ && m.recovery && playerCount(a) === 1 && !a.has(4)) {
+    if (p.timer <= 16 * HZ && m.recovery && playerCount(a) === 1 && !a.has(ModifierId.Hardcore)) {
       m.recovery = false;
       revive(a, m);
     }
     if (p.timer <= 0 && p.state === 'down') {
       p.state = 'dead';
-      p.timer = a.has(4) || a.mode === 1 ? -1 : (15 + 5 * Math.max(0, m.deaths - 1)) * HZ;
+      p.timer =
+        a.has(ModifierId.Hardcore) || a.mode === ModeId.Survival
+          ? -1
+          : (15 + 5 * Math.max(0, m.deaths - 1)) * HZ;
     }
   } else if (p.state === 'dead' && p.timer > 0 && --p.timer === 0) {
     Object.assign(p, bodyAt(a.scene.spawn));
@@ -542,7 +556,8 @@ export function clockMember(a: Arena, m: Member) {
     for (let n = 0; n < h.cooldowns.length; n++) if (h.cooldowns[n] > 0) h.cooldowns[n]--;
     if (a.tick % HZ !== 0) continue;
     const stats = m.build[i].stats ?? {};
-    const regen = (h.classId === 1 ? 7 : h.classId === 4 ? 1 : 3) * bonus(stats, 'resource');
+    const regen =
+      (h.classId === ClassId.Arcanist ? 7 : h.classId === ClassId.Reaper ? 1 : 3) * bonus(stats, 'resource');
     h.resource = Math.min(100, h.resource + regen);
     if (i === p.active && !alive(m)) continue;
     const recovery = i !== p.active ? 2 : a.inBattle ? (m.hit ? 0 : 1) : 8;

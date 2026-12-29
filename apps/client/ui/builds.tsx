@@ -1,3 +1,4 @@
+import { SlotId } from '../../../packages/progression/catalog';
 import { visitService } from '../play/visits';
 import { useState } from 'preact/hooks';
 import {
@@ -525,9 +526,9 @@ function Comparison({ p, h, g, slot }: { p: Profile; h: Hero; g: Gear; slot: num
   };
   const stat = (group: 'hero' | 'defense') => {
     const mod = addStats({}, sums(old.stats, true), now.stats);
-    if (group === 'hero' && slot <= 1)
+    if (group === 'hero' && slot <= SlotId.OffHand)
       addStats(mod, sums(old.weapons[slot].stats, true), now.weapons[slot].stats);
-    if (group === 'defense' && slot >= 12)
+    if (group === 'defense' && slot >= SlotId.RelicI)
       addStats(mod, sums(old.defenses[slot - 12].stats, true), now.defenses[slot - 12].stats);
     const tower = (k: Stat) => k.startsWith('tower') || ['repair', 'mana'].includes(k);
     const general = (k: Stat) =>
@@ -557,11 +558,12 @@ function Comparison({ p, h, g, slot }: { p: Profile; h: Hero; g: Gear; slot: num
       <Head>Equip changes</Head>
       <small>
         Replacing{' '}
-        {current?.name ?? (slot < 2 ? weapons[classes[h.classId].weapons[slot]].name : 'empty slot')}
+        {current?.name ??
+          (slot < SlotId.Helm ? weapons[classes[h.classId].weapons[slot]].name : 'empty slot')}
       </small>
       <b>Hero</b>
       <StatsRows stats={stat('hero')} />
-      <b>{slot >= 12 ? defenses[h.defenses[slot - 12]].name : 'Defenses'}</b>
+      <b>{slot >= SlotId.RelicI ? defenses[h.defenses[slot - 12]].name : 'Defenses'}</b>
       <StatsRows stats={stat('defense')} />
     </div>
   );
@@ -581,7 +583,7 @@ function Equipped({ h, p, pick }: { h: Hero; p: Profile; pick: (id: string, slot
           {slots.slice(start, start + 8).map((name, i) => {
             const slot = start + i,
               g = p.items.find((item) => item.id === h.gear[slot]);
-            const label = slot >= 12 ? defenses[h.defenses[slot - 12]].name : name;
+            const label = slot >= SlotId.RelicI ? defenses[h.defenses[slot - 12]].name : name;
             return (
               <button
                 type="button"
@@ -611,8 +613,8 @@ function Equipped({ h, p, pick }: { h: Hero; p: Profile; pick: (id: string, slot
                     <Art
                       sheet="equipment"
                       n={
-                        slot < 2
-                          ? classes[h.classId].weapons[slot]
+                        slot < SlotId.Helm
+                          ? weapons[classes[h.classId].weapons[slot]].icon
                           : [0, 0, 15, 16, 17, 18, 19, 20, 21, 21, 22, 23, 24, 24, 24, 24][slot]
                       }
                     />
@@ -826,8 +828,8 @@ function ForgeAction({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) 
     count && acceptsEffect(g, id) && !g.effects.includes(id) ? [id] : [],
   );
   const replaceable = g.effects.flatMap((id, k) => (ordinaryEffect(id) ? [k] : []));
-  const looks = g.slot === 0 ? weaponSkins.map((_, i) => i) : p.cosmetics;
-  const names = g.slot === 0 ? weaponSkins : armorSkins;
+  const looks = g.slot === SlotId.MainHand ? weaponSkins.map((_, i) => i) : p.cosmetics;
+  const names = g.slot === SlotId.MainHand ? weaponSkins : armorSkins;
   const options =
     op === 'imprint'
       ? sources

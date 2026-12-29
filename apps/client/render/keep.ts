@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import { inField } from '../../../packages/content/footprint';
 import { bracket, street, threshold, shutters } from './frontage';
 import type { Layout, Solid } from '../../../packages/content/layout';
@@ -613,7 +614,7 @@ function shrine(s: Sculpt, r: Region, q: Solid, overhead: boolean) {
 }
 
 export function keepWard(s: Sculpt, r: Region, q: Solid, map: number, overhead: boolean, scene: Layout) {
-  if (map === 1) shrine(s, r, q, overhead);
+  if (map === RegionId.VerdantRuins) shrine(s, r, q, overhead);
   else if (q.x === 0 && q.z === 13) sunClock(s, r, q);
   else burgh(s, r, q, overhead, scene);
 }

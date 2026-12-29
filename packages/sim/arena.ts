@@ -1,3 +1,4 @@
+import { DefenseId, ModeId } from '../content/ids';
 import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
 import { battlefield, daily, defenses, enemies, featured, maps, modes } from '../content';
@@ -190,7 +191,14 @@ export function rallyAt(a: Arena, point: Point, base: number) {
   let best: Rally | undefined;
   for (const standard of a.structures) {
     const t = standard.view;
-    if (t === point || t.kind !== 3 || t.hp <= 0 || t.disabled > 0 || !close(t, point, t.range)) continue;
+    if (
+      t === point ||
+      t.kind !== DefenseId.RallyStandard ||
+      t.hp <= 0 ||
+      t.disabled > 0 ||
+      !close(t, point, t.range)
+    )
+      continue;
     const strength = bonus(standard.stats, 'towerDamage') * bonus(standard.stats, 'elemental');
     const power = clamp(0.65 + 0.35 * strength + 0.07 * (t.tier - 1), 0.6, 2.5) * base;
     if (!best || power > best.bonus) best = { standard, bonus: power };
@@ -330,13 +338,13 @@ export const close = (a: Point, b: Point, r: number) => dist2(a, b) <= r * r;
 /** Test inclusive horizontal distance in metres, ignoring elevation when following a lane. */
 export const within = (a: Point, b: Point, r: number) => distance2(a, b) <= r * r;
 const wavesFor = (map: number, mode: number) =>
-  mode === 7 || mode === 6 || mode === 1
+  mode === ModeId.Headquarters || mode === ModeId.EndlessRift || mode === ModeId.Survival
     ? 0
-    : mode === 2
+    : mode === ModeId.BossHunt
       ? 3
-      : mode === 3
+      : mode === ModeId.Expedition
         ? 9
-        : mode === 4
+        : mode === ModeId.Raid
           ? 15
           : battlefield(map, mode).waves;
 
@@ -377,7 +385,7 @@ export class Arena {
   private next = 1;
   constructor(config: Config, day?: number) {
     this.config = { ...config, modifiers: [...config.modifiers] };
-    this.mode = config.mode === 5 ? daily(config.seed).mode : config.mode;
+    this.mode = config.mode === ModeId.DailyChallenge ? daily(config.seed).mode : config.mode;
     this.featured = config.map === featured(day);
     this.roll = random(config.seed);
     const state = openingState(config.map);
@@ -393,7 +401,7 @@ export class Arena {
       tick: 0,
       map: config.map,
       state,
-      phase: this.mode === 7 ? 'fortress' : 'prep',
+      phase: this.mode === ModeId.Headquarters ? 'fortress' : 'prep',
       wave: 1,
       waves: wavesFor(config.map, this.mode),
       remaining: -1,
@@ -405,8 +413,8 @@ export class Arena {
       // Only live, permanent defenses occupy DU, even if their builder leaves.
       get du() {
         const mode = this.activity ?? this.config.mode;
-        if (mode === 1) return 0;
-        let free = mode === 7 ? 480 : 42 + 7 * this.map + (mode === 4 ? 54 : 0);
+        if (mode === ModeId.Survival) return 0;
+        let free = mode === ModeId.Headquarters ? 480 : 42 + 7 * this.map + (mode === ModeId.Raid ? 54 : 0);
         for (const t of this.towers) if (!t.temporary && t.hp > 0) free -= defenses[t.kind].du;
         return free;
       },
@@ -422,9 +430,12 @@ export class Arena {
     this.setCores();
   }
   setCores() {
-    const hp = (this.mode === 4 ? 2900 : this.mode === 2 ? 1750 : 1200) + this.world.map * 70;
+    const hp =
+      (this.mode === ModeId.Raid ? 2900 : this.mode === ModeId.BossHunt ? 1750 : 1200) + this.world.map * 70;
     this.world.objectives =
-      this.mode === 1 ? [] : this.scene.objectives.map((p) => ({ ...p, hp, maxHp: hp, hit: 0 }));
+      this.mode === ModeId.Survival
+        ? []
+        : this.scene.objectives.map((p) => ({ ...p, hp, maxHp: hp, hit: 0 }));
   }
   newGeometry() {
     this.physics.free();
@@ -442,14 +453,14 @@ export class Arena {
     return this.world.phase === 'combat';
   }
   get training() {
-    return this.mode === 7;
+    return this.mode === ModeId.Headquarters;
   }
   get rewardBonus() {
     return (
       10 * this.config.modifiers.length +
       this.danger * 20 +
       (this.featured ? 15 : 0) +
-      (this.config.mode === 5 ? 20 : 0)
+      (this.config.mode === ModeId.DailyChallenge ? 20 : 0)
     );
   }
   get syncLevel() {

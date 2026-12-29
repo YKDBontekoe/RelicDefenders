@@ -1,3 +1,4 @@
+import { RoomId, SlotId } from './catalog';
 import { random } from '../content/random';
 import { weapons } from '../content';
 import type { Loot, Stat, Stats } from '../sim/types';
@@ -163,7 +164,8 @@ function roll(a: Affix, rand: () => number) {
   a.value = round(a.min + (a.max - a.min) * rand());
 }
 function addAffix(item: Gear, rand: () => number) {
-  const available = item.slot === 0 ? weaponStats : item.slot === 12 ? relicStats : armorStats;
+  const available =
+    item.slot === SlotId.MainHand ? weaponStats : item.slot === SlotId.RelicI ? relicStats : armorStats;
   const stat = choose(
     available.filter(
       (s) =>
@@ -198,10 +200,12 @@ function fillCapacity(item: Gear, rand: () => number) {
 /** Level bonuses before affixes, effects and runes. Scaling slows above the normal forge limit. */
 export function baseStats(item: Gear): Stats {
   const n = 1 + (Math.min(100, item.level) - 1) * 0.5 + Math.sqrt(Math.max(0, item.level - 100)) * 0.75;
-  if (item.slot === 0) return { damage: round(n) };
-  if (item.slot === 12) return { towerDamage: round(n) };
-  if ([2, 3, 4, 6, 10].includes(item.slot)) return { health: round(n * 0.28) };
-  if (item.slot === 7 || item.slot === 8) return { abilityDamage: round(n * 0.22) };
+  if (item.slot === SlotId.MainHand) return { damage: round(n) };
+  if (item.slot === SlotId.RelicI) return { towerDamage: round(n) };
+  if (([SlotId.Helm, SlotId.Chest, SlotId.Legs, SlotId.Boots, SlotId.Belt] as number[]).includes(item.slot))
+    return { health: round(n * 0.28) };
+  if (item.slot === SlotId.Necklace || item.slot === SlotId.LeftRing)
+    return { abilityDamage: round(n * 0.22) };
   return { damage: round(n * 0.14), towerDamage: round(n * 0.14) };
 }
 /** Combines the rune family's base and per-level stats with any selected specialization. */
@@ -296,7 +300,7 @@ function rarity(seed: number, bonus = 0, difficulty = 0): number {
  * guarantee the next roll.
  */
 export function uniqueChance(p: Profile, boss: number, bonus = 0): number {
-  if (boss < 0 || boss >= 10) return 0;
+  if (boss < 0 || boss >= uniques.length) return 0;
   const failures = p.pity[boss];
   return failures >= 14
     ? 100
@@ -320,10 +324,12 @@ export function rollItem(
   const spec = uniques[unique],
     set = spec ? -1 : Math.floor(rand() * sets.length);
   slot = spec?.slot ?? canonical(slot);
-  weapon = spec?.weapon ?? (slot === 0 ? weapon : -1);
+  weapon = spec?.weapon ?? (slot === SlotId.MainHand ? weapon : -1);
   const item: Gear = {
     id,
-    name: spec?.name ?? sets[set].name + ' ' + (slot === 0 ? weapons[weapon].name : slotNames[slot]),
+    name:
+      spec?.name ??
+      sets[set].name + ' ' + (slot === SlotId.MainHand ? weapons[weapon].name : slotNames[slot]),
     slot,
     weapon,
     tier: spec ? Math.max(4, tier) : tier,
@@ -334,7 +340,7 @@ export function rollItem(
     affixes: [],
     effects: spec ? [spec.signature] : [],
     sockets: [],
-    skin: slot === 0 ? Math.floor(rand() * weaponSkins.length) : 0,
+    skin: slot === SlotId.MainHand ? Math.floor(rand() * weaponSkins.length) : 0,
     favorite: false,
     bound: false,
     party: [...new Set(party)],
@@ -415,7 +421,12 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
   const discount = (n: number, facility = 1) =>
     Math.max(
       1,
-      Math.round(n * (1 - p.home.rooms[facility] * 0.06 - (i.slot === 12 ? p.home.rooms[11] * 0.04 : 0))),
+      Math.round(
+        n *
+          (1 -
+            p.home.rooms[facility] * 0.06 -
+            (i.slot === SlotId.RelicI ? p.home.rooms[RoomId.DefenseWorkshop] * 0.04 : 0)),
+      ),
     );
   const material = (quantity = 1) => ({ material: region, quantity });
   switch (a.op) {
@@ -494,14 +505,18 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
       };
     case 'transmog':
       requireRule(
-        i.slot === 0 ? !!weaponSkins[index] : p.cosmetics.includes(index) && !!armorSkins[index],
+        i.slot === SlotId.MainHand
+          ? !!weaponSkins[index]
+          : p.cosmetics.includes(index) && !!armorSkins[index],
         'Unknown or locked appearance.',
       );
       requireRule(index !== i.skin, 'Already wearing that style.');
       return {
         cost: { gold: 10 },
         description:
-          'Apply ' + (i.slot === 0 ? weaponSkins[index] : armorSkins[index]) + ' without changing stats.',
+          'Apply ' +
+          (i.slot === SlotId.MainHand ? weaponSkins[index] : armorSkins[index]) +
+          ' without changing stats.',
       };
     case 'salvage': {
       loose(i);

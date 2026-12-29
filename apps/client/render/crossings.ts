@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { Stage, Environment } from './pipeline';
 import type { Region } from './regions';
 import type { Solid, Layout, Water } from '../../../packages/content/layout';
@@ -159,7 +160,11 @@ function stairFlight(s: Sculpt, r: Region, q: Solid) {
   }
 }
 export function causeway(s: Sculpt, r: Region, q: Solid, map: number) {
-  const timber = map === 1 || map === 2 || map === 3 || map === 6;
+  const timber =
+    map === RegionId.VerdantRuins ||
+    map === RegionId.BrasswaterMill ||
+    map === RegionId.LanternQuarry ||
+    map === RegionId.GalehookIsles;
   const raised = q.y > 0;
   const acrossX = !raised && q.w > q.d;
   const w = acrossX ? q.d : q.w,

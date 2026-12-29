@@ -1,3 +1,5 @@
+import { AccessoryId } from '../../../packages/progression/catalog';
+import { CompanionId } from '../../../packages/content/ids';
 import type { DisplayHero } from './api';
 import {
   type V,
@@ -127,18 +129,38 @@ export function eye(s: Sculpt, p: V, c: number, d: number, r = 0.055, scaleY = 1
 }
 
 export function accessory(s: Sculpt, id: number, p: Coat, y: number, z: number, r = 0.236) {
-  const color = p.rare ? 0x514ea9 : p.id === 4 || p.id === 7 || p.id === 12 ? 0x307b9f : 0xbe2c43;
-  if (id === 1) {
+  const color = p.rare
+    ? 0x514ea9
+    : p.id === CompanionId.Phoenix || p.id === CompanionId.Mimic || p.id === CompanionId.EmberLynx
+      ? 0x307b9f
+      : 0xbe2c43;
+  if (id === AccessoryId.Scarf) {
     // The scarf wraps the chest on the hinged mimic and the short beetle neck.
-    const drop = p.id === 9 ? 0.132 : p.id === 14 ? 0.081 : p.id === 7 ? 0.226 : p.id === 5 ? 0.229 : 0.193;
-    const tail = p.id === 9 ? 0.5 : p.id === 5 ? 0.294 : p.id === 7 ? 0.412 : 1;
+    const drop =
+      p.id === CompanionId.ClockworkBeetle
+        ? 0.132
+        : p.id === CompanionId.RiftRay
+          ? 0.081
+          : p.id === CompanionId.Mimic
+            ? 0.226
+            : p.id === CompanionId.Slime
+              ? 0.229
+              : 0.193;
+    const tail =
+      p.id === CompanionId.ClockworkBeetle
+        ? 0.5
+        : p.id === CompanionId.Slime
+          ? 0.294
+          : p.id === CompanionId.Mimic
+            ? 0.412
+            : 1;
     const scale = r / 0.236;
-    const slope = p.id === 5 || p.id === 7 ? 0.022 : 0.131;
-    const width = p.id === 5 ? 1.52 : scale;
-    const depth = p.id === 5 ? 1.521 : p.id === 7 ? 1.102 : scale;
+    const slope = p.id === CompanionId.Slime || p.id === CompanionId.Mimic ? 0.022 : 0.131;
+    const width = p.id === CompanionId.Slime ? 1.52 : scale;
+    const depth = p.id === CompanionId.Slime ? 1.521 : p.id === CompanionId.Mimic ? 1.102 : scale;
     s.group(T(0, y - drop, z, 0, slope, 0, width, scale, depth), () => {
       // A circular loop would pass through all four corners of the wooden box.
-      if (p.id === 7) {
+      if (p.id === CompanionId.Mimic) {
         s.box([0, 0.023, 0], [0.432, 0.074, 0.463], color, Mat.Cloth, 0.028);
         s.box([0, 0.057, 0], [0.427, 0.046, 0.468], tint(color, 1.26), Mat.Cloth, 0.019);
         if (s.detail) s.box([0, 0.026, 0], [0.438, 0.007, 0.474], brass, Mat.Brass);
@@ -167,11 +189,20 @@ export function accessory(s: Sculpt, id: number, p: Coat, y: number, z: number, 
         );
       }
     });
-  } else if (id === 2) {
+  } else if (id === AccessoryId.Circlet) {
     // A flat circlet sits above the circular lenses and the mimic's raised eyes.
-    const high = p.id === 7 || p.id === 1 || p.id === 3;
+    const high =
+      p.id === CompanionId.Mimic || p.id === CompanionId.MechanicalOwl || p.id === CompanionId.StoneGolem;
     s.group(
-      T(0, y + (p.id === 7 ? 0.202 : high ? 0.174 : 0.151), z, 0, high ? -0.045 : 0.131, 0, r / 0.236),
+      T(
+        0,
+        y + (p.id === CompanionId.Mimic ? 0.202 : high ? 0.174 : 0.151),
+        z,
+        0,
+        high ? -0.045 : 0.131,
+        0,
+        r / 0.236,
+      ),
       () => {
         s.hoop(O, 0.211, 0.021, brass);
         for (let j = -2; j <= 2; j++) {
@@ -183,16 +214,19 @@ export function accessory(s: Sculpt, id: number, p: Coat, y: number, z: number, 
         }
       },
     );
-  } else if (id === 3) {
-    s.group(T(0, y + (p.id === 7 ? 0.167 : 0.141), z + 0.008, 0, -0.478, 0, r / 0.236), () => {
-      s.hoop([0, -0.024, 0], 0.228, 0.028, 0x532e29, Mat.Cloth);
-      for (const d of sides)
-        s.group(T(0.089 * d, -0.019, 0.211, 0.272 * d, PI / 2), () => {
-          s.cylinder(O, 0.092, 0.057, iron, Mat.Metal, 14);
-          s.hoop([0, 0.033, 0], 0.079, 0.015, brass);
-          oval(s, [0, 0.031, 0], [0.071, 0.024, 0.071], 0x277b94, Mat.Crystal);
-          s.oval([0.016, 0.057, -0.021], [0.023, 0.008, 0.01], pearl, Mat.Light, 7, 3);
-        });
-    });
+  } else if (id === AccessoryId.Goggles) {
+    s.group(
+      T(0, y + (p.id === CompanionId.Mimic ? 0.167 : 0.141), z + 0.008, 0, -0.478, 0, r / 0.236),
+      () => {
+        s.hoop([0, -0.024, 0], 0.228, 0.028, 0x532e29, Mat.Cloth);
+        for (const d of sides)
+          s.group(T(0.089 * d, -0.019, 0.211, 0.272 * d, PI / 2), () => {
+            s.cylinder(O, 0.092, 0.057, iron, Mat.Metal, 14);
+            s.hoop([0, 0.033, 0], 0.079, 0.015, brass);
+            oval(s, [0, 0.031, 0], [0.071, 0.024, 0.071], 0x277b94, Mat.Crystal);
+            s.oval([0.016, 0.057, -0.021], [0.023, 0.008, 0.01], pearl, Mat.Light, 7, 3);
+          });
+      },
+    );
   }
 }

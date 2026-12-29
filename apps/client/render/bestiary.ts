@@ -1,3 +1,4 @@
+import { EnemyId } from '../../../packages/content/ids';
 import type { Enemy } from '../../../packages/sim/types';
 import { enemies, maps } from '../../../packages/content';
 import { groundAt } from '../../../packages/content/layout';
@@ -172,7 +173,7 @@ function track(
   walking: boolean,
   reaction: Reaction,
 ) {
-  const idle = options.inspect || m.kind === 20;
+  const idle = options.inspect || m.kind === EnemyId.TrainingDummy;
   let cache = tracked.get(camera);
   if (!cache) {
     cache = new Map();
@@ -255,15 +256,21 @@ function animate(
   const kind = m.kind,
     boss = m.boss;
   const beast = onFourLegs(kind, boss);
-  const caster = kind === 4 || kind === 5 || kind === 11 || boss === rime || boss === astronomer;
-  const giant = kind === 17 || boss === molten || boss === mill;
-  const walking = kind === 2 || ashClan(kind) || armored(kind, boss) || beast;
+  const caster =
+    kind === EnemyId.Shaman ||
+    kind === EnemyId.Necromancer ||
+    kind === EnemyId.RiftMage ||
+    boss === rime ||
+    boss === astronomer;
+  const giant = kind === EnemyId.Golem || boss === molten || boss === mill;
+  const walking = kind === EnemyId.Assassin || ashClan(kind) || armored(kind, boss) || beast;
   const s = track(camera, m, e, options, r, walking || giant, reaction);
   const t = s.ambient + m.id * 0.422;
   const still = options.inspect || m.frozen;
-  const flyer = kind === 7 || boss === roc;
-  const floating = kind === 16 || kind === 18 || boss === architect || boss === astronomer;
-  const heavy = giant || kind === 1 || boss === sovereign;
+  const flyer = kind === EnemyId.Wyvern || boss === roc;
+  const floating =
+    kind === EnemyId.MirrorWisp || kind === EnemyId.Leech || boss === architect || boss === astronomer;
+  const heavy = giant || kind === EnemyId.Brute || boss === sovereign;
   const wind = s.wind;
   const strike = attackStroke(s.clock - s.release, heavy);
   const swing = sin(s.step) * s.stride;
@@ -277,7 +284,7 @@ function animate(
           ? -0.084 * sin(beat - 0.64)
           : 0.093 * sin(t * 3.1)
         : 0.051 * abs(swing);
-  const hide = m.hidden && kind === 9;
+  const hide = m.hidden && kind === EnemyId.Mimic;
   const origin = T(m.x, m.y + h * bob, m.z, m.yaw, 0, 0, r, h, r);
   const pivotStep = walking || giant ? marchPivot(s.step, s.stride, wind, strike, s.span) : undefined;
   const ramp =
@@ -301,7 +308,7 @@ function animate(
   const breathe = options.inspect || e.still ? 0 : 0.027 * sin(t * (heavy ? 2.13 : 3.24));
   const lean = beast
     ? wind * 0.16 - strike * 0.17
-    : kind === 1 || kind === 17 || boss === molten
+    : kind === EnemyId.Brute || kind === EnemyId.Golem || boss === molten
       ? -wind * 0.19 + strike * 0.362
       : wind * 0.091 + strike * 0.157;
   const body = pose(
@@ -310,22 +317,30 @@ function animate(
     [0, 0.64, 0],
     side * 0.713 +
       (walking
-        ? 0.119 * cos(s.step) * s.stride + (kind === 1 ? 0.06 : 0.172) * wind - 0.269 * strike
+        ? 0.119 * cos(s.step) * s.stride + (kind === EnemyId.Brute ? 0.06 : 0.172) * wind - 0.269 * strike
         : 0.094 * swing),
     lean +
       stagger +
       breathe -
       rise * 0.376 +
-      (beast ? 0.061 * cos(s.step * 2 - 0.54) : heavy ? 0.044 : kind === 2 ? 0.194 : walking ? 0.079 : 0) *
+      (beast
+        ? 0.061 * cos(s.step * 2 - 0.54)
+        : heavy
+          ? 0.044
+          : kind === EnemyId.Assassin
+            ? 0.194
+            : walking
+              ? 0.079
+              : 0) *
         s.stride,
     swing * (heavy ? 0.089 : walking ? 0.058 : 0.031) - side - bank * (flyer ? 0.39 : 0.134),
   );
   const head = pose(
     Head,
     body,
-    kind === 9 ? [0, 1.04, -0.42] : flyer ? [0, 1.221, 0.471] : [0, 1.37, beast ? 0.633 : 0],
+    kind === EnemyId.Mimic ? [0, 1.04, -0.42] : flyer ? [0, 1.221, 0.471] : [0, 1.37, beast ? 0.633 : 0],
     -swing * 0.064 - side * headImpact * 0.593 + bank * 0.172,
-    kind === 9
+    kind === EnemyId.Mimic
       ? -0.361 * wind + 0.291 * strike + breathe * 3 - kick * 0.67
       : -0.114 * wind + 0.142 * strike + (stagger - rise) * headImpact - breathe,
     -side * headImpact + bank * 0.104,
@@ -348,9 +363,9 @@ function animate(
       0.045 + 0.363 * wind + 0.171 * strike + breathe + 0.47 * kick,
     );
   }
-  if (kind === 9) pose(Jaw, body, [0, 0.997, 0.385], sin(t * 3.9) * 0.088, 0.078 * wind);
+  if (kind === EnemyId.Mimic) pose(Jaw, body, [0, 0.997, 0.385], sin(t * 3.9) * 0.088, 0.078 * wind);
   if (beast || flyer) pose(Jaw, head, [0, beast ? 1.029 : 1.291, 0.896], 0, breathe + 0.47 * wind);
-  if (kind === 18) pose(Tail, body, [0, 0.707, 0], 0.399 * sin(t * 3.1), 0.213 * cos(t * 4.3));
+  if (kind === EnemyId.Leech) pose(Tail, body, [0, 0.707, 0], 0.399 * sin(t * 3.1), 0.213 * cos(t * 4.3));
   if (flyer || beast)
     pose(
       Tail,
@@ -400,15 +415,21 @@ function animate(
         d * (flap + 0.417 * wind - 0.323 * strike - 0.72 * kick) + side,
       );
     }
-    if (!beast && !flyer && kind !== 9 && kind !== 16 && kind !== 20) {
+    if (
+      !beast &&
+      !flyer &&
+      kind !== EnemyId.Mimic &&
+      kind !== EnemyId.MirrorWisp &&
+      kind !== EnemyId.TrainingDummy
+    ) {
       let lift = 0.131 * wind - 0.34 * strike,
         spread = 0;
-      if (kind === 1 || kind === 17 || boss === molten || boss === mill) {
+      if (kind === EnemyId.Brute || kind === EnemyId.Golem || boss === molten || boss === mill) {
         lift = -2.21 * wind - 0.83 * strike;
         spread = d * 0.394 * wind;
-      } else if (kind === 19) {
+      } else if (kind === EnemyId.StormDrummer) {
         lift = 0.69 * wind - 0.65 * strike + 0.374 * d * sin(t * 6.28);
-      } else if (kind === 18 || boss === thorn) {
+      } else if (kind === EnemyId.Leech || boss === thorn) {
         lift = 0.54 * wind - 1.42 * strike + 0.201 * sin(t * 4.43 + d);
         spread = d * 0.256 * wind;
       } else if ([4, 5, 11, 13].includes(kind) || [rime, architect, astronomer].includes(boss)) {
@@ -423,8 +444,8 @@ function animate(
       }
       if (walking || caster) {
         const { shoulder, elbow, hand } = limb(kind, d);
-        const brute = kind === 1,
-          drumming = kind === 19;
+        const brute = kind === EnemyId.Brute,
+          drumming = kind === EnemyId.StormDrummer;
         const carry = caster
           ? (d > 0 ? -0.098 : -0.487) - 0.744 * wind + 0.347 * strike
           : boss === sovereign
@@ -443,7 +464,7 @@ function animate(
             : brute
               ? d * (0.083 + wind * 0.45 - strike * 0.102)
               : d * (0.081 + wind * 0.262 - strike * 0.168);
-        const braced = d < 0 && (boss === cinder || kind === 8) && m.part > 0;
+        const braced = d < 0 && (boss === cinder || kind === EnemyId.Shieldbearer) && m.part > 0;
         const upper = pose(
           Arm + i,
           body,
@@ -484,7 +505,7 @@ function animate(
     }
   }
   if (m.maxPart > 0 && m.part <= 0) joints[Guard] = multiply(root, T(0, 0.63, 0, 0, 0, 0, 0.0001));
-  else if (boss === cinder || kind === 8) {
+  else if (boss === cinder || kind === EnemyId.Shieldbearer) {
     // Lower the shield enough to keep the visor readable until the charge.
     const offset = multiply(
       body,
@@ -496,11 +517,22 @@ function animate(
     );
     pose(Guard, offset, [-0.27, 1, 0.362], -0.18 + 0.126 * wind - brace, 0.133 * strike - brace * 1.3);
   } else joints[Guard] = body;
-  if (kind === 10) pose(Orbit, body, [0, 1.39, -0.16], 0, -wind * 0.362 + strike * 0.269);
-  else if (kind === 11 || kind === 16 || boss === astronomer || boss === architect)
+  if (kind === EnemyId.SiegeBeast) pose(Orbit, body, [0, 1.39, -0.16], 0, -wind * 0.362 + strike * 0.269);
+  else if (
+    kind === EnemyId.RiftMage ||
+    kind === EnemyId.MirrorWisp ||
+    boss === astronomer ||
+    boss === architect
+  )
     pose(Orbit, body, [0, 1, 0], t * 0.741 + wind * 0.628);
-  if (kind === 16 || boss === mill || boss === rime || boss === astronomer || boss === architect) {
-    const y = boss === architect || boss === mill ? 1.18 : kind === 16 ? 1 : 1.332;
+  if (
+    kind === EnemyId.MirrorWisp ||
+    boss === mill ||
+    boss === rime ||
+    boss === astronomer ||
+    boss === architect
+  ) {
+    const y = boss === architect || boss === mill ? 1.18 : kind === EnemyId.MirrorWisp ? 1 : 1.332;
     const speed = boss === mill ? 1.199 : boss === rime ? 0.171 : 0.381;
     pose(Wheel, body, [0, y, 0], 0, 0, t * speed + wind * (boss === mill ? TAU : PI * 0.5));
   }
@@ -519,12 +551,12 @@ export function drawEnemy(
     k = mob.kind;
   const template = b >= 0 ? maps[b] : enemies[k];
   const scale = options.scale ?? 1;
-  const varied = !options.inspect && k >= 0 && k !== 20;
+  const varied = !options.inspect && k >= 0 && k !== EnemyId.TrainingDummy;
   const pattern = varied ? Math.imul(mob.id + 17, 0x65b82931) >>> 0 : 0;
   const h = (template?.height ?? 1.8) * 0.5 * scale * (varied ? 0.975 + (pattern & 7) * 0.006 : 1);
   const r =
     (template?.radius ?? 0.52) *
-    (k === 7 ? 1.36 : b === roc ? 1.39 : 1.62) *
+    (k === EnemyId.Wyvern ? 1.36 : b === roc ? 1.39 : 1.62) *
     scale *
     (varied ? 0.952 + ((pattern >>> 4) & 7) * 0.013 : 1);
   const p = point(mob);
@@ -533,7 +565,8 @@ export function drawEnemy(
   const hidden = !!mob.hidden && !options.inspect;
   const t = e.time + mob.id * 0.437;
   const reaction = !options.inspect && !hidden ? reactionFor(camera, mob) : undefined;
-  const pose = hidden && k === 6 ? undefined : animate(mob, e, camera, options, r, h, detail, reaction);
+  const pose =
+    hidden && k === EnemyId.Burrower ? undefined : animate(mob, e, camera, options, r, h, detail, reaction);
   if (!options.inspect) {
     // Contact patches remain beneath flyers and follow elevated routes.
     const level = mob.flying
@@ -559,17 +592,18 @@ export function drawEnemy(
   }
   if (!pose) return;
   const { root, joints, ramp } = pose;
-  if ((k === 17 || b === molten || b === mill) && detail)
+  if ((k === EnemyId.Golem || b === molten || b === mill) && detail)
     shadowFeet(stage, camera, joints, 1, r, mob.yaw, mob.y, !!options.inspect, false, ramp);
-  if ((k === 2 || ashClan(k) || armored(k, b) || onFourLegs(k, b)) && detail)
+  if ((k === EnemyId.Assassin || ashClan(k) || armored(k, b) || onFourLegs(k, b)) && detail)
     shadowFeet(stage, camera, joints, k, r, mob.yaw, mob.y, !!options.inspect, onFourLegs(k, b), ramp);
   if (options.inspect && !mob.flying)
     contact(stage, [mob.x, mob.y + 0.019, mob.z], r * 0.72, 0.57, r * 0.511, mob.yaw);
-  const style = detail && (k === 0 || k === 1) ? (pattern >>> 17) % 3 : 0;
-  const key = 'foe/' + (b >= 0 ? 'boss' + b : k === 9 && hidden ? 'cache' : k) + (style ? '/' + style : '');
+  const style = detail && (k === EnemyId.Grunt || k === EnemyId.Brute) ? (pattern >>> 17) % 3 : 0;
+  const key =
+    'foe/' + (b >= 0 ? 'boss' + b : k === EnemyId.Mimic && hidden ? 'cache' : k) + (style ? '/' + style : '');
   const fx = !options.inspect;
   const lit = fx && (mob.hit > 0 || (reaction?.flash ?? 0) > 0);
-  const faded = hidden && k !== 9;
+  const faded = hidden && k !== EnemyId.Mimic;
   const tintColor = mob.frozen
     ? 0x79cbff
     : mob.elite
@@ -606,12 +640,12 @@ export function drawEnemy(
       color,
     );
   }
-  if (mob.shield && k !== 8 && b !== cinder) {
+  if (mob.shield && k !== EnemyId.Shieldbearer && b !== cinder) {
     stage.draw(
       'foe-barrier',
       (s) => s.oval([0, 1, 0], [0.857, 1.157, 0.882], 0xffffff, Mat.Crystal, 12, 8, false),
       root,
-      k === 16 ? lilac : sun,
+      k === EnemyId.MirrorWisp ? lilac : sun,
       0.187 + 0.052 * sin(t * 6),
       'translucent',
     );
@@ -999,33 +1033,37 @@ function fusePack(s: Sculpt) {
 }
 
 function infantry(s: Sculpt, id: number, style: number) {
-  if (armored(id, -1)) return knight(s, id === 8 ? 'guard' : id === 13 ? 'frost' : 'standard');
+  if (armored(id, -1))
+    return knight(
+      s,
+      id === EnemyId.Shieldbearer ? 'guard' : id === EnemyId.FrostHerald ? 'frost' : 'standard',
+    );
   if (ashClan(id)) raider(s, id, style);
   switch (id) {
-    case 2:
+    case EnemyId.Assassin:
       return occult(s, 'shade');
-    case 4:
-    case 5:
-    case 11:
-      occult(s, id === 4 ? 'shaman' : id === 5 ? 'necromancer' : 'rift');
+    case EnemyId.Shaman:
+    case EnemyId.Necromancer:
+    case EnemyId.RiftMage:
+      occult(s, id === EnemyId.Shaman ? 'shaman' : id === EnemyId.Necromancer ? 'necromancer' : 'rift');
       s.bind(Palm + 1, () =>
         staff(
           s,
           [0.457, 0.806, 0.289],
-          id === 4 ? jade : lilac,
-          id === 4 ? 'fern' : id === 5 ? 'sickle' : 'moon',
+          id === EnemyId.Shaman ? jade : lilac,
+          id === EnemyId.Shaman ? 'fern' : id === EnemyId.Necromancer ? 'sickle' : 'moon',
         ),
       );
       break;
-    case 3:
+    case EnemyId.Saboteur:
       s.bind(Torso, () => toolRack(s));
       s.bind(Palm + 1, () => s.group(T(...limb(id, 1).hand, 0, 0.041, -0.35), () => brokenSpanner(s)));
       break;
-    case 14:
+    case EnemyId.Sapper:
       s.bind(Torso, () => fusePack(s));
       s.bind(Palm + 1, () => s.group(T(...limb(id, 1).hand, 0, 0.051, -0.411), () => powderCharge(s)));
       break;
-    case 19:
+    case EnemyId.StormDrummer:
       drummer(s);
       break;
   }
@@ -1046,10 +1084,11 @@ function mimic(s: Sculpt, hidden: boolean) {
   if (s.detail)
     s.bind(Torso, () => {
       for (const d of sides)
-        for (let k = 0; k < 4; k++) {
+        for (let k = 0; k < EnemyId.Shaman; k++) {
           const y = base + 0.094 + 0.159 * k;
           stud(s, [d * 0.483, y, 0.487], 0.031, brass);
-          if (k > 0) s.rod([-0.559, y, 0.469], [0.559, y, 0.469], 0.009, coal, Mat.Wood, 0.008, 5);
+          if (k > EnemyId.Grunt)
+            s.rod([-0.559, y, 0.469], [0.559, y, 0.469], 0.009, coal, Mat.Wood, 0.008, 5);
         }
     });
   s.bind(Head, () => {
@@ -1096,7 +1135,7 @@ function mimic(s: Sculpt, hidden: boolean) {
             8,
             brass,
           );
-          for (let k = 0; k < 4; k++) {
+          for (let k = 0; k < EnemyId.Shaman; k++) {
             const x = d * (0.061 + 0.139 * k);
             fang(
               s,
@@ -1215,7 +1254,7 @@ function warlord(s: Sculpt, chain: boolean) {
     });
     s.bind(Torso, () => {
       for (const d of sides)
-        for (let k = 0; k < 6; k++) {
+        for (let k = 0; k < EnemyId.Burrower; k++) {
           s.group(
             T(
               (0.135 + k * 0.084) * d,
@@ -1441,23 +1480,23 @@ function enemyBody(s: Sculpt, id: number, boss: number, hidden: boolean, style: 
       return portalMaster(s);
   }
   switch (id) {
-    case 6:
+    case EnemyId.Burrower:
       return burrower(s);
-    case 7:
+    case EnemyId.Wyvern:
       return flyingBeast(s, false);
-    case 9:
+    case EnemyId.Mimic:
       return mimic(s, hidden);
-    case 10:
+    case EnemyId.SiegeBeast:
       return hound(s, 'siege');
-    case 12:
+    case EnemyId.AshRunner:
       return hound(s, 'runner');
-    case 16:
+    case EnemyId.MirrorWisp:
       return wisp(s);
-    case 17:
+    case EnemyId.Golem:
       return colossus(s, false);
-    case 18:
+    case EnemyId.Leech:
       return leech(s);
-    case 20:
+    case EnemyId.TrainingDummy:
       return dummy(s);
     default:
       return infantry(s, id, style);

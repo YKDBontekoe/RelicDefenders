@@ -1,3 +1,4 @@
+import { SpeciesId } from '../../../packages/progression/catalog';
 import type { Appearance } from '../../../packages/progression/types';
 import { defaultAppearance } from '../../../packages/progression/catalog';
 import { npcs } from '../../../packages/content';
@@ -26,13 +27,13 @@ function member(
   trim = '#edbc71',
   mark = 0,
 ): CastMember {
-  const dwarf = species === 2;
+  const dwarf = species === SpeciesId.Dwarf;
   return {
     id,
     height,
     width,
     depth: dwarf ? 1.07 : 1,
-    head: dwarf ? 1.219 : species === 3 ? 1.077 : body === 2 ? 1.056 : 1.027,
+    head: dwarf ? 1.219 : species === SpeciesId.Beastfolk ? 1.077 : body === 2 ? 1.056 : 1.027,
     appearance: {
       ...defaultAppearance(npcs[id].classId),
       skin,

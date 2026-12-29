@@ -1,3 +1,5 @@
+import { SpeciesId, BodyId } from '../../../packages/progression/catalog';
+import { FacilityId } from '../../../packages/content/facilities';
 import type { Director } from './camera';
 import type { Environment, Stage } from './pipeline';
 import {
@@ -76,7 +78,7 @@ export function routine(id: number, t: number, attention: number): Routine {
     angle = 0.134 * wave;
   let accent: V | undefined, impact: number | undefined;
   switch (id) {
-    case 0: {
+    case FacilityId.GreatHall: {
       left = T(
         ...lerp([-0.187, 1.133 + lift, 0.181], position(gestureLeft), attention),
         0.118 - 0.855 * attention,
@@ -96,7 +98,7 @@ export function routine(id: number, t: number, attention: number): Routine {
       turn = -0.192;
       break;
     }
-    case 1: {
+    case FacilityId.Blacksmith: {
       // Hammer head face meets the iron at y=.954, z=.567 just as sparks launch.
       const tick = (t / 1.968) % 1;
       const load = smooth((tick - 0.136) / 0.514) * (1 - smooth((tick - 0.812) / 0.188));
@@ -119,7 +121,7 @@ export function routine(id: number, t: number, attention: number): Routine {
       if (tick < 0.259 && attention < 0.48) impact = tick / 0.259;
       break;
     }
-    case 2: {
+    case FacilityId.ArcaneLibrary: {
       const p: V = [0.139 + 0.043 * wave, 1.234 + lift + 0.036 * gesture, 0.473];
       tool = T(...p, -0.211 + 0.13 * wave, -0.373 + 0.058 * gesture, 0.064 * wave);
       right = T(...sum(p, [0.049, -0.129, -0.092]), -0.73, -0.081, 0.268);
@@ -140,7 +142,7 @@ export function routine(id: number, t: number, attention: number): Routine {
       accent = p;
       break;
     }
-    case 3: {
+    case FacilityId.RuneLaboratory: {
       const p: V = [0.291 + 0.115 * wave, 1.399 + 0.079 * gesture, 0.409];
       tool = T(...p, t * 0.561, 0.039 * wave, -0.113 * wave);
       motion = T(...p, t * 1.111, 0.69 * wave, 0.511 * gesture);
@@ -153,7 +155,7 @@ export function routine(id: number, t: number, attention: number): Routine {
       accent = p;
       break;
     }
-    case 4: {
+    case FacilityId.TrainingGrounds: {
       const rotate = smooth(0.478 + 0.522 * wave);
       const instruct = smooth(0.14 + sin(t * 0.849)) * idle;
       right = T(
@@ -171,7 +173,7 @@ export function routine(id: number, t: number, attention: number): Routine {
       angle = 0.198;
       break;
     }
-    case 5: {
+    case FacilityId.PetSanctuary: {
       const rock = sin(t * 1.791);
       const p: V = [0.029 + 0.112 * rock, 1.239 + lift + 0.032 * gesture, 0.355];
       tool = T(...p, 0.355 * wave, 0.084 * gesture, 0.127 * rock);
@@ -183,7 +185,7 @@ export function routine(id: number, t: number, attention: number): Routine {
       gaze = idle * (0.256 + 0.189 * gesture);
       break;
     }
-    case 6: {
+    case FacilityId.TrophyHall: {
       const toast = smooth(0.177 + 0.844 * sin(t * 1.177)) * idle;
       left = T(
         -0.222 + 0.047 * gesture,
@@ -201,7 +203,7 @@ export function routine(id: number, t: number, attention: number): Routine {
       angle = -0.214;
       break;
     }
-    case 7: {
+    case FacilityId.Armory: {
       const wipe = sin(t * 3.94) * idle;
       left = T(-0.145, 1.091 + lift, 0.317, 0.123, 0.096, 0.112 * wave);
       tool = multiply(left, T(0, 0, 0.042));
@@ -213,7 +215,7 @@ export function routine(id: number, t: number, attention: number): Routine {
       angle = -0.213;
       break;
     }
-    case 8: {
+    case FacilityId.PortalChamber: {
       const p: V = [0.316 + 0.043 * wave, 1.408 + 0.058 * gesture, 0.437];
       tool = T(...p, 0.629 * t, 0.319 * wave, 0.481 * gesture);
       motion = T(...p, -1.207 * t, 1.491 * wave, 0.843 * gesture);
@@ -226,7 +228,7 @@ export function routine(id: number, t: number, attention: number): Routine {
       accent = p;
       break;
     }
-    case 9: {
+    case FacilityId.Marketplace: {
       const pass = (t / 2.288) % 1;
       const wind = smooth((pass - 0.064) / 0.123);
       const toss = clamp((pass - 0.187) / 0.407);
@@ -250,7 +252,7 @@ export function routine(id: number, t: number, attention: number): Routine {
       angle = 0.271 * follow;
       break;
     }
-    case 10: {
+    case FacilityId.Vault: {
       right = T(
         0.318 + 0.053 * gesture,
         1.349 + 0.044 * wave + lift,
@@ -266,7 +268,7 @@ export function routine(id: number, t: number, attention: number): Routine {
       angle = 0.211;
       break;
     }
-    case 11: {
+    case FacilityId.DefenseWorkshop: {
       const p: V = [0.162, 1.141 + lift, 0.384];
       left = T(-0.217, 1.176 + 0.087 * wave + lift, 0.439, 0.586, 0.187, -0.711 + 0.647 * wave);
       tool = left;
@@ -303,7 +305,7 @@ export function staffPose(
     (1 - look) *
     q *
     smooth(0.514 + 0.627 * sin(t * 0.891 + id)) *
-    (id === 1 ? 0.347 : 0.753);
+    (id === FacilityId.Blacksmith ? 0.347 : 0.753);
   const yaw = a.turn + 0.046 * sway + (guest?.angle ?? 0) * glanceAtVisitor * 0.221;
   const lean = a.torso + 0.018 * breath + 0.022 * talk;
   const hips = T(shift, h, 0, 0.437 * yaw, 0, shift * 0.674);
@@ -312,7 +314,16 @@ export function staffPose(
   const listen = smooth(0.47 + 0.546 * cos(1.709 * t + id * 0.706)) * q;
   const tilt = 0.026 * sway + 0.061 * look * intent * sin(t * 2.544) * q - 0.039 * listen;
   const glance =
-    listen * (id === 1 ? 0.147 : id === 2 ? 0.158 : id === 9 ? 0.179 : id === 7 ? -0.153 : -0.086);
+    listen *
+    (id === FacilityId.Blacksmith
+      ? 0.147
+      : id === FacilityId.ArcaneLibrary
+        ? 0.158
+        : id === FacilityId.Marketplace
+          ? 0.179
+          : id === FacilityId.Armory
+            ? -0.153
+            : -0.086);
   const focus = mix(
     mix(a.angle + 0.029 * breath, guest?.angle ?? 0, glanceAtVisitor),
     -0.094 + 0.062 * sway + glance,
@@ -352,7 +363,9 @@ export function staffPose(
       clamp(1 - abs(cycle - 6.152) / 0.144) * 0.837,
     );
   const eyelid =
-    (member.appearance.species === 2 ? 0.79 : 0.937) * (0.922 + 0.078 * intent) * (1 - 0.94 * blink);
+    (member.appearance.species === SpeciesId.Dwarf ? 0.79 : 0.937) *
+    (0.922 + 0.078 * intent) *
+    (1 - 0.94 * blink);
   const eyelids = T(0, 0.001 * blink, 0, 0, 0, 0, 1, eyelid, 1);
   set(J.eyes, multiply(head, eyelids));
   // Rapid eye movements alternate between the visitor's face and the object
@@ -380,11 +393,14 @@ export function staffPose(
     ),
   );
   const jaw =
-    id === 3
+    id === FacilityId.RuneLaboratory
       ? T(0, -0.071 * (1 - speech), -0.004 * (1 - speech), 0, 0, 0, 1, 0.025 + speech, 1)
       : T(0, -0.0067 * speech, 0.0021 * speech, 0, -0.017 * speech);
   set(expressionKeys.jaw, multiply(head, jaw));
-  const unfurl = id === 9 ? smooth(0.61 + sin(2.746 * t - 0.71)) * q : 0.341 * intent + 0.316 * speech;
+  const unfurl =
+    id === FacilityId.Marketplace
+      ? smooth(0.61 + sin(2.746 * t - 0.71)) * q
+      : 0.341 * intent + 0.316 * speech;
   for (const d of sides) {
     const hand = d < 0 ? a.left : a.right;
     const flex = d < 0 ? -0.029 - 0.11 * listen : 0.045 - 0.273 * unfurl;
@@ -397,20 +413,32 @@ export function staffPose(
   set(handwork.main, a.tool);
   set(handwork.moving, a.motion);
   set(handwork.fixed, T());
-  const spread = id === 1 || id === 4 ? 0.242 : member.appearance.body === 2 ? 0.196 : 0.144;
+  const spread =
+    id === FacilityId.Blacksmith || id === FacilityId.TrainingGrounds
+      ? 0.242
+      : member.appearance.body === BodyId.Broad
+        ? 0.196
+        : 0.144;
   for (const d of sides) {
     const left = d < 0;
     const hip = at(hips, [d * 0.093, 0, 0]);
     const ankle: V = [
       d * spread,
       0.09,
-      (id === 4 ? 0.162 : id === 0 ? 0.016 : 0.068) * d * (id % 2 ? 1 : -1),
+      (id === FacilityId.TrainingGrounds ? 0.162 : id === FacilityId.GreatHall ? 0.016 : 0.068) *
+        d *
+        (id % 2 ? 1 : -1),
     ];
     const knee = joint(hip, ankle, [d * 0.328, 0, 1], 0.431, 0.422);
     set(left ? J.thighL : J.thighR, segment(hip, knee));
     set(left ? J.shinL : J.shinR, segment(knee, ankle));
     set(left ? J.footL : J.footR, T(...ankle, d * 0.296 + yaw * 0.6));
-    const size = member.appearance.body === 2 ? 0.217 : member.appearance.body === 1 ? 0.189 : 0.203;
+    const size =
+      member.appearance.body === BodyId.Broad
+        ? 0.217
+        : member.appearance.body === BodyId.Slender
+          ? 0.189
+          : 0.203;
     const shoulder = at(torso, [d * size, 0.351, 0]);
     const hand = left ? a.left : a.right;
     const wrist = position(hand),
@@ -466,9 +494,16 @@ export function attendant(
     stage.light(at(root, [-0.875, 1.824, -0.492]), 0x87c9ff, 1.758, 1.189 * speaking);
   }
   if (accent) {
-    const color = id === 9 ? edge : id === 2 ? 0xc579ff : arc;
-    halo(stage, lens, accent, id === 9 ? 0.149 : 0.47, color, id === 9 ? 0.479 : 0.247);
-    if (id !== 9 && !e.low)
+    const color = id === FacilityId.Marketplace ? edge : id === FacilityId.ArcaneLibrary ? 0xc579ff : arc;
+    halo(
+      stage,
+      lens,
+      accent,
+      id === FacilityId.Marketplace ? 0.149 : 0.47,
+      color,
+      id === FacilityId.Marketplace ? 0.479 : 0.247,
+    );
+    if (id !== FacilityId.Marketplace && !e.low)
       for (let i = 0; i < 8; i++) {
         const k = i * 2.399 + t * 0.93;
         const y = (i * 0.417 + t * 0.41) % 1;
@@ -476,7 +511,7 @@ export function attendant(
         mote(stage, a, 0.012, color, sin(PI * y));
       }
   }
-  if (id === 1) {
+  if (id === FacilityId.Blacksmith) {
     const hit = at(root, [0.276, 0.958, 0.567]);
     halo(stage, lens, hit, 0.344, ember, 0.497);
     if (impact !== undefined && !e.still) {

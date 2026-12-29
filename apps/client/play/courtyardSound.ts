@@ -1,3 +1,4 @@
+import { FacilityId } from '../../../packages/content/facilities';
 import type { Layout } from '../../../packages/content/layout';
 import type { Player, Snapshot } from '../../../packages/sim/types';
 import type { Decoration } from '../../../packages/progression/types';
@@ -32,7 +33,7 @@ export function courtyardSound(
     play(cue, gain * volume * Math.min(1, (range - d) / 2.21), pan, rate);
   }
   if (crossed(1.968, 0.517)) {
-    const anvil = layout.npcs[1];
+    const anvil = layout.npcs[FacilityId.Blacksmith];
     at('hammer', anvil.x + 0.276, anvil.z + 0.567, 0.875, 1, 18, 0.95);
   }
   if (crossed(0.61)) {

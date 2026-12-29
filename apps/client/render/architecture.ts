@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import { castle } from '../../../packages/content/castle';
 import { hasVista } from './vistas';
 import { isTerrace } from './terraces';
@@ -78,9 +79,9 @@ export function ogee(s: Sculpt, h: number, r: number, d: number, c: number, trim
  * The bridge's top and the path under its centre stay continuous. */
 function bridgeFace(s: Sculpt, r: Region, map: number, long: number, h: number, span: number) {
   const width = long / span;
-  const forge = map === 5 || map === 8;
-  const court = map === 0 || map === 7;
-  const color = map === 7 ? 0x454694 : r.cloth;
+  const forge = map === RegionId.AshenFoundry || map === RegionId.CrownOfChains;
+  const court = map === RegionId.EmberfallKeep || map === RegionId.HollowObservatory;
+  const color = map === RegionId.HollowObservatory ? 0x454694 : r.cloth;
   if (court || forge) {
     s.box([0, h - 0.138, 0.079], [long, 0.176, 0.067], forge ? iron : r.roof, Mat.Metal);
     s.box([0, h - 0.247, 0.113], [long, 0.049, 0.069], r.metal, Mat.Brass);
@@ -89,11 +90,11 @@ function bridgeFace(s: Sculpt, r: Region, map: number, long: number, h: number, 
   for (let j = 0; j < span; j++) {
     const x = (j + 0.5) * width - long / 2;
     const end = min(j, span - j - 1);
-    if ((court && end === 1) || (map === 2 && end === 0)) {
+    if ((court && end === 1) || (map === RegionId.BrasswaterMill && end === 0)) {
       s.rod([x, 0.073, 0.076], [x, 0.038, 0.311], 0.059, iron, Mat.Metal);
       banner(s, [x, 0.033, 0.304], 0, color, court ? 1.692 : 1.259, 1.12, edge, !!s.detail);
     } else if (forge) {
-      if (map === 5 && s.detail) {
+      if (map === RegionId.AshenFoundry && s.detail) {
         // Copper steam main, clipped to every second crossbeam.
         const end = x + width * 0.5;
         s.rod([x - width / 2, -0.164, 0.048], [end, -0.164, 0.048], 0.108, 0xc47643, Mat.Brass, 0.108, 8);
@@ -127,7 +128,7 @@ function bridgeFace(s: Sculpt, r: Region, map: number, long: number, h: number, 
         s.box([x + d * width * 0.269, h * 0.48, 0.126], [width * 0.322, 0.089, 0.062], r.light, Mat.Window);
         s.rod([x, 0.036, 0.088], [x + d * width * 0.447, -0.047, 0.087], 0.052, r.metal, Mat.Metal, 0.039, 4);
       }
-    } else if (((court && end === 2) || (map === 3 && j % 2 === 0)) && s.detail) {
+    } else if (((court && end === 2) || (map === RegionId.LanternQuarry && j % 2 === 0)) && s.detail) {
       s.rod([x, 0.094, 0.072], [x, -0.083, 0.371], 0.043, iron, Mat.Metal);
       lantern(s, [x, -0.473, 0.371], r.light, 1.311);
     }
@@ -168,9 +169,20 @@ function millMark(s: Sculpt) {
 function bridge(s: Sculpt, r: Region, w: number, d: number, h: number, map: number) {
   const long = max(w, d),
     wide = min(w, d);
-  const timber = map === 1 || map === 2 || map === 3 || map === 6 || map === 8;
-  const wet = map === 2;
-  const c = timber ? (map === 1 ? 0x66442f : map === 2 ? 0x745143 : 0x89523a) : r.stone;
+  const timber =
+    map === RegionId.VerdantRuins ||
+    map === RegionId.BrasswaterMill ||
+    map === RegionId.LanternQuarry ||
+    map === RegionId.GalehookIsles ||
+    map === RegionId.CrownOfChains;
+  const wet = map === RegionId.BrasswaterMill;
+  const c = timber
+    ? map === RegionId.VerdantRuins
+      ? 0x66442f
+      : map === RegionId.BrasswaterMill
+        ? 0x745143
+        : 0x89523a
+    : r.stone;
   const accent = timber ? tint(c, 1.18) : r.trim;
   s.group(T(0, 0, 0, w >= d ? 0 : PI / 2), () => {
     s.box(
@@ -243,7 +255,12 @@ function bridge(s: Sculpt, r: Region, w: number, d: number, h: number, map: numb
               6,
             );
       }
-      if (!timber && (map === 0 || map === 5 || map === 7)) {
+      if (
+        !timber &&
+        (map === RegionId.EmberfallKeep ||
+          map === RegionId.AshenFoundry ||
+          map === RegionId.HollowObservatory)
+      ) {
         const half = long * 0.5;
         const sections = Math.round(half * 2.35);
         const soffit = (k: number, t = 0): V => [
@@ -287,7 +304,13 @@ function bridge(s: Sculpt, r: Region, w: number, d: number, h: number, map: numb
             s.rod([mount[0], -0.167, z], [mount[0], -0.193, mount[2]], 0.056, iron, Mat.Metal);
           }
         }
-      } else if ((map === 2 || map === 3 || map === 8) && long > 8.5 && s.detail) {
+      } else if (
+        (map === RegionId.BrasswaterMill ||
+          map === RegionId.LanternQuarry ||
+          map === RegionId.CrownOfChains) &&
+        long > 8.5 &&
+        s.detail
+      ) {
         for (const side of sides) {
           const x = side * (long * 0.5 - 0.124);
           s.rod([x, -0.824, z], [x - side * 2.381, -0.045, z], 0.15, wood, Mat.Wood, 0.166, 6);
@@ -302,10 +325,31 @@ function bridge(s: Sculpt, r: Region, w: number, d: number, h: number, map: numb
         s.group(T(x, h * 0.5, z + dir * 0.224, 0, 0, 0.785), () =>
           s.box(O, [0.128, 0.128, 0.097], wet ? arc : r.light, Mat.Crystal, 0.012),
         );
-        if (j % 3 === 0 && dir < 0 && ![0, 2, 5, 7].includes(map))
+        if (
+          j % 3 === 0 &&
+          dir < 0 &&
+          !(
+            [
+              RegionId.EmberfallKeep,
+              RegionId.BrasswaterMill,
+              RegionId.AshenFoundry,
+              RegionId.HollowObservatory,
+            ] as number[]
+          ).includes(map)
+        )
           banner(s, [x, 0.096, z + dir * 0.21], PI, r.cloth, 0.83, 0.562, r.metal, false);
       }
-      if ([1, 4, 6, 8, 9].includes(map)) {
+      if (
+        (
+          [
+            RegionId.VerdantRuins,
+            RegionId.FrostveilPass,
+            RegionId.GalehookIsles,
+            RegionId.CrownOfChains,
+            RegionId.RiftNexus,
+          ] as number[]
+        ).includes(map)
+      ) {
         // Crystals suspended beneath unsupported ends and rigging above.
         for (const d of sides) {
           const x = d * (long * 0.5 - 0.582);
@@ -323,7 +367,7 @@ function bridge(s: Sculpt, r: Region, w: number, d: number, h: number, map: numb
         }
         s.line(ropes, 0.036, r.metal, Mat.Wood, 5);
       }
-      if (map === 1) {
+      if (map === RegionId.VerdantRuins) {
         const path: V[] = [];
         for (let i = 0; i <= 37; i++) {
           const x = (i / 37 - 0.5) * long;
@@ -339,7 +383,8 @@ function rising(s: Sculpt, r: Region, w: number, h: number, d: number, map: numb
   const a = d * 0.5,
     k = w * 0.5,
     stretch = hypot(d, h);
-  const woodDeck = map === 2 || map === 6 || map === 3;
+  const woodDeck =
+    map === RegionId.BrasswaterMill || map === RegionId.GalehookIsles || map === RegionId.LanternQuarry;
   const trim = woodDeck ? wood : r.trim;
   for (const x of [-k, k]) {
     s.tri([x, 0, -a], [x, h, a], [x, 0, a], tint(r.stone, 0.859), Mat.Masonry);
@@ -416,7 +461,7 @@ function masonry(s: Sculpt, r: Region, w: number, d: number, h: number, kind: So
         for (let j = 0; j < width; j++) {
           const x = ((j + 0.5) / width - 0.5) * (span - 0.536);
           if (keep) {
-            if (j % 2 === 0 && span > 3.1 && map !== 10) {
+            if (j % 2 === 0 && span > 3.1 && map !== RegionId.Headquarters) {
               banner(s, [x, h - 0.482, 0.174], 0, r.cloth, min(2.396, h * 0.721), 1.121, r.metal);
             } else {
               s.box([x, h * 0.57, 0.031], [0.372, 0.93, 0.108], ink, Mat.Stone, 0.044);
@@ -494,7 +539,12 @@ function ice(s: Sculpt, w: number, h: number, d: number) {
 /** Aether anchors hold up isolated platforms without adding impassable
  * supports to routes that creatures can follow under the upper deck. */
 export function suspenders(stage: Stage, lens: Director, r: Region, map: number, e: Environment) {
-  if (![1, 4, 6, 9].includes(map)) return;
+  if (
+    !(
+      [RegionId.VerdantRuins, RegionId.FrostveilPass, RegionId.GalehookIsles, RegionId.RiftNexus] as number[]
+    ).includes(map)
+  )
+    return;
   for (const s of lens.layout.solids) {
     if (s.kind !== 'bridge' || s.approach) continue;
     const dx = s.w > s.d ? 1 : 0,
@@ -591,15 +641,27 @@ export function structures(s: Sculpt, scene: Layout, r: Region, map: number, ove
     const { kind, x, y, z, w, h, d } = obj;
     if (overhead && (kind === 'roof' || (kind === 'bridge' && !obj.approach))) continue;
     s.group(T(x, y, z), () => {
-      if (map <= 1 && obj.landmark === 'ward') return keepWard(s, r, obj, map, overhead, scene);
-      if (obj.landmark || (kind === 'platform' && [1, 3, 4, 6].includes(map)))
+      if (map <= RegionId.VerdantRuins && obj.landmark === 'ward')
+        return keepWard(s, r, obj, map, overhead, scene);
+      if (
+        obj.landmark ||
+        (kind === 'platform' &&
+          (
+            [
+              RegionId.VerdantRuins,
+              RegionId.LanternQuarry,
+              RegionId.FrostveilPass,
+              RegionId.GalehookIsles,
+            ] as number[]
+          ).includes(map))
+      )
         landmark(s, r, obj, map, overhead, scene);
       else if (obj.approach === 'steps') stairway(s, r, obj);
       else if (obj.approach === 'crossing') causeway(s, r, obj, map);
       else if (kind === 'ramp') rising(s, r, w, h, d, map);
       else if (kind === 'bridge') {
         bridge(s, r, w, d, h, map);
-        if (map === 2 && x === scene.spawn.x && z === scene.spawn.z)
+        if (map === RegionId.BrasswaterMill && x === scene.spawn.x && z === scene.spawn.z)
           s.group(T(0, h + 0.016, 0), () => millMark(s));
       } else if (kind === 'ice') ice(s, w, h, d);
       else masonry(s, r, w, d, h, kind, map);
@@ -668,13 +730,13 @@ export function keepGate(s: Sculpt, r: Region, corrupt = true, mobile = false) {
 /** A clear line between playable terrain and backdrop. Sightlines to each
  * spawn socket are cut out before the four wall courses are built. */
 export function boundary(stage: Stage, r: Region, scene: Layout, map: number, low = false, overhead = false) {
-  const extent = map === 10 ? castle.court : scene.bounds;
+  const extent = map === RegionId.Headquarters ? castle.court : scene.bounds;
   const key = 'border/' + map + '/' + r.roof + '/' + overhead;
   const gates = scene.lanes.map((route) => point(route[0]));
   stage.draw(
     key,
     (s) => {
-      if (map !== 10 && scene.cutouts.length) return shoreline(s, r, scene, map, overhead);
+      if (map !== RegionId.Headquarters && scene.cutouts.length) return shoreline(s, r, scene, map, overhead);
       const rng = random(33 + map);
       for (let i = 0; i < 4; i++) {
         const yaw = (PI * i) / 2;
@@ -685,10 +747,14 @@ export function boundary(stage: Stage, r: Region, scene: Layout, map: number, lo
               .filter(([, z]) => abs(z + extent) < 0.014)
               .map(([x]) => x)
               .sort((a, b) => a - b);
-            if (map === 10 && i === 2) gatesHere.push(0);
-            const open = map === 3 || map === 6 || map === 9;
-            const short = map === 1 || map === 5 || map === 7;
-            const h = open ? 0.726 : short ? 1.833 : map === 10 ? 3.94 : 2.665;
+            if (map === RegionId.Headquarters && i === 2) gatesHere.push(0);
+            const open =
+              map === RegionId.LanternQuarry || map === RegionId.GalehookIsles || map === RegionId.RiftNexus;
+            const short =
+              map === RegionId.VerdantRuins ||
+              map === RegionId.AshenFoundry ||
+              map === RegionId.HollowObservatory;
+            const h = open ? 0.726 : short ? 1.833 : map === RegionId.Headquarters ? 3.94 : 2.665;
             let x = -extent;
             for (const next of [...gatesHere, extent + 2.874]) {
               const end = next - 2.874;
@@ -698,22 +764,27 @@ export function boundary(stage: Stage, r: Region, scene: Layout, map: number, lo
                 for (let j = 0; j < n; j++) {
                   const mid = x + (size * (j + 0.5)) / n,
                     w = size / n;
-                  if (map === 1) {
+                  if (map === RegionId.VerdantRuins) {
                     s.group(T(mid, -0.253, 0), () => parapet(s, r, w, h * 0.77 + 0.5 * rng(), 1.017, false));
                     for (let k = 0; k < 6; k++)
                       boulder(s, [mid + (rng() - 0.5) * w, 0.425, 0.17], 0.736 + 0.699 * rng(), r.stone, k);
                   } else {
                     s.group(T(mid, 0, 0), () => parapet(s, r, w, h, 1.076, !low && !open));
-                    if (!open && j % 2 === 0 && w > 4.1 && map !== 10) {
+                    if (!open && j % 2 === 0 && w > 4.1 && map !== RegionId.Headquarters) {
                       banner(s, [mid, h + 0.102, 0.794], 0, r.cloth, h * 0.738, 1.25, metalTone(r));
                       s.rod([mid, h - 0.248, 0.371], [mid, h + 0.143, 0.879], 0.043, iron, Mat.Metal);
                     }
                   }
-                  if (j > 0 && (map === 0 || map === 4 || map === 10)) {
+                  if (
+                    j > 0 &&
+                    (map === RegionId.EmberfallKeep ||
+                      map === RegionId.FrostveilPass ||
+                      map === RegionId.Headquarters)
+                  ) {
                     const tx = x + (size * j) / n;
                     const height = h + 2.93 + 2 * rng();
                     // The gatehouse replaces the pair of small north towers.
-                    if (map !== 10 || i !== 2 || abs(tx) > 9)
+                    if (map !== RegionId.Headquarters || i !== 2 || abs(tx) > 9)
                       s.group(T(tx, 0, -1.944), () => turret(s, r, height, 1.486, true));
                   }
                   if (!open && w > 4.35) {
@@ -733,7 +804,7 @@ export function boundary(stage: Stage, r: Region, scene: Layout, map: number, lo
               }
               x = next + 2.874;
             }
-            if (!open && map !== 3) {
+            if (!open && map !== RegionId.LanternQuarry) {
               s.group(T(-extent - 0.625, 0, -0.457), () => turret(s, r, 5.63 + 2.27 * rng(), 1.661, true));
             } else {
               s.group(T(-extent - 0.633, 0.016, -0.81), () => {
@@ -801,25 +872,39 @@ export function boundary(stage: Stage, r: Region, scene: Layout, map: number, lo
             const x = extent * (((i + rng()) / n) * 2.15 - 1.08);
             // North of the courtyard the new hall occupies the former treeline.
             const bank =
-              map === 10 && side === 2 && abs(x) < castle.halfWidth + 7 ? castle.north + 2 : extent;
+              map === RegionId.Headquarters && side === 2 && abs(x) < castle.halfWidth + 7
+                ? castle.north + 2
+                : extent;
             const z = -bank - 3.882 - rng() * 8.776;
             const h = 3.63 + rng() * 7.68;
             const fern = blend(r.tree, r.leaves, 0.621 * rng());
             s.group(T(x, -1.68, z, TAU * rng()), () => {
-              if (map === 0 || map === 1 || map === 2 || map === 4 || map === 10) {
-                if (!low && (map !== 4 ? i % 3 === 0 : i % 4 === 0))
+              if (
+                map === RegionId.EmberfallKeep ||
+                map === RegionId.VerdantRuins ||
+                map === RegionId.BrasswaterMill ||
+                map === RegionId.FrostveilPass ||
+                map === RegionId.Headquarters
+              ) {
+                if (!low && (map !== RegionId.FrostveilPass ? i % 3 === 0 : i % 4 === 0))
                   fir(s, h * 1.231, r.tree, i * 17 + side, 2);
-                else if (map === 4 || i % 4 === 0) pine(s, h, r.tree, map === 4, i, true);
+                else if (map === RegionId.FrostveilPass || i % 4 === 0)
+                  pine(s, h, r.tree, map === RegionId.FrostveilPass, i, true);
                 else oak(s, h, i % 3 ? fern : r.leaves, i, true);
-              } else if (map === 3 || map === 5 || map === 8 || map === 9) {
+              } else if (
+                map === RegionId.LanternQuarry ||
+                map === RegionId.AshenFoundry ||
+                map === RegionId.CrownOfChains ||
+                map === RegionId.RiftNexus
+              ) {
                 const color = blend(r.stone, r.roof, 0.56);
                 rockSpire(s, O, 1.976 + rng() * 2, h + 2, color, false, i);
-                if (map === 3 || map === 9) {
+                if (map === RegionId.LanternQuarry || map === RegionId.RiftNexus) {
                   s.group(T(0, h, 0, 0, rng() * 1.14 - 0.57), () =>
                     s.crystal(O, 0.855, h, r.light, Mat.Crystal, 5),
                   );
                 }
-              } else if (map === 7) {
+              } else if (map === RegionId.HollowObservatory) {
                 if (i % 3 === 0) turret(s, r, h, 1.372, false, false);
               }
             });

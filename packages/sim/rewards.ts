@@ -1,3 +1,4 @@
+import { ModeId, ModifierId } from '../content/ids';
 import {
   at,
   defenseReport,
@@ -86,7 +87,7 @@ export function foundSecret(a: Arena, m: Member, index: number) {
     bank(a, m, 'pickup', []);
   } else {
     m.pendingCaches++;
-    if (a.mode !== 1) m.view.mana += 40;
+    if (a.mode !== ModeId.Survival) m.view.mana += 40;
     a.announce('A sealed cache answers. An echo stirs beyond the gate.');
   }
   return true;
@@ -149,11 +150,12 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
   const worth = boss ? 42 : foe.elite ? 5 : 1;
   // Preserve a modest co-op bonus while offsetting extra spawns in larger parties.
   const share = boss ? 1 : Math.pow(1 + 0.23 * (a.playersAtStart - 1), -0.72);
-  const mana = ((boss ? 40 : foe.elite ? 11 : 4) / group) * (a.has(1) ? 0.7 : 1);
-  if (a.mode !== 1) a.fx('mana', at(foe, 0.7), 0.4, 11, { to: at(caster.view, 0.9) });
+  const mana = ((boss ? 40 : foe.elite ? 11 : 4) / group) * (a.has(ModifierId.Drought) ? 0.7 : 1);
+  if (a.mode !== ModeId.Survival) a.fx('mana', at(foe, 0.7), 0.4, 11, { to: at(caster.view, 0.9) });
   for (const m of a.members.values()) {
     if (!inPlay(m)) continue;
-    if (a.mode !== 1) m.view.mana += Math.max(1, Math.round(mana * bonus(buildOf(m).stats ?? {}, 'mana')));
+    if (a.mode !== ModeId.Survival)
+      m.view.mana += Math.max(1, Math.round(mana * bonus(buildOf(m).stats ?? {}, 'mana')));
     m.earn.xp += worth * share * (1 + Math.min(3, a.config.difficulty * 0.22));
     m.earn.gold += worth * share;
     m.earned = true;
@@ -168,7 +170,7 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
     if (boss || m.lootRandom() < (foe.elite ? 0.11 : 0.026)) {
       m.data.drops.push({
         ...landing(a, foe),
-        loot: rollLoot(a, m, foe.boss, (e.secret ? 50 : 0) + (a.mode === 2 ? 20 : 0)),
+        loot: rollLoot(a, m, foe.boss, (e.secret ? 50 : 0) + (a.mode === ModeId.BossHunt ? 20 : 0)),
       });
     }
   }
@@ -186,7 +188,8 @@ export function collectNearby(a: Arena, m: Member) {
  * The final wave leaves its earnings for the victory grant.
  */
 export function closeWave(a: Arena, m: Member) {
-  if (a.mode !== 1) m.view.mana += Math.round((a.has(1) ? 56 : 80) * bonus(buildOf(m).stats ?? {}, 'mana'));
+  if (a.mode !== ModeId.Survival)
+    m.view.mana += Math.round((a.has(ModifierId.Drought) ? 56 : 80) * bonus(buildOf(m).stats ?? {}, 'mana'));
   m.earn.xp += 16;
   m.earn.gold += 12;
   m.earn.essence += 3;
@@ -225,7 +228,7 @@ export function settle(
     m.earn.gold += 65;
     m.earn.xp += 90;
     m.earn.essence += 15;
-    m.earn.valor += a.config.mode === 5 ? 5 : 3;
+    m.earn.valor += a.config.mode === ModeId.DailyChallenge ? 5 : 3;
     loot.push(rollLoot(a, m, -1, 30));
   }
   m.earn.gold = Math.ceil(m.earn.gold * (1 + (a.rewardBonus + Math.min(90, a.config.difficulty * 10)) / 100));

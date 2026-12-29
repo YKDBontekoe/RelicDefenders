@@ -1,3 +1,4 @@
+import { SpeciesId, ArmorSkinId, BodyId } from '../../../packages/progression/catalog';
 import type { Appearance } from '../../../packages/progression/types';
 import {
   type V,
@@ -61,12 +62,12 @@ export function bodyScale(a: Appearance, id = 0) {
   const h = [1.046, 1.017, 0.97, 1.001, 1.045, 0.957][id] ?? 1;
   const w = [1.08, 0.936, 0.971, 0.976, 1.011, 1.146][id] ?? 1;
   return {
-    height: (a.species === 2 ? 0.822 : a.species === 1 ? 1.029 : 1) * h,
+    height: (a.species === SpeciesId.Dwarf ? 0.822 : a.species === SpeciesId.Elf ? 1.029 : 1) * h,
     width:
-      (a.species === 2 ? 1.077 : a.species === 1 ? 0.966 : 1) *
-      (a.body === 2 ? 1.067 : a.body === 1 ? 0.948 : 1) *
+      (a.species === SpeciesId.Dwarf ? 1.077 : a.species === SpeciesId.Elf ? 0.966 : 1) *
+      (a.body === BodyId.Broad ? 1.067 : a.body === BodyId.Slender ? 0.948 : 1) *
       w,
-    head: a.species === 2 ? 1.137 : a.body === 2 ? 1.036 : 1,
+    head: a.species === SpeciesId.Dwarf ? 1.137 : a.body === BodyId.Broad ? 1.036 : 1,
   };
 }
 interface Palette {
@@ -129,7 +130,7 @@ function palette(a: Appearance, id: number): Palette {
     shadow,
     maker,
     dwarf,
-    slim: a.body === 1,
+    slim: a.body === BodyId.Slender,
     light: maker || scout || dwarf,
   };
 }
@@ -880,9 +881,9 @@ function pauldron(s: Sculpt, p: Palette, side: number, a: Appearance) {
       for (const j of [0.22, 0.367, 0.49, 0.632, 0.778]) bolt(s, plate(j, 0.128, layer), 0.008, trim);
     }
   }
-  if (a.armor === 2 || a.armor === 3) {
+  if (a.armor === ArmorSkinId.ThornRegent || a.armor === ArmorSkinId.Millbreaker) {
     s.group(T(0, 0, 0, 0, 0, 0, size, size * (dwarf ? 1.28 : 1), size), () => {
-      if (a.armor === 2) thornCrown(s, p, side);
+      if (a.armor === ArmorSkinId.ThornRegent) thornCrown(s, p, side);
       else millGear(s, p, side);
     });
     return;
@@ -1190,7 +1191,7 @@ function kit(s: Sculpt, p: Palette, a: Appearance) {
   const { strong, mage, scout, dwarf, shadow, maker, main, trim, rim, glow, metal, shade } = p;
   if (strong) {
     // Leave room under the shield for the tail when the wearer leans back.
-    const beastfolk = a.species === 3;
+    const beastfolk = a.species === SpeciesId.Beastfolk;
     s.group(T(0, beastfolk ? 0.216 : 0.141, -0.239, PI, 0, -0.165, beastfolk ? 0.76 : 0.86), () => {
       shield(s, blend(main, iron, 0.42), trim, glow);
       for (const side of sides) {
@@ -1357,7 +1358,7 @@ export function heroModel(
         cog(s, O, 0.113, p.trim, 12);
         s.cylinder(O, 0.033, 0.036, p.glow, Mat.Light, 8);
       });
-    } else if (p.mage || a.armor === 11 || a.armor === 15) {
+    } else if (p.mage || a.armor === ArmorSkinId.AstralRegalia || a.armor === ArmorSkinId.Runebound) {
       for (let i = 0; i < 4; i++) {
         const k = (TAU * i) / 4;
         s.crystal([sin(k) * 0.447, 0.066 * cos(k), cos(k) * 0.447], 0.031, 0.126, p.glow);
@@ -1372,7 +1373,7 @@ export function heroModel(
     s.bind(left ? J.shinL : J.shinR, () => greave(s, p, side));
     s.bind(left ? J.footL : J.footR, () => boot(s, p, side));
   }
-  if (a.species === 3)
+  if (a.species === SpeciesId.Beastfolk)
     s.bind(J.tail, () => {
       const path: V[] = [
         [0, 0, -0.1],

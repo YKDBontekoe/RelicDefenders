@@ -1,3 +1,4 @@
+import { DefenseId } from '../../../packages/content/ids';
 import {
   defenses,
   mortarDeadZone,
@@ -61,6 +62,6 @@ export function reachText(profile: Pick<DefenseProfile, 'kind' | 'range'> & { ar
   const degrees =
     profile.arc == null ? defenses[profile.kind].arc : Math.round((profile.arc * 180) / Math.PI);
   const reach = Number(profile.range.toFixed(1));
-  const inside = profile.kind === 10 ? mortarDeadZone + '–' : '';
+  const inside = profile.kind === DefenseId.Mortar ? mortarDeadZone + '–' : '';
   return inside + reach + ' m · ' + degrees + '°';
 }

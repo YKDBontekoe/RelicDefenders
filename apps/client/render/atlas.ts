@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { Director } from './camera';
 import { atlas } from './camera';
 import type { Stage, Environment } from './pipeline';
@@ -253,16 +254,16 @@ export function landmark(s: Sculpt, id: number) {
       d = 0.972 + 0.264 * rng();
     boulder(s, [sin(a) * d, -0.277, cos(a) * d], 0.15 + rng() * 0.282, blend(r.turf, r.stone), j);
   }
-  if (id === 0) {
+  if (id === RegionId.EmberfallKeep) {
     s.group(T(0, 0.034, 0.176, 0.517, 0, 0, 0.129), () => castle(s, r, 12, false));
-  } else if (id === 1) {
+  } else if (id === RegionId.VerdantRuins) {
     for (const d of sides)
       s.group(T(d * 0.51, 0, 0.116, PI - 0.478 * d, 0, 0, 0.215), () =>
         ogee(s, 3.126, 1.252, 1.039, r.stone, r.trim),
       );
     s.group(T(0.014, 0.092, 0.592), () => oak(s, 1.453, 0x8cb343, 92));
     s.group(T(-0.798, -0.043, 0.623), () => oak(s, 1.15, r.leaves, 23, true));
-  } else if (id === 2) {
+  } else if (id === RegionId.BrasswaterMill) {
     s.group(T(0.42, 0, 0.217, PI + 0.643, 0, 0, 0.263), () => turret(s, r, 3.106, 0.868, false));
     s.box([-0.214, 0.322, 0.41], [0.766, 0.684, 0.633], r.trim, Mat.Stone, 0.014);
     s.lathe(
@@ -280,7 +281,7 @@ export function landmark(s: Sculpt, id: number) {
       0.785,
     );
     s.group(T(-0.317, 0.473, -0.103, PI + 0.062, 0, 0, 0.171), () => wheel(s, wood, brass, false));
-  } else if (id === 3) {
+  } else if (id === RegionId.LanternQuarry) {
     for (let i = 0; i < 11; i++) {
       const k = (TAU * i) / 11;
       s.group(T(0.529 * sin(k), 0.423, 0.55 * cos(k), k, 0.286 + rng() * 0.78), () => {
@@ -295,7 +296,7 @@ export function landmark(s: Sculpt, id: number) {
       });
     }
     s.group(T(-0.628, 0.769, 0.476, 0, 0, 0, 1.225), () => lantern(s, O));
-  } else if (id === 4) {
+  } else if (id === RegionId.FrostveilPass) {
     // Frame the pass with an asymmetric ridgeline. Keep the centre clear so
     // both the atlas camera and the rotating miniature can see the beacon.
     for (const d of sides) {
@@ -335,7 +336,7 @@ export function landmark(s: Sculpt, id: number) {
     }
     s.crystal([0, 0.815, -0.252], 0.063, 0.219, 0x2b4978, Mat.Stone, 4);
     s.crystal([0, 0.815, -0.282], 0.041, 0.151, r.light, Mat.Light, 4);
-  } else if (id === 5) {
+  } else if (id === RegionId.AshenFoundry) {
     s.lathe(
       O,
       [
@@ -365,14 +366,14 @@ export function landmark(s: Sculpt, id: number) {
         5,
       );
     }
-  } else if (id === 6) {
+  } else if (id === RegionId.GalehookIsles) {
     s.group(T(0.06, 0.388, 0.031), () => isle(s, r, 0.885));
     s.group(T(-0.98, 0.872, -0.277), () => isle(s, r, 0.399));
     s.group(T(0.85, 1.226, 0.694), () => isle(s, r, 0.459));
-  } else if (id === 7) {
+  } else if (id === RegionId.HollowObservatory) {
     s.group(T(0, 0, 0, 0, 0, 0, 0.297), () => dais(s, r));
     s.group(T(0, 1.256, 0, 0, 0, 0, 0.209), () => armillary(s, false));
-  } else if (id === 8) {
+  } else if (id === RegionId.CrownOfChains) {
     for (const d of sides)
       s.group(T(d * 0.638, 0, 0.283, 0, 0, 0, 0.168), () => turret(s, r, 5.596, 1.343, false));
     chain(s, [-0.611, 0.852, 0.172], [0, 0.262, -0.489], 0.068, steel);

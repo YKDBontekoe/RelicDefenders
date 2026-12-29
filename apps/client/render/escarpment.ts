@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import type { TerraceEdge } from './terraces';
 import type { Region } from './regions';
 import { type V, type Sculpt, Mat, max, min, mix, tint, random, sides, sin } from './sculpt';
@@ -10,10 +11,18 @@ const down = (p: Section, h: number, z: number): V => [p.x, p.top - min(reach(p)
 /** Irregular outcrops meet the exact edge of the playable top. The banks
  * below the lip are a single strip, so even a tapered ramp has no holes. */
 function cliff(s: Sculpt, edge: TerraceEdge, r: Region, map: number) {
-  const ice = map === 4,
-    mine = map === 3,
-    voidstone = map === 9;
-  const rock = ice ? 0x5377a0 : mine ? 0x705272 : voidstone ? 0x503571 : map === 6 ? 0x827565 : 0x5d7158;
+  const ice = map === RegionId.FrostveilPass,
+    mine = map === RegionId.LanternQuarry,
+    voidstone = map === RegionId.RiftNexus;
+  const rock = ice
+    ? 0x5377a0
+    : mine
+      ? 0x705272
+      : voidstone
+        ? 0x503571
+        : map === RegionId.GalehookIsles
+          ? 0x827565
+          : 0x5d7158;
   const cap = ice ? 0xd4eafa : mine ? r.stone : voidstone ? 0x7d57a4 : r.turf;
   const seam = ice ? 0x83c1e3 : mine ? 0xab695e : voidstone ? 0xa05ddb : 0x809262;
   const count = Math.ceil(edge.length / (s.detail ? 1.376 : 2.069));
@@ -149,12 +158,12 @@ function cliff(s: Sculpt, edge: TerraceEdge, r: Region, map: number) {
 }
 
 function retainingWall(s: Sculpt, a: Section, b: Section, r: Region, map: number) {
-  const timber = map === 2,
-    brass = map === 7,
-    iron = map === 5 || map === 8;
+  const timber = map === RegionId.BrasswaterMill,
+    brass = map === RegionId.HollowObservatory,
+    iron = map === RegionId.AshenFoundry || map === RegionId.CrownOfChains;
   const c = timber ? 0x633f31 : iron ? 0x424054 : r.stone;
   const edge = timber ? 0xba7b42 : iron ? 0x905848 : brass ? r.metal : r.trim;
-  const coat = timber ? Mat.Wood : map === 5 ? Mat.Metal : Mat.Masonry;
+  const coat = timber ? Mat.Wood : map === RegionId.AshenFoundry ? Mat.Metal : Mat.Masonry;
   const trim = timber ? Mat.Wood : iron || brass ? Mat.Brass : Mat.Stone;
   // The cut face is solid even on the timber docks. Only relief extends
   // past the collider and the cap finishes flush with the walkable top.
@@ -198,7 +207,7 @@ function retainingWall(s: Sculpt, a: Section, b: Section, r: Region, map: number
       0.086,
       4,
     );
-  } else if (map === 5) {
+  } else if (map === RegionId.AshenFoundry) {
     const y = min(a.top, b.top) - 0.53;
     const base = max(a.base, b.base) + 0.317;
     if (y - base > 0.517) {
@@ -238,7 +247,13 @@ function retainingWall(s: Sculpt, a: Section, b: Section, r: Region, map: number
 }
 
 export function escarpment(s: Sculpt, edge: TerraceEdge, r: Region, map: number) {
-  if (map === 1 || map === 3 || map === 4 || map === 6 || map === 9) {
+  if (
+    map === RegionId.VerdantRuins ||
+    map === RegionId.LanternQuarry ||
+    map === RegionId.FrostveilPass ||
+    map === RegionId.GalehookIsles ||
+    map === RegionId.RiftNexus
+  ) {
     cliff(s, edge, r, map);
     return;
   }

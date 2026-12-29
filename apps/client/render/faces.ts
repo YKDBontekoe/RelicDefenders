@@ -1,3 +1,4 @@
+import { SpeciesId, ArmorSkinId, HairId, BodyId, MarkId } from '../../../packages/progression/catalog';
 import type { Appearance } from '../../../packages/progression/types';
 import {
   type V,
@@ -57,17 +58,17 @@ interface Features {
 }
 function features(a: Appearance, id: number): Features {
   const f = a.face,
-    slim = a.body === 1,
-    wide = a.body === 2,
+    slim = a.body === BodyId.Slender,
+    wide = a.body === BodyId.Broad,
     beard = f === 9 || f === 14;
   const tone = color(a.skin);
   return {
     slim,
     wide,
     beard,
-    elf: a.species === 1,
-    dwarf: a.species === 2,
-    beast: a.species === 3,
+    elf: a.species === SpeciesId.Elf,
+    dwarf: a.species === SpeciesId.Dwarf,
+    beast: a.species === SpeciesId.Beastfolk,
     masked: id === 4,
     tone,
     lips: blend(tone, 0xac383b, slim ? 0.56 : 0.33),
@@ -336,10 +337,17 @@ function portrait(s: Sculpt, a: Appearance, F: Features, voice = false) {
     };
     if (voice) s.bind(side < 0 ? expressionKeys.left : expressionKeys.right, brow);
     else brow();
-    if (a.mark && (a.mark !== 2 || side === 1)) {
-      const mark = a.mark === 1 ? tint(tone, 0.36) : a.mark === 2 ? 0x9c302a : a.mark === 3 ? F.gold : F.iris;
-      const etched = a.mark === 4 ? Mat.Light : Mat.Skin;
-      for (let j = 0; j < (a.mark === 2 ? 1 : 2); j++) {
+    if (a.mark && (a.mark !== MarkId.Scar || side === 1)) {
+      const mark =
+        a.mark === MarkId.Pigment
+          ? tint(tone, 0.36)
+          : a.mark === MarkId.Scar
+            ? 0x9c302a
+            : a.mark === MarkId.GoldStreak
+              ? F.gold
+              : F.iris;
+      const etched = a.mark === MarkId.Glowing ? Mat.Light : Mat.Skin;
+      for (let j = 0; j < (a.mark === MarkId.Scar ? 1 : 2); j++) {
         const pts: V[] = [];
         for (let i = 0; i < 6; i++) {
           const x = side * (0.035 + 0.0065 * i),
@@ -616,8 +624,8 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
   const style = a.hair,
     c = F.hair;
   const hood = id === 3 || id === 4;
-  const long = style === 3 || style === 5 || style === 6;
-  const spiked = style === 2 || style === 0;
+  const long = style === HairId.Long || style === HairId.SweptFringe || style === HairId.Bangs;
+  const spiked = style === HairId.Spiked || style === HairId.Windswept;
   const r = random(736 + style);
   const tone = () => tint(c, 0.906 + r() * 0.236);
   const front = (p: number) => max(0, cos(p));
@@ -646,15 +654,15 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
   );
   for (const d of sides) {
     const center =
-      style === 2
+      style === HairId.Spiked
         ? 0.013
-        : style === 3
+        : style === HairId.Long
           ? 0.002
-          : style === 0
+          : style === HairId.Windswept
             ? -0.029
-            : style === 1
+            : style === HairId.Tied
               ? 0.036
-              : style === 6
+              : style === HairId.Bangs
                 ? -0.015
                 : 0.013;
     const count = hood ? 3 : s.detail ? 7 : 4;
@@ -690,7 +698,7 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
         fork[1] -= 0.023;
         tip[0] = d * 0.136;
         tip[1] -= 0.041;
-      } else if (F.dwarf || style === 2) {
+      } else if (F.dwarf || style === HairId.Spiked) {
         root[0] = -d * 0.012;
         root[2] -= 0.033;
         peak[0] = d * 0.038;
@@ -739,11 +747,19 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
       }
     }
     if (hood || long || F.slim) {
-      const count = hood ? 2 : style === 7 ? 2 : long ? 5 : 3;
-      const length = hood ? 0.252 : style === 7 ? 0.213 : style === 3 ? 0.352 : style === 6 ? 0.217 : 0.298;
+      const count = hood ? 2 : style === HairId.Bun ? 2 : long ? 5 : 3;
+      const length = hood
+        ? 0.252
+        : style === HairId.Bun
+          ? 0.213
+          : style === HairId.Long
+            ? 0.352
+            : style === HairId.Bangs
+              ? 0.217
+              : 0.298;
       for (let i = 0; i < count; i++) {
         const k = i / count;
-        const w = hood ? 0.0084 : style === 7 ? 0.011 : 0.015;
+        const w = hood ? 0.0084 : style === HairId.Bun ? 0.011 : 0.015;
         const q = 0.021 * sin(i + d * 0.416);
         const scale = hood ? 0.913 : 1;
         const path: V[] = [
@@ -758,21 +774,21 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
         ];
         if (!hood && long) {
           path[5][0] += d * 0.012;
-          path[6][2] += style === 6 ? 0.008 : 0.051;
-          path[7][2] += style === 6 ? 0.005 : 0.062;
+          path[6][2] += style === HairId.Bangs ? 0.008 : 0.051;
+          path[7][2] += style === HairId.Bangs ? 0.005 : 0.062;
           path[6][1] -= 0.028 * sin(i * 1.52 + d);
           path[7][1] -= 0.032 * sin(i * 1.52 + d);
         }
         if (hood) {
           for (const pt of path) pt[0] *= scale;
           path[3][0] = d * (0.081 + 0.019 * k);
-          if (style === 6 && i === 0) {
+          if (style === HairId.Bangs && i === 0) {
             path[1][0] = d * 0.051;
             path[2][0] = d * 0.079;
             path[1][2] = 0.102;
           }
         }
-        if (style === 7) {
+        if (style === HairId.Bun) {
           path.splice(
             0,
             path.length,
@@ -791,7 +807,15 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
             path[j][1] += 0.012 * sin(i * 1.35 + d * 0.651);
           }
         }
-        lock(s, path, w * (style === 7 ? 0.794 : 1.123 - 0.547 * k), tone(), [0, 0, 1], 0.506, i + d);
+        lock(
+          s,
+          path,
+          w * (style === HairId.Bun ? 0.794 : 1.123 - 0.547 * k),
+          tone(),
+          [0, 0, 1],
+          0.506,
+          i + d,
+        );
         if (s.detail)
           lock(
             s,
@@ -806,7 +830,7 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
     }
   }
   if (hood) {
-    if (style === 6) {
+    if (style === HairId.Bangs) {
       lock(
         s,
         [
@@ -834,7 +858,7 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
       [x * 1.03, -0.012, z - 0.008],
       [x * (spiked ? 1.26 : 1.04), -0.074 - 0.021 * cos(i), z - 0.028],
     ];
-    if (long && style !== 6) {
+    if (long && style !== HairId.Bangs) {
       path[1][2] -= 0.017;
       const shoulder = Math.abs(sin(theta));
       path.push(
@@ -842,11 +866,11 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
         [x * 1.17 + 0.024 * cos(i), -0.247 + 0.033 * shoulder, z - 0.099 - 0.083 * shoulder],
         [x * 1.061 + 0.023 * sin(i * 3), -0.376 + 0.049 * cos(i * 2), z - 0.147 - 0.069 * shoulder],
       );
-    } else if (style === 6) {
+    } else if (style === HairId.Bangs) {
       path[2] = [x * 1.081, -0.033, z - 0.011];
       path[3] = [x * 1.131, -0.139 + 0.029 * sin(theta), z - 0.021];
       path.push([x * 1.097, -0.182 + 0.031 * sin(theta) + 0.013 * sin(i * 1.781), z - 0.03]);
-    } else if (style === 7 || style === 4 || style === 1) {
+    } else if (style === HairId.Bun || style === HairId.TwinTails || style === HairId.Tied) {
       path[2] = [x, 0.017, z - 0.012];
       path[3] = [x * 0.38, 0.065, -0.127];
     } else {
@@ -855,7 +879,7 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
     }
     lock(s, path, long ? 0.034 : 0.029, tone(), [sin(theta), 0, -cos(theta)], 0.53, i);
   }
-  if (style === 0 || style === 1) {
+  if (style === HairId.Windswept || style === HairId.Tied) {
     lock(
       s,
       [
@@ -898,10 +922,10 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
       tint(c, 1.211),
     );
   }
-  if (style === 7 || style === 4 || style === 1) {
-    for (const d of style === 4 ? sides : [0]) {
+  if (style === HairId.Bun || style === HairId.TwinTails || style === HairId.Tied) {
+    for (const d of style === HairId.TwinTails ? sides : [0]) {
       const x = d * 0.095,
-        y = style === 1 ? 0.064 : 0.112,
+        y = style === HairId.Tied ? 0.064 : 0.112,
         z = d ? -0.051 : -0.094;
       s.oval([x, y, z], [0.089, 0.084, 0.085], c, Mat.Fur, 14, 9);
       for (let i = 0; i < 9; i++) {
@@ -911,7 +935,7 @@ function hairstyle(s: Sculpt, a: Appearance, F: Features, id: number) {
           const a = (j * PI) / 5;
           path.push([x + 0.081 * cos(phi) * sin(a), y + 0.081 * sin(phi) * sin(a), z + 0.087 * cos(a)]);
         }
-        if (style === 1)
+        if (style === HairId.Tied)
           path.push(
             [x - 0.026 + 0.037 * sin(phi), -0.074, -0.221 + 0.019 * cos(phi)],
             [x + 0.035 + 0.026 * sin(phi), -0.237 + 0.026 * cos(phi), -0.226 + 0.031 * cos(phi)],
@@ -1500,7 +1524,7 @@ function braids(s: Sculpt, F: Features, merchant: boolean) {
 export function head(s: Sculpt, a: Appearance, id: number, member = -1) {
   const F = features(a, id);
   if (member === 10) banker(s, F);
-  else if (a.species === 4) construct(s, F, member >= 0);
+  else if (a.species === SpeciesId.Construct) construct(s, F, member >= 0);
   else {
     portrait(s, a, F, member >= 0);
     if (member === 1 || member === 6) retreatingHair(s, F, member === 6);
@@ -1559,8 +1583,8 @@ export function head(s: Sculpt, a: Appearance, id: number, member = -1) {
   }
   if (id === 3 || id === 4) cowl(s, F);
   if (id === 2 || id === 5) goggles(s, F, id === 2);
-  if (id === 1 || a.armor === 11 || a.armor === 15) {
-    const jewel = a.armor === 11 ? arc : F.iris;
+  if (id === 1 || a.armor === ArmorSkinId.AstralRegalia || a.armor === ArmorSkinId.Runebound) {
+    const jewel = a.armor === ArmorSkinId.AstralRegalia ? arc : F.iris;
     for (const side of sides) {
       const start: V = [0, 0.039, 0.096],
         mid: V = [0.064 * side, 0.058, 0.094];

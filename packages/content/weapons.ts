@@ -5,6 +5,7 @@ import { ElementId } from './ids';
  */
 export const weapons = [
   {
+    icon: 0,
     name: 'Assault rifle',
     primary: 'Automatic fire',
     alternate: 'Charged burst',
@@ -16,6 +17,7 @@ export const weapons = [
     element: ElementId.Physical,
   },
   {
+    icon: 1,
     name: 'Shotgun',
     primary: 'Pellet spread',
     alternate: 'Explosive slug',
@@ -27,6 +29,7 @@ export const weapons = [
     element: ElementId.Physical,
   },
   {
+    icon: 2,
     name: 'Sniper rifle',
     primary: 'Precision shot',
     alternate: 'Piercing beam',
@@ -38,6 +41,7 @@ export const weapons = [
     element: ElementId.Physical,
   },
   {
+    icon: 3,
     name: 'Minigun',
     primary: 'Sustained fire',
     alternate: 'Overdrive',
@@ -49,6 +53,7 @@ export const weapons = [
     element: ElementId.Physical,
   },
   {
+    icon: 4,
     name: 'Rocket launcher',
     primary: 'Rockets',
     alternate: 'Homing barrage',
@@ -60,6 +65,7 @@ export const weapons = [
     element: ElementId.Fire,
   },
   {
+    icon: 5,
     name: 'Bow',
     primary: 'Charged arrows',
     alternate: 'Arrow rain',
@@ -71,6 +77,7 @@ export const weapons = [
     element: ElementId.Physical,
   },
   {
+    icon: 6,
     name: 'Crossbow',
     primary: 'Rapid bolts',
     alternate: 'Explosive bolt',
@@ -82,6 +89,7 @@ export const weapons = [
     element: ElementId.Physical,
   },
   {
+    icon: 7,
     name: 'Staff',
     primary: 'Elemental orbs',
     alternate: 'Channeled beam',
@@ -93,6 +101,7 @@ export const weapons = [
     element: ElementId.Ice,
   },
   {
+    icon: 8,
     name: 'Wand',
     primary: 'Magic bolts',
     alternate: 'Detonation',
@@ -104,6 +113,7 @@ export const weapons = [
     element: ElementId.Electricity,
   },
   {
+    icon: 9,
     name: 'Greatsword',
     primary: 'Heavy chain',
     alternate: 'Ground slam',
@@ -115,6 +125,7 @@ export const weapons = [
     element: ElementId.Physical,
   },
   {
+    icon: 10,
     name: 'Dual daggers',
     primary: 'Quick strikes',
     alternate: 'Shadow dash',
@@ -126,6 +137,7 @@ export const weapons = [
     element: ElementId.Physical,
   },
   {
+    icon: 11,
     name: 'Scythe',
     primary: 'Wide sweeps',
     alternate: 'Soul extraction',
@@ -137,6 +149,7 @@ export const weapons = [
     element: ElementId.Physical,
   },
   {
+    icon: 12,
     name: 'Hammer',
     primary: 'Crushing strikes',
     alternate: 'Shockwave',
@@ -148,6 +161,7 @@ export const weapons = [
     element: ElementId.Physical,
   },
   {
+    icon: 13,
     name: 'Sword and shield',
     primary: 'Combo',
     alternate: 'Block and parry',
@@ -159,6 +173,7 @@ export const weapons = [
     element: ElementId.Physical,
   },
   {
+    icon: 14,
     name: 'Grenade launcher',
     primary: 'Bouncing grenades',
     alternate: 'Remote detonation',

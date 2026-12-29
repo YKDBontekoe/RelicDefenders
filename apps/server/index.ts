@@ -1,3 +1,4 @@
+import { ModeId } from '../../packages/content/ids';
 import { publicError, pagePolicy, roomEndpoint } from './security';
 import { RuleError } from '../../packages/progression/loot';
 import Fastify, { type FastifyRequest } from 'fastify';
@@ -238,7 +239,7 @@ app.register(
       if (
         room &&
         room.host.realm === data.realm &&
-        room.host.config.mode !== 7 &&
+        room.host.config.mode !== ModeId.Headquarters &&
         ['equip', 'deck', 'skills', 'pet', 'tool', 'prestige', 'loadout', 'create'].includes(data.action.type)
       )
         throw failure('Change the active deck at camp or headquarters.');

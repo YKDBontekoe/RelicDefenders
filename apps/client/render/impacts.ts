@@ -1,3 +1,4 @@
+import { WeaponId } from '../../../packages/content/ids';
 import { enemies, maps } from '../../../packages/content';
 import { impactOf, type ImpactSurface } from '../../../packages/content/impact';
 import { waterAt, groundAt, floorAt, beneath } from '../../../packages/content/layout';
@@ -130,7 +131,11 @@ function hitBurst(
         ? shotTone(-1, f.element)
         : ember;
   const priority = !!f.crit || info.weak || info.broken || info.interrupt;
-  const big = priority || info.weapon === 2 || info.weapon === 9 || info.weapon === 12;
+  const big =
+    priority ||
+    info.weapon === WeaponId.SniperRifle ||
+    info.weapon === WeaponId.Greatsword ||
+    info.weapon === WeaponId.Hammer;
   const intensity = (local ? 1 : 0.683) * (still ? 0.571 : 1) * clamp((depth - 0.396) / 1.56);
   const reach = min(1.46, depth * Math.tan(lens.fov * 0.5) * 0.573);
   const scaleByDepth = min(reach, 0.817 + depth * 0.032);

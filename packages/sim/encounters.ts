@@ -1,3 +1,4 @@
+import { BossId, RegionId, ModeId } from '../content/ids';
 import { liftStop } from '../content/lifts';
 import { inField } from '../content/footprint';
 import { battlefield, maps } from '../content';
@@ -41,7 +42,7 @@ function flood(a: Arena, e: EnemyState) {
 /** Map changes are authoritative. Re-anchor riders and recover each walking lane once. */
 export function setState(a: Arena, state: number) {
   if (state === a.world.state) return;
-  if (a.world.map === 8) {
+  if (a.world.map === RegionId.CrownOfChains) {
     a.world.liftStep ??= liftStop(a.world.state);
     a.world.state = state;
     return;
@@ -105,25 +106,26 @@ export function useControl(a: Arena, m: Member, index: number, socket?: Point) {
     const v = e.view;
     if (v.boss < 0 || v.hp <= 0) continue;
     let counter = '';
-    if (v.boss === 2 && e.purpose === 'Wheel spin' && v.tell && a.world.state & 1) counter = 'Wheel jammed';
-    if (v.boss === 3 && e.purpose === 'Crystal beam' && v.tell) counter = 'Beam reflected';
-    if (v.boss === 5 && v.phase === 2 && flood(a, e)) counter = 'Shell cooled';
-    if (v.boss === 6 && (v.tell || v.flying)) {
+    if (v.boss === BossId.Millbreaker && e.purpose === 'Wheel spin' && v.tell && a.world.state & 1)
+      counter = 'Wheel jammed';
+    if (v.boss === BossId.QuartzMaw && e.purpose === 'Crystal beam' && v.tell) counter = 'Beam reflected';
+    if (v.boss === BossId.MoltenColossus && v.phase === 2 && flood(a, e)) counter = 'Shell cooled';
+    if (v.boss === BossId.TempestRoc && (v.tell || v.flying)) {
       counter = 'Harpooned';
       v.flying = false;
       Object.assign(v, a.nav.nearest(v));
       recoverLane(a.scene, e);
       e.air = 0;
     }
-    if (v.boss === 7 && v.tell && e.purpose === 'Alignment') counter = 'Alignment broken';
-    if (v.boss === 9 && (a.world.state === 0 || a.world.state === 3)) {
+    if (v.boss === BossId.PaleAstronomer && v.tell && e.purpose === 'Alignment') counter = 'Alignment broken';
+    if (v.boss === BossId.RiftArchitect && (a.world.state === 0 || a.world.state === 3)) {
       for (const zone of a.zones) if (zone.owner === e) zone.effect.end = a.tick;
       counter = 'Portals synchronized';
     }
     if (counter) {
       expose(a, e, 210, counter);
       a.fx('bolt', where, 0.18, 12, { owner: m.view.id, to: centerOf(v), element: 3 });
-      hit(a, attack, e, v.maxHp * (v.boss === 3 ? 0.14 : 0.06));
+      hit(a, attack, e, v.maxHp * (v.boss === BossId.QuartzMaw ? 0.14 : 0.06));
     }
   }
 }
@@ -157,7 +159,7 @@ export function hazard(a: Arena, e: EnemyState, kind: Zone['kind'], where: Point
 }
 function anchors(a: Arena, e: EnemyState, kind: 'roots' | 'anchor' | 'portal' | 'tether') {
   const v = e.view;
-  const count = a.mode === 4 ? 3 : a.playersAtStart > 1 ? 2 : 1;
+  const count = a.mode === ModeId.Raid ? 3 : a.playersAtStart > 1 ? 2 : 1;
   for (let n = 0; n < count; n++) {
     const pos = plus(v, direction(v.yaw + Math.PI * 0.35 + (n * Math.PI * 2) / count), 4);
     pos.x = clamp(pos.x, 2 - a.scene.bounds, a.scene.bounds - 2);
@@ -208,7 +210,7 @@ export function tickZones(a: Arena) {
  */
 export function tickMap(a: Arena) {
   const w = a.world;
-  if (w.map === 2) {
+  if (w.map === RegionId.BrasswaterMill) {
     for (const e of a.foes)
       if (
         Math.max(Math.abs(e.view.x), Math.abs(e.view.z)) <= innerBounds(2) &&
@@ -227,7 +229,7 @@ export function tickMap(a: Arena) {
       }
     }
   }
-  if (w.map === 3 && a.waveTime % 210 === 1) {
+  if (w.map === RegionId.LanternQuarry && a.waveTime % 210 === 1) {
     const x = w.state & 1 ? 10 : -10,
       op = operator(a);
     if (!op) return;
@@ -242,26 +244,29 @@ export function tickMap(a: Arena) {
         if (Math.abs(e.view.x - x) < 2.9 && e.view.z >= -12 && e.view.z < 20) hit(a, attack, e, 195);
     });
   }
-  if (w.map === 4 && w.state & 1 && a.tick - a.lastControl === 300)
+  if (w.map === RegionId.FrostveilPass && w.state & 1 && a.tick - a.lastControl === 300)
     a.announce('Vents close in 5 s. Ice will redirect the mountain lanes.');
-  if (w.map === 4 && w.state & 1 && a.tick - a.lastControl >= 450) setState(a, 0);
-  if (w.map === 5)
+  if (w.map === RegionId.FrostveilPass && w.state & 1 && a.tick - a.lastControl >= 450) setState(a, 0);
+  if (w.map === RegionId.AshenFoundry)
     for (const e of a.foes)
       if (flood(a, e)) {
         e.wet = 48;
         if (Math.abs(e.view.x) >= 4 && Math.abs(e.view.x) <= innerBounds(5) && Math.abs(e.view.z) < 10)
           e.slow = 35;
-        if (e.view.boss === 5 && e.view.phase === 2 && e.exposed <= 0) expose(a, e, 210, 'Shell cooled');
+        if (e.view.boss === BossId.MoltenColossus && e.view.phase === 2 && e.exposed <= 0)
+          expose(a, e, 210, 'Shell cooled');
       }
-  if (w.map === 6)
+  if (w.map === RegionId.GalehookIsles)
     for (const e of a.foes) if (e.view.flying && Number(e.view.x > 0) === (w.state & 1)) e.slow = 55;
-  if (w.map === 7) for (const e of a.foes) if (Number(e.view.x > 0) === (w.state & 1)) e.reveal = 35;
-  if (w.map === 8 && a.waveTime % 480 === 330) a.announce('Lifts swap in 5 s.');
-  if (w.map === 8 && a.waveTime % 480 === 0 && w.liftStep == null) setState(a, w.state ^ 1);
+  if (w.map === RegionId.HollowObservatory)
+    for (const e of a.foes) if (Number(e.view.x > 0) === (w.state & 1)) e.reveal = 35;
+  if (w.map === RegionId.CrownOfChains && a.waveTime % 480 === 330) a.announce('Lifts swap in 5 s.');
+  if (w.map === RegionId.CrownOfChains && a.waveTime % 480 === 0 && w.liftStep == null)
+    setState(a, w.state ^ 1);
   // A breach reinforces the scheduled wave. Its own summons cannot sustain
   // an infinite wave when the outer road takes longer than nine seconds.
   if (
-    w.map === 9 &&
+    w.map === RegionId.RiftNexus &&
     w.state !== 0 &&
     w.state !== 3 &&
     a.waveTime % 270 === 0 &&

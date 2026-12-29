@@ -3,7 +3,7 @@ import { useSignal, type ReadonlySignal } from '@preact/signals';
 import { SkillTooltip, type HoveredSkill } from './skillDetails';
 import { padActive } from '../settings';
 
-import { classes } from '../../../packages/content';
+import { weapons, classes } from '../../../packages/content';
 import { skillWeb, type Hero, type Skill } from '../../../packages/progression';
 import type { Stat } from '../../../packages/sim/types';
 import { Art, IconButton } from './common';
@@ -171,7 +171,7 @@ function nodeArt(star: Star) {
   if (!node.parents.length) {
     if (branch.tree === 'ability' || branch.tree === 'defense')
       return <Art sheet={branch.tree === 'ability' ? 'abilities' : 'defenses'} n={branch.subject} />;
-    if (branch.tree === 'weapon') return <Art sheet="equipment" n={branch.subject} />;
+    if (branch.tree === 'weapon') return <Art sheet="equipment" n={weapons[branch.subject].icon} />;
   }
   const Icon = glyph(node);
   return <Icon />;

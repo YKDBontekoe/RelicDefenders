@@ -1,3 +1,4 @@
+import { ClassId, WeaponId, DefenseId, RegionId } from '../../../packages/content/ids';
 import { indoorSites } from '../../../packages/content/indoor';
 import { castle } from '../../../packages/content/castle';
 import { liftStop, positionLifts } from '../../../packages/content/lifts';
@@ -446,8 +447,8 @@ export class Director implements CameraFrame {
         // Keep the entire firing envelope above the selectors. Look down at
         // ground traps so all rows can be seen as they rise or close.
         const trap = [1, 13, 20, 22, 23].includes(view.id);
-        const arbalest = view.id === 12;
-        const tall = view.id === 3 || view.id === 5;
+        const arbalest = view.id === DefenseId.Ballista;
+        const tall = view.id === DefenseId.RallyStandard || view.id === DefenseId.LightningSpire;
         // An extended bolt can point sideways on a phone with an offset lens.
         const sideView = abs(view.preview.x + view.preview.width / 2 - w / 2) > w * 0.12;
         const span = arbalest ? (sideView ? 1.82 : 1.46) : trap ? 0.98 : 0.93;
@@ -465,13 +466,14 @@ export class Director implements CameraFrame {
       }
       const close = this.showcase.portrait;
       const staff =
-        view.mode === 'hero' && (view.hero.weapon ?? classes[view.hero.classId]?.weapons[0]) === 7;
+        view.mode === 'hero' &&
+        (view.hero.weapon ?? classes[view.hero.classId]?.weapons[0]) === WeaponId.Staff;
       const centerY = staff ? 1.132 : 1.07;
       if (view.mode === 'hero' && close > 0) {
         const { classId, appearance } = view.hero;
         const spec = { ...defaultAppearance(classId), ...appearance };
         const { height, head } = bodyScale(spec, classId);
-        const [x, y, z] = this.face ?? [0, height * (classId === 4 ? 1.598 : 1.64), -0.021];
+        const [x, y, z] = this.face ?? [0, height * (classId === ClassId.Reaper ? 1.598 : 1.64), -0.021];
         const focus: V = lerp([0, centerY, 0], [x * 0.83, y - 0.079 * head, z], close);
         // Equal ratios of magnification per step keep the last third of a
         // close-up from accelerating abruptly towards the face.
@@ -508,14 +510,18 @@ export class Director implements CameraFrame {
       this.shadowExtent = 6;
     } else {
       const snap = view.snapshot;
-      const layoutKey = [snap.map, snap.config.mode, snap.config.seed, snap.map === 8 ? 0 : snap.state].join(
-        '/',
-      );
+      const layoutKey = [
+        snap.map,
+        snap.config.mode,
+        snap.config.seed,
+        snap.map === RegionId.CrownOfChains ? 0 : snap.state,
+      ].join('/');
       if (this.layoutKey !== layoutKey) {
         this.layoutKey = layoutKey;
         this.layout = layout(snap.map, snap.config.seed, snap.state, snap.config.mode);
       }
-      if (snap.map === 8) positionLifts(this.layout, snap.liftStep ?? liftStop(snap.state));
+      if (snap.map === RegionId.CrownOfChains)
+        positionLifts(this.layout, snap.liftStep ?? liftStop(snap.state));
       const player = snap.players.find((p) => p.id === view.me) ?? snap.players[0];
       if (switched) this.release = new Discharge();
       if (player) this.release.sample(player, snap, dt, view);
@@ -530,7 +536,7 @@ export class Director implements CameraFrame {
         this.travel = new Traversal();
       if (player) this.travel.sample(player, pYaw, dt, !!view.reducedMotion);
       if (view.overhead || !player) {
-        const centerZ = snap.map === 10 ? (castle.north - castle.court) / 2 : 0;
+        const centerZ = snap.map === RegionId.Headquarters ? (castle.north - castle.court) / 2 : 0;
         const b = this.layout.bounds - centerZ;
         this.dialogueBlend = 0;
         this.dialogueDepth = 0;
@@ -545,7 +551,11 @@ export class Director implements CameraFrame {
             // The desktop docks span the full height. Keep the usual zoom
             // until a playable edge or raised gate would meet a side panel.
             const halfWidth =
-              snap.map === 10 ? castle.court : this.layout.indoor ? indoorSites[snap.map].halfWidth : b;
+              snap.map === RegionId.Headquarters
+                ? castle.court
+                : this.layout.indoor
+                  ? indoorSites[snap.map].halfWidth
+                  : b;
             const usable = max(1, frame.width - 2 * frame.labelPadding);
             const alongX = this.height / (Math.tan(0.405) * usable);
             distance = max(depth / frame.height, halfWidth * alongX);
@@ -570,7 +580,14 @@ export class Director implements CameraFrame {
       // the hero would conceal both the artisan's hands and the workbench.
       // Keep yaw, pitch and every shot/aim mode under the player's control.
       let visiting = 0;
-      if (snap.map === 10 && motion && !build && !view.aiming && !view.steady && view.focusEnemy == null) {
+      if (
+        snap.map === RegionId.Headquarters &&
+        motion &&
+        !build &&
+        !view.aiming &&
+        !view.steady &&
+        view.focusEnemy == null
+      ) {
         for (const npc of this.layout.npcs) {
           const dx = npc.x - at[0],
             dz = npc.z - at[2],

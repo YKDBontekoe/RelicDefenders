@@ -1,3 +1,4 @@
+import { DefenseId } from '../../../packages/content/ids';
 import { Mat, O, PI, T, TAU, sides, tint, type Sculpt } from './sculpt';
 import { arc, brass, edge, ember, ink, iron, steel, wood } from './weapons';
 import type { Chassis } from './turret-forge';
@@ -14,9 +15,21 @@ function feet(s: Sculpt, n: number, fn: (index: number) => void, start = PI / 4)
 /** The outboard legs take the load. The rotating socket above is a separate
  * part so a barrel can track its target without turning the feet. */
 function carriage(s: Sculpt, m: Chassis, r: number) {
-  const heat = m.id === 21 || m.id === 23;
-  const glow = heat ? ember : m.id === 11 ? 0x4eff99 : m.id === 10 ? 0xffab42 : arc;
-  const enamel = heat ? 0x8e2533 : m.id === 11 ? jade : m.id === 10 ? 0x48516a : 0x22536a;
+  const heat = m.id === DefenseId.FlameJet || m.id === DefenseId.VolatileMine;
+  const glow = heat
+    ? ember
+    : m.id === DefenseId.RepairStation
+      ? 0x4eff99
+      : m.id === DefenseId.Mortar
+        ? 0xffab42
+        : arc;
+  const enamel = heat
+    ? 0x8e2533
+    : m.id === DefenseId.RepairStation
+      ? jade
+      : m.id === DefenseId.Mortar
+        ? 0x48516a
+        : 0x22536a;
   const lip = m.tier >= 2 ? brass : copper;
   s.lathe(
     O,
@@ -74,10 +87,10 @@ function carriage(s: Sculpt, m: Chassis, r: number) {
 }
 
 function dais(s: Sculpt, m: Chassis, r: number) {
-  const ice = m.id === 4;
+  const ice = m.id === DefenseId.FrostAura;
   const metal = ice ? 0xafdcff : brass;
-  const stone = ice ? 0x385d8e : m.id === 6 ? 0x374177 : 0x493568;
-  const glow = ice ? 0x76ecff : m.id === 6 ? 0xff957c : rune;
+  const stone = ice ? 0x385d8e : m.id === DefenseId.PrismBeam ? 0x374177 : 0x493568;
+  const glow = ice ? 0x76ecff : m.id === DefenseId.PrismBeam ? 0xff957c : rune;
   s.lathe(
     O,
     [
@@ -144,7 +157,7 @@ function dais(s: Sculpt, m: Chassis, r: number) {
 
 /** Woodwork, end grain and wraps for the banner, ballista and field dummy. */
 function trestle(s: Sculpt, m: Chassis, r: number) {
-  const paint = m.id === 3 ? 0x9b2b36 : jade;
+  const paint = m.id === DefenseId.RallyStandard ? 0x9b2b36 : jade;
   s.cylinder([0, 0.117, 0], 0.692 * r, 0.213, ink, Mat.Metal, 8);
   s.cylinder([0, 0.26, 0], 0.723 * r, 0.166, wood, Mat.Wood, 8, r * 0.589);
   s.cylinder([0, 0.34, 0], 0.628 * r, 0.041, brass, Mat.Brass, 8);
@@ -221,8 +234,9 @@ function ossuary(s: Sculpt, m: Chassis, r: number) {
 }
 
 export function ringBase(s: Sculpt, m: Chassis, r: number) {
-  if (m.id >= 20 || (m.id >= 8 && m.id <= 11)) carriage(s, m, r);
-  else if (m.id >= 16) ossuary(s, m, r);
-  else if (m.id >= 4 && m.id <= 7) dais(s, m, r);
+  if (m.id >= DefenseId.PoisonVent || (m.id >= DefenseId.BoltTurret && m.id <= DefenseId.RepairStation))
+    carriage(s, m, r);
+  else if (m.id >= DefenseId.BoneGuard) ossuary(s, m, r);
+  else if (m.id >= DefenseId.FrostAura && m.id <= DefenseId.GravityWell) dais(s, m, r);
   else trestle(s, m, r);
 }

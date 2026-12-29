@@ -1,3 +1,4 @@
+import { RegionId } from './ids';
 /** Game world is left handed. Coordinates in metres relative to arena centre. */
 export interface Point {
   x: number;
@@ -159,7 +160,7 @@ export function groundAt(scene: Layout, x: number, z: number, ceiling = Infinity
 }
 /** The Nexus starts with mismatched consoles. All other mechanisms start idle. */
 export function openingState(map: number) {
-  return map === 9 ? 1 : 0;
+  return map === RegionId.RiftNexus ? 1 : 0;
 }
 /** Radius of the inner district, including its original gatehouses. */
 export function innerBounds(map: number) {
@@ -201,7 +202,7 @@ export function layout(map: number, seed = 0, state = 0, mode = 0): Layout {
   const add = (kind: Solid['kind'], x: number, z: number, w: number, d: number, h: number, y = 0) =>
     solids.push({ ...point(x, z, y), w, d, h, kind });
   const springs = (...list: [number, number][]) => pads.push(...list.map(([x, z]) => point(x, z)));
-  if (map === 10) {
+  if (map === RegionId.Headquarters) {
     scene.spawn = point(0, -9);
     // Four groups of three open alcoves. The centre remains free for decorations.
     for (const x of [-14, 0, 14]) facilities.push(point(x, -21));

@@ -1,3 +1,4 @@
+import { AbilityId, ElementId } from '../../../packages/content/ids';
 import { abilities } from '../../../packages/content/abilities';
 import type { Effect } from '../../../packages/sim/types';
 import type { Director } from './camera';
@@ -84,7 +85,7 @@ function release(phase: Phase, c: number) {
   const reach = 0.6 + sin(k * PI) * 0.6;
   if (depth(lens, p) < 1) return;
   if (detail) stage.light(up(p, 0.8), c, 4.7, 2.3 * power);
-  if (f.ultimate === 24) wings(phase);
+  if (f.ultimate === AbilityId.Citadel) wings(phase);
   const core = up(p, 0.12);
   haze(stage, lens, core, reach * 1.9, 0x211638, 0.64 * power);
   halo(stage, lens, core, reach * 1.67, c, 0.47 * power);
@@ -347,7 +348,7 @@ function column(phase: Phase, c: number) {
     top = point(f);
   const d = depth(lens, foot);
   if (d < 0.6) return;
-  if (f.ultimate === 25) {
+  if (f.ultimate === AbilityId.FallingStar) {
     for (const sign of sides)
       stream(
         phase,
@@ -531,7 +532,7 @@ function transmute(phase: Phase) {
     stream(phase, path, 0.79, c, power * 0.85);
     if (detail) plume(phase, path(0.38), 1.87, c, power * 0.67, k * sign);
   }
-  if (f.element === 2) {
+  if (f.element === ElementId.Ice) {
     frost(phase, r, power, k);
     return;
   }
@@ -540,7 +541,7 @@ function transmute(phase: Phase) {
     const a = (TAU * i) / n + k * 1.32;
     const v = radial(p, a, r * (0.2 + 0.49 * out(k)), 0.13);
     if (depth(lens, v) < 1.35) continue;
-    if (f.element === 3) {
+    if (f.element === ElementId.Electricity) {
       // Lightning branches out from the top of the vortex, ending inside
       // the blast. Keep both forks in sync as the shock front expands.
       const peak = up(p, 3.8 * fade + 0.38);
@@ -561,7 +562,7 @@ function transmute(phase: Phase) {
         power,
       );
       if (detail) plume(phase, v, 1.56, 0x6220f2, power * 0.86, a);
-    } else if (f.element === 4) {
+    } else if (f.element === ElementId.Poison) {
       const bubble = up(v, k * (2.33 + 0.94 * sin(i * 2.1)));
       const size = 0.13 + 0.082 * sin(i * 3.4);
       plume(phase, bubble, 1.78, 0x31c92c, power * 0.84, a);
@@ -595,7 +596,9 @@ export function ultimateEffect(phase: Phase, still: boolean) {
   const { stage, p, f, k } = phase;
   if (f.ultimate == null) return;
   const c =
-    f.ultimate === 29 && f.kind !== 'summon' ? elements[f.element] : colors[abilities[f.ultimate].classId];
+    f.ultimate === AbilityId.Transmutation && f.kind !== 'summon'
+      ? elements[f.element]
+      : colors[abilities[f.ultimate].classId];
   if (still) {
     const center = f.to ? up(point(f.to), 0.09) : p;
     const size = f.kind === 'shot' ? 0.86 : f.kind === 'beam' ? 1.33 : f.radius;
@@ -614,22 +617,22 @@ export function ultimateEffect(phase: Phase, still: boolean) {
   if (f.kind === 'summon') return release(phase, c);
   if (f.kind === 'beam') return column(phase, c);
   switch (f.ultimate) {
-    case 24:
+    case AbilityId.Citadel:
       return citadel(phase);
-    case 25:
+    case AbilityId.FallingStar:
       if (f.kind === 'mark') return meteor(phase);
       burst(phase, fire, gold, 6);
       eruption(phase);
       frost(phase, f.radius, 1 - k, k * 3);
       return;
-    case 26:
+    case AbilityId.SkyBattery:
       if (f.kind === 'mark') return battery(phase);
       return burst(phase, plasma, 0xd78bff, 3);
-    case 27:
+    case AbilityId.WildHunt:
       return hunt(phase);
-    case 28:
+    case AbilityId.NightParade:
       return parade(phase);
-    case 29:
+    case AbilityId.Transmutation:
       return transmute(phase);
   }
 }

@@ -1,3 +1,4 @@
+import { SpeciesId } from '../../../packages/progression/catalog';
 import { type Sculpt, Mat, O, PI, T, TAU, sin, cos, sides, tint } from './sculpt';
 import { type CastMember, staff } from './portraits';
 import { visitors, type Trade } from './square';
@@ -14,7 +15,7 @@ const skin = ['#a76743', '#ebaf85', '#894935', '#c58455', '#894c35', '#b9774e', 
 export const cast: CastMember[] = visitors.map(({ coat, color, trade }, i) => {
   const member = staff[coat];
   const v = member.appearance;
-  const isFolk = v.species < 3;
+  const isFolk = v.species < SpeciesId.Beastfolk;
   return {
     ...member,
     width: member.width * (0.951 + 0.047 * sin(i * 2.7)),

@@ -1,3 +1,4 @@
+import { WeaponId, EnemyId, BossId } from '../../../packages/content/ids';
 import type { Effect, Enemy, Snapshot } from '../../../packages/sim/types';
 import { impactOf, type Impact } from '../../../packages/content/impact';
 import { groundAt } from '../../../packages/content/layout';
@@ -96,8 +97,13 @@ export function reactionFor(camera: Director, mob: Enemy) {
   if (age < 0 || age > 10) return;
   const { impact: hit, effect } = c;
   const strong = hit.broken || hit.interrupt;
-  const heavy = [1, 9, 12].includes(hit.weapon);
-  const weight = mob.boss >= 0 ? 0.45 : [1, 10, 17].includes(mob.kind) ? 0.73 : 1;
+  const heavy = ([WeaponId.Shotgun, WeaponId.Greatsword, WeaponId.Hammer] as number[]).includes(hit.weapon);
+  const weight =
+    mob.boss >= 0
+      ? 0.45
+      : ([EnemyId.Brute, EnemyId.SiegeBeast, EnemyId.Golem] as number[]).includes(mob.kind)
+        ? 0.73
+        : 1;
   const amount = min(1, (effect.amount ?? 0) / max(1, mob.maxHp * 0.36));
   const strength = strong
     ? 0.395
@@ -137,7 +143,7 @@ export function rememberPose(
   radius: number,
 ) {
   const scene = scenes.get(camera);
-  if (!scene || mob.kind === 20 || mob.hidden) return;
+  if (!scene || mob.kind === EnemyId.TrainingDummy || mob.hidden) return;
   const old = scene.poses.get(mob.id);
   if (!old) {
     scene.poses.set(mob.id, {
@@ -182,7 +188,7 @@ function bend(joints: (M | undefined)[], ids: number[], pivot: V, yaw: number, p
 function collapse(p: Pose, hit: Impact, t: number, spin: number) {
   const joints = p.joints.slice();
   const beast = onFourLegs(hit.kind, hit.boss);
-  const winged = hit.kind === 7 || hit.boss === 6;
+  const winged = hit.kind === EnemyId.Wyvern || hit.boss === BossId.TempestRoc;
   const reach = sin(PI * clamp(t * 1.12));
   const turn = cos(hit.yaw - p.yaw);
   const tuck = clamp(t * 1.83);
@@ -198,7 +204,7 @@ function collapse(p: Pose, hit: Impact, t: number, spin: number) {
     const side = sides[i];
     if (beast) {
       for (const hind of [false, true]) {
-        const { hip, knee } = beastLeg(hit.kind === 12, side, hind);
+        const { hip, knee } = beastLeg(hit.kind === EnemyId.AshRunner, side, hind);
         const first = (hind ? J.hind : J.leg) + i;
         const second = (hind ? J.elbow : J.knee) + i;
         const foot = (hind ? J.palm : J.ankle) + i;
@@ -216,10 +222,12 @@ function collapse(p: Pose, hit: Impact, t: number, spin: number) {
         side * (0.248 * reach - 1.067 * tuck),
       );
     } else {
-      const giant = hit.kind === 17 || hit.boss === 2 || hit.boss === 5;
+      const giant =
+        hit.kind === EnemyId.Golem || hit.boss === BossId.Millbreaker || hit.boss === BossId.MoltenColossus;
       const { shoulder, hip, knee } = limb(giant ? 1 : hit.kind, side);
       const hand = [J.arm + i, J.elbow + i, J.palm + i];
-      if (i === 0 && (hit.kind === 8 || hit.boss === 0)) hand.push(J.guard);
+      if (i === 0 && (hit.kind === EnemyId.Shieldbearer || hit.boss === BossId.CinderMarshal))
+        hand.push(J.guard);
       bend(joints, hand, shoulder, p.yaw, -turn * reach * (0.62 + side * spin * 0.27), side * 0.397 * reach);
       if (joints[J.ankle + i]) {
         bend(
@@ -258,7 +266,18 @@ export function drawFallen(stage: Stage, _snapshot: Snapshot, e: Environment, ca
     const beast = onFourLegs(hit.kind, hit.boss);
     const flight = clamp(t / 0.72);
     const arc = 1 - (1 - flight) ** 2;
-    const strong = !!f.crit || hit.weak || [1, 4, 9, 12, 14].includes(hit.weapon);
+    const strong =
+      !!f.crit ||
+      hit.weak ||
+      (
+        [
+          WeaponId.Shotgun,
+          WeaponId.RocketLauncher,
+          WeaponId.Greatsword,
+          WeaponId.Hammer,
+          WeaponId.GrenadeLauncher,
+        ] as number[]
+      ).includes(hit.weapon);
     const push = arc * motion * (boss ? 0.515 : strong ? 1.248 : 0.842) * (0.547 + 0.453 * cos(hit.pitch));
     const angle = motion * (boss ? 0.93 : beast ? 1.013 : 1.482) * flight * (1.46 - 0.46 * flight);
     const c = at(p.root, [0, 0.86, 0]);
