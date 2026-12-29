@@ -1,5 +1,5 @@
 import './style.css';
-import { updateMessage, watchRelease, type ReleaseState } from './maintenance';
+import { updateMessage, watchRelease } from './maintenance';
 import { streetScene } from './play/street';
 import { render, type ComponentType } from 'preact';
 import { batch, signal } from '@preact/signals';
@@ -186,7 +186,7 @@ async function boot() {
     return;
   }
   try {
-    const service = await watchRelease<NonNullable<typeof release.value> & ReleaseState>();
+    const service = await watchRelease();
     await updateSession();
     if (service.content !== __CONTENT__ || service.protocol !== protocol)
       throw Error('A different game version is running. Refresh after the server finishes updating.');

@@ -1,16 +1,8 @@
-import { isRelease } from './validate';
+import { isRelease, type ReleaseState } from './validate';
 import { signal } from '@preact/signals';
 import { busy, party, working } from './store';
 
 declare const __BUILD__: string;
-
-export type ReleaseState = {
-  build?: string;
-  protocol: number;
-  content: string;
-  maintenance?: 'open' | 'draining' | 'validating';
-  healthy?: boolean;
-};
 
 export const updateMessage = signal('');
 let deadline: number | undefined;
@@ -39,15 +31,15 @@ function display() {
 
 // One poll in flight per tab. A successful response for the same build after
 // a drain means cancellation or rollback. Leave the authenticated page intact.
-export function watchRelease<T extends ReleaseState>() {
-  let start!: (service: T) => void;
-  const started = new Promise<T>((resolve) => {
+export function watchRelease() {
+  let start!: (service: ReleaseState) => void;
+  const started = new Promise<ReleaseState>((resolve) => {
     start = resolve;
   });
   let current = __BUILD__;
   let failures = 0;
   let received = false;
-  function observe(next: T) {
+  function observe(next: ReleaseState) {
     received = true;
     if (!current && next.build) current = next.build;
     updating = next.maintenance === 'draining' || next.maintenance === 'validating';
@@ -84,7 +76,7 @@ export function watchRelease<T extends ReleaseState>() {
     try {
       const response = await fetch('/api/release', { cache: 'no-store', signal: AbortSignal.timeout(6000) });
       if (!response.ok) throw Error();
-      const next = await response.json();
+      const next: unknown = await response.json();
       if (!isRelease(next)) throw Error();
       observe(next);
       failures = 0;

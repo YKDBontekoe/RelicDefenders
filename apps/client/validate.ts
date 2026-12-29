@@ -20,7 +20,19 @@ export function isSession(data: unknown): data is Session | null {
     [u.isAnonymous, u.twoFactorEnabled].every((v) => v === undefined || typeof v === 'boolean')
   );
 }
-export function isRelease(data: unknown) {
+export type ReleaseState = {
+  providers: string[];
+  username: boolean;
+  passkey: boolean;
+  ice: string;
+  build?: string;
+  protocol: number;
+  content: string;
+  maintenance?: 'open' | 'draining' | 'validating';
+  healthy?: boolean;
+};
+
+export function isRelease(data: unknown): data is ReleaseState {
   return (
     fields(data) &&
     number(data.protocol) &&

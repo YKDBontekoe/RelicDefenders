@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as turn } from 'node:timers/promises';
-import type { ReleaseState } from '../apps/client/maintenance';
+import type { ReleaseState } from '../apps/client/validate';
 
 void test('release watcher tolerates outages and rollback, then reloads once per healthy build', async (t) => {
   const old = 'a'.repeat(40);
   const next = 'b'.repeat(40);
   const initial: ReleaseState = {
+    providers: [],
+    passkey: false,
+    username: true,
+    ice: '',
     build: old,
     protocol: 6,
     content: 'same',
