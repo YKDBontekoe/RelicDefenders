@@ -78,11 +78,12 @@ void test('relay budgets are separate, bounded and reset without starving moveme
   for (let i = 0; i < 60; i++) assert.ok(quota.allow('i', 1000));
 });
 void test('the built game and web image agree on page policy and restrict socket paths', () => {
-  const policy = pagePolicy('https://game.example');
-  assert.match(policy, /form-action 'self'/);
-  assert.ok(
-    readFileSync('infra/Webfile', 'utf8').replace('{http.request.host}', 'game.example').includes(policy),
-  );
+  const web = readFileSync('infra/Webfile', 'utf8');
+  for (const authority of ['game.example', 'localhost:48443']) {
+    const policy = pagePolicy('https://' + authority);
+    assert.match(policy, /form-action 'self'/);
+    assert.ok(web.replace('{http.request.hostport}', authority).includes(policy));
+  }
   for (const file of ['infra/Caddyfile', 'infra/release/Caddyfile']) {
     const source = readFileSync(file, 'utf8');
     assert.match(source, /Strict-Transport-Security/);
