@@ -1,13 +1,33 @@
 import type { Receipt } from '../../../../packages/contracts';
 import type { PrivateState } from '../../../../packages/sim/types';
-import { currencies, rollQuality, salvageAmounts, type Profile } from '../../../../packages/progression';
+import {
+  currencies,
+  dropExtras,
+  portalBonus,
+  rollQuality,
+  salvageAmounts,
+  type Profile,
+} from '../../../../packages/progression';
 
-function gains(before: number[], after: number[]) {
-  return after.flatMap((n, id) => (n > before[id] ? [{ id, amount: n - before[id] }] : []));
+function amounts(values: number[]) {
+  return values.flatMap((amount, id) => (amount > 0 ? [{ id, amount }] : []));
 }
 
-/** Private secured totals survive reconnects. A complete pair of profiles also
- * captures side rolls, portal bonuses and automatic salvage at settlement. */
+/** Only use committed private rolls. Bag salvage, claims and market payouts
+ * can all change the same balances while the mission is in progress. */
+function extras(p: Profile, difficulty: number, drops: PrivateState['banked'], materials: number[]) {
+  const eggs = p.eggs.map(() => 0);
+  const signatures = new Set(p.items.filter((g) => g.unique >= 0).map((g) => g.sourceDrop));
+  const runes = [];
+  for (const drop of drops) {
+    const side = dropExtras(drop, difficulty, !!drop.roll?.signature || signatures.has(drop.id));
+    materials[drop.map] += side.materials;
+    if (side.egg >= 0) eggs[side.egg]++;
+    if (side.rune >= 0) runes.push({ id: drop.id, kind: side.rune, level: 1 });
+  }
+  return { materials: amounts(materials), eggs: amounts(eggs), runes };
+}
+
 export function runRewards(
   run: string,
   current: Profile,
@@ -40,21 +60,25 @@ export function runRewards(
         a.id.localeCompare(b.id),
     );
   const recycled = p.recycled?.run === run ? p.recycled : undefined;
+  const materials = p.materials.map(() => 0);
   const salvage = { count: 0, essence: 0, crystals: 0 };
   for (const item of recycled?.items ?? []) {
     const amounts = salvageAmounts(item.tier);
     salvage.count += item.count;
     salvage.essence += amounts.essence * item.count;
     salvage.crystals += amounts.crystals * item.count;
+    materials[item.region] += amounts.quantity * item.count;
   }
   const total = (key: 'xp' | 'count' | (typeof currencies)[number]) =>
     secured ? (secured[key] ?? 0) : receipts.reduce((sum, r) => sum + (r[key] ?? 0), 0);
+  const gold = receipts.reduce((sum, r) => sum + portalBonus(p, r.gold), 0);
   const money = currencies.flatMap((key) => {
-    const base = total(key) + (key === 'essence' || key === 'crystals' ? salvage[key] : 0);
-    const amount = Math.max(base, prior ? (p.money[key] ?? 0) - (prior.money[key] ?? 0) : 0);
+    const amount =
+      total(key) + (key === 'gold' ? gold : key === 'essence' || key === 'crystals' ? salvage[key] : 0);
     return amount ? [{ key, amount }] : [];
   });
-  const oldRunes = new Set(prior?.runes.map((r) => r.id));
+  const count = Math.max(total('count'), gear.length + salvage.count);
+  const unreceipted = total('gold') - receipts.reduce((sum, r) => sum + r.gold, 0);
   return {
     entry,
     prior,
@@ -64,11 +88,13 @@ export function runRewards(
     money,
     salvaged: salvage.count,
     xp: total('xp'),
-    count: Math.max(total('count'), gear.length + salvage.count),
+    count,
     lost: secured?.lost ?? 0,
-    materials: prior ? gains(prior.materials, p.materials) : [],
-    eggs: prior ? gains(prior.eggs, p.eggs) : [],
-    runes: prior ? p.runes.filter((r) => !oldRunes.has(r.id)) : [],
+    ...(entry && prior
+      ? extras(p, entry.difficulty, info?.banked ?? [], materials)
+      : { materials: [], eggs: [], runes: [] }),
+    partialDrops: count > bank.size,
+    partialGold: portalBonus(p, unreceipted) > 0,
     bosses: [...new Set(info?.banked.filter((l) => l.source === 'boss' && l.boss >= 0).map((l) => l.boss))],
   };
 }

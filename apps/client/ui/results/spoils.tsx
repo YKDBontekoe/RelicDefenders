@@ -43,6 +43,8 @@ function Materials({ rewards }: { rewards: RunRewards }) {
       ))}
       {!prior ? (
         <small>Material changes are unavailable without a starting inventory.</small>
+      ) : rewards.partialDrops ? (
+        <small>Only recent drops and automatic salvage are included here.</small>
       ) : (
         !materials.length && !eggs.length && !runes.length && <small>No new materials, eggs or runes.</small>
       )}

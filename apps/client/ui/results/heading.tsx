@@ -69,8 +69,16 @@ export function MissionHeading({ s, result, seconds, banner, wave }: HeadingProp
   );
 }
 
-export function Milestones({ rewards }: { rewards: RunRewards }) {
-  const { entry, prior, bosses, lost } = rewards;
+function defeatedBosses(rewards: RunRewards, s: Snapshot) {
+  const bosses = new Set(rewards.bosses);
+  // The regional boss is part of every finite finale, even when its loot stays on the ground.
+  if (rewards.entry?.result === 'victory' && s.wave === s.waves && s.bossCount) bosses.add(s.map);
+  return [...bosses];
+}
+
+export function Milestones({ rewards, s }: { rewards: RunRewards; s: Snapshot }) {
+  const { entry, prior, lost } = rewards;
+  const bosses = defeatedBosses(rewards, s);
   const previous = entry && prior?.bests[[entry.map, entry.mode, entry.difficulty].join('-')];
   const best =
     entry &&
@@ -153,9 +161,11 @@ export function Banked({ rewards }: { rewards: RunRewards }) {
         {rewards.entry ? 'Banked' : 'Saving…'}
       </h3>
       <Coins rewards={rewards} />
+      {rewards.partialGold && <span>Some Portal bonuses unavailable</span>}
       {rewards.materials.map(({ id, amount }) => (
         <span key={id}>
           <Gem />+{fmt(amount)} {regions[id]}
+          {rewards.partialDrops && ' (partial)'}
         </span>
       ))}
       {!!rewards.lost && (

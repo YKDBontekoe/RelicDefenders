@@ -197,7 +197,7 @@ function RunResults({ s }: { s: Snapshot }) {
           <div class="rdMapColumn">
             <MissionHeading {...heading} />
             <Battlefield s={s} player={person} kind={kind} />
-            <Milestones rewards={rewards} />
+            <Milestones rewards={rewards} s={s} />
           </div>
           <div class="rdCombat">
             <div class="rdCombatScroll scroll">

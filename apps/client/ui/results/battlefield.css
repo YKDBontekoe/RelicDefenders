@@ -141,12 +141,19 @@
   pointer-events: none;
   z-index: 3;
 }
+/* The shared canvas extends behind the gutters when the field is zoomed. */
+.rdMapColumn > .rdHeading,
+.rdMapColumn > .rdMilestones,
+.rdMapLegend {
+  background: var(--rd-dark);
+  box-shadow: 0 0 0 100vw var(--rd-dark);
+  clip-path: inset(0 -100vw);
+}
 .rdMapLegend {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
-  background: linear-gradient(transparent, #051321e6);
 }
 .rdMapLegend button {
   font: 500 var(--text-label) var(--cond);

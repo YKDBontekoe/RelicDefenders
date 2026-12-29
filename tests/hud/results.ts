@@ -209,6 +209,9 @@ async function checkReveal(p: Page) {
   const id = 'animation';
   data.state.config.runId = id;
   data.owner.records[0].runId = id;
+  // The regional boss still counts if the designated drop is absent from the private window.
+  data.state.bossCount = 1;
+  data.info.banked = data.info.banked.filter((l) => l.boss < 0);
   const action = (name: string) => p.getByRole('button', { name, exact: true });
   await p.setViewportSize({ width: 1280, height: 720 });
   const pending = structuredClone(data);
@@ -237,6 +240,7 @@ async function checkReveal(p: Page) {
   await settled;
   assert.match(await p.locator('.rdXpHero').innerText(), /105 \/ 180 XP/);
   await action('Overview').click();
+  assert.match(await p.locator('.rdMilestones').innerText(), /Cinder Marshal defeated/);
   await action('XP & Loot').click();
   assert.equal(await action('Skip XP animation').count(), 0);
   assert.match(await p.locator('.rdXpHero').innerText(), /105 \/ 180 XP/);

@@ -4,6 +4,34 @@ import { runRewards } from '../apps/client/ui/results/rewards';
 import { applyReward, RoomId, salvageAmounts } from '../packages/progression';
 import { drop, fixture, reward } from './progress.fixture';
 
+void test('Mid-mission bag salvage and unrelated deposits never count as mission rewards', () => {
+  const { p, ctx, act } = fixture();
+  p.home.rooms[RoomId.PortalChamber] = 2;
+  const old = drop(p, { id: ctx.uuid(), minimum: 2, source: 'enemy' });
+  applyReward(p, reward(p, { result: 'pickup', loot: [old] }), ctx);
+  const before = structuredClone(p);
+  const item = p.items.find((i) => i.sourceDrop === old.id)!;
+  act({ type: 'salvage', items: [item.id], revision: p.revision });
+  assert.ok(p.money.essence > before.money.essence);
+  assert.ok(p.materials[0] > before.materials[0]);
+  p.money.gold += 500;
+  p.eggs[0]++;
+  const first = reward(p, { result: 'checkpoint', key: 'first', gold: 30, loot: [] });
+  const last = reward(p, { result: 'defeat', gold: 30, loot: [] });
+  applyReward(p, first, ctx);
+  applyReward(p, last, ctx);
+  const receipts = [first, last].map((r) => ({ ...r, count: 0 }));
+  const secured = { gold: 60, essence: 30, crystals: 4, valor: 6, xp: 700, count: 0, lost: 0 };
+  const summary = runRewards(last.config.runId, p, before, p, { banked: [], secured }, receipts);
+  assert.equal(summary.money.find((m) => m.key === 'gold')?.amount, 62);
+  assert.equal(summary.money.find((m) => m.key === 'essence')?.amount, secured.essence);
+  assert.deepEqual(summary.materials, []);
+  assert.deepEqual(summary.eggs, []);
+  const resumed = runRewards(last.config.runId, p, null, p, { banked: [], secured }, receipts.slice(1));
+  assert.ok(resumed.partialGold);
+  assert.equal(resumed.money.find((m) => m.key === 'gold')?.amount, 61);
+});
+
 void test('Reports retain the saved award after spending, clearing and receiving unrelated inventory', () => {
   const { p, ctx } = fixture();
   p.home.rooms[RoomId.PortalChamber] = 2;
@@ -86,6 +114,7 @@ void test('The gear list includes older checkpoint drops and orders signatures b
   ];
   const summary = runRewards(r.config.runId, p, before, p, { banked: r.loot.slice(2) }, receipts);
   assert.equal(summary.xp, r.xp + 50);
+  assert.ok(summary.partialDrops);
   assert.deepEqual(summary.gear, [items[2], items[1], items[0]]);
   assert.deepEqual(
     p.items.filter((i) => i.sourceDrop),
