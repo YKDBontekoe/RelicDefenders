@@ -193,11 +193,18 @@ export function tickZones(a: Arena) {
  * schedule impacts after their visible warnings.
  */
 export function tickMap(a: Arena) {
-  const w = a.world;
-  if (w.map === RegionId.BrasswaterMill) {
+  regionalHazards[a.world.map]?.(a, a.world);
+}
+
+type RegionalHazard = (a: Arena, w: Arena['world']) => void;
+const regionalHazards: CatalogTable<typeof RegionId, RegionalHazard | null> = {
+  [RegionId.Headquarters]: null,
+  [RegionId.EmberfallKeep]: null,
+  [RegionId.VerdantRuins]: null,
+  [RegionId.BrasswaterMill]: (a, w) => {
     for (const e of a.foes)
       if (
-        Math.max(Math.abs(e.view.x), Math.abs(e.view.z)) <= innerBounds(2) &&
+        Math.max(Math.abs(e.view.x), Math.abs(e.view.z)) <= innerBounds(RegionId.BrasswaterMill) &&
         (Math.abs(Math.abs(e.view.x) - 7) < 3 || (!a.scene.indoor && Math.abs(e.view.z + 2) < 2.8))
       )
         e.wet = 85;
@@ -212,59 +219,72 @@ export function tickMap(a: Arena) {
           if (Math.abs(e.view.x - x) < 2.4 && Math.abs(e.view.z) < 10) hit(a, attack, e, 32);
       }
     }
-  }
-  if (w.map === RegionId.LanternQuarry && a.waveTime % 210 === 1) {
-    const x = w.state & 1 ? 10 : -10,
-      op = operator(a);
-    if (!op) return;
-    const start = point(x, 20);
-    const end = point(x, -12);
-    a.fx('wedge', start, 1.7, 34, { to: end, text: 'Ore cart' });
-    a.after(34, () => {
-      a.fx('strike', start, 1.4, 28, { to: end });
-      const attack = naturalAttack(op, start);
-      attack.stun = 28;
-      for (const e of a.foes)
-        if (Math.abs(e.view.x - x) < 2.9 && e.view.z >= -12 && e.view.z < 20) hit(a, attack, e, 195);
-    });
-  }
-  if (w.map === RegionId.FrostveilPass && w.state & 1 && a.tick - a.lastControl === 300)
-    a.announce('Vents close in 5 s. Ice will redirect the mountain lanes.');
-  if (w.map === RegionId.FrostveilPass && w.state & 1 && a.tick - a.lastControl >= 450) setState(a, 0);
-  if (w.map === RegionId.AshenFoundry)
+  },
+  [RegionId.LanternQuarry]: (a, w) => {
+    if (a.waveTime % 210 === 1) {
+      const x = w.state & 1 ? 10 : -10,
+        op = operator(a);
+      if (!op) return;
+      const start = point(x, 20);
+      const end = point(x, -12);
+      a.fx('wedge', start, 1.7, 34, { to: end, text: 'Ore cart' });
+      a.after(34, () => {
+        a.fx('strike', start, 1.4, 28, { to: end });
+        const attack = naturalAttack(op, start);
+        attack.stun = 28;
+        for (const e of a.foes)
+          if (Math.abs(e.view.x - x) < 2.9 && e.view.z >= -12 && e.view.z < 20) hit(a, attack, e, 195);
+      });
+    }
+  },
+  [RegionId.FrostveilPass]: (a, w) => {
+    if (w.state & 1 && a.tick - a.lastControl === 300)
+      a.announce('Vents close in 5 s. Ice will redirect the mountain lanes.');
+    if (w.state & 1 && a.tick - a.lastControl >= 450) setState(a, 0);
+  },
+  [RegionId.AshenFoundry]: (a, w) => {
     for (const e of a.foes)
       if (flood(a, e)) {
         e.wet = 48;
-        if (Math.abs(e.view.x) >= 4 && Math.abs(e.view.x) <= innerBounds(5) && Math.abs(e.view.z) < 10)
+        if (
+          Math.abs(e.view.x) >= 4 &&
+          Math.abs(e.view.x) <= innerBounds(RegionId.AshenFoundry) &&
+          Math.abs(e.view.z) < 10
+        )
           e.slow = 35;
         if (e.view.boss === BossId.MoltenColossus && e.view.phase === 2 && e.exposed <= 0)
           expose(a, e, 210, 'Shell cooled');
       }
-  if (w.map === RegionId.GalehookIsles)
+  },
+  [RegionId.GalehookIsles]: (a, w) => {
     for (const e of a.foes) if (e.view.flying && Number(e.view.x > 0) === (w.state & 1)) e.slow = 55;
-  if (w.map === RegionId.HollowObservatory)
+  },
+  [RegionId.HollowObservatory]: (a, w) => {
     for (const e of a.foes) if (Number(e.view.x > 0) === (w.state & 1)) e.reveal = 35;
-  if (w.map === RegionId.CrownOfChains && a.waveTime % 480 === 330) a.announce('Lifts swap in 5 s.');
-  if (w.map === RegionId.CrownOfChains && a.waveTime % 480 === 0 && w.liftStep == null)
-    setState(a, w.state ^ 1);
-  // A breach reinforces the scheduled wave. Its own summons cannot sustain
-  // an infinite wave when the outer road takes longer than nine seconds.
-  if (
-    w.map === RegionId.RiftNexus &&
-    w.state !== 0 &&
-    w.state !== 3 &&
-    a.waveTime % 270 === 0 &&
-    (w.toSpawn > 0 || a.foes.some((e) => !e.bonusSpawn && e.view.hp > 0))
-  ) {
-    const lane = Math.floor(a.roll() * a.scene.lanes.length);
-    const p = innerGate(w.map, a.scene.lanes[lane]);
-    a.fx('portal', p, 2.1, 55, { hostile: true, text: 'Unstable route' });
-    a.after(50, () => {
-      if (a.world.state !== 0 && a.world.state !== 3 && a.foes.length < 220)
-        spawn(a, EnemyId.RiftMage, lane, -1, false, p, true);
-    });
-  }
-}
+  },
+  [RegionId.CrownOfChains]: (a, w) => {
+    if (a.waveTime % 480 === 330) a.announce('Lifts swap in 5 s.');
+    if (a.waveTime % 480 === 0 && w.liftStep == null) setState(a, w.state ^ 1);
+  },
+  [RegionId.RiftNexus]: (a, w) => {
+    // A breach reinforces the scheduled wave. Its own summons cannot sustain
+    // an infinite wave when the outer road takes longer than nine seconds.
+    if (
+      w.state !== 0 &&
+      w.state !== 3 &&
+      a.waveTime % 270 === 0 &&
+      (w.toSpawn > 0 || a.foes.some((e) => !e.bonusSpawn && e.view.hp > 0))
+    ) {
+      const lane = Math.floor(a.roll() * a.scene.lanes.length);
+      const p = innerGate(w.map, a.scene.lanes[lane]);
+      a.fx('portal', p, 2.1, 55, { hostile: true, text: 'Unstable route' });
+      a.after(50, () => {
+        if (a.world.state !== 0 && a.world.state !== 3 && a.foes.length < 220)
+          spawn(a, EnemyId.RiftMage, lane, -1, false, p, true);
+      });
+    }
+  },
+};
 
 type BossEvent = (a: Arena, e: EnemyState, v: EnemyState['view']) => void;
 interface Encounter {
