@@ -546,6 +546,7 @@ export class Arena {
         | 'ability'
         | 'pet'
         | 'casterSlot'
+        | 'mobility'
         | 'cast'
         | 'heading'
         | 'width'
@@ -595,6 +596,16 @@ export class Arena {
   }
   addShot(s: Shell) {
     this.projectiles.add(s);
+  }
+  /** Attach sparse, public visual timers only on the outgoing frame. A
+   * reconnect can show a root even when the initial burst is long gone. */
+  statusCues(frame: Snapshot) {
+    for (const enemy of this.foes) {
+      const v = enemy.view;
+      if (v.hidden || v.hp <= 0) continue;
+      if (enemy.rooted > 0) (frame.rootedUntil ??= {})[v.id] = this.tick + enemy.rooted;
+      if (enemy.marked > 0) (frame.markedUntil ??= {})[v.id] = this.tick + enemy.marked;
+    }
   }
   clearTrainingTargets() {
     this.enemies.clear();

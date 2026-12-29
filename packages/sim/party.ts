@@ -295,6 +295,7 @@ export function changeHero(a: Arena, m: Member, slot: number) {
   hero.block = false;
   hero.draw = 0;
   p.active = slot;
+  delete p.traversal;
   p.swap = a.inBattle ? 30 * HZ : 0;
   m.combo = 0;
   m.comboEnd = 0;

@@ -577,7 +577,7 @@ fn clarity(eye:vec3f,depth:f32)->f32{
     let smoke=1.-smoothstep(.09,.85,h);
     let edge=1.-smoothstep(.61,1.,r);
     let color=albedo*(.07+.58*smoke+2.31*hot)+vec3f(.45*hot*hot);
-    return vec4f(color,f.tint.a*edge*smoke*smoothstep(.96,2.93,dep));
+    return vec4f(color,f.tint.a*edge*smoke*smoothstep(.96,2.93,dep)*clarity(eye,dep));
   }
   if(id==${Mat.Cinder}u){
     // Sample in the meteor's rotating frame so its molten seams stay
@@ -1310,7 +1310,7 @@ fn occlude(delta:f32,scale:f32)->f32 {
    let off=vec2f(cos(rad),sin(rad))*texel*(5.+f32(i)*1.8);
    light+=glow(q+off)*.0875;
  }
- c=(c+light*select(.42,.16,low))*u.ambient.w;
+ c=(c+light*select(.42,.16,low)*u.sightCount.y)*u.ambient.w;
  let radial=length((q-.5)*1.42);
  c*=1.-.33*smoothstep(.42,1.04,radial);
  let dialogue=u.presentation.x;

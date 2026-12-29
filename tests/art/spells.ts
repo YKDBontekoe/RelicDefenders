@@ -3,6 +3,8 @@ import type { Anchor } from '../../apps/client/render/actors/arms';
 import { T } from '../../apps/client/render/core/sculpt';
 import { point } from '../../packages/content/layout';
 import { Mission } from '../../packages/sim';
+import { enqueue, readInput } from '../../packages/sim/input';
+import type { Mobility } from '../../packages/sim/types';
 import { cast } from '../../packages/sim/abilities';
 import { active, Arena, still } from '../../packages/sim/arena';
 import { ageEnemy } from '../../packages/sim/damage';
@@ -53,11 +55,68 @@ function fightFrames() {
   }
 }
 
+export const moves = ['airDash', 'wallRun', 'glide', 'grapple', 'slam', 'teleport'] satisfies Mobility[];
+
+function travelFrames(key: string, skill: Mobility) {
+  const a = new Arena(config({ runId: 'vfx-' + key }));
+  try {
+    const build = basicHero(3);
+    build.mobility = [skill];
+    const m = addPlayer(a, 'ranger', 'Archer', [build, basicHero(0)]);
+    const p = m.view;
+    const hook = skill === 'grapple',
+      wall = skill === 'wallRun',
+      blink = skill === 'teleport';
+    const yaw = hook ? Math.PI / 2 : 0;
+    const start = wall ? point(9.56, -21, 2.1) : hook ? point(1, -16.2) : point(2, -13, blink ? 0 : 4.7);
+    Object.assign(p, start, { yaw, grounded: hook || blink });
+    a.world.phase = 'combat';
+    a.world.effects.length = 0;
+    const frames: CombatView[] = [];
+    for (let t = -8; t <= 43; t++) {
+      a.world.tick = 100 + t;
+      if (t >= 0) {
+        const held = t === 0 || ((wall || skill === 'glide') && t < 24);
+        const input = {
+          seq: t + 1,
+          x: 0,
+          z: blink ? 0 : 1,
+          yaw,
+          pitch: hook ? 0.34 : 0,
+          moveSkill: held ? skill : undefined,
+        };
+        if (!enqueue(a, p.id, input)) throw Error('Rejected movement fixture');
+        readInput(a, m);
+        a.sweep();
+      }
+      frames.push({
+        mode: 'mission',
+        snapshot: structuredClone(a.world),
+        me: p.id,
+        yaw: yaw + (wall ? 0.32 : hook ? -0.26 : blink ? 1.09 : 0.66),
+        pitch: hook ? 0.14 : -0.22,
+        distance: blink ? 8 : 5.7,
+        fov: 61,
+        effectQuality: 'high',
+        smoothing: 0,
+        lowEffects: key.includes('low'),
+        reducedMotion: key.includes('still'),
+      });
+    }
+    return frames;
+  } finally {
+    a.dispose();
+  }
+}
+
 /** Reproducible casts with real targeting, effects, damage and delayed actions.
  * Hold the spawn queue and enemy movement so captures stay aligned. Call
  * initPhysics once before constructing a sequence. Tick zero is the cast. */
 export function spellFrames(key: string) {
   if (key === 'battle') return fightFrames();
+  const move = moves[Number(key.match(/move(\d+)/)?.[1])];
+  if (move) return travelFrames(key, move);
+  const pet = Number(key.match(/pet(\d+)/)?.[1] ?? -1);
   const skill = Number(key.match(/spell(\d+)/)?.[1] ?? 4);
   const weapon = Number(key.match(/weapon(\d+)/)?.[1] ?? -1);
   const alt = key.includes('alt');
@@ -79,6 +138,7 @@ export function spellFrames(key: string) {
   try {
     const party = ids.map((id, i) => {
       const hero = basicHero(weapon >= 0 ? 5 : id >= 24 ? id - 24 : Math.floor(id / 4));
+      if (pet >= 0) hero.pet = { id: pet, stage: 2, rare: false, accessory: 0 };
       if (weapon >= 0) hero.weapons[0] = { id: weapon };
       const m = addPlayer(a, 'p' + i, 'Defender ' + i, [hero]);
       const offset = [0, -2.2, 2.2, -4.4, 4.4, -3.4, 3.4, -1.2][i];
@@ -131,15 +191,17 @@ export function spellFrames(key: string) {
           if (weapon === 5 && !alt) active(m).draw = 22;
           fire(a, m, { ...still(m.view), [alt && weapon !== 14 ? 'alt' : 'fire']: true });
         } else {
-          const reason = cast(a, m, ids[i] >= 24 ? 4 : ids[i] % 4);
+          const reason = cast(a, m, pet >= 0 ? 5 : ids[i] >= 24 ? 4 : ids[i] % 4);
           if (reason) throw Error(reason);
         }
       }
       projectiles(a);
       a.sweep();
+      const snapshot = structuredClone(a.world);
+      a.statusCues(snapshot);
       frames.push({
         mode: 'mission',
-        snapshot: structuredClone(a.world),
+        snapshot,
         me: spectator?.view.id ?? party[0].view.id,
         distance: inside ? 1.8 : key.includes('near') ? 2.9 : key.includes('far') ? 8.6 : 4.7,
         fov: 61,
@@ -168,6 +230,7 @@ export function replaySockets(view: CombatView) {
         hand: [p.x + 0.28, 1.2, p.z + 0.2],
         palm: [p.x - 0.29, 1.4, p.z + 0.47],
         head: [p.x, 1.7, p.z],
+        pet: [p.x - 1.42, p.y + 1.12, p.z + 0.36],
         weaponPose: T(),
       },
     ]),
@@ -175,6 +238,14 @@ export function replaySockets(view: CombatView) {
 }
 
 export function assignCasts(anchors: Map<string, Anchor>, frame: CombatView) {
-  for (const [owner, anchor] of anchors)
-    anchor.cast = frame.snapshot.effects.find((f) => f.owner === owner && f.kind === 'summon')?.id;
+  for (const [owner, anchor] of anchors) {
+    const player = frame.snapshot.players.find((p) => p.id === owner);
+    anchor.cast = anchor.petCast = undefined;
+    for (const f of frame.snapshot.effects) {
+      if (f.owner !== owner || f.kind !== 'summon') continue;
+      if (f.pet == null) anchor.cast = f.id;
+      else if (player?.active === f.casterSlot && player?.deck[player.active]?.pet === f.pet)
+        anchor.petCast = f.id;
+    }
+  }
 }

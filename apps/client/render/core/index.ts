@@ -110,6 +110,8 @@ export function bindRenderer(
       focus,
       dialogue: camera.dialogueBlend,
       still: view.reducedMotion,
+      flash: view.reducedMotion ? 0 : clamp(view.screenFlash ?? 1),
+      bloom: clamp(view.bloom ?? 1),
       gpuFrameMs: stage.engine.gpuFrameTimeMs,
       touch: touch.matches,
     };

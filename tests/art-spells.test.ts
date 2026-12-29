@@ -3,11 +3,10 @@ import { test } from 'node:test';
 import { decode, encode } from '@msgpack/msgpack';
 import { actor } from '../apps/client/render/actors/actors';
 import { Director } from '../apps/client/render/core/camera';
-import { AdaptiveQuality, budgets, intensity } from '../apps/client/render/core/combat-budget';
+import { AdaptiveQuality, intensity } from '../apps/client/render/core/combat-budget';
 import { forms } from '../apps/client/render/core/combat-shapes';
-import { EffectPass } from '../apps/client/render/core/effects';
-import { DAY, type Environment, type Stage } from '../apps/client/render/core/pipeline';
-import { ID, T, type M, type V } from '../apps/client/render/core/sculpt';
+import { recorder } from './art/spell-recorder';
+import { ID, T, type V } from '../apps/client/render/core/sculpt';
 import { boundary, surfaceAt } from '../apps/client/render/core/surface-response';
 import { applyDelta, delta, type Patch } from '../packages/contracts/patch';
 import { impactOf } from '../packages/content/impact';
@@ -20,58 +19,6 @@ import { spellFrames, type CombatView } from './art/spells';
 import { basicHero, config } from './sim.fixture';
 
 await initPhysics();
-
-function recorder() {
-  const lens = new Director();
-  const effects = new EffectPass();
-  const pass = effects.combat;
-  const rows: { key: string; m: M; color: number; alpha: number }[] = [];
-  let lights = 0;
-  let fields = 0;
-  const stage: Stage = {
-    draw(key, _model, m = ID, color = 0xffffff, alpha = 1) {
-      assert.ok(m.every(Number.isFinite) && Number.isFinite(alpha) && Number.isFinite(color), key);
-      rows.push({ key, m: [...m], color, alpha });
-    },
-    light(p, c, r, b = 1) {
-      assert.ok([...p, c, r, b].every(Number.isFinite));
-      lights++;
-    },
-    field() {
-      fields++;
-      return true;
-    },
-  };
-  const env: Environment = { time: 0, camera: lens, dt: 1 / 30, mood: DAY, resolution: 1, low: false };
-  function render(view: CombatView, width = 1280, height = 720, inside = false) {
-    env.low = !!view.lowEffects;
-    env.still = view.reducedMotion;
-    const t = view.snapshot.tick;
-    lens.update(view, width, height, env.dt);
-    if (inside) lens.eye = [2, 0.87, -3.4];
-    rows.length = lights = fields = 0;
-    pass.begin(stage, lens, view, env, t);
-    effects.draw(stage, lens, view, env, t, new Map(), new Map(), pass);
-    const s = pass.stats,
-      limit = budgets[s.quality];
-    for (const key of [
-      'instances',
-      'lights',
-      'particles',
-      'debris',
-      'triangles',
-      'screen',
-      'marks',
-      'blasts',
-      'draws',
-    ] as const)
-      assert.ok(s[key] <= limit[key], key + ' exceeded at ' + t);
-    assert.ok(s.bufferBytes < limit.mib * 1024 * 1024);
-    assert.equal(s.lights, lights);
-    return { rows: rows.slice(), fields, stats: { ...s } };
-  }
-  return { render, pass, stage, env, lens };
-}
 
 await test('The moving first wave casts while firing and renders confirmed kills without touching the mission', () => {
   const views = spellFrames('battle');

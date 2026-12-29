@@ -47,6 +47,8 @@ These are the defaults. The game continues while you're reading menus, including
 
 On the second jump, your hero flips in the direction you are moving. A diagonal uses the stronger input. A stationary jump turns forward. You can keep steering, aiming, shooting and casting through the turn. **Reduced motion** keeps the hero upright.
 
+Unlocked movement skills have their own cues. Air dash leaves two feather trails, wall run puts golden footholds under your boots and glide unfolds a pair of sails. A grapple line anchors to the ledge you caught. Teleport marks where you left and where you arrived. Slam throws up fragments when you land.
+
 ### Keyboard and mouse
 
 | Action                                    | Controls                                                              |
@@ -331,6 +333,10 @@ New heroes start with **Aura** and **Trail** set to **Off**. Each [regional boss
 | Alchemist | Use launchers to cover a wide area. Elemental hits and reactions generate Catalysts.         |
 
 When playing Arcanist, look for the ice spires of **Hoarfrost**, the branches of **Forked Spark**, the gold beam of **Sun Prism** and the inward spiral of **Singularity**. **Falling Star** freezes the ground first. The meteor hits a little under a second later. Faint broken edges show the reach of your attack. Enemy warnings remain red. **Reduced effects** keeps the main shapes and cuts down on debris. **Reduced motion** holds the meteor above the impact point until it lands.
+
+Vanguard’s **Citadel** raises golden battlements. The Engineer’s **Sky battery** turns above its target and fires twelve times. Huntress vines wrap around rooted enemies. The Reaper’s **Night parade** calls in spirits, and the Alchemist’s **Transmutation** changes element with each burst. Watch your companion when you give a command. The dragon breathes fire and the wolf starts a chain of lightning.
+
+In **Settings → Graphics → Combat effects**, choose **Auto**, **Low**, **Medium** or **High**. You can adjust friendly effects, particle density, camera shake, screen flash and bloom separately. **Reduced effects** locks quality to Low until you turn it off. **Reduced motion** stops camera shake and holds the main spell shapes steady. Even at minimum intensity, friendly attacks keep a visible cue. These preferences stay on this device.
 
 Open **Skills** with **K**. Your hero starts at the center of one connected tree. You have six points at level 1 and gain one per level through level 100. Start with **Vigor** for health, **Arcanum** for abilities, **Siegecraft** for defenses, **Swift step** for movement, **Blood oath** for weapon damage or **Runesmith** for elemental damage. You can mix all six.
 

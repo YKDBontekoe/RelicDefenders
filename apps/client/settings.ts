@@ -103,6 +103,12 @@ export const padDefaults = [
 export const defaultSettings = {
   scale: 1,
   lowEffects: false,
+  effectQuality: 'auto' as 'auto' | 'low' | 'medium' | 'high',
+  friendlyEffects: 100,
+  particleDensity: 100,
+  cameraShake: 100,
+  screenFlash: 100,
+  bloom: 100,
   multisample: true,
   steady: false,
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -147,6 +153,7 @@ const limits: Record<string, [number, number]> = {
   deadzone: [0.02, 0.4],
 };
 function validPreference(name: string, value: string | number | boolean) {
+  if (name === 'effectQuality' && !['auto', 'low', 'medium', 'high'].some((v) => v === value)) return false;
   if (name === 'hudAspect' && !aspects.some((option) => option === value)) return false;
   if (name === 'layout' && !['Auto', 'Xbox', 'PlayStation'].some((option) => option === value)) return false;
   if (name === 'shoulder' && ![-1, 0, 1].some((option) => option === value)) return false;

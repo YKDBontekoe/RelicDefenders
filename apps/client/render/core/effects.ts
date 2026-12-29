@@ -1,3 +1,7 @@
+import { landing, travel } from './traversal';
+import { commandEffect } from './companion-commands';
+import { pets } from '../../../../packages/content/pets';
+import { heroSpell, sustained } from './hero-spells';
 import { arcanist, arcanistSkill } from './arcanist';
 import { CombatBudget, intensity } from './combat-budget';
 import { detonate, weaponAction } from './detonation';
@@ -454,14 +458,21 @@ function portal(
   }
 }
 
+function movementCue(f: Effect) {
+  return f.weapon == null && (f.mobility === 'slam' || f.kind === 'jump' || f.kind === 'dash');
+}
 function directed(f: Effect) {
   if (f.hostile) return false;
   return (
     f.kind === 'explosion' ||
+    (f.kind === 'shock' && f.mobility === 'slam') ||
+    f.kind === 'jump' ||
+    f.kind === 'dash' ||
     (f.ultimate != null && !!abilities[f.ultimate]?.ultimate) ||
-    arcanistSkill(f.ability) ||
+    (f.pet != null && !!pets[f.pet]) ||
+    (f.ability != null && !!abilities[f.ability] && !abilities[f.ability].ultimate) ||
     (f.kind === 'shock' && f.cueKind != null) ||
-    (f.weapon != null && (f.kind === 'dash' || f.kind === 'shield' || f.kind === 'mark'))
+    (f.weapon != null && (f.kind === 'shield' || f.kind === 'mark'))
   );
 }
 function critical(f: Effect) {
@@ -540,10 +551,13 @@ export class EffectPass {
     this.anchors = anchors;
     this.time = time;
     this.low = low;
+    travel(pass, view, anchors, true);
     this.drawPrioritized(pass, tick);
+    travel(pass, view, anchors, false);
+    sustained(pass, view);
     for (const s of snap.projectiles)
       projectile(
-        s.hostile ? stage : pass.source(s.owner === view.me ? 0.5 : 0.25),
+        s.hostile ? stage : pass.source(s.owner === view.me ? 0.5 : 0.25, 1, s.owner !== view.me),
         lens,
         s,
         time,
@@ -554,7 +568,9 @@ export class EffectPass {
       if (directed(f) || tick < f.start) continue;
       const k = eventTime(f, tick);
       if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
-      this.stage = critical(f) ? stage : pass.source(intensity(f, view.me));
+      this.stage = critical(f)
+        ? stage
+        : pass.source(intensity(f, view.me), 1, f.owner !== view.me || f.tower != null);
       this.prepare(f, k, mounts);
       this.event(f, k);
     }
@@ -569,28 +585,36 @@ export class EffectPass {
       if (!f) continue;
       const k = eventTime(f, tick);
       const ability = f.ultimate ?? f.ability;
-      if (arcanistSkill(ability)) {
-        const anchor = f.owner ? anchors.get(f.owner) : undefined;
-        const root = f.kind === 'summon' ? f.id : f.cast;
-        arcanist(pass.source(0.5), f, k, root != null && anchor?.cast === root ? anchor : undefined);
-        if (
-          f.ultimate === AbilityId.FallingStar &&
-          f.kind === 'summon' &&
-          (!pass.crowded || f.owner === view.me)
-        ) {
-          this.stage = pass.source(pass.strength * 0.5);
-          this.ultimate(f, k, tick);
-        }
+      const owner = f.owner ? anchors.get(f.owner) : undefined;
+      const root = f.kind === 'summon' ? f.id : f.cast;
+      const anchor = root != null && owner?.cast === root ? owner : undefined;
+      if (f.pet != null && pets[f.pet]) {
+        commandEffect(pass.source(0.5), f, k, view, owner);
+      } else if (arcanistSkill(ability)) {
+        arcanist(pass.source(0.5), f, k, anchor);
+        if (f.ultimate === AbilityId.FallingStar && f.kind === 'summon') this.accents(pass, f, k, tick);
+      } else if (f.ability != null && abilities[f.ability]) {
+        heroSpell(pass.source(0.5), f, k, view, anchor);
       } else if (
         (f.kind === 'explosion' && f.ultimate !== AbilityId.Transmutation) ||
         (f.kind === 'shock' && f.cueKind != null)
       ) {
         detonate(pass.source(0.5), f, k);
-      } else if (f.ultimate != null) {
-        this.stage = pass.source(0.5 * pass.strength);
-        this.ultimate(f, k, tick);
+      } else if (f.ultimate != null && abilities[f.ultimate]?.ultimate) {
+        heroSpell(pass.source(0.5), f, k, view, anchor);
+        this.accents(pass, f, k, tick);
+      } else if (movementCue(f)) {
+        landing(pass.source(0.5), view, f, k);
       } else weaponAction(pass.source(0.5), f, k);
     }
+  }
+  // Primary, timed silhouettes are submitted first. For many simultaneous
+  // casts spare the optional swirls, clouds and release particles on peers.
+  private accents(pass: CombatBudget, f: Effect, k: number, tick: number) {
+    if (pass.simplified(f) && f.kind !== 'shot') return;
+    const opacity = f.ultimate === AbilityId.Transmutation && f.kind === 'explosion' ? 0.59 : 1;
+    this.stage = pass.source(0.5 * pass.strength * opacity);
+    this.ultimate(f, k, tick);
   }
   private ultimate(f: Effect, k: number, tick: number) {
     const { stage, lens, view, e, anchors, low } = this;
@@ -608,7 +632,8 @@ export class EffectPass {
     }
     const p = ground(lens.layout, f, 0.09);
     const detail = !low && !e.still && near(lens, p, 38) && (!this.combat.crowded || f.owner === view.me);
-    const caster = f.kind === 'summon' && f.owner ? anchors.get(f.owner) : undefined;
+    const actor = f.kind === 'summon' && f.owner ? anchors.get(f.owner) : undefined;
+    const caster = actor?.cast === f.id ? actor : undefined;
     const yaw =
       caster && f.ultimate === AbilityId.Citadel
         ? ((f.owner === view.me ? view.yaw : undefined) ?? snap.players.find((p) => p.id === f.owner)?.yaw)
@@ -712,15 +737,6 @@ export class EffectPass {
         if (f.owner !== view.me) arcTrail(stage, a, yaw, r, k, c);
         if (detail && f.weapon == null) sparks(stage, b, c, k, 0.918, 7, f.id);
       } else wave(stage, q, r, c, k, 0.924);
-      return true;
-    }
-    if (f.kind === 'dash' || f.kind === 'jump') {
-      if (b)
-        for (let j = 0; j < (detail ? 6 : 2); j++) {
-          const y = 0.256 + 0.187 * j;
-          line(stage, sum(a, [0, y, 0]), sum(b, [0, y + 0.031, 0]), 0.043, c, fade * 0.56);
-        }
-      wave(stage, q, r, c, k, 0.981);
       return true;
     }
     return false;

@@ -60,7 +60,7 @@ export function intensity(f: Effect, me: string) {
   if (f.pet != null) return 0.35;
   const local = f.owner === me;
   if (f.ultimate != null) return local ? 1 : 0.8;
-  if (f.ability != null) return local ? 0.75 : 0.55;
+  if (f.ability != null || f.mobility != null) return local ? 0.75 : 0.55;
   return local ? 0.5 : 0.25;
 }
 
@@ -120,7 +120,7 @@ export interface Form {
 }
 
 const debrisKeys = new Set(['cast off', 'spent brass', 'ice splinter']);
-const particleKeys = new Set(['hit fleck', 'line', 'star', 'powder smoke', 'halo']);
+const particleKeys = new Set(['hit fleck', 'line', 'star', 'powder smoke', 'halo', 'spell cloud']);
 const geometry = new Map<string, Geometry>();
 let meshBytes = formBytes;
 const cap = 512;
@@ -159,6 +159,10 @@ export class CombatBudget implements Stage {
   private nextPoint = 0;
   private coverage = 1;
   private legacy = 1;
+  private friendly = 1;
+  private particles = 1;
+  private fraction = 0;
+  private flash = 1;
   map = 0;
   me = '';
   private priorRun = '';
@@ -168,6 +172,15 @@ export class CombatBudget implements Stage {
   private fresh = true;
   private count = 0;
   private heavyScene = false;
+  private ultimates = 0;
+  // Share the expensive atmospheric layer across overlapping ultimates,
+  // while all individual launch and landing points keep a geometry cue.
+  simplified(f: Effect) {
+    return this.ultimates > 1 && this.crowded && f.owner !== this.me;
+  }
+  get stale() {
+    return this.tick < this.priorTick;
+  }
   bursts = 0;
   get crowded() {
     return this.heavyScene || this.count > 11 || this.bursts > 3;
@@ -224,10 +237,15 @@ export class CombatBudget implements Stage {
       s.draws =
       s.cpuMs =
         0;
+    // A lower bound keeps the shape and direction of a teammate’s spell readable.
+    this.friendly = 0.18 + 0.82 * clamp(view.friendlyEffects ?? 1);
+    this.particles = clamp(view.particleDensity ?? 1);
+    this.flash = this.quiet ? 0 : clamp(view.screenFlash ?? 1);
+    this.fraction = 0;
     this.me = view.me;
     this.map = view.snapshot.map;
     this.legacy = this.coverage = 1;
-    this.bursts = this.nextPoint = this.cursor = this.lightCount = this.count = 0;
+    this.ultimates = this.bursts = this.nextPoint = this.cursor = this.lightCount = this.count = 0;
     this.used.clear();
     this.seen.clear();
     this.cells.fill(0);
@@ -321,10 +339,17 @@ export class CombatBudget implements Stage {
     return depth;
   }
   // Legacy recipes use their authored values for local attacks.
-  source(intensity: number, visibility = 1) {
-    this.legacy = min(1, intensity * 2);
+  source(intensity: number, visibility = 1, friendly = false) {
+    this.legacy = min(1, intensity * 2) * (friendly ? this.friendly : 1);
     this.coverage = visibility;
     return this;
+  }
+  // Traversal cues are held on the seat, outside the one-shot event queue.
+  traversal(local: boolean, start: number) {
+    this.nextPoint = this.density = 0;
+    this.fraction = (Math.imul(start, 0x9e3779b1) >>> 0) / 4294967296;
+    this.gain = local ? 0.75 : 0.55 * this.friendly;
+    return this.source(0.5);
   }
   // Separate weapon presentation from world and actor preparation in CPU counters.
   pause() {
@@ -335,18 +360,21 @@ export class CombatBudget implements Stage {
   }
 
   queue(f: Effect, me: string) {
-    if (this.tick < this.priorTick || this.tick < f.start || this.tick >= f.end || this.seen.has(f.id))
-      return;
+    if (this.stale || this.tick < f.start || this.tick >= f.end || this.seen.has(f.id)) return;
     if (this.count === cap) return;
     this.seen.add(f.id);
     const i = this.count++;
     this.entries.push(f);
     if (f.kind === 'explosion' && f.owner) this.bursts++;
+    if (f.kind === 'summon' && f.ultimate != null) this.ultimates++;
     this.order[i] = i;
     const distance = Math.sqrt(
       (f.x - this.lens.eye[0]) ** 2 + (f.y - this.lens.eye[1]) ** 2 + (f.z - this.lens.eye[2]) ** 2,
     );
-    this.gains[i] = intensity(f, me) * clamp(1.34 - distance / 54, 0.26, 1);
+    this.gains[i] =
+      intensity(f, me) *
+      (f.owner === me && f.tower == null ? 1 : this.friendly) *
+      clamp(1.34 - distance / 54, 0.26, 1);
     // Keep an on-screen local ability ahead of more numerous peer bursts.
     this.priority[i] =
       this.gains[i] + (f.owner === me && (f.ability != null || f.ultimate != null) ? 0.31 : 0);
@@ -397,6 +425,8 @@ export class CombatBudget implements Stage {
     }
     this.density = f.kind === 'summon' ? 0 : this.cells[cell]++;
     this.nextPoint = 0;
+    // Keep density selection deterministic when another event enters or leaves.
+    this.fraction = (Math.imul(f.id, 0x9e3779b1) >>> 0) / 4294967296;
     this.gain = this.gains[i] / (1 + 0.44 * this.density);
     return f;
   }
@@ -578,6 +608,24 @@ export class CombatBudget implements Stage {
     return alpha;
   }
 
+  private hasRoom(role: Role) {
+    if ((role === 'particle' || role === 'debris') && this.particles < 1) {
+      this.fraction += this.particles;
+      if (this.fraction < 1) return false;
+      this.fraction--;
+    }
+    const s = this.stats,
+      b = this.limit;
+    if (s.instances >= b.instances) return false;
+    if (
+      (role === 'particle' && s.particles >= b.particles) ||
+      (role === 'debris' && s.debris >= b.debris) ||
+      (role === 'mark' && s.marks >= b.marks)
+    )
+      return false;
+    return true;
+  }
+
   private submit(
     key: string,
     mesh: Geometry,
@@ -589,16 +637,13 @@ export class CombatBudget implements Stage {
     fill: number,
     joints?: (M | undefined)[],
   ) {
+    // The small stationary contact star still confirms a hit with flashes off.
+    if (key === 'contact flash') alpha *= 0.28 + 0.72 * this.flash;
+    if (key === 'vfx/radiance' || key === 'halo') alpha *= this.flash;
     if (alpha < 0.004) return false;
+    if (!this.hasRoom(role)) return false;
     const s = this.stats,
       b = this.limit;
-    if (s.instances >= b.instances) return false;
-    if (
-      (role === 'particle' && s.particles >= b.particles) ||
-      (role === 'debris' && s.debris >= b.debris) ||
-      (role === 'mark' && s.marks >= b.marks)
-    )
-      return false;
     const added = this.used.has(key) ? 0 : layer === 'opaque' ? 2 : 1;
     if (s.draws + added > b.draws) return false;
     const transparent = layer === 'add' || layer === 'translucent';
@@ -630,7 +675,7 @@ export class CombatBudget implements Stage {
   }
 
   light(p: V, color: number, radius: number, power = 1) {
-    power *= this.legacy;
+    power *= this.legacy * this.flash;
     if (this.quiet || power < 0.035) return;
     let slot = -1,
       weakest = power;

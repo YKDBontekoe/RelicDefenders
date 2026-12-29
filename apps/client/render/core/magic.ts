@@ -99,8 +99,9 @@ export function plume(
 
 // Briefly cool the sunlight on the caster's view while the new sources
 // light the character and the terrain. Never change a shared region preset.
-export function castLight(mood: Mood, k: number): Mood {
-  const pulse = sin(Math.PI * min(1, k * 1.9) * 0.5) ** 2 * clamp((1 - k) * 2);
+export function castLight(mood: Mood, k: number, strength = 1): Mood {
+  if (!strength) return mood;
+  const pulse = strength * sin(Math.PI * min(1, k * 1.9) * 0.5) ** 2 * clamp((1 - k) * 2);
   return {
     ...mood,
     strength: mood.strength * (1 - 0.64 * pulse),

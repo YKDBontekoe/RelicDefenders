@@ -5,11 +5,11 @@
   },
   "complete indoor siege": {
     "gameplay": "e0080b0b82ce3b68702a92566f3abe13c977aeff09d940a7c64f502484397065",
-    "wire": "087bcbcaf8d01ef643ca059e0b57959762f7e7a59c95e6afaa3558b26f075500"
+    "wire": "f3cef75202cfe489c26cce9586ffd683b8f8bccf6227ed2af8598a43340197b1"
   },
   "spells 0": {
     "gameplay": "4d5d1e28e243548cec54eeaa6fe7fc39b736cde17bbcff8a4cdf0c95728f63cb",
-    "wire": "a504ec950039154a9b06f17dafd253acdc11bbe6fcd4b0b2438698809e854f93"
+    "wire": "6eb64a8198002f20d50c540bdbd2e0bc89e65114ab29811b54a564f3c7d4925e"
   },
   "spells 1": {
     "gameplay": "bdd971a4a3f3e8ffd4523249ca91f5525bf50bbf639ef96af0ef58ebd95041b1",
@@ -17,19 +17,19 @@
   },
   "spells 2": {
     "gameplay": "6eac90235d89deb633eff377ef148710b69dcdb8aa9ea96590dcb7da9e2e32df",
-    "wire": "2efff8dd284bbd68d90a4bb5d94d9b3151eb46fa48ca2bebf22ccfee3c843c89"
+    "wire": "880430538b5eab89b799a4abdd8a101fd5870634b756cec0e701ac8e3a2d099f"
   },
   "spells 3": {
     "gameplay": "d4b102e9fcfaf4841295e49ad4b7e2eda8f19ca5264242c814ec1ad8fba603a3",
-    "wire": "fb4e4ebad55125afbba408099c191227c32333c5df330a85d57668e1be3b10ef"
+    "wire": "a073ddadc481a223995a6154777f77c95e7ae66333611455bfc5297d9f2f8f45"
   },
   "spells 4": {
     "gameplay": "bccc44e8536dc40cc5fb01cd351345130ae82976a4f1cc25ab95a4071ccd0508",
-    "wire": "0a3f936d18360f2d8d7208de2d572d0cd3dcaab3c3d8c6a90bf252fec1e4be9d"
+    "wire": "4028bb36338ec8fe364f6105a51e7763bddad153db38ae9eaac87be50ac1e2e6"
   },
   "spells 5": {
     "gameplay": "150ac7ed6d2d9b2ecf67d392ba0ebd56fd7a576b82ef10eea12e268836c57925",
-    "wire": "e3484b294404ef01103ffa5ddfb964c2fe134013dc45893e6990506708beeb4f"
+    "wire": "31765b56210e7809b6eb80cabf84d0208e1ede9b31d5665b5a6879fcefad71b9"
   },
   "companion 0": {
     "gameplay": "9dd44d64f729107e08bc9e95147b05250ae264a8697d1de781723937dfcfdca1",
@@ -37,7 +37,7 @@
   },
   "companion 1": {
     "gameplay": "15388168bd44ddd441076abe27f71f6cc2c0fb7c35d2de453a0db13da80f9b91",
-    "wire": "9db37ef692030ca02e028a902a0ee421087f7ba58029ffecbff91c6b1b61df49"
+    "wire": "4d380f5d492bdcad57fe1a81b827cabbf11da04395207fa71c090a3d969dc945"
   },
   "companion 2": {
     "gameplay": "a38d821dc51f5e2aba305558c310a3526ecb56d310e086bdf931b46f307da79e",
@@ -45,7 +45,7 @@
   },
   "companion 3": {
     "gameplay": "78074dd9c5a5960e925a8a05e5118364495180541b9429fa6d95358f34dcf5cf",
-    "wire": "777c78a8fb58d26a31875207e4990e7f05416439b4f0b0223ed484860ddc9b70"
+    "wire": "f4612ff5873d81400debc3c0af04af7f6ada4aaeb56f68cfcf3d364b8ded957e"
   },
   "companion 4": {
     "gameplay": "447375cde2fd614b7d681819c4a30622355b47f59e189833bf3b7419c980ebda",
@@ -57,7 +57,7 @@
   },
   "companion 6": {
     "gameplay": "3098073b9db74f398d242b2de7920ad0b85b12b4f9dfa529af306c8efd6a738d",
-    "wire": "f55728f35be9e15822a0549285e0c0375be3fd004d864e49a8c207b89d1f3806"
+    "wire": "cdff3b9970dd0bb3fc6c0b2db0ca85dc389a982efc261902c8712e9a3aa71fa6"
   },
   "companion 7": {
     "gameplay": "80e69576c219fab291e4f55d6c66fb78f82208478f1dc1d1c1537844d15d9119",
@@ -65,11 +65,11 @@
   },
   "companion 8": {
     "gameplay": "050183a47f3df0afeee22a7c76487914f9aa382dd5a0696468ea05fa1e19071b",
-    "wire": "42fb6af2e5655a86014c989348dc134026854611998f9172acb60d3ab5faa98f"
+    "wire": "7b2b8afe4e46d82d52cde8723710f1e2be74f8f4c0e77896d4e49a1d43455580"
   },
   "companion 9": {
     "gameplay": "39c2d4972b0ea548e9e1606e9030be23273563da555886e8fbb01e88cd9db718",
-    "wire": "5035d6d02e03494041636c9d3a9060f94cfc3c70d6609a7e605f91e417d496f5"
+    "wire": "5149ffaf0b327b7e7de8b1048e6c7a4fef39d5ecd21d9aebd7d22efe2e3bae5e"
   },
   "companion 10": {
     "gameplay": "09f607c2eb8e9f16bf7bf26aec980718d9f517cbcfa3ad6e62bada7d4d633f4b",
@@ -77,19 +77,19 @@
   },
   "companion 11": {
     "gameplay": "6e6899d8715419f6c47923c950dd9cb63a910eedd7cebbd65c2c9db2914c7297",
-    "wire": "5a019d3fefe097ea782a6ec6cf7001fab5428637dedf18ca8b2fb9444a9b4bec"
+    "wire": "4bfef729e552984c17172d842cda5da686b59e3ab324ce8f902c61c07db44402"
   },
   "companion 12": {
     "gameplay": "a1311355e7eb8bc242fd21e845c7539c80260a11d045d0132537bf2b7f001780",
-    "wire": "f887d873ebc7438cc51d05a65b6756eea6980fa4e9bdd66fa4e0e166bcaaba50"
+    "wire": "840b0c915cbf4f811689d0919d1472fbaa4f069b8dc39a7dde205d39c8d59d96"
   },
   "companion 13": {
     "gameplay": "2e0a96f5fcd8dded05f29dc3801fe82a8578f9235c597841ea12f5c524deaa0f",
-    "wire": "213447f99b576b3d3e6b5aff253daa2390792781b6f20bed5c9ea83c76290007"
+    "wire": "d57118b0d9618058c753ebc9a5403566c813b8e9f1d7e823624feb2b4f424286"
   },
   "companion 14": {
     "gameplay": "39fc3d93199340978b2f4b51236c1b96fb3daefb820efa7640d31594a2096e83",
-    "wire": "9d0aa8401c823ad0d4e19787b72fb10f1097a8f7ca904d4116355eb07c6c47f4"
+    "wire": "7eb747d898fd49dfb5c2e144d294f1e2f945a4950f6495270e3c5545ef64a363"
   },
   "defense 2": {
     "gameplay": "29a9fb7d288e7db1497cd5e73667457bb3d92f3a437f32dc9227ac7c032b1bc0",

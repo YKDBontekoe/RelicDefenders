@@ -1,6 +1,15 @@
 import { exposureNames } from '../content/cues';
 import { tickEnemy } from './timers';
-import { AbilityId, ClassId, DefenseId, EnemyId, BossId, ModifierId, ElementId } from '../content/ids';
+import {
+  AbilityId,
+  CompanionId,
+  ClassId,
+  DefenseId,
+  EnemyId,
+  BossId,
+  ModifierId,
+  ElementId,
+} from '../content/ids';
 import { reactions, defenses, enemyById } from '../content';
 import { packImpact } from '../content/impact';
 import type { Point } from '../content/layout';
@@ -786,18 +795,27 @@ export function chain(
       attack.source === 'spell' &&
       attack.weapon === AbilityId.ForkedSpark &&
       depth === 0;
+    const wolf =
+      attack.source === 'pet' &&
+      attack.cast != null &&
+      attack.weapon === CompanionId.ThunderWolf &&
+      depth === 0;
     a.fx(
       'bolt',
       centerOf(prev.view),
       0.12,
       8,
       {
-        ...(fork ? { ability: AbilityId.ForkedSpark, cast: attack.cast } : {}),
+        ...(fork
+          ? { ability: AbilityId.ForkedSpark, cast: attack.cast }
+          : wolf
+            ? { pet: attack.weapon, cast: attack.cast }
+            : {}),
         to: centerOf(pick.view),
         element: attack.element,
         owner: attack.owner.view.id,
       },
-      fork,
+      fork || wolf,
     );
     hit(a, attack, pick, power, depth, false, { origin: centerOf(prev.view) });
     if (burst) {

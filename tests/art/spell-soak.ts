@@ -23,6 +23,13 @@ const names = [
   'crowdstill',
   'weapon4alt',
   'weapon14alt',
+  'spell13',
+  'pet0',
+  'pet6',
+  'pet11',
+  'move2',
+  'move3',
+  'move4',
 ];
 const scenes = names.map((name) => spellFrames(name).filter((_, i) => !(i % 2)));
 const camera = new Director();
@@ -68,6 +75,12 @@ function prepare(index: number) {
     const s = view.snapshot;
     s.config.runId = 'soak';
     s.tick += shift;
+    for (const player of s.players)
+      if (player.traversal) {
+        player.traversal.start += shift;
+        if (player.traversal.end != null) player.traversal.end += shift;
+      }
+    for (const table of [s.rootedUntil, s.markedUntil]) if (table) for (const id in table) table[id] += shift;
     for (const f of s.effects) {
       f.id += idShift;
       f.start += shift;

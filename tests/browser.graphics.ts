@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import type { Page } from 'playwright-core';
 import { click, field, guest, scenario } from './browser.session';
 
 interface Observation {
@@ -7,6 +8,46 @@ interface Observation {
   anisotropic: number;
 }
 type Evidence = Window & { gpuEvidence: Observation };
+
+async function effectSettings(page: Page) {
+  const level = field(page, 'Effect quality');
+  const low = field(page, 'Reduced effects');
+  const presented = async (quality: string) =>
+    page.waitForFunction((value) => {
+      const raw = document.querySelector<HTMLElement>('#metrics')?.dataset.sample;
+      return raw && JSON.parse(raw).combat?.quality === value;
+    }, quality);
+  assert.equal(await level.inputValue(), 'auto');
+  for (const name of ['low', 'medium', 'high']) {
+    await level.selectOption(name);
+    await presented(name);
+  }
+  await low.check();
+  assert.ok(await level.isDisabled());
+  await presented('low');
+  await low.uncheck();
+  assert.equal(await level.inputValue(), 'high');
+  await presented('high');
+  await level.selectOption('auto');
+  const selectors = ['Friendly effects', 'Particle density', 'Camera shake', 'Screen flash', 'Bloom'];
+  for (const [i, name] of selectors.entries()) {
+    const control = field(page, name);
+    assert.equal(await control.inputValue(), '100');
+    await control.fill(String(i * 11));
+  }
+  const saved = await page.evaluate(() => {
+    const { friendlyEffects, particleDensity, cameraShake, screenFlash, bloom } = JSON.parse(
+      localStorage.getItem('rd.settings.2')!,
+    );
+    return [friendlyEffects, particleDensity, cameraShake, screenFlash, bloom];
+  });
+  assert.deepEqual(saved, [0, 11, 22, 33, 44]);
+  for (const name of selectors) await field(page, name).fill('100');
+  const still = field(page, 'Reduced motion');
+  await still.check();
+  assert.ok(await page.locator('html.still').count());
+  await still.uncheck();
+}
 
 await scenario('WebGPU edges', async (create, step) => {
   // The attachment checks need the original native resolution and 4x MSAA.
@@ -69,6 +110,8 @@ await scenario('WebGPU edges', async (create, step) => {
     assert.ok(fresh.includes(1));
     assert.equal(fresh.includes(4), samples === 4);
   }
+  step('checking independent effects controls and switching quality in the same room');
+  await effectSettings(page);
   await click(page, 'Done');
   await click(page, 'Resume');
   await page.locator('.hud').waitFor();

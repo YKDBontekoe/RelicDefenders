@@ -111,6 +111,7 @@ function Stats() {
   // Peeking avoids subscribing the overlay to every network patch.
   const sample = r && {
     draws: r.draws,
+    combat: r.combat,
     gpuMs: r.gpuMs,
     samples: r.samples,
     mipLevels: r.mipLevels,

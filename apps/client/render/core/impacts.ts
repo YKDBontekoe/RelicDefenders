@@ -463,6 +463,8 @@ export function confirmedContacts(
     const full = !low && !overhead && c.depth < 34 && i < (crowded ? (pass?.level === 1 ? 2 : 4) : 11);
     pass?.source(
       c.info.source === 'defense' ? 0.15 : c.info.source === 'pet' ? 0.35 : f.owner === me ? 0.5 : 0.25,
+      1,
+      f.owner !== me || c.info.source === 'defense',
     );
     if (f.kind === 'death') breakApart(stage, lens, c, full, !!e.still || overhead);
     else hitBurst(stage, lens, c, full, !!e.still || overhead, f.owner === me);

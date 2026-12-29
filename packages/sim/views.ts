@@ -87,6 +87,16 @@ export interface Player extends Body {
   /** Status IDs and their display labels share the same order. */
   buffKinds: BuffKind[];
   buffs: string[];
+  /** A successful movement skill. The start and end are absolute ticks.
+   * A held skill has no end until released. World endpoints use XYZ order. */
+  traversal?: {
+    skill: Mobility;
+    slot: number;
+    start: number;
+    end?: number;
+    from?: [number, number, number];
+    to?: [number, number, number];
+  };
   /** Latest confirmed discharge. Charge and effective fire interval are in ticks. */
   lastShot?: {
     tick: number;
@@ -212,6 +222,8 @@ export interface Effect extends Point {
   /** Incoming azimuth in 1/256 turns. Beam width is a half-width in metres. */
   heading?: number;
   width?: number;
+  /** A landing or takeoff that belongs to a movement skill. */
+  mobility?: Mobility;
   /** Weapon that produced this trail. Confirmed impacts use impactOf instead. */
   weapon?: number;
   /** Direct activation only. Ricochets and secondary effects keep their own origins. */
@@ -280,6 +292,9 @@ export interface Snapshot {
   readonly du: number;
   towers: Tower[];
   enemies: Enemy[];
+  /** Visual status expiry in simulation ticks, keyed by visible foe ID. */
+  rootedUntil?: Record<number, number>;
+  markedUntil?: Record<number, number>;
   effects: Effect[];
   projectiles: Projectile[];
   signals: Signal[];

@@ -35,6 +35,12 @@ function draw(dt: number, time: number) {
     scale: !opt.lowEffects && opt.scale === 1 ? undefined : opt.scale,
     reducedMotion: opt.reducedMotion,
     lowEffects: opt.lowEffects,
+    effectQuality: opt.effectQuality,
+    friendlyEffects: opt.friendlyEffects / 100,
+    particleDensity: opt.particleDensity / 100,
+    cameraShake: opt.cameraShake / 100,
+    screenFlash: opt.screenFlash / 100,
+    bloom: opt.bloom / 100,
     steady: opt.steady,
   };
   if (!profile.peek() || screen === 'login') {

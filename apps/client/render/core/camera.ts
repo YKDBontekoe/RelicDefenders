@@ -12,6 +12,7 @@ import { bodyScale } from '../actors/costumes';
 import { eyeHeight } from '../actors/portraits';
 import { Discharge } from '../defenses/discharge';
 import { Traversal, travelResetDistance } from '../actors/locomotion';
+import { ImpactRoll } from './combat-feedback';
 import { Showcase } from './showcase';
 import {
   type V,
@@ -255,6 +256,7 @@ export class Director implements CameraFrame {
   private view?: View;
   private dialogueBounds?: View['preview'];
   release = new Discharge();
+  private readonly impactRoll = new ImpactRoll();
   travel = new Traversal();
   private follow = 3.35;
   private lens = 0;
@@ -749,6 +751,8 @@ export class Director implements CameraFrame {
       this.frameBoss(boss, snap, dt, aspect);
     }
     this.frameDialogue(view, dt, instant, aspect);
+    const roll = this.impactRoll.sample(view, player, this.right, dt);
+    if (roll) this.impactRoll.bank(roll, this.right, this.up);
   }
   private approachWeight(view: Mission, at: V, pYaw: number, motion: boolean, build: boolean) {
     const snap = view.snapshot;
@@ -860,7 +864,8 @@ export class Director implements CameraFrame {
     lock: MissionEnemy | undefined,
     height: number,
   ) {
-    const kick = motion && !view.steady && !build ? this.release.cameraKick : 0;
+    const kick =
+      motion && !view.steady && !build ? this.release.cameraKick * clamp(view.cameraShake ?? 1) : 0;
     this.fov = this.lens + kick * (aim ? 0.0039 : 0.0092);
     const posePitch = lock ? clamp(pPitch, -0.74, 0.083) * (1 - proximity * 0.863) : pPitch;
     this.direction(pYaw, clamp(posePitch + this.pitchAdjust, -1.54, 1.54));

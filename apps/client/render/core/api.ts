@@ -16,6 +16,12 @@ export interface DisplayHero {
 export interface Quality {
   /** Optional fixed combat detail. Low Effects always takes priority. */
   effectQuality?: 'auto' | import('./combat-budget').EffectQuality;
+  /** Normalized local preferences. Undefined retains full intensity. */
+  friendlyEffects?: number;
+  particleDensity?: number;
+  cameraShake?: number;
+  screenFlash?: number;
+  bloom?: number;
   /** Resolution relative to the CSS canvas. 1 uses the default pixel budget. */
   scale?: number;
   reducedMotion?: boolean;

@@ -56,6 +56,7 @@ export class Traversal {
   air = 0;
   rise = 0;
   landing = 0;
+  rebound = 0;
   private slidePhase = 0;
   private dodgePhase = 0;
   get slide() {
@@ -99,6 +100,8 @@ export class Traversal {
     this.age = min(1, this.age + dt / 0.29);
     // Quick compression and a slower return, with zero speed at rest.
     this.landing = this.impact * 6.75 * this.age * (1 - this.age) ** 2;
+    const rise = clamp((this.age - 0.39) / 0.61);
+    this.rebound = this.impact ** 2 * 16 * rise ** 2 * (1 - rise) ** 2;
   }
 }
 

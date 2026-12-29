@@ -39,6 +39,8 @@ import {
 export interface Anchor {
   palm?: V;
   cast?: number;
+  petCast?: number;
+  pet?: V;
   head: V;
   hand: V;
   muzzle: V;
