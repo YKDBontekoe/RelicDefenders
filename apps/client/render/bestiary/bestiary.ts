@@ -334,139 +334,171 @@ function animateWing(
   );
 }
 
-function animate(
-  m: Enemy,
-  e: Environment,
-  camera: Director,
-  options: EnemyOptions,
-  r: number,
-  h: number,
-  detail: number,
-  reaction: Reaction,
-) {
-  const kind = m.kind,
-    boss = m.boss;
-  const beast = onFourLegs(kind, boss);
-  const caster =
-    kind === EnemyId.Shaman ||
-    kind === EnemyId.Necromancer ||
-    kind === EnemyId.RiftMage ||
-    boss === rime ||
-    boss === astronomer;
-  const giant = kind === EnemyId.Golem || boss === molten || boss === mill;
-  const walking = kind === EnemyId.Assassin || ashClan(kind) || armored(kind, boss) || beast;
-  const s = track(camera, m, e, options, r, walking || giant, reaction);
-  const t = s.ambient + m.id * 0.422;
-  const still = options.inspect || m.frozen;
-  const flyer = kind === EnemyId.Wyvern || boss === roc;
-  const floating =
-    kind === EnemyId.MirrorWisp || kind === EnemyId.Leech || boss === architect || boss === astronomer;
-  const heavy = giant || kind === EnemyId.Brute || boss === sovereign;
-  const wind = s.wind;
-  const strike = attackStroke(s.clock - s.release, heavy);
-  const swing = sin(s.step) * s.stride;
-  const bank = s.bank;
-  const beat = t * (boss === roc ? 3.48 : 7.54);
-  const bob =
-    options.inspect || e.still || walking || giant
+// Only numeric samples are shared between the synchronous rig stages. Each
+// enemy retains its own tracked motion and its own output joint matrices.
+class EnemyRig {
+  private beast = false;
+  private caster = false;
+  private giant = false;
+  private walking = false;
+  private flyer = false;
+  private floating = false;
+  private heavy = false;
+  private t = 0;
+  private strike = 0;
+  private swing = 0;
+  private beat = 0;
+  private kick = 0;
+  private stagger = 0;
+  private side = 0;
+  private rise = 0;
+  private brace = 0;
+  private breathe = 0;
+
+  private classify({ kind, boss }: Enemy) {
+    this.beast = onFourLegs(kind, boss);
+    this.caster =
+      kind === EnemyId.Shaman ||
+      kind === EnemyId.Necromancer ||
+      kind === EnemyId.RiftMage ||
+      boss === rime ||
+      boss === astronomer;
+    this.giant = kind === EnemyId.Golem || boss === molten || boss === mill;
+    this.walking = kind === EnemyId.Assassin || ashClan(kind) || armored(kind, boss) || this.beast;
+    this.flyer = kind === EnemyId.Wyvern || boss === roc;
+    this.floating =
+      kind === EnemyId.MirrorWisp || kind === EnemyId.Leech || boss === architect || boss === astronomer;
+    this.heavy = this.giant || kind === EnemyId.Brute || boss === sovereign;
+  }
+  private sample(m: Enemy, s: Motion, options: EnemyOptions, e: Environment, reaction: Reaction) {
+    const t = (this.t = s.ambient + m.id * 0.422);
+    this.strike = attackStroke(s.clock - s.release, this.heavy);
+    this.swing = sin(s.step) * s.stride;
+    this.beat = t * (m.boss === roc ? 3.48 : 7.54);
+    const still = options.inspect || m.frozen || e.still;
+    const kick = (this.kick = still ? 0 : (reaction?.power ?? s.hit * (m.boss >= 0 ? 0.042 : 0.104)));
+    this.stagger = still ? 0 : (reaction?.forward ?? -kick);
+    this.side = still ? 0 : (reaction?.side ?? 0);
+    this.rise = still ? 0 : (reaction?.rise ?? 0);
+    this.brace = reaction?.guard ? kick : 0;
+    this.breathe = options.inspect || e.still ? 0 : 0.027 * sin(t * (this.heavy ? 2.13 : 3.24));
+  }
+
+  private bob(m: Enemy, e: Environment, options: EnemyOptions) {
+    const { walking, giant, floating, flyer, beat, t, swing } = this;
+    return options.inspect || e.still || walking || giant
       ? 0
       : m.flying || floating
         ? flyer
           ? -0.084 * sin(beat - 0.64)
           : 0.093 * sin(t * 3.1)
         : 0.051 * abs(swing);
-  const hide = m.hidden && kind === EnemyId.Mimic;
-  const origin = T(m.x, m.y + h * bob, m.z, m.yaw, 0, 0, r, h, r);
-  const pivotStep = walking || giant ? marchPivot(s.step, s.stride, wind, strike, s.span) : undefined;
-  const ramp =
-    pivotStep && !options.inspect ? fitRoadRamp(camera.layout, origin, pivotStep, beast) : undefined;
-  const root = pivotStep ? multiply(origin, pivotStep) : origin;
-  const joints: (M | undefined)[] = [];
-  const pose = (joint: number, parent: M, p: V, yaw = 0, pitch = 0, roll = 0) => {
-    const m = multiply(parent, pivot(p, yaw, pitch, roll));
-    joints[joint] = m;
-    return m;
-  };
-  if (hide) return { root, joints, ramp };
-  // The target pivots from its hips. Legs stay planted during a flinch.
-  // Preserve a small fallback for status ticks without contact metadata.
-  const kick = still || e.still ? 0 : (reaction?.power ?? s.hit * (boss >= 0 ? 0.042 : 0.104));
-  const stagger = still || e.still ? 0 : (reaction?.forward ?? -kick);
-  const side = still || e.still ? 0 : (reaction?.side ?? 0);
-  const rise = still || e.still ? 0 : (reaction?.rise ?? 0);
-  const brace = reaction?.guard ? kick : 0;
-  const headImpact = reaction?.head ?? 0.59;
-  const breathe = options.inspect || e.still ? 0 : 0.027 * sin(t * (heavy ? 2.13 : 3.24));
-  const lean = beast
-    ? wind * 0.16 - strike * 0.17
-    : kind === EnemyId.Brute || kind === EnemyId.Golem || boss === molten
-      ? -wind * 0.19 + strike * 0.362
-      : wind * 0.091 + strike * 0.157;
-  const body = pose(
-    Torso,
-    root,
-    [0, 0.64, 0],
-    side * 0.713 +
-      (walking
-        ? 0.119 * cos(s.step) * s.stride + (kind === EnemyId.Brute ? 0.06 : 0.172) * wind - 0.269 * strike
-        : 0.094 * swing),
-    lean +
-      stagger +
-      breathe -
-      rise * 0.376 +
-      (beast
-        ? 0.061 * cos(s.step * 2 - 0.54)
-        : heavy
-          ? 0.044
-          : kind === EnemyId.Assassin
-            ? 0.194
-            : walking
-              ? 0.079
-              : 0) *
-        s.stride,
-    swing * (heavy ? 0.089 : walking ? 0.058 : 0.031) - side - bank * (flyer ? 0.39 : 0.134),
-  );
-  const head = pose(
-    Head,
-    body,
-    kind === EnemyId.Mimic ? [0, 1.04, -0.42] : flyer ? [0, 1.221, 0.471] : [0, 1.37, beast ? 0.633 : 0],
-    -swing * 0.064 - side * headImpact * 0.593 + bank * 0.172,
-    kind === EnemyId.Mimic
-      ? -0.361 * wind + 0.291 * strike + breathe * 3 - kick * 0.67
-      : -0.114 * wind + 0.142 * strike + (stagger - rise) * headImpact - breathe,
-    -side * headImpact + bank * 0.104,
-  );
-  if (caster)
-    pose(
-      Joint.robe,
+  }
+  private torso({ kind, boss }: Enemy, s: Motion, pose: PoseJoint, root: M) {
+    const { beast, walking, heavy, flyer, strike, swing, side, stagger, breathe, rise } = this;
+    const { wind, bank } = s;
+    const lean = beast
+      ? wind * 0.16 - strike * 0.17
+      : kind === EnemyId.Brute || kind === EnemyId.Golem || boss === molten
+        ? -wind * 0.19 + strike * 0.362
+        : wind * 0.091 + strike * 0.157;
+    return pose(
+      Torso,
       root,
-      [0, 1.403, -0.141],
-      0.083 * swing - bank * 0.34,
-      -0.139 * s.stride - 0.038 * breathe,
-      0.037 * swing,
-    );
-  if (ashClan(kind)) {
-    pose(
-      Jaw,
-      head,
-      at(faceSpace(kind), [0, -0.071, 0.038]),
-      0,
-      0.045 + 0.363 * wind + 0.171 * strike + breathe + 0.47 * kick,
+      [0, 0.64, 0],
+      side * 0.713 +
+        (walking
+          ? 0.119 * cos(s.step) * s.stride + (kind === EnemyId.Brute ? 0.06 : 0.172) * wind - 0.269 * strike
+          : 0.094 * swing),
+      lean +
+        stagger +
+        breathe -
+        rise * 0.376 +
+        (beast
+          ? 0.061 * cos(s.step * 2 - 0.54)
+          : heavy
+            ? 0.044
+            : kind === EnemyId.Assassin
+              ? 0.194
+              : walking
+                ? 0.079
+                : 0) *
+          s.stride,
+      swing * (heavy ? 0.089 : walking ? 0.058 : 0.031) - side - bank * (flyer ? 0.39 : 0.134),
     );
   }
-  if (kind === EnemyId.Mimic) pose(Jaw, body, [0, 0.997, 0.385], sin(t * 3.9) * 0.088, 0.078 * wind);
-  if (beast || flyer) pose(Jaw, head, [0, beast ? 1.029 : 1.291, 0.896], 0, breathe + 0.47 * wind);
-  if (kind === EnemyId.Leech) pose(Tail, body, [0, 0.707, 0], 0.399 * sin(t * 3.1), 0.213 * cos(t * 4.3));
-  if (flyer || beast)
-    pose(
-      Tail,
+  private head({ kind }: Enemy, s: Motion, pose: PoseJoint, body: M, reaction: Reaction) {
+    const { flyer, beast, swing, side, strike, breathe, kick, stagger, rise } = this;
+    const { wind, bank } = s;
+    const headImpact = reaction?.head ?? 0.59;
+    return pose(
+      Head,
       body,
-      [0, 0.995, -0.51],
-      0.197 * sin(t * 3.21) + 0.43 * bank - 0.138 * swing,
-      0.132 * sin(t * 2.02) +
-        (flyer && m.flying && !options.inspect && !e.still ? 0.155 * sin(beat - 1.18) : 0),
+      kind === EnemyId.Mimic ? [0, 1.04, -0.42] : flyer ? [0, 1.221, 0.471] : [0, 1.37, beast ? 0.633 : 0],
+      -swing * 0.064 - side * headImpact * 0.593 + bank * 0.172,
+      kind === EnemyId.Mimic
+        ? -0.361 * wind + 0.291 * strike + breathe * 3 - kick * 0.67
+        : -0.114 * wind + 0.142 * strike + (stagger - rise) * headImpact - breathe,
+      -side * headImpact + bank * 0.104,
     );
-  for (let i = 0; i < 2; i++) {
+  }
+  private features(
+    m: Enemy,
+    e: Environment,
+    s: Motion,
+    options: EnemyOptions,
+    pose: PoseJoint,
+    root: M,
+    body: M,
+    head: M,
+  ) {
+    const { kind } = m;
+    const { wind, bank } = s;
+    const { caster, swing, breathe, strike, kick, t, beast, flyer, beat } = this;
+    if (caster)
+      pose(
+        Joint.robe,
+        root,
+        [0, 1.403, -0.141],
+        0.083 * swing - bank * 0.34,
+        -0.139 * s.stride - 0.038 * breathe,
+        0.037 * swing,
+      );
+    if (ashClan(kind)) {
+      pose(
+        Jaw,
+        head,
+        at(faceSpace(kind), [0, -0.071, 0.038]),
+        0,
+        0.045 + 0.363 * wind + 0.171 * strike + breathe + 0.47 * kick,
+      );
+    }
+    if (kind === EnemyId.Mimic) pose(Jaw, body, [0, 0.997, 0.385], sin(t * 3.9) * 0.088, 0.078 * wind);
+    if (beast || flyer) pose(Jaw, head, [0, beast ? 1.029 : 1.291, 0.896], 0, breathe + 0.47 * wind);
+    if (kind === EnemyId.Leech) pose(Tail, body, [0, 0.707, 0], 0.399 * sin(t * 3.1), 0.213 * cos(t * 4.3));
+    if (flyer || beast)
+      pose(
+        Tail,
+        body,
+        [0, 0.995, -0.51],
+        0.197 * sin(t * 3.21) + 0.43 * bank - 0.138 * swing,
+        0.132 * sin(t * 2.02) +
+          (flyer && m.flying && !options.inspect && !e.still ? 0.155 * sin(beat - 1.18) : 0),
+      );
+  }
+  private legs(
+    kind: number,
+    s: Motion,
+    pose: PoseJoint,
+    root: M,
+    i: number,
+    joints: (M | undefined)[],
+    pivotStep: M | undefined,
+    ramp: ReturnType<typeof fitRoadRamp>,
+    detail: number,
+  ) {
+    const { beast, walking, giant, floating, swing } = this;
+    const { wind } = s;
     const d = sides[i];
     if (beast) {
       march(kind, i, s.step, s.stride, pivotStep![7], root, joints, false, s.span, ramp);
@@ -497,7 +529,12 @@ function animate(
       if (beast) pose(Hind + i, root, [0, 0.91, -0.584], 0, -shift * 0.437, 0);
       if (detail && !beast) pose(Shin + i, front, [0, 0.393, 0.068], 0, abs(shift) * 0.301);
     }
-    if (flyer) animateWing(m, pose, body, i, e.still, !!options.inspect, beat, wind, strike, kick, side);
+  }
+  private arm(m: Enemy, s: Motion, pose: PoseJoint, body: M, i: number) {
+    const { kind, boss } = m;
+    const { beast, flyer, strike, t, walking, caster, swing, breathe, stagger, kick } = this;
+    const { wind } = s;
+    const d = sides[i];
     if (
       !beast &&
       !flyer &&
@@ -525,56 +562,9 @@ function animate(
         lift = 0.864 * wind - 1.254 * strike;
         spread = d * 0.511 * wind;
       }
-      if (walking || caster) {
-        const { shoulder, elbow, hand } = limb(kind, d);
-        const brute = kind === EnemyId.Brute,
-          drumming = kind === EnemyId.StormDrummer;
-        const carry = caster
-          ? (d > 0 ? -0.098 : -0.487) - 0.744 * wind + 0.347 * strike
-          : boss === sovereign
-            ? -0.12 - 1.482 * wind - 0.63 * strike
-            : drumming
-              ? lift
-              : brute
-                ? -0.052 - (2.22 + d * 0.19) * wind - 0.231 * strike
-                : d > 0
-                  ? -0.112 - 1.773 * wind - 0.838 * strike
-                  : -0.11 + 0.081 * wind - 0.622 * strike;
-        const spreadArm = caster
-          ? d * (0.102 + 0.464 * wind)
-          : boss === sovereign
-            ? d * (0.192 + 0.423 * wind)
-            : brute
-              ? d * (0.083 + wind * 0.45 - strike * 0.102)
-              : d * (0.081 + wind * 0.262 - strike * 0.168);
-        const braced = d < 0 && (boss === cinder || kind === EnemyId.Shieldbearer) && m.part > 0;
-        const upper = pose(
-          Arm + i,
-          body,
-          shoulder,
-          d * (0.018 - 0.118 * wind),
-          braced
-            ? -0.229 - 0.308 * wind + brace * 0.79
-            : carry + d * cos(s.step) * s.stride * (caster ? 0.118 : 0.378) + breathe + stagger * 0.831,
-          braced ? 0.012 : spreadArm + d * kick * 0.713,
-        );
-        const flex = braced || drumming || caster ? 0 : (0.5 - 0.5 * d * cos(s.step - 0.51)) * s.stride;
-        const fore = pose(
-          Joint.elbow + i,
-          upper,
-          elbow,
-          0,
-          -0.153 * wind + 0.217 * strike - flex * (brute ? 0.159 : 0.382),
-        );
-        pose(
-          Palm + i,
-          fore,
-          hand,
-          0,
-          brute ? 0.127 * wind + 0.383 * strike : -0.226 * wind + 0.81 * strike,
-          d * 0.17 * wind,
-        );
-      } else {
+
+      if (walking || caster) this.bentArm(m, s, pose, body, i, lift);
+      else {
         const arm = pose(
           Arm + i,
           body,
@@ -587,9 +577,109 @@ function animate(
       }
     }
   }
-  animateEquipment(m, root, body, joints, pose, t, wind, strike, brace);
-  return { root, joints, ramp };
+  private bentArm(m: Enemy, s: Motion, pose: PoseJoint, body: M, i: number, lift: number) {
+    const { kind, boss } = m;
+    const { strike, caster, brace, breathe, stagger, kick } = this;
+    const { wind } = s;
+    const d = sides[i];
+    const { shoulder, elbow, hand } = limb(kind, d);
+    const brute = kind === EnemyId.Brute,
+      drumming = kind === EnemyId.StormDrummer;
+    const carry = caster
+      ? (d > 0 ? -0.098 : -0.487) - 0.744 * wind + 0.347 * strike
+      : boss === sovereign
+        ? -0.12 - 1.482 * wind - 0.63 * strike
+        : drumming
+          ? lift
+          : brute
+            ? -0.052 - (2.22 + d * 0.19) * wind - 0.231 * strike
+            : d > 0
+              ? -0.112 - 1.773 * wind - 0.838 * strike
+              : -0.11 + 0.081 * wind - 0.622 * strike;
+    const spreadArm = caster
+      ? d * (0.102 + 0.464 * wind)
+      : boss === sovereign
+        ? d * (0.192 + 0.423 * wind)
+        : brute
+          ? d * (0.083 + wind * 0.45 - strike * 0.102)
+          : d * (0.081 + wind * 0.262 - strike * 0.168);
+    const braced = d < 0 && (boss === cinder || kind === EnemyId.Shieldbearer) && m.part > 0;
+    const upper = pose(
+      Arm + i,
+      body,
+      shoulder,
+      d * (0.018 - 0.118 * wind),
+      braced
+        ? -0.229 - 0.308 * wind + brace * 0.79
+        : carry + d * cos(s.step) * s.stride * (caster ? 0.118 : 0.378) + breathe + stagger * 0.831,
+      braced ? 0.012 : spreadArm + d * kick * 0.713,
+    );
+    const flex = braced || drumming || caster ? 0 : (0.5 - 0.5 * d * cos(s.step - 0.51)) * s.stride;
+    const fore = pose(
+      Joint.elbow + i,
+      upper,
+      elbow,
+      0,
+      -0.153 * wind + 0.217 * strike - flex * (brute ? 0.159 : 0.382),
+    );
+    pose(
+      Palm + i,
+      fore,
+      hand,
+      0,
+      brute ? 0.127 * wind + 0.383 * strike : -0.226 * wind + 0.81 * strike,
+      d * 0.17 * wind,
+    );
+  }
+  animate(
+    m: Enemy,
+    e: Environment,
+    camera: Director,
+    options: EnemyOptions,
+    r: number,
+    h: number,
+    detail: number,
+    reaction: Reaction,
+  ) {
+    this.classify(m);
+    const { walking, giant, beast, flyer } = this;
+    const { kind } = m;
+    const s = track(camera, m, e, options, r, walking || giant, reaction);
+
+    this.sample(m, s, options, e, reaction);
+    const { wind } = s;
+    const { t, strike, beat, kick, side, brace } = this;
+    const bob = this.bob(m, e, options);
+    const hide = m.hidden && kind === EnemyId.Mimic;
+    const origin = T(m.x, m.y + h * bob, m.z, m.yaw, 0, 0, r, h, r);
+    const pivotStep = walking || giant ? marchPivot(s.step, s.stride, wind, strike, s.span) : undefined;
+    const ramp =
+      pivotStep && !options.inspect ? fitRoadRamp(camera.layout, origin, pivotStep, beast) : undefined;
+    const root = pivotStep ? multiply(origin, pivotStep) : origin;
+    const joints: (M | undefined)[] = [];
+    const pose = (joint: number, parent: M, p: V, yaw = 0, pitch = 0, roll = 0) => {
+      const m = multiply(parent, pivot(p, yaw, pitch, roll));
+      joints[joint] = m;
+      return m;
+    };
+    if (hide) return { root, joints, ramp };
+    // The target pivots from its hips. Legs stay planted during a flinch.
+    // Preserve a small fallback for status ticks without contact metadata.
+
+    const body = this.torso(m, s, pose, root);
+    const head = this.head(m, s, pose, body, reaction);
+    this.features(m, e, s, options, pose, root, body, head);
+    for (let i = 0; i < 2; i++) {
+      this.legs(kind, s, pose, root, i, joints, pivotStep, ramp, detail);
+      if (flyer) animateWing(m, pose, body, i, e.still, !!options.inspect, beat, wind, strike, kick, side);
+
+      this.arm(m, s, pose, body, i);
+    }
+    animateEquipment(m, root, body, joints, pose, t, wind, strike, brace);
+    return { root, joints, ramp };
+  }
 }
+const enemyRig = new EnemyRig();
 
 function drawStatus(stage: Stage, mob: Enemy, root: M, t: number) {
   const { kind: k, boss: b } = mob;
@@ -661,7 +751,9 @@ export function drawEnemy(
   const t = e.time + mob.id * 0.437;
   const reaction = !options.inspect && !hidden ? reactionFor(camera, mob) : undefined;
   const pose =
-    hidden && k === EnemyId.Burrower ? undefined : animate(mob, e, camera, options, r, h, detail, reaction);
+    hidden && k === EnemyId.Burrower
+      ? undefined
+      : enemyRig.animate(mob, e, camera, options, r, h, detail, reaction);
   if (!options.inspect) {
     // Contact patches remain beneath flyers and follow elevated routes.
     const level = mob.flying
