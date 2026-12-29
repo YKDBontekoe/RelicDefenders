@@ -91,6 +91,8 @@ export type ProgressState = Omit<
   | 'cosmetics'
   | 'pets'
 > & {
+  /** Missing on legacy saves. This version covers every realm-owned JSON payload. */
+  format?: number;
   order: { heroes: string[]; items: string[]; runes: string[]; pets: string[] };
   /** Empty after rollover until the owner elects to enter another season. */
   awaitingEntry?: true;

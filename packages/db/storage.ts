@@ -9,6 +9,7 @@ import { requireRule } from '../progression/loot';
 import { refreshChallenges, updateCollection } from '../progression/collection';
 import type { Gear, Profile, Realm, Rune } from '../progression/types';
 import * as db from './schema';
+import { saveFormat, upgradeProfile, upgrades } from './upgrades';
 import { parseId, parseRealm, displayName } from './validation';
 
 /**
@@ -177,6 +178,16 @@ function snapshot(p: Profile) {
     },
   };
 }
+function checkBalances(p: Profile, index: Map<string, number>) {
+  for (const [key, value] of Object.entries(balances(p)))
+    requireRule((index.get(key) ?? 0) === value, 'Inventory and ledger disagree.');
+  // A pre-expansion save has no counters for the newly appended IDs.
+  // Never truncate an existing balance or infer an unlock from a missing row.
+  const counters = { weapons, defenses, effects, eggs: species, materials: regions, pity: regions };
+  for (const field of Object.keys(counters) as (keyof typeof counters)[])
+    while (p[field].length < counters[field].length) p[field].push(0);
+}
+
 /**
  * Reassemble a locked player’s realm in saved order and check balances. Time is Unix milliseconds.
  * Disable initialization for inspection so missing or closed saves fail without creating progress.
@@ -187,10 +198,14 @@ export async function readProfile(
   realm: Realm,
   now: number,
   init = true,
+  steps = upgrades,
 ): Promise<Profile> {
   const { id, name, code, cosmetics } = player;
   parseRealm(realm);
   const rows = await tx.select().from(db.realms).where(eq(db.realms.owner, id));
+  // Cosmetics and discoveries span realms. Refuse an incompatible peer
+  // before creating, upgrading or modifying either side of the account.
+  for (const entry of rows) saveFormat(entry.state, steps);
   const row = rows.find((r) => r.realm === realm);
   const collection = rows.find((r) => r.realm !== realm)?.state.discovered ?? [];
   if (!row) {
@@ -204,7 +219,7 @@ export async function readProfile(
     await writeProfiles(tx, [{ after: p }], operation, 'create');
     return p;
   }
-  const { order, awaitingEntry, ...state } = row.state;
+  const { order, awaitingEntry, format = 1, ...state } = row.state;
   requireRule(!awaitingEntry || init, 'This player has not entered this realm.');
   const heroRows = await tx
     .select()
@@ -228,7 +243,7 @@ export async function readProfile(
     requireRule(index.has(key), 'Missing account balance.');
     wallet[key] = index.get(key)!;
   }
-  const p: Profile = {
+  let p: Profile = {
     ...state,
     id,
     realm,
@@ -259,13 +274,19 @@ export async function readProfile(
     ),
     money: wallet,
   };
-  for (const [key, value] of Object.entries(balances(p)))
-    requireRule((index.get(key) ?? 0) === value, 'Inventory and ledger disagree.');
-  // A pre-expansion save has no counters for the newly appended IDs.
-  // Never truncate an existing balance or infer an unlock from a missing row.
-  const counters = { weapons, defenses, effects, eggs: species, materials: regions, pity: regions };
-  for (const field of Object.keys(counters) as (keyof typeof counters)[])
-    while (p[field].length < counters[field].length) p[field].push(0);
+  const latest = steps.length + 1;
+  if (format < latest) {
+    const before = p;
+    p = upgradeProfile(p, format, steps);
+    await writeProfiles(
+      tx,
+      [{ before, after: p, awaitingEntry, upgradeTo: latest }],
+      'upgrade:' + p.season + ':' + latest,
+      'upgrade',
+      { from: format, to: latest },
+    );
+  }
+  checkBalances(p, index);
   if (awaitingEntry) {
     requireRule(
       realm === 'seasonal' &&
@@ -301,6 +322,7 @@ interface Change {
   before?: Profile;
   after: Profile;
   awaitingEntry?: true;
+  upgradeTo?: number;
 }
 type RowSet = {
   heroes: (typeof db.heroes.$inferInsert)[];
@@ -376,7 +398,15 @@ function normalise(p: Profile): RowSet {
   });
   return { heroes, inventory, companions };
 }
-function diff<T extends Indexed>(previous: T[], next: T[]) {
+// Full upgrades and rollovers can exceed PostgreSQL's parameter count
+// limit. The widest instance row binds eight values.
+function* batches<T>(rows: T[]) {
+  const size = 1000;
+  for (let i = 0; i < rows.length; i += size) yield rows.slice(i, i + size);
+}
+
+function diff<T extends Indexed>(previous: Indexed[], next: T[], rewrite = false) {
+  if (rewrite) return { remove: previous.map((v) => v.id), insert: next };
   const before = new Map(previous.map((v) => [v.id, JSON.stringify(v)]));
   const insert = next.filter((v) => {
     if (before.get(v.id) === JSON.stringify(v)) {
@@ -387,8 +417,44 @@ function diff<T extends Indexed>(previous: T[], next: T[]) {
   });
   return { remove: [...before.keys()], insert };
 }
+async function collectInstances(
+  tx: Tx,
+  pending: RowSet,
+  p: Profile,
+  before: Profile | undefined,
+  rewrite: boolean,
+) {
+  // Older payloads may lack fields that current equipment validation
+  // needs. For a full rewrite only their original IDs are needed.
+  const prev = !before
+    ? { heroes: [], inventory: [], companions: [] }
+    : rewrite
+      ? { heroes: before.heroes, inventory: [...before.items, ...before.runes], companions: before.pets }
+      : normalise(before);
+  const next = normalise(p);
+  const hero = diff(prev.heroes, next.heroes, rewrite);
+  const inventory = diff(prev.inventory, next.inventory, rewrite);
+  const pets = diff(prev.companions, next.companions, rewrite);
+  const owner = p.id,
+    realm = p.realm;
+  for (const removed of batches(hero.remove))
+    await tx.delete(db.heroes).where(and(scope(db.heroes, owner, realm), inArray(db.heroes.id, removed)));
+  for (const removed of batches(inventory.remove))
+    await tx
+      .delete(db.inventory)
+      .where(and(scope(db.inventory, owner, realm), inArray(db.inventory.id, removed)));
+  for (const removed of batches(pets.remove))
+    await tx
+      .delete(db.companions)
+      .where(and(scope(db.companions, owner, realm), inArray(db.companions.id, removed)));
+  for (const row of hero.insert) pending.heroes.push(row);
+  for (const row of inventory.insert) pending.inventory.push(row);
+  for (const row of pets.insert) pending.companions.push(row);
+}
+
 /** Delete changed locations on both sides before inserting either side. Each
- * row retains its UUID. Unchanged payloads stay in place, even on large saves. */
+ * row retains its UUID. Ordinary saves skip unchanged payloads. Format
+ * changes rewrite every owned JSON row before the transaction commits. */
 export async function writeProfiles(
   tx: Tx,
   changes: Change[],
@@ -397,32 +463,13 @@ export async function writeProfiles(
   details: Record<string, unknown> = {},
 ) {
   const pending: RowSet = { heroes: [], inventory: [], companions: [] };
-  for (const { before, after: p, awaitingEntry } of changes) {
+  for (const { before, after: p, awaitingEntry, upgradeTo } of changes) {
     updateCollection(p);
-    const prev = before ? normalise(before) : { heroes: [], inventory: [], companions: [] };
-    const next = normalise(p);
-    const hero = diff(prev.heroes, next.heroes);
-    const inventory = diff(prev.inventory, next.inventory);
-    const pets = diff(prev.companions, next.companions);
+    await collectInstances(tx, pending, p, before, upgradeTo !== undefined);
     const owner = p.id,
       realm = p.realm;
-    if (hero.remove.length)
-      await tx
-        .delete(db.heroes)
-        .where(and(scope(db.heroes, owner, realm), inArray(db.heroes.id, hero.remove)));
-    if (inventory.remove.length)
-      await tx
-        .delete(db.inventory)
-        .where(and(scope(db.inventory, owner, realm), inArray(db.inventory.id, inventory.remove)));
-    if (pets.remove.length)
-      await tx
-        .delete(db.companions)
-        .where(and(scope(db.companions, owner, realm), inArray(db.companions.id, pets.remove)));
-    pending.heroes.push(...hero.insert);
-    pending.inventory.push(...inventory.insert);
-    pending.companions.push(...pets.insert);
     p.revision = (before?.revision ?? 0) + 1;
-    const state: db.ProgressState = snapshot(p);
+    const state: db.ProgressState = { ...snapshot(p), format: upgradeTo ?? upgrades.length + 1 };
     if (awaitingEntry) state.awaitingEntry = true;
     await tx
       .insert(db.realms)
@@ -467,7 +514,7 @@ export async function writeProfiles(
     }
     await journal(tx, p, operation, kind, details);
   }
-  if (pending.heroes.length) await tx.insert(db.heroes).values(pending.heroes);
-  if (pending.inventory.length) await tx.insert(db.inventory).values(pending.inventory);
-  if (pending.companions.length) await tx.insert(db.companions).values(pending.companions);
+  for (const rows of batches(pending.heroes)) await tx.insert(db.heroes).values(rows);
+  for (const rows of batches(pending.inventory)) await tx.insert(db.inventory).values(rows);
+  for (const rows of batches(pending.companions)) await tx.insert(db.companions).values(rows);
 }

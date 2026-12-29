@@ -48,9 +48,29 @@ The [outbox worker](../apps/server/outbox.ts) checks `game_outbox` every half se
 
 ## Evolve the data
 
-- **Save compatibility.** The current JSON has no explicit format version. Drizzle's JSON types provide compile-time information. Reads rely on the stored shape and selected integrity checks. Profile revision orders refreshes. The optional gameplay content revision identifies historical runs. Neither identifies a save format. Supply defaults for missing fields and shorter catalog arrays. Preserve all old indexes. An upgrade that changes stored instance data must rewrite every affected row before marking a new format complete. The ordinary writer skips unchanged rows.
+[Save formats](../packages/db/upgrades.ts) version the realm state and all of its normalized instances together. Missing `format` means 1. This build writes 1 and ships an empty upgrade list. The reader checks the version, ordered instance lists and report IDs before using a realm. Both realms contribute shared discoveries, so a newer or malformed save blocks profile changes on the account. This guard only exists in versions that include the reader. A downgrade past its introduction needs an explicit compatibility review.
+
+Append pure steps in order. Entry zero converts 1 to 2. Supply defaults for missing fields, preserve valid zeros and old catalog indexes, and leave all identities, balances and revisions intact. Each step receives the previous result. The reader applies the chain to a copy under the player lock. The writer validates the result and rewrites every hero, gear item, rune and companion, even when a step only changed realm JSON. It batches instance writes inside one transaction. The new format, revision, receipt and outbox notice commit together. A failed operation leaves the old save readable. A second reader sees the advanced format and skips the chain. Verify with [the rollback and concurrent read fixtures](../tests/progress.recovery.test.ts).
+
+The profile revision orders refreshes. The optional gameplay content revision identifies historical runs. Keep these separate from the save format.
+
 - **SQL changes.** Add a migration and journal entry under [migrations](../packages/db/migrations) alongside the schema change. Leave applied migrations intact. `GameStore.migrate` holds a connection-level advisory lock across the migrator's transaction. Better Auth applies its own migrations at startup.
-- **Growth.** The profile carries up to 30 recent records including timelines. This bounds the list while full profile reads still load it. Maintenance removes messages older than 30 days and outbox entries published more than seven days ago. It retains receipts, ledgers, checkpoints, claims, runs and transfer history. Measure these separately before changing retention.
+- **Growth.** Maintenance removes messages older than 30 days and outbox entries published more than seven days ago. It retains receipts, ledgers, checkpoints, claims, runs and transfer history. Measure these separately before changing retention.
 - **Season changes.** [Rollover](../packages/db/season.ts) takes the exclusive season lock and then the market lock. It refuses pending seasonal rewards, closes seasonal escrow, transfers progress to Eternal and records the transfer in one transaction. A zeroed seasonal membership keeps its history and `awaitingEntry` marker until the player re-enters. Inspection and a trade invitation must never start a new season for another player.
+
+## Measure data growth
+
+One disposable PostgreSQL account per run, first on `f4bb8fd` and again with the delivery projection, used 24 heroes and [synthetic victory rewards](../tests/progress.fixture.ts) in Eternal. Each reward had a unique run ID, ten unique drops and 3,600 seconds of combat with 360 pairs of five-digit damage values. The test ran under Node 24 on Linux with four virtual CPU cores. These are UTF-8 bytes from `JSON.stringify`, before compression, and row counts in the isolated database. They describe the fixture, independent of production load.
+
+| Completed runs | Full profile bytes | Delivered bytes | Inventory and rune rows | Ledger rows | Receipts | Drop claims |
+| -------------: | -----------------: | --------------: | ----------------------: | ----------: | -------: | ----------: |
+|              0 |             40,783 |          40,783 |                      50 |           6 |       25 |           0 |
+|              1 |             51,497 |          51,497 |                      62 |          12 |       26 |          10 |
+|             30 |            361,455 |         215,324 |                     389 |         166 |       55 |         300 |
+|             31 |            366,778 |         220,647 |                     401 |         172 |       56 |         310 |
+
+Count PostgreSQL client queries around one `GameStore.profile` call on the existing realm. Each read issued nine statements including transaction start and commit, the season fence, player lock, membership, heroes, inventory, companions and balances. Each simulated completion added one run, checkpoint, receipt and outbox row. The profile stopped adding recent records after 30. The ledger, receipts and claims continued growing.
+
+The 30 reports occupied 161,701 bytes. Timelines alone occupied 151,261 bytes. The [delivery projection](../packages/db/profiles.ts) now sends the latest report in full and keeps the totals for all older runs. The archive fetches an older report with its timeline and defense breakdown through `GET /api/report?realm=eternal&run=<uuid>`. The server uses the session owner and selected realm. The lookup reads one membership snapshot without loading inventory. PostgreSQL still stores all 30 reports in the membership JSON, so the savings apply to client delivery. No retention rule changed.
 
 Use the [local integration setup](CodeQuality.md) and run `npm run build` followed by `npm run test:integration`. Cover [concurrent transactions](../tests/progress.postgres.test.ts), [migration and replay](../tests/progress.recovery.test.ts), [outbox retries](../tests/server.outbox.test.ts) and [ownership and balance audits](../tests/progress.audit.ts). Use only disposable local accounts and databases.

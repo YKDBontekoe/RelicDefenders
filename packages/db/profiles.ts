@@ -1,9 +1,14 @@
+import { and } from 'drizzle-orm';
+import { realms } from './schema';
+import { saveFormat } from './upgrades';
 import type { Action, Profile, Realm } from '../progression/types';
 import { inspection } from '../progression/build';
 import { applyAction } from '../progression/profile';
 import { requireRule } from '../progression/loot';
 import {
   context,
+  enteredRealm,
+  scope,
   fence,
   lockPlayers,
   openProfiles,
@@ -12,7 +17,7 @@ import {
   writeProfiles,
   type Database,
 } from './storage';
-import { parseAction, parseId } from './validation';
+import { parseAction, parseId, parseRealm } from './validation';
 import { blocked } from './market';
 
 /** Read the locked profile, creating or reopening the selected realm for the authenticated player. */
@@ -66,7 +71,11 @@ export function wireProfile(p: Profile): Profile {
   if (p.records.length < 2) return p;
   return {
     ...p,
-    records: p.records.map((r, index) => (index ? { ...r, stats: { ...r.stats, timeline: [] } } : r)),
+    records: p.records.map((r, index) => {
+      if (!index) return r;
+      const { deployments, ...stats } = r.stats;
+      return { ...r, stats: { ...stats, timeline: [] } };
+    }),
   };
 }
 
@@ -75,12 +84,15 @@ export function wireProfile(p: Profile): Profile {
  */
 export async function report(database: Database, id: string, realm: Realm, run: string) {
   const runId = parseId(run);
-  return database.transaction(async (tx) => {
-    await fence(tx);
-    const [player] = await lockPlayers(tx, [id]);
-    const p = await readProfile(tx, player, realm, Date.now(), false);
-    const entry = p.records.find((record) => record.runId === runId);
-    requireRule(entry, 'Report unavailable.');
-    return entry;
-  });
+  // A single statement reads one committed realm snapshot, without
+  // loading heroes, inventory, companions or balances for a chart.
+  const [row] = await database
+    .select({ state: realms.state })
+    .from(realms)
+    .where(and(scope(realms, parseId(id), parseRealm(realm)), enteredRealm));
+  requireRule(row, 'Report unavailable.');
+  saveFormat(row.state);
+  const entry = row.state.records.find((record) => record.runId === runId);
+  requireRule(entry, 'Report unavailable.');
+  return entry;
 }
