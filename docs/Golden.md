@@ -22,3 +22,19 @@ The [digest list](../tests/golden.hashes.json) starts at revision `445bb96`. Eac
 Compare the first differing frame against the parent revision. Check the inputs, random draw order, arithmetic order and timing. For new wire fields, remove only the explicitly added fields from the comparison copy and prove the previous digests still match before recording the new ones. Never refresh the list solely to silence a mismatch. Review fixture and baseline changes together.
 
 These hashes cover the pure rules. They do not prove transaction isolation, delivery to clients, controller behavior or rendering. Run `npm run test:integration` for database and network changes, and use the [quality guide](CodeQuality.md) for browser checks.
+
+## Where the tests reach
+
+At protocol 7 revision `a87ec10`, a scan of the 68 top-level TypeScript test files counted distinct modules named by a relative import, including type imports and literal dynamic imports. It counted each target once and stopped at re-exports. The denominator includes TypeScript source files in each directory and its subdirectories, excluding declarations. This measures direct references. It cannot establish line or branch coverage.
+
+| Area        | Directly referenced modules | Total |
+| ----------- | --------------------------: | ----: |
+| Content     |                          11 |    27 |
+| Simulation  |                          18 |    27 |
+| Contracts   |                           2 |     2 |
+| Progression |                           5 |    11 |
+| Database    |                           5 |    17 |
+| Server      |                          16 |    24 |
+| Client      |                          91 |   248 |
+
+The [control entry point](../apps/client/play/controls.ts), [HUD](../apps/client/ui/hud.tsx), [results](../apps/client/ui/results.tsx), [room client](../apps/client/net.ts), [settings](../apps/client/settings.ts) and [market](../packages/db/market.ts) have no direct imports from those files. Check the [input](../tests/client.controls.test.ts) and [screen helpers](../tests/client.screens.test.ts) in isolation, then exercise the assembled game with `npm run test:browser`. Use `npm run test:integration` to cover the real database and server paths.
