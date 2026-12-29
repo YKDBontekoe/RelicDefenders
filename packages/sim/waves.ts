@@ -1,4 +1,4 @@
-import { ModeId, ModifierId } from '../content/ids';
+import { EnemyId, ModeId, ModifierId } from '../content/ids';
 import { enemies, battlefield, indoorMaps, indoorSiege, maps, modifiers } from '../content';
 import { openingState } from '../content/layout';
 import { random } from '../content/random';
@@ -14,12 +14,8 @@ export function voters(a: Arena) {
 }
 function finale(a: Arena) {
   const w = a.world;
-  return (
-    w.wave === w.waves ||
-    (a.mode === ModeId.Expedition && w.wave % 3 === 0) ||
-    ((a.mode === ModeId.Raid || a.mode === ModeId.EndlessRift || a.mode === ModeId.Survival) &&
-      w.wave % 5 === 0)
-  );
+  const { bossEvery } = a.activity.rules;
+  return w.wave === w.waves || (bossEvery > 0 && w.wave % bossEvery === 0);
 }
 /** Prefer the seeded route when it is cleared. Never send a party back
  * to a previous stage. With just one destination left the vote still
@@ -67,33 +63,10 @@ export function prepare(a: Arena) {
   w.modifier = a.modifier;
   planRoutes(a);
   const boss = finale(a);
-  const hunt = a.mode === ModeId.BossHunt;
-  const raid = a.mode === ModeId.Raid;
-  const endless = a.mode === ModeId.Survival || a.mode === ModeId.EndlessRift;
-  const expedition = a.mode === ModeId.Expedition;
+  const rules = a.activity.rules;
   const formation = a.mode === indoorSiege ? indoorMaps[w.map].formation : undefined;
-  const duration = formation
-    ? 48 + w.wave * 9
-    : hunt
-      ? [72, 86, 139][w.wave - 1]
-      : raid
-        ? 112 + w.wave * 2
-        : expedition
-          ? 109 + w.wave * 3
-          : endless
-            ? Math.min(96, 44 + w.wave * 3)
-            : (scene.waves === 5 ? 98 : scene.waves === 7 ? 78 : scene.waves === 10 ? 57 : 35) +
-              w.wave * (scene.waves === 5 ? 10 : scene.waves === 7 ? 3 : scene.waves === 10 ? 2 : 1.6);
-  const strength = Math.min(w.wave, 23);
-  const pace = formation
-    ? 0.53 + w.wave * 0.084
-    : hunt
-      ? 0.43
-      : raid
-        ? 0.74
-        : endless
-          ? 0.5 + strength * 0.052
-          : 0.41 + strength * 0.047 + w.map * 0.013;
+  const duration = rules.duration(w.wave, scene.waves);
+  const pace = rules.pace(w.wave, w.map);
   const amount = Math.max(8, Math.round(duration * pace * (1 + (size - 1) * 0.23)));
   const roster = scene.roster.slice(
     0,
@@ -101,7 +74,7 @@ export function prepare(a: Arena) {
   );
   // Fifteen raid waves share one time budget. Release the same packs
   // a little closer together to allow for their march from the new passes.
-  const dispatch = raid ? duration - 13 : duration;
+  const dispatch = duration - rules.dispatchLead;
   const list: Spawn[] = [];
   w.forecast = Array(enemies.length).fill(0);
   for (let n = 0; n < amount; n++) {
@@ -110,7 +83,12 @@ export function prepare(a: Arena) {
     const groupNo = Math.floor(n / group);
     const gates = formation?.[(groupNo + 2 * (w.wave - 1)) % formation.length];
     const lane = gates ? gates[(n % group) % gates.length] : (groupNo + Math.floor(rand() * 2)) % scene.gates;
-    const kind = n < 2 && w.wave === 1 ? 0 : rand() < 0.4 ? 0 : roster[Math.floor(rand() * roster.length)];
+    const kind =
+      n < 2 && w.wave === 1
+        ? EnemyId.Grunt
+        : rand() < 0.4
+          ? EnemyId.Grunt
+          : roster[Math.floor(rand() * roster.length)];
     const chance =
       (a.has(ModifierId.Vanguard) ? 0.19 : 0) +
       (a.config.difficulty ? Math.min(0.4, 0.055 * a.config.difficulty) : 0) +
@@ -127,7 +105,7 @@ export function prepare(a: Arena) {
       kind: -1,
       boss: w.map,
       lane,
-      due: Math.round(dispatch * HZ * (hunt ? 0.43 : 0.74)),
+      due: Math.round(dispatch * HZ * rules.bossArrival),
       elite: false,
     });
   }
@@ -172,7 +150,7 @@ export function checkReady(a: Arena) {
   const w = a.world;
   if (w.phase !== 'prep') return;
   const online = voters(a);
-  if (!online.length || (a.mode === ModeId.Raid && w.wave === 1 && online.length < 4)) return;
+  if (!online.length || (w.wave === 1 && online.length < a.activity.min)) return;
   if (w.remaining > 0) w.remaining--;
   if (w.remaining === 0 || online.filter((m) => m.view.ready).length > online.length / 2) start(a);
 }
@@ -252,7 +230,8 @@ export function resolveWave(a: Arena) {
   if (
     w.objectives.some((o) => o.hp <= 0) ||
     !playerCount(a) ||
-    (a.mode === ModeId.Survival && ![...a.members.values()].some((m) => alive(m) || m.view.state === 'down'))
+    (a.activity.rules.weaponsOnly &&
+      ![...a.members.values()].some((m) => alive(m) || m.view.state === 'down'))
   ) {
     finish(a, false);
     return;
@@ -272,7 +251,7 @@ export function resolveWave(a: Arena) {
   a.shells.length = 0;
   w.projectiles = [];
   a.zones.length = 0;
-  if ((a.mode === ModeId.Expedition && w.wave % 3 === 0) || (a.mode === ModeId.Raid && w.wave % 5 === 0)) {
+  if (a.activity.rules.travel && finale(a)) {
     w.effects = [];
     advanceRegion(a);
   } else {

@@ -1,4 +1,4 @@
-import { EnemyId, BossId, RegionId, ModeId, ModifierId } from '../content/ids';
+import { EnemyId, BossId, RegionId, ModifierId } from '../content/ids';
 import { enemies, maps } from '../content';
 import type { Point } from '../content/layout';
 import { type Arena, type EnemyState, at, toward } from './arena';
@@ -8,7 +8,7 @@ import type { Enemy } from './types';
 
 function pressure(a: Arena) {
   const d = a.config.difficulty;
-  const endless = a.mode === ModeId.Survival || a.mode === ModeId.EndlessRift;
+  const endless = a.activity.rules.endless;
   const map = a.world.map;
   const level = [1, 1.36, 1.89, 2.52, 3.38, 4.35][d] ?? 5 + Math.pow(Math.max(0, d - 5), 0.82) * 0.45;
   return (
@@ -38,7 +38,7 @@ export function spawn(
   const base = enemies[kind] ?? enemies[0];
   const party = a.playersAtStart;
   const hpMultiplier = pressure(a) * (1 + (party - 1) * (isBoss ? 0.72 : 0.22));
-  const bossHp = a.mode === ModeId.Raid ? 11500 : a.mode === ModeId.BossHunt ? 9300 : secret ? 2350 : 4050;
+  const bossHp = secret ? a.activity.rules.secretHp : a.activity.rules.bossHp;
   const hp = dummy ? 999999 : Math.round((isBoss ? bossHp : base.hp * (elite ? 1.85 : 1)) * hpMultiplier);
   const path = a.scene.lanes[lane];
   const start = where ?? path?.[0] ?? a.scene.targets[0];

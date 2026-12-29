@@ -35,7 +35,11 @@ Preserve multiplication order, random draws and event order. A reordered calcula
 
 [Arena](../packages/sim/arena.ts) owns mutable entities and their public views. Use its insertion methods to register foes, structures and shells. Mark an entity dead or expired during an update so later systems can skip it. The sweep removes it at the tick boundary. During an ordinary wave transition the final contact and kill remain visible until expiry even though the next preparation phase has started. Dispose the mission to free its physics world.
 
-The chosen mode stays in the run configuration. A Daily challenge also has a resolved activity that selects combat rules. Use the chosen mode for records and Daily victory credit. Fix the run ID, seed, day, roster order and input schedule to replay a scenario. Solo loot uses the mission stream until a teammate joins. Each multiplayer seat then uses a stream derived from the seed, run ID and player ID. It survives disconnects and departures.
+## Select the right rules
+
+The [mode table](../packages/content/modes.ts) sets room size, wave pacing, boss intervals, health, Defense Units and rewards. The chosen mode stays in the run configuration. Use it for records, admission and Daily victory credit. The resolved activity in `Arena.activity` supplies combat rules, including the underlying activity’s loot risk. A Daily Expedition still visits three regions and uses Expedition checkpoints. A boss interval of zero means only the last wave has a boss. A wave limit of zero means there is no final wave.
+
+Fix the run ID, seed, day, roster order and input schedule to replay a scenario. Solo loot uses the mission stream until a teammate joins. Each multiplayer seat then uses a stream derived from the seed, run ID and player ID. It survives disconnects and departures.
 
 [Reward rules](../packages/sim/rewards.ts) keep drops and pending earnings private. Ordinary pickups can bank immediately. Risk modes hold loot until a checkpoint, extraction or victory. A loss there keeps only the protected item from the unbanked loot. The room drains grants into the [settlement queue](../apps/server/settlements.ts) and limits each player's secured totals to confirmed writes. See [replication](Replication.md) for private deltas and reconnect baselines.
 

@@ -1,4 +1,4 @@
-import { EnemyId, RegionId, ModeId } from '../content/ids';
+import { EnemyId, RegionId } from '../content/ids';
 import { defenses } from '../content';
 import { innerBounds, type Point } from '../content/layout';
 import {
@@ -335,8 +335,9 @@ interface HeroTarget {
  * checks until a chain pull or switch changes the hero or the map. */
 function targetHero(a: Arena, e: EnemyState, heroes: HeroTarget[]) {
   const v = e.view;
-  const ignoresTerrain = a.mode === ModeId.Survival || v.flying || v.kind === EnemyId.Assassin || v.boss >= 0;
-  let best = a.mode === ModeId.Survival ? Infinity : 28 * 28,
+  const ignoresTerrain =
+    a.activity.rules.weaponsOnly || v.flying || v.kind === EnemyId.Assassin || v.boss >= 0;
+  let best = a.activity.rules.weaponsOnly ? Infinity : 28 * 28,
     pick: Member | undefined;
   for (const candidate of heroes) {
     const m = candidate.member,
@@ -428,7 +429,7 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
     else advance(a, e, target);
     return;
   }
-  if (a.mode === ModeId.Survival) {
+  if (a.activity.rules.weaponsOnly) {
     if (hero) pursuit(a, e, hero);
     return;
   }

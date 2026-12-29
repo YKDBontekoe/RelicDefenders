@@ -1,81 +1,157 @@
-/**
- * Activity descriptions and party sizes by chosen mode ID. Daily keeps its own ID even when it runs
- * another activity’s rules.
- */
-export const modes = [
-  {
+import { ModeId, type CatalogTable } from './ids';
+
+interface Activity {
+  name: string;
+  description: string;
+  duration: string;
+  min: number;
+  max: number;
+  risk: boolean;
+  rules: typeof standard;
+}
+
+// Duration and dispatch lead are seconds. Pace is enemies per second before party scaling.
+// A null wave limit inherits the map. Zero has no final wave.
+const standard = {
+  waves: null as number | null,
+  bossEvery: 0,
+  travel: false,
+  endless: false,
+  weaponsOnly: false,
+  coreHp: 1200,
+  bossHp: 4050,
+  secretHp: 2350,
+  du: (map: number) => 42 + 7 * map,
+  reward: 0,
+  valor: 3,
+  bossLoot: 0,
+  duration(wave: number, waves: number) {
+    const [base, extra] = waves === 5 ? [98, 10] : waves === 7 ? [78, 3] : waves === 10 ? [57, 2] : [35, 1.6];
+    return base + wave * extra;
+  },
+  pace: (wave: number, map: number) => 0.41 + Math.min(wave, 23) * 0.047 + map * 0.013,
+  dispatchLead: 0,
+  bossArrival: 0.74,
+};
+const endless = {
+  ...standard,
+  endless: true,
+  waves: 0,
+  bossEvery: 5,
+  duration: (wave: number) => Math.min(96, 44 + wave * 3),
+  pace: (wave: number) => 0.5 + Math.min(wave, 23) * 0.052,
+};
+
+const activities: CatalogTable<typeof ModeId, Activity> = {
+  [ModeId.Campaign]: {
     name: 'Campaign',
     description: 'Defend the Heartstones. Secure every pickup and earn a victory chest.',
     duration: '15–25 min',
     min: 1,
     max: 4,
     risk: false,
+    rules: { ...standard },
   },
-  {
+  [ModeId.Survival]: {
     name: 'Survival',
     description: 'Weapons only. Outrun the horde. Bank every five waves or extract.',
     duration: 'Endless',
     min: 1,
     max: 4,
     risk: true,
+    rules: { ...endless, du: () => 0, coreHp: 0, weaponsOnly: true },
   },
-  {
+  [ModeId.BossHunt]: {
     name: 'Boss hunt',
     description: 'Challenge a regional boss and target signature equipment.',
     duration: '5–15 min',
     min: 1,
     max: 4,
     risk: false,
+    rules: {
+      ...standard,
+      waves: 3,
+      coreHp: 1750,
+      bossHp: 9300,
+      secretHp: 9300,
+      bossLoot: 20,
+      duration: (wave) => [72, 86, 139][wave - 1],
+      pace: () => 0.43,
+      bossArrival: 0.43,
+    },
   },
-  {
+  [ModeId.Expedition]: {
     name: 'Expedition',
     description: 'Vote on safe or dangerous routes across three regions. Extract between waves.',
     duration: '20–40 min',
     min: 1,
     max: 4,
     risk: true,
+    rules: { ...standard, waves: 9, bossEvery: 3, travel: true, duration: (wave) => 109 + wave * 3 },
   },
-  {
+  [ModeId.Raid]: {
     name: 'Raid',
     description: 'Strike three strongholds. Bank after each boss.',
     duration: '30–60 min',
     min: 4,
     max: 8,
     risk: true,
+    rules: {
+      ...standard,
+      waves: 15,
+      bossEvery: 5,
+      travel: true,
+      coreHp: 2900,
+      bossHp: 11500,
+      secretHp: 11500,
+      du: (map) => 42 + 7 * map + 54,
+      duration: (wave) => 112 + wave * 2,
+      pace: () => 0.74,
+      dispatchLead: 13,
+    },
   },
-  {
+  [ModeId.DailyChallenge]: {
     name: 'Daily challenge',
     description: 'Take on a rotating mission with two active modifiers.',
     duration: 'Varies',
     min: 1,
     max: 4,
     risk: false,
+    rules: { ...standard, reward: 20, valor: 5 },
   },
-  {
+  [ModeId.EndlessRift]: {
     name: 'Endless Rift',
     description: 'Endure increasingly dangerous sieges. Bank every five waves or extract.',
     duration: 'Endless',
     min: 1,
     max: 4,
     risk: true,
+    rules: { ...endless },
   },
-  {
+  [ModeId.Headquarters]: {
     name: 'Headquarters',
     description: 'Visit your floating fortress or practice in the training yard.',
     duration: 'Unlimited',
     min: 1,
     max: 8,
     risk: false,
+    rules: { ...standard, waves: 0, du: () => 480 },
   },
-  {
+  [ModeId.IndoorSiege]: {
     name: 'Indoor siege',
     description: 'Hold a compact stronghold for four waves and defeat its regional boss.',
     duration: '5–8 min',
     min: 1,
     max: 4,
     risk: false,
+    rules: { ...standard, duration: (wave) => 48 + wave * 9, pace: (wave) => 0.53 + wave * 0.084 },
   },
-];
+};
+/**
+ * Activity descriptions and party sizes by chosen mode ID. Daily keeps its own ID even when it runs
+ * another activity’s rules.
+ */
+export const modes = Object.values(activities);
 /** Difficulty tiers in increasing order. The final entry represents all numbered Rift levels. */
 export const difficulties = [
   { name: 'Normal', description: 'Standard siege.' },

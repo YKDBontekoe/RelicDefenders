@@ -1,4 +1,4 @@
-import { ClassId, AbilityId, CompanionId, EnemyId, ModeId } from '../content/ids';
+import { ClassId, AbilityId, CompanionId, EnemyId } from '../content/ids';
 import { abilities, pets } from '../content';
 import type { Point } from '../content/layout';
 import {
@@ -193,7 +193,7 @@ function unavailable(m: Member, slot: number) {
  * rejection message or null on success. A successful cast can schedule delayed hits.
  */
 export function cast(a: Arena, m: Member, slot: number): string | null {
-  if (a.mode === ModeId.Survival) return 'Survival is weapons only.';
+  if (a.activity.rules.weaponsOnly) return 'Survival is weapons only.';
   const p = m.view,
     h = active(m);
   if (!a.inBattle && !a.training) return 'Abilities are available during combat.';

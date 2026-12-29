@@ -1,5 +1,5 @@
-import { ClassId, ModeId, ModifierId } from '../content/ids';
-import { abilities, classes, defenses, modes, pets, weapons } from '../content';
+import { ClassId, ModifierId } from '../content/ids';
+import { abilities, classes, defenses, pets, weapons } from '../content';
 import { random } from '../content/random';
 import {
   at,
@@ -30,7 +30,7 @@ import type { Hero, HeroBuild, Player, Stat } from './types';
 /** Compute starting mana for this region, wave and build. Survival gets zero and training gets 9999. */
 export function initialMana(a: Arena, build: HeroBuild) {
   if (a.training) return 9999;
-  if (a.mode === ModeId.Survival) return 0;
+  if (a.activity.rules.weaponsOnly) return 0;
   return Math.round(
     (390 + 28 * a.world.map + Math.min(a.world.wave - 1, 8) * 28) *
       (a.has(ModifierId.Drought) ? 0.7 : 1) *
@@ -186,7 +186,7 @@ function personalLoot(a: Arena, id: string) {
  */
 export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuild[]) {
   if (a.members.has(id) || a.departed.has(id)) throw Error('This player already entered the run.');
-  if (a.members.size >= modes[a.mode].max) throw Error('Party full.');
+  if (a.members.size >= a.activity.max) throw Error('Party full.');
   if (a.world.phase === 'defeat' || a.world.phase === 'victory') throw Error('Encounter already complete.');
   const deck = normalize(a, incoming);
   const bonuses = synergies(deck);
@@ -494,7 +494,7 @@ export function processRecovery(a: Arena, m: Member) {
     if (p.timer <= 0 && p.state === 'down') {
       p.state = 'dead';
       p.timer =
-        a.has(ModifierId.Hardcore) || a.mode === ModeId.Survival
+        a.has(ModifierId.Hardcore) || a.activity.rules.weaponsOnly
           ? -1
           : (15 + 5 * Math.max(0, m.deaths - 1)) * HZ;
     }

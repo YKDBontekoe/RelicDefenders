@@ -337,21 +337,11 @@ export const alive = (m: Member) => m.view.state === 'alive';
 export const close = (a: Point, b: Point, r: number) => dist2(a, b) <= r * r;
 /** Test inclusive horizontal distance in metres, ignoring elevation when following a lane. */
 export const within = (a: Point, b: Point, r: number) => distance2(a, b) <= r * r;
-const wavesFor = (map: number, mode: number) =>
-  mode === ModeId.Headquarters || mode === ModeId.EndlessRift || mode === ModeId.Survival
-    ? 0
-    : mode === ModeId.BossHunt
-      ? 3
-      : mode === ModeId.Expedition
-        ? 9
-        : mode === ModeId.Raid
-          ? 15
-          : battlefield(map, mode).waves;
-
 /** Mutable per-room state. Public Snapshot contains only view objects and never owner links. */
 export class Arena {
   readonly config: Config;
   readonly mode: number;
+  readonly activity: (typeof modes)[number];
   readonly featured: boolean;
   readonly roll: () => number;
   readonly world: Snapshot;
@@ -386,6 +376,7 @@ export class Arena {
   constructor(config: Config, day?: number) {
     this.config = { ...config, modifiers: [...config.modifiers] };
     this.mode = config.mode === ModeId.DailyChallenge ? daily(config.seed).mode : config.mode;
+    this.activity = modes[this.mode];
     this.featured = config.map === featured(day);
     this.roll = random(config.seed);
     const state = openingState(config.map);
@@ -403,7 +394,7 @@ export class Arena {
       state,
       phase: this.mode === ModeId.Headquarters ? 'fortress' : 'prep',
       wave: 1,
-      waves: wavesFor(config.map, this.mode),
+      waves: this.activity.rules.waves ?? battlefield(config.map, this.mode).waves,
       remaining: -1,
       toSpawn: 0,
       forecast: [],
@@ -413,8 +404,9 @@ export class Arena {
       // Only live, permanent defenses occupy DU, even if their builder leaves.
       get du() {
         const mode = this.activity ?? this.config.mode;
-        if (mode === ModeId.Survival) return 0;
-        let free = mode === ModeId.Headquarters ? 480 : 42 + 7 * this.map + (mode === ModeId.Raid ? 54 : 0);
+        const rules = modes[mode].rules;
+        if (rules.weaponsOnly) return 0;
+        let free = rules.du(this.map);
         for (const t of this.towers) if (!t.temporary && t.hp > 0) free -= defenses[t.kind].du;
         return free;
       },
@@ -430,12 +422,10 @@ export class Arena {
     this.setCores();
   }
   setCores() {
-    const hp =
-      (this.mode === ModeId.Raid ? 2900 : this.mode === ModeId.BossHunt ? 1750 : 1200) + this.world.map * 70;
-    this.world.objectives =
-      this.mode === ModeId.Survival
-        ? []
-        : this.scene.objectives.map((p) => ({ ...p, hp, maxHp: hp, hit: 0 }));
+    const hp = this.activity.rules.coreHp + this.world.map * 70;
+    this.world.objectives = this.activity.rules.weaponsOnly
+      ? []
+      : this.scene.objectives.map((p) => ({ ...p, hp, maxHp: hp, hit: 0 }));
   }
   newGeometry() {
     this.physics.free();
@@ -447,7 +437,7 @@ export class Arena {
     return this.world.tick;
   }
   get risk() {
-    return modes[this.mode].risk;
+    return this.activity.risk;
   }
   get inBattle() {
     return this.world.phase === 'combat';
@@ -460,7 +450,7 @@ export class Arena {
       10 * this.config.modifiers.length +
       this.danger * 20 +
       (this.featured ? 15 : 0) +
-      (this.config.mode === ModeId.DailyChallenge ? 20 : 0)
+      modes[this.config.mode].rules.reward
     );
   }
   get syncLevel() {

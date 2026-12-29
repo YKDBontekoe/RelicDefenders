@@ -170,3 +170,9 @@ export const ModeId = {
 export const ModifierId = { Haste: 0, Drought: 1, Volatile: 2, Vanguard: 3, Hardcore: 4, Twins: 5 } as const;
 /** Stable element identifiers. Keep numeric values when changing display names. */
 export const ElementId = { Physical: 0, Fire: 1, Ice: 2, Electricity: 3, Poison: 4 } as const;
+
+/**
+ * Require a row for every named numeric ID. Runtime lookups use catalog-validated numbers
+ * from the wire or a save, so handlers also accept an ordinary numeric index.
+ */
+export type CatalogTable<Ids, Row> = Record<Ids[keyof Ids] & number, Row> & Record<number, Row>;

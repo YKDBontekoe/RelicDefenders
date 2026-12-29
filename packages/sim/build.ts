@@ -1,8 +1,8 @@
-import { ClassId, ModeId } from '../content/ids';
+import { ClassId } from '../content/ids';
 import { inField } from '../content/footprint';
 import { decorBoxes, defenseBox, mapProps } from '../content/props';
 import type { Decoration } from '../progression/types';
-import { defenses, type Surface } from '../content';
+import { defenses, modes, type Surface } from '../content';
 import { waterAt, beneath, floorAt, layout, type Layout, type Point, type Solid } from '../content/layout';
 import { clamp, dist2, distance2 } from './move';
 import type { Player, Snapshot, Tower } from './types';
@@ -117,7 +117,7 @@ export function validatePlacement(
 ): string | null {
   if (view.phase !== 'prep' && view.phase !== 'combat' && view.phase !== 'fortress')
     return 'This match has ended.';
-  if (view.config.mode === ModeId.Survival) return 'Survival is weapons only.';
+  if (modes[view.config.mode].rules.weaponsOnly) return 'Survival is weapons only.';
   if (p.state !== 'alive') return 'Recover before building.';
   if (![a.x, a.y, a.z, a.yaw].every(Number.isFinite)) return 'Invalid coordinates.';
   const moving = a.id === undefined ? undefined : view.towers.find((t) => t.id === a.id);

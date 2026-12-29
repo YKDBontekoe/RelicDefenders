@@ -1,4 +1,4 @@
-import { ClassId, DefenseId, EnemyId, BossId, ModeId, ModifierId, ElementId } from '../content/ids';
+import { ClassId, DefenseId, EnemyId, BossId, ModifierId, ElementId } from '../content/ids';
 import { reactions, defenses } from '../content';
 import { packImpact } from '../content/impact';
 import type { Point } from '../content/layout';
@@ -444,7 +444,7 @@ export function ignite(a: Arena, attack: Attack, p: Point) {
 }
 function turret(a: Arena, attack: Attack, p: Point) {
   const m = attack.owner;
-  if (a.mode === ModeId.Survival || m.summon > a.tick || !inPlay(m)) return;
+  if (a.activity.rules.weaponsOnly || m.summon > a.tick || !inPlay(m)) return;
   m.summon = a.tick + 135;
   a.addTower({
     owner: m,
