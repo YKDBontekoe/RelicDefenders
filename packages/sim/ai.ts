@@ -153,7 +153,7 @@ const impacts = {
       a.fx('heal', centerOf(f), 1, 15, { hostile: true });
     }
   },
-  Raise: (a, e, v) => {
+  Raise: (a, _e, v) => {
     for (const z of a.zones)
       if (z.kind === 'corpse' && z.hp > 0 && z.effect.end > a.tick && close(z.effect, v, 14)) z.due = a.tick;
   },
