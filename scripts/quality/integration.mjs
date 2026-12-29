@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
+import { suites } from './suites.mjs';
 
 // Deliberately ignore DATABASE_URL and REDIS_URL from the game environment.
 // Public hosting credentials must never be used for a destructive test fixture.
@@ -48,8 +49,8 @@ async function ready(server, origin) {
   throw Error('Timed out waiting for the game, PostgreSQL and Redis.');
 }
 
-async function run() {
-  const scenarios = [
+export function selection(args) {
+  const known = [
     'account',
     'party',
     'bench',
@@ -65,16 +66,28 @@ async function run() {
     'campaign',
     'raid',
     'screens',
-  ].filter((name) => process.argv.includes('--' + name));
+  ];
+  const scenarios = known.filter((name) => args.includes('--' + name));
+  const database = args.includes('--database');
+  const network = args.includes('--network');
+  if (database || network ? args.length !== 1 : args.length !== scenarios.length)
+    throw Error('Choose --database, --network, or a list of supported scenarios.');
+  return { database, network, scenarios };
+}
+
+async function run() {
+  const { database: databaseOnly, network: networkOnly, scenarios } = selection(process.argv.slice(2));
+  const withTests = !networkOnly && !scenarios.length;
   const postgres = localService(
     process.env.TEST_POSTGRES_URL ?? 'postgres://relic:relic_local@127.0.0.1:55473/relic',
     ['postgres:', 'postgresql:'],
   );
   const redis = localService(process.env.TEST_REDIS_URL ?? 'redis://127.0.0.1:56383/13', ['redis:']);
   const assets = resolve(process.env.ASSET_DIR ?? 'apps/client/dist');
-  await access(join(assets, 'index.html')).catch(() => {
-    throw Error('Run npm run build before integration tests.');
-  });
+  if (!databaseOnly)
+    await access(join(assets, 'index.html')).catch(() => {
+      throw Error('Run npm run build before integration tests.');
+    });
   const port = await gamePort();
   // WebAuthn requires a domain as the relying party ID. Use the loopback hostname for passkey scenarios.
   const origin = (scenarios.includes('account') ? 'http://localhost:' : 'http://127.0.0.1:') + port;
@@ -94,9 +107,9 @@ async function run() {
     abort.abort();
     for (const child of children) child.kill('SIGTERM');
   };
-  function start(args, env, quiet = false) {
+  function start(args, env, quiet = false, executable = process.execPath) {
     abort.signal.throwIfAborted();
-    const child = spawn(process.execPath, args, { stdio: quiet ? 'ignore' : 'inherit', env });
+    const child = spawn(executable, args, { stdio: quiet ? 'ignore' : 'inherit', env });
     children.add(child);
     const closed = once(child, 'close').finally(() => children.delete(child));
     return { child, closed };
@@ -113,9 +126,9 @@ async function run() {
       TEST_ORIGIN: origin,
       GAME_URL: origin,
       NODE_ENV: 'test',
-      DATABASE_URL: await database('_game'),
-      TEST_DATABASE_URL: scenarios.length ? '' : await database('_test'),
-      INTEGRATION_DATABASE_URL: scenarios.length ? '' : await database('_integration'),
+      DATABASE_URL: databaseOnly ? '' : await database('_game'),
+      TEST_DATABASE_URL: withTests ? await database('_test') : '',
+      INTEGRATION_DATABASE_URL: withTests ? await database('_integration') : '',
       REDIS_URL: redis.href,
       COMMUNITY_BROWSER: '1',
       ASSET_DIR: assets,
@@ -124,11 +137,21 @@ async function run() {
       DISCORD_CLIENT_ID: '',
     };
     const check = async (command) => {
-      const { closed } = start([process.env.npm_execpath, ...command], env);
+      const { closed } = process.env.npm_execpath
+        ? start([process.env.npm_execpath, ...command], env)
+        : start(command, env, false, 'npm');
       const [code] = await closed;
       if (code !== 0) throw Error('npm ' + command.join(' ') + ' failed.');
     };
-    if (!scenarios.length) await check(['test']);
+    if (databaseOnly) {
+      const files = suites().database;
+      if (!files.length) throw Error('Empty database test group.');
+      const { closed } = start(['--import', 'tsx', '--test', ...files], env);
+      const [code] = await closed;
+      if (code !== 0) throw Error('Database tests failed.');
+      return;
+    }
+    if (withTests) await check(['test']);
     // Keep the account fixture's server logs private, including on an error
     // from an authentication provider. Scenarios report only the failed step.
     const { child, closed } = start(
