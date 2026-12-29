@@ -134,24 +134,49 @@ function useListing(listing: Listing) {
     purchase,
   };
 }
+
+function ListingActions({
+  order,
+  auction,
+  mine,
+  price,
+  deposit,
+  fee,
+  withdraw,
+  canPurchase,
+  purchase,
+}: ReturnType<typeof useListing>) {
+  return (
+    <>
+      <hr />
+      <div class="row between">
+        <h3>{order ? 'Order value' : auction ? 'Buyout' : 'Price'}</h3>
+        {(mine || order) && gold(price)}
+      </div>
+      {!mine && !order && <CostLine cost={{ gold: price }} reservedGold={deposit} />}
+      {((mine && !order) || (!mine && order)) && (
+        <small>
+          Receive {money(price - fee)} after a {money(fee)} fee.
+        </small>
+      )}
+      {mine ? (
+        <Button disabled={working.value || !!auction?.bidder} onClick={withdraw}>
+          <X />
+          Withdraw listing
+        </Button>
+      ) : (
+        <Button accent="gold" disabled={!canPurchase || working.value} onClick={purchase}>
+          <ArrowLeftRight />
+          {order ? 'Fill order' : !canPurchase ? 'Insufficient gold' : auction ? 'Buy now' : 'Purchase'}
+        </Button>
+      )}
+    </>
+  );
+}
+
 export function ListingDetails({ listing, browse }: { listing: Listing; browse: (owner: Person) => void }) {
-  const {
-    p,
-    sale,
-    order,
-    owner,
-    auction,
-    price,
-    mine,
-    select,
-    options,
-    item,
-    fee,
-    deposit,
-    canPurchase,
-    withdraw,
-    purchase,
-  } = useListing(listing);
+  const model = useListing(listing);
+  const { p, sale, order, owner, auction, mine, select, options, item } = model;
   return (
     <>
       <div class="scroll stack grow">
@@ -220,28 +245,7 @@ export function ListingDetails({ listing, browse }: { listing: Listing; browse: 
           </>
         )}
       </div>
-      <hr />
-      <div class="row between">
-        <h3>{order ? 'Order value' : auction ? 'Buyout' : 'Price'}</h3>
-        {(mine || order) && gold(price)}
-      </div>
-      {!mine && !order && <CostLine cost={{ gold: price }} reservedGold={deposit} />}
-      {((mine && !order) || (!mine && order)) && (
-        <small>
-          Receive {money(price - fee)} after a {money(fee)} fee.
-        </small>
-      )}
-      {mine ? (
-        <Button disabled={working.value || !!auction?.bidder} onClick={withdraw}>
-          <X />
-          Withdraw listing
-        </Button>
-      ) : (
-        <Button accent="gold" disabled={!canPurchase || working.value} onClick={purchase}>
-          <ArrowLeftRight />
-          {order ? 'Fill order' : !canPurchase ? 'Insufficient gold' : auction ? 'Buy now' : 'Purchase'}
-        </Button>
-      )}
+      <ListingActions {...model} />
     </>
   );
 }
