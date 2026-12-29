@@ -2,6 +2,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { chromeOptions, configureDebugGraphics } from '../browser.chrome';
 const base = '.artifacts/art';
 await mkdir(base, { recursive: true });
 const server = await createServer({
@@ -12,19 +13,13 @@ const server = await createServer({
   server: { hmr: false, host: '127.0.0.1', port: 5308, strictPort: true, fs: { allow: [resolve('.')] } },
 });
 await server.listen();
-const browser = await chromium.launch({
-  channel: 'chrome',
-  headless: true,
-  args: [
-    ...(process.env.DEBUG_WEBGPU ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan,WebGPU'] : []),
-    '--disable-background-timer-throttling',
-  ],
-});
+const browser = await chromium.launch(chromeOptions());
 try {
   const [w, h] = String(process.env.ART_SIZE || '1280x720')
     .split('x')
     .map(Number);
   const p = await browser.newPage({ viewport: { width: w, height: h } });
+  await configureDebugGraphics(p, true);
   const errors: string[] = [];
   let metrics: Record<string, unknown> = {};
   p.on('console', (m) => {
@@ -48,7 +43,10 @@ try {
     const viewport = name.match(/size(\d+)x(\d+)/);
     if (viewport) await p.setViewportSize({ width: Number(viewport[1]), height: Number(viewport[2]) });
     const ready = p
-      .waitForEvent('console', { predicate: (m) => m.text().startsWith('READY'), timeout: 40000 })
+      .waitForEvent('console', {
+        predicate: (m) => m.text().startsWith('READY'),
+        timeout: process.env.DEBUG_WEBGPU === 'swiftshader' ? 180000 : 40000,
+      })
       .catch(() => undefined);
     await p.goto('http://127.0.0.1:5308/?scene=' + encodeURIComponent(name));
     const result = await ready;

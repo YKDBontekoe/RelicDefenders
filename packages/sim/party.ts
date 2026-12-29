@@ -124,6 +124,7 @@ function publicHero(h: HeroBuild): Hero {
     appearance: h.appearance,
     weapons: h.weapons.map((w) => w.id),
     skins: h.weapons.map((w) => w.skin ?? 0),
+    ...(h.weapons.some((w) => w.finish) && { finishes: h.weapons.map((w) => w.finish ?? 0) }),
     elements: h.weapons.map((w) => w.element ?? weapons[w.id].element),
     defenses: h.defenses.map((t) => t.id),
     abilities: h.abilities.map((t) => t.id),

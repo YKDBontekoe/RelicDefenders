@@ -1,3 +1,5 @@
+import { equipment } from '../actors/equipment';
+import { SlotId, gearFinish } from '../../../../packages/progression/catalog';
 import { showSeal } from './seals';
 import { flying } from '../companions/companion-kit';
 import { CompanionId, ClassId, WeaponId } from '../../../../packages/content/ids';
@@ -68,15 +70,26 @@ export function showWorld(stage: Stage, view: World, e: Environment, camera: Dir
 }
 function showWeapon(stage: Stage, view: Extract<View, { mode: 'inspect' }>, e: Environment, yaw: number) {
   const id = view.id;
+  const finish = gearFinish(view.tier);
   const element = view.element ?? weapons[id]?.element ?? 0;
-  drawWeapon(stage, exhibitWeapon(id, yaw), id, element, view.variant, 1, e.low ? 0 : 2);
+  drawWeapon(stage, exhibitWeapon(id, yaw), id, element, view.variant, 1, e.low ? 0 : 2, undefined, finish);
   if (id === WeaponId.DualDaggers)
-    drawWeapon(stage, exhibitWeapon(id, yaw, -1), id, element, view.variant, 1, e.low ? 0 : 2);
+    drawWeapon(
+      stage,
+      exhibitWeapon(id, yaw, -1),
+      id,
+      element,
+      view.variant,
+      1,
+      e.low ? 0 : 2,
+      undefined,
+      finish,
+    );
   if (id === WeaponId.SwordAndShield) {
     const hue = elements[element] ?? elements[0];
     stage.draw(
-      'codex/shield/' + hue,
-      (s) => shield(s, iron, brass, hue, 1.16),
+      'codex/shield/' + hue + '/' + finish,
+      (s) => shield(s, iron, brass, hue, 1.16, false, finish),
       multiply(T(0, 1.18, 0, yaw), T(-0.233, -0.014, 0.197, 0.194, -0.08, -0.126)),
     );
   }
@@ -90,6 +103,24 @@ function petScale(id: number) {
         ? 2.36
         : 2.022;
 }
+function showEquipment(stage: Stage, view: Extract<View, { mode: 'inspect' }>, e: Environment, yaw: number) {
+  const id = view.id;
+  const finish = gearFinish(view.tier);
+  // Expand the small casting of a ring to occupy the same study area
+  // as a pair of pauldrons. Keep the hero's costume preview separate.
+  const size = id === SlotId.LeftRing ? 2.98 : id === SlotId.Chest || id === SlotId.Boots ? 1.94 : 2.31;
+  stage.draw(
+    'codex/equipment/' + id + '/' + finish,
+    (s) => equipment(s, id, -1, finish),
+    T(0, 1.18, 0, yaw, 0, 0, size),
+    0xffffff,
+    1,
+    'opaque',
+    undefined,
+    e.low ? 0 : 2,
+  );
+}
+
 function showExhibit(
   stage: Stage,
   view: Extract<View, { mode: 'inspect' }>,
@@ -148,6 +179,7 @@ function showExhibit(
     return;
   }
   if (kind === 'weapon') showWeapon(stage, view, e, yaw);
+  if (kind === 'equipment') showEquipment(stage, view, e, yaw);
 }
 export function showHero(stage: Stage, view: Inspect, e: Environment, camera: Director) {
   turntable(stage, e, camera);
@@ -217,20 +249,32 @@ const weaponFrames: Record<number, [number, number, number]> = {
   2: [0.105, 0.385, 1.13],
   5: [0, 0.045, 1.071],
   6: [0.105, 0.29, 1.18],
-  7: [0.15, 0, 0.925],
+  7: [0.207, 0, 0.875],
   8: [0.15, 0, 1.58],
   9: [0.54, 0, 1.19],
-  10: [0.15, 0, 1.46],
+  10: [0.15, 0, 1.657],
   11: [0.15, 0.265, 0.925],
   12: [0.276, 0, 1.26],
   13: [0.378, 0, 1.26],
   14: [0.105, 0.151, 1.26],
 };
+const weaponAngles: Record<number, number> = {
+  [WeaponId.Shotgun]: 1.073,
+  [WeaponId.Minigun]: 0.982,
+  [WeaponId.RocketLauncher]: 1.241,
+  [WeaponId.Bow]: PI / 2,
+  [WeaponId.Crossbow]: PI / 2,
+  [WeaponId.Scythe]: 1.121,
+  [WeaponId.Hammer]: 1.275,
+  [WeaponId.GrenadeLauncher]: 1.193,
+};
 function exhibitWeapon(id: number, yaw: number, hand = 1) {
   const horizontal = id < WeaponId.Staff || id === WeaponId.GrenadeLauncher;
   const [y, z, size] = weaponFrames[id] ?? [0.105, 0.241, 1.26];
-  const turn = horizontal ? PI / 2 : id === WeaponId.Scythe ? 0.907 : 0;
-  const roll = id === WeaponId.Crossbow ? -0.947 : horizontal ? 0 : -0.372 * hand;
+  // Angle the receivers toward the viewer so paired bores and the open
+  // cylinder read clearly. Present the broad faces of the polearms.
+  const turn = weaponAngles[id] ?? (horizontal ? 1.372 : 0);
+  const roll = id === WeaponId.Crossbow ? -1.237 : horizontal ? 0 : -0.372 * hand;
   const offset = id === WeaponId.DualDaggers ? 0.154 * hand : id === WeaponId.SwordAndShield ? 0.283 : 0;
   const root = T(0, 1.18, 0, yaw);
   const local = T(

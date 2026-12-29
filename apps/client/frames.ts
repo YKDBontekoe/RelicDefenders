@@ -1,14 +1,13 @@
 import { telemetry } from './telemetry';
 import { streetScene } from './play/street';
 import { signal } from '@preact/signals';
-import { fail, graphics, liveFPS, me, orbit, page, party, profile, snap, view } from './store';
+import { displayBuild, fail, graphics, liveFPS, me, orbit, page, party, profile, snap, view } from './store';
 import { camera, controlsFrame, consumeView } from './play/controls';
 import { clearLabels, drawLabels, ratedDrops } from './play/labels';
 import { renderState } from './play/prediction';
 import { menuRealms } from './play/realms';
 import { settings } from './settings';
-import { type DisplayHero, type Renderer, type View } from './render/core/api';
-import { type HeroBuild } from '../../packages/sim/types';
+import { type Renderer, type View } from './render/core/api';
 import { previewBounds } from './ui/preview';
 import { restore } from './graphics';
 export const stats = signal<ReturnType<Renderer['stats']>>();
@@ -16,19 +15,6 @@ let lastTime = 0,
   frames = 0,
   started = 0,
   failed = false;
-function resident(h: HeroBuild): DisplayHero {
-  const w = h.weapons[0];
-  return {
-    classId: h.classId,
-    appearance: h.appearance,
-    weapon: w?.id,
-    element: w?.element,
-    skin: w?.skin,
-    pet: h.pet
-      ? { kind: h.pet.id, stage: h.pet.stage, rare: h.pet.rare, accessory: h.pet.accessory }
-      : undefined,
-  };
-}
 function setPins(r: Renderer, type: 'world' | 'camp') {
   const points = type === 'world' ? r.worldPins() : r.campPins();
   const pins = document.querySelectorAll<HTMLElement>('[data-pin="' + type + '"]');
@@ -88,7 +74,7 @@ function draw(dt: number, time: number) {
       scale: opt.scale,
       drops,
       home: info?.home,
-      residents: info?.display.map(resident),
+      residents: info?.display.map(displayBuild),
       encounter: streetScene(s),
       pets: info?.pets,
       distance: opt.distance,

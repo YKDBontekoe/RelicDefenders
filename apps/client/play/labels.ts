@@ -4,7 +4,7 @@ import { castle } from '../../../packages/content/castle';
 import { type Point } from '../../../packages/content/layout';
 import { visibleGear, markerFor, dropDistance, trackedLoot, selectedLoot } from './lootMap';
 import { tiers } from '../../../packages/progression';
-import type { Renderer, Projection } from '../render/core/api';
+import { dropBounds, type Renderer, type Projection } from '../render/core/api';
 import type { Snapshot, Player, Enemy } from '../../../packages/sim/types';
 import { clamp, distance2 } from '../../../packages/sim/move';
 import { graphics, localPlayer, mapView, me, page, pocket } from '../store';
@@ -714,9 +714,10 @@ function drawPartyLabels(s: Snapshot, p: Player, point: Project, map: boolean, h
   }
   drawTowerLabels(s, point, map, unit);
 }
-function groupLabel(d: RatedDrops[number]) {
+function groupLabel(d: RatedDrops[number], compact = false) {
   const tier = tiers[d.rarity];
   const count = d.count > 1 ? ' ×' + d.count : '';
+  if (compact) return tier.icon + count;
   if (d.rarity < 3) return count ? tier.icon + count : '';
   return tier.icon + ' ' + tier.name + count;
 }
@@ -729,26 +730,28 @@ function drawDrops(
   tracked: ReturnType<typeof markerFor>,
 ) {
   let remaining = touchUI.peek() ? 4 : 9;
-  for (const d of drops) {
-    const a = point(d, 1.05);
-    if (!a.visible) continue;
+  const draw = (d: RatedDrops[number]) => {
+    const scale = d.targeted ? dropBounds.focusScale : 1;
+    const a = point(d, map ? 1.05 : dropBounds.hover * scale + 0.1);
+    if (!a.visible) return;
+    // The mesh tilts up toward the lens. Project its radius in the image
+    // plane so even a steep downward view leaves the top of the item clear.
+    if (!map) {
+      const margin = (d.targeted ? 16 : 10) * unit;
+      a.y = Math.max(margin, a.y - (dropBounds.radius * scale + 0.09) * a.pixelsPerMeter - margin);
+    }
     const tier = tiers[d.rarity];
     if (map) {
       lootDiamond(a.x, a.y, unit * 5.2, tier.color, d === tracked);
     } else if (d.targeted) {
       lootDiamond(a.x, a.y, unit * 5, tier.color, true);
+      space.reserve(a.x, a.y, 30 * unit, 30 * unit);
     } else if (d !== tracked && a.depth < (d.rarity >= 4 ? 30 : 14) && remaining > 0) {
       const label = groupLabel(d);
-      if (!label) continue;
-      const free = space.place(
-        a.x,
-        a.y,
-        (d.rarity >= 3 ? 132 : 55) * unit,
-        Math.max(14, 17 * unit),
-        18 * unit,
-      );
-      if (free != null) {
-        text(label, a.x, free, tier.color, 14 * unit);
+      if (!label) return;
+      const free = space.loot(a.x, a.y, unit, d.rarity, d.count);
+      if (free) {
+        text(free.compact ? groupLabel(d, true) : label, a.x, free.y, tier.color, 14 * unit);
         remaining--;
       }
     }
@@ -756,7 +759,12 @@ function drawDrops(
       const offset = map ? 22 : 14;
       plate('Loot · ' + dropDistance(p, d), a.x, a.y - offset * unit, tier.color, 14 * unit);
     }
-  }
+  };
+  // The selected item may be less rare than an adjacent one. Reserve
+  // its marker first while preserving the map's normal drawing order.
+  const focus = map ? undefined : drops.find((d) => d.targeted);
+  if (focus) draw(focus);
+  for (const d of drops) if (d !== focus) draw(d);
 }
 function drawHitNumbers(
   s: Snapshot,

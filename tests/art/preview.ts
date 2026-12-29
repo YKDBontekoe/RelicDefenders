@@ -1,6 +1,7 @@
 import { createRenderer, type View, type DisplayHero } from '../../apps/client/render/core/index';
 import { liftHeight, liftTicks } from '../../packages/content/lifts';
 import { indoorSiege } from '../../packages/content/indoor';
+import { gearFinish } from '../../packages/progression/catalog';
 import { layout, approachHeight, gradient, openingState } from '../../packages/content/layout';
 const key = new URLSearchParams(location.search).get('scene') || 'camp';
 const canvas = document.querySelector('canvas')!;
@@ -576,6 +577,7 @@ async function scene(key: string): Promise<View> {
     'enemy',
     'defense',
     'weapon',
+    'equipment',
     'decor',
     'map',
     'rune',
@@ -593,6 +595,11 @@ async function scene(key: string): Promise<View> {
         stage: key.includes('grown') ? 2 : 0,
         rare: key.includes('rare'),
       };
+  }
+  const held = key.match(/held(\d+)/);
+  if (held) {
+    hero.weapon = Number(held[1]);
+    hero.finish = gearFinish(Number(key.match(/tier(\d+)/)?.[1] ?? 0));
   }
   if (key.includes('pet')) hero.pet = { kind: Number(key.match(/pet(\d+)/)?.[1] ?? 0) };
   return { mode: 'hero', hero, yaw, closeup: key.includes('portrait') };
@@ -621,8 +628,16 @@ async function preview() {
         'camp0solopet',
       ]
     : [key];
+  // Use a fixed resolution just above 1 to bypass the renderer's auto
+  // supersampling for compact portraits. Capture the warmed, stationary pose.
+  const plate = key.includes('stillplate');
   const views = await Promise.all(
-    tour.map(async (sceneKey) => ({ ...(await scene(sceneKey)), lowEffects, reducedMotion })),
+    tour.map(async (sceneKey) => ({
+      ...(await scene(sceneKey)),
+      lowEffects,
+      reducedMotion,
+      ...(plate && { scale: 1.01 }),
+    })),
   );
   const walk = key.includes('walk');
   if (key.includes('shoulder') && views[0].mode === 'mission')
@@ -684,7 +699,7 @@ async function preview() {
       gpu.push(p.stats().gpuMs);
     }
     last = time;
-    if (++n === (profile ? 227 : resize ? 76 : views.length * 21 + (fire?.extraFrames ?? 0))) {
+    if (++n === (profile ? 227 : resize ? 76 : plate ? 3 : views.length * 21 + (fire?.extraFrames ?? 0))) {
       const result = { ...p.stats(), bootMs: Math.round(bootMs) };
       if (profile)
         console.log(
@@ -705,7 +720,7 @@ async function preview() {
       if (!key.includes('fallback') && (result.model !== 'meshopt' || result.surface !== 'ktx2'))
         throw Error('Compressed assets failed to load');
       console.log('READY', JSON.stringify(result));
-      if (fire) return;
+      if (fire || plate) return;
       const pins = view.mode === 'camp' ? p.campPins() : view.mode === 'world' ? p.worldPins() : null;
       if (pins)
         console.log(

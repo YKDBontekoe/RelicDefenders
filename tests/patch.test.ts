@@ -4,8 +4,11 @@ import { decode, encode } from '@msgpack/msgpack';
 import { applyDelta, applyPrivateDelta, delta, privateDelta } from '../packages/contracts/patch';
 import { random } from '../packages/content/random';
 import { impactOf } from '../packages/content/impact';
-import { canTrade, previewLoot } from '../packages/progression';
-import { initPhysics, type PrivateState, type Snapshot } from '../packages/sim';
+import { displayHero } from '../apps/client/render/actors/actors';
+import { ModeId, RegionId } from '../packages/content/ids';
+import { basicHero, commands, config } from './sim.fixture';
+import { canTrade, previewLoot, toLoadout } from '../packages/progression';
+import { initPhysics, Mission, type PrivateState, type Snapshot } from '../packages/sim';
 import { at } from '../packages/sim/arena';
 import { rollLoot, settle } from '../packages/sim/rewards';
 import { spawn } from '../packages/sim/spawn';
@@ -36,6 +39,59 @@ function privateStep(before: PrivateState, after: PrivateState, base = wire(befo
   assert.deepEqual(next, wire(after));
   return next;
 }
+
+void test('weapon finishes follow the equipped slots across updates, swaps and reconnects without exposing gear', () => {
+  const { p, h } = fixture();
+  const game = new Mission(config({ map: RegionId.Headquarters, mode: ModeId.Headquarters }));
+  try {
+    game.join(p.id, p.name, toLoadout(p));
+    game.join('peer', 'Rune', [basicHero(1)]);
+    const snapshot = () => structuredClone(game.snapshot());
+    const before = snapshot();
+    assert.ok(!('finishes' in before.players[0].deck[0]));
+    const one = p.items.find((g) => g.id === h.gear[0])!,
+      two = p.items.find((g) => g.id === h.gear[1])!;
+    two.tier = 7;
+    two.element = 3;
+    two.skin = 2;
+    const change = () => {
+      game.updateDeck(p.id, toLoadout(p));
+      game.step();
+      return snapshot();
+    };
+    const first = change();
+    const seen = publicStep(before, first);
+    assert.deepEqual(seen.players[0].deck[0].finishes, [0, 4]);
+    assert.ok(!('finishes' in seen.players[1].deck[0]));
+    one.tier = 4;
+    const both = change();
+    const pair = publicStep(first, both, seen);
+    const hero = pair.players[0].deck[0];
+    assert.deepEqual(hero.finishes, [1, 4]);
+    assert.equal(displayHero(hero).finish, 1);
+    for (const gear of p.items) assert.ok(!JSON.stringify(pair).includes(gear.id));
+    assert.deepEqual(hero.capacity, before.players[0].deck[0].capacity);
+    assert.equal(commands(game)(p.id, { type: 'weapon', slot: 1 }), null);
+    game.step();
+    const swapped = snapshot();
+    const active = displayHero(publicStep(both, swapped, pair).players[0].deck[0]);
+    assert.equal(active.weapon, two.weapon);
+    assert.equal(active.skin, two.skin);
+    assert.equal(active.element, two.element);
+    assert.equal(active.finish, 4);
+    game.disconnect(p.id);
+    game.reconnect(p.id);
+    const rejoined = snapshot();
+    assert.deepEqual(displayHero(wire(rejoined).players[0].deck[0]), active);
+    one.tier = 2;
+    two.tier = 3;
+    const plain = publicStep(rejoined, change());
+    assert.ok(!('finishes' in plain.players[0].deck[0]));
+    assert.equal(displayHero(plain.players[0].deck[0]).finish, undefined);
+  } finally {
+    game.dispose();
+  }
+});
 
 void test('the final kill and firing sequence survive a wave transition and patch after the target is gone', () => {
   const { game, arena, members } = testRoom(false, 1);

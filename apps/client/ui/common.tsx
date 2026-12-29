@@ -10,7 +10,8 @@ export { Tabs } from './common/tabs';
 import { Preview } from './preview';
 import { cancelKey } from '../settings';
 import { ChevronLeft, ChevronRight, Coins, LockKeyhole, Settings, Star, Users, X } from 'lucide-preact';
-import { currencies, CurrencyMark } from './insignia';
+import { currencies, CurrencyMark, RarityMark } from './insignia';
+import { equipmentGrid, equipmentIcon, equipmentSheet } from './equipmentArt';
 import {
   FacilityId,
   abilities,
@@ -24,7 +25,8 @@ import {
 import {
   affixText,
   baseStats,
-  canonical,
+  gearFinish,
+  type GearFinish,
   currencyNames,
   effects,
   formatStats,
@@ -128,7 +130,7 @@ export function timer(s: number) {
 const iconMaps = {
   heroes: [3, 2],
   residents: [4, 3],
-  equipment: [5, 5],
+  equipment: [equipmentGrid, equipmentGrid],
   pets: [5, 3],
   abilities: [5, 6],
   defenses: [4, 6],
@@ -141,11 +143,13 @@ export function RegionArt({ map, mode, size }: { map: number; mode: number; size
 export function Art({
   sheet,
   n,
+  finish,
   size,
   title,
   class: cls = '',
 }: {
   sheet: keyof typeof iconMaps;
+  finish?: GearFinish;
   n: number;
   size?: number;
   title?: string;
@@ -154,7 +158,7 @@ export function Art({
   const [x, y] = iconMaps[sheet];
   if (sheet === 'abilities') n = abilities[n].icon;
   const image = {
-    backgroundImage: 'url(/art/' + sheet + '.webp)',
+    backgroundImage: 'url(/art/' + (sheet === 'equipment' ? equipmentSheet(finish) : sheet + '.webp') + ')',
     backgroundSize: x * 100 + '% ' + y * 100 + '%',
     backgroundPosition: `${((n % x) / (x - 1)) * 100}% ${(Math.floor(n / x) / (y - 1)) * 100}%`,
   };
@@ -206,15 +210,8 @@ export function ItemArt({ gear: g, size }: { gear: Pick<Gear, 'weapon' | 'slot' 
         height: size ? size + 'px' : undefined,
       }}
     >
-      <Art
-        sheet="equipment"
-        n={
-          g.weapon >= 0
-            ? weapons[g.weapon].icon
-            : [0, 0, 15, 16, 17, 18, 19, 20, 21, 21, 22, 23, 24][canonical(g.slot)]
-        }
-      />
-      <b>{tiers[g.tier].icon}</b>
+      <Art sheet="equipment" n={equipmentIcon(g.slot, g.weapon)} finish={gearFinish(g.tier)} />
+      <RarityMark tier={g.tier} />
     </span>
   );
 }

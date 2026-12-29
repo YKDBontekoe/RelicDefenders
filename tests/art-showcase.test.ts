@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { classes, weapons } from '../packages/content';
+import { canonicalSlots } from '../packages/progression/catalog';
 import { starterPets } from '../packages/progression/profile';
 import { Director } from '../apps/client/render/core/camera';
 import { J } from '../apps/client/render/actors/costumes';
@@ -212,6 +213,46 @@ await test('All Codex weapons clear the plinth, retain their element and show th
         assert.ok(bottom > 0.08 && top < 2.51, spec.name + ' vertical bounds ' + bottom + ' .. ' + top);
       });
       assert.equal(count, id === 10 || id === 13 ? 2 : 1);
+    }
+  }
+});
+
+await test('ornamented Codex pieces fit a compact gallery and ultrawide preview through a full turn', () => {
+  const visit = bounds();
+  const cases = [
+    ...weapons.map((_, id) => ({ kind: 'weapon' as const, id })),
+    ...canonicalSlots.slice(1).map((id) => ({ kind: 'equipment' as const, id })),
+  ];
+  for (const [w, h, preview] of [
+    [320, 568, { x: 8, y: 48, width: 304, height: 211 }],
+    [844, 390, { x: 8, y: 47, width: 316, height: 329 }],
+    [2560, 1080, { x: 827, y: 98, width: 891, height: 851 }],
+  ] as const) {
+    const c = new Director();
+    for (const entry of cases) {
+      for (let step = 0; step < 12; step++) {
+        const yaw = (step * Math.PI) / 6;
+        const view: Display = { mode: 'inspect', ...entry, yaw, tier: 7, preview, reducedMotion: true };
+        c.update(view, w, h, dt);
+        let parts = 0;
+        frame(c, view, 0, (key, model, root, _color, _opacity, _layer, joints, detail = 1) => {
+          if (!key.startsWith('weapon/') && !key.startsWith('codex/')) return;
+          parts++;
+          let margin = Infinity;
+          visit(key, model, root!, joints, detail, (p) => {
+            const { x, y } = c.project(...p);
+            margin = Math.min(
+              margin,
+              x - preview.x,
+              y - preview.y,
+              preview.x + preview.width - x,
+              preview.y + preview.height - y,
+            );
+          });
+          assert.ok(margin >= 4, key + ' at ' + w + ' yaw ' + yaw + ' margin ' + margin);
+        });
+        assert.ok(parts > 0);
+      }
     }
   }
 });

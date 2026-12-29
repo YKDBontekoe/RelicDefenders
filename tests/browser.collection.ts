@@ -204,6 +204,10 @@ async function source(p: Page, step: Step) {
   await field(p, 'Codex category').selectOption('Weapons');
   await field(p, 'Search names, sources or maps').fill('Sniper rifle');
   await text(p.locator('.buildSide'), 'Undiscovered');
+  await click(p, 'Preview model');
+  const finish = field(p, 'Model variant');
+  await finish.selectOption({ label: 'Divine' });
+  await text(p.locator('.buildSide'), 'Undiscovered');
   await save(p, () => click(p, 'Track entry'));
   const tracked = await save(p, () => click(p, 'Target Weapon drops'));
   assert.ok(tracked.tracked.includes('Weapons-2'));

@@ -122,19 +122,20 @@ await test('Both faces of each sword expose the elemental inlay along the tapere
     [10, 0.63],
     [13, 1.07],
   ]) {
-    for (const detail of [0, 1, 2]) {
-      const blade = build((s) => weaponModel(s, id), detail);
-      const guard = 0.187;
-      for (const face of [-1, 1]) {
-        for (const fraction of [0.141, 0.32, 0.58, 0.696]) {
-          const y = guard + (tip - guard) * fraction;
-          const material = visibleMaterial(blade, y, face);
-          assert.ok(
-            material === Mat.Light || material === Mat.Crystal,
-            `Weapon ${id} detail ${detail}, face ${face}, height ${y} shows material ${material}`,
-          );
+    for (const detail of [0, 1, 2])
+      for (const finish of [0, 1, 2, 3, 4] as const) {
+        const blade = build((s) => weaponModel(s, id, 0, 0, finish), detail);
+        const guard = 0.187;
+        for (const face of [-1, 1]) {
+          for (const fraction of [0.141, 0.32, 0.58, 0.696]) {
+            const y = guard + (tip - guard) * fraction;
+            const material = visibleMaterial(blade, y, face);
+            assert.ok(
+              material === Mat.Light || material === Mat.Crystal,
+              `Weapon ${id} detail ${detail}, finish ${finish}, face ${face}, height ${y} shows material ${material}`,
+            );
+          }
         }
       }
-    }
   }
 });

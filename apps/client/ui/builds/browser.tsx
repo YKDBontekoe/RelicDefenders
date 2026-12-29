@@ -55,6 +55,55 @@ function StorageSelect({
     </select>
   );
 }
+
+function BagSlot({
+  g,
+  selected,
+  change,
+  upgrade,
+}: {
+  g: Gear;
+  selected: boolean;
+  change: (id: string) => void;
+  upgrade: boolean;
+}) {
+  const description =
+    tiers[g.tier].name +
+    ' · ' +
+    g.location +
+    (g.favorite ? ' · Locked' : '') +
+    (upgrade ? ' · Possible upgrade' : '');
+  return (
+    <button
+      type="button"
+      class="bagSlot"
+      data-open-pane="1"
+      aria-label={g.name + ' · Lv. ' + g.level}
+      aria-description={description}
+      title={g.name + ' · ' + description}
+      aria-pressed={selected}
+      onClick={() => change(g.id)}
+    >
+      <ItemArt gear={g} />
+      <span class="gearLevel">{g.level}</span>
+      {upgrade && (
+        <span class="upgradeMark" title="Possible upgrade">
+          ↑
+        </span>
+      )}
+      {g.favorite ? (
+        <LockKeyhole aria-label="Locked" />
+      ) : g.location === 'equipped' ? (
+        <Check aria-label="Equipped" />
+      ) : g.location === 'vault' ? (
+        <Vault aria-label="Vault" />
+      ) : g.location === 'escrow' ? (
+        <ShoppingBag aria-label="Listed" />
+      ) : null}
+    </button>
+  );
+}
+
 export function GearBrowser({
   p,
   selected,
@@ -137,33 +186,13 @@ export function GearBrowser({
       ) : (
         <div class="bagGrid scroll grow">
           {values.map((g) => (
-            <button
+            <BagSlot
               key={g.id}
-              type="button"
-              class="bagSlot"
-              data-open-pane="1"
-              aria-label={g.name + ' · Lv. ' + g.level}
-              title={g.name + ' · ' + g.location}
-              aria-pressed={selected?.id === g.id}
-              onClick={() => change(g.id)}
-            >
-              <ItemArt gear={g} />
-              <span class="gearLevel">{g.level}</span>
-              {g.location !== 'equipped' && possibleUpgrade(p, g) && (
-                <span class="upgradeMark" title="Possible upgrade">
-                  ↑
-                </span>
-              )}
-              {g.favorite ? (
-                <LockKeyhole />
-              ) : g.location === 'equipped' ? (
-                <Check />
-              ) : g.location === 'vault' ? (
-                <Vault />
-              ) : g.location === 'escrow' ? (
-                <ShoppingBag />
-              ) : null}
-            </button>
+              g={g}
+              selected={selected?.id === g.id}
+              change={change}
+              upgrade={g.location !== 'equipped' && possibleUpgrade(p, g)}
+            />
           ))}
         </div>
       )}

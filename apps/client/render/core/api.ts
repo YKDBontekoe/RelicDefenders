@@ -1,6 +1,6 @@
 import type { Snapshot, Drop } from '../../../../packages/sim/types';
 import type { Point } from '../../../../packages/content/layout';
-import type { Appearance, Home, Decoration } from '../../../../packages/progression/index';
+import type { Appearance, Home, Decoration, GearFinish } from '../../../../packages/progression/index';
 import type { RealmTarget, RealmView } from './realms';
 
 /** Numeric IDs in content order. Extra hero and pet metadata is ignored by rendering. */
@@ -10,6 +10,7 @@ export interface DisplayHero {
   weapon?: number;
   element?: number;
   skin?: number;
+  finish?: GearFinish;
   pet?: { kind: number; stage?: number; rare?: boolean; accessory?: number };
 }
 export interface Quality {
@@ -40,7 +41,18 @@ export interface Lens {
   center?: number;
 }
 export type InspectKind =
-  'seal' | 'enemy' | 'boss' | 'pet' | 'weapon' | 'defense' | 'armor' | 'rune' | 'hero' | 'decor' | 'map';
+  | 'seal'
+  | 'enemy'
+  | 'boss'
+  | 'pet'
+  | 'weapon'
+  | 'equipment'
+  | 'defense'
+  | 'armor'
+  | 'rune'
+  | 'hero'
+  | 'decor'
+  | 'map';
 export interface Ghost extends Point {
   /** Defense content ID */
   kind: number;
@@ -110,18 +122,29 @@ export type View = Quality &
         fireCharge?: number;
         /** Predicted fire interval in simulation ticks, including haste. */
         fireInterval?: number;
-        drops?: (Drop & { rarity?: number; slot?: number; weapon?: number; targeted?: boolean })[];
+        drops?: (Drop & {
+          rarity?: number;
+          slot?: number;
+          weapon?: number;
+          skin?: number;
+          element?: number;
+          targeted?: boolean;
+        })[];
         home?: Home;
         decorPreview?: Decoration & { valid?: boolean };
         residents?: DisplayHero[];
         pets?: DisplayHero['pet'][];
       }
   );
+/** World-space envelope shared by the floating mesh and its projected HUD marker. */
+export const dropBounds = { radius: 0.55, hover: 0.591, focusScale: 1.16 } as const;
 export interface Projection {
   /** CSS pixels from canvas top-left. depth is forward distance in meters. */
   x: number;
   y: number;
   depth: number;
+  /** Projected CSS length at this depth, measured parallel to the image plane. */
+  pixelsPerMeter: number;
   visible: boolean;
 }
 export interface AimHit extends Point {

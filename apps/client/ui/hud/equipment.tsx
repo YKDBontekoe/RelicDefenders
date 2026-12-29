@@ -59,6 +59,17 @@ function HeroHud({ p }: { p: Player }) {
     </div>
   );
 }
+
+function equippedWeapon(hero: Player['deck'][number]) {
+  const slot = hero.weapon;
+  return {
+    gun: weapons[hero.weapons[slot]],
+    finish: hero.finishes?.[slot],
+    ammo: hero.ammo[slot],
+    capacity: hero.capacity[slot],
+  };
+}
+
 export function EquipmentHud({ s, p }: PlayerView) {
   if (s.phase === 'postmatch')
     return (
@@ -79,10 +90,7 @@ export function EquipmentHud({ s, p }: PlayerView) {
       </>
     );
   const h = p.deck[p.active],
-    weapon = h.weapons[h.weapon],
-    gun = weapons[weapon],
-    ammo = h.ammo[h.weapon],
-    capacity = h.capacity[h.weapon],
+    { gun, finish, ammo, capacity } = equippedWeapon(h),
     low = !!capacity && ammo <= Math.ceil(capacity / 5),
     weaponsOnly = (s.activity ?? s.config.mode) === 1;
   const b = building.value,
@@ -126,7 +134,7 @@ export function EquipmentHud({ s, p }: PlayerView) {
           disabled={b}
           onClick={() => slot(h.weapon ? 0 : 1)}
         >
-          <Art sheet="equipment" n={gun.icon} />
+          <Art sheet="equipment" n={gun.icon} finish={finish} />
           <div class="grow">
             <h3>{gun.name}</h3>
             <small>

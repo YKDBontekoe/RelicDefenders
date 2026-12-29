@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Coins, Flame, LockKeyhole, Sparkles } from 'lucide-preact';
-import { FacilityId } from '../../../packages/content';
+import { equipmentIcon } from './equipmentArt';
+import { FacilityId, WeaponId } from '../../../packages/content';
 import {
   bagSpace,
   categories,
@@ -210,6 +211,20 @@ function offerBlock(here: boolean, space: number, gold: number, price: number) {
   return '';
 }
 
+function sealPreview(phase: Phase, slot: number, item?: Gear) {
+  const receipt = item?.merchant;
+  return {
+    phase,
+    slot: phase === 'revealed' && item ? item.slot : slot,
+    weapon: item?.weapon,
+    element: item?.element,
+    skin: item?.skin,
+    tier: item?.tier,
+    outcome: receipt?.outcome,
+    cursed: !!receipt?.curses.length,
+  };
+}
+
 export function Merchant() {
   const p = me();
   const here = pocket.value?.talkingTo === FacilityId.CursedMerchant;
@@ -247,14 +262,7 @@ export function Merchant() {
     mode: 'inspect',
     kind: 'seal',
     id: category,
-    seal: {
-      phase,
-      slot: phase === 'revealed' && item ? item.slot : slot,
-      weapon: item?.weapon,
-      tier: item?.tier,
-      outcome: receipt?.outcome,
-      cursed: !!receipt?.curses.length,
-    },
+    seal: sealPreview(phase, slot, item),
   });
   return (
     <Shell
@@ -331,7 +339,7 @@ function SealShelf({
             onClick={() => pick(i)}
           >
             {i ? (
-              <Art sheet="equipment" n={[0, 9, 15, 16, 18, 19, 20, 24][i]} />
+              <Art sheet="equipment" n={equipmentIcon(c.slots[0], i === 1 ? WeaponId.Greatsword : -1)} />
             ) : (
               <span class="unknownSeal">
                 <Sparkles />

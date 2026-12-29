@@ -9,7 +9,7 @@ import { createServer } from 'vite';
 import { GameStore } from '../packages/db';
 import { validateStation } from '../apps/server/rooms';
 import { initPhysics, Mission } from '../packages/sim';
-import { resale, toLoadout } from '../packages/progression';
+import { resale, tiers, toLoadout } from '../packages/progression';
 import { checkEconomyPanels } from './economy/browser';
 import { campaignWin } from './campaign.fixture';
 import { reward } from './progress.fixture';
@@ -224,6 +224,10 @@ void test(
       const item = first.items.find((i) => i.id === first.lastUnseal)!;
       assert.equal(item.merchant?.category, 2);
       assert.equal(await result.innerText(), item.name);
+      assert.equal(
+        await p.locator('.sealResult .rarityMark').getAttribute('aria-label'),
+        tiers[item.tier].name,
+      );
       assert.equal(first.money.gold, before.money.gold - 113);
       await screenshot(p, 'reveal');
       await press(p, /Purchase again · 113 gold/);
@@ -268,7 +272,15 @@ void test(
           ),
       );
       await press(p, 'Keep');
-      await p.getByText(/You need .* more gold/).waitFor();
+      // Forbidden and Exalted buybacks can fund a fourth Wax seal. In that
+      // case check the enabled offer too, then select the pricier Silver seal.
+      const gold = (await profile()).money.gold;
+      if (gold >= 113) {
+        assert.ok(await p.getByRole('button', { name: /Buy seal · 113 gold/ }).isEnabled());
+        await press(p, /Silver .*180 gold/);
+      }
+      const price = gold >= 113 ? 180 : 113;
+      await p.getByText('You need ' + (price - gold) + ' more gold.').waitFor();
       assert.ok(await p.getByRole('button', { name: /Buy seal/ }).isDisabled());
       assert.deepEqual(logs, []);
     } catch (e) {

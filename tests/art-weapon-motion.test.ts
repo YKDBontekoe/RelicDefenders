@@ -129,20 +129,21 @@ await test('Runners keep both hands on the weapon as it swings down from guard',
 });
 
 await test('Broad edges clear the floor during downhill attacks even when the point is higher', () => {
-  for (const id of [9, 11, 12]) {
-    const { vertices: v } = build((s) => weaponModel(s, id));
-    for (const stance of [{}, { speed: 6 }, { down: true }, { slide: true }]) {
-      for (let frame = 0; frame <= 20; frame++) {
-        for (const alt of [false, true]) {
-          const { weaponPose: m } = pose(id, { ...stance, pitch: -1.08, strike: frame / 20, alt });
-          let lowest = Infinity;
-          for (let i = 0; i < v.length; i += 8)
-            lowest = Math.min(lowest, m[4] * v[i] + m[5] * v[i + 1] + m[6] * v[i + 2] + m[7]);
-          assert.ok(lowest > 0, `${weapons[id].name} at frame ${frame} reached ${lowest}`);
+  for (const id of [9, 11, 12])
+    for (const finish of [0, 1, 2, 3, 4] as const) {
+      const { vertices: v } = build((s) => weaponModel(s, id, 0, 0, finish));
+      for (const stance of [{}, { speed: 6 }, { down: true }, { slide: true }]) {
+        for (let frame = 0; frame <= 20; frame++) {
+          for (const alt of [false, true]) {
+            const { weaponPose: m } = pose(id, { ...stance, pitch: -1.08, strike: frame / 20, alt });
+            let lowest = Infinity;
+            for (let i = 0; i < v.length; i += 8)
+              lowest = Math.min(lowest, m[4] * v[i] + m[5] * v[i + 1] + m[6] * v[i + 2] + m[7]);
+            assert.ok(lowest > 0, `${weapons[id].name} finish ${finish} at frame ${frame} reached ${lowest}`);
+          }
         }
       }
     }
-  }
 });
 
 await test('The shield elbow stays on one side of the bend plane through a low cut', () => {
