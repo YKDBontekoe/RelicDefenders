@@ -317,10 +317,6 @@
     min-width: 0;
     flex-shrink: 1;
   }
-  .rdReport .rdStage {
-    pointer-events: none;
-    overflow: hidden;
-  }
   .rdReport header :is(.rdHistoryLink, .tabs button) {
     padding-inline: 0.46rem;
   }
@@ -337,36 +333,6 @@
   }
   .rdReport .rdActions > .grow {
     flex: 1;
-  }
-  .rdReport .rdHeroStage {
-    position: static;
-    grid-area: scene;
-    padding: 0;
-    z-index: 1;
-  }
-  .rdReport .rdHeroStage .rdChampion {
-    display: block;
-    padding: 6px;
-    max-width: 100%;
-  }
-  .rdReport .rdChampion h3 {
-    font-size: 1.18rem;
-    line-height: 1;
-  }
-  .rdReport .rdOutcome h1 {
-    font-size: clamp(24px, 5vmin, 33px);
-  }
-  .rdReport .rdChampion .row {
-    flex-wrap: wrap;
-    justify-content: center;
-    font-size: var(--text-small);
-    gap: 5px;
-  }
-  .rdReport .rdGallery {
-    grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
-  }
-  .rdReport .rdFieldHolder {
-    min-height: min(300px, 58dvh);
   }
   .rdHistory .rdRecordDetails .tabs {
     overflow: auto;

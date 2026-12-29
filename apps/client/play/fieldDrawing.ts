@@ -3,7 +3,7 @@ import { fieldEdges, floorSections } from '../../../packages/content/footprint';
 
 /** World metres, north up. The fill has one subpath per floor strip. Only
  * actual shorelines and drop-offs belong in the stroke, never strip seams. */
-export function fieldDrawing(scene: Layout) {
+function fieldDrawing(scene: Layout) {
   const floor = floorSections(scene)
     .map(({ x, z, w, d }) => `M${x - w / 2} ${-z - d / 2}h${w}v${d}h${-w}Z`)
     .join('');

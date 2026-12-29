@@ -294,9 +294,9 @@ try {
   );
   assert.equal(lead.s!.phase, 'victory');
   await page.locator('.rdOutcome').waitFor({ timeout: 15000 });
-  if (await button(page, 'Open chest').isVisible()) {
+  if (await button(page, 'View report').isVisible()) {
     await shot(page, 'celebration', 400);
-    if (await button(page, 'Open chest').isVisible()) await button(page, 'Open chest').click();
+    if (await button(page, 'View report').isVisible()) await button(page, 'View report').click();
   }
   await page.locator('.rdReport').waitFor();
   if (campaign) {
@@ -304,13 +304,15 @@ try {
     await waitFor(() => allies.every((p) => p.party?.campaign?.cleared.includes(0)), 'party clear');
     await button(page, 'Next chapter').waitFor();
   }
-  await shot(page, 'rewards', 650);
-  await button(page, 'Performance').click();
-  await page.locator('[aria-label="Inspect damage timeline"]').waitFor();
-  await shot(page, 'performance');
-  await button(page, 'Battlefield').click();
   await page.locator('.rdFieldHolder').waitFor();
-  await shot(page, 'battlefield');
+  await page.locator('[aria-label="Inspect damage timeline"]').waitFor();
+  await shot(page, 'overview', 650);
+  await button(page, 'Detailed statistics').click();
+  await page.locator('.rdDetailStats').waitFor();
+  await shot(page, 'statistics');
+  await button(page, 'XP & Loot').click();
+  await page.locator('.rdXpHero').first().waitFor();
+  await shot(page, 'xp-and-loot', 2000);
   if (campaign) {
     await button(page, 'Next chapter').click();
     await page.getByRole('heading', { name: 'Verdant Ruins' }).waitFor();

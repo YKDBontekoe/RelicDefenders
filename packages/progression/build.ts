@@ -17,8 +17,10 @@ export const proficiency = (xp: number) => Math.min(50, Math.floor(Math.sqrt(xp 
 export const proficiencyXP = (level: number) => 16 * level * level;
 /** XP spent on one rune level. Level 10 runes stop accumulating XP. */
 export const runeXP = (level: number) => 80 + 20 * level;
+/** Lifetime XP required to reach Hatchling, Young and Mature. */
+export const petStageXP = [0, 700, 3600] as const;
 /** Growth stage from lifetime companion XP. Leveling never spends this XP. */
-export const petStage = (xp: number): 0 | 1 | 2 => (xp >= 3600 ? 2 : xp >= 700 ? 1 : 0);
+export const petStage = (xp: number): 0 | 1 | 2 => (xp >= petStageXP[2] ? 2 : xp >= petStageXP[1] ? 1 : 0);
 /** Total skill selections a companion can sustain at its current growth stage. */
 export const petPoints = (pet: Pet) => 1 + 2 * pet.stage;
 /** Charge for changing to nondefault companion gear. The plain collar is free. */

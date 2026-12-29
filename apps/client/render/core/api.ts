@@ -31,6 +31,17 @@ export interface Scout {
   /** Preview only. Starting a mission always restores its opening state. */
   state: number;
   survival: boolean;
+  /** Debrief overlays are derived from the completed stage, in mission metres. */
+  report?: {
+    seed: number;
+    liftStep?: number;
+    zoom: number;
+    routes: boolean;
+    hearts: boolean;
+    heat?: number[];
+    towers: Snapshot['towers'];
+    coverage: number[];
+  };
 }
 export interface Lens {
   /** Unobstructed menu area in canvas CSS pixels on compact screens. */

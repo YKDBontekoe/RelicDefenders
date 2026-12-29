@@ -324,18 +324,46 @@ export class Director implements CameraFrame {
   worldPins() {
     if (this.view?.mode === 'world' && this.view.scout !== undefined) {
       const k = this.tableScale;
-      return this.layout.lanes.map(([p]) => this.project(p.x * k, (p.y + 5.25) * k, p.z * k));
+      const pins = this.layout.lanes.map(([p]) => this.project(p.x * k, (p.y + 5.25) * k, p.z * k));
+      const report = this.view.scout.report;
+      if (report) {
+        for (const t of report.towers) pins.push(this.project(t.x * k, (t.y + 1.65) * k, t.z * k));
+        if (report.hearts)
+          for (const p of this.layout.objectives) pins.push(this.project(p.x * k, p.y * k + 0.53, p.z * k));
+      }
+      return pins;
     }
     return atlas.map(([x, y, z]) => this.project(x, y + 0.31, z));
   }
+  /** Fit the rotating field into a pane anywhere on the results screen.
+   * A long lens keeps near and far gates close to the same scale. */
+  private frameReport(box: NonNullable<View['preview']>, yaw: number, pitch: number, zoom: number) {
+    this.direction(yaw, clamp(-1.04 + pitch, -1.42, -0.52));
+    // Keep a constant scale while rotating so a change of heading never zooms.
+    const pixels = min(box.width / 14, box.height / 13) * zoom;
+    const depth = 110;
+    this.mapHeight = depth;
+    this.fov = 2 * Math.atan(this.height / (2 * depth * pixels));
+    const x = (this.width / 2 - box.x - box.width / 2) / pixels;
+    const y = (box.y + box.height / 2 - this.height / 2) / pixels;
+    this.eye = sum(
+      sub([0, 0.46, 0], scale(this.forward, depth)),
+      sum(scale(this.right, x), scale(this.up, y)),
+    );
+  }
   private frameWorld(view: Extract<View, { mode: 'world' }>, aspect: number, yaw: number, center: number) {
     if (view.scout !== undefined) {
-      const mapKey = [view.selected, view.scout.activity ?? 0, 0, view.scout.state].join('/');
+      const report = view.scout.report;
+      const seed = report?.seed ?? 0;
+      const mapKey = [view.selected, view.scout.activity ?? 0, seed, view.scout.state].join('/');
       if (mapKey !== this.layoutKey) {
         this.layoutKey = mapKey;
-        this.layout = layout(view.selected, 0, view.scout.state, view.scout.activity);
+        this.layout = layout(view.selected, seed, view.scout.state, view.scout.activity);
       }
-      if (view.selected === RegionId.CrownOfChains) positionLifts(this.layout, liftStop(view.scout.state));
+      if (view.selected === RegionId.CrownOfChains)
+        positionLifts(this.layout, report?.liftStep ?? liftStop(view.scout.state));
+      this.shadowExtent = 10;
+      if (report && view.preview) return this.frameReport(view.preview, yaw, view.pitch ?? 0, report.zoom);
       const turn = yaw - 0.215;
       const span = abs(cos(turn)) + abs(sin(turn));
       const distance = (20.7 + 7.9 * span) * (view.preview ? 1 : max(1, 1.9 / aspect));
@@ -348,7 +376,6 @@ export class Director implements CameraFrame {
         center,
         1.05,
       );
-      this.shadowExtent = 10;
     } else {
       const fov = 0.61;
       const distance = view.preview ? 23.8 : 24 * max(1.0, 2.1 / aspect) + 3;

@@ -1,198 +1,306 @@
-import type { Snapshot } from '../../../../packages/sim/types';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { TargetedPointerEvent, TargetedWheelEvent } from 'preact';
+import { ChessRook, Diamond, Minus, Plus, RotateCcw, RotateCw, Route, Scan } from 'lucide-preact';
+import type { Player, Snapshot, Tower } from '../../../../packages/sim/types';
 import { layout } from '../../../../packages/content/layout';
-import { fieldDrawing } from '../../play/fieldDrawing';
 import { battlefield, defenses } from '../../../../packages/content';
-import { fmt } from '../common';
+import { ModeId } from '../../../../packages/content/ids';
+import type { View } from '../../render/core/api';
+import { view } from '../../store';
+import { fmt, useScene } from '../common';
+import { Preview } from '../preview';
+import './battlefield.css';
 
-type HeatProps = { map: number; state: number; heat: number[] };
-function Terrain({ scene, project }: { scene: ReturnType<typeof layout>; project: (n: number) => number }) {
-  const b = scene.bounds;
-  const sectors = Array.from({ length: 17 }, (_, i) => 14 + (i * 372) / 16);
+const home = { yaw: -0.235, pitch: 0.1, zoom: 1 };
+const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
+type Touch = TargetedPointerEvent<HTMLDivElement>;
+function useMapCamera() {
+  const [pose, set] = useState(home);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  useLayoutEffect(() => {
+    const clear = () => pointers.current.clear();
+    window.addEventListener('blur', clear);
+    window.addEventListener('resize', clear);
+    return () => {
+      window.removeEventListener('blur', clear);
+      window.removeEventListener('resize', clear);
+    };
+  }, []);
+  const rotate = (yaw: number, pitch = 0) =>
+    set((p) => ({ ...p, yaw: p.yaw + yaw, pitch: clamp(p.pitch + pitch, -0.38, 0.52) }));
+  const zoom = (factor: number) => set((p) => ({ ...p, zoom: clamp(p.zoom * factor, 0.75, 2.5) }));
+  const release = (e: Touch) => pointers.current.delete(e.pointerId);
+  const events = {
+    onPointerDown(e: Touch) {
+      if (e.button !== 0 || e.target !== e.currentTarget || pointers.current.size >= 2) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    },
+    onPointerMove(e: Touch) {
+      const p = pointers.current.get(e.pointerId);
+      if (!p) return;
+      const other = [...pointers.current.values()].find((q) => p !== q);
+      if (other) {
+        const before = Math.hypot(p.x - other.x, p.y - other.y);
+        if (before > 1) zoom(Math.hypot(e.clientX - other.x, e.clientY - other.y) / before);
+      } else rotate((e.clientX - p.x) * 0.008, (p.y - e.clientY) * 0.006);
+      p.x = e.clientX;
+      p.y = e.clientY;
+    },
+    onLostPointerCapture: release,
+    onPointerCancel: release,
+    onPointerUp: release,
+    onWheel(e: TargetedWheelEvent<HTMLDivElement>) {
+      if (e.ctrlKey || e.target instanceof HTMLSelectElement) return;
+      e.preventDefault();
+      zoom(Math.exp(clamp(-e.deltaY * 0.002, -0.25, 0.25)));
+    },
+  };
+  return { pose, rotate, zoom, reset: () => set(home), events };
+}
+
+function CameraTools({ camera }: { camera: ReturnType<typeof useMapCamera> }) {
+  const actions = [
+    ['Rotate left', RotateCcw, () => camera.rotate(-Math.PI / 8)],
+    ['Rotate right', RotateCw, () => camera.rotate(Math.PI / 8)],
+    ['Zoom out', Minus, () => camera.zoom(0.8)],
+    ['Zoom in', Plus, () => camera.zoom(1.25)],
+    ['Reset camera', Scan, camera.reset],
+  ] as const;
   return (
-    <>
-      <rect x="14" y="14" width="372" height="372" fill="url(#rdSlate)" />
-      {sectors.map((x) => (
-        <path
-          key={x}
-          d={'M ' + x + ' 14V386 M14 ' + x + ' H386'}
-          stroke="#acbddf"
-          stroke-opacity=".16"
-          fill="none"
-          stroke-width=".8"
-        />
+    <div class="rdCameraTools">
+      {actions.map(([label, Icon, click]) => (
+        <button key={label} aria-label={label} title={label} onClick={click}>
+          <Icon />
+        </button>
       ))}
-      {scene.water.map((o, i) => (
-        <rect
-          key={i}
-          x={project(o.x - o.w / 2)}
-          y={project(-o.z - o.d / 2)}
-          width={(o.w * 186) / b}
-          height={(o.d * 186) / b}
-          fill="#399db3"
-          fill-opacity=".52"
-        />
-      ))}
-      {scene.solids.map(
-        (o, i) =>
-          !(o.indoor && o.kind === 'roof') && (
-            <rect
-              key={i}
-              x={project(o.x - o.w / 2)}
-              y={project(-o.z - o.d / 2)}
-              width={(o.w * 186) / b}
-              height={(o.d * 186) / b}
-              rx="1"
-              fill={o.approach ? '#ebbf89' : '#627997'}
-              fill-opacity={o.approach ? 0.5 : 0.29}
-              stroke="#71819c"
-              stroke-opacity=".4"
-              stroke-width=".8"
-            />
-          ),
-      )}
-      {scene.lanes.map((lane, i) => (
-        <polyline
-          key={i}
-          points={lane.map((p) => project(p.x) + ',' + project(-p.z)).join(' ')}
-          fill="none"
-          stroke="#eecaa2"
-          stroke-opacity=".71"
-          stroke-width="2.2"
-          stroke-dasharray="4 3"
-        />
-      ))}
-    </>
+    </div>
   );
 }
-function Heat({ stage }: { stage: HeatProps }) {
-  const max = Math.max(1, ...stage.heat);
-  const marks = stage.heat.map((n, i) => ({ n, i })).filter((c) => c.n > 0);
+
+const layers = { gates: true, routes: true, hearts: true, defenses: true, heat: true };
+type Layer = keyof typeof layers;
+function Legend({
+  shown,
+  toggle,
+  survival,
+  final,
+}: {
+  shown: typeof layers;
+  toggle: (key: Layer) => void;
+  survival: boolean;
+  final: boolean;
+}) {
+  const items = [
+    ['gates', 'Gate', Diamond],
+    ['routes', 'Routes', Route],
+    ['hearts', 'Heartstone', Diamond],
+    ['defenses', 'Defense', ChessRook],
+    ['heat', 'Kill density', null],
+  ] as const;
   return (
-    <>
-      {marks.map(({ n, i }) => {
-        const power = Math.sqrt(n / max);
+    <div class="rdMapLegend" role="group" aria-label="Battlefield layers">
+      {items.map(([key, name, Icon]) => {
+        if (survival && (key === 'routes' || key === 'hearts')) return null;
+        if (!final && key === 'defenses') return null;
         return (
-          <circle
-            key={i}
-            cx={14 + (((i % 16) + 0.5) * 372) / 16}
-            cy={386 - ((Math.floor(i / 16) + 0.5) * 372) / 16}
-            r={13 + power * 29}
-            fill="url(#rdHeat)"
-            opacity={0.32 + power * 0.65}
+          <button
+            key={key}
+            class={key}
+            title={name}
+            aria-label={name}
+            aria-pressed={shown[key]}
+            onClick={() => toggle(key)}
           >
-            <title>{n} defeated</title>
-          </circle>
+            {Icon && <Icon />} <span>{name}</span>
+            {!Icon && <i />}
+          </button>
         );
       })}
-    </>
+    </div>
   );
 }
-export function Field({
-  s,
-  stage,
-  pick,
-  kind,
+
+function TowerPin({
+  tower,
+  owner,
+  focused,
+  select,
 }: {
-  s: Snapshot;
-  stage: HeatProps;
-  pick: string;
-  kind?: number;
+  tower: Tower;
+  owner?: string;
+  focused: boolean;
+  select: () => void;
 }) {
-  const scene = layout(stage.map, s.config.seed, stage.state, s.config.mode);
-  const b = scene.bounds;
-  const project = (n: number) => 200 + (n * 186) / b;
-  const { floor, edge } = fieldDrawing(scene);
-  const transform = 'translate(200 200) scale(' + 186 / b + ')';
-  const towers = stage.map === s.map ? s.towers.filter((t) => !t.temporary && t.owner === pick) : [];
+  const label =
+    defenses[tower.kind].name + ' · Tier ' + tower.tier + ' · ' + (owner ?? tower.ownerName ?? 'Ally');
   return (
-    <svg
-      viewBox="0 0 400 400"
-      class="rdField"
-      role="img"
-      aria-label={
-        'Kill density in ' +
-        battlefield(stage.map, s.config.mode).name +
-        '. ' +
-        fmt(stage.heat.reduce((n, count) => n + count, 0)) +
-        ' enemies defeated.'
-      }
+    <button
+      class="rdMapPin rdTowerPin"
+      data-pin="world"
+      aria-label={label}
+      title={label}
+      aria-pressed={focused}
+      onClick={select}
     >
-      <defs>
-        <radialGradient id="rdHeat">
-          <stop stop-color="#fff5a3" />
-          <stop offset=".46" stop-color="#ff9139" stop-opacity=".85" />
-          <stop offset="1" stop-color="#fa5143" stop-opacity="0" />
-        </radialGradient>
-        <linearGradient id="rdSlate" x2="0" y2="1">
-          <stop stop-color="#142440" />
-          <stop offset="1" stop-color="#0b1326" />
-        </linearGradient>
-        <clipPath id="rdTerrain">
-          <path d={floor} transform={transform} />
-        </clipPath>
-      </defs>
-      <g clip-path="url(#rdTerrain)">
-        <Terrain scene={scene} project={project} />
-        <Heat stage={stage} />
-        {towers
-          .filter((t) => t.kind === kind)
-          .map((t) => (
-            <circle
-              key={t.id}
-              cx={project(t.x)}
-              cy={project(-t.z)}
-              r={(t.range * 186) / b}
-              fill="#62f3ed"
-              fill-opacity=".055"
-              stroke="#62f3ed"
-              stroke-opacity=".36"
-              stroke-width="1.6"
-            />
-          ))}
-        {towers.map((t) => (
-          <circle
-            key={t.id}
-            cx={project(t.x)}
-            cy={project(-t.z)}
-            r={t.kind === kind ? 5 : 3.4}
-            fill={t.kind === kind ? '#fff5b4' : '#62f3ed'}
-            stroke="#101c33"
-            stroke-width="1.6"
-          >
-            <title>{defenses[t.kind].name + ' · ' + fmt(t.damage) + ' damage'}</title>
-          </circle>
-        ))}
-        {scene.objectives.map((p, i) => (
-          <path
-            key={i}
-            d="M0 -9 7 0 0 9 -7 0Z"
-            fill="#ddfbff"
-            stroke="#50dbf5"
-            stroke-width="2.5"
-            transform={'translate(' + project(p.x) + ' ' + project(-p.z) + ')'}
-          />
-        ))}
-      </g>
-      <path
-        d={edge}
-        transform={transform}
-        fill="none"
-        stroke="#d7bb79"
-        stroke-width={(1.5 * b) / 186}
-        stroke-linecap="round"
-      />
-      {scene.lanes.map(([p], i) => (
-        <rect
-          key={i}
-          x={project(p.x) - 4}
-          y={project(-p.z) - 4}
-          width="8"
-          height="8"
-          fill="#ff896c"
-          stroke="#412d43"
-          stroke-width="1.8"
-        />
+      <ChessRook aria-hidden="true" />
+    </button>
+  );
+}
+
+function RegionPicker({
+  stages,
+  index,
+  activity,
+  onChange,
+}: {
+  stages: { map: number }[];
+  index: number;
+  activity: number;
+  onChange: (i: number) => void;
+}) {
+  if (stages.length === 1) return null;
+  return (
+    <select
+      aria-label="Battlefield region"
+      value={index}
+      onChange={(e) => onChange(Number(e.currentTarget.value))}
+    >
+      {stages.map((region, i) => (
+        <option key={i} value={i}>
+          {i + 1} · {battlefield(region.map, activity).name}
+        </option>
       ))}
-    </svg>
+    </select>
+  );
+}
+
+function useReportScene(scene: Extract<View, { mode: 'world' }>) {
+  useLayoutEffect(
+    () => () => {
+      const current = view.peek();
+      if (current?.mode === 'world' && current.scout?.report) view.value = undefined;
+    },
+    [],
+  );
+  useScene(scene);
+}
+
+type BattlefieldProps = { s: Snapshot; player: Player; kind?: number };
+export function Battlefield({ s, player, kind }: BattlefieldProps) {
+  const camera = useMapCamera();
+  const [stageIndex, change] = useState(s.previousMaps?.length ?? 0);
+  const [shown, show] = useState(layers);
+  const [gate, chooseGate] = useState(-1);
+  const [selected, select] = useState<number>();
+  const stages = [...(s.previousMaps ?? []), s];
+  const stage = stages[stageIndex] ?? s;
+  const final = stage === s;
+  const activity = s.activity ?? s.config.mode;
+  const survival = activity === ModeId.Survival;
+  const { seed } = s.config;
+  const { map, state } = stage;
+  const scene = useMemo(() => layout(map, seed, state, activity), [map, seed, state, activity]);
+  const towers = final && shown.defenses ? s.towers.filter((t) => !t.temporary) : [];
+  const tower = towers.find((t) => t.id === selected);
+  const coverage = tower
+    ? [tower.id]
+    : towers.filter((t) => t.owner === player.id && t.kind === kind).map((t) => t.id);
+  const hearts = shown.hearts && !survival;
+  useLayoutEffect(() => select(undefined), [player.id, kind]);
+  useReportScene({
+    mode: 'world',
+    selected: map,
+    yaw: camera.pose.yaw,
+    pitch: camera.pose.pitch,
+    scout: {
+      gate,
+      state,
+      survival,
+      activity,
+      report: {
+        seed,
+        zoom: camera.pose.zoom,
+        liftStep: final ? s.liftStep : undefined,
+        routes: shown.routes,
+        hearts,
+        heat: shown.heat ? stage.heat : undefined,
+        towers,
+        coverage,
+      },
+    },
+  });
+  const toggle = (key: Layer) => {
+    if (key === 'gates' || key === 'routes') chooseGate(-1);
+    if (key === 'defenses') select(undefined);
+    show({ ...shown, [key]: !shown[key] });
+  };
+  return (
+    <div class="rdFieldHolder">
+      <div class="rdMapViewport" {...camera.events}>
+        <Preview />
+        {scene.lanes.map((_, i) => (
+          <button
+            key={i}
+            class="rdMapPin rdGatePin"
+            data-pin="world"
+            aria-label={'Gate ' + (i + 1)}
+            hidden={!shown.gates}
+            aria-pressed={gate === i}
+            onClick={() => {
+              chooseGate(gate === i ? -1 : i);
+              show({ ...shown, routes: true });
+            }}
+          >
+            <span>{i + 1}</span>
+          </button>
+        ))}
+        <div class="rdMapTowers" data-focused={!!coverage.length}>
+          {towers.map((t) => (
+            <div key={t.id} data-owner={t.owner === player.id}>
+              <TowerPin
+                tower={t}
+                focused={coverage.includes(t.id)}
+                owner={s.players.find((p) => p.id === t.owner)?.name}
+                select={() => select(selected === t.id ? undefined : t.id)}
+              />
+            </div>
+          ))}
+        </div>
+        {hearts &&
+          scene.objectives.map((_, i) => (
+            <span key={i} data-pin="world" class="rdMapPin rdHeartPin" aria-label={'Heartstone ' + (i + 1)}>
+              <Diamond />
+            </span>
+          ))}
+        <div class="rdMapTools">
+          <RegionPicker
+            stages={stages}
+            index={stageIndex}
+            activity={activity}
+            onChange={(i) => {
+              change(i);
+              chooseGate(-1);
+              select(undefined);
+              camera.reset();
+            }}
+          />
+          <CameraTools camera={camera} />
+        </div>
+        {!final && <div class="rdMapCaption">Defense positions available in the final region only</div>}
+        {tower && (
+          <div class="rdMapCaption">
+            {defenses[tower.kind].name} · Tier {tower.tier} · {tower.range.toFixed(1)} m · {fmt(tower.kills)}{' '}
+            kills
+          </div>
+        )}
+        {final && shown.defenses && kind !== undefined && !coverage.length && (
+          <div class="rdMapCaption">
+            No surviving {defenses[kind].name} for {player.name}
+          </div>
+        )}
+      </div>
+      <Legend shown={shown} final={final} survival={survival} toggle={toggle} />
+    </div>
   );
 }

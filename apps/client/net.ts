@@ -47,6 +47,7 @@ import {
   run,
   snap,
   started,
+  finished,
   status,
   toast,
   wheelOpen,
@@ -73,12 +74,18 @@ function notifyRoster(prev: Snapshot, s: Snapshot) {
   for (const p of s.players)
     if (!prev.players.some((m) => p.id === m.id)) toast(p.name + ' joined the party.');
 }
+function captureResults(s?: Snapshot, newReceipt = false) {
+  if ((finished.peek() && !newReceipt) || (s?.phase !== 'victory' && s?.phase !== 'defeat')) return;
+  const p = profile.peek();
+  if (p?.records.some((r) => r.runId === s.config.runId)) finished.value = p;
+}
 function publish(s: Snapshot) {
   const prev = snap.peek();
   if (!prev || prev.config.runId !== s.config.runId) {
     resetPrediction();
     receipts.value = [];
-    started.value = profile.peek();
+    started.value = s.phase === 'prep' && s.wave === 1 ? profile.peek() : null;
+    finished.value = null;
     mapView.value = chatOpen.value = wheelOpen.value = false;
     status.value = '';
     go('play', true);
@@ -95,6 +102,7 @@ function publish(s: Snapshot) {
   receive(s);
   snap.value = s;
   if (s.phase === 'victory' || s.phase === 'defeat') {
+    captureResults(s);
     if (page.peek() !== 'results' && prev?.phase !== s.phase) {
       // A missed cast is irrelevant on the reward screen. Keep durable
       // feedback such as banked items and connection warnings visible.
@@ -195,6 +203,7 @@ async function connect(admission: Partial<Admission>, key: number) {
     // Neither chat history nor replication baselines may cross party boundaries.
     batch(() => {
       snap.value = undefined;
+      started.value = finished.value = null;
       pocket.value = undefined;
       party.value = undefined;
       messages.value = [];
@@ -230,12 +239,17 @@ async function connect(admission: Partial<Admission>, key: number) {
     if (current() && isParty(data)) receiveParty(data);
   });
   client.onMessage('profile', (p) => {
-    if (current()) apply(p);
+    if (!current()) return;
+    apply(p);
+    captureResults(snap.peek());
   });
   subscribeFrames(client, current);
   client.onMessage('receipt', (r: Receipt) => {
-    if (!current()) return;
-    if (!receipts.peek().some((entry) => entry.key === r.key)) receipts.value = [...receipts.peek(), r];
+    if (!current() || receipts.peek().some((entry) => entry.key === r.key)) return;
+    receipts.value = [...receipts.peek(), r];
+    // A held pickup can settle after results open. The server delivers its
+    // updated profile immediately before the receipt, even on recovery.
+    captureResults(snap.peek(), true);
     if (r.result === 'checkpoint' || r.result === 'extract')
       toast('Rewards banked · ' + r.count + ' items · ' + r.gold + ' gold');
   });
@@ -373,6 +387,7 @@ export async function leave() {
     connected.value = false;
     party.value = undefined;
     snap.value = undefined;
+    started.value = finished.value = null;
     pocket.value = undefined;
     messages.value = [];
     status.value = '';

@@ -1,0 +1,220 @@
+.rdLoot {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0.52rem;
+}
+.rdLoot > * {
+  flex-shrink: 0;
+}
+.rdLoot > .grow {
+  flex: 1;
+}
+.rdLootTitle {
+  min-height: 2.2rem;
+  padding-bottom: 0.48rem;
+  border-bottom: 1px solid var(--rd-fine);
+}
+.rdLootTitle h3 {
+  font: 560 1.74rem/1.05 var(--serif);
+}
+.rdLoot > .tabs {
+  margin-top: -0.55rem;
+}
+.rdLoot > .tabs button {
+  font-size: 1.04rem;
+  padding: 0.46em;
+  min-height: 2.35em;
+}
+.rdItems {
+  padding-right: 0.25rem;
+}
+.rdPager {
+  gap: 0.4rem;
+  padding: 0.24rem 0 0.45rem;
+}
+.rdPager .icon {
+  padding: 0.1rem;
+  width: 2.2rem;
+}
+.rdGallery {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(0.24rem, 0.64vw, 0.86rem);
+}
+.rdGallery button {
+  border: 1px solid transparent;
+  padding: 0.2rem;
+  border-radius: 4px;
+}
+.rdGallery button[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: #d3a05a1a;
+}
+.rdGallery button:hover {
+  border-color: var(--arc);
+}
+.rdGallery .itemart {
+  width: 100%;
+  max-width: 6.25rem;
+}
+.rdFind .lootHeading {
+  padding-block: 0.5rem;
+  gap: 1.35rem;
+}
+.rdFind .lootHeading .itemart {
+  width: clamp(5.5rem, 15vh, 9rem);
+  margin-left: 1rem;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--loot) 23%, transparent), transparent);
+  border: none;
+}
+.rdFind .lootHeading .itemart .art {
+  box-shadow: none;
+}
+.rdFind .lootHeading .itemart .rarityMark {
+  display: none;
+}
+.rdFind .lootHeading h3 {
+  font: 540 1.96rem/1.16 var(--serif);
+  margin: 0.1rem 0;
+}
+.rdFind .lootHeading small {
+  color: var(--soft);
+  letter-spacing: 0;
+  font-weight: 520;
+}
+.rdSockets span {
+  color: var(--brass);
+  margin-right: 0.45rem;
+}
+.rdFind .lootStats {
+  overflow: visible;
+}
+.rdFind .lootChange {
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+  gap: 0;
+  font-size: 1.02rem;
+  padding: 0;
+}
+.rdFind .lootChange > * {
+  font-weight: 550;
+  border-bottom: 1px solid var(--line);
+  padding: 0.3em 0.18rem;
+}
+.rdFind .lootChange > small {
+  color: var(--soft);
+  border-color: var(--rd-fine);
+}
+.rdFind details {
+  margin-block: 0.6rem;
+}
+.rdFind summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-size: var(--text-label);
+  padding: 0.38rem 0;
+}
+.rdFind details[open] > * {
+  margin-bottom: 1rem;
+}
+.rdMaterials > div {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  border-bottom: 1px solid var(--line);
+  padding: 0.45rem 0;
+}
+.rdMaterials svg {
+  color: var(--brass);
+}
+.rdMaterials b {
+  margin-left: auto;
+  color: var(--arc);
+}
+.lootTools {
+  border-top: 1px solid var(--rd-fine);
+  padding-top: 0.7rem;
+  gap: 1.1rem;
+}
+.rdLoot .lootTools .btn {
+  flex: 1;
+  min-width: 0;
+}
+.rdClear {
+  overflow: auto;
+}
+@media (min-width: 900px) and (641px <= height <= 760px) {
+  .rdGallery .itemart {
+    max-width: 4.7rem;
+  }
+  .rdFind .lootHeading {
+    padding-block: 0.25rem;
+  }
+  .rdFind .lootHeading .itemart {
+    width: 6.75rem;
+  }
+  .rdFind .lootChange > * {
+    padding-block: 0.18em;
+  }
+  .rdFind details {
+    margin-block: 0.25rem;
+  }
+}
+@media (max-width: 899px), (max-height: 640px) {
+  .rdLoot {
+    gap: 5px;
+  }
+  .rdLootTitle {
+    min-height: 0;
+    padding: 0 0 0.34rem;
+  }
+  .rdLootTitle h3 {
+    font-size: 1.38rem;
+  }
+  .rdLoot > .tabs {
+    margin: 0;
+  }
+  .rdLoot > .tabs button {
+    font-size: var(--text-label);
+  }
+  .rdFind .lootHeading {
+    gap: 0.65rem;
+  }
+  .rdFind .lootHeading .itemart {
+    margin-left: 0;
+    width: 5.6rem;
+  }
+  .rdFind .lootHeading h3 {
+    font-size: 1.51rem;
+  }
+  .rdLoot .lootTools {
+    gap: 0.4rem;
+    padding-top: 0.38rem;
+  }
+  .rdLoot .lootTools .btn {
+    font-size: 0.94rem;
+    padding-inline: 0.4rem;
+    gap: 0.3rem;
+  }
+  .rdGallery button {
+    padding: 1px;
+  }
+  .rdPager {
+    gap: 2px;
+  }
+  .rdPager .icon {
+    width: 2.25rem;
+    min-height: 40px;
+  }
+}
+@media (max-width: 470px) {
+  .rdGallery {
+    grid-template-columns: repeat(7, minmax(40px, 1fr));
+    overflow-x: auto;
+  }
+}
+@media (max-height: 480px) {
+  .rdLootTitle {
+    display: none;
+  }
+}

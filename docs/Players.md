@@ -244,6 +244,14 @@ Select **Join** or **Switch** in the party browser. You can switch directly from
 
 After the final wave, **Ready to Finish** uses the same votes and countdown. Your victory rewards are secured even if you disconnect before results. You can still explore, operate bridges and lifts, collect drops and change equipment. Finish collecting before the party goes to results.
 
+### Reading the mission report
+
+**Overview** opens on your defender. Select a party member to see their defenses and damage over time. Sort by a column heading, move along the chart to inspect an interval, or open **Detailed statistics** for support, repairs and other contributions. Boss damage is already included in the hero and defense totals.
+
+Drag the battlefield to orbit, scroll or pinch to zoom, and use the legend to switch layers on and off. Select a gate to trace its route. Select a defense type to see its surviving towers’ coverage, or a tower on the map for individual results. Earlier regions retain their terrain and kill density. On smaller screens, switch between **Map** and **Party**.
+
+**XP & Loot** shows your private gains. Check hero levels, weapon and defense proficiency, companions, runes and mastery on **Experience**. In **Loot**, choose a kept item to see how replacing equipped gear would change your build. **Salvaged** lists automatic salvage and its returns. **Materials** includes new runes and eggs. If the starting profile is unavailable after reconnecting, the report shows current levels and confirmed totals without estimating individual gains. Use **Run history** to revisit saved records.
+
 On the victory or defeat report, any party member can choose **Return to Headquarters**. The proposer votes yes automatically. Once everyone accepts, the whole party returns to the leader's castle together with the same privacy setting. Declining cancels the trip and keeps the report open. **Return to camp** leaves the party on your own.
 
 Divide the gates in **Party chat**. When the gate names would overlap, the tactical map shows the same numbers as the preview. A pointed badge marks a high gate. Ping a lane or use **Draw route** on the tactical map to leave a line for five seconds. Check **Shared DU** on the map before you build.

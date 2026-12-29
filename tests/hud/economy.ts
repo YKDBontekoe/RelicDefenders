@@ -26,6 +26,7 @@ function earned() {
     }),
   );
   const grant = reward(owner, { config: state.config, wave: state.waves, loot, partySize: 8 });
+  const prior = structuredClone(owner);
   applyReward(owner, grant, ctx);
   assert.ok(owner.recycled?.items.length);
   info.banked = loot;
@@ -39,7 +40,7 @@ function earned() {
     crystals: grant.crystals,
     valor: grant.valor,
   };
-  return { owner, state, info };
+  return { owner, state, info, prior };
 }
 
 // Use the same Preact views with or without the actual WebGPU preview. Leave
@@ -81,6 +82,7 @@ export async function economyScreens(p: Page, out: string, render: boolean) {
     await p.locator('.forgeAction .costRow').first().waitFor();
     await capture('forge');
     await p.evaluate((state) => window.hudChecks.showResults(state, 'member'), data);
+    await button('XP & Loot').click();
     if (await button('Loot').isVisible()) await button('Loot').click();
     await p.locator('.caseGoal').waitFor();
     const clear = button('Clear out gear');
@@ -93,16 +95,16 @@ export async function economyScreens(p: Page, out: string, render: boolean) {
       }),
       'Clear out gear must be directly tappable at ' + width,
     );
-    await capture('report', true);
-    await button(/Salvaged ·/).click();
+    await capture('report');
+    await button(/Salvaged \(/).click();
     const items = data.owner.recycled!.items;
     assert.equal(await p.locator('.recycled').count(), items.length);
-    await capture('salvage', true);
-    await button(/Gear ·/).click();
+    await capture('salvage');
+    await button(/Kept \(/).click();
     await button('Clear out gear').click();
     await p.locator('.clearRow').first().waitFor();
     assert.match(await p.locator('.rdLoot').innerText(), new RegExp('0 / ' + economy.storage.batch));
-    await capture('clear', true);
+    await capture('clear');
     console.log('Verified equipment, forecast, pinned goal and salvage summary at', width, height);
   }
 }

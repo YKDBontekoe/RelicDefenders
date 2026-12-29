@@ -337,9 +337,10 @@ try {
     else if (process.argv.includes('--equipment'))
       await checkEquipment(p, raid.prep, out, mobile, process.argv.includes('--gpu'));
     else if (process.argv.includes('--briefing')) await briefing(p, process.argv.includes('--gpu'));
+    else if (process.argv.includes('--results'))
+      await checkResults(p, raid.postmatch, out, process.argv.includes('--gpu'));
     else if (process.argv.includes('--gpu')) await webgpu(p);
     else if (mobile) await checkTouch(p, raid, out);
-    else if (process.argv.includes('--results')) await checkResults(p, raid.postmatch, out);
     else {
       await preferenceChecks(p);
       await matrix(p);

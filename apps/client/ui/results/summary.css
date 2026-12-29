@@ -1,123 +1,3 @@
-.rdReport {
-  background:
-    linear-gradient(90deg, #090f23bc, transparent 37% 63%, #090f23bc),
-    linear-gradient(180deg, #0b112652, transparent 25%, transparent 69%, #080d20b0);
-}
-.rdReport header,
-.rdHistory header {
-  gap: 1.55rem;
-}
-.rdReport header .tabs {
-  align-self: stretch;
-  border-bottom: 0;
-}
-.rdReport header .tabs button {
-  height: 100%;
-  padding-inline: 1.3rem;
-  font-size: 1.16rem;
-}
-.rdStage,
-.rdHistory .stage {
-  width: min(100%, 103rem);
-  margin-inline: auto;
-  animation: appear 0.24s ease-out;
-}
-.rdSummary {
-  width: 100%;
-  padding-inline: max(var(--edge), (100% - 114rem)/2);
-}
-.rdLeft,
-.rdLoot {
-  width: clamp(20rem, 28vw, 33rem);
-  align-self: stretch;
-}
-.rdLeft.panel,
-.rdLoot.panel {
-  padding: 1.18rem;
-  gap: 0.88rem;
-}
-.rdRegion {
-  position: relative;
-  margin: -0.92rem -0.92rem 0;
-  overflow: hidden;
-  flex: none;
-}
-.rdRegion .art.lands {
-  display: block;
-  border: 0;
-}
-.rdRegion > div {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 2.55rem 0.96rem 0.68rem;
-  background: linear-gradient(transparent, #071125c9 52%, #0b1329);
-  text-shadow: 0 2px 6px var(--black);
-}
-.rdRegion small {
-  font: 600 var(--text-label) var(--cond);
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
-  color: #ffdd9c;
-}
-.rdRegion h2 {
-  font-size: clamp(1.23rem, 1.44vw, 1.7rem);
-  margin-top: 0.12rem;
-}
-.rdFacts {
-  font: 600 var(--text-lead) var(--cond);
-  padding-bottom: 0.8rem;
-  border-bottom: 1px solid var(--line);
-  gap: 0.45rem;
-}
-.rdFacts svg,
-.rdHealth svg,
-.rdChampion svg {
-  width: 1em;
-}
-.rdFacts svg,
-.rdChampion svg {
-  color: var(--brass);
-  margin-right: var(--space-1);
-  vertical-align: -0.22em;
-}
-.rdLeft .money {
-  gap: 0.65rem;
-}
-.rdLeft .money svg {
-  width: 0.9em;
-}
-.rdHero .art {
-  width: 2.72rem;
-}
-.rdHero .bar {
-  height: 0.39rem;
-}
-.rdHero small {
-  white-space: nowrap;
-}
-.rdBest {
-  display: flex;
-  align-items: center;
-  gap: 0.65em;
-  color: var(--gold);
-  font: 600 1.12rem var(--cond);
-  padding: 0.5em 0.76em;
-  background: linear-gradient(90deg, #c4914527, #c4914512);
-  border-left: 2px solid var(--brass);
-}
-.rdBest strong {
-  margin-left: auto;
-}
-.rdHeroStage {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: 0.45rem;
-  text-align: center;
-}
 .rdOutcome {
   display: flex;
   gap: 0.65rem;
@@ -145,127 +25,6 @@
 .rdOutcome .rule:first-child:after,
 .rdOutcome .rule:last-child:before {
   display: none;
-}
-.rdChampion {
-  padding: 0.52rem 1.1rem 0.7rem;
-  border: 1px solid #deb87973;
-  box-shadow: inset 0 0 0 2px #080f24;
-  min-width: 64%;
-  background: linear-gradient(90deg, #0a1227b5, #121a2fec, #0a1227b5);
-  border-radius: 3px;
-}
-.rdChampion h3 {
-  font: 700 1.15rem var(--serif);
-  line-height: 1.42;
-  max-width: 22vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  margin: auto;
-}
-.rdChampion .row {
-  justify-content: center;
-  font: 600 1.03rem var(--cond);
-  gap: 1.28rem;
-  color: var(--paper);
-}
-.rdLootTitle {
-  background:
-    radial-gradient(ellipse at 25% 35%, #9c652140, transparent 61%), linear-gradient(132deg, #242039, #141f38);
-  margin: -0.88rem -0.88rem -0.53rem;
-  padding: 0.7rem var(--space-4);
-  gap: var(--space-6);
-  min-height: 6.25rem;
-}
-.rdLootTitle small {
-  color: var(--arc);
-}
-.rdLootTitle small svg {
-  width: 1.1em;
-}
-.rdLootTitle h2 {
-  margin: 0.16rem 0 0.28rem;
-}
-.rdLootTitle .kicker {
-  color: #f8cc83;
-}
-svg.rdChest {
-  width: 37%;
-  height: 100%;
-  max-height: min(13.5vh, 8.35rem);
-  filter: drop-shadow(0 2px 12px #ec962419);
-  animation: rdLid 0.48s ease-out;
-}
-.rdGlint {
-  animation: rdShine 1.65s ease-in-out infinite alternate;
-}
-.rdGallery {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.24rem;
-  padding: 0.13rem 0;
-  flex-shrink: 0;
-}
-.rdPager .icon {
-  width: 1.75rem;
-  height: 1.75rem;
-}
-.rdLoot .rdItems .scroll {
-  margin-right: 0;
-}
-.rdCompare {
-  border-top: 1px solid var(--line);
-  padding: var(--space-2) 0;
-}
-.rdCompare summary {
-  color: var(--gold);
-  cursor: pointer;
-}
-.rdCompare[open] summary {
-  margin-bottom: 0.72rem;
-}
-.rdGallery .itemart {
-  width: 100%;
-  height: auto;
-}
-.rdGallery button {
-  display: block;
-  border-radius: 4px;
-  padding: 0.13rem;
-  border: 1px solid transparent;
-  position: relative;
-  background: #060d20;
-}
-.rdGallery button[aria-pressed='true'] {
-  border-color: #ffe7ab;
-  box-shadow: 0 0 9px #ffb84d66;
-}
-.rdGallery button:hover {
-  border-color: var(--arc);
-}
-.rdGallery button:focus-visible {
-  outline-offset: 1px;
-}
-.rdLoot .gearDetails {
-  gap: 0.36rem;
-}
-.rdLoot .gearDetails .row:first-child h3 {
-  font-size: 1.16rem;
-}
-.rdActions {
-  padding: 0.9rem max(var(--edge), (100% - 114rem)/2);
-  background: linear-gradient(#121a2ed9, #091020);
-  border-top: 1px solid #b6955a8e;
-  box-shadow: 0 -4px 14px #0003;
-}
-.rdActions .btn {
-  min-height: clamp(39px, 5.6vh, 66px);
-  font-size: 1.15rem;
-  padding-inline: 1.34rem;
-}
-.rdActions .btn.gold {
-  min-width: 13rem;
-  font-size: 1.24rem;
 }
 .rdCelebrate {
   position: absolute;
@@ -303,4 +62,267 @@ svg.rdChest {
   min-width: 15rem;
   min-height: 3.25rem;
   font-size: 1.25rem;
+}
+.rdHeading {
+  position: relative;
+  padding-block: clamp(10px, 2.2vh, 28px) 0.7rem;
+  text-shadow: 0 2px 6px #000b;
+}
+.rdHeading h1 {
+  font: 500 clamp(2.35rem, 3.05vw, 3.25rem)/1.13 var(--serif);
+  letter-spacing: 0;
+  margin: 0.16rem 0;
+}
+.rdKicker {
+  display: flex;
+  align-items: center;
+  gap: 0.95em;
+  font: 700 0.88rem/1.3 var(--cond);
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+}
+.rdKicker span {
+  opacity: 0.68;
+}
+.rdFacts,
+.rdMilestones,
+.rdBanked {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 1.25rem;
+  font-weight: 550;
+}
+.rdFacts {
+  margin-top: 0.4rem;
+  flex-wrap: wrap;
+  font-size: var(--text-label);
+}
+.rdFacts span,
+.rdMilestones span,
+.rdRewardLink span,
+.rdBanked span,
+.rdBanked h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  white-space: nowrap;
+}
+.rdFacts svg,
+.rdMilestones svg,
+.rdBanked svg,
+.rdRewardLink svg {
+  color: var(--gold);
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+.rdMilestones {
+  flex-wrap: wrap;
+  flex: none;
+  max-height: 5.7rem;
+  padding-block: 0.68rem;
+  border-top: 1px solid var(--rd-fine);
+  font-size: var(--text-label);
+  text-shadow: 0 1px 5px #000;
+}
+.rdMilestones .chapterReward {
+  width: 100%;
+  white-space: normal;
+  color: var(--arc);
+}
+.chapterReward strong {
+  color: var(--paper);
+}
+.rdRewardLink,
+.rdBanked {
+  border-top: 1px solid var(--rd-fine);
+  padding-block: 0.92rem;
+  font-size: 1.04rem;
+  justify-content: space-between;
+}
+.rdRewardLink:hover {
+  background: #82eddd0d;
+}
+.rdReport .rdLevel {
+  flex: 1;
+  max-width: 14rem;
+}
+.rdLevel .bar {
+  flex: 1;
+  margin-inline: 0.4rem;
+  background: #233e51;
+}
+.rdRewardLink svg,
+.rdBanked span svg {
+  width: 1.42em;
+  height: 1.42em;
+}
+.rdReport .essence svg {
+  color: var(--essence);
+}
+.rdReport .crystals svg {
+  color: var(--arc);
+}
+.rdReport .valor svg {
+  color: var(--valor);
+}
+.rdReport .shards svg {
+  color: var(--ember);
+}
+.rdBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.15rem var(--rd-edge);
+  border-bottom: 1px solid var(--rd-fine);
+  isolation: isolate;
+}
+.rdBanner .art.lands {
+  position: absolute;
+  inset: 0 18%;
+  width: auto;
+  height: 100%;
+  border: 0;
+  aspect-ratio: auto;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent 1%, black 34% 64%, transparent 99%);
+}
+.rdBanner .rdFacts {
+  font-size: 1.08rem;
+}
+.rdBanked {
+  flex: none;
+  margin-inline: var(--rd-edge);
+  gap: 1.2rem;
+  justify-content: space-around;
+  justify-content: safe space-around;
+}
+.rdBanked h3 {
+  font: 560 1.53rem var(--serif);
+}
+.rdBanked h3 svg {
+  width: 0.95em;
+}
+.rdBanked span {
+  flex: auto;
+  justify-content: center;
+  border-left: 1px solid var(--rd-fine);
+  padding-left: 1.2rem;
+}
+@media (max-height: 760px) {
+  .rdBanner {
+    padding-block: 0.6rem;
+  }
+  .rdBanked,
+  .rdRewardLink {
+    padding-block: 0.56rem;
+  }
+  .rdHeading h1 {
+    font-size: 2.35rem;
+  }
+}
+@media (max-width: 1050px) {
+  .rdRewardLink {
+    font-size: var(--text-small);
+  }
+}
+@media (max-width: 899px), (max-height: 540px) {
+  .rdHeading {
+    padding-block: 0.45rem;
+  }
+  .rdHeading h1 {
+    font-size: 1.95rem;
+  }
+  .rdKicker {
+    font-size: 0.77rem;
+  }
+  .rdFacts {
+    gap: 0.28rem 0.7rem;
+    font-size: var(--text-small);
+    margin-top: 0.18rem;
+  }
+  .rdBanner {
+    padding-inline: var(--left-pad) var(--right-pad);
+  }
+  .rdBanner .art.lands {
+    inset-inline: 18% 0;
+  }
+  .rdBanner .rdFacts {
+    font-size: var(--text-small);
+  }
+  .rdBanked {
+    margin-inline: var(--left-pad) var(--right-pad);
+    padding-block: 0.44rem;
+    font-size: 0.94rem;
+    gap: 0.7rem;
+  }
+  .rdBanked h3 {
+    font-size: 1.26rem;
+  }
+  .rdBanked span {
+    padding-left: 0.7rem;
+  }
+  .rdMilestones {
+    padding-block: 0.45rem;
+  }
+}
+@media (max-width: 550px) {
+  .rdBanner .rdFacts {
+    display: none;
+  }
+  .rdBanner .art.lands {
+    mask-image: linear-gradient(90deg, transparent, #000);
+  }
+  .rdRewardLink {
+    position: relative;
+    padding-right: 1.65em;
+    gap: 0.24em;
+    flex-wrap: wrap;
+  }
+  .rdRewardLink span {
+    gap: 0.22em;
+  }
+  .rdRewardLink > svg {
+    position: absolute;
+    right: 0;
+  }
+  .rdRewardLink .bar {
+    display: none;
+  }
+  .rdReport .rdLevel {
+    flex: none;
+  }
+  .rdMilestones {
+    font-size: var(--text-small);
+    gap: 0.5rem;
+  }
+}
+@media (max-height: 480px) {
+  .rdHeading {
+    display: flex;
+    align-items: center;
+    padding-block: 0.24rem;
+    gap: 1rem;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .rdHeading > div:first-of-type {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .rdHeading h1 {
+    font-size: 1.35rem;
+  }
+  .rdHeading .rdFacts {
+    margin: 0;
+    flex-wrap: nowrap;
+  }
+  .rdBanner .rdFacts {
+    display: none;
+  }
+  .rdMilestones {
+    max-height: 2.4rem;
+  }
 }
