@@ -237,7 +237,7 @@ export function Settings() {
           Done
         </Button>
       </Panel>
-      <Panel class="grow">
+      <Panel class={tab === 0 ? 'grow graphicsPrefs' : 'grow'}>
         <Head
           extra={
             <Button accent="bare" onClick={reset}>

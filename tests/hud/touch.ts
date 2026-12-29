@@ -52,6 +52,21 @@ export async function checkTouch(p: Page, raid: Record<'prep' | 'combat' | 'post
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: right, right, top, bottom } });
     await p.setViewportSize({ width, height });
     await p.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height]);
+    if (height <= 440) {
+      await p.evaluate((scene) => window.hudChecks.show('settings', scene), raid.prep);
+      await p.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: 'Graphics' }).tap();
+      const last = p.getByLabel('Bloom', { exact: true });
+      await last.evaluate((control) => control.scrollIntoView({ block: 'center' }));
+      const panel = p.locator('.graphicsPrefs');
+      assert.ok(
+        await panel.evaluate((n) => n.scrollHeight <= n.clientHeight + 1),
+        'Only the list should scroll',
+      );
+      const reset = await p.getByRole('button', { name: 'Reset all' }).boundingBox();
+      const bounds = await panel.boundingBox();
+      assert.ok(reset && bounds && reset.y >= bounds.y && reset.y + reset.height <= bounds.y + bounds.height);
+      await p.screenshot({ path: out + '/graphics-' + width + '.png', animations: 'disabled' });
+    }
     for (const phase of ['prep', 'combat', 'postmatch'] as const) {
       const label = 'touch-' + phase + '-' + width;
       await p.evaluate(

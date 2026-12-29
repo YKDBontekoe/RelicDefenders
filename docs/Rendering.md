@@ -242,7 +242,13 @@ The [capture tool](../tests/art/spell-capture.ts) uses port 5308. It writes fram
 
 The [CPU replay](../tests/art/spell-bench.ts) takes three samples of 20 repetitions per scene after warmup. It records effect submission time, instance counts, unique batches, requested lights, transparent triangles and encoded 15 Hz snapshot deltas. The [15-minute endurance replay](../tests/art/spell-soak.ts) uses one camera, four presentations per replicated sample and a bounded recording. It checks every cap and compares retained heap after garbage collection. Both exclude the GPU, transport framing and full game loop.
 
-The [load probes](../tests/art/spell-load.ts) submit the effects of staggered attacks from a full training defense budget and continuous weapon fire into a synthetic 240-enemy wave. They exercise all three detail levels, rapid changes, repeated companion requests and a concurrent hostile warning. The [eight-client test](../tests/browser.spells.ts) checks Falling star synchronization and a mid-Singularity reconnect on the [disposable integration server](CodeQuality.md).
+The [load probes](../tests/art/spell-load.ts) submit the effects of staggered attacks from a full training defense budget and continuous weapon fire into a synthetic 240-enemy wave. They exercise all three detail levels, rapid changes, repeated companion requests and a concurrent hostile warning. The [eight-client test](../tests/browser.spells.ts) checks Falling star synchronization and a mid-Singularity reconnect on the [disposable integration server](CodeQuality.md). The battery scenario verifies 96 strikes with matching beams on each peer. The mixed scenario combines all six ultimates. Set `VFX_LATENCY=1` to delay one peer in any scenario.
+
+```sh
+node scripts/quality/integration.mjs --spells
+VFX_SQUAD=battery node scripts/quality/integration.mjs --spells
+VFX_SQUAD=mixed VFX_LATENCY=1 node scripts/quality/integration.mjs --spells
+```
 
 For device sign-off, compare three matched [browser benchmarks](Performance.md) on each adapter at the same resolution, sample count, settings, map and party size. Record average fps, 1% lows, frame times, memory, network load and draw counts. Investigate losses above 5% in average fps or 10% in the 1% low, increases above 5% in normal delta bytes, more than 2 MiB of retained heap growth in the endurance replay, or any missed warning, duplicate cast or wrong impact tick. Keep software and physical device results separate.
 

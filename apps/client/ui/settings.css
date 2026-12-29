@@ -2,6 +2,25 @@
   align-self: center;
   width: min(78rem, 100%);
 }
+/* Let the settings list own the scroll on short landscape screens.
+   Otherwise the panel scrolls the heading out of reach as well. */
+@media (max-height: 440px) {
+  .shell .paneStage .panel.graphicsPrefs {
+    gap: 4px;
+    padding-block: 6px;
+  }
+  .shell .paneStage .panel.graphicsPrefs > .rule {
+    display: none;
+  }
+  .shell .paneStage .panel.graphicsPrefs > .scroll {
+    min-height: 0;
+    gap: 4px;
+    scroll-padding-block: 6px;
+  }
+  .shell .graphicsPrefs .pref {
+    padding-block: 0.2rem;
+  }
+}
 .settingsNav {
   width: clamp(216px, 24vw, 19rem);
   flex-shrink: 0;

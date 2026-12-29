@@ -263,7 +263,7 @@
     },
     {
       "path": "apps/client/render/core/huntress.ts",
-      "sha256": "1052c5bbe2dfe0fc2cf5eb51b5c9969d7090894f545a4b71decdf42f293ae6ac"
+      "sha256": "9d06c1b050e164e0d8a5a07316f06749e812cd071c34d864291b2432118e3732"
     },
     {
       "path": "apps/client/render/core/impacts.ts",
@@ -303,7 +303,7 @@
     },
     {
       "path": "apps/client/render/core/reaper.ts",
-      "sha256": "6e7291f693e3c6ad64a6498b0164e306e86f738a9a7a12446408a4d3c508051f"
+      "sha256": "764dd553e3b31e8f0219509efe86aed6b104de5129a43bb02be9cf455a6846c4"
     },
     {
       "path": "apps/client/render/core/relief.ts",

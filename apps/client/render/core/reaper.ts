@@ -14,7 +14,7 @@ import {
 import { droplet, shard, spells, eddy } from './combat-shapes';
 import { palette, infuse } from './elemental';
 import { glow, noise, polar, out } from './combat-motion';
-import { PI, TAU, sin, min, atan2 } from './sculpt';
+import { PI, TAU, sin, min, atan2, clamp } from './sculpt';
 
 const crimson = 0xff4b71,
   spectral = 0xa98dff;
@@ -50,13 +50,14 @@ export const shade: Spell = (pass, f, k) => {
     const n = pass.detailed ? 5 : 3;
     for (let i = 0; i < n; i++) {
       const u = (i + 0.62 * t) / n;
-      const q = arcPoint(pass, from, to, u, 0.17);
+      const path = arcPoint(pass, from, to, u, 0.17);
+      const q = polar(pass, path, yaw + PI / 2, 1.02 * sin(u * PI) * sin(u * TAU));
       const h = 1.61 * (0.39 + 0.61 * u) * (1 - 0.58 * t);
       pass.put(
         spells.ghost,
         pass.pose(...q, yaw, 0.71 * (1 - u), 0, 1.03, h, 1.17),
         spectral,
-        a * (0.31 + u * 0.65),
+        a * (0.29 + u * 0.57) * clamp((pass.visibleDepth(...q, 1.65) - 0.58) / 2.28),
       );
     }
     trail(pass, from, to, 0.061, spectral, a * 0.83);
@@ -83,18 +84,36 @@ export const grave: Spell = (pass, f, k) => {
 export const harvest: Spell = (pass, f, k) => {
   const a = strength(pass, k),
     t = phase(pass, k),
-    r = min(4.64, f.radius * 0.81);
+    r = min(3.55, f.radius * 0.69);
   edge(pass, f, k, 0x8cffe3);
-  const n = pass.detailed ? 3 : 2;
+  const n = pass.detailed ? 4 : 2;
+  const p = base(pass, f);
+  // Individual blades sweep inward. Limit each blade by the depth of its own
+  // hub so the near edge of a crescent cannot sweep through the camera.
   for (let i = 0; i < n; i++) {
     const angle = (i * TAU) / n - 0.83 + out(t * 1.31) * 4.91;
-    const scale = r * (0.22 + 0.23 * i + 0.44 * sin(t * PI));
+    const hub = polar(
+      pass,
+      p,
+      angle,
+      0.87 + (r - 0.87) * (1 - t * t),
+      0.36 + 0.25 * (i % 2) + 0.49 * sin(t * PI),
+    );
+    const depth = pass.visibleDepth(...hub, 1.4);
+    if (depth < 0.73) continue;
+    const scale = min(0.66 + 0.55 * sin(t * PI), depth * 0.24);
+    const color = i % 2 ? 0xab86ff : 0x74ffe5;
+    const fade = a * clamp((depth - 0.66) / 2.2);
     pass.put(
       spells.scythe,
-      pass.pose(f.x, f.y + 0.71 + i * 0.34, f.z, angle, 0.29 * sin(angle), 0.12, scale, 1.26, scale),
-      i % 2 ? 0x9c6dff : 0x74ffe5,
-      a,
+      pass.pose(...hub, angle - 1.6, 0.46 * sin(angle), 0.27, scale, 0.79 * scale, scale),
+      color,
+      fade * 0.84,
     );
+    if (pass.detailed) {
+      const grip = polar(pass, hub, angle + PI, scale * 0.88, 0.43);
+      trail(pass, grip, polar(pass, hub, angle, 0.66 * scale, 0.18), 0.041 * scale, color, fade * 0.85);
+    }
   }
   infuse(pass, 'shadow', base(pass, f), f.id, t, 3.8, a, pass.detailed ? 8 : 3);
 };

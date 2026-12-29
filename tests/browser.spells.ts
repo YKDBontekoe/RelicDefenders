@@ -2,6 +2,8 @@
  * in the shipped renderer, no profile grants, no recording of room data. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { AbilityId, ClassId } from '../packages/content/ids';
+import { abilities } from '../packages/content';
 import type { Effect } from '../packages/sim/types';
 import { LocalLink } from './latency.link';
 
@@ -23,8 +25,23 @@ class DelayedPeer extends Bot {
     return { ...data, publicAddress: await link.listen() };
   }
 }
+const squad = process.env.VFX_SQUAD ?? 'arcanists';
+assert.ok(['arcanists', 'battery', 'mixed'].includes(squad));
+const heroes =
+  squad === 'mixed'
+    ? [
+        ClassId.Arcanist,
+        ClassId.Vanguard,
+        ClassId.Engineer,
+        ClassId.Huntress,
+        ClassId.Reaper,
+        ClassId.Alchemist,
+        ClassId.Arcanist,
+        ClassId.Engineer,
+      ]
+    : Array<number>(8).fill(squad === 'battery' ? ClassId.Engineer : ClassId.Arcanist);
 const party = await Promise.all(
-  Array.from({ length: 8 }, (_, i) => (slow && i === 6 ? new DelayedPeer() : new Bot()).create(i, 1)),
+  heroes.map((id, i) => (slow && i === 6 ? new DelayedPeer() : new Bot()).create(i, id)),
 );
 const leader = party[0],
   guest = party[7];
@@ -34,7 +51,7 @@ try {
   await Promise.all(party.slice(1).map((p) => p.join({ room, invite: leader.party!.invite })));
   await waitFor(
     () => party.every((p) => p.s?.players.length === 8 && p.me?.deck[0].charge === 100),
-    'eight charged Arcanists',
+    'eight charged heroes',
   );
   const bytes = party.map((p) => p.bytes);
   const patches = party.map((p) => p.patches);
@@ -45,19 +62,78 @@ try {
     p.action(cmd); // Retransmission.
     p.action({ type: 'cast', slot: 4 }); // Distinct attempt on cooldown.
   }
+  const engineers = heroes.filter((id) => id === ClassId.Engineer).length;
+  const expected = engineers ? engineers * 12 : 8;
   await waitFor(() => {
     for (const [i, p] of party.entries()) {
       const s = p.s!;
       const seen = new Set<number>();
       for (const f of s.effects) {
-        if (f.ultimate !== 25) continue;
+        if (f.ultimate == null) continue;
         assert.ok(!seen.has(f.id));
         seen.add(f.id);
         if (!arrivals[i].has(f.id)) arrivals[i].set(f.id, { event: f, age: s.tick - f.start });
       }
     }
-    return arrivals.every((map) => [...map.values()].filter((r) => r.event.kind === 'explosion').length >= 8);
+    const ult = engineers ? AbilityId.SkyBattery : AbilityId.FallingStar;
+    return arrivals.every(
+      (map) =>
+        [...map.values()].filter(({ event: f }) => f.ultimate === ult && f.kind === 'explosion').length >=
+        expected,
+    );
   }, 'confirmed impacts on every client');
+  const bytesReceived = party.map((p, i) => p.bytes - bytes[i]);
+  const deltas = party.map((p, i) => p.patches - patches[i]);
+  if (engineers) {
+    // All clients should agree on event IDs, world positions and clocks.
+    // Compare the entire volley, including its matching sky-to-ground beams.
+    for (const [i, map] of arrivals.entries()) {
+      const list = [...map.values()].map((item) => item.event).sort((a, b) => a.id - b.id);
+      const casts = list.filter((f) => f.kind === 'summon');
+      assert.equal(casts.length, heroes.length);
+      assert.equal(new Set(casts.map((f) => f.owner)).size, heroes.length);
+      assert.deepEqual(party[i].errors, ['Recharging.']);
+      for (const event of list) assert.deepEqual(event, arrivals[0].get(event.id)?.event);
+      for (const cast of casts) {
+        const owner = party.findIndex((p) => p.profile.id === cast.owner);
+        assert.ok(owner >= 0 && abilities[cast.ultimate!].classId === heroes[owner]);
+        if (cast.ultimate !== AbilityId.SkyBattery) continue;
+        const strikes = list.filter((f) => f.cast === cast.id && f.kind === 'explosion');
+        const beams = list.filter((f) => f.cast === cast.id && f.kind === 'beam');
+        assert.equal(strikes.length, 12);
+        assert.equal(beams.length, 12);
+        for (const [n, strike] of strikes.entries()) {
+          assert.equal(strike.owner, cast.owner);
+          assert.equal(strike.start, cast.start + 10 + 4 * n);
+          assert.equal(beams[n].start, strike.start);
+          assert.equal(beams[n].owner, cast.owner);
+          assert.deepEqual(beams[n].to, { x: strike.x, y: strike.y, z: strike.z });
+        }
+      }
+    }
+    console.log(
+      JSON.stringify({
+        squad,
+        clients: party.length,
+        engineers,
+        verifiedStrikes: expected * party.length,
+        delayedPeers: slow ? 1 : 0,
+        bytesReceived,
+        deltas,
+      }),
+    );
+  } else await checkMeteors(room, arrivals, bytesReceived, deltas);
+} finally {
+  await Promise.allSettled(party.map(async (p) => p.room?.leave()));
+  link.close();
+}
+
+async function checkMeteors(
+  room: string,
+  arrivals: Map<number, { event: Effect; age: number }>[],
+  bytesReceived: number[],
+  deltas: number[],
+) {
   let maxAge = 0;
   let minStart = Infinity,
     maxStart = 0;
@@ -97,9 +173,6 @@ try {
       }
     }
   }
-  const bytesReceived = party.map((p, i) => p.bytes - bytes[i]);
-  const deltas = party.map((p, i) => p.patches - patches[i]);
-
   await guest.room!.leave(false);
   await waitFor(() => leader.s?.players.some((p) => !p.connected), 'reserved seat');
   leader.action({ type: 'cast', slot: 3 });
@@ -136,7 +209,4 @@ try {
       deltas,
     }),
   );
-} finally {
-  await Promise.allSettled(party.map(async (p) => p.room?.leave()));
-  link.close();
 }

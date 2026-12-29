@@ -17,6 +17,23 @@ import { basicHero, config } from './sim.fixture';
 
 await initPhysics();
 
+await test('Harvest never sweeps a blade across the camera at near or normal follow distance', () => {
+  const frames = spellFrames('spell19');
+  for (const distance of [1.8, 4.7]) {
+    const harness = recorder();
+    for (const frame of frames.slice(9, 24)) {
+      const attack = sample({ ...frame, distance }, harness);
+      const cuts = attack.rows.filter((r) => r.key === 'vfx/sickle');
+      assert.ok(cuts.length);
+      for (const { m } of cuts) {
+        const depth = harness.pass.visibleDepth(m[3], m[7], m[11], 1.4);
+        const radius = Math.hypot(m[0], m[4], m[8]);
+        assert.ok(radius < depth * 0.25);
+      }
+    }
+  }
+});
+
 await test('Earthsplitter opens a staggered lane with grounded crests on both sides of the actual attack', () => {
   const v = spellFrames('spell3')[15];
   const beam = v.snapshot.effects.find((f) => f.kind === 'beam')!;

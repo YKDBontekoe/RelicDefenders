@@ -22,9 +22,9 @@ export const split: Spell = (pass, f, k, _view, anchor) => {
   // beyond this point come from the real projectiles and contacts.
   for (let i = -3; i <= 3; i++) {
     const angle = yaw + i * 0.025 * (f.width ?? 4);
-    const end = polar(pass, socket, angle, 0.71 + 2.21 * out(t * 2), 0.17 * cos(i * 0.68));
-    const tail = polar(pass, end, angle + PI, 0.69, -0.23);
-    pass.put(spells.feather, pass.between(tail, end, 0.48), i === 0 ? 0xffdb82 : palette.nature, a);
+    const end = polar(pass, socket, angle, 0.91 + 2.61 * out(t * 2), 0.25 + 0.26 * cos(i * 0.68));
+    const tail = polar(pass, end, angle + PI, 0.97, -0.37);
+    pass.put(spells.feather, pass.between(tail, end, 0.73), i === 0 ? 0xffdb82 : palette.nature, a);
     trail(pass, socket, tail, 0.019, palette.nature, a * 0.72);
   }
 };
