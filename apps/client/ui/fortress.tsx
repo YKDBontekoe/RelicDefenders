@@ -112,18 +112,23 @@ function Decorate() {
   const p = me(),
     [kind, choose] = useState(0),
     [variant, setVariant] = useState(0);
-  const options = kind === 8 ? maps.map((m) => m.boss) : kind === 9 ? weapons.map((w) => w.name) : styles;
+  const options =
+    kind === DecorationId.Trophy
+      ? maps.map((m) => m.boss)
+      : kind === DecorationId.WeaponStand
+        ? weapons.map((w) => w.name)
+        : styles;
   const permitted = (n: number) =>
-    kind === 8
+    kind === DecorationId.Trophy
       ? p.discovered.includes('Bosses-' + n)
-      : kind === 9
+      : kind === DecorationId.WeaponStand
         ? p.discovered.includes('Weapons-' + n)
-        : kind !== 10 || p.achievements.includes('collection-50');
+        : kind !== DecorationId.RuneCircle || p.achievements.includes('collection-50');
   const available = p.home.decor.length < decorationLimit(p);
   const locked =
-    kind === 8
+    kind === DecorationId.Trophy
       ? 'Defeat this boss to display a trophy.'
-      : kind === 9
+      : kind === DecorationId.WeaponStand
         ? 'Collect this weapon first.'
         : 'Complete half the Codex to unlock this decoration.';
   useScene({ mode: 'inspect', kind: 'decor', id: kind, variant });
@@ -149,7 +154,7 @@ function Decorate() {
         ))}
       </div>
       <label class="stack tight">
-        {kind === 8 ? 'Trophy' : kind === 9 ? 'Weapon' : 'Color'}
+        {kind === DecorationId.Trophy ? 'Trophy' : kind === DecorationId.WeaponStand ? 'Weapon' : 'Color'}
         <select value={variant} onChange={(e) => setVariant(+e.currentTarget.value)}>
           {options.map((name, i) => (
             <option value={i}>

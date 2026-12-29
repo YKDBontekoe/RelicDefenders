@@ -364,7 +364,7 @@ function status(a: Arena, attack: Attack, e: EnemyState, depth: number, amount: 
   if (attack.mark) e.marked = Math.max(e.marked, Math.ceil(attack.mark * ticks));
   if (attack.strip) e.corrosion = Math.max(e.corrosion, Math.ceil(attack.strip * ticks));
   if (attack.stun) control(a, attack, e, Math.ceil(attack.stun * ticks));
-  const chills = attack.freeze || k === 2;
+  const chills = attack.freeze || k === ElementId.Ice;
   if (chills) {
     e.chill++;
     if (e.chill >= 3 || attack.freeze) {
@@ -381,11 +381,11 @@ function status(a: Arena, attack: Attack, e: EnemyState, depth: number, amount: 
     if (chills) e.slow = Math.max(e.slow, Math.round(65 * ticks));
     creditControl(a, attack.tower ?? attack.owner, e, previous);
   }
-  if (k === 1) {
+  if (k === ElementId.Fire) {
     e.burn = Math.ceil(90 * ticks);
     e.burning = attack;
   }
-  if (k === 4) {
+  if (k === ElementId.Poison) {
     e.poison = Math.ceil(130 * ticks);
     e.poisoned = attack;
   }
@@ -393,8 +393,8 @@ function status(a: Arena, attack: Attack, e: EnemyState, depth: number, amount: 
   else if (depth === 0 && attack.source === 'weapon' && attack.stats.knockback)
     knock(a, e, attack.origin, clamp(attack.stats.knockback * 0.012, 0, 1.2));
   if (!k || depth > 0) return;
-  if (k === 1) ignite(a, attack, e.view);
-  if (k === 3 && e.wet > 0) {
+  if (k === ElementId.Fire) ignite(a, attack, e.view);
+  if (k === ElementId.Electricity && e.wet > 0) {
     e.wet = 0;
     chain(a, attack, e, amount * 0.55, 3, 7, depth + 1);
   }
@@ -505,6 +505,22 @@ function impactPoint(e: EnemyState, attack: Attack, trace?: Contact) {
     point: { x: center.x - x * s, y: center.y - y * s, z: center.z - z * s },
   };
 }
+function armorDamage(e: EnemyState, attack: Attack, weak: boolean, amount: number) {
+  const v = e.view;
+  if (
+    v.kind === EnemyId.Golem ||
+    v.kind === EnemyId.Brute ||
+    v.kind === EnemyId.SiegeBeast ||
+    v.boss === BossId.MoltenColossus
+  ) {
+    if (e.corrosion <= 0 && !weak) amount *= v.kind === EnemyId.Golem ? 0.6 : 0.79;
+    else amount *= 1.12;
+  }
+  if (v.boss === BossId.MoltenColossus && v.phase === 2 && e.exposed <= 0) amount *= 0.09;
+  if (v.boss === BossId.TempestRoc && v.flying && !attack.tower && attack.heavy) amount *= 0.65;
+  if (v.kind === EnemyId.Burrower && v.hidden && attack.source === 'weapon') amount *= 0.1;
+  return amount;
+}
 /**
  * Resolve a single contact and return HP removed from this target. Dead, immune, over-depth or
  * exhausted attacks return zero. An accepted contact spends budget even if a boss phase threshold
@@ -562,18 +578,7 @@ export function hit(
     v.part = Math.max(0, v.part - Math.max(1, Math.round(amount * effect * (weak ? 1.7 : 1))));
     if (!v.part) expose(a, e, 180);
   }
-  if (
-    v.kind === EnemyId.Golem ||
-    v.kind === EnemyId.Brute ||
-    v.kind === EnemyId.SiegeBeast ||
-    v.boss === BossId.MoltenColossus
-  ) {
-    if (e.corrosion <= 0 && !weak) amount *= v.kind === EnemyId.Golem ? 0.6 : 0.79;
-    else amount *= 1.12;
-  }
-  if (v.boss === BossId.MoltenColossus && v.phase === 2 && e.exposed <= 0) amount *= 0.09;
-  if (v.boss === BossId.TempestRoc && v.flying && !attack.tower && attack.heavy) amount *= 0.65;
-  if (v.kind === EnemyId.Burrower && v.hidden && attack.source === 'weapon') amount *= 0.1;
+  amount = armorDamage(e, attack, weak, amount);
   let executed = false;
   if (depth === 0) {
     amount *= bonus(stats, 'elemental', 0.3, 5);

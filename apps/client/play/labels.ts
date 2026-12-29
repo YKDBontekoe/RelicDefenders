@@ -1,5 +1,5 @@
 import { EnemyId, RegionId } from '../../../packages/content/ids';
-import { battlefield, enemies, facilities, maps, npcs } from '../../../packages/content';
+import { FacilityId, battlefield, enemies, facilities, maps, npcs } from '../../../packages/content';
 import { castle } from '../../../packages/content/castle';
 import { type Point } from '../../../packages/content/layout';
 import { mappedItem, markerFor, dropDistance, trackedLoot } from './lootMap';
@@ -146,6 +146,14 @@ let oldW = 0,
   oldScale = 0;
 export function clearLabels() {
   if (!labels.hidden) labels.hidden = true;
+}
+function positionPin(pin: HTMLElement, a: { visible: boolean; x: number; y: number }) {
+  pin.style.visibility = a.visible ? 'visible' : 'hidden';
+  pin.style.left = Math.round(a.x) + 'px';
+  pin.style.top = Math.round(a.y) + 'px';
+}
+function residentHeight(id: number) {
+  return id === FacilityId.Blacksmith || id === FacilityId.TrophyHall ? 2.4 : 2.72;
 }
 export function drawLabels(s: Snapshot, drops: RatedDrops) {
   const r = graphics.peek(),
@@ -326,12 +334,10 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
       if (crown.visible && crown.depth > 7) plate('Indoor siege', crown.x, crown.y, gold, 14 * unit);
     }
     for (const [i, q] of layout.npcs.entries()) {
-      const a = point(q, map ? 0.6 : [1, 6].includes(i) ? 2.4 : 2.72);
+      const a = point(q, map ? 0.6 : residentHeight(i));
       const pin = pins?.[i];
       if (pin) {
-        pin.style.visibility = a.visible ? 'visible' : 'hidden';
-        pin.style.left = Math.round(a.x) + 'px';
-        pin.style.top = Math.round(a.y) + 'px';
+        positionPin(pin, a);
         continue;
       }
       if (!a.visible || (!map && (p.z >= castle.hall || a.depth > 27 || a.depth < 3.6))) continue;

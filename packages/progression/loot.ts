@@ -408,6 +408,18 @@ export function loose(i: Gear) {
   requireRule(i.location !== 'equipped' && i.location !== 'escrow', 'Unequip or withdraw this item first.');
   requireRule(!i.favorite, 'Unlock this item first.');
 }
+function forgeDiscount(p: Profile, i: Gear) {
+  return (n: number, facility: number = RoomId.Blacksmith) =>
+    Math.max(
+      1,
+      Math.round(
+        n *
+          (1 -
+            p.home.rooms[facility] * 0.06 -
+            (i.slot === SlotId.RelicI ? p.home.rooms[RoomId.DefenseWorkshop] * 0.04 : 0)),
+      ),
+    );
+}
 /**
  * Checks forge eligibility and returns the price and effect without mutating inventory. RuleError
  * describes a rejected operation. Affordability is checked at payment.
@@ -418,16 +430,7 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
     region = i.region;
   requireRule(i.location !== 'escrow', 'Withdraw this item first.');
   requireRule(!i.favorite, 'Unlock this item before modifying it.');
-  const discount = (n: number, facility = 1) =>
-    Math.max(
-      1,
-      Math.round(
-        n *
-          (1 -
-            p.home.rooms[facility] * 0.06 -
-            (i.slot === SlotId.RelicI ? p.home.rooms[RoomId.DefenseWorkshop] * 0.04 : 0)),
-      ),
-    );
+  const discount = forgeDiscount(p, i);
   const material = (quantity = 1) => ({ material: region, quantity });
   switch (a.op) {
     case 'upgrade':
@@ -440,7 +443,7 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
       const locked = i.affixes.filter((x) => x.locked).length;
       requireRule(locked < i.affixes.length, 'Unlock at least one affix.');
       return {
-        cost: { gold: discount(20 + locked * 10, 2), essence: 2 + locked },
+        cost: { gold: discount(20 + locked * 10, RoomId.ArcaneLibrary), essence: 2 + locked },
         description:
           'Reroll ' +
           (i.affixes.length - locked) +

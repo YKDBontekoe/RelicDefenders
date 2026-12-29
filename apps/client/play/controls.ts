@@ -1,3 +1,4 @@
+import { FacilityId } from '../../../packages/content/facilities';
 import { RegionId } from '../../../packages/content/ids';
 import { signal, effect, computed } from '@preact/signals';
 import { castle } from '../../../packages/content/castle';
@@ -309,12 +310,12 @@ export function cancel() {
 }
 export function facility(n: number) {
   if (pocket.peek()?.talkingTo !== n) return;
-  if (n === 4 || n === 11) {
+  if (n === FacilityId.TrainingGrounds || n === FacilityId.DefenseWorkshop) {
     dismiss();
     escapeToPlay();
     training.value = true;
     release();
-    if (n === 11) setBuild(true);
+    if (n === FacilityId.DefenseWorkshop) setBuild(true);
     return;
   }
   const route: Screen[] = [
@@ -331,7 +332,7 @@ export function facility(n: number) {
     'inventory',
     'play',
   ];
-  if (n === 10 || n === 7) storageFilter.value = n === 10 ? 3 : 2;
+  if (n === FacilityId.Vault || n === FacilityId.Armory) storageFilter.value = n === FacilityId.Vault ? 3 : 2;
   if (route[n]) go(route[n]);
 }
 export function placeDecoration(kind: number, variant: number, id?: string) {

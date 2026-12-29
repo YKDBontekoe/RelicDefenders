@@ -89,6 +89,36 @@ function patch(d: Partial<RunChoice>) {
   else if (current.mode === ModeId.DailyChallenge) next.modifiers = [];
   destination.value = missionChoice(next);
 }
+function scoutRoute(terrain: ReturnType<typeof layout> | null, gate: number) {
+  const gates = terrain?.lanes.map(([p], i) => (p.y > 0 ? 'High gate ' : 'Gate ') + (i + 1));
+  const lane = terrain?.lanes[gate];
+  const selectedGate = lane ? gate : -1;
+  const length = lane?.reduce(
+    (sum, p, i) => (i ? sum + Math.hypot(p.x - lane[i - 1].x, p.y - lane[i - 1].y, p.z - lane[i - 1].z) : 0),
+    0,
+  );
+  return { gates, selectedGate, length };
+}
+function matchingSites(
+  favorites: number[],
+  indoor: boolean,
+  dailyRun: boolean,
+  search: string,
+  star: boolean,
+) {
+  const sites = indoor ? indoorMaps : maps;
+  const query = search.trim().toLowerCase();
+  const matches = (i: number, inside: boolean) => {
+    const site = inside ? indoorMaps[i] : maps[i];
+    const fields = [site.name, site.boss, uniques[i].name, regions[i]];
+    if (inside) fields.push(modes[indoorSiege].name, indoorMaps[i].briefing);
+    return (!star || favorites.includes(i)) && fields.join(' ').toLowerCase().includes(query);
+  };
+  const ids = sites.flatMap((_, i) => (matches(i, indoor) ? [i] : []));
+  const rooms =
+    !indoor && !dailyRun && query ? indoorMaps.flatMap((_, i) => (matches(i, true) ? [i] : [])) : [];
+  return { ids, rooms };
+}
 export function World() {
   const p = me();
   const group = party.value;
@@ -116,13 +146,7 @@ export function World() {
     : field.bounds * 2 + ' m across';
   const scouting = indoor || scout;
   const terrain = scouting ? field : null;
-  const gates = terrain?.lanes.map(([p], i) => (p.y > 0 ? 'High gate ' : 'Gate ') + (i + 1));
-  const lane = terrain?.lanes[gate];
-  const selectedGate = lane ? gate : -1;
-  const length = lane?.reduce(
-    (sum, p, i) => (i ? sum + Math.hypot(p.x - lane[i - 1].x, p.y - lane[i - 1].y, p.z - lane[i - 1].z) : 0),
-    0,
-  );
+  const { gates, selectedGate, length } = scoutRoute(terrain, gate);
   const best = p.bests[[map, d.mode, d.difficulty].join('-')];
   const fav = p.favorites.includes(map),
     actual = dailyRun ? daily().mode : d.mode;
@@ -146,16 +170,7 @@ export function World() {
         ? ('cleared' as const)
         : ('open' as const),
   );
-  const query = search.trim().toLowerCase();
-  const matches = (i: number, inside: boolean) => {
-    const site = inside ? indoorMaps[i] : maps[i];
-    const fields = [site.name, site.boss, uniques[i].name, regions[i]];
-    if (inside) fields.push(modes[indoorSiege].name, indoorMaps[i].briefing);
-    return (!star || p.favorites.includes(i)) && fields.join(' ').toLowerCase().includes(query);
-  };
-  const ids = sites.flatMap((_, i) => (matches(i, indoor) ? [i] : []));
-  const rooms =
-    !indoor && !dailyRun && query ? indoorMaps.flatMap((_, i) => (matches(i, true) ? [i] : [])) : [];
+  const { ids, rooms } = matchingSites(p.favorites, indoor, dailyRun, search, star);
   const playable = ids.filter((i) => status[i] !== 'locked');
   const bonus = d.modifiers.length * 10 + (map === featured() ? 15 : 0) + (dailyRun ? 20 : 0);
   const odds = dropOdds(d.difficulty, bonus);
@@ -164,7 +179,9 @@ export function World() {
     mode: 'world',
     selected: map,
     center: 0.42,
-    scout: scouting ? { gate: selectedGate, state, survival: actual === 1, activity: actual } : undefined,
+    scout: scouting
+      ? { gate: selectedGate, state, survival: actual === ModeId.Survival, activity: actual }
+      : undefined,
   });
   function choose(n: number) {
     if (dailyRun) {
@@ -421,7 +438,7 @@ export function World() {
             <span>
               <DoorOpen /> {zone.gates} gates
             </span>
-            {actual === 1 ? (
+            {actual === ModeId.Survival ? (
               <span title="No towers or abilities">
                 <Swords /> Weapons only
               </span>
@@ -447,7 +464,7 @@ export function World() {
                 ))}
               </select>
               <small aria-live="polite">
-                {actual === 1
+                {actual === ModeId.Survival
                   ? 'Survival enemies pursue you'
                   : selectedGate >= 0 && length !== undefined
                     ? '≈ ' +
@@ -507,7 +524,9 @@ export function World() {
                   <p>{indoor ? indoorMaps[map].briefing : activity.description}</p>
                 )}
                 <div class="missionMechanic">
-                  <strong>{actual === 0 || indoor ? zone.waves + ' waves' : 'Region tactic'}</strong>
+                  <strong>
+                    {actual === ModeId.Campaign || indoor ? zone.waves + ' waves' : 'Region tactic'}
+                  </strong>
                   <p>{zone.mechanic}</p>
                   {terrain && (
                     <div class="scoutLevers">
@@ -588,8 +607,8 @@ export function World() {
                 </div>
                 <p>
                   {zone.boss} can drop <b class="honey">{uniques[map].name}</b> ·{' '}
-                  {uniqueChance(p, map, bonus + (actual === 2 ? 20 : 0))}% chance. Guaranteed by the 15th
-                  eligible drop. {p.pity[map]} misses.
+                  {uniqueChance(p, map, bonus + (actual === ModeId.BossHunt ? 20 : 0))}% chance. Guaranteed by
+                  the 15th eligible drop. {p.pity[map]} misses.
                 </p>
                 <label class="stack tight">
                   Target equipment

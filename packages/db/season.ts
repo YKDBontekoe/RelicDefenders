@@ -1,3 +1,4 @@
+import { ModeId } from '../content/ids';
 import { and, eq, sql } from 'drizzle-orm';
 import { masteryRequired, proficiencyXP } from '../progression/build';
 import { currencies } from '../progression/catalog';
@@ -54,7 +55,8 @@ function merge(p: Profile, season: Profile) {
       : (p.stats[key] ?? 0) + n;
   p.records = [...season.records, ...p.records].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
   for (const [key, n] of Object.entries(season.bests)) {
-    const max = [1, 6].includes(Number(key.split('-')[1]));
+    const mode = Number(key.split('-')[1]);
+    const max = mode === ModeId.Survival || mode === ModeId.EndlessRift;
     p.bests[key] = max ? Math.max(p.bests[key] ?? 0, n) : Math.min(p.bests[key] ?? Infinity, n);
   }
   for (const c of season.challenges) {

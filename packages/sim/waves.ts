@@ -1,5 +1,5 @@
 import { ModeId, ModifierId } from '../content/ids';
-import { battlefield, indoorMaps, indoorSiege, maps, modifiers } from '../content';
+import { enemies, battlefield, indoorMaps, indoorSiege, maps, modifiers } from '../content';
 import { openingState } from '../content/layout';
 import { random } from '../content/random';
 import { type Arena, type Spawn, alive, buildOf, inPlay, playerCount } from './arena';
@@ -103,7 +103,7 @@ export function prepare(a: Arena) {
   // a little closer together to allow for their march from the new passes.
   const dispatch = raid ? duration - 13 : duration;
   const list: Spawn[] = [];
-  w.forecast = Array(20).fill(0);
+  w.forecast = Array(enemies.length).fill(0);
   for (let n = 0; n < amount; n++) {
     // Release in small packs so area control and lane switching both matter.
     const group = formation ? 3 + Math.floor(w.wave / 2) : 2 + Math.min(4, Math.floor(w.wave / 3));

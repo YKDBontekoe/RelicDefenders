@@ -1,5 +1,4 @@
-import { EnemyId, RegionId } from './ids';
-import { ModeId } from './ids';
+import { EnemyId, RegionId, ModeId } from './ids';
 import { random } from './random';
 import { npcs } from './npcs';
 import { indoorMaps, maps } from './maps';
@@ -45,6 +44,15 @@ export function featured(day = Math.floor(Date.now() / 86400000)) {
   return Math.floor(random(day ^ 0x7d36)() * maps.length);
 }
 
+function validateLimits() {
+  if (facilities.length !== npcs.length || modifiers.length < 2)
+    throw Error('Invalid service or rotation catalog');
+  if (weapons.length > 28 || enemies.length > EnemyId.TrainingDummy || maps.length > RegionId.Headquarters)
+    throw Error('Catalog overlaps reserved training, headquarters or impact codes');
+  for (const tool of [...abilities, ...defenses])
+    if (!classes[tool.classId]) throw Error('Invalid class for ' + tool.name);
+  for (const id of classes.keys()) if (ultimateFor(id) < 0) throw Error('Missing Ultimate');
+}
 /**
  * Check catalog sizes, unique names within each table, loadouts, resident dialogue and combat
  * references. Throws on the first invalid entry during startup.
@@ -65,13 +73,7 @@ export function validateContent() {
     modifiers,
     indoorMaps,
   ];
-  if (facilities.length !== npcs.length || modifiers.length < 2)
-    throw Error('Invalid service or rotation catalog');
-  if (weapons.length > 28 || enemies.length > EnemyId.TrainingDummy || maps.length > RegionId.Headquarters)
-    throw Error('Impact encoding exhausted');
-  for (const tool of [...abilities, ...defenses])
-    if (!classes[tool.classId]) throw Error('Invalid class for ' + tool.name);
-  for (const id of classes.keys()) if (ultimateFor(id) < 0) throw Error('Missing Ultimate');
+  validateLimits();
   for (const [index, table] of tables.entries()) {
     if (!table.length || new Set(table.map((x) => x.name)).size !== table.length)
       throw Error('Invalid catalog ' + index);

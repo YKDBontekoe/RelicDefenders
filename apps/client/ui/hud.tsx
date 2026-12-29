@@ -1,4 +1,4 @@
-import { ModeId } from '../../../packages/content/ids';
+import { EnemyId, ModeId } from '../../../packages/content/ids';
 import { useState } from 'preact/hooks';
 import { allyStatus, lowHealth } from '../play/ally';
 import { upgrades } from '../play/defensePlacement';
@@ -90,7 +90,7 @@ import { touchAim } from '../play/touchControls';
 import { TouchControls, TouchReload } from './touch';
 import './hud.css';
 function Training({ s, p }: { s: Snapshot; p: Player }) {
-  const [kind, pick] = useState(20);
+  const [kind, pick] = useState<number>(EnemyId.TrainingDummy);
   const stats = s.reports[p.id],
     start = trainingStart.value;
   const amount = stats ? stats.damage + stats.defenseDamage - start.damage : 0;
@@ -101,7 +101,7 @@ function Training({ s, p }: { s: Snapshot; p: Player }) {
         <b>{fmt((amount * 30) / Math.max(30, s.tick - start.time))} DPS</b>
       </div>
       <select value={kind} onChange={(e) => pick(+e.currentTarget.value)}>
-        <option value={20}>Practice dummies</option>
+        <option value={EnemyId.TrainingDummy}>Practice dummies</option>
         {enemies.map((e, i) => (
           <option value={i}>{e.name}</option>
         ))}
@@ -144,7 +144,8 @@ function MissionStatus({ s, p }: PlayerView) {
   const prep = s.phase === 'prep',
     info = pocket.value,
     group = s.players.filter((m) => m.connected && m.state !== 'extracted');
-  const gatheringRaid = s.config.mode === ModeId.Raid && s.wave === 1 && group.length < modes[4].min;
+  const gatheringRaid =
+    s.config.mode === ModeId.Raid && s.wave === 1 && group.length < modes[ModeId.Raid].min;
   if (s.phase === 'fortress')
     return (
       <div class="wave glass">
@@ -205,7 +206,7 @@ function MissionStatus({ s, p }: PlayerView) {
           </button>
           {gatheringRaid && (
             <button class="raidInvite" onClick={() => go('party')}>
-              <Users /> {group.length} / {modes[4].min} needed · Invite players
+              <Users /> {group.length} / {modes[ModeId.Raid].min} needed · Invite players
             </button>
           )}
           {!!s.routeOptions?.length && (

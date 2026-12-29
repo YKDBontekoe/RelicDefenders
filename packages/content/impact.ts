@@ -4,6 +4,7 @@ import { EnemyId, BossId } from './ids';
  * integer in the existing effect. Keep indices aligned with the combat catalog.
  * This module is shared by simulation, rendering, audio and HUD.
  */
+const reservedSource = 15;
 const otherSources = ['defense', 'spell', 'pet', 'environment'] as const;
 type ImpactSource = 'weapon' | (typeof otherSources)[number];
 /** Contact material for hit sounds and particles. A guarded hit takes precedence over body material. */
@@ -40,8 +41,8 @@ export function packImpact(hit: Impact): number {
   // Codes 15 through 18 already identify non-weapon hits in existing replays.
   const tool =
     hit.source === 'weapon'
-      ? hit.weapon + (hit.weapon < 15 ? 0 : otherSources.length)
-      : 15 + otherSources.indexOf(hit.source);
+      ? hit.weapon + (hit.weapon < reservedSource ? 0 : otherSources.length)
+      : reservedSource + otherSources.indexOf(hit.source);
   return (
     yaw |
     (pitch << 8) |
@@ -93,8 +94,9 @@ export function impactOf(f: { impact?: number }): (Impact & { surface: ImpactSur
   return {
     kind,
     boss,
-    source: otherSources[tool - 15] ?? 'weapon',
-    weapon: tool < 15 ? tool : otherSources[tool - 15] ? -1 : tool - otherSources.length,
+    source: otherSources[tool - reservedSource] ?? 'weapon',
+    weapon:
+      tool < reservedSource ? tool : otherSources[tool - reservedSource] ? -1 : tool - otherSources.length,
     yaw: ((bits << 24) >> 24) * (tau / 256),
     pitch: (((bits >>> 8) & 127) - 63) * (Math.PI / 126),
     guard,

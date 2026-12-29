@@ -1,5 +1,4 @@
 import { ClassId, AbilityId, CompanionId, EnemyId, ModeId } from '../content/ids';
-const CastSlot = { Ultimate: 4, Companion: 5 } as const;
 import { abilities, pets } from '../content';
 import type { Point } from '../content/layout';
 import {
@@ -181,6 +180,14 @@ function pet(a: Arena, m: Member) {
   }
   return null;
 }
+const CastSlot = { Ultimate: 4, Companion: 5 } as const;
+function unavailable(m: Member, slot: number) {
+  const h = active(m);
+  if (!alive(m) && !(slot === CastSlot.Companion && h.pet === CompanionId.Phoenix && m.view.state === 'down'))
+    return 'Recover before casting.';
+  if (h.cooldowns[slot] > 0) return 'Recharging.';
+  return null;
+}
 /**
  * Attempt an equipped ability in slots 0–3, the Ultimate in 4 or companion command in 5. Return a
  * rejection message or null on success. A successful cast can schedule delayed hits.
@@ -190,9 +197,8 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
   const p = m.view,
     h = active(m);
   if (!a.inBattle && !a.training) return 'Abilities are available during combat.';
-  if (!alive(m) && !(slot === CastSlot.Companion && h.pet === CompanionId.Phoenix && m.view.state === 'down'))
-    return 'Recover before casting.';
-  if (h.cooldowns[slot] > 0) return 'Recharging.';
+  const blocked = unavailable(m, slot);
+  if (blocked) return blocked;
   if (slot === CastSlot.Companion) return pet(a, m);
   const ult = slot === CastSlot.Ultimate,
     build = buildOf(m),

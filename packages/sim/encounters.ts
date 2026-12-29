@@ -281,6 +281,13 @@ export function tickMap(a: Arena) {
     });
   }
 }
+const counterHints: readonly number[] = [
+  BossId.Millbreaker,
+  BossId.QuartzMaw,
+  BossId.TempestRoc,
+  BossId.PaleAstronomer,
+];
+const bossRadii = [3.6, 4.4, 5.8, 3.6, 5.4, 5.1, 5, 7.4, 5.2, 5.7];
 /**
  * Advance a boss by at most one health threshold per call. Cancel its windup on transition, restore
  * breakable parts and apply phase-specific summons, hazards and defenses.
@@ -311,12 +318,12 @@ export function phases(a: Arena, e: EnemyState) {
           true,
         );
     }
-    if (v.phase === 2 || (v.phase === 1 && b === 1)) {
-      if (b === 1) anchors(a, e, 'roots');
-      if (b === 4) anchors(a, e, 'anchor');
-      if (b === 5 && flood(a, e)) setState(a, a.world.state ^ 1);
-      if (b === 8) anchors(a, e, 'tether');
-      if (b === 9) {
+    if (v.phase === 2 || (v.phase === 1 && b === BossId.ThornRegent)) {
+      if (b === BossId.ThornRegent) anchors(a, e, 'roots');
+      if (b === BossId.RimeMatron) anchors(a, e, 'anchor');
+      if (b === BossId.MoltenColossus && flood(a, e)) setState(a, a.world.state ^ 1);
+      if (b === BossId.ChainSovereign) anchors(a, e, 'tether');
+      if (b === BossId.RiftArchitect) {
         setState(a, 1);
         anchors(a, e, 'portal');
       }
@@ -332,7 +339,7 @@ export function phases(a: Arena, e: EnemyState) {
       140,
     );
   }
-  if (b === 6 && e.exposed <= 0 && !v.flying) {
+  if (b === BossId.TempestRoc && e.exposed <= 0 && !v.flying) {
     v.flying = true;
     e.air = 3.2;
     v.y = 3.2;
@@ -340,7 +347,10 @@ export function phases(a: Arena, e: EnemyState) {
   const wards = a.zones.some((z) => z.owner === e && z.hp > 0 && z.effect.end > a.tick);
   v.shield =
     e.exposed <= 0 &&
-    ((b === 0 && v.part > 0) || (b === 5 && v.phase < 3) || wards || (b === 7 && v.tell > 0));
+    ((b === BossId.CinderMarshal && v.part > 0) ||
+      (b === BossId.MoltenColossus && v.phase < 3) ||
+      wards ||
+      (b === BossId.PaleAstronomer && v.tell > 0));
 }
 const abilities = [
   'Shield charge',
@@ -363,26 +373,31 @@ export function bossTell(a: Arena, e: EnemyState, target: Point) {
     b = v.boss;
   // Keep the charge and dive ready while the boss closes the distance.
   // A distant Heartstone is the default target when no hero is nearby.
-  if ((b === 0 || b === 6) && !within(v, target, 14)) return;
-  const time = b === 7 || b === 3 || b === 2 ? 102 : b === 6 ? 64 : 48;
+  if ((b === BossId.CinderMarshal || b === BossId.TempestRoc) && !within(v, target, 14)) return;
+  const time =
+    b === BossId.PaleAstronomer || b === BossId.QuartzMaw || b === BossId.Millbreaker
+      ? 102
+      : b === BossId.TempestRoc
+        ? 64
+        : 48;
   e.purpose = abilities[b];
   e.target = at(target);
   e.casts++;
   v.tell = time;
   e.ability = a.tick + time + Math.max(74, 194 - v.phase * 21 - a.config.difficulty * 5);
   v.yaw = toward(v, target);
-  const radius = [3.6, 4.4, 5.8, 3.6, 5.4, 5.1, 5, 7.4, 5.2, 5.7][b];
-  const wedge = b === 0 || b === 3 || b === 5;
+  const radius = bossRadii[b];
+  const wedge = b === BossId.CinderMarshal || b === BossId.QuartzMaw || b === BossId.MoltenColossus;
   e.warning = a.fx(wedge ? 'wedge' : 'warn', wedge ? v : e.target, radius, time, {
     to: wedge ? e.target : undefined,
     hostile: true,
     text: e.purpose,
     element: [1, 4, 0, 3, 2, 1, 3, 3, 0, 4][b],
   });
-  if ([2, 3, 6, 7].includes(b)) a.announce(maps[b].counter, time);
-  if (b === 4 && v.phase > 0 && e.casts % 3 === 0) anchors(a, e, 'anchor');
-  if (b === 8 && e.casts % 2 === 0) anchors(a, e, 'tether');
-  if (b === 9 && e.casts % 2 === 0) {
+  if (counterHints.includes(b)) a.announce(maps[b].counter, time);
+  if (b === BossId.RimeMatron && v.phase > 0 && e.casts % 3 === 0) anchors(a, e, 'anchor');
+  if (b === BossId.ChainSovereign && e.casts % 2 === 0) anchors(a, e, 'tether');
+  if (b === BossId.RiftArchitect && e.casts % 2 === 0) {
     setState(a, 1);
     anchors(a, e, 'portal');
   }
@@ -395,8 +410,8 @@ export function bossImpact(a: Arena, e: EnemyState) {
   const v = e.view,
     b = v.boss,
     dest = e.target;
-  const radius = [3.6, 4.4, 5.8, 3.6, 5.4, 5.1, 5, 7.4, 5.2, 5.7][b];
-  if (b === 0 || b === 6) {
+  const radius = bossRadii[b];
+  if (b === BossId.CinderMarshal || b === BossId.TempestRoc) {
     // Keep damage on the marked spot, but stop on the approach side of
     // the stone even when the mark belongs to a hero standing beside it.
     const core = a.world.objectives.find((o) => within(dest, o, e.reach));
@@ -407,16 +422,16 @@ export function bossImpact(a: Arena, e: EnemyState) {
       v.y = a.nav.height(v.x, v.z);
       recoverLane(a.scene, e);
     }
-    if (b === 0) v.shield = false;
+    if (b === BossId.CinderMarshal) v.shield = false;
   }
-  if (b === 1) anchors(a, e, 'roots');
-  if (b === 2) e.speed = Math.min(3, e.speed * 1.12);
-  if (b === 3 || b === 5) {
-    a.fx('beam', centerOf(v), 0.85, 17, { to: dest, hostile: true, element: b === 3 ? 3 : 1 });
+  if (b === BossId.ThornRegent) anchors(a, e, 'roots');
+  if (b === BossId.Millbreaker) e.speed = Math.min(3, e.speed * 1.12);
+  if (b === BossId.QuartzMaw || b === BossId.MoltenColossus) {
+    a.fx('beam', centerOf(v), 0.85, 17, { to: dest, hostile: true, element: b === BossId.QuartzMaw ? 3 : 1 });
     hostileBeam(a, e, dest, radius, e.attack * 0.7);
   }
-  if (b === 7) v.hp = Math.min(v.maxHp, v.hp + Math.round(0.032 * v.maxHp));
-  if (b === 8)
+  if (b === BossId.PaleAstronomer) v.hp = Math.min(v.maxHp, v.hp + Math.round(0.032 * v.maxHp));
+  if (b === BossId.ChainSovereign)
     for (const m of a.members.values())
       if (alive(m) && within(dest, m.view, radius) && !m.view.dodgeTicks) {
         const x = (v.x + m.view.x) / 2,
@@ -424,11 +439,11 @@ export function bossImpact(a: Arena, e: EnemyState) {
         if (!a.nav.blocked(x, z))
           slideBody(m.view, a.scene, x - m.view.x, z - m.view.z, false, { world: a.world, decor: m.decor });
       }
-  if (b === 9) hazard(a, e, 'portal', dest, 200, 155);
-  hostileArea(a, dest, radius, e.attack * 1.2, e, b === 4);
+  if (b === BossId.RiftArchitect) hazard(a, e, 'portal', dest, 200, 155);
+  hostileArea(a, dest, radius, e.attack * 1.2, e, b === BossId.RimeMatron);
   if (a.config.difficulty >= 3 || v.phase === 3) {
     const flank = plus(dest, direction(v.yaw + Math.PI / 2), 5);
     a.fx('warn', flank, 3.8, 34, { hostile: true });
-    a.after(34, () => hostileArea(a, flank, 3.8, e.attack * 0.75, e, b === 4));
+    a.after(34, () => hostileArea(a, flank, 3.8, e.attack * 0.75, e, b === BossId.RimeMatron));
   }
 }

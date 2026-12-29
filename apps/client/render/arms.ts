@@ -304,6 +304,40 @@ export class Ejections {
   }
 }
 
+function meleeCue(
+  stage: Stage,
+  lens: Director,
+  trails: BladeTrails,
+  anchor: Anchor,
+  release: Discharge,
+  tone: number,
+  e: Environment,
+  local: boolean,
+) {
+  const id = release.weapon;
+  if (!release.progress || release.blocking) {
+    trails.main.length = trails.second.length = 0;
+    return;
+  }
+  const both = release.alt || release.combo === 3;
+  if (id !== WeaponId.DualDaggers || both || release.combo !== 2)
+    blade(stage, lens, trails.main, anchor.weaponPose, release, tone, e, local);
+  if (id === WeaponId.DualDaggers && anchor.secondaryPose && (both || release.combo === 2))
+    blade(stage, lens, trails.second, anchor.secondaryPose, release, tone, e, local);
+}
+function flashSeconds(id: number, magic: boolean, archery: boolean, thick: boolean) {
+  return magic
+    ? 0.212
+    : archery
+      ? 0.137
+      : thick
+        ? 0.104
+        : id === WeaponId.SniperRifle
+          ? 0.091
+          : id === WeaponId.Minigun
+            ? 0.049
+            : 0.078;
+}
 /** Weapon cues originate at the skinned socket. The remote replay and local
  * preview follow the same release timing, independent of pellet count. */
 export function weaponCue(
@@ -327,18 +361,7 @@ export function weaponCue(
     charge = h?.draw && !h.block && age > 0.104 ? clamp(h.draw / (id === WeaponId.Bow ? 23 : 15)) : 0;
   if (!h || id < 0 || (age > 0.651 && !charge)) return;
   const tone = shotTone(id, h.elements[h.weapon]);
-  if (weapons[id]?.melee) {
-    if (!release.progress || release.blocking) {
-      trails.main.length = trails.second.length = 0;
-      return;
-    }
-    const both = release.alt || release.combo === 3;
-    if (id !== WeaponId.DualDaggers || both || release.combo !== 2)
-      blade(stage, lens, trails.main, anchor.weaponPose, release, tone, e, local);
-    if (id === WeaponId.DualDaggers && anchor.secondaryPose && (both || release.combo === 2))
-      blade(stage, lens, trails.second, anchor.secondaryPose, release, tone, e, local);
-    return;
-  }
+  if (weapons[id]?.melee) return meleeCue(stage, lens, trails, anchor, release, tone, e, local);
   const muzzle = anchor.muzzle;
   const depth = dot(sub(muzzle, lens.eye), lens.forward);
   if (depth < 0.37 || (!local && depth > 28)) return;
@@ -346,17 +369,7 @@ export function weaponCue(
   const radius = min(1, depth * Math.tan(lens.fov / 2) * 0.795);
   const dir: V = [sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)];
   const thick = id === WeaponId.Shotgun || id === WeaponId.RocketLauncher || id === WeaponId.GrenadeLauncher;
-  const span = magic
-    ? 0.212
-    : archery
-      ? 0.137
-      : thick
-        ? 0.104
-        : id === WeaponId.SniperRifle
-          ? 0.091
-          : id === WeaponId.Minigun
-            ? 0.049
-            : 0.078;
+  const span = flashSeconds(id, magic, archery, thick);
   const k = clamp(age / span);
   const alpha = (1 - k) * strength;
   if (charge) {

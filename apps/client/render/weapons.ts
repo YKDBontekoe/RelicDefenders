@@ -826,7 +826,8 @@ export function weaponModel(s: Sculpt, id: number, element = 0, skin = 0) {
           s.box([0.06 * d, 0.045, z], [0.009, 0.021, 0.035], gem, Mat.Crystal);
     }
     s.box([0, 0.083, 0.589], [0.128, 0.132, 0.052], trim, Mat.Brass, 0.013);
-  } else if ([7, 8, 11, 12].includes(id)) staff(s, id, metal, trim, gem);
+  } else if (([WeaponId.Staff, WeaponId.Wand, WeaponId.Scythe, WeaponId.Hammer] as number[]).includes(id))
+    staff(s, id, metal, trim, gem);
   else
     blade(
       s,

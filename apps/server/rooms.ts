@@ -5,7 +5,7 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { Room, matchMaker, type Client, type AuthContext, CloseCode } from '@colyseus/core';
 import { encode } from '@msgpack/msgpack';
 import { z } from 'zod';
-import { daily, roomLimit } from '../../packages/content';
+import { FacilityId, daily, roomLimit } from '../../packages/content';
 import {
   type Party,
   type RoomInfo,
@@ -173,7 +173,7 @@ export function validateStation(
       ? ['buy', 'shop'].includes(action.type)
       : ['list', 'bid', 'order', 'purchase', 'withdraw'].includes(action.type);
   if (!smith && !market) return;
-  if (station !== (smith ? 1 : 9))
+  if (station !== (smith ? FacilityId.Blacksmith : FacilityId.Marketplace))
     throw new RuleError(
       smith
         ? 'Speak to the blacksmith at headquarters first.'

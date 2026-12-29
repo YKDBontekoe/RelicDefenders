@@ -415,7 +415,7 @@ function OtherLoot({ p, prior }: { p: Profile; prior: Profile }) {
       {!!gains.length && <Head>Proficiency</Head>}
       {gains.map((g) => (
         <div key={g.kind + g.i} class="row rdHero">
-          <Art sheet={g.kind} n={g.i} />
+          <Art sheet={g.kind} n={g.kind === 'equipment' ? weapons[g.i].icon : g.i} />
           <div class="grow">
             <b>{g.name}</b>
             <small>
@@ -1075,6 +1075,11 @@ export function Results() {
   const s = snap.value;
   return s?.players.length ? <RunResults key={s.config.runId} s={s} /> : <History />;
 }
+function nextChapter(entry: RecordEntry | undefined) {
+  return entry?.mode === ModeId.Campaign && entry.result === 'victory' && maps[entry.map + 1]
+    ? entry.map + 1
+    : undefined;
+}
 function RunResults({ s }: { s: Snapshot }) {
   const p = me(),
     entry = p.records.find((r) => r.runId === s.config.runId);
@@ -1092,10 +1097,7 @@ function RunResults({ s }: { s: Snapshot }) {
   const group = party.value;
   const cfg = group?.choice ?? s.config;
   const seconds = entry?.seconds ?? Math.max(1, Math.ceil(s.tick / 30));
-  const next =
-    entry?.mode === ModeId.Campaign && entry.result === 'victory' && maps[entry.map + 1]
-      ? entry.map + 1
-      : undefined;
+  const next = nextChapter(entry);
   useScene({
     mode: 'hero',
     hero: display(p, mainHero),

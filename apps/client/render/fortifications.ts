@@ -75,6 +75,25 @@ type TowerOptions = {
   attack?: number;
 };
 
+const barrelWeapons: readonly number[] = [
+  DefenseId.SiegeCannon,
+  DefenseId.BoltTurret,
+  DefenseId.Mortar,
+  DefenseId.FlameJet,
+];
+const idleMotion: readonly number[] = [
+  DefenseId.FrostAura,
+  DefenseId.LightningSpire,
+  DefenseId.PrismBeam,
+  DefenseId.GravityWell,
+  DefenseId.DroneNest,
+  DefenseId.RepairStation,
+  DefenseId.SoulLantern,
+  DefenseId.GraveGate,
+  DefenseId.SpectralBlades,
+  DefenseId.PoisonVent,
+  DefenseId.AcidBath,
+];
 /** Chassis and turret aim are separate. One bounded recipe per tier and
  * specialization, with evolution tokens instanced across all families. */
 export function drawTower(
@@ -154,7 +173,7 @@ export function drawTower(
     contact(stage, [p[0], p[1] + 0.037, p[2]], spec.radius * 1.14, 0.702);
   if (ghost) return;
   if (inspect) {
-    if (fired > 0 && fired < 0.39 && [2, 8, 10, 21].includes(id)) {
+    if (fired > 0 && fired < 0.39 && barrelWeapons.includes(id)) {
       const muzzles = shotSockets(tower, joints, root);
       if (muzzles)
         for (const tip of muzzles.exits)
@@ -187,7 +206,7 @@ export function drawTower(
   }
   const socketsNow = options.attack === undefined ? undefined : shotSockets(tower, joints, root);
   if (!detail) return socketsNow;
-  if (k > 0 || [4, 5, 6, 7, 9, 11, 17, 18, 19, 20, 22].includes(id)) {
+  if (k > 0 || idleMotion.includes(id)) {
     halo(stage, camera, token, 0.286 + 0.429 * k, activeColor, 0.25 + 0.26 * k);
     if (!e.low)
       for (let i = 0; i < 3; i++) {
@@ -204,7 +223,7 @@ export function drawTower(
         );
       }
   }
-  if (k && socketsNow && [2, 8, 10, 21].includes(id)) {
+  if (k && socketsNow && barrelWeapons.includes(id)) {
     for (const barrel of socketsNow.exits) halo(stage, camera, barrel, 0.417, activeColor, k * 0.854);
   }
   return socketsNow;
@@ -1528,7 +1547,7 @@ function shotSockets(tower: Tower, joints: (M | undefined)[], root: M): TowerSoc
   const muzzle = joints[Barrel] ?? root;
   const barrels = twin(model) ? sides : [0];
   let exits: V[];
-  if ([2, 8, 10, 21].includes(id)) exits = barrels.map((side) => at(muzzle, borePoint(model, side)));
+  if (barrelWeapons.includes(id)) exits = barrels.map((side) => at(muzzle, borePoint(model, side)));
   else if (id === DefenseId.PrismBeam)
     exits = barrels.map((side) => at(muzzle, [side * 0.159, 1.037, long(model) ? 0.564 : 0.485]));
   else if (id === DefenseId.Ballista)

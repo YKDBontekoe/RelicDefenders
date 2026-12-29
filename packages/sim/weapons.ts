@@ -293,7 +293,7 @@ function melee(a: Arena, attack: Attack, power: number, range: number, alt: bool
   const m = attack.owner,
     p = m.view,
     id = attack.weapon;
-  attack.heavy = [9, 12].includes(id);
+  attack.heavy = id === WeaponId.Greatsword || id === WeaponId.Hammer;
   if (!alt) {
     m.combo = m.comboEnd < a.tick ? 1 : 1 + (m.combo % 3);
     m.comboEnd = a.tick + 38;

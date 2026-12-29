@@ -1,4 +1,4 @@
-import { WeaponId, ElementId } from '../content/ids';
+import { WeaponId, ElementId, AbilityId } from '../content/ids';
 import { ultimateFor, nativeTools, abilities, classes, defenses, elements, weapons } from '../content';
 import type { Mobility, Stat, Stats } from '../sim/types';
 import type { Hero, Skill } from './types';
@@ -432,11 +432,13 @@ const branchStarts: Record<'shared' | 'weapon' | 'class' | 'ability' | 'defense'
     1186, 1198, 1210, 1222, 1234, 1246,
   ],
 };
-let nextDraft = Math.max(
+/** The first unallocated skill ID. Release tests reject any branch that still uses a draft ID. */
+export const firstDraftSkill = Math.max(
   ...Object.entries(branchStarts).map(
     ([kind, starts]) => Math.max(...starts) + (kind === 'defense' || kind === 'ability' ? 12 : 10),
   ),
 );
+let nextDraft = firstDraftSkill;
 function branchOffset(kind: keyof typeof branchStarts, index: number, size: number) {
   const pinned = branchStarts[kind][index];
   if (pinned !== undefined) return pinned;
@@ -532,8 +534,17 @@ weapons.forEach((weapon, id) => {
   );
 });
 schools.forEach((school, i) => school.forEach((b, j) => discipline(b, i * 5 + j, i)));
+const supportAbilities: number[] = [
+  AbilityId.IronOath,
+  AbilityId.WarHorn,
+  AbilityId.FieldRepair,
+  AbilityId.Overclock,
+  AbilityId.Quarry,
+  AbilityId.Elixir,
+  AbilityId.NightParade,
+];
 abilities.forEach((ability, subject) => {
-  const support = [1, 2, 9, 10, 14, 23, 28].includes(subject);
+  const support = supportAbilities.includes(subject);
   const element =
     ability.element === ElementId.Fire
       ? 2

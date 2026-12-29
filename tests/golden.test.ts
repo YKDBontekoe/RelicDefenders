@@ -14,7 +14,16 @@ import {
   pets,
   weapons,
 } from '../packages/content';
-import { applyReward, freshProfile, release, reserve, toLoadout, type Action } from '../packages/progression';
+import {
+  firstDraftSkill,
+  skillTree,
+  applyReward,
+  freshProfile,
+  release,
+  reserve,
+  toLoadout,
+  type Action,
+} from '../packages/progression';
 import { initPhysics, Mission, type Config } from '../packages/sim';
 import { companion, defense, encounter, spells, weapon } from './golden.combat';
 import { catalogIds } from './golden.ids';
@@ -30,6 +39,7 @@ await initPhysics();
 
 void test('catalog and saved skill IDs retain their identities', () => {
   assert.deepEqual(catalogIds(), ids);
+  assert.equal(skillTree.length, firstDraftSkill, 'Pin every draft branch before releasing it.');
 });
 
 type RecordFrame = (...values: unknown[]) => void;

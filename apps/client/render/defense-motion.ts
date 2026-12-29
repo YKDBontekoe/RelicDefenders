@@ -48,6 +48,27 @@ function staggered(p: number, offset: number) {
   return clamp((p - offset) / (1 - offset));
 }
 
+type PoseJoint = (index: number, pose: M, parent?: M) => void;
+function wallPose(p: number, set: PoseJoint) {
+  // The shield and stakes thrust out and recoil into their sleepers.
+  const drive = action(p, 0.14, 0.29);
+  for (const [i, d] of sides.entries())
+    set(
+      Arm + i,
+      multiply(T(0, 0.044 * drive, d * 0.176 * drive), pivot([0, 0.801, 0], 0, -d * 0.116 * drive)),
+    );
+  set(Barrel, T(0, 0.236 * action(p, 0.261, 0.443), 0));
+}
+function trapPose(k: number, p: number, set: PoseJoint) {
+  // Ground triggers travel from the front row to the rear. The overhead
+  // cartridge drops centre first, then its two flanking volleys.
+  for (const [i, joint] of rows.entries()) {
+    const u = staggered(p, k === DefenseId.SpikeTrench ? (2 - i) * 0.077 : [0.12, 0, 0.24][i]);
+    const y = k === DefenseId.SpikeTrench ? 0.456 * action(u, 0.142, 0.54) : 0.494 * action(u, 0.182, 0.264);
+    set(joint, T(0, y, 0));
+    if (k === DefenseId.SpikeTrench) set(Drone + i, T(0, 0.176, 0, 0, 0, 0, 1, 0.194 + y, 1));
+  }
+}
 export function animateTower(
   tower: Tower,
   root: M,
@@ -72,27 +93,12 @@ export function animateTower(
   joints[Aim] = aim;
   switch (k) {
     case DefenseId.IronWall: {
-      // The shield and stakes thrust out and recoil into their sleepers.
-      const drive = action(p, 0.14, 0.29);
-      for (const [i, d] of sides.entries())
-        set(
-          Arm + i,
-          multiply(T(0, 0.044 * drive, d * 0.176 * drive), pivot([0, 0.801, 0], 0, -d * 0.116 * drive)),
-        );
-      set(Barrel, T(0, 0.236 * action(p, 0.261, 0.443), 0));
+      wallPose(p, set);
       break;
     }
     case DefenseId.SpikeTrench:
     case DefenseId.CeilingVolley: {
-      // Ground triggers travel from the front row to the rear. The overhead
-      // cartridge drops centre first, then its two flanking volleys.
-      for (const [i, joint] of rows.entries()) {
-        const u = staggered(p, k === DefenseId.SpikeTrench ? (2 - i) * 0.077 : [0.12, 0, 0.24][i]);
-        const y =
-          k === DefenseId.SpikeTrench ? 0.456 * action(u, 0.142, 0.54) : 0.494 * action(u, 0.182, 0.264);
-        set(joint, T(0, y, 0));
-        if (k === DefenseId.SpikeTrench) set(Drone + i, T(0, 0.176, 0, 0, 0, 0, 1, 0.194 + y, 1));
-      }
+      trapPose(k, p, set);
       break;
     }
     case DefenseId.SiegeCannon:

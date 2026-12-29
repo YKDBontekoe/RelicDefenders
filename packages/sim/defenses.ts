@@ -65,7 +65,7 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       tier: 1,
       branch: -1,
       evolution: -1,
-      priority: tool.id === 9 ? 4 : 0,
+      priority: tool.id === DefenseId.DroneNest ? 4 : 0,
 
       damage: 0,
       kills: 0,
@@ -311,6 +311,21 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
   if (used || t.evolution === 2 || t.evolution === 3 || t.element) t.activated = a.tick;
   if (used) a.fx('ring', t, t.range, 14, { owner: t.owner, tower: t.id, element: t.element });
 }
+function readyToFire(a: Arena, structure: Structure) {
+  const t = structure.view;
+  if (t.hp <= 0) return false;
+  if (t.temporary && a.tick >= structure.expires) {
+    t.hp = 0;
+    return false;
+  }
+  if (structure.boost > 0 && --structure.boost === 0) structure.boostFrom = undefined;
+  if (structure.cadence && structure.cadence.ready <= a.tick) structure.cadence = undefined;
+  if (t.disabled > 0) {
+    t.disabled--;
+    return false;
+  }
+  return structure.due <= a.tick;
+}
 /**
  * Advance defense timers, expire summons and resolve due attacks and services in placement order.
  * Leave destroyed structures for the arena sweep.
@@ -318,18 +333,7 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
 export function runDefenses(a: Arena) {
   for (const structure of a.structures) {
     const t = structure.view;
-    if (t.hp <= 0) continue;
-    if (t.temporary && a.tick >= structure.expires) {
-      t.hp = 0;
-      continue;
-    }
-    if (structure.boost > 0 && --structure.boost === 0) structure.boostFrom = undefined;
-    if (structure.cadence && structure.cadence.ready <= a.tick) structure.cadence = undefined;
-    if (t.disabled > 0) {
-      t.disabled--;
-      continue;
-    }
-    if (structure.due > a.tick) continue;
+    if (!readyToFire(a, structure)) continue;
     const spec = defenses[t.kind];
     const support = t.kind === DefenseId.RallyStandard || t.kind === DefenseId.RepairStation;
     const all = support ? [] : targets(a, structure);

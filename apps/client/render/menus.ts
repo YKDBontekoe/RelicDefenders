@@ -1,4 +1,5 @@
-import { ClassId, WeaponId } from '../../../packages/content/ids';
+import { flying } from './companion-kit';
+import { CompanionId, ClassId, WeaponId } from '../../../packages/content/ids';
 import { enchantment } from './effects';
 import { continent, landmark } from './atlas';
 import { drawEnemy } from './bestiary';
@@ -64,77 +65,90 @@ export function showCamp(stage: Stage, view: Camp, e: Environment, camera: Direc
 export function showWorld(stage: Stage, view: World, e: Environment, camera: Director) {
   continent(stage, camera, e, view.selected);
 }
+function showExhibit(
+  stage: Stage,
+  view: Extract<View, { mode: 'inspect' }>,
+  e: Environment,
+  camera: Director,
+  yaw: number,
+) {
+  const { kind, id } = view;
+  if (kind === 'rune') {
+    showRune(stage, camera, e, id, view.variant ?? (id ? id - 1 : 6), yaw);
+    return;
+  }
+  if (kind === 'decor') {
+    const scale = [1.104, 0.731, 0.636, 0.656, 0.921, 1.37, 1.78, 1.077, 1.097, 0.882, 0.872, 0.682][id] ?? 1;
+    decorate(stage, camera, e, id, view.variant ?? 0, [0, 0.011, 0], yaw, { scale, inspect: true });
+    return;
+  }
+  if (kind === 'pet') {
+    const spec = { kind: id, stage: view.stage, rare: view.rare, accessory: view.variant };
+    const scale =
+      id === CompanionId.MossStag
+        ? 1.69
+        : flying(id)
+          ? 1.485
+          : id === CompanionId.ClockworkBeetle || id === CompanionId.Slime
+            ? 2.36
+            : 2.022;
+    drawPet(stage, camera, e, [0, 0.029, 0], yaw, spec, { scale, hover: 0.153, detail: e.low ? 1 : 2 });
+    return;
+  }
+  if (kind === 'map') {
+    stage.draw(
+      'landmark/' + id,
+      (s) => landmark(s, id),
+      T(0, 0.468, 0, yaw - PI, 0, 0, 0.993),
+      0xffffff,
+      1,
+      'opaque',
+      undefined,
+      e.low ? 0 : 1,
+    );
+    return;
+  }
+  if (kind === 'defense') {
+    const tower = exhibitTower(id, yaw, view.tier, view.variant, view.element);
+    const scale = Math.min(1.069, 1.08 / (defenses[id]?.radius ?? 1));
+    drawTower(stage, tower, e, camera, {
+      inspect: true,
+      scale,
+      attack: demonstration(id, e.time, camera.showcase.replayAge),
+    });
+    return;
+  }
+  if (kind === 'enemy' || kind === 'boss') {
+    const boss = kind === 'boss';
+    const mob = exhibitEnemy(id, boss, yaw);
+    const template = boss ? maps[id] : enemies[id];
+    drawEnemy(stage, mob, e, camera, {
+      inspect: true,
+      scale: Math.min(1.355, 1.877 / (template?.height ?? 1.8)),
+    });
+    return;
+  }
+  if (kind === 'weapon') {
+    const element = view.element ?? weapons[id]?.element ?? 0;
+    drawWeapon(stage, exhibitWeapon(id, yaw), id, element, view.variant, 1, e.low ? 0 : 2);
+    if (id === WeaponId.DualDaggers)
+      drawWeapon(stage, exhibitWeapon(id, yaw, -1), id, element, view.variant, 1, e.low ? 0 : 2);
+    if (id === WeaponId.SwordAndShield) {
+      const hue = elements[element] ?? elements[0];
+      stage.draw(
+        'codex/shield/' + hue,
+        (s) => shield(s, iron, brass, hue, 1.16),
+        multiply(T(0, 1.18, 0, yaw), T(-0.233, -0.014, 0.197, 0.194, -0.08, -0.126)),
+      );
+    }
+    return;
+  }
+}
 export function showHero(stage: Stage, view: Inspect, e: Environment, camera: Director) {
   turntable(stage, e, camera);
   const yaw = PI + (view.yaw ?? 0) - 0.171;
-  if (view.mode === 'inspect') {
-    const { kind, id } = view;
-    if (kind === 'rune') {
-      showRune(stage, camera, e, id, view.variant ?? (id ? id - 1 : 6), yaw);
-      return;
-    }
-    if (kind === 'decor') {
-      const scale =
-        [1.104, 0.731, 0.636, 0.656, 0.921, 1.37, 1.78, 1.077, 1.097, 0.882, 0.872, 0.682][id] ?? 1;
-      decorate(stage, camera, e, id, view.variant ?? 0, [0, 0.011, 0], yaw, { scale, inspect: true });
-      return;
-    }
-    if (kind === 'pet') {
-      const spec = { kind: id, stage: view.stage, rare: view.rare, accessory: view.variant };
-      const scale =
-        id === 8 ? 1.69 : [0, 1, 4, 10, 13, 14].includes(id) ? 1.485 : id === 9 || id === 5 ? 2.36 : 2.022;
-      drawPet(stage, camera, e, [0, 0.029, 0], yaw, spec, { scale, hover: 0.153, detail: e.low ? 1 : 2 });
-      return;
-    }
-    if (kind === 'map') {
-      stage.draw(
-        'landmark/' + id,
-        (s) => landmark(s, id),
-        T(0, 0.468, 0, yaw - PI, 0, 0, 0.993),
-        0xffffff,
-        1,
-        'opaque',
-        undefined,
-        e.low ? 0 : 1,
-      );
-      return;
-    }
-    if (kind === 'defense') {
-      const tower = exhibitTower(id, yaw, view.tier, view.variant, view.element);
-      const scale = Math.min(1.069, 1.08 / (defenses[id]?.radius ?? 1));
-      drawTower(stage, tower, e, camera, {
-        inspect: true,
-        scale,
-        attack: demonstration(id, e.time, camera.showcase.replayAge),
-      });
-      return;
-    }
-    if (kind === 'enemy' || kind === 'boss') {
-      const boss = kind === 'boss';
-      const mob = exhibitEnemy(id, boss, yaw);
-      const template = boss ? maps[id] : enemies[id];
-      drawEnemy(stage, mob, e, camera, {
-        inspect: true,
-        scale: Math.min(1.355, 1.877 / (template?.height ?? 1.8)),
-      });
-      return;
-    }
-    if (kind === 'weapon') {
-      const element = view.element ?? weapons[id]?.element ?? 0;
-      drawWeapon(stage, exhibitWeapon(id, yaw), id, element, view.variant, 1, e.low ? 0 : 2);
-      if (id === 10)
-        drawWeapon(stage, exhibitWeapon(id, yaw, -1), id, element, view.variant, 1, e.low ? 0 : 2);
-      if (id === 13) {
-        const hue = elements[element] ?? elements[0];
-        stage.draw(
-          'codex/shield/' + hue,
-          (s) => shield(s, iron, brass, hue, 1.16),
-          multiply(T(0, 1.18, 0, yaw), T(-0.233, -0.014, 0.197, 0.194, -0.08, -0.126)),
-        );
-      }
-      return;
-    }
-  }
+  if (view.mode === 'inspect' && view.kind !== 'armor' && view.kind !== 'hero')
+    return showExhibit(stage, view, e, camera, yaw);
   const hero = view.hero ?? { classId: 0 };
   const worn =
     view.mode === 'inspect' && view.kind === 'armor'
@@ -208,13 +222,21 @@ const weaponFrames: Record<number, [number, number, number]> = {
   14: [0.105, 0.151, 1.26],
 };
 function exhibitWeapon(id: number, yaw: number, hand = 1) {
-  const horizontal = id < 7 || id === 14;
+  const horizontal = id < WeaponId.Staff || id === WeaponId.GrenadeLauncher;
   const [y, z, size] = weaponFrames[id] ?? [0.105, 0.241, 1.26];
-  const turn = horizontal ? PI / 2 : id === 11 ? 0.907 : 0;
-  const roll = id === 6 ? -0.947 : horizontal ? 0 : -0.372 * hand;
-  const offset = id === 10 ? 0.154 * hand : id === 13 ? 0.283 : 0;
+  const turn = horizontal ? PI / 2 : id === WeaponId.Scythe ? 0.907 : 0;
+  const roll = id === WeaponId.Crossbow ? -0.947 : horizontal ? 0 : -0.372 * hand;
+  const offset = id === WeaponId.DualDaggers ? 0.154 * hand : id === WeaponId.SwordAndShield ? 0.283 : 0;
   const root = T(0, 1.18, 0, yaw);
-  const local = T(offset, 0, id === 10 ? 0.116 * hand : 0, turn, horizontal ? -0.246 : 0, roll, size);
+  const local = T(
+    offset,
+    0,
+    id === WeaponId.DualDaggers ? 0.116 * hand : 0,
+    turn,
+    horizontal ? -0.246 : 0,
+    roll,
+    size,
+  );
   return multiply(root, multiply(local, T(0, -y, -z)));
 }
 
