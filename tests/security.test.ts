@@ -10,6 +10,7 @@ import {
   publicError,
   roomEndpoint,
 } from '../apps/server/security';
+import { ServiceError } from '../apps/client/serviceError';
 import { isChat, isParty, isRelease, isSession } from '../apps/client/validate';
 import { RuleError } from '../packages/progression/loot';
 
@@ -136,4 +137,21 @@ void test('invalid control responses cannot replace client state', () => {
   };
   assert.ok(isParty(party));
   assert.ok(!isParty({ ...party, voice: [{}] }));
+});
+
+void test('admission retries depend on stable service codes even after translation', () => {
+  for (const code of ['SIGN_IN', 'PARTY_GONE']) {
+    const reply = publicError(new RuleError('Partie indisponible', 400, code));
+    const error = new ServiceError(reply);
+    assert.equal(error.admissionEnded, true);
+    assert.equal(error.message, reply.message);
+  }
+  for (const body of [
+    null,
+    { message: 'Sign in' },
+    { code: 'RULE', message: 'Party expired.' },
+    { code: ['PARTY_GONE'] },
+  ]) {
+    assert.equal(new ServiceError(body).admissionEnded, false);
+  }
 });

@@ -1,3 +1,4 @@
+import { ServiceError } from './serviceError';
 import { isSession } from './validate';
 import { batch } from '@preact/signals';
 import { type RoomInfo, type SocialPresence } from '../../packages/contracts';
@@ -31,7 +32,7 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
       : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
   );
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Error(data?.message || 'Unable to reach the game service.');
+  if (!res.ok) throw new ServiceError(data);
   return data as T;
 }
 export async function run<T>(label: string, fn: () => Promise<T>) {

@@ -1,3 +1,4 @@
+import { ServiceError } from './serviceError';
 import { ModeId, RegionId } from '../../packages/content/ids';
 import { isParty, isChat } from './validate';
 import { countdown } from './maintenance';
@@ -194,7 +195,7 @@ async function restore(roomId: string, key: number) {
         toast('Party connection restored');
         return;
       } catch (e) {
-        if (i > 2 && e instanceof Error && /expired|different realm|Sign in/.test(e.message)) break;
+        if (i > 2 && e instanceof ServiceError && e.admissionEnded) break;
       }
     }
     if (generation === key) {
