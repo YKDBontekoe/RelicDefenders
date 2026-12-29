@@ -1,6 +1,12 @@
 import { WeaponId } from '../../../packages/content/ids';
-import { weapons } from '../../../packages/content';
-import { clamp } from '../../../packages/sim/move';
+import {
+  weapons,
+  drawTicks,
+  weaponDelay,
+  shotInterval,
+  ammoCost,
+  reloadTicks,
+} from '../../../packages/content';
 import type { Input, Player, PrivateState, Snapshot } from '../../../packages/sim/types';
 
 export type Shot = Omit<NonNullable<Player['lastShot']>, 'tick'>;
@@ -19,16 +25,7 @@ interface Chamber {
 function delay(weapon: number, alt: boolean, p: Player, speed: number) {
   const prior = p.lastShot;
   if (prior?.weapon === weapon && prior.alt === alt) return prior.interval;
-  const w = weapons[weapon];
-  let ticks = w.interval;
-  if (w.melee && alt) ticks *= 1.8;
-  if (weapon === WeaponId.AssaultRifle && alt) ticks = 7;
-  if (weapon === WeaponId.Minigun && alt) ticks = 1.5;
-  if (weapon === WeaponId.Bow && !alt) ticks = 4;
-  if (weapon === WeaponId.Staff && alt) ticks = 3;
-  if (weapon === WeaponId.Wand && alt) ticks = 32;
-  const rate = clamp(1 + speed / 100, 0.2, 6);
-  return Math.max(1, Math.round(ticks / rate / (p.buffs.includes('Overclock') ? 1.45 : 1)));
+  return shotInterval(weaponDelay(weapon, alt, speed), p.buffs.includes('Overclock'));
 }
 
 // Project only local trigger timing onto a throwaway copy of the active chamber.
@@ -45,7 +42,7 @@ function advance(
   if (chamber.fire > 0) chamber.fire--;
   if (chamber.reload > 0 && --chamber.reload === 0) chamber.ammo = chamber.capacity;
   if (frame.reload && !chamber.reload && chamber.ammo < chamber.capacity && w.ammo) {
-    chamber.reload = w.reload;
+    chamber.reload = reloadTicks(weapon, 0);
     chamber.draw = 0;
   }
   if (weapon === WeaponId.GrenadeLauncher && alt) {
@@ -66,9 +63,8 @@ function advance(
     chamber.draw = 0;
   }
   if (chamber.fire > 0) return;
-  const drawing =
-    (weapon === WeaponId.Bow && !alt && frame.fire) || (weapon === WeaponId.AssaultRifle && alt);
-  if (drawing && ++chamber.draw <= (weapon === WeaponId.Bow ? 22 : 14)) {
+  const drawing = drawTicks(weapon, !!frame.fire, alt);
+  if (drawing && ++chamber.draw <= drawing) {
     if (chamber.draw === 1 && (!w.ammo || chamber.ammo > 0)) return { kind: 'draw', weapon };
     return;
   }
@@ -76,11 +72,11 @@ function advance(
   const charge = chamber.draw;
   chamber.draw = 0;
   if (w.ammo && chamber.ammo <= 0) {
-    chamber.reload = w.reload;
+    chamber.reload = reloadTicks(weapon, 0);
     return;
   }
   const alternate = alt || (weapon === WeaponId.AssaultRifle && charge > 0);
-  if (w.ammo) chamber.ammo = Math.max(0, chamber.ammo - (weapon === WeaponId.Minigun && alternate ? 2 : 1));
+  if (w.ammo) chamber.ammo = Math.max(0, chamber.ammo - ammoCost(weapon, alternate));
   chamber.fire = delay(weapon, alternate, p, speed);
   return { kind: 'shot', seq: frame.seq, weapon, alt: alternate, charge, interval: chamber.fire };
 }

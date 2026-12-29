@@ -1,4 +1,4 @@
-import { ElementId } from './ids';
+import { ElementId, WeaponId } from './ids';
 /**
  * Weapon IDs are stored on gear and packed into hit events. Intervals and reloads use simulation
  * ticks, ranges use metres and zero ammunition means no magazine.
@@ -185,3 +185,37 @@ export const weapons = [
     element: ElementId.Poison,
   },
 ].map((weapon) => ({ ...weapon, melee: weapon.range < 6 }));
+
+/** Number of held ticks before release. A tap can release a partial draw. */
+export function drawTicks(id: number, fire: boolean, alt: boolean) {
+  if (id === WeaponId.Bow && !alt && fire) return 22;
+  if (id === WeaponId.AssaultRifle && alt) return 14;
+  return 0;
+}
+
+/** Rounds per discharge for weapons with a magazine. A final single round can still fire. */
+export const ammoCost = (id: number, alt: boolean) => (id === WeaponId.Minigun && alt ? 2 : 1);
+
+function timingRate(percent: number) {
+  return Math.min(6, Math.max(0.2, 1 + percent / 100));
+}
+
+/** Unrounded recovery in ticks, including attack speed but before temporary haste. */
+export function weaponDelay(id: number, alt: boolean, speed: number) {
+  const w = weapons[id];
+  let ticks = w.interval;
+  if (w.melee && alt) ticks *= 1.8;
+  if (id === WeaponId.AssaultRifle && alt) ticks = 7;
+  if (id === WeaponId.Minigun && alt) ticks = 1.5;
+  if (id === WeaponId.Bow && !alt) ticks = 4;
+  if (id === WeaponId.Staff && alt) ticks = 3;
+  if (id === WeaponId.Wand && alt) ticks = 32;
+  return ticks / timingRate(speed);
+}
+
+/** Apply haste before rounding and allow at most one discharge each simulation tick. */
+export const shotInterval = (delay: number, boost: boolean) =>
+  Math.max(1, Math.round(delay / (boost ? 1.45 : 1)));
+
+/** Reload duration in ticks for the supplied percentage bonus. Round fractional ticks up. */
+export const reloadTicks = (id: number, reload: number) => Math.ceil(weapons[id].reload / timingRate(reload));
