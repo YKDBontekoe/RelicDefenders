@@ -8,7 +8,7 @@ Use one WebGPU rendering path for desktop, phone and tablet. The [client entry p
 
 ## Why
 
-The title, camp, hero preview, Scout and combat all use the same [view interface](../../apps/client/render/api.ts). A player can inspect a defense in the Codex and then see it fire in a mission. Sharing the [render pipeline](../../apps/client/render/pipeline.ts) lets both views use the same geometry, animation and shader behavior. A second backend would need separate verification of those views, including depth, visibility and projected controls.
+The title, camp, hero preview, Scout and combat all use the same [view interface](../../apps/client/render/core/api.ts). A player can inspect a defense in the Codex and then see it fire in a mission. Sharing the [render pipeline](../../apps/client/render/core/pipeline.ts) lets both views use the same geometry, animation and shader behavior. A second backend would need separate verification of those views, including depth, visibility and projected controls.
 
 ## Consequences
 

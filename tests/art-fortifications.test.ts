@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defenses, mortarDeadZone } from '../packages/content';
 import { layout, floorAt } from '../packages/content/layout';
-import { Director } from '../apps/client/render/camera';
-import { drawTower } from '../apps/client/render/fortifications';
+import { Director } from '../apps/client/render/core/camera';
+import { drawTower } from '../apps/client/render/defenses/fortifications';
 import {
   activationPhase,
   animateTower,
@@ -14,13 +14,13 @@ import {
   cycleTicks,
   demonstration,
   rows,
-} from '../apps/client/render/defense-motion';
-import { footing } from '../apps/client/render/defense-site';
-import { shellPosition } from '../apps/client/render/effects';
-import { exhibitTower } from '../apps/client/render/exhibits';
-import { coverage } from '../apps/client/render/indicators';
-import { DAY, type Stage } from '../apps/client/render/pipeline';
-import { ID, T, at, build, sub, sides, O, UP, type Geometry, type V } from '../apps/client/render/sculpt';
+} from '../apps/client/render/defenses/defense-motion';
+import { footing } from '../apps/client/render/defenses/defense-site';
+import { shellPosition } from '../apps/client/render/core/effects';
+import { exhibitTower } from '../apps/client/render/world/exhibits';
+import { coverage } from '../apps/client/render/core/indicators';
+import { DAY, type Stage } from '../apps/client/render/core/pipeline';
+import { ID, T, at, build, sub, sides, O, UP, type Geometry, type V } from '../apps/client/render/core/sculpt';
 import { mapSector } from '../apps/client/play/tacticalMarkers';
 import { defenseModels, upgrades, placementProfile, reachText } from '../apps/client/play/defensePlacement';
 

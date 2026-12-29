@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawEnemy, drawFallen, prepareBestiary } from '../apps/client/render/bestiary';
+import { drawEnemy, drawFallen, prepareBestiary } from '../apps/client/render/bestiary/bestiary';
 import {
   attackStroke,
   marchPivot,
@@ -8,15 +8,15 @@ import {
   fitRoadRamp,
   stepLength,
   stepSpan,
-} from '../apps/client/render/bestiary-motion';
-import { Joint } from '../apps/client/render/bestiary-sculpt';
-import { limb } from '../apps/client/render/bestiary-raiders';
-import { beastLeg } from '../apps/client/render/bestiary-hounds';
-import { drawTower } from '../apps/client/render/fortifications';
-import { exhibitEnemy, exhibitTower } from '../apps/client/render/exhibits';
-import { Director } from '../apps/client/render/camera';
-import { build, at, ID, multiply, T, type M } from '../apps/client/render/sculpt';
-import { DAY, type Stage, type Environment } from '../apps/client/render/pipeline';
+} from '../apps/client/render/bestiary/bestiary-motion';
+import { Joint } from '../apps/client/render/bestiary/bestiary-sculpt';
+import { limb } from '../apps/client/render/bestiary/bestiary-raiders';
+import { beastLeg } from '../apps/client/render/bestiary/bestiary-hounds';
+import { drawTower } from '../apps/client/render/defenses/fortifications';
+import { exhibitEnemy, exhibitTower } from '../apps/client/render/world/exhibits';
+import { Director } from '../apps/client/render/core/camera';
+import { build, at, ID, multiply, T, type M } from '../apps/client/render/core/sculpt';
+import { DAY, type Stage, type Environment } from '../apps/client/render/core/pipeline';
 import { layout, floorAt } from '../packages/content/layout';
 import { enemies, maps, defenses } from '../packages/content';
 import { sampleFrame, sampleImpact } from './sim.impact.fixture';

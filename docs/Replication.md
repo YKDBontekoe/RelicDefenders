@@ -21,7 +21,7 @@ In protocol 6, `Snapshot.du` gives every player the same remaining Defense Units
 
 `PrivateState.placement` mirrors the active hero's equipped slots and travels with the private costs. Each entry contains a kind, effective range in metres, full firing angle in radians and element. A hero switch refreshes both lists. A slot from a previous hero is ignored if the kind changed. A placed defense publishes its own range, angle, specialization and evolution for everyone to see. Moving preserves these values. The client never supplies them to the server.
 
-`Tower.activated` records the start tick of a confirmed attack, reflection or service. `Effect.tower` identifies direct effects that start on an animated mount. Piercing hits and secondary explosions keep their own origins. The [animation controller](../apps/client/render/defense-motion.ts) can finish a reload after the tracer has expired. Damage totals and local frame counts do not start a fresh attack. A relocation clears the old activation. All three new fields are optional for snapshot decoding. Rebuild both sides for the changed content revision.
+`Tower.activated` records the start tick of a confirmed attack, reflection or service. `Effect.tower` identifies direct effects that start on an animated mount. Piercing hits and secondary explosions keep their own origins. The [animation controller](../apps/client/render/defenses/defense-motion.ts) can finish a reload after the tracer has expired. Damage totals and local frame counts do not start a fresh attack. A relocation clears the old activation. All three new fields are optional for snapshot decoding. Rebuild both sides for the changed content revision.
 
 ## Confirming attacks
 

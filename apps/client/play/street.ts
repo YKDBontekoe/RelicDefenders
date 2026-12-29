@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import type { Snapshot } from '../../../packages/sim/types';
 import { localPlayer, party, pocket } from '../store';
 import { settings } from '../settings';
-import { nearestVisitor, traffic, type Encounter, visitors } from '../render/square';
+import { nearestVisitor, traffic, type Encounter, visitors } from '../render/world/square';
 
 const greetings = signal<Encounter>();
 export function streetScene(s: Snapshot) {

@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { switchSounds } from '../apps/client/play/terrainSound';
-import { TerrainShift, displacements } from '../apps/client/render/terrain-shift';
-import type { Environment, Stage } from '../apps/client/render/pipeline';
-import { Director } from '../apps/client/render/camera';
-import { machines } from '../apps/client/render/machinery';
-import { regionStyle } from '../apps/client/render/regions';
+import { TerrainShift, displacements } from '../apps/client/render/world/terrain-shift';
+import type { Environment, Stage } from '../apps/client/render/core/pipeline';
+import { Director } from '../apps/client/render/core/camera';
+import { machines } from '../apps/client/render/world/machinery';
+import { regionStyle } from '../apps/client/render/world/regions';
 import { layout } from '../packages/content/layout';
 import { indoorMaps, indoorSiege } from '../packages/content';
 import type { Player, Snapshot } from '../packages/sim/types';

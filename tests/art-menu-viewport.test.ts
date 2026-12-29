@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Director, atlas } from '../apps/client/render/camera';
-import type { Lens, View } from '../apps/client/render/api';
-import { at, build, ID, type Geometry, type V } from '../apps/client/render/sculpt';
-import { showHero } from '../apps/client/render/menus';
-import { NIGHT } from '../apps/client/render/regions';
+import { Director, atlas } from '../apps/client/render/core/camera';
+import type { Lens, View } from '../apps/client/render/core/api';
+import { at, build, ID, type Geometry, type V } from '../apps/client/render/core/sculpt';
+import { showHero } from '../apps/client/render/core/menus';
+import { NIGHT } from '../apps/client/render/world/regions';
 import { defenses, indoorMaps, indoorSiege, maps } from '../packages/content';
-import { cycleTicks } from '../apps/client/render/defense-motion';
+import { cycleTicks } from '../apps/client/render/defenses/defense-motion';
 
 // The unobstructed rectangles include a notched phone in either orientation,
 // a small landscape screen, a portrait tablet and an off-center safe area.

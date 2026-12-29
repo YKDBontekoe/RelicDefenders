@@ -1,7 +1,7 @@
-import { makePipeline, DAY } from '../../apps/client/render/pipeline';
-import { drawPet } from '../../apps/client/render/companions';
-import { unit, cross, PI } from '../../apps/client/render/sculpt';
-import { Director } from '../../apps/client/render/camera';
+import { makePipeline, DAY } from '../../apps/client/render/core/pipeline';
+import { drawPet } from '../../apps/client/render/companions/companions';
+import { unit, cross, PI } from '../../apps/client/render/core/sculpt';
+import { Director } from '../../apps/client/render/core/camera';
 const canvas = document.querySelector('canvas')!;
 const p = await makePipeline(canvas);
 const start = performance.now();

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actor } from '../apps/client/render/actors';
-import { J } from '../apps/client/render/costumes';
-import { at, build, ID, Mat, type Geometry, type M } from '../apps/client/render/sculpt';
-import { weaponModel } from '../apps/client/render/weapons';
+import { actor } from '../apps/client/render/actors/actors';
+import { J } from '../apps/client/render/actors/costumes';
+import { at, build, ID, Mat, type Geometry, type M } from '../apps/client/render/core/sculpt';
+import { weaponModel } from '../apps/client/render/actors/weapons';
 
 // Sample all layers under an orthographic ray, including covered surfaces.
 function layers({ vertices, indices }: Geometry, x: number, y: number) {

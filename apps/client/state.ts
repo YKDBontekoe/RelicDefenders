@@ -18,7 +18,7 @@ import {
   type Inspection,
 } from '../../packages/progression';
 import { type PrivateState, type Snapshot } from '../../packages/sim/types';
-import { type Renderer, type View, type DisplayHero } from './render/api';
+import { type Renderer, type View, type DisplayHero } from './render/core/api';
 export type Screen =
   | 'login'
   | 'create'

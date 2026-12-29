@@ -1,6 +1,6 @@
-import { makePipeline, DAY } from '../../apps/client/render/pipeline';
-import { actor } from '../../apps/client/render/actors';
-import { Mat, O, cross, unit, T, PI } from '../../apps/client/render/sculpt';
+import { makePipeline, DAY } from '../../apps/client/render/core/pipeline';
+import { actor } from '../../apps/client/render/actors/actors';
+import { Mat, O, cross, unit, T, PI } from '../../apps/client/render/core/sculpt';
 const canvas = document.querySelector('canvas')!;
 const p = await makePipeline(canvas);
 const start = performance.now();

@@ -1,5 +1,5 @@
-import type { View } from '../../apps/client/render/api';
-import { exhibitEnemy } from '../../apps/client/render/exhibits';
+import type { View } from '../../apps/client/render/core/api';
+import { exhibitEnemy } from '../../apps/client/render/world/exhibits';
 import { enemies, weapons } from '../../packages/content';
 import { packImpact } from '../../packages/content/impact';
 

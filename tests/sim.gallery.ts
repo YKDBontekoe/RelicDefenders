@@ -3,14 +3,14 @@
  * bestiary-boss-size2250x900 and bestiary-hit-size1800x1440. The turntable is the codex renderer
  * with a tighter lens to fit five subjects across a contact sheet.
  */
-import { makePipeline } from '../apps/client/render/pipeline';
-import { NIGHT } from '../apps/client/render/regions';
-import { Director } from '../apps/client/render/camera';
-import { showHero } from '../apps/client/render/menus';
+import { makePipeline } from '../apps/client/render/core/pipeline';
+import { NIGHT } from '../apps/client/render/world/regions';
+import { Director } from '../apps/client/render/core/camera';
+import { showHero } from '../apps/client/render/core/menus';
 import { enemies, maps } from '../packages/content';
-import { drawEnemy, drawFallen, prepareBestiary } from '../apps/client/render/bestiary';
-import { exhibitEnemy } from '../apps/client/render/exhibits';
-import { turntable } from '../apps/client/render/sanctuary';
+import { drawEnemy, drawFallen, prepareBestiary } from '../apps/client/render/bestiary/bestiary';
+import { exhibitEnemy } from '../apps/client/render/world/exhibits';
+import { turntable } from '../apps/client/render/world/sanctuary';
 import { sampleFrame, sampleImpact } from './sim.impact.fixture';
 
 const key = new URLSearchParams(location.search).get('scene') ?? '';

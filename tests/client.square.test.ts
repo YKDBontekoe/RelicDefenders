@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { layout, beneath } from '../packages/content/layout';
-import { visitors, nearestVisitor, traffic, CrowdMotion } from '../apps/client/render/square';
-import { visitorPose, cascade } from '../apps/client/render/errands';
-import { T } from '../apps/client/render/sculpt';
-import { J } from '../apps/client/render/costumes';
+import { visitors, nearestVisitor, traffic, CrowdMotion } from '../apps/client/render/world/square';
+import { visitorPose, cascade } from '../apps/client/render/world/errands';
+import { T } from '../apps/client/render/core/sculpt';
+import { J } from '../apps/client/render/actors/costumes';
 
 void test('the square stays active, crosses water on the four little bridges and avoids walls and dummies', () => {
   const scene = layout(10);

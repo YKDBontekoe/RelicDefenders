@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Director } from '../apps/client/render/camera';
-import { keepGate, gateYaw } from '../apps/client/render/architecture';
-import { gateMount } from '../apps/client/render/portals';
-import { devices } from '../apps/client/render/devices';
-import { interactables } from '../apps/client/render/shrines';
-import type { Environment, Stage } from '../apps/client/render/pipeline';
-import { regionStyle } from '../apps/client/render/regions';
+import { Director } from '../apps/client/render/core/camera';
+import { keepGate, gateYaw } from '../apps/client/render/world/architecture';
+import { gateMount } from '../apps/client/render/world/portals';
+import { devices } from '../apps/client/render/world/devices';
+import { interactables } from '../apps/client/render/world/shrines';
+import type { Environment, Stage } from '../apps/client/render/core/pipeline';
+import { regionStyle } from '../apps/client/render/world/regions';
 import {
   at,
   build,
@@ -19,7 +19,7 @@ import {
   type Geometry,
   type M,
   type V,
-} from '../apps/client/render/sculpt';
+} from '../apps/client/render/core/sculpt';
 import { groundAt, layout } from '../packages/content/layout';
 import type { Snapshot } from '../packages/sim/types';
 

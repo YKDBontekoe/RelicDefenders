@@ -2,7 +2,7 @@ import { canvas, gpu, gpuMessage, graphics, status, toast } from './store';
 import { adjust, settings } from './settings';
 let restoring = false;
 export async function surface() {
-  const { createRenderer } = await import('./render/index');
+  const { createRenderer } = await import('./render/core/index');
   const useMsaa = settings.peek().multisample;
   const lost = (reason: string) => void restore(reason);
   try {

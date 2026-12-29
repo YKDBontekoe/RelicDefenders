@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { paving } from '../apps/client/render/paving';
-import { regionStyle } from '../apps/client/render/regions';
-import { courtyard } from '../apps/client/render/roads';
-import { at, build, Mat, T } from '../apps/client/render/sculpt';
+import { paving } from '../apps/client/render/world/paving';
+import { regionStyle } from '../apps/client/render/world/regions';
+import { courtyard } from '../apps/client/render/world/roads';
+import { at, build, Mat, T } from '../apps/client/render/core/sculpt';
 import {
   clipRoad,
   gradeMarker,
   terraceAt,
   terraceEdges,
   terraceNormal,
-} from '../apps/client/render/terraces';
+} from '../apps/client/render/world/terraces';
 import { floorAt, layout, point, type Layout } from '../packages/content/layout';
 import { terrain } from '../packages/content/terrain';
 

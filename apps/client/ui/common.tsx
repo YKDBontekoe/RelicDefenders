@@ -33,7 +33,7 @@ import {
   type Money,
   type Profile,
 } from '../../../packages/progression';
-import type { View } from '../render/api';
+import type { View } from '../render/core/api';
 import {
   back,
   busy,

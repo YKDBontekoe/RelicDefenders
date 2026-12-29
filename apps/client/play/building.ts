@@ -11,7 +11,7 @@ import {
 } from '../../../packages/sim/build';
 import { type Player, type Snapshot, type Tower } from '../../../packages/sim/types';
 import { placementProfile, upgrades } from './defensePlacement';
-import { type Ghost } from '../render/api';
+import { type Ghost } from '../render/core/api';
 import {
   act,
   ask,

@@ -2,9 +2,9 @@ import { FacilityId } from '../../../packages/content/facilities';
 import type { Layout } from '../../../packages/content/layout';
 import type { Player, Snapshot } from '../../../packages/sim/types';
 import type { Decoration } from '../../../packages/progression/types';
-import { traffic, type Encounter, visitors } from '../render/square';
-import { strideLength } from '../render/locomotion';
-import { cast } from '../render/trades';
+import { traffic, type Encounter, visitors } from '../render/world/square';
+import { strideLength } from '../render/actors/locomotion';
+import { cast } from '../render/world/trades';
 import { spatial, type Cue } from './audioEffects';
 
 type Hit = (cue: Cue, volume: number, pan: number, rate: number) => void;

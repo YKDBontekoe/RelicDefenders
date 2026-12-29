@@ -2,21 +2,21 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { classes } from '../packages/content';
 import { defaultAppearance } from '../packages/progression/catalog';
-import { drawEnemy } from '../apps/client/render/bestiary';
-import { knight } from '../apps/client/render/bestiary-knights';
-import { occult } from '../apps/client/render/bestiary-occult';
-import { Joint } from '../apps/client/render/bestiary-sculpt';
-import { Director } from '../apps/client/render/camera';
-import { exhibitEnemy } from '../apps/client/render/exhibits';
-import { NIGHT } from '../apps/client/render/regions';
-import { muzzle, weaponModel } from '../apps/client/render/weapons';
-import { landmark } from '../apps/client/render/atlas';
-import { burrower } from '../apps/client/render/bestiary-oddities';
-import { heroModel, J } from '../apps/client/render/costumes';
-import { staffPose } from '../apps/client/render/people';
-import { staff } from '../apps/client/render/portraits';
-import { at, build, Mat, type Recipe, T } from '../apps/client/render/sculpt';
-import { staffModel } from '../apps/client/render/uniforms';
+import { drawEnemy } from '../apps/client/render/bestiary/bestiary';
+import { knight } from '../apps/client/render/bestiary/bestiary-knights';
+import { occult } from '../apps/client/render/bestiary/bestiary-occult';
+import { Joint } from '../apps/client/render/bestiary/bestiary-sculpt';
+import { Director } from '../apps/client/render/core/camera';
+import { exhibitEnemy } from '../apps/client/render/world/exhibits';
+import { NIGHT } from '../apps/client/render/world/regions';
+import { muzzle, weaponModel } from '../apps/client/render/actors/weapons';
+import { landmark } from '../apps/client/render/core/atlas';
+import { burrower } from '../apps/client/render/bestiary/bestiary-oddities';
+import { heroModel, J } from '../apps/client/render/actors/costumes';
+import { staffPose } from '../apps/client/render/world/people';
+import { staff } from '../apps/client/render/actors/portraits';
+import { at, build, Mat, type Recipe, T } from '../apps/client/render/core/sculpt';
+import { staffModel } from '../apps/client/render/actors/uniforms';
 
 await test('Saved cape colors leave hero models and Beastfolk tails unchanged', () => {
   for (const id of classes.keys()) {

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actor, type ActionPose } from '../apps/client/render/actors';
-import { bodyScale, J } from '../apps/client/render/costumes';
-import type { Stage } from '../apps/client/render/pipeline';
-import { at, build, type M, position, sub, T, type V, vector } from '../apps/client/render/sculpt';
-import { muzzle, strikingPoint, stringGrip, weaponModel } from '../apps/client/render/weapons';
+import { actor, type ActionPose } from '../apps/client/render/actors/actors';
+import { bodyScale, J } from '../apps/client/render/actors/costumes';
+import type { Stage } from '../apps/client/render/core/pipeline';
+import { at, build, type M, position, sub, T, type V, vector } from '../apps/client/render/core/sculpt';
+import { muzzle, strikingPoint, stringGrip, weaponModel } from '../apps/client/render/actors/weapons';
 import { classes, weapons } from '../packages/content';
 import { defaultAppearance } from '../packages/progression/catalog';
 

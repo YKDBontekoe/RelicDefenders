@@ -63,7 +63,7 @@ import {
   type Discovery,
   type Profile,
 } from '../../../packages/progression';
-import type { View } from '../render/api';
+import type { View } from '../render/core/api';
 import { defenseModels, reachText } from '../play/defensePlacement';
 import { settings } from '../settings';
 import {

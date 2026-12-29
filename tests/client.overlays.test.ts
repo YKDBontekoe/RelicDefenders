@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { routeArrows } from '../apps/client/play/tacticalMarkers';
-import { Director } from '../apps/client/render/camera';
+import { Director } from '../apps/client/render/core/camera';
 import { allyStatus, lowHealth } from '../apps/client/play/ally';
 import { bearing, compass } from '../apps/client/play/compass';
 import { focusDrop, gearChanges, pickupPreview } from '../apps/client/play/pickups';

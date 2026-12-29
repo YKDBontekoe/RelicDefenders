@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { pets } from '../packages/content';
 import { petAccessories } from '../packages/progression/catalog';
-import { Director } from '../apps/client/render/camera';
-import { B, eyeLine, flying } from '../apps/client/render/companion-kit';
-import { drawPet, petModel, type Companion, type PetPose } from '../apps/client/render/companions';
-import { NIGHT } from '../apps/client/render/regions';
-import { build, type M } from '../apps/client/render/sculpt';
+import { Director } from '../apps/client/render/core/camera';
+import { B, eyeLine, flying } from '../apps/client/render/companions/companion-kit';
+import { drawPet, petModel, type Companion, type PetPose } from '../apps/client/render/companions/companions';
+import { NIGHT } from '../apps/client/render/world/regions';
+import { build, type M } from '../apps/client/render/core/sculpt';
 
 const camera = new Director();
 function pose(spec: Companion, time: number, animation: PetPose = {}, still = false) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sceneSource } from '../apps/client/render/shaders';
-import { surfaceScale } from '../apps/client/render/resolution';
+import { sceneSource } from '../apps/client/render/core/shaders';
+import { surfaceScale } from '../apps/client/render/core/resolution';
 
 await test('Render density follows screen density without changing desktop CSS pixels', () => {
   assert.equal(surfaceScale(1280, 720, 1, 1, false, false, false, true), 1);

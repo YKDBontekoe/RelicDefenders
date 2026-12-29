@@ -1,7 +1,7 @@
 import { RegionId } from '../../../packages/content/ids';
 import { floorAt, layout, type Layout, type Point } from '../../../packages/content/layout';
 import type { Snapshot, Player } from '../../../packages/sim/types';
-import { displacements } from '../render/terrain-shift';
+import { displacements } from '../render/world/terrain-shift';
 import { spatial, type Cue } from './audioEffects';
 
 const mechanisms: Cue[] = [

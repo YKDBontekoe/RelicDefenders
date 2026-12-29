@@ -5,7 +5,7 @@ import { camera, controlsFrame, consumeView } from './play/controls';
 import { clearLabels, drawLabels, ratedDrops } from './play/labels';
 import { renderState } from './play/prediction';
 import { settings } from './settings';
-import { type DisplayHero, type Renderer, type View } from './render/api';
+import { type DisplayHero, type Renderer, type View } from './render/core/api';
 import { type HeroBuild } from '../../packages/sim/types';
 import { previewBounds } from './ui/preview';
 import { restore } from './graphics';

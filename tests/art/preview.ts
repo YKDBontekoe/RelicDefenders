@@ -1,4 +1,4 @@
-import { createRenderer, type View, type DisplayHero } from '../../apps/client/render/index';
+import { createRenderer, type View, type DisplayHero } from '../../apps/client/render/core/index';
 import { liftHeight, liftTicks } from '../../packages/content/lifts';
 import { indoorSiege } from '../../packages/content/indoor';
 import { layout, approachHeight, gradient, openingState } from '../../packages/content/layout';
@@ -57,7 +57,7 @@ async function scene(key: string): Promise<View> {
     ]);
     const snapshot = m.snapshot();
     m.dispose();
-    const { exhibitEnemy, exhibitTower } = await import('../../apps/client/render/exhibits');
+    const { exhibitEnemy, exhibitTower } = await import('../../apps/client/render/world/exhibits');
     snapshot.state ^= Number(key.includes('alt'));
     const arena = layout(map, 714, snapshot.state, snapshot.config.mode);
     if (key.includes('stress')) {

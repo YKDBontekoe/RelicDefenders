@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { TouchContacts, thumbstick, swipeScale, touchMapFrame, touchMini } from '../apps/client/play/touch';
 import { gateBadgeDiameter, desktopMapFrame, LabelSpace, radarFrame } from '../apps/client/play/labelSpace';
 import { castle } from '../packages/content/castle';
-import { Director } from '../apps/client/render/camera';
+import { Director } from '../apps/client/render/core/camera';
 import { indoorMaps, indoorSiege, maps } from '../packages/content';
 import { layout } from '../packages/content/layout';
 import { combatState } from './client.fixture';

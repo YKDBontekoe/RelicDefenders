@@ -21,7 +21,7 @@ import {
   KHR_SUPERCOMPRESSION_ZLIB,
   VK_FORMAT_R8G8B8A8_UNORM,
 } from 'ktx-parse';
-import { build, type Geometry, type V, cross, dot, sub, unit } from '../apps/client/render/sculpt';
+import { build, type Geometry, type V, cross, dot, sub, unit } from '../apps/client/render/core/sculpt';
 import {
   relicParts,
   relicDuration,
@@ -29,8 +29,8 @@ import {
   lift,
   type ModelCatalog,
   type FileRecord,
-} from '../apps/client/render/reliquary';
-import { brushPixels, TILE_SIZE } from '../apps/client/render/texture';
+} from '../apps/client/render/world/reliquary';
+import { brushPixels, TILE_SIZE } from '../apps/client/render/core/texture';
 
 const sourceDir = 'apps/client/render',
   models = 'assets/models',
@@ -233,7 +233,7 @@ const catalog: ModelCatalog = {
 };
 await writeFile(join(delivery, 'catalog.json'), json(catalog));
 const sources = await Promise.all(
-  (await readdir(sourceDir))
+  (await readdir(sourceDir, { recursive: true }))
     .filter((name) => name.endsWith('.ts'))
     .sort()
     .map(async (name) => {
