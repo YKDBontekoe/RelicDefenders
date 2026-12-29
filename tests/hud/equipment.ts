@@ -84,6 +84,8 @@ async function inspectItems() {
   const sheets = new Set<string>(),
     errors: string[] = [];
   const slots = document.querySelectorAll<HTMLButtonElement>('.bagSlot');
+  const tabs = document.querySelector<HTMLElement>('.inventoryTabs .tabs')!;
+  if (tabs.scrollWidth > tabs.clientWidth + 1) errors.push('Storage tabs overflow');
   for (const slot of slots) {
     const art = slot.querySelector<HTMLElement>('.equipment')!;
     const b = slot.getBoundingClientRect(),
@@ -93,6 +95,8 @@ async function inspectItems() {
       const grid = slot.parentElement!.getBoundingClientRect();
       if (b.top < Math.max(panel.top, grid.top) || b.bottom > Math.min(panel.bottom, grid.bottom))
         errors.push('First row of inventory clipped at ' + b.bottom);
+      if (innerWidth >= 1280 && slots[slots.length - 1].getBoundingClientRect().bottom > grid.bottom)
+        errors.push('Last row of the equipment gallery clipped');
     }
     const status = slot.querySelectorAll('.rarityMark, .gearLevel, :scope > svg');
     const upgrade = slot.querySelector('.upgradeMark')?.getBoundingClientRect();

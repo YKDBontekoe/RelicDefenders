@@ -41,22 +41,23 @@
   width: fit-content;
   padding: 0.22rem 0.48rem;
 }
+/* Size the tabs to the storage panel, which can be narrower on a desktop
+   than on a phone. Keep room for the status strip under each row of gear. */
+.inventoryTabs {
+  container-type: inline-size;
+}
 .inventoryTabs .tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   width: 100%;
 }
-.inventoryTabs .tabs button {
-  flex: none;
-}
-/* Leave a full row of gear, including the status strip, on short phones. */
-@media (max-width: 519px) {
-  .shell .inventoryTabs .tabs {
+@container (min-width: 18rem) {
+  .inventoryTabs .tabs {
     grid-template-columns: repeat(4, auto);
   }
   .shell .inventoryTabs .tabs button {
     padding-inline: 0.18rem;
-    font-size: clamp(0.85rem, 3.65vw, 0.95rem);
+    font-size: clamp(0.85rem, 4.2cqi, 0.95rem);
   }
 }
 .inventoryTools,
@@ -278,9 +279,6 @@
   }
   .shell .panel > .clearTotal.stack {
     max-height: 4rem;
-  }
-  .shell .inventoryTabs .tabs {
-    display: flex;
   }
 }
 
