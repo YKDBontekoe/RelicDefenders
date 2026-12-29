@@ -1,0 +1,42 @@
+.rdArchive {
+  width: 34%;
+  min-width: 22rem;
+}
+.rdRecord {
+  position: relative;
+  overflow: hidden;
+  gap: 0.86rem;
+}
+.rdRecord .lands {
+  width: 29%;
+  aspect-ratio: 1.28;
+  border-color: transparent;
+}
+.rdRecord .stack {
+  gap: 0.15rem;
+}
+.rdRecord .row {
+  font-weight: 600;
+}
+.rdRecordDetails .rdValues > div {
+  padding: 0.42rem 0 0.33rem;
+}
+.rdRecordDetails .rdValues b {
+  font-size: 1.36rem;
+}
+.rdRecordDetails .rdTimeline {
+  padding: 0.77rem 0.88rem 0.6rem;
+}
+.rdRecordDetails .rdChart {
+  min-height: clamp(69px, 11vh, 160px);
+}
+.rdRecordDetails .tabs {
+  overflow: visible;
+}
+.rdArchivedTower {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  background: #131e36c9;
+  text-align: left;
+  border-radius: 4px;
+}

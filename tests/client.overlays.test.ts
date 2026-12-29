@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { routeArrows } from '../apps/client/play/tacticalMarkers';
-import { Director } from '../apps/client/render/camera';
+import { Director } from '../apps/client/render/core/camera';
 import { allyStatus, lowHealth } from '../apps/client/play/ally';
 import { bearing, compass } from '../apps/client/play/compass';
 import { focusDrop, gearChanges, pickupPreview } from '../apps/client/play/pickups';
@@ -69,13 +69,13 @@ void test('loot prompt agrees with server interaction order including height, sw
     { x: 0, y: 0, z: -2, loot: drop(p) },
     { x: 1, y: 0, z: 1, loot: drop(p) },
   ];
-  assert.equal(focusDrop(here, items, 'Collect loot'), items[1]);
-  assert.equal(focusDrop(here, items, 'Hold to revive Mira'), undefined);
-  assert.equal(focusDrop(here, items, 'Lower gate'), undefined);
-  assert.equal(focusDrop(here, items, ''), undefined);
+  assert.equal(focusDrop(here, items, 'loot'), items[1]);
+  assert.equal(focusDrop(here, items, 'revive'), undefined);
+  assert.equal(focusDrop(here, items, 'control'), undefined);
+  assert.equal(focusDrop(here, items, undefined), undefined);
   items.push({ x: 0, y: 0, z: 5, loot: drop(p) });
-  assert.equal(focusDrop(here, items, ''), items[3]);
-  assert.equal(focusDrop({ ...here, yaw: Math.PI }, items, ''), items[1]);
+  assert.equal(focusDrop(here, items, undefined), items[3]);
+  assert.equal(focusDrop({ ...here, yaw: Math.PI }, items, undefined), items[1]);
 });
 
 void test('gear preview uses the active weapon, preserves the save and splits hero and tower effects', () => {

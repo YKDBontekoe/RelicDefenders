@@ -259,6 +259,10 @@ function shards(t: Terrain) {
   crag(36, -58, 10, 5, 0, 7.6, 12.4, [0.39, 0.51, 0.21, 0.32]);
 }
 
+/**
+ * Adds the outer district’s landmarks and collision to an extended route network, in outdoor map
+ * order.
+ */
 export const outskirtsDetail = [
   market,
   orchard,

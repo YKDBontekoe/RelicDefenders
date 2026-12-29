@@ -4,6 +4,17 @@ These results cover local scenarios on 27–29 December 2026 and the first two p
 
 ![A four-player hunt at Emberfall Keep showing an aimed shot and damage number](images/emberfall.png)
 
+## Protocol 7 and saved identities, 29 December 2026
+
+At `a87ec10`, the [hosted quality jobs](CI.md) passed 375 unit tests, 226 simulation tests and 21 database and community tests, with no skips. The separate network job checked stale-client rejection, reconnects, merchant access, private refunds and seller payouts. Both Docker images built. The existing public deployments described below predate these changes.
+
+- **Compatibility.** All 120 [protocol 6 traces](Golden.md) matched after projecting out the six new fields. Every original catalog and skill ID matched. The test suite also pins the complete protocol 7 traces. A client one protocol behind received `REFRESH` with a matching content revision.
+- **Timing.** On Linux with Node 24.22.3 and a four-CPU quota, the [latency scenario](../tests/browser.latency.ts) acknowledged 450 inputs in each of four runs, including reconnects. Local startup exceeded the standard readiness wait. A disposable launcher waited longer for readiness and left the test unchanged. The runs estimated 6, 32, 5 and 61 dropped steps respectively under concurrent load. Use these results for functional checks only.
+- **Recovery.** In an isolated Chrome 159 guest mission at `652d84a`, a forced HUD error focused **Try again**. Retrying restored the HUD on the original socket. A second error during combat allowed **Return to camp** to leave once. This used the Vulkan SwiftShader software adapter at 960 × 540 and half render scale.
+- **Layout.** Twelve before-and-after Chrome comparisons at `3e812fc` matched byte for byte for login, sign-in and a shared control fixture. The viewports were 1440 × 900, 2560 × 1080, 390 × 844 and 844 × 390. Animations were disabled and the 3D scene was excluded.
+- **Rendering.** The first frames of a hero and pet preview and a Sky Battery combat scene matched pixel for pixel between `56f3dce` and `a87ec10`. A temporary capture harness read the WebGPU texture before presentation at 480 × 270 with a fixed clock, single sampling, low effects and reduced motion. Ordinary headless screenshots were black. A six-hero gallery with 4× sampling timed out.
+- **Limits.** The full browser run stopped during account creation. Separate mobile, controller, Campaign, hunt, graphics, motion and browser benchmark runs timed out on the software adapter. A real WebGPU device is still needed for a [matched performance comparison](Performance.md) and complete interaction checks.
+
 ## Indoor siege with shared Defense Units, 29 December 2026
 
 These local checks used protocol **6**, shared revision **8af5eb50e1cfa8dc648d**, Node 24.22.3 on Linux with a four-CPU quota, disposable PostgreSQL databases and loopback Redis.
@@ -48,7 +59,7 @@ The final client passed all ten WebGPU scenarios again after the gate adjustment
 
 `npm run test:raid` finished all 15 waves in 2,005.186 seconds across Emberfall Keep, Lantern Quarry and Hollow Observatory. Each of the eight clients received one matching run record. The inventory check found 370 distinct gear IDs including starter equipment. The server recorded 24 settlements with no retries, failures or pending writes.
 
-The server averaged 29.94 simulation steps per second. The lead client received 14.88 updates and 65.9 kB per second. Server tick times were 2.70 ms at the median, 24.02 ms at p95 and 103.19 ms at p99. The counters included 246 step intervals above 60 ms, 113 estimated dropped server steps, 26 rejections and eight resync requests. These figures come from the full local endurance run with other tests running on the same host. See [performance](Performance.md) for separate frame pacing measurements.
+The server averaged 29.94 simulation steps per second. The lead client received 14.88 updates and 65.9 kB per second. Server tick times were 2.70 ms at the median, 24.02 ms at p95 and 103.19 ms at p99. The counters included 246 step intervals above 60 ms, 113 estimated dropped server steps, 26 rejections and eight resync requests. These figures come from the full local endurance run with other tests running on the same host. See [performance](history/Performance.md) for separate frame pacing measurements.
 
 ## Earlier gameplay and saves, 27 December 2026
 
@@ -75,7 +86,7 @@ The account update passed all 270 integration tests, the network service checks 
 ## Phone layout and graphics
 
 - Chrome emulated a 390 × 844 phone at 2× pixel density, landscape at 844 × 390, a 1024 × 768 tablet and a switch back to desktop. The [touch scenario](../tests/browser.mobile.ts) combined motion, aiming and firing, used a second finger to cast, released a held stick on rotation, replayed a Codex model, and moved a tier-five turret. The preview kept its 18.3 m range. A separate mortar preview showed both the minimum and maximum range.
-- The [graphics scenario](../tests/browser.graphics.ts) switched between four samples, one and four again in a single WebGPU session. It checked the actual render targets, all nine brush texture levels and the anisotropic sampler. See [measured frame times](Performance.md).
+- The [graphics scenario](../tests/browser.graphics.ts) switched between four samples, one and four again in a single WebGPU session. It checked the actual render targets, all nine brush texture levels and the anisotropic sampler. See [measured frame times](history/Performance.md).
 - An earlier Boss Hunt capture showed the camera crossing masonry on the way back from the gate. The revised shot holds the boss until the cut. In the repeated hunt the last part of the introduction and the return to the player were both clear. A separate set of portrait captures covered all ten bosses. [Camera tests](../tests/art-assets.test.ts) check the edges of moving weapons and wings.
 
 ![The Cinder Marshal still in view at the end of the gate introduction](images/boss-entrance.jpg)

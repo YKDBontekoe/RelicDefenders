@@ -3,14 +3,13 @@ import { useSignal, type ReadonlySignal } from '@preact/signals';
 import { SkillTooltip, type HoveredSkill } from './skillDetails';
 import { padActive } from '../settings';
 
-import { classes } from '../../../packages/content';
+import { weapons, classes } from '../../../packages/content';
 import { skillWeb, type Hero, type Skill } from '../../../packages/progression';
-import type { Stat } from '../../../packages/sim/types';
 import { Art, IconButton } from './common';
 import { useSkillCamera } from './skillCamera';
 import {
+  isBranchTitle,
   planSkill,
-  primaryStat,
   radii,
   treeRadius,
   type Link,
@@ -18,112 +17,8 @@ import {
   type SkillMap,
   type Star,
 } from './skillPaths';
-import {
-  LocateFixed,
-  Maximize,
-  ZoomIn,
-  ZoomOut,
-  Compass,
-  Check,
-  Crown,
-  Sun,
-  MoonStar,
-  Heart,
-  ArrowUpFromLine,
-  Scale,
-  ScanEye,
-  Hourglass,
-  Shield,
-  Swords,
-  Droplet,
-  Feather,
-  Bird,
-  Crosshair,
-  Castle,
-  Gem,
-  HeartPulse,
-  Orbit,
-  WandSparkles,
-  PawPrint,
-  Target,
-  Skull,
-  Bomb,
-  PackageOpen,
-  Wind,
-  ShieldCheck,
-  Dices,
-  Cross,
-  Hammer,
-  Clock,
-  Eye,
-  Bolt,
-  Flame,
-  Zap,
-  ArrowUpRight,
-  Axe,
-  Sprout,
-  RefreshCw,
-  Move,
-  Hand,
-  LockKeyholeOpen,
-  Shell as ShellIcon,
-  CircleDot,
-  Waypoints,
-} from 'lucide-preact';
-const emblems: Partial<Record<Stat, typeof Heart>> = {
-  health: Heart,
-  armor: Shield,
-  damage: Swords,
-  move: Feather,
-  jump: Bird,
-  crit: Crosshair,
-  towerDamage: Castle,
-  mana: Gem,
-  healing: Cross,
-  elemental: Orbit,
-  abilityDamage: WandSparkles,
-  petDamage: PawPrint,
-  eliteDamage: Skull,
-  splash: Bomb,
-  reload: PackageOpen,
-  range: Target,
-  regen: Sprout,
-  dodge: Wind,
-  weakpoint: Eye,
-  lifesteal: Droplet,
-  towerHealth: ShieldCheck,
-  repair: Hammer,
-  towerSpeed: Bolt,
-  towerRange: ScanEye,
-  towerCost: Gem,
-  magazine: ShellIcon,
-  duration: Hourglass,
-  speed: Zap,
-  resource: Flame,
-  cooldown: Clock,
-  petCooldown: RefreshCw,
-  ultimate: Crown,
-  bossDamage: Skull,
-  pierce: ArrowUpRight,
-  critDamage: Dices,
-  execute: Axe,
-  knockback: Hand,
-  split: Waypoints,
-  echoes: CircleDot,
-};
-export function glyph(n: Skill) {
-  if (n.name.endsWith(' · Sun')) return Sun;
-  if (n.name.endsWith(' · Moon')) return MoonStar;
-  if (n.name === 'Focus') return ScanEye;
-  if (n.name === 'Balance') return Scale;
-  if (n.name === 'Blood oath') return Droplet;
-  if (n.name === 'Vantage') return Target;
-  if (n.name === 'Field medicine') return HeartPulse;
-  if (n.name === 'Sharpshooter') return Crosshair;
-  if (n.unlock) return LockKeyholeOpen;
-  if (n.mobility) return n.mobility === 'glide' ? Bird : n.mobility === 'wallRun' ? ArrowUpFromLine : Move;
-  return emblems[primaryStat(n)] || Orbit;
-}
+import { LocateFixed, Maximize, ZoomIn, ZoomOut, Compass, Check } from 'lucide-preact';
+import { glyph } from './skillIcons';
 function CompassRose() {
   return (
     <g fill="none" stroke="#d7ae6b" aria-hidden="true">
@@ -171,7 +66,7 @@ function nodeArt(star: Star) {
   if (!node.parents.length) {
     if (branch.tree === 'ability' || branch.tree === 'defense')
       return <Art sheet={branch.tree === 'ability' ? 'abilities' : 'defenses'} n={branch.subject} />;
-    if (branch.tree === 'weapon') return <Art sheet="equipment" n={branch.subject} />;
+    if (branch.tree === 'weapon') return <Art sheet="equipment" n={weapons[branch.subject].icon} />;
   }
   const Icon = glyph(node);
   return <Icon />;
@@ -364,7 +259,7 @@ export function SkillTree({
 
             const major = root && !tier;
             const status = active ? 'active' : route.has(n.id) ? 'route' : ready ? 'ready' : '';
-            const name = (n.name === n.branch ? '' : n.branch + ' · ') + n.name + ' · ' + n.description;
+            const name = (isBranchTitle(n) ? '' : n.branch + ' · ') + n.name + ' · ' + n.description;
             return (
               <button
                 type="button"

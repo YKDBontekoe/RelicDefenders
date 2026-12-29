@@ -1,0 +1,12 @@
+name: Prepare the development workspace
+description: Use Node 24 and install the locked workspace dependencies
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: package-lock.json
+    - shell: bash
+      run: npm ci --include=dev --ignore-scripts --no-audit --no-fund

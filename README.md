@@ -12,12 +12,14 @@ Missions bring enemies through ground portals and high gates, down staircases an
 
 The server resolves hits, validates placement, settles individual rewards and saves progress in PostgreSQL. The browser renders the 3D world, predicts movement at display refresh, and mixes audio. This build requires WebGPU.
 
+Follow the [extension recipes](docs/Extending.md), explore the [browser client](docs/Client.md), follow a [simulation tick](docs/Simulation.md) or trace a [saved reward](docs/Persistence.md). See the [glossary and design decisions](docs/Glossary.md), [CI guide](docs/CI.md), [golden test guide](docs/Golden.md), [security review checklist](docs/Security.md) and [private reporting guidance](SECURITY.md).
+
 ## Local game
 
 Use Node.js 24 or later, npm and Docker Compose. Use a browser with WebGPU and hardware acceleration. Localhost is a secure browser context. Other hosts require HTTPS.
 
 ```sh
-npm ci
+npm ci --include=dev --ignore-scripts
 npm run db
 npm run build
 npm start
@@ -92,7 +94,7 @@ These captures use the live WebGPU renderer in the mission viewer with the HUD h
 
 ## Verification
 
-- `npm run quality` checks lint, formatting, import boundaries, TypeScript types, documentation and audio files.
+- `npm run quality` checks lint, formatting, import boundaries, unused exports, TypeScript types, documentation and audio files.
 - `npm test` runs the deterministic gameplay and progression tests, including lane traversal, campaign, boss, raid and extraction scenarios. Database and browser fixtures require opt-in test settings.
 - `npm run test:integration` creates disposable local databases, runs the test suite with PostgreSQL and checks multiplayer room behavior. Start the databases and build first.
 - `npm run test:browser` uses installed Chrome with WebGPU for accounts, co-op, controller input, inventory, trading, headquarters, movement, graphics, combat, screen layouts and multitouch input on a temporary local game.
@@ -120,11 +122,11 @@ These captures use the live WebGPU renderer in the mission viewer with the HUD h
 | I want to…                                          | Read                                                                                                                                                                               |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Learn the controls, bosses, classes and progression | [Player handbook](docs/Players.md) and [balance observations](docs/Balance.md)                                                                                                     |
-| Contribute a change                                 | [Contributor instructions](AGENTS.md), [architecture](docs/Architecture.md) and [checks](docs/CodeQuality.md)                                                                      |
+| Contribute a change                                 | [First contribution](CONTRIBUTING.md), [instructions](AGENTS.md), [architecture](docs/Architecture.md) and [checks](docs/CodeQuality.md)                                           |
 | Understand how the game runs                        | [Network protocol](docs/Replication.md), [3D rendering](docs/Rendering.md), [model review](docs/Models.md), [mission environments](docs/Environment.md) and [sound](docs/Audio.md) |
 | Reproduce the results                               | [Validation](docs/Validation.md) and [performance](docs/Performance.md)                                                                                                            |
 | Update the live game or run a separate host         | [Production deployment](docs/Deploy.md) or [standalone hosting and recovery](docs/Operations.md)                                                                                   |
 
-Use the [manual workflow](https://github.com/YKDBontekoe/RelicDefenders/actions/workflows/deploy.yml) for production releases. Commits and pull requests run checks only.
+Use the [manual workflow](https://github.com/YKDBontekoe/RelicDefenders/actions/workflows/deploy.yml) for production releases. Pull requests and pushes to `main` run checks only.
 
 Each production build includes `/release-manifest.json` with content hashes, dependency notices at `/licenses/client.md` and font licenses under `/licenses/`.

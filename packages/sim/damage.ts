@@ -1,4 +1,7 @@
-import { reactions, defenses } from '../content';
+import { exposureNames } from '../content/cues';
+import { tickEnemy } from './timers';
+import { ClassId, DefenseId, EnemyId, BossId, ModifierId, ElementId } from '../content/ids';
+import { reactions, defenses, enemyById } from '../content';
 import { packImpact } from '../content/impact';
 import type { Point } from '../content/layout';
 import {
@@ -28,6 +31,10 @@ import { creditKill } from './rewards';
 import { clamp, dist2, HZ } from './move';
 import type { Tool } from './types';
 
+/**
+ * Capture the active hero slot, tool, origin and combined stats at launch. Child hits must share the
+ * same mutable budget even when they resolve after the player switches heroes.
+ */
 export function originAttack(
   m: Member,
   source: Attack['source'],
@@ -46,12 +53,12 @@ export function originAttack(
     budget: { left: 54 },
   };
 }
-export function breakTower(a: Arena, t: Structure) {
+function breakTower(a: Arena, t: Structure) {
   const v = t.view;
   if (v.hp <= 0) return;
   v.hp = 0;
   a.fx('death', v, 1.3, 18, { owner: v.owner });
-  if (v.kind === 15) {
+  if (v.kind === DefenseId.Decoy) {
     const attack: Attack = {
       owner: t.owner,
       source: 'defense',
@@ -66,10 +73,14 @@ export function breakTower(a: Arena, t: Structure) {
     area(a, attack, v, 5, defenses[15].damage * (1 + 0.45 * v.tier) * bonus(t.stats, 'towerDamage'));
   }
 }
+/**
+ * Round incoming loss up before deciding whether a tower breaks. A working wall can reflect against
+ * the supplied attacker. Skip training, temporary and already destroyed defenses.
+ */
 export function hurtTower(a: Arena, t: Structure, damage: number, attacker?: EnemyState) {
   const v = t.view;
   if (v.hp <= 0 || v.temporary || a.training) return;
-  if (v.kind === 0 && attacker && v.disabled <= 0) {
+  if (v.kind === DefenseId.IronWall && attacker && v.disabled <= 0) {
     v.activated = a.tick;
     const attack: Attack = {
       owner: t.owner,
@@ -90,6 +101,10 @@ export function hurtTower(a: Arena, t: Structure, damage: number, attacker?: Ene
   if (v.hp <= loss) breakTower(a, t);
   else v.hp -= loss;
 }
+/**
+ * Apply a hostile blast in metres to players, defenses and Heartstones with target-specific padding.
+ * The optional frost effect slows players who are inside and not dodging.
+ */
 export function hostileArea(
   a: Arena,
   p: Point,
@@ -149,6 +164,10 @@ function hostileTargets(
 /** Credit only newly covered control time. Freezing a foe who is already
  * rooted must not count the same seconds twice, even across two owners. */
 export const controlWindow = (e: EnemyState) => Math.max(e.stunned, e.rooted, e.slow, e.taunt);
+/**
+ * Compare the current control window with its previous length in ticks. Credit only newly covered
+ * time on a living target, including deployment credit for permanent towers.
+ */
 export function creditControl(a: Arena, source: Supporter, e: EnemyState, previous: number) {
   const added = controlWindow(e) - previous;
   if (added <= 0 || e.view.hp <= 0) return;
@@ -160,11 +179,16 @@ export function creditControl(a: Arena, source: Supporter, e: EnemyState, previo
   m.data.report.control += added;
   charge(a, m, 2, added / 100);
 }
+/** End the linked warning at this tick and clear the windup. Independent hazards remain active. */
 export function cancelCast(a: Arena, e: EnemyState) {
   if (e.warning) e.warning.end = a.tick;
   e.warning = undefined;
   e.view.tell = 0;
 }
+/**
+ * Apply a stun duration in ticks adjusted for bosses and elites. Interrupt a non-boss windup and
+ * credit only the extra time covered by control.
+ */
 export function control(a: Arena, attack: Attack, e: EnemyState, ticks: number) {
   if (ticks <= 0) return;
   if (e.view.boss >= 0) ticks = Math.ceil(ticks * 0.22);
@@ -177,18 +201,28 @@ export function control(a: Arena, attack: Attack, e: EnemyState, ticks: number) 
   }
   creditControl(a, attack.tower ?? attack.owner, e, previous);
 }
-export function expose(a: Arena, e: EnemyState, ticks: number, text = 'Guard broken') {
+/** Drop shield and breakable part, interrupt the current cast and extend vulnerability in ticks. */
+export function expose(
+  a: Arena,
+  e: EnemyState,
+  ticks: number,
+  cueKind: keyof typeof exposureNames = 'guardBroken',
+) {
   e.exposed = Math.max(ticks, e.exposed);
   e.view.shield = false;
   e.view.part = 0;
   cancelCast(a, e);
   e.cd = Math.max(e.cd, 24);
   e.stunned = Math.max(e.stunned, 23);
-  a.fx('shock', centerOf(e.view), 2.5, 20, { text, element: 3 });
+  a.fx('shock', centerOf(e.view), 2.5, 20, { text: exposureNames[cueKind], cueKind, element: 3 });
 }
+/**
+ * Damage an active destructible hazard. Fire deals extra damage to roots. Breaking the last linked
+ * anchor, root or tether of its kind can expose its living owner.
+ */
 export function damageZone(a: Arena, attack: Attack, z: Zone, power: number) {
   if (z.effect.end <= a.tick || z.hp <= 0 || z.kind === 'gas' || z.kind === 'rupture') return;
-  const fire = z.kind === 'roots' && attack.element === 1;
+  const fire = z.kind === 'roots' && attack.element === ElementId.Fire;
   z.hp -= power * (fire ? 4 : 1);
   a.fx('spark', z.effect, 0.75, 12, {
     owner: attack.owner.view.id,
@@ -202,14 +236,14 @@ export function damageZone(a: Arena, attack: Attack, z: Zone, power: number) {
     const siblings = a.zones.some(
       (q) => q.owner === owner && q.kind === z.kind && q.effect.end > a.tick && q.hp > 0,
     );
-    if (!siblings) expose(a, owner, 240, 'Vulnerable');
+    if (!siblings) expose(a, owner, 240, 'vulnerable');
   }
   attack.owner.data.report.support += 25;
   charge(a, attack.owner, 2, 2);
-  a.fx('explosion', z.effect, 1.8, 13, { element: 3, text: 'Interrupted' });
+  a.fx('explosion', z.effect, 1.8, 13, { element: 3, text: 'Interrupted', cueKind: 'interrupted' });
 }
 function knock(a: Arena, e: EnemyState, p: Point, amount: number) {
-  if (e.view.boss >= 0 || !amount || e.view.kind === 20) return;
+  if (e.view.boss >= 0 || !amount || e.view.kind === EnemyId.TrainingDummy) return;
   const v = e.view;
   const theta = toward(p, v);
   const x = v.x + amount * Math.sin(theta),
@@ -229,7 +263,7 @@ function knock(a: Arena, e: EnemyState, p: Point, amount: number) {
 function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boolean) {
   const m = attack.owner,
     v = e.view;
-  if (a.training && v.kind === 20) {
+  if (a.training && v.kind === EnemyId.TrainingDummy) {
     v.hp = v.maxHp;
     return;
   }
@@ -245,28 +279,31 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
     a.world.bossIntro = 0;
     for (const z of a.zones) if (z.owner === e) z.effect.end = a.tick;
   }
-  if ((a.has(2) && v.kind !== 20) || v.kind === 14) {
+  if ((a.has(ModifierId.Volatile) && v.kind !== EnemyId.TrainingDummy) || v.kind === EnemyId.Sapper) {
     const p = at(v);
-    a.fx('warn', p, 3.8, 26, { hostile: true });
+    a.fx('warn', p, 3.8, 26, { hostile: true, cueKind: 'volatile' });
     a.after(26, () => hostileArea(a, p, 3.8, 35));
   }
   if (
-    v.kind !== 20 &&
+    v.kind !== EnemyId.TrainingDummy &&
     !e.bonusSpawn &&
     v.boss < 0 &&
-    a.foes.some((n) => n.view.kind === 5 && n.view.hp > 0 && within(n.view, v, 12))
+    a.foes.some((n) => n.view.kind === EnemyId.Necromancer && n.view.hp > 0 && within(n.view, v, 12))
   ) {
-    const fx = a.fx('mark', a.nav.nearest(v), 1.2, 95, { hostile: true, text: 'Corpse' });
+    const fx = a.fx('mark', a.nav.nearest(v), 1.2, 95, { hostile: true, text: 'Corpse', cueKind: 'corpse' });
     a.zones.push({ kind: 'corpse', effect: fx, hp: 24, due: a.tick + 90, lane: v.lane });
   }
   creditKill(a, e, attack);
   if (!inPlay(m)) return;
   if (m.view.state === 'down') revive(a, m, m);
-  if (active(m).classId === 4) {
+  if (active(m).classId === ClassId.Reaper) {
     grantResource(m, 9);
     heal(a, m, m, 7);
   }
-  if (m.build.some((h) => h.classId === 4) && m.build.some((h) => h.classId === 2)) {
+  if (
+    m.build.some((h) => h.classId === ClassId.Reaper) &&
+    m.build.some((h) => h.classId === ClassId.Engineer)
+  ) {
     const wounded = a.structures.filter((t) => t.owner === m && t.view.hp > 0 && t.view.hp < t.view.maxHp);
     if (wounded.length) mend(a, m, wounded[Math.floor(a.roll() * wounded.length)], 8);
   }
@@ -309,15 +346,15 @@ function record(a: Arena, attack: Attack, e: EnemyState, amount: number, crit: b
   if (!inPlay(m)) return;
   const hero = active(m);
   if (attack.source !== 'environment') charge(a, m, attack.tower ? 1 : 0, amount / (attack.tower ? 51 : 36));
-  if (attack.tower && hero.classId === 2) grantResource(m, amount * 0.014);
-  if (hero.classId === 0) grantResource(m, amount * 0.033);
+  if (attack.tower && hero.classId === ClassId.Engineer) grantResource(m, amount * 0.014);
+  if (hero.classId === ClassId.Vanguard) grantResource(m, amount * 0.033);
   if (attack.source === 'weapon') {
-    if (hero.classId === 2) grantResource(m, 1.2);
-    if (hero.classId === 3 && crit) grantResource(m, 7);
+    if (hero.classId === ClassId.Engineer) grantResource(m, 1.2);
+    if (hero.classId === ClassId.Huntress && crit) grantResource(m, 7);
   }
-  if (hero.classId === 3 && attack.tower && [1, 13, 14, 23].includes(attack.tower.view.kind))
+  if (hero.classId === ClassId.Huntress && attack.tower && defenses[attack.tower.view.kind].trap)
     grantResource(m, 2);
-  if (attack.element && hero.classId === 5) grantResource(m, 1);
+  if (attack.element && hero.classId === ClassId.Alchemist) grantResource(m, 1);
   const steal = (attack.stats.lifesteal ?? 0) + (attack.drain ?? 0);
   if (steal > 0) heal(a, m, m, Math.min(20, amount * steal * 0.01));
 }
@@ -328,7 +365,7 @@ function status(a: Arena, attack: Attack, e: EnemyState, depth: number, amount: 
   if (attack.mark) e.marked = Math.max(e.marked, Math.ceil(attack.mark * ticks));
   if (attack.strip) e.corrosion = Math.max(e.corrosion, Math.ceil(attack.strip * ticks));
   if (attack.stun) control(a, attack, e, Math.ceil(attack.stun * ticks));
-  const chills = attack.freeze || k === 2;
+  const chills = attack.freeze || k === ElementId.Ice;
   if (chills) {
     e.chill++;
     if (e.chill >= 3 || attack.freeze) {
@@ -345,22 +382,26 @@ function status(a: Arena, attack: Attack, e: EnemyState, depth: number, amount: 
     if (chills) e.slow = Math.max(e.slow, Math.round(65 * ticks));
     creditControl(a, attack.tower ?? attack.owner, e, previous);
   }
-  if (k === 1) {
+  if (k === ElementId.Fire) {
     e.burn = Math.ceil(90 * ticks);
     e.burning = attack;
   }
-  if (k === 4) {
+  if (k === ElementId.Poison) {
     e.poison = Math.ceil(130 * ticks);
     e.poisoned = attack;
   }
   if (attack.knockback) knock(a, e, attack.origin, attack.knockback * bonus(attack.stats, 'knockback'));
   else if (depth === 0 && attack.source === 'weapon' && attack.stats.knockback)
     knock(a, e, attack.origin, clamp(attack.stats.knockback * 0.012, 0, 1.2));
-  if (!k || depth > 0) return;
-  if (k === 1) ignite(a, attack, e.view);
-  if (k === 3 && e.wet > 0) {
+  if (k && depth === 0) reactToElement(a, attack, e, amount, ticks);
+}
+function reactToElement(a: Arena, attack: Attack, e: EnemyState, amount: number, ticks: number) {
+  const k = attack.element;
+
+  if (k === ElementId.Fire) ignite(a, attack, e.view);
+  if (k === ElementId.Electricity && e.wet > 0) {
     e.wet = 0;
-    chain(a, attack, e, amount * 0.55, 3, 7, depth + 1);
+    chain(a, attack, e, amount * 0.55, 3, 7, 1);
   }
   const old = e.until > a.tick ? e.element : 0;
   e.element = k;
@@ -370,44 +411,53 @@ function status(a: Arena, attack: Attack, e: EnemyState, depth: number, amount: 
   if (index < 0) return;
   e.element = 0;
   e.until = 0;
-  const label = reactions[index].name;
-  a.fx('shock', centerOf(e.view), 2.25, 18, { element: k, text: label, owner: attack.owner.view.id });
-  if (active(attack.owner).classId === 5) grantResource(attack.owner, 10);
-  switch (index) {
-    case 0: {
-      const fx = a.fx('gas', e.view, 3.8, 130, { element: 4 });
-      a.zones.push({ kind: 'gas', effect: fx, hp: 1, due: a.tick + 130, lane: e.view.lane, attack });
-      break;
-    }
-    case 1:
-      e.corrosion = Math.ceil(180 * ticks);
-      break;
-    case 2:
-      area(a, attack, e.view, 4.2, amount * 0.63 + 24, 1);
-      break;
-    case 3:
-      e.magnetic = 180;
-      expose(a, e, 180);
-      break;
-    case 4:
-      chain(a, attack, e, amount * 0.64 + 14, 4, 8, 1, true);
-      break;
-    case 5:
-      e.viral = Math.ceil(180 * ticks);
-      break;
-  }
+  const { name: label, kind: cueKind } = reactions[index];
+  a.fx('shock', centerOf(e.view), 2.25, 18, {
+    element: k,
+    text: label,
+    cueKind,
+    owner: attack.owner.view.id,
+  });
+  if (active(attack.owner).classId === ClassId.Alchemist) grantResource(attack.owner, 10);
+  react[cueKind](a, attack, e, amount, ticks);
 }
+
+type Reaction = (a: Arena, attack: Attack, e: EnemyState, amount: number, ticks: number) => void;
+const react: Record<(typeof reactions)[number]['kind'], Reaction> = {
+  gas: (a, attack, e) => {
+    const fx = a.fx('gas', e.view, 3.8, 130, { element: 4 });
+    a.zones.push({ kind: 'gas', effect: fx, hp: 1, due: a.tick + 130, lane: e.view.lane, attack });
+  },
+  corrosion: (_a, _attack, e, _amount, ticks) => {
+    e.corrosion = Math.ceil(180 * ticks);
+  },
+  blast: (a, attack, e, amount) => {
+    area(a, attack, e.view, 4.2, amount * 0.63 + 24, 1);
+  },
+  magnetic: (a, _attack, e) => {
+    e.magnetic = 180;
+    expose(a, e, 180);
+  },
+  plasma: (a, attack, e, amount) => {
+    chain(a, attack, e, amount * 0.64 + 14, 4, 8, 1, true);
+  },
+  viral: (_a, _attack, e, _amount, ticks) => {
+    e.viral = Math.ceil(180 * ticks);
+  },
+};
+
+/** Consume each active gas zone covering the point in XZ before applying its secondary blast. */
 export function ignite(a: Arena, attack: Attack, p: Point) {
   for (const zone of a.zones)
     if (zone.kind === 'gas' && zone.effect.end > a.tick && within(zone.effect, p, zone.effect.radius)) {
       zone.effect.end = a.tick;
-      a.fx('explosion', zone.effect, 5.6, 18, { element: 1, text: 'Ignited' });
+      a.fx('explosion', zone.effect, 5.6, 18, { element: 1, text: 'Ignited', cueKind: 'ignited' });
       area(a, attack, zone.effect, 5.6, 168, 1);
     }
 }
 function turret(a: Arena, attack: Attack, p: Point) {
   const m = attack.owner;
-  if (a.mode === 1 || m.summon > a.tick || !inPlay(m)) return;
+  if (a.activity.rules.weaponsOnly || m.summon > a.tick || !inPlay(m)) return;
   m.summon = a.tick + 135;
   a.addTower({
     owner: m,
@@ -419,7 +469,7 @@ function turret(a: Arena, attack: Attack, p: Point) {
       id: a.uid(),
       owner: m.view.id,
       hero: active(m).id,
-      kind: 8,
+      kind: DefenseId.BoltTurret,
       ...at(p),
       yaw: 0,
       aim: 0,
@@ -468,29 +518,20 @@ function impactPoint(e: EnemyState, attack: Attack, trace?: Contact) {
     point: { x: center.x - x * s, y: center.y - y * s, z: center.z - z * s },
   };
 }
-export function hit(
-  a: Arena,
-  attack: Attack,
-  e: EnemyState,
-  power: number,
-  depth = 0,
-  weak = false,
-  trace?: Contact,
-) {
+function armorDamage(e: EnemyState, attack: Attack, weak: boolean, amount: number) {
   const v = e.view;
-  if (
-    v.hp <= 0 ||
-    depth > 2 ||
-    power <= 0 ||
-    attack.budget.left <= 0 ||
-    (v.boss >= 0 && a.world.bossIntro > 0)
-  )
-    return 0;
-  attack.budget.left--;
-  const m = attack.owner,
+  if (enemyById[v.kind]?.armored || v.boss === BossId.MoltenColossus) {
+    if (e.corrosion <= 0 && !weak) amount *= v.kind === EnemyId.Golem ? 0.6 : 0.79;
+    else amount *= 1.12;
+  }
+  if (v.boss === BossId.MoltenColossus && v.phase === 2 && e.exposed <= 0) amount *= 0.09;
+  if (v.boss === BossId.TempestRoc && v.flying && !attack.tower && attack.heavy) amount *= 0.65;
+  if (v.kind === EnemyId.Burrower && v.hidden && attack.source === 'weapon') amount *= 0.1;
+  return amount;
+}
+function scaleDamage(a: Arena, attack: Attack, e: EnemyState, amount: number, crit: boolean, weak: boolean) {
+  const v = e.view,
     stats = attack.stats;
-  let amount = power;
-  const crit = depth === 0 && a.roll() < clamp(0.05 + (stats.crit ?? 0) * 0.01, 0, 0.98);
   if (crit) amount *= 1.6 * bonus(stats, 'critDamage');
   if (weak) amount *= 1.45 * bonus(stats, 'weakpoint');
   if (v.elite) amount *= bonus(stats, 'eliteDamage');
@@ -502,57 +543,49 @@ export function hit(
   if (v.frozen && attack.heavy) {
     amount *= 1.7;
     v.frozen = false;
-    a.fx('explosion', v, 2.1, 14, { element: 2, text: 'Shatter' });
+    a.fx('explosion', v, 2.1, 14, { element: 2, text: 'Shatter', cueKind: 'shatter' });
   }
-  const casting = v.tell > 0;
-  const part = v.part > 0;
-  const frontal = Math.abs(deltaAngle(v.yaw, toward(v, attack.origin))) < 1.38;
-  const shield = v.shield && e.magnetic <= 0 && e.exposed <= 0;
-  const guard = shield && ((v.kind !== 8 && v.boss !== 0) || frontal);
+  return amount;
+}
+function mitigate(
+  a: Arena,
+  attack: Attack,
+  e: EnemyState,
+  amount: number,
+  weak: boolean,
+  shield: boolean,
+  frontal: boolean,
+) {
+  const v = e.view;
   if (shield) {
-    if (v.kind === 16) amount *= 0.08;
-    else if (v.kind === 8 || v.boss === 0) amount *= frontal ? 0.17 : 1.3;
+    if (v.kind === EnemyId.MirrorWisp) amount *= 0.08;
+    else if (v.kind === EnemyId.Shieldbearer || v.boss === BossId.CinderMarshal)
+      amount *= frontal ? 0.17 : 1.3;
     else amount *= 0.36;
   }
   if (v.part > 0) {
-    const effect = attack.element === 1 && v.boss === 1 ? 2.2 : 1;
+    const effect = attack.element === ElementId.Fire && v.boss === BossId.ThornRegent ? 2.2 : 1;
     v.part = Math.max(0, v.part - Math.max(1, Math.round(amount * effect * (weak ? 1.7 : 1))));
     if (!v.part) expose(a, e, 180);
   }
-  if (v.kind === 17 || v.kind === 1 || v.kind === 10 || v.boss === 5) {
-    if (e.corrosion <= 0 && !weak) amount *= v.kind === 17 ? 0.6 : 0.79;
-    else amount *= 1.12;
-  }
-  if (v.boss === 5 && v.phase === 2 && e.exposed <= 0) amount *= 0.09;
-  if (v.boss === 6 && v.flying && !attack.tower && attack.heavy) amount *= 0.65;
-  if (v.kind === 6 && v.hidden && attack.source === 'weapon') amount *= 0.1;
-  let executed = false;
-  if (depth === 0) {
-    amount *= bonus(stats, 'elemental', 0.3, 5);
-    const threshold = clamp((attack.execute ?? 0) + (stats.execute ?? 0), 0, 35);
-    if (v.boss < 0 && v.kind !== 20 && v.hp <= (v.maxHp * threshold) / 100) {
-      amount = v.hp;
-      executed = true;
-    }
-  }
-  const uncapped = executed ? Infinity : amount;
-  amount = clamp(Math.round(amount), 1, v.hp);
-  // Honor every major phase transition even when a critical hit would skip one.
-  if (v.boss >= 0 && v.phase < 3) {
-    const floor = Math.floor(v.maxHp * (0.75 - 0.25 * v.phase));
-    amount = Math.max(0, Math.min(amount, v.hp - floor));
-  }
-  if (!amount) return 0;
-  v.hp -= amount;
-  v.hit = 5;
-  record(a, attack, e, amount, crit, uncapped);
-  if (weak && active(m).classId === 3) grantResource(m, 6);
-  if (
-    v.tell > 0 &&
-    (v.kind === 1 || v.kind === 3 || v.kind === 4 || v.kind === 19 || v.kind === 5) &&
-    (weak || amount >= v.maxHp * 0.18 || attack.heavy)
-  )
-    control(a, attack, e, 20);
+  return armorDamage(e, attack, weak, amount);
+}
+function contactEffects(
+  a: Arena,
+  attack: Attack,
+  e: EnemyState,
+  amount: number,
+  crit: boolean,
+  weak: boolean,
+  depth: number,
+  trace: Contact | undefined,
+  guard: boolean,
+  part: boolean,
+  shield: boolean,
+  casting: boolean,
+) {
+  const m = attack.owner,
+    v = e.view;
   // Preserve the emission order and shared attack budget if the status
   // triggers another attack. Ordinary DoT ticks don't need extra events.
   const lethal = v.hp <= 0;
@@ -594,34 +627,113 @@ export function hit(
       weak,
       broken: (part && !v.part) || (shield && !v.shield),
       interrupt: !!trace?.parry || (casting && !v.tell),
-      lethal: lethal && !(a.training && v.kind === 20),
+      lethal: lethal && !(a.training && v.kind === EnemyId.TrainingDummy),
     });
     if (spark) spark.impact = impact;
     if (lethal) kill(a, attack, e, impact, crit);
   } else status(a, attack, e, depth, amount);
-  if (depth === 0 && attack.budget.left > 0) {
-    if (stats.ricochet) chain(a, attack, e, amount * 0.54, Math.min(5, stats.ricochet), 8, 1);
-    if (stats.split) chain(a, attack, e, amount * 0.38, Math.min(5, stats.split * 2), 4, 1);
-    if (stats.echoes && v.hp > 0)
-      hit(
-        a,
-        { ...attack, element: (attack.element % 4) + 1 },
-        e,
-        amount * 0.17 * Math.min(3, stats.echoes),
-        1,
-      );
-    if (crit && stats.critBlast) {
-      a.fx('explosion', v, 3.5, 12, { element: 1 });
-      area(a, attack, v, 3.5, amount * 0.28 * Math.min(3, stats.critBlast), 1);
-    }
-    if (crit && stats.chainOnCrit) chain(a, { ...attack, element: 3 }, e, amount * 0.6, 3, 8, 1);
-    if (crit && stats.summonOnCrit && !attack.tower) turret(a, attack, v);
+}
+function secondaryHits(a: Arena, attack: Attack, e: EnemyState, amount: number, crit: boolean) {
+  const v = e.view,
+    stats = attack.stats;
+
+  if (stats.ricochet) chain(a, attack, e, amount * 0.54, Math.min(5, stats.ricochet), 8, 1);
+  if (stats.split) chain(a, attack, e, amount * 0.38, Math.min(5, stats.split * 2), 4, 1);
+  if (stats.echoes && v.hp > 0)
+    hit(a, { ...attack, element: (attack.element % 4) + 1 }, e, amount * 0.17 * Math.min(3, stats.echoes), 1);
+  if (crit && stats.critBlast) {
+    a.fx('explosion', v, 3.5, 12, { element: 1 });
+    area(a, attack, v, 3.5, amount * 0.28 * Math.min(3, stats.critBlast), 1);
   }
+  if (crit && stats.chainOnCrit) chain(a, { ...attack, element: 3 }, e, amount * 0.6, 3, 8, 1);
+  if (crit && stats.summonOnCrit && !attack.tower) turret(a, attack, v);
+}
+// Keep execution and phase floors together. The report credits only HP
+// actually removed, while assist accounting also needs the uncapped hit.
+function applyDamage(
+  a: Arena,
+  attack: Attack,
+  e: EnemyState,
+  amount: number,
+  depth: number,
+  weak: boolean,
+  crit: boolean,
+) {
+  const v = e.view,
+    m = attack.owner,
+    stats = attack.stats;
+  let executed = false;
+  if (depth === 0) {
+    amount *= bonus(stats, 'elemental', 0.3, 5);
+    const threshold = clamp((attack.execute ?? 0) + (stats.execute ?? 0), 0, 35);
+    if (v.boss < 0 && v.kind !== EnemyId.TrainingDummy && v.hp <= (v.maxHp * threshold) / 100) {
+      amount = v.hp;
+      executed = true;
+    }
+  }
+  const uncapped = executed ? Infinity : amount;
+  amount = clamp(Math.round(amount), 1, v.hp);
+  // Honor every major phase transition even when a critical hit would skip one.
+  if (v.boss >= 0 && v.phase < 3) {
+    const floor = Math.floor(v.maxHp * (0.75 - 0.25 * v.phase));
+    amount = Math.max(0, Math.min(amount, v.hp - floor));
+  }
+  if (!amount) return 0;
+  v.hp -= amount;
+  v.hit = 5;
+  record(a, attack, e, amount, crit, uncapped);
+  if (weak && active(m).classId === ClassId.Huntress) grantResource(m, 6);
+  if (v.tell > 0 && enemyById[v.kind]?.interruptible && (weak || amount >= v.maxHp * 0.18 || attack.heavy))
+    control(a, attack, e, 20);
   return amount;
 }
+/**
+ * Resolve a single contact and return HP removed from this target. Dead, immune, over-depth or
+ * exhausted attacks return zero. An accepted contact spends budget even if a boss phase threshold
+ * prevents damage. Secondary contacts share the budget and skip the critical roll.
+ */
+export function hit(
+  a: Arena,
+  attack: Attack,
+  e: EnemyState,
+  power: number,
+  depth = 0,
+  weak = false,
+  trace?: Contact,
+) {
+  const v = e.view;
+  if (
+    v.hp <= 0 ||
+    depth > 2 ||
+    power <= 0 ||
+    attack.budget.left <= 0 ||
+    (v.boss >= 0 && a.world.bossIntro > 0)
+  )
+    return 0;
+  attack.budget.left--;
+  const stats = attack.stats;
+  let amount = power;
+  const crit = depth === 0 && a.roll() < clamp(0.05 + (stats.crit ?? 0) * 0.01, 0, 0.98);
+  amount = scaleDamage(a, attack, e, amount, crit, weak);
+  const casting = v.tell > 0;
+  const part = v.part > 0;
+  const frontal = Math.abs(deltaAngle(v.yaw, toward(v, attack.origin))) < 1.38;
+  const shield = v.shield && e.magnetic <= 0 && e.exposed <= 0;
+  const guard = shield && ((v.kind !== EnemyId.Shieldbearer && v.boss !== BossId.CinderMarshal) || frontal);
+  amount = mitigate(a, attack, e, amount, weak, shield, frontal);
+  amount = applyDamage(a, attack, e, amount, depth, weak, crit);
+  if (!amount) return 0;
+  contactEffects(a, attack, e, amount, crit, weak, depth, trace, guard, part, shield, casting);
+  if (depth === 0 && attack.budget.left > 0) secondaryHits(a, attack, e, amount, crit);
+  return amount;
+}
+/**
+ * Scale the blast radius in metres and visit foes in arena order while hit budget remains. Only a
+ * primary blast can ignite gas or directly damage nearby zones.
+ */
 export function area(a: Arena, attack: Attack, p: Point, radius: number, power: number, depth = 0) {
   const r = radius * bonus(attack.stats, 'splash', 0.4, 2.2);
-  if (attack.element === 1 && depth === 0) ignite(a, attack, p);
+  if (attack.element === ElementId.Fire && depth === 0) ignite(a, attack, p);
   for (const e of a.foes) {
     if (!attack.budget.left) break;
     if (e.view.hp > 0 && close(e.view, p, r + geometryOf(e.view).radius))
@@ -629,6 +741,10 @@ export function area(a: Arena, attack: Attack, p: Point, radius: number, power: 
   }
   if (!depth) for (const z of a.zones) if (close(p, z.effect, r + 1)) damageZone(a, attack, z, power);
 }
+/**
+ * Jump to the nearest unused living foe strictly within range in metres. Stop when no target
+ * qualifies or the shared budget runs out. Each hop retains 86 percent of the previous power.
+ */
 export function chain(
   a: Arena,
   attack: Attack,
@@ -671,25 +787,7 @@ export function chain(
 
 /** Timers and recurring damage run exactly once per enemy per step. */
 export function ageEnemy(a: Arena, e: EnemyState) {
-  const v = e.view;
-  if (v.hit > 0) v.hit--;
-  if (e.cd > 0) e.cd--;
-  if (e.stunned > 0) e.stunned--;
-  if (e.rooted > 0) e.rooted--;
-  if (e.slow > 0) e.slow--;
-  if (e.wet > 0) e.wet--;
-  if (e.marked > 0) e.marked--;
-  if (e.corrosion > 0) e.corrosion--;
-  if (e.viral > 0) e.viral--;
-  if (e.exposed > 0) e.exposed--;
-  if (e.reveal > 0) e.reveal--;
-  if (e.magnetic > 0) e.magnetic--;
-  if (e.taunt > 0) e.taunt--;
-  if (e.pulls > 0) e.pulls--;
-  if (!e.stunned) v.frozen = false;
-  if (e.until < a.tick) e.chill = 0;
-  if (e.burn > 0 && --e.burn === 0) e.burning = undefined;
-  if (e.poison > 0 && --e.poison === 0) e.poisoned = undefined;
+  tickEnemy(e, a.tick);
   if (a.tick % 20 !== 0) return;
   // Damage over time belongs to the player and tool that applied each
   // status. An unrelated hit must not steal credit or replay a heavy strike.

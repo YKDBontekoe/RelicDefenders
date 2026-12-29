@@ -1,9 +1,10 @@
+import { Dialog } from './common/dialog';
 import { useEffect, useState } from 'preact/hooks';
 import { FingerprintPattern, Pencil, Plus, Trash2 } from 'lucide-preact';
 import { registerPasskey, supportsPasskeys } from '../passkeys';
 import { ask, request, run, snap, toast, updateSession } from '../store';
-import { Button, IconButton, Panel } from './common';
-import { PasswordField } from './password';
+import { Button, IconButton } from './common';
+import { PasswordField } from './common/password';
 
 type Passkey = { id: string; name?: string | null; createdAt?: string | null };
 export type PasskeyEdit = 'new' | Passkey;
@@ -94,40 +95,40 @@ export function PasskeyEditor({ item, close }: { item: PasskeyEdit; close: (upda
       close(true);
     });
   return (
-    <div class="scrim">
-      <Panel class="modal" title={creating ? 'Add passkey' : 'Rename passkey'}>
-        <form
-          class="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save();
-          }}
-        >
-          <p>Choose a name you’ll recognize, such as “Home laptop”.</p>
-          <input
-            aria-label="Passkey name"
-            placeholder="Passkey name"
-            type="text"
-            maxLength={40}
-            autoComplete="off"
-            required
-            value={name}
-            onInput={(e) => rename(e.currentTarget.value)}
-          />
-          {creating && <small>Your device will ask you to confirm.</small>}
-          <div class="row end wrap">
-            <Button onClick={() => close(false)}>Cancel</Button>
-            <Button
-              accent="gold"
-              type="submit"
-              disabled={!name.trim() || (!creating && item.name === name.trim())}
-            >
-              {creating ? 'Create passkey' : 'Save name'}
-            </Button>
-          </div>
-        </form>
-      </Panel>
-    </div>
+    <Dialog title={creating ? 'Add passkey' : 'Rename passkey'}>
+      <form
+        class="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <p>Choose a name you’ll recognize, such as “Home laptop”.</p>
+        <input
+          aria-label="Passkey name"
+          placeholder="Passkey name"
+          type="text"
+          maxLength={40}
+          autoComplete="off"
+          required
+          value={name}
+          onInput={(e) => rename(e.currentTarget.value)}
+        />
+        {creating && <small>Your device will ask you to confirm.</small>}
+        <div class="row end wrap">
+          <Button data-pad-dismiss="" onClick={() => close(false)}>
+            Cancel
+          </Button>
+          <Button
+            accent="gold"
+            type="submit"
+            disabled={!name.trim() || (!creating && item.name === name.trim())}
+          >
+            {creating ? 'Create passkey' : 'Save name'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -149,27 +150,27 @@ export function PasswordEditor({ close }: { close: () => void }) {
       await updateSession();
     });
   return (
-    <div class="scrim">
-      <Panel class="modal" title="Change password">
-        <form
-          class="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save();
-          }}
-        >
-          <p>Use 10–128 characters. Other devices will be signed out.</p>
-          <PasswordField label="Current password" value={current} change={setCurrent} />
-          <PasswordField label="New password" value={password} change={setPassword} newPassword />
-          <PasswordField label="Confirm password" value={confirm} change={setConfirm} newPassword />
-          <div class="row end wrap">
-            <Button onClick={close}>Cancel</Button>
-            <Button accent="gold" type="submit">
-              Save password
-            </Button>
-          </div>
-        </form>
-      </Panel>
-    </div>
+    <Dialog title="Change password">
+      <form
+        class="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <p>Use 10–128 characters. Other devices will be signed out.</p>
+        <PasswordField label="Current password" value={current} change={setCurrent} />
+        <PasswordField label="New password" value={password} change={setPassword} newPassword />
+        <PasswordField label="Confirm password" value={confirm} change={setConfirm} newPassword />
+        <div class="row end wrap">
+          <Button data-pad-dismiss="" onClick={close}>
+            Cancel
+          </Button>
+          <Button accent="gold" type="submit">
+            Save password
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

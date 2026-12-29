@@ -44,7 +44,7 @@
 }
 @media (max-width: 1100px) {
   .partyMain .btn.cta {
-    font-size: 1rem;
+    font-size: var(--text-body);
   }
   .partyScreen .panel {
     padding: 12px;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawEnemy, drawFallen, prepareBestiary } from '../apps/client/render/bestiary';
+import { drawEnemy, drawFallen, prepareBestiary } from '../apps/client/render/bestiary/bestiary';
 import {
   attackStroke,
   marchPivot,
@@ -8,17 +8,17 @@ import {
   fitRoadRamp,
   stepLength,
   stepSpan,
-} from '../apps/client/render/bestiary-motion';
-import { Joint } from '../apps/client/render/bestiary-sculpt';
-import { limb } from '../apps/client/render/bestiary-raiders';
-import { beastLeg } from '../apps/client/render/bestiary-hounds';
-import { drawTower } from '../apps/client/render/fortifications';
-import { exhibitEnemy, exhibitTower } from '../apps/client/render/exhibits';
-import { Director } from '../apps/client/render/camera';
-import { build, at, ID, multiply, T, type M } from '../apps/client/render/sculpt';
-import { DAY, type Stage, type Environment } from '../apps/client/render/pipeline';
+} from '../apps/client/render/bestiary/bestiary-motion';
+import { Joint } from '../apps/client/render/bestiary/bestiary-sculpt';
+import { limb } from '../apps/client/render/bestiary/bestiary-raiders';
+import { beastLeg } from '../apps/client/render/bestiary/bestiary-hounds';
+import { drawTower } from '../apps/client/render/defenses/fortifications';
+import { exhibitEnemy, exhibitTower } from '../apps/client/render/world/exhibits';
+import { Director } from '../apps/client/render/core/camera';
+import { build, at, ID, multiply, T, type M } from '../apps/client/render/core/sculpt';
+import { DAY, type Stage, type Environment } from '../apps/client/render/core/pipeline';
 import { layout, floorAt } from '../packages/content/layout';
-import { enemies, maps, defenses } from '../packages/content';
+import { enemies, enemyById, EnemyId, maps, defenses } from '../packages/content';
 import { sampleFrame, sampleImpact } from './sim.impact.fixture';
 
 // Exercise the same recipes and joint matrices that are submitted to WebGPU.
@@ -73,15 +73,16 @@ function scene(near = true) {
   };
   return { camera, stage, env, stats: () => ({ bottom, top, triangles, keys, poses }) };
 }
+const enemyKinds = enemies.map(({ kind }) => kind);
 void test('enemy silhouettes, training dummy and boss rig heights follow hit volumes at both LODs', () => {
   for (const boss of [false, true])
     for (const near of [false, true]) {
-      const count = boss ? maps.length : enemies.length + 1;
+      const ids = boss ? [...maps.keys()] : [...enemyKinds, EnemyId.TrainingDummy];
       const keys = new Set<string>();
-      for (let id = 0; id < count; id++) {
+      for (const id of ids) {
         const g = scene(near);
         const v = exhibitEnemy(id, boss);
-        const spec = boss ? maps[id] : enemies[id];
+        const spec = boss ? maps[id] : enemyById[id];
         drawEnemy(g.stage, v, g.env, g.camera, { inspect: near });
         const t = g.stats();
         assert.ok(
@@ -92,7 +93,7 @@ void test('enemy silhouettes, training dummy and boss rig heights follow hit vol
         assert.ok(ratio > 0.75 && ratio < 1.38, id + ' height ' + ratio);
         keys.add(t.keys[0]);
       }
-      assert.equal(keys.size, count);
+      assert.equal(keys.size, ids.length);
     }
 });
 void test('all defense tiers and final branches generate bounded chassis and sockets on every surface', () => {
@@ -344,7 +345,7 @@ void test('a hit kicks the chest toward the incoming shot while the legs stay pl
 
 void test('every enemy falls from the last rendered pose and dissolves in its original batch', () => {
   for (const boss of [false, true])
-    for (const id of (boss ? maps : enemies).keys()) {
+    for (const id of boss ? maps.keys() : enemyKinds) {
       const { camera, stage, env, bodies } = responseScene();
       const mob = { ...exhibitEnemy(id, boss), id: 113 + id };
       if (mob.flying) mob.y = 3.2;

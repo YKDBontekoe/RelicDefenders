@@ -1,6 +1,6 @@
 import type { Binding } from '../settings';
 
-export const holdActions = [
+const holdActions = [
   'fire',
   'alt',
   'jump',

@@ -1,11 +1,16 @@
+import { ClassId } from '../content/ids';
 import { inField } from '../content/footprint';
 import { decorBoxes, defenseBox, mapProps } from '../content/props';
 import type { Decoration } from '../progression/types';
-import { defenses, type Surface } from '../content';
+import { defenses, modes, type Surface } from '../content';
 import { waterAt, beneath, floorAt, layout, type Layout, type Point, type Solid } from '../content/layout';
 import { clamp, dist2, distance2 } from './move';
 import type { Player, Snapshot, Tower } from './types';
 
+/**
+ * Proposed mount in metres with yaw in radians. A relocation uses the existing tower’s kind instead
+ * of the active hero’s slot. The surface still needs a geometry check.
+ */
 export interface Placement extends Point {
   yaw: number;
   slot: number;
@@ -13,8 +18,8 @@ export interface Placement extends Point {
   /** Existing defense ID when moving. */
   id?: number;
 }
-export type BuildView = Pick<Snapshot, 'towers' | 'du' | 'objectives' | 'config' | 'phase' | 'map' | 'state'>;
-export const combatReach = 10;
+type BuildView = Pick<Snapshot, 'towers' | 'du' | 'objectives' | 'config' | 'phase' | 'map' | 'state'>;
+const combatReach = 10;
 const epsilon = 0.105;
 function wallFace(scene: Layout, p: Point) {
   let face: { axis: 'x' | 'z'; coordinate: number; normal: number } | undefined;
@@ -63,22 +68,30 @@ export function mountPoint(scene: Layout, hit: Point & { surface?: Surface }, ya
   }
   return p;
 }
+/** Quote whole mana for a valid defense kind. Apply the bounded percentage discount and round up. */
 export const buildPrice = (kind: number, discount = 0) =>
   Math.max(1, Math.ceil(defenses[kind].cost * clamp(1 - discount / 100, 0.35, 1.8)));
+/** Quote the next upgrade in mana using the current tier. The caller enforces the tier limit. */
 export function improveCost(tower: Tower) {
   return Math.ceil(defenses[tower.kind].cost * (0.42 + 0.18 * tower.tier));
 }
+/** Quote mana for missing health using the active class and tower repair bonus. Full HP costs zero. */
 export function repairCost(tower: Tower, player: Player) {
   return Math.ceil(
     ((1 - clamp(tower.hp / tower.maxHp, 0, 1)) *
       defenses[tower.kind].cost *
-      (player.deck[player.active]?.classId === 2 ? 0.28 : 0.4)) /
+      (player.deck[player.active]?.classId === ClassId.Engineer ? 0.28 : 0.4)) /
       clamp(1 + (tower.repair ?? 0) / 100, 0.4, 4),
   );
 }
+/** Refund 80 percent of invested mana, discarding the fractional remainder. */
 export function sellValue(tower: Tower) {
   return Math.floor(tower.spent * 0.8);
 }
+/**
+ * Return the first reason a builder cannot change an existing defense, or null if allowed. Combat
+ * requires the owner to be within ten metres, including elevation.
+ */
 export function validateOperation(view: BuildView, p: Player, t: Tower): string | null {
   if (view.phase !== 'prep' && view.phase !== 'combat' && view.phase !== 'fortress')
     return 'This match has ended.';
@@ -104,7 +117,7 @@ export function validatePlacement(
 ): string | null {
   if (view.phase !== 'prep' && view.phase !== 'combat' && view.phase !== 'fortress')
     return 'This match has ended.';
-  if (view.config.mode === 1) return 'Survival is weapons only.';
+  if (modes[view.config.mode].rules.weaponsOnly) return 'Survival is weapons only.';
   if (p.state !== 'alive') return 'Recover before building.';
   if (![a.x, a.y, a.z, a.yaw].every(Number.isFinite)) return 'Invalid coordinates.';
   const moving = a.id === undefined ? undefined : view.towers.find((t) => t.id === a.id);

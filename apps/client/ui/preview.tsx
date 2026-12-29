@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import type { Lens } from '../render/api';
+import type { Lens } from '../render/core/api';
 
 export const previewBounds = signal<Lens['preview']>();
 

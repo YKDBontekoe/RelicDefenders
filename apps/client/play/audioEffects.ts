@@ -287,10 +287,11 @@ const events: Partial<Record<Effect['kind'], Cue>> = {
   dash: 'wind',
   revive: 'restore',
 };
-// Active skills and pet commands carry their name. Silent construction
-// metadata and ordinary hero swaps use the ambient summon effect instead.
+// Construction and ordinary hero swaps use the ambient summon effect instead.
 export function spellCast(fx: Effect) {
-  return fx.kind === 'bolt' || (fx.kind === 'summon' && !!fx.text);
+  return (
+    fx.kind === 'bolt' || (fx.kind === 'summon' && (fx.cueKind === 'ability' || fx.cueKind === 'companion'))
+  );
 }
 export function soundFor(fx: Effect) {
   // Player trails can include pellets, chain beams or delayed volleys. The

@@ -35,8 +35,8 @@ import {
   X,
   Zap,
 } from 'lucide-preact';
+import { compactPrompt } from '../play/prompts';
 import { weapons } from '../../../packages/content';
-import { castle } from '../../../packages/content/castle';
 import type { Mobility, Player, Snapshot } from '../../../packages/sim/types';
 import { go, pocket } from '../store';
 import { settings } from '../settings';
@@ -236,6 +236,7 @@ function Combat({ p }: { p: Player }) {
 export function TouchControls({ p, exploring }: { p: Player; exploring: boolean }) {
   const info = pocket.value;
   const prompt = interactPrompt.value;
+  const label = prompt ? compactPrompt(prompt) : '';
   const alive = p.state === 'alive';
   const build = building.value;
   return (
@@ -258,18 +259,18 @@ export function TouchControls({ p, exploring }: { p: Player; exploring: boolean 
       {alive &&
         !build &&
         prompt &&
-        (prompt === castle.siegePrompt ? (
-          <Control action="use" label={prompt} onTap={interactOnce}>
+        (prompt.promptKind === 'siege' ? (
+          <Control action="use" label={prompt.prompt} onTap={interactOnce}>
             <Hand />
-            {prompt}
+            {prompt.prompt}
           </Control>
         ) : (
-          <Control hold action="use" label={prompt.split(' · ')[0]}>
+          <Control hold action="use" label={label}>
             <Hand />
-            {prompt.split(' · ')[0]}
+            {label}
           </Control>
         ))}
-      {exploring && settings.value.hints && !info?.prompt && (
+      {exploring && settings.value.hints && !info?.promptKind && (
         <span class="touchHint">Drag to look · Push the stick farther to sprint</span>
       )}
     </>

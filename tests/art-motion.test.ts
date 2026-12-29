@@ -3,11 +3,11 @@ import test from 'node:test';
 import { classes } from '../packages/content';
 import { layout } from '../packages/content/layout';
 import { bodyAt, move } from '../packages/sim/move';
-import { actor, type ActionPose } from '../apps/client/render/actors';
-import { J } from '../apps/client/render/costumes';
-import { Traversal } from '../apps/client/render/locomotion';
-import type { Stage } from '../apps/client/render/pipeline';
-import { at, build, ID, type M } from '../apps/client/render/sculpt';
+import { actor, type ActionPose } from '../apps/client/render/actors/actors';
+import { J } from '../apps/client/render/actors/costumes';
+import { Traversal } from '../apps/client/render/actors/locomotion';
+import type { Stage } from '../apps/client/render/core/pipeline';
+import { at, build, ID, type M } from '../apps/client/render/core/sculpt';
 
 function pose(classId: number, action: ActionPose) {
   let bones: (M | undefined)[] = [];

@@ -1,10 +1,30 @@
 import type { Config, Snapshot, Action } from '../sim/types';
 import type { CampaignAccess, Realm, Inspection } from '../progression/types';
 
-export const protocol = 6;
+/**
+ * Wire compatibility version checked at room admission. Increment for incompatible message changes
+ * and release both peers together.
+ */
+export const protocol = 7;
+/**
+ * Player-selectable mission settings. The server assigns the run ID and seed and resolves Daily
+ * choices.
+ */
 export type RunChoice = Omit<Config, 'seed' | 'runId'>;
+/**
+ * One discrete client command before the sender attaches a request ID. Preserve that ID across
+ * retries.
+ */
 export type Intent = Action extends infer A ? (A extends unknown ? Omit<A, 'requestId'> : never) : never;
+/**
+ * Room discovery and admission policy. The server checks friendship or the invitation when a seat is
+ * requested.
+ */
 export type Visibility = 'public' | 'private' | 'friends';
+/**
+ * Discoverable room summary after visibility filtering. Host is a display name and leader is a player
+ * ID. Keep invitations and private progression out of this view.
+ */
 export interface RoomInfo {
   id: string;
   host: string;
@@ -17,12 +37,20 @@ export interface RoomInfo {
   wave: number;
   visibility: Visibility;
 }
+/**
+ * Pending party travel vote. The yes list contains player IDs and expires is an absolute Unix
+ * timestamp in milliseconds.
+ */
 export interface Proposal {
   by: string;
   choice: RunChoice;
   yes: string[];
   expires: number;
 }
+/**
+ * Member-only room update. Home and voice participants depend on the receiving player’s blocks. Never
+ * publish the invitation in room listings.
+ */
 export interface Party extends RoomInfo {
   /** Absent in normal play. Active missions have no close deadline. */
   maintenance?: { seconds?: number };
@@ -33,6 +61,10 @@ export interface Party extends RoomInfo {
   proposal?: Proposal;
   voice: string[];
 }
+/**
+ * Request to host or join a room. Both the protocol version and shared content revision must match
+ * before the server allocates a seat.
+ */
 export interface Admission {
   version: number;
   content: string;
@@ -42,6 +74,10 @@ export interface Admission {
   room?: string;
   invite?: string;
 }
+/**
+ * Browser-facing account details. The user ID identifies the authentication record, which the server
+ * resolves to a persistent player.
+ */
 export type Session = {
   user: {
     id: string;
@@ -52,15 +88,18 @@ export type Session = {
     twoFactorEnabled?: boolean;
   };
 };
+/**
+ * Caller-specific online contacts and visible rooms. Recheck access when joining because presence can
+ * change between polls.
+ */
 export interface SocialPresence {
   online: string[];
   rooms: RoomInfo[];
 }
-export type VoiceSignal = {
-  to: string;
-  description?: RTCSessionDescriptionInit;
-  candidate?: RTCIceCandidateInit;
-};
+/**
+ * Private settlement summary sent after a checkpoint commits. Count is the number of loot entries in
+ * the reward and key identifies the checkpoint.
+ */
 export interface Receipt {
   key: string;
   result: string;
@@ -71,7 +110,10 @@ export interface Receipt {
   crystals: number;
   valor: number;
 }
-export const roomLimit = (mode: number) => (mode === 7 || mode === 4 ? 8 : 4);
+/**
+ * Fresh default Campaign selection. Each call creates an independent modifier list for the mission
+ * picker.
+ */
 export const startChoice = (): RunChoice => ({
   mode: 0,
   map: 0,

@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Session } from '../../packages/contracts';
 
+/** Private login names use 3–24 ASCII characters and start with a letter. Public names have separate rules. */
 export const usernameFormat = /^[A-Za-z][A-Za-z0-9_]{2,23}$/;
+/** Maximum session age in seconds for managing passkeys. Existing keys still work after this window. */
 export const recentSeconds = 15 * 60;
 const credentials = z.strictObject({
   username: z
@@ -19,92 +21,83 @@ const keyLabel = z
   .max(40)
   .regex(/^[^\p{C}]+$/u);
 const keyId = z.string().min(1).max(128);
-const methods = {
-  GET: new Set([
-    'get-session',
-    'callback/google',
-    'callback/discord',
-    'passkey/generate-register-options',
-    'passkey/generate-authenticate-options',
-    'passkey/list-user-passkeys',
-  ]),
-  POST: new Set([
-    'sign-in/anonymous',
-    'sign-up/username',
-    'sign-in/username',
+const empty = z.strictObject({});
+const password = z.strictObject({ password: z.string().min(1).max(128) });
+const factor = z.strictObject({ code: z.string().min(1).max(128), trustDevice: z.literal(false).optional() });
+// The WebAuthn library verifies the browser's opaque credential response.
+const verification = z.strictObject({ response: z.record(z.string(), z.unknown()) });
+type Access = 'public' | 'linked' | 'recent';
+type Route = { method: 'GET'; access: Access } | { method: 'POST'; access: Access; body: z.ZodType };
+const get = (access: Access = 'public'): Route => ({ method: 'GET', access });
+const post = (body: z.ZodType, access: Access = 'public'): Route => ({ method: 'POST', access, body });
+const routes = new Map<string, Route>([
+  ['get-session', get()],
+  ['callback/google', get()],
+  ['callback/discord', get()],
+  ['passkey/generate-register-options', get('recent')],
+  ['passkey/generate-authenticate-options', get()],
+  ['passkey/list-user-passkeys', get('linked')],
+  ['sign-in/anonymous', post(empty)],
+  ['sign-up/username', post(registration)],
+  ['sign-in/username', post(credentials)],
+  [
     'sign-in/social',
-    'sign-out',
+    post(z.strictObject({ provider: z.enum(['google', 'discord']), callbackURL: z.url().max(4096) })),
+  ],
+  ['sign-out', post(empty)],
+  [
     'change-password',
-    'two-factor/enable',
-    'two-factor/disable',
-    'two-factor/verify-totp',
-    'two-factor/verify-backup-code',
-    'passkey/verify-registration',
-    'passkey/verify-authentication',
-    'passkey/delete-passkey',
-    'passkey/update-passkey',
-  ]),
-};
-const recent = new Set([
-  'passkey/generate-register-options',
-  'passkey/verify-registration',
-  'passkey/delete-passkey',
-  'passkey/update-passkey',
+    post(
+      z
+        .strictObject({
+          currentPassword: password.shape.password,
+          newPassword: credentials.shape.password,
+          revokeOtherSessions: z.literal(true).optional(),
+        })
+        .transform((data) => ({ ...data, revokeOtherSessions: true })),
+      'linked',
+    ),
+  ],
+  ['two-factor/enable', post(password, 'linked')],
+  ['two-factor/disable', post(password, 'linked')],
+  ['two-factor/verify-totp', post(factor)],
+  ['two-factor/verify-backup-code', post(factor)],
+  ['passkey/verify-registration', post(verification.extend({ name: keyLabel }), 'recent')],
+  ['passkey/verify-authentication', post(verification)],
+  ['passkey/delete-passkey', post(z.strictObject({ id: keyId }), 'recent')],
+  ['passkey/update-passkey', post(z.strictObject({ id: keyId, name: keyLabel }), 'recent')],
 ]);
+/** Match the exact method and account path before passing a request to the authentication provider. */
 export function permitted(method: string, path: string) {
-  return (method === 'GET' || method === 'POST') && methods[method].has(path);
+  return routes.get(path)?.method === method;
 }
+/** Require an upgraded identity for account management. Unknown paths fail closed. */
 export function linkedOnly(path: string) {
-  return (
-    recent.has(path) ||
-    path === 'passkey/list-user-passkeys' ||
-    path === 'change-password' ||
-    path === 'two-factor/enable' ||
-    path === 'two-factor/disable'
-  );
+  return routes.get(path)?.access !== 'public';
 }
+/** Reject sensitive key changes at or beyond the freshness window measured from session creation. */
 export function needsRecent(path: string, createdAt: Date) {
-  return recent.has(path) && Date.now() - createdAt.getTime() >= recentSeconds * 1000;
+  return routes.get(path)?.access === 'recent' && Date.now() - createdAt.getTime() >= recentSeconds * 1000;
 }
 
-// Better Auth's credential store requires a unique internal address. It never
-// receives a player's address, and no mail endpoint or mail service is exposed.
-export function authRequest(path: string, data: unknown, randomName: () => string) {
-  switch (path) {
-    case 'sign-up/username': {
-      const { linkGuest, ...login } = registration.parse(data);
-      return {
-        path: 'sign-up/email',
-        linkGuest,
-        data: { ...login, name: randomName(), email: randomUUID() + '@account.invalid' },
-      };
-    }
-    case 'sign-in/username':
-      return { path, data: credentials.parse(data) };
-    case 'change-password':
-      return {
-        path,
-        data: {
-          ...z
-            .object({ currentPassword: z.string().max(128), newPassword: credentials.shape.password })
-            .parse(data),
-          revokeOtherSessions: true,
-        },
-      };
-    case 'passkey/verify-registration':
-      return {
-        path,
-        data: z.strictObject({ name: keyLabel, response: z.record(z.string(), z.unknown()) }).parse(data),
-      };
-    case 'passkey/update-passkey':
-      return { path, data: z.strictObject({ name: keyLabel, id: keyId }).parse(data) };
-    case 'passkey/delete-passkey':
-      return { path, data: z.strictObject({ id: keyId }).parse(data) };
-    case 'two-factor/enable':
-      return { path, data: z.strictObject({ password: z.string().max(128) }).parse(data) };
-    default:
-      return { path, data };
+/** Parse the route body before forwarding it. Registration creates an internal address and keeps guest intent local. Invalid fields throw a validation error. */
+export function authRequest(
+  path: string,
+  data: unknown,
+  randomName: () => string,
+): { path: string; data: unknown; linkGuest?: boolean } {
+  const route = routes.get(path);
+  if (!route) throw Error('Unknown account route');
+  if (route.method === 'GET') return { path, data: undefined };
+  if (path === 'sign-up/username') {
+    const { linkGuest, ...login } = registration.parse(data);
+    return {
+      path: 'sign-up/email',
+      linkGuest,
+      data: { ...login, name: randomName(), email: randomUUID() + '@account.invalid' },
+    };
   }
+  return { path, data: route.body.parse(data) };
 }
 
 const identity = z.object({
@@ -119,8 +112,7 @@ const passkeyInfo = z.object({ id: keyId, name: z.string().nullish(), createdAt:
 type AccountName = Pick<Session['user'], 'username' | 'displayUsername' | 'name'>;
 const accountLabel = (u: AccountName) => u.displayUsername || u.username || u.name;
 
-// Sessions are transported solely in HTTP-only cookies. Keep library account
-// fields, internal addresses and credentials out of the game's JSON responses.
+/** Project provider JSON onto the allowed browser fields. Keep session tokens, credential IDs and internal addresses out of account responses. */
 export function authResponse(path: string, value: unknown, current?: AccountName) {
   if (path === 'passkey/list-user-passkeys') return z.array(passkeyInfo).parse(value);
   if (path === 'passkey/generate-authenticate-options') return value;

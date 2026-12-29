@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { indoorMaps, indoorSiege, maps } from '../packages/content';
-import { Paving, pavingFor } from '../apps/client/render/terrain-shader';
+import { Paving, pavingFor } from '../apps/client/render/core/terrain-shader';
 import { sampleFrame } from './sim.impact.fixture';
 
 await test('Interior paving matches Scout, including quartz in the crypt instead of quarry shale', () => {

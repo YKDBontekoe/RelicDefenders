@@ -99,7 +99,7 @@
   justify-content: flex-start;
   font-size: 1.14rem;
   letter-spacing: 0.008em;
-  text-shadow: 0 1px 5px #000;
+  text-shadow: 0 1px 5px var(--black);
   font-weight: 510;
   padding: 0.76rem 1.3rem;
   border-block: 1px solid transparent;
@@ -193,7 +193,7 @@
     gap: 2.7vh;
   }
   .answers button {
-    font-size: 1.08rem;
+    font-size: var(--text-lead);
   }
   .answers button.serviceChoice {
     font-size: 1.66rem;
@@ -287,7 +287,7 @@
 .lookHint {
   font-size: 0.98em;
   font-weight: 555;
-  text-shadow: 0 1px 4px #030817;
+  text-shadow: 0 1px 4px var(--midnight);
 }
 .courtyardControls kbd {
   font-size: 0.91em;

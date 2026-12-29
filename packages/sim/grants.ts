@@ -1,0 +1,81 @@
+import type { Config } from './schemas';
+
+/** Server-authoritative roll request. Actual item construction belongs to progression. */
+export interface Loot {
+  id: string;
+  seed: number;
+  /** -1 ordinary, 0-9 specific boss */
+  boss: number;
+  /** Additional rarity weight in percent. */
+  bonus: number;
+  wave: number;
+  map: number;
+  /** Eligibility for restricted trades. */
+  party: string[];
+}
+/**
+ * One player’s grant for an idempotent settlement. Keep the key and original rolls on retry.
+ * Currency and XP are incremental. The report spans the run. `seconds` is combat time rounded up.
+ */
+export interface Reward {
+  /** Unique settlement key within player and run. */
+  key: string;
+  playerId: string;
+  config: Config;
+  wave: number;
+  result: 'pickup' | 'checkpoint' | 'extract' | 'defeat' | 'victory' | 'leave';
+  loot: Loot[];
+  /** Explicitly retained by the player. Preserve the item through auto-salvage. */
+  protectedId?: string;
+  xp: number;
+  gold: number;
+  essence: number;
+  crystals: number;
+  valor: number;
+  /** Incremental credit since last bank, keyed by zero-based catalog ID. */
+  weapons: Record<number, number>;
+  defenses: Record<number, number>;
+  kills: Record<number, number>;
+  bosses: number[];
+  secrets: number[];
+  /** Hero IDs eligible for deck XP. */
+  heroes: string[];
+  /** Whole-run stats, for records at run end. */
+  stats: Report;
+  seconds: number;
+  partySize: number;
+}
+/** One builder’s totals by defense kind. `spent` tracks mana and `control` counts ticks. */
+export interface DefenseReport {
+  kind: number;
+  placed: number;
+  spent: number;
+  damage: number;
+  kills: number;
+  repairs: number;
+  healing: number;
+  /** Damage added or prevented for teammates and allied defenses. */
+  assists?: number;
+  /** Newly applied crowd control in ticks. */
+  control?: number;
+}
+/**
+ * Run totals for one player. Direct and defense damage occupy separate timeline columns. Boss damage
+ * can overlap either column, so adding it again would double count hits.
+ */
+export interface Report {
+  /** All deployed defenses, including those sold, destroyed or left in an earlier region. */
+  deployments?: DefenseReport[];
+  damage: number;
+  defenseDamage: number;
+  bossDamage: number;
+  support: number;
+  control: number;
+  repairs: number;
+  crits: number;
+  kills: number;
+  deaths: number;
+  revives: number;
+  /** 10-second buckets with personal and defense damage. */
+  timeline: [number, number][];
+}

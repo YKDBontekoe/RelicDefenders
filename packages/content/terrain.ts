@@ -283,4 +283,5 @@ export function terrain(scene: Layout, seed: number, map: number, state: number)
     },
   };
 }
+/** Map-authoring operations bound to one mutable layout. Coordinates and extents use world metres. */
 export type Terrain = ReturnType<typeof terrain>;

@@ -19,7 +19,7 @@
   align-self: center;
   font-size: max(13px, min(1.04vw, 1.99vh));
   color: #fff3da;
-  text-shadow: 0 2px 6px #000;
+  text-shadow: 0 2px 6px var(--black);
   min-height: 40px;
   padding-block: 0.45rem;
 }
@@ -56,7 +56,7 @@
   color: var(--soft);
 }
 .accountPasskeys {
-  padding: 1rem;
+  padding: var(--space-4);
   background: linear-gradient(110deg, #6eadae19, #0b1c2b54);
   border-left: 2px solid #82eddd99;
 }
@@ -73,7 +73,7 @@
   border-top: 1px solid var(--line);
   padding-top: 0.65rem;
   margin-top: 0.7rem;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 .passkeyRow b {
   overflow-wrap: anywhere;
@@ -102,7 +102,7 @@
     font-size: 1.54rem;
   }
   .accountPasskeys {
-    padding: 0.75rem;
+    padding: var(--space-3);
   }
 }
 @media (max-height: 371px) and (orientation: landscape) {

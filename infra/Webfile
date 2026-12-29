@@ -6,6 +6,11 @@
 
 :8080 {
 	root * /srv
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://{http.request.hostport}; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'"
+		Cross-Origin-Resource-Policy same-origin
+		Cross-Origin-Opener-Policy same-origin
+	}
 	@hashed path /assets/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	@mutable not path /assets/*

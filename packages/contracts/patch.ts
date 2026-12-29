@@ -12,10 +12,18 @@ interface Edit {
   size?: number;
   reuse?: number[];
 }
+/**
+ * Public snapshot edits relative to a specific simulation tick. A different baseline requires
+ * resynchronization.
+ */
 export interface Patch {
   from: number;
   fields: Edit;
 }
+/**
+ * Edits for one recipient’s ordered private stream. Keep a separate baseline per player and reset it
+ * on reconnect or map change.
+ */
 export type PrivatePatch = Edit;
 type Fields = Record<string, unknown>;
 const object = (value: unknown): value is Fields => value != null && typeof value === 'object';
@@ -108,15 +116,28 @@ function merge<T extends object>(before: T, edit: Edit): T {
   return result as T;
 }
 
+/**
+ * Compare two snapshots of the same world. The result always names the previous tick, even when there
+ * are no field edits.
+ */
 export function delta(before: Snapshot, after: Snapshot): Patch {
   return { from: before.tick, fields: diff(before, after) ?? {} };
 }
+/**
+ * Return a new snapshot sharing unchanged subtrees. Returns null on a tick mismatch and throws if a
+ * nested edit has no baseline.
+ */
 export function applyDelta(before: Snapshot, patch: Patch): Snapshot | null {
   return patch.from === before.tick ? merge(before, patch.fields) : null;
 }
+/** Compare successive private states for the same recipient. A null result means no message is needed. */
 export function privateDelta(before: PrivateState, after: PrivateState): PrivatePatch | null {
   return diff(before, after) ?? null;
 }
+/**
+ * Apply a trusted private patch to that player’s previous state without mutating it. Missing nested
+ * baselines throw and require a fresh full state.
+ */
 export function applyPrivateDelta(before: PrivateState, patch: PrivatePatch): PrivateState {
   return merge(before, patch);
 }

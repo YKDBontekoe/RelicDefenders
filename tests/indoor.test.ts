@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { battlefield, indoorMaps, indoorSiege, maps } from '../packages/content';
+import { battlefield, enemies, indoorMaps, indoorSiege, maps } from '../packages/content';
 import { floorSections, inField } from '../packages/content/footprint';
 import { approachHeight, layout, waterAt, type Layout, type Point } from '../packages/content/layout';
 import { campaignAccess, campaignLock, applyReward } from '../packages/progression';
@@ -62,7 +62,10 @@ void test('indoor wave forecasts and both regular and cache boss packs use the r
         assert.ok(troops.every((v) => site.roster.includes(v.kind)));
         assert.deepEqual(
           a.world.forecast,
-          Array.from({ length: 20 }, (_, i) => troops.filter((v) => v.kind === i).length),
+          Array.from(
+            { length: Math.max(...enemies.map((e) => e.kind)) + 1 },
+            (_, i) => troops.filter((v) => v.kind === i).length,
+          ),
         );
         assert.equal(a.world.bossCount, wave === 4 ? 2 : 0);
       }

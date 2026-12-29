@@ -2,7 +2,7 @@ import type { Point } from '../../../packages/content/layout';
 import type { Player, Snapshot } from '../../../packages/sim/types';
 import { dist2 } from '../../../packages/sim/move';
 
-export type Bearing = { x: number; y: number; angle: number };
+type Bearing = { x: number; y: number; angle: number };
 export function bearing(
   player: Pick<Player, 'x' | 'z' | 'yaw'>,
   target: Pick<Point, 'x' | 'z'>,

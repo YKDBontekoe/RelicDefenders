@@ -1,0 +1,57 @@
+.journal .journalAwards {
+  gap: 0.4rem;
+}
+.journalAwards > div {
+  border: 1px solid #47597670;
+  background: #0c1327ae;
+  border-radius: 3px;
+  padding: 0.52rem 0.55rem;
+}
+.journalAwards .earned {
+  border-color: #d4ad67a1;
+  color: #ffdd92;
+  background: #58432d66;
+}
+.journalAwards small {
+  font-size: 0.84rem;
+  margin-bottom: 0.17rem;
+}
+.journalAwards b {
+  font-family: var(--cond);
+  font-size: 1.04rem;
+}
+.journal .journalColumns {
+  grid-template-columns: minmax(16rem, 0.7fr) minmax(24rem, 1.35fr) minmax(20rem, 1fr);
+}
+.journal .journalChallenge {
+  padding: var(--space-4);
+}
+.journal .journalChallenge h3 {
+  overflow-wrap: anywhere;
+}
+.journalChallenge .row > small {
+  flex: none;
+}
+.journalChallenge .bar {
+  height: 0.45rem;
+}
+.journalChallenge.complete {
+  border-color: #d3ad7280;
+}
+.journal .journalChallenge.complete .journalIcon {
+  background: linear-gradient(155deg, #896522, #442e19);
+  border-color: #e4b85e;
+  box-shadow: 0 0 0.65rem #f7bd4c33;
+}
+.journalReward {
+  padding: 0.95rem;
+  background: linear-gradient(130deg, #403147bc, #191b31a6);
+  border: 1px solid #dcb7715c;
+  border-radius: 4px;
+}
+.journalReward h3 {
+  color: var(--gold);
+}
+.journalReward .money {
+  flex-wrap: wrap;
+}

@@ -1,9 +1,9 @@
 /** Compare all 24 defenses at one scale, using the same poses and lighting
  * as the in-game inspection screen. Choose grown or back to see variations. */
-import { makePipeline } from '../../apps/client/render/pipeline';
-import { NIGHT } from '../../apps/client/render/regions';
-import { Director } from '../../apps/client/render/camera';
-import { showHero } from '../../apps/client/render/menus';
+import { makePipeline } from '../../apps/client/render/core/pipeline';
+import { NIGHT } from '../../apps/client/render/world/regions';
+import { Director } from '../../apps/client/render/core/camera';
+import { showHero } from '../../apps/client/render/core/menus';
 
 import { defenses } from '../../packages/content';
 

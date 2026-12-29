@@ -1,3 +1,4 @@
+import { registerActions } from '../packages/progression/dispatch';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classes, maps, pets, weapons } from '../packages/content';
@@ -41,14 +42,13 @@ import {
   toLoadout,
   tradeRule,
   uniqueChance,
-  uniqueOffset,
   uniques,
   updateCollection,
   validateProgression,
   xpRequired,
 } from '../packages/progression';
 import type { Appearance, CraftAction } from '../packages/progression';
-import { parseAction, parseSocial } from '../packages/db/validation';
+import { parseAction, parseSocial, requiredStation } from '../packages/db/validation';
 import { drop, fixture, reward } from './progress.fixture';
 
 void test('all skill paths are reachable and alter the active build in their scope', () => {
@@ -236,7 +236,7 @@ void test('each rarity, gear slot, weapon and boss has a valid roll and publishe
     const item = previewLoot(p, drop(p, { boss: i, map: i }), 6);
     assert.equal(item.name, uniques[i].name);
     assert.equal(item.unique, i);
-    assert.equal(item.effects[0], uniqueOffset + i);
+    assert.equal(item.effects[0], 12 + i);
     assert.ok(item.tier >= 4);
     assert.ok(codex.find((c) => c.id === 'Uniques-' + i)?.source.includes(map.boss));
     applyReward(p, reward(p, { loot: [drop(p, { boss: i, map: i })] }), ctx);
@@ -488,4 +488,32 @@ void test('strict request validation rejects arbitrary identity, credit, negativ
     { type: 'list', offer: { material: 0, quantity: -10 }, price: 42 },
   ])
     assert.throws(() => parseSocial(raw));
+});
+
+void test('station rules follow the validated routes, including portable salvage', () => {
+  for (const type of ['lock', 'craft']) assert.equal(requiredStation('act', { type }), 'smith');
+  assert.equal(requiredStation('act', { type: 'craft', op: 'salvage' }), undefined);
+  for (const type of ['buy', 'shop']) assert.equal(requiredStation('act', { type }), 'market');
+  for (const type of ['list', 'bid', 'order', 'purchase', 'withdraw'])
+    assert.equal(requiredStation('social', { type }), 'market');
+  for (const type of ['trade', 'confirm', 'cancel', 'message', 'offer'])
+    assert.equal(requiredStation('social', { type }), undefined);
+  for (const type of ['toString', '__proto__', 'constructor', 'unknown']) {
+    assert.throws(() => parseAction({ type }));
+    assert.throws(() => parseSocial({ type }));
+  }
+});
+
+void test('action dispatch accepts only own registrations before mutating a profile', () => {
+  const handlers: Record<string, () => number> = { listed: () => 1 };
+  const actionHandler = registerActions(handlers);
+  assert.equal(actionHandler('listed')(), 1);
+  const { act, p } = fixture();
+  const before = structuredClone(p);
+  for (const type of ['toString', '__proto__', 'constructor', 'unknown']) {
+    assert.throws(() => actionHandler(type), /Unknown action/);
+    // Exercise the runtime check independently of the strict request parser.
+    assert.throws(() => act({ type } as Parameters<typeof act>[0]), /Unknown action/);
+  }
+  assert.deepEqual(p, before);
 });

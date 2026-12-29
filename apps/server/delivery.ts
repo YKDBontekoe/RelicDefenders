@@ -1,0 +1,116 @@
+import { wireProfile } from '../../packages/db/profiles';
+import type { Client } from '@colyseus/core';
+import { encode } from '@msgpack/msgpack';
+import { delta, privateDelta } from '../../packages/contracts/patch';
+import type { Mission } from '../../packages/sim';
+import type { Snapshot } from '../../packages/sim/types';
+import type { Member } from './registry';
+import { metrics } from './metrics';
+
+/** Control messages and private updates count application bytes only. A transport failure never retries a committed transaction. */
+export function sendMessage(client: Client, type: string, payload: unknown): boolean {
+  try {
+    client.send(type, payload);
+    metrics.sent(
+      type === 'profile' || type === 'receipt' ? 'private' : 'control',
+      encode(payload).byteLength,
+    );
+    return true;
+  } catch {
+    metrics.deliveryFailures++;
+    return false;
+  }
+}
+
+/** Own keyframe requests and per-viewer replication for one room. Full frames reset the private baseline too. */
+export class Delivery {
+  private full = new Set<Client>();
+  private resync = new Set<Client>();
+
+  constructor(
+    private readonly members: Map<string, Member>,
+    private readonly party: (c: Client) => void,
+    private readonly blocked: (id: string) => boolean,
+  ) {}
+  get needsFrame() {
+    return this.full.size > 0;
+  }
+  keyframe(c: Client) {
+    this.full.add(c);
+  }
+  forget(c: Client) {
+    this.full.delete(c);
+    this.resync.delete(c);
+  }
+  request(c: Client) {
+    const member = this.members.get(c.userData);
+    const now = Date.now();
+    if (!member || member.client !== c || this.resync.has(c) || now - (member.lastResync ?? 0) < 250) return;
+    member.lastResync = now;
+    metrics.resyncs++;
+    this.full.add(c);
+    this.resync.add(c);
+  }
+  private sendFrame(client: Client, type: 's' | 'd' | 'p' | 'q', bytes: Uint8Array) {
+    try {
+      client.sendBytes(type, bytes);
+      metrics.sent(type === 's' || type === 'd' ? 'public' : 'private', bytes.byteLength);
+      return true;
+    } catch {
+      metrics.deliveryFailures++;
+      this.full.add(client);
+      return false;
+    }
+  }
+  deliver(m: Member) {
+    const c = m.client;
+    if (!c || m.pending) return false;
+    // One authoritative profile covers every ordered receipt since the last frame.
+    if (m.dirty) {
+      if (!sendMessage(c, 'profile', wireProfile(m.profile))) return false;
+      m.dirty = false;
+    }
+    while (m.receipts.length) {
+      if (!sendMessage(c, 'receipt', m.receipts[0])) return false;
+      m.receipts.shift();
+    }
+    return true;
+  }
+
+  patch(tick: number, sim: Mission, current: Snapshot, prev: Snapshot | undefined, end: boolean) {
+    const complete =
+      !prev || tick % 300 === 0 || (end && prev?.phase !== current.phase) || prev.map !== current.map;
+    let keyframe: Uint8Array | undefined;
+    const update = !complete ? encode(delta(prev, current)) : undefined;
+    for (const [id, m] of this.members) {
+      const c = m.client;
+      if (!c) continue;
+      if (this.resync.delete(c)) this.party(c);
+      if (!m.pending && !this.deliver(m)) {
+        this.full.add(c);
+        continue;
+      }
+      const full = this.full.delete(c) || !update;
+      const bytes = full ? (keyframe ??= encode(current)) : update;
+      if (!this.sendFrame(c, full ? 's' : 'd', bytes)) continue;
+      if (full) m.previous = undefined;
+
+      this.privateFrame(id, m, c, sim);
+    }
+    metrics.patches++;
+  }
+  private privateFrame(id: string, m: Member, c: Client, sim: Mission) {
+    const state = sim.privateState(id);
+    // Keep movement, NPC prompts and ability costs live through an outage.
+    // Only a committed roll can increase the recipient's secured totals.
+    if (m.pending || this.blocked(id)) {
+      state.banked = m.confirmed?.banked ?? [];
+      state.secured = m.confirmed?.secured;
+    } else {
+      m.confirmed = { banked: state.banked, secured: state.secured };
+    }
+    const change = m.previous ? privateDelta(m.previous, state) : state;
+    if (change && !this.sendFrame(c, m.previous ? 'q' : 'p', encode(change))) return;
+    m.previous = state;
+  }
+}

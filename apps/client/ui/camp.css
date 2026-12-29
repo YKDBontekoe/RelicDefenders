@@ -1,34 +1,8 @@
-.campPins,
-.worldPins {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.campPins button,
-.worldPins button {
-  pointer-events: auto;
-}
 .campl,
 .campr,
-.worldRail,
 .details {
   position: relative;
   z-index: 2;
-}
-.centerTrack {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  text-align: center;
-  flex: 1;
-}
-.centerTrack > small {
-  padding: 0.55rem 2rem;
-  background: linear-gradient(90deg, transparent, #06101ece 20% 80%, transparent);
-  color: #f6ead7;
-  letter-spacing: 0.04em;
-  text-shadow: 0 1px 5px #020916;
 }
 .classes {
   display: grid;
@@ -72,13 +46,6 @@
   border-color: #ebcb9b62;
   border-radius: 1px;
 }
-.listrow[aria-pressed='true'],
-.selectable[aria-pressed='true'] {
-  border-color: #f6d3958a;
-  color: var(--gold);
-  background: linear-gradient(115deg, #dbb37638, #efcf9314);
-  box-shadow: inset 0 1px #fff1;
-}
 .creation {
   background: linear-gradient(90deg, #050c18bb, transparent 36% 63%, #03071257);
 }
@@ -98,7 +65,7 @@
   border: 0;
   box-shadow: none;
   padding: 1.04rem 0;
-  text-shadow: 0 2px 6px #030817;
+  text-shadow: 0 2px 6px var(--midnight);
 }
 .originClass .scroll {
   gap: 1.05rem;
@@ -113,7 +80,7 @@
   animation: appear 0.28s var(--ease);
 }
 .classVitals {
-  gap: 1.5rem;
+  gap: var(--space-6);
   font-size: 1.07rem;
   font-weight: 555;
 }
@@ -130,7 +97,7 @@
 .originClass .classLabel {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
   margin-top: 1.25rem;
 }
 .classLabel:after {
@@ -160,7 +127,7 @@
   font-weight: 585;
 }
 .startingDefenses {
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .startingDefenses .art {
   width: 3.58rem;
@@ -191,9 +158,9 @@
 .portraitToggle {
   gap: 0.59rem;
   position: relative;
-  font-size: 0.94rem;
+  font-size: var(--text-label);
   border-left: 1px solid var(--line);
-  padding-left: 1rem;
+  padding-left: var(--space-4);
   padding-right: 0.88rem;
 }
 .portraitToggle[aria-pressed='true'] {
@@ -227,7 +194,7 @@
   animation: appear 0.24s var(--ease);
 }
 .styling .step {
-  gap: 0.5rem;
+  gap: var(--space-2);
   grid-template-columns: 1fr 2.15rem minmax(7.7rem, 1.06fr) 2.15rem;
 }
 .styling .step b {
@@ -356,18 +323,6 @@
   height: 1.37em;
   width: 1.37em;
 }
-.money > .gold svg {
-  color: #f3c878;
-}
-.money > .crystals svg {
-  color: #84dcd9;
-}
-.money > .essence svg {
-  color: #c3a0ff;
-}
-.money > .valor svg {
-  color: #ff9883;
-}
 .accountBadge {
   text-align: right;
   gap: 1.05rem;
@@ -431,7 +386,7 @@
   justify-content: flex-start;
   gap: 1.22rem;
   position: relative;
-  text-shadow: 0 2px 6px #030817;
+  text-shadow: 0 2px 6px var(--midnight);
   text-align: left;
   color: #f9f4e9;
 }
@@ -556,7 +511,7 @@
   bottom: 0;
 }
 .campl kbd {
-  font: 520 0.85rem/1.4 var(--cond);
+  font: 520 var(--text-caption)/1.4 var(--cond);
   color: #e5d7bfcc;
   background: none;
   border: 1px solid #ebd5ac55;
@@ -626,7 +581,7 @@
   border-radius: 0;
   border: none;
   transition: transform 0.72s var(--ease);
-  mask-image: linear-gradient(#000 12%, #000c 51%, transparent);
+  mask-image: linear-gradient(var(--black) 12%, #000c 51%, transparent);
 }
 .eventTile:is(:hover, :focus-visible) .art {
   transform: scale(1.055);
@@ -659,7 +614,7 @@
   font: 500 clamp(26px, min(2.28vw, 3.94vh), 54px)/1.23 var(--serif);
 }
 .eventCopy .row {
-  font-size: 1rem;
+  font-size: var(--text-body);
   color: var(--gold);
 }
 .eventCopy .row svg {
@@ -821,10 +776,10 @@
   height: 1.23em;
   color: #ffe7b6;
   fill: #ab762a;
-  filter: drop-shadow(0 1px 3px #030816);
+  filter: drop-shadow(0 1px 3px var(--night));
 }
 .addHero {
-  font-size: 0.94rem;
+  font-size: var(--text-label);
   font-weight: 540;
   letter-spacing: 0.03em;
   color: #e0d9ce;
@@ -913,16 +868,6 @@
   width: 1.39rem;
   height: 1.39rem;
 }
-.listrow,
-.selectable {
-  border: 1px solid #ecf2ff1e;
-  background: #adcbf00a;
-  text-align: left;
-  justify-content: flex-start;
-  padding: 0.75rem;
-  gap: 0.75rem;
-  border-radius: 2px;
-}
 .rosterMember {
   display: flex;
   padding-block: 0.52rem;
@@ -958,7 +903,7 @@
   font-size: 0.95rem;
 }
 .rosterKit .row small {
-  font-size: 0.94rem;
+  font-size: var(--text-label);
 }
 @media (max-height: 610px) {
   .rosterKit {
@@ -967,10 +912,6 @@
   .rosterKit p {
     display: none;
   }
-}
-.listrow:hover,
-.selectable:hover {
-  background: #abc1ed16;
 }
 @media (max-height: 820px) {
   .originClass .scroll {
@@ -986,7 +927,7 @@
     padding: 0.49rem 0;
   }
   .creation .heroform {
-    gap: 0.75rem;
+    gap: var(--space-3);
     padding: 1.45rem;
   }
   .heroform .styling {
@@ -1023,7 +964,7 @@
     margin: auto;
   }
   .originClass .scroll {
-    padding-bottom: 0.5rem;
+    padding-bottom: var(--space-2);
   }
 }
 @media (max-height: 760px) {
@@ -1044,7 +985,7 @@
     gap: 0.48rem;
   }
   .rightActions .money {
-    gap: 1rem;
+    gap: var(--space-4);
     padding-right: 1.32rem;
   }
   .rightActions {
@@ -1060,7 +1001,7 @@
     padding-inline: 4.15vw;
   }
   .friendsButton {
-    font-size: 1rem;
+    font-size: var(--text-body);
   }
   .campnav {
     padding-block: 0.8vh;
@@ -1085,7 +1026,7 @@
     padding-bottom: 0.8vh;
   }
   .campFooter button {
-    font-size: 0.9rem;
+    font-size: var(--text-small);
   }
   .campJournal {
     overflow-y: auto;

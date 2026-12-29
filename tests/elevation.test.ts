@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { footing } from '../apps/client/render/defense-site';
-import { cameraReach, castSolid } from '../apps/client/render/camera';
-import { type V } from '../apps/client/render/sculpt';
+import { footing } from '../apps/client/render/defenses/defense-site';
+import { cameraReach, castSolid } from '../apps/client/render/core/camera';
+import { type V } from '../apps/client/render/core/sculpt';
 import { approachHeight, floorAt, gradient, groundAt, layout, point } from '../packages/content/layout';
 import { terrain } from '../packages/content/terrain';
 import { runEnemies } from '../packages/sim/ai';

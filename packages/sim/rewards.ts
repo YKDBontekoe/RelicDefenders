@@ -1,3 +1,5 @@
+import { modes } from '../content';
+import { ModifierId } from '../content/ids';
 import {
   at,
   defenseReport,
@@ -23,6 +25,10 @@ function rollId(a: Arena, n: number) {
   const suffix = ((parseInt(text.slice(24), 16) + n) >>> 0).toString(16).padStart(8, '0');
   return a.config.runId.slice(0, -8) + suffix;
 }
+/**
+ * Consume one draw from this seat’s loot stream. Record the wave, region and eligible party at drop
+ * time. Extra adds percentage points to the rarity bonus.
+ */
 export function rollLoot(a: Arena, m: Member, boss = -1, extra = 0): Loot {
   const serial = a.uid();
   return {
@@ -69,6 +75,10 @@ function bank(a: Arena, m: Member, result: Reward['result'], loot: Loot[]) {
   // Older receipts are in durable inventory and no longer needed in room patches.
   if (m.data.banked.length > 96) m.data.banked.splice(0, m.data.banked.length - 96);
 }
+/**
+ * Credit a cache once per seat and location. Training banks the discovery immediately. Combat holds
+ * it for wave completion. Return false on a repeat visit.
+ */
 export function foundSecret(a: Arena, m: Member, index: number) {
   const key = a.training ? index : a.world.map * 10 + index;
   if (m.secrets.has(key)) return false;
@@ -78,11 +88,15 @@ export function foundSecret(a: Arena, m: Member, index: number) {
     bank(a, m, 'pickup', []);
   } else {
     m.pendingCaches++;
-    if (a.mode !== 1) m.view.mana += 40;
+    if (!a.activity.rules.weaponsOnly) m.view.mana += 40;
     a.announce('A sealed cache answers. An echo stirs beyond the gate.');
   }
   return true;
 }
+/**
+ * Collect a private drop within 3.5 metres. Bank safe pickups or hold risky ones for settlement.
+ * Return null on success or a message if the drop is unavailable or too far away.
+ */
 export function claim(a: Arena, m: Member, id: string): string | null {
   const i = m.data.drops.findIndex((d) => d.loot.id === id);
   if (i < 0) return 'This drop is unavailable.';
@@ -93,6 +107,10 @@ export function claim(a: Arena, m: Member, id: string): string | null {
   else bank(a, m, 'pickup', [drop.loot]);
   return null;
 }
+/**
+ * Move loss protection to one collected at-risk roll. Return a rejection without changing the
+ * selection for a safe activity or unknown item, otherwise return null.
+ */
 export function protect(a: Arena, m: Member, id: string) {
   if (!a.risk) return 'This activity already secures your rewards.';
   if (!m.data.risk.some((l) => l.id === id)) return 'Collect that item before protecting it.';
@@ -133,11 +151,12 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
   const worth = boss ? 42 : foe.elite ? 5 : 1;
   // Preserve a modest co-op bonus while offsetting extra spawns in larger parties.
   const share = boss ? 1 : Math.pow(1 + 0.23 * (a.playersAtStart - 1), -0.72);
-  const mana = ((boss ? 40 : foe.elite ? 11 : 4) / group) * (a.has(1) ? 0.7 : 1);
-  if (a.mode !== 1) a.fx('mana', at(foe, 0.7), 0.4, 11, { to: at(caster.view, 0.9) });
+  const mana = ((boss ? 40 : foe.elite ? 11 : 4) / group) * (a.has(ModifierId.Drought) ? 0.7 : 1);
+  if (!a.activity.rules.weaponsOnly) a.fx('mana', at(foe, 0.7), 0.4, 11, { to: at(caster.view, 0.9) });
   for (const m of a.members.values()) {
     if (!inPlay(m)) continue;
-    if (a.mode !== 1) m.view.mana += Math.max(1, Math.round(mana * bonus(buildOf(m).stats ?? {}, 'mana')));
+    if (!a.activity.rules.weaponsOnly)
+      m.view.mana += Math.max(1, Math.round(mana * bonus(buildOf(m).stats ?? {}, 'mana')));
     m.earn.xp += worth * share * (1 + Math.min(3, a.config.difficulty * 0.22));
     m.earn.gold += worth * share;
     m.earned = true;
@@ -152,7 +171,7 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
     if (boss || m.lootRandom() < (foe.elite ? 0.11 : 0.026)) {
       m.data.drops.push({
         ...landing(a, foe),
-        loot: rollLoot(a, m, foe.boss, (e.secret ? 50 : 0) + (a.mode === 2 ? 20 : 0)),
+        loot: rollLoot(a, m, foe.boss, (e.secret ? 50 : 0) + a.activity.rules.bossLoot),
       });
     }
   }
@@ -165,8 +184,13 @@ export function collectNearby(a: Arena, m: Member) {
     if (dist2(m.view, d) <= 10 && m.auto(d.loot)) claim(a, m, d.loot.id);
   }
 }
+/**
+ * Add completion earnings and collect remaining drops. Risky runs checkpoint after each fifth wave.
+ * The final wave leaves its earnings for the victory grant.
+ */
 export function closeWave(a: Arena, m: Member) {
-  if (a.mode !== 1) m.view.mana += Math.round((a.has(1) ? 56 : 80) * bonus(buildOf(m).stats ?? {}, 'mana'));
+  if (!a.activity.rules.weaponsOnly)
+    m.view.mana += Math.round((a.has(ModifierId.Drought) ? 56 : 80) * bonus(buildOf(m).stats ?? {}, 'mana'));
   m.earn.xp += 16;
   m.earn.gold += 12;
   m.earn.essence += 3;
@@ -178,9 +202,13 @@ export function closeWave(a: Arena, m: Member) {
   }
   m.pendingCaches = 0;
   m.data.risk.push(...m.data.drops.splice(0).map((d) => d.loot));
-  if (a.risk && a.world.wave % 5 !== 0) return;
+  if (a.risk && a.world.wave % a.activity.rules.checkpointEvery !== 0) return;
   if (a.world.wave !== a.world.waves) settle(a, m, 'checkpoint');
 }
+/**
+ * Apply loss or success rules once to this seat’s outstanding earnings and enqueue a grant. A risky
+ * loss preserves only the protected roll. Database staging and credit happen later.
+ */
 export function settle(
   a: Arena,
   m: Member,
@@ -201,7 +229,7 @@ export function settle(
     m.earn.gold += 65;
     m.earn.xp += 90;
     m.earn.essence += 15;
-    m.earn.valor += a.config.mode === 5 ? 5 : 3;
+    m.earn.valor += modes[a.config.mode].rules.valor;
     loot.push(rollLoot(a, m, -1, 30));
   }
   m.earn.gold = Math.ceil(m.earn.gold * (1 + (a.rewardBonus + Math.min(90, a.config.difficulty * 10)) / 100));

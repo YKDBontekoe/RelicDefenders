@@ -12,7 +12,7 @@ import { dropDistance, trackedLoot, toggleTrack, mapItems } from '../play/lootMa
 export function Pickup({ p, info, difficulty }: { p: Player; info: PrivateState; difficulty: number }) {
   const profile = me(),
     active = p.deck[p.active],
-    drop = focusDrop(p, info.drops, info.prompt);
+    drop = focusDrop(p, info.drops, info.promptKind);
   const heroId = active.id,
     weapon = active.weapon;
   const view = useMemo(
@@ -22,7 +22,7 @@ export function Pickup({ p, info, difficulty }: { p: Player; info: PrivateState;
   if (!view || !drop) return null;
   const { gear, changes, slot, worn } = view,
     tier = tiers[gear.tier];
-  const ready = info.prompt === 'Collect loot';
+  const ready = info.promptKind === 'loot';
   const auto = profile.pickup <= gear.tier;
   const remaining = Math.ceil(Math.hypot(p.x - drop.x, p.z - drop.z, p.y - drop.y));
   return (

@@ -1,3 +1,4 @@
+import { WeaponId, ElementId } from '../../../packages/content/ids';
 import { impactOf } from '../../../packages/content/impact';
 import type { Effect, Player } from '../../../packages/sim/types';
 import { spatial, spellCast, weaponCue } from './audioEffects';
@@ -13,7 +14,7 @@ export function triggerMix(event: Trigger, element: number): SoundEvent[] {
   if (event.kind === 'draw')
     return [
       {
-        sample: event.weapon === 5 ? 'tension' : 'charge',
+        sample: event.weapon === WeaponId.Bow ? 'tension' : 'charge',
         gain: 0.73,
         pan: 0.08,
         priority: 3,
@@ -87,7 +88,8 @@ function accent({ fx, hit }: Contact) {
 
 function strike(out: SoundEvent[], contact: Contact) {
   const { fx, hit, direct, volume, pan } = contact;
-  const weight = hit.boss >= 0 || hit.weapon === 12 || hit.weapon === 9 ? 0.84 : 1;
+  const weight =
+    hit.boss >= 0 || hit.weapon === WeaponId.Hammer || hit.weapon === WeaponId.Greatsword ? 0.84 : 1;
   const gain = direct ? 0.59 + 0.3 * volume : 0.42 * volume;
   const position = direct ? pan * 0.61 : pan;
   out.push({ sample: hit.surface, pan: position, gain, rate: weight, priority: direct ? 2 : 0 });
@@ -128,7 +130,7 @@ export function contactMix(
       const { volume, pan } = spatial(listener, fx);
       const gain = Math.max(fx.owner === listener.id ? 0.24 : 0, volume * 0.68);
       if (gain > 0.035 && gain > (blast?.gain ?? 0)) {
-        const sample = (fx.element > 1 && elements[fx.element]) || 'blast';
+        const sample = (fx.element > ElementId.Fire && elements[fx.element]) || 'blast';
         blast = { sample, gain, pan, rate: fx.radius < 3 ? 1.19 : 0.97, priority: 1 };
       }
       continue;

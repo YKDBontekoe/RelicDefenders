@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { exhibitTower } from '../apps/client/render/exhibits';
+import { exhibitTower } from '../apps/client/render/world/exhibits';
 import { defenses } from '../packages/content';
 import { layout, point } from '../packages/content/layout';
 import { defenseBox } from '../packages/content/props';

@@ -1,3 +1,4 @@
+import { RegionId } from '../../../packages/content/ids';
 import { liftHeight, liftStop, positionLifts } from '../../../packages/content/lifts';
 import { layout, beneath, type Layout } from '../../../packages/content/layout';
 import { move, clamp, distance2, dist2, HZ } from '../../../packages/sim/move';
@@ -23,7 +24,7 @@ export function scene(s: Snapshot) {
     cacheKey = key;
     cache = layout(s.map, s.config.seed, s.state, s.config.mode);
   }
-  if (s.map === 8) positionLifts(cache, s.liftStep ?? liftStop(s.state));
+  if (s.map === RegionId.CrownOfChains) positionLifts(cache, s.liftStep ?? liftStop(s.state));
   return cache;
 }
 export function resetPrediction() {
@@ -39,7 +40,7 @@ function integrate(p: Player, frame: Input, s: Snapshot, data?: PrivateState) {
   if (p.state === 'alive')
     move(p, frame, scene(s), data?.stats, data?.mobility, {
       world: s,
-      decor: s.map === 10 ? party.peek()?.home?.home.decor : undefined,
+      decor: s.map === RegionId.Headquarters ? party.peek()?.home?.home.decor : undefined,
     });
 }
 export function predict(frame: Omit<Input, 'seq'>, s: Snapshot): Input {
@@ -76,7 +77,7 @@ export function receive(s: Snapshot, t = performance.now()) {
       // A platform carries the player, so its vertical travel isn't a
       // prediction error. Interpolate the deck and passenger together.
       if (
-        s.map === 8 &&
+        s.map === RegionId.CrownOfChains &&
         (last?.liftStep != null || s.liftStep != null) &&
         me.grounded &&
         scene(s).solids.some((q) => q.kind === 'lift' && beneath(q, me.x, me.z))
@@ -166,7 +167,7 @@ export function renderState(
       projectiles: interpolate(a.s.projectiles, b.s.projectiles, f),
       players: interpolate(a.s.players, b.s.players, f),
     };
-    if (s.map === 8) {
+    if (s.map === RegionId.CrownOfChains) {
       const start = a.s.liftStep ?? liftStop(a.s.state),
         end = b.s.liftStep ?? liftStop(b.s.state);
       next.liftStep = start + (end - start) * f;

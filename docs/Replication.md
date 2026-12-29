@@ -15,13 +15,27 @@ The server sends both baselines to new and reconnected clients, on resynchroniza
 
 An edit can replace or delete a field, update a subtree, resize a list, or map new entity positions to old positions. Loot on the ground uses the nested roll ID. Other keyed lists use each entry's ID. Retained objects keep their identity for interpolation. Changed objects are copied. MessagePack carries an explicit `undefined` as `null`, while a field deletion removes the key.
 
+## Protocol 7 and display labels
+
+Admission checks both the [protocol](../packages/contracts/index.ts) and shared content revision. A stale client gets HTTP 409 with code `REFRESH` and a request to refresh the page. Rebuild and restart both peers together.
+
+| Field                                       | Visibility | How to use it                                                                                                                                     |
+| ------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Effect.cueKind`                            | Public     | Distinguish variants of the same visual effect. For example, `slam` and `crystalBeam` need different warning shapes. Generic effects can omit it. |
+| `Player.buffKinds`                          | Public     | Match the order of `buffs`. Use the IDs for trigger timing and the strings for display.                                                           |
+| `Snapshot.noticeBoss`                       | Public     | Suppress a duplicate entrance hint while its boss is present. Zero is a valid boss ID.                                                            |
+| `PrivateState.promptKind`, `promptResident` | Owner only | Offer a contextual action. A talk offer names the resident by index. Only `talkingTo` represents an open conversation.                            |
+| `PrivateState.weaponReload`                 | Owner only | Read the active hero's weapon-specific percentage by slot and add it to the hero's reload stat.                                                   |
+
+Define labels in [content](../packages/content/cues.ts) and use [cue types](../packages/sim/cues.ts) for dispatch. A windup stores its private `purposeKind` until impact. Translated text must never select an impact, a counter, a sound or an input action. Check [delta round trips](../tests/patch.test.ts) and both [simulation](../tests/sim.cues.test.ts) and [client](../tests/client.cues.test.ts) behavior after renaming a label.
+
 ## Defense placement and firing
 
-In protocol 6, `Snapshot.du` gives every player the same remaining Defense Units. The [arena](../packages/sim/arena.ts) subtracts the cost of each surviving permanent defense from the current region's budget, even if its builder has left. The server checks this balance and the builder's `Player.mana` on each placement.
+Since protocol 6, `Snapshot.du` gives every player the same remaining Defense Units. The [arena](../packages/sim/arena.ts) subtracts the cost of each surviving permanent defense from the current region's budget, even if its builder has left. The server checks this balance and the builder's `Player.mana` on each placement.
 
 `PrivateState.placement` mirrors the active hero's equipped slots and travels with the private costs. Each entry contains a kind, effective range in metres, full firing angle in radians and element. A hero switch refreshes both lists. A slot from a previous hero is ignored if the kind changed. A placed defense publishes its own range, angle, specialization and evolution for everyone to see. Moving preserves these values. The client never supplies them to the server.
 
-`Tower.activated` records the start tick of a confirmed attack, reflection or service. `Effect.tower` identifies direct effects that start on an animated mount. Piercing hits and secondary explosions keep their own origins. The [animation controller](../apps/client/render/defense-motion.ts) can finish a reload after the tracer has expired. Damage totals and local frame counts do not start a fresh attack. A relocation clears the old activation. All three new fields are optional for snapshot decoding. Rebuild both sides for the changed content revision.
+`Tower.activated` records the start tick of a confirmed attack, reflection or service. `Effect.tower` identifies direct effects that start on an animated mount. Piercing hits and secondary explosions keep their own origins. The [animation controller](../apps/client/render/defenses/defense-motion.ts) can finish a reload after the tracer has expired. Damage totals and local frame counts do not start a fresh attack. A relocation clears the old activation. All three new fields are optional for snapshot decoding. Rebuild both sides for the changed content revision.
 
 ## Confirming attacks
 
@@ -31,15 +45,16 @@ The latest shot can prove a discharge even when it misses. It cannot prove a hit
 
 Use `impactOf(effect)` from `packages/content/impact.ts` to identify a confirmed enemy contact. A direct-hit `spark` carries the actual damage dealt, the owner, element, critical flag and enemy ID in `victim`. Ray and projectile hits place the spark on the simulation collision surface. Splash attacks use the side facing the blast. A lethal hit also creates a `death` effect at the victim's position plus 0.65 metres of height. It preserves the identity of an enemy already removed from the snapshot. Group these by owner, victim and start tick to avoid double-counting a kill. A secondary effect can produce a death without a matching spark. A tower destruction and an objective hit have no enemy contact data.
 
-The `impact` integer in each of these effects uses 30 bits. Decoding it also supplies a representative material from the enemy family, guarding state and weak point flag. This describes the hit rules, independent of decorative mesh details.
+The `impact` integer in each of these effects uses 30 bits for the original catalog. Bit 30 is reserved for additional enemy kinds in protocol 7. Decoding it also supplies a representative material from the enemy family, guarding state and weak point flag. This describes the hit rules, independent of decorative mesh details.
 
-| Bits  | Decoded value                                                                          |
-| ----- | -------------------------------------------------------------------------------------- |
-| 0–7   | Incoming yaw, one turn divided into 256 steps                                          |
-| 8–14  | Incoming pitch, from −90° to +90° in 126 steps                                         |
-| 15–19 | Enemy 0–19, training dummy 20, or boss 21–30                                           |
-| 20–24 | Weapon 0–14, defense 15, spell 16, pet 17 or environment 18                            |
-| 25–29 | Guard mitigated damage, weak point, part broken, cast interrupted and lethal, in order |
+| Bits  | Decoded value                                                                                 |
+| ----- | --------------------------------------------------------------------------------------------- |
+| 0–7   | Incoming yaw, one turn divided into 256 steps                                                 |
+| 8–14  | Incoming pitch, from −90° to +90° in 126 steps                                                |
+| 15–19 | With bit 30 clear, enemy 0–19, training dummy 20 or boss 21–30                                |
+| 20–24 | Weapon 0–14, defense 15, spell 16, pet 17 or environment 18. Codes 19–31 map to weapons 15–27 |
+| 25–29 | Guard mitigated damage, weak point, part broken, cast interrupted and lethal, in order        |
+| 30    | When set, bits 15–19 give the enemy kind minus 21 (kinds 21–52)                               |
 
 These are compact presentation fields. The simulation resolves damage before quantization. It reserves one real contact for each successful player weapon attack or spell when the usual 220-effect limit is reached. Secondary feedback can be dropped. Death effects and hostile warnings remain eligible. The simulation retires a warning when its caster dies, is interrupted or changes phase. It keeps independent hazards such as a Sapper's delayed explosion.
 

@@ -1,11 +1,13 @@
+import { ModeId } from './ids';
 import type { Layout, Solid } from './layout';
 import type { Terrain } from './terrain';
 
-// Keep the regional boss, equipment table and save key. The activity
-// selects a different battlefield, including in replays and party votes.
-export const indoorSiege = 8;
-// Each entry in a formation is one pack. A pair of gates releases
-// alternating enemies together, splitting the pack across fronts.
+/** Mode ID that selects an interior while preserving the regional boss, equipment table and save key. */
+export const indoorSiege = ModeId.IndoorSiege;
+/**
+ * Interior plans by region. Half-extents and ceilings use metres. Each formation step names the gates
+ * that share one enemy pack.
+ */
 export const indoorSites = [
   {
     name: 'Crown Hall',
@@ -78,6 +80,7 @@ export const indoorSites = [
   },
 ];
 
+/** Links a chamber collider to its matching cutaway geometry. */
 export type IndoorPiece = 'wall' | 'ceiling' | 'pier' | 'tree' | 'wheel' | 'arch' | 'prism';
 const sides = [-1, 1];
 // Leave the portal bowl just inside the wall, behind the spawning body.
@@ -232,6 +235,10 @@ function crypt(t: Terrain, put: Place) {
 }
 
 const plans = [crownHall, cloister, cistern, crypt];
+/**
+ * Enclose the supplied scene and populate its gates and routes in place. The map must index an indoor
+ * site and the terrain builder must belong to this scene.
+ */
 export function indoorLayout(scene: Layout, map: number, t: Terrain) {
   scene.indoor = true;
   plans[map](t, enclose(t, map));

@@ -1,5 +1,6 @@
+import { WeaponId, type CatalogTable } from '../content/ids';
 import { inField } from '../content/footprint';
-import { classes, weapons } from '../content';
+import { classes, weapons, drawTicks, weaponDelay, shotInterval, ammoCost, reloadTicks } from '../content';
 import type { Point } from '../content/layout';
 import {
   type Arena,
@@ -73,11 +74,15 @@ function contacts(a: Arena, from: Point, d: Point, range: number, padding = 0) {
   }
   return hits.sort((x, y) => x.t - y.t);
 }
+/**
+ * Point from the first position to the second. Floor the divisor at one millimetre so identical
+ * positions yield a zero vector and very short displacements remain bounded.
+ */
 export function normalize(from: Point, to: Point) {
   const len = Math.max(0.001, Math.sqrt(dist2(from, to)));
   return { x: (to.x - from.x) / len, y: (to.y - from.y) / len, z: (to.z - from.z) / len };
 }
-export function seek(a: Arena, origin: Point, d: Point, range: number, angle = 0.12) {
+function seek(a: Arena, origin: Point, d: Point, range: number, angle = 0.12) {
   let best = Math.cos(angle);
   let result: EnemyState | undefined;
   for (const e of a.foes) {
@@ -92,6 +97,10 @@ export function seek(a: Arena, origin: Point, d: Point, range: number, angle = 0
   }
   return result;
 }
+/**
+ * Resolve aim in metres using a visible target, terrain hit or bounded forward point. Ground aiming
+ * can move an off-field result to the nearest navigable position.
+ */
 export function aimPoint(a: Arena, m: Member, range: number, ground = true) {
   const p = m.view;
   const origin = at(p, 1.35);
@@ -106,6 +115,10 @@ export function aimPoint(a: Arena, m: Member, range: number, ground = true) {
   if (ground && !lock && !inField(a.scene, dest.x, dest.z)) return a.nav.nearest(dest);
   return dest;
 }
+/**
+ * Trace a shot along a unit direction, stopping at terrain. Resolve contacts in distance order and
+ * reduce damage after each penetration. Range and optional blast radius use metres.
+ */
 export function shoot(
   a: Arena,
   attack: Attack,
@@ -269,35 +282,36 @@ export function projectiles(a: Arena) {
       detonate(a, s);
   }
 }
-export function reload(m: Member) {
+function reload(m: Member) {
   const h = active(m),
     tool = equipped(m);
   if (h.reload || h.ammo[h.weapon] === h.capacity[h.weapon] || !weapons[tool.id].ammo) return;
-  h.reload = Math.ceil(weapons[tool.id].reload / bonus(combine(buildOf(m).stats, tool.stats), 'reload'));
+  h.reload = reloadTicks(tool.id, combine(buildOf(m).stats, tool.stats).reload ?? 0);
   h.draw = 0;
 }
+const heavyWeapons: readonly number[] = [WeaponId.Greatsword, WeaponId.Hammer];
 function melee(a: Arena, attack: Attack, power: number, range: number, alt: boolean) {
   const m = attack.owner,
     p = m.view,
     id = attack.weapon;
-  attack.heavy = [9, 12].includes(id);
+  attack.heavy = heavyWeapons.includes(id);
   if (!alt) {
     m.combo = m.comboEnd < a.tick ? 1 : 1 + (m.combo % 3);
     m.comboEnd = a.tick + 38;
     power *= 1 + (m.combo - 1) * 0.14;
     if (m.combo === 3 && attack.heavy) attack.stun = 12;
   }
-  if (alt && id === 10) {
+  if (alt && id === WeaponId.DualDaggers) {
     const d = direction(p.yaw);
     slideBody(p, a.scene, d.x * 6, d.z * 6, false, { world: a.world, decor: m.decor });
     p.dodgeTicks = 6;
     a.fx('dash', attack.origin, 1, 13, { owner: p.id, to: p });
   }
-  if (alt && id === 11) attack.drain = 25;
-  const shock = alt && id === 12;
+  if (alt && id === WeaponId.Scythe) attack.drain = 25;
+  const shock = alt && id === WeaponId.Hammer;
   if (alt) {
     power *= 1.33;
-    if (id === 9 || shock) {
+    if (id === WeaponId.Greatsword || shock) {
       attack.knockback = shock ? 2.2 : 1.2;
       attack.stun = 18;
       range *= shock ? 3.5 : 1.6;
@@ -305,7 +319,7 @@ function melee(a: Arena, attack: Attack, power: number, range: number, alt: bool
   }
   if (!alt) attack.knockback = attack.heavy ? 0.34 : 0;
   range *= bonus(attack.stats, 'splash', 0.4, 1.8);
-  const theta = alt && !shock ? Math.PI : id === 11 ? 2.3 : shock ? 0.46 : 1.3;
+  const theta = alt && !shock ? Math.PI : id === WeaponId.Scythe ? 2.3 : shock ? 0.46 : 1.3;
   for (const e of a.foes) {
     const v = e.view;
     if (!within(p, v, range + geometryOf(v).radius) || v.hp <= 0 || Math.abs(v.y - p.y) > 4.4) continue;
@@ -322,35 +336,46 @@ function melee(a: Arena, attack: Attack, power: number, range: number, alt: bool
   });
 }
 
-export function fire(a: Arena, m: Member, frame: Input) {
-  if (!(a.inBattle || a.training) || m.view.state === 'dead' || !inPlayState(m)) return;
+function guard(a: Arena, m: Member) {
   const h = active(m),
-    tool = equipped(m),
-    p = m.view;
-  const id = tool.id,
+    p = m.view,
+    tool = equipped(m);
+  if (!h.block) {
+    h.draw = 0;
+    a.fx('shield', at(p, 1), 1.35, 12, { owner: p.id });
+    for (const e of a.foes)
+      if (e.view.tell > 0 && close(p, e.view, 4) && Math.abs(deltaAngle(toward(p, e.view), p.yaw)) < 1.6) {
+        const attack = originAttack(m, 'weapon', tool, 0, p);
+        control(a, attack, e, 36);
+        hit(a, attack, e, 130, 0, false, { parry: e.view.tell === 0 });
+      }
+  }
+  h.block = true;
+  h.draw++;
+}
+function detonateRemote(a: Arena, m: Member) {
+  for (const s of a.shells) if (s.remote && s.attack?.owner === m && s.age < s.duration) detonate(a, s);
+}
+/**
+ * Process one input tick for the active weapon. Only a discharge updates `lastShot`. A draw, shield
+ * raise or remote detonation can consume the input without spending ammunition.
+ */
+export function fire(a: Arena, m: Member, frame: Input) {
+  if (!(a.inBattle || a.training) || !inPlayState(m)) return;
+  const h = active(m);
+  const id = equipped(m).id,
     w = weapons[id];
   const alt = !!frame.alt;
   if (frame.reload) reload(m);
   // Detonation is a signal to shells in flight. It neither fires nor
   // reloads another round, and must work over the full trajectory.
-  if (id === 14 && alt) {
-    for (const s of a.shells) if (s.remote && s.attack?.owner === m && s.age < s.duration) detonate(a, s);
+  if (id === WeaponId.GrenadeLauncher && alt) {
+    detonateRemote(a, m);
     return;
   }
   if (h.reload) return;
-  if (id === 13 && alt) {
-    if (!h.block) {
-      h.draw = 0;
-      a.fx('shield', at(p, 1), 1.35, 12, { owner: p.id });
-      for (const e of a.foes)
-        if (e.view.tell > 0 && close(p, e.view, 4) && Math.abs(deltaAngle(toward(p, e.view), p.yaw)) < 1.6) {
-          const attack = originAttack(m, 'weapon', tool, 0, p);
-          control(a, attack, e, 36);
-          hit(a, attack, e, 130, 0, false, { parry: e.view.tell === 0 });
-        }
-    }
-    h.block = true;
-    h.draw++;
+  if (id === WeaponId.SwordAndShield && alt) {
+    guard(a, m);
     return;
   }
   if (h.block) {
@@ -358,18 +383,26 @@ export function fire(a: Arena, m: Member, frame: Input) {
     h.draw = 0;
   }
   if (h.fire > 0) return;
-  const drawMode = (id === 5 && !alt) || (id === 0 && (alt || h.draw > 0));
-  const drawing = drawMode && (id === 5 ? frame.fire : alt);
-  if (drawing && ++h.draw <= (id === 5 ? 22 : 14)) return;
+  const drawing = drawTicks(id, !!frame.fire, alt);
+  if (drawing && ++h.draw <= drawing) return;
   if (!frame.fire && !alt && !h.draw) return;
   const charge = h.draw;
   h.draw = 0;
-  const useAlt = alt || (id === 0 && charge > 0);
+  const useAlt = alt || (id === WeaponId.AssaultRifle && charge > 0);
   if (w.ammo && h.ammo[h.weapon] <= 0) {
     reload(m);
     return;
   }
-  if (w.ammo) h.ammo[h.weapon]--;
+  if (w.ammo) h.ammo[h.weapon] = Math.max(0, h.ammo[h.weapon] - ammoCost(id, useAlt));
+  discharge(a, m, frame.seq, useAlt, charge);
+}
+
+function discharge(a: Arena, m: Member, seq: number, useAlt: boolean, charge: number) {
+  const tool = equipped(m),
+    id = tool.id,
+    w = weapons[id],
+    p = m.view,
+    h = active(m);
   const attack = originAttack(m, 'weapon', tool, w.element, at(p, p.state === 'down' ? 0.65 : 1.35));
   const stats = attack.stats;
   const aff = classes[h.classId].affinity.includes(id) ? 1.25 : 1;
@@ -379,96 +412,121 @@ export function fire(a: Arena, m: Member, frame: Input) {
   if (m.power) attack.powerFrom = m.powerFrom;
   if (attack.rally) power *= 1 + attack.rally.bonus;
   const range = w.range * bonus(stats, 'range');
-  const rate = bonus(stats, 'speed');
-  let interval = w.interval;
-  if (w.melee && useAlt) interval *= 1.8;
-  if (id === 3 && useAlt) {
-    interval = 1.5;
-    power *= 1.08;
-    h.ammo[h.weapon] = Math.max(0, h.ammo[h.weapon] - 1);
-  }
-  if (id === 5 && !useAlt) interval = 4;
-  if (id === 7 && useAlt) interval = 3;
-  if (id === 0 && useAlt) interval = 7;
-  if (id === 8 && useAlt) interval = 32;
-  if (id === 3 && !useAlt) {
+  if (id === WeaponId.Minigun && useAlt) power *= 1.08;
+  if (id === WeaponId.Minigun && !useAlt) {
     m.combo = m.comboEnd < a.tick ? 1 : Math.min(20, m.combo + 1);
     m.comboEnd = a.tick + 12;
     power *= 1 + m.combo * 0.014;
   }
-  const delay = interval / rate;
-  h.fire = Math.max(1, Math.round(delay / (m.boost ? 1.45 : 1)));
-  p.lastShot = { tick: a.tick, seq: frame.seq, weapon: id, alt: useAlt, charge, interval: h.fire };
-  attack.haste = haste(a, m, Math.max(1, Math.round(delay)), h.fire);
-  if (w.melee) {
+  const delay = weaponDelay(id, useAlt, stats.speed ?? 0);
+  h.fire = shotInterval(delay, !!m.boost);
+  p.lastShot = { tick: a.tick, seq, weapon: id, alt: useAlt, charge, interval: h.fire };
+  attack.haste = haste(a, m, shotInterval(delay, false), h.fire);
+  const project = projectilesByWeapon[id];
+  if (!project) {
     melee(a, attack, power, range, useAlt);
     return;
   }
+  ranged(a, attack, power, range, useAlt, charge, project);
+}
+
+function ranged(
+  a: Arena,
+  attack: Attack,
+  power: number,
+  range: number,
+  useAlt: boolean,
+  charge: number,
+  project: ProjectileHandler,
+) {
+  const p = attack.owner.view,
+    stats = attack.stats;
   const extra = Math.min(4, stats.multishot ?? 0);
   for (let i = 0; i <= extra; i++) {
     const d = direction(p.yaw + (i === 0 ? 0 : Math.ceil(i * 0.5) * 0.043 * (i % 2 === 1 ? 1 : -1)), p.pitch);
     const damage = power * (i === 0 ? 1 : 0.64);
-    switch (id) {
-      case 0:
-        if (useAlt) {
-          const hits = 2 + Math.min(4, Math.floor(charge / 4));
-          for (let n = 0; n < hits; n++) shoot(a, attack, d, range, damage * 1.25);
-        } else shoot(a, attack, d, range, damage);
-        break;
-      case 1:
-        if (useAlt) shoot(a, attack, d, range * 1.3, damage * 4, 0, 3.8);
-        else
-          for (let j = 0; j < 8; j++) {
-            const pellet =
-              j === 0 ? d : direction(p.yaw + (a.roll() - 0.5) * 0.23, p.pitch + (a.roll() - 0.5) * 0.18);
-            shoot(a, attack, pellet, range, damage);
-          }
-        break;
-      case 2:
-        shoot(a, attack, d, range, damage * (useAlt ? 0.78 : 1), useAlt ? 8 : 0, 0, useAlt);
-        break;
-      case 3:
-        shoot(a, attack, d, range, damage);
-        break;
-      case 4:
-        if (useAlt)
-          for (const yaw of [-0.25, 0, 0.25])
-            launch(a, attack, direction(p.yaw + yaw, p.pitch), damage * 0.48, 'rocket', 18, 3.2, true);
-        else launch(a, attack, d, damage, 'rocket', 31, 4.4);
-        break;
-      case 5:
-        if (useAlt) {
-          const dest = aimPoint(a, m, range);
-          a.fx('mark', dest, 4.6, 14, { owner: p.id });
-          a.after(13, () => {
-            for (let k = 0; k < 8; k++) {
-              const offset = plus(dest, direction((k * Math.PI) / 4), 2);
-              a.fx('shot', at(offset, 9), 0.09, 8, { to: offset, owner: p.id, weapon: id });
-            }
-            area(a, attack, dest, 4.6, damage * 0.72);
-          });
-        } else shoot(a, attack, d, range, damage * (0.42 + (0.83 * charge) / 23), charge >= 20 ? 2 : 0);
-        break;
-      case 6:
-        shoot(a, attack, d, range, damage * (useAlt ? 0.76 : 1), 0, useAlt ? 2.7 : 0);
-        break;
-      case 7:
-        if (useAlt) shoot(a, attack, d, range, damage * 0.22, 1, 0, true);
-        else launch(a, attack, d, damage, 'orb', 32, 2.2);
-        break;
-      case 8:
-        if (useAlt) {
-          const dest = aimPoint(a, m, range);
-          a.fx('explosion', dest, 5, 16, { element: attack.element, owner: p.id });
-          area(a, attack, dest, 5, damage * 4.6);
-        } else shoot(a, attack, d, range, damage);
-        break;
-      case 14:
-        launch(a, attack, d, damage, 'grenade', 18, 4.2);
-        break;
-    }
+    project(a, attack, d, range, damage, useAlt, charge);
   }
 }
+
+type ProjectileHandler = (
+  a: Arena,
+  attack: Attack,
+  d: Point,
+  range: number,
+  damage: number,
+  useAlt: boolean,
+  charge: number,
+) => void;
+const projectilesByWeapon: CatalogTable<typeof WeaponId, ProjectileHandler | null> = {
+  [WeaponId.AssaultRifle]: (a, attack, d, range, damage, useAlt, charge) => {
+    if (useAlt) {
+      const hits = 2 + Math.min(4, Math.floor(charge / 4));
+      for (let n = 0; n < hits; n++) shoot(a, attack, d, range, damage * 1.25);
+    } else shoot(a, attack, d, range, damage);
+  },
+  [WeaponId.Shotgun]: (a, attack, d, range, damage, useAlt) => {
+    const p = attack.owner.view;
+    if (useAlt) shoot(a, attack, d, range * 1.3, damage * 4, 0, 3.8);
+    else
+      for (let j = 0; j < 8; j++) {
+        const pellet =
+          j === 0 ? d : direction(p.yaw + (a.roll() - 0.5) * 0.23, p.pitch + (a.roll() - 0.5) * 0.18);
+        shoot(a, attack, pellet, range, damage);
+      }
+  },
+  [WeaponId.SniperRifle]: (a, attack, d, range, damage, useAlt) => {
+    shoot(a, attack, d, range, damage * (useAlt ? 0.78 : 1), useAlt ? 8 : 0, 0, useAlt);
+  },
+  [WeaponId.Minigun]: (a, attack, d, range, damage) => {
+    shoot(a, attack, d, range, damage);
+  },
+  [WeaponId.RocketLauncher]: (a, attack, d, _range, damage, useAlt) => {
+    const p = attack.owner.view;
+    if (useAlt)
+      for (const yaw of [-0.25, 0, 0.25])
+        launch(a, attack, direction(p.yaw + yaw, p.pitch), damage * 0.48, 'rocket', 18, 3.2, true);
+    else launch(a, attack, d, damage, 'rocket', 31, 4.4);
+  },
+  [WeaponId.Bow]: (a, attack, d, range, damage, useAlt, charge) => {
+    const p = attack.owner.view;
+    if (useAlt) {
+      const dest = aimPoint(a, attack.owner, range);
+      a.fx('mark', dest, 4.6, 14, { owner: p.id });
+      a.after(13, () => {
+        for (let k = 0; k < 8; k++) {
+          const offset = plus(dest, direction((k * Math.PI) / 4), 2);
+          a.fx('shot', at(offset, 9), 0.09, 8, { to: offset, owner: p.id, weapon: attack.weapon });
+        }
+        area(a, attack, dest, 4.6, damage * 0.72);
+      });
+    } else shoot(a, attack, d, range, damage * (0.42 + (0.83 * charge) / 23), charge >= 20 ? 2 : 0);
+  },
+  [WeaponId.Crossbow]: (a, attack, d, range, damage, useAlt) => {
+    shoot(a, attack, d, range, damage * (useAlt ? 0.76 : 1), 0, useAlt ? 2.7 : 0);
+  },
+  [WeaponId.Staff]: (a, attack, d, range, damage, useAlt) => {
+    if (useAlt) shoot(a, attack, d, range, damage * 0.22, 1, 0, true);
+    else launch(a, attack, d, damage, 'orb', 32, 2.2);
+  },
+  [WeaponId.Wand]: (a, attack, d, range, damage, useAlt) => {
+    const p = attack.owner.view;
+    if (useAlt) {
+      const dest = aimPoint(a, attack.owner, range);
+      a.fx('explosion', dest, 5, 16, { element: attack.element, owner: p.id });
+      area(a, attack, dest, 5, damage * 4.6);
+    } else shoot(a, attack, d, range, damage);
+  },
+  [WeaponId.GrenadeLauncher]: (a, attack, d, _range, damage) => {
+    launch(a, attack, d, damage, 'grenade', 18, 4.2);
+  },
+
+  [WeaponId.Hammer]: null,
+  [WeaponId.Greatsword]: null,
+  [WeaponId.DualDaggers]: null,
+  [WeaponId.Scythe]: null,
+  [WeaponId.SwordAndShield]: null,
+};
 function inPlayState(m: Member) {
   return m.view.state === 'alive' || m.view.state === 'down';
 }

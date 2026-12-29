@@ -1,3 +1,6 @@
+import { ServiceError } from './serviceError';
+import { ModeId, RegionId } from '../../packages/content/ids';
+import { isParty, isChat } from './validate';
 import { countdown } from './maintenance';
 import { CloseCode, ColyseusSDK, type Room, type SeatReservation } from '@colyseus/sdk';
 import { decode } from '@msgpack/msgpack';
@@ -6,7 +9,6 @@ import {
   protocol,
   type Admission,
   type Intent,
-  type Party,
   type Receipt,
   type RunChoice,
 } from '../../packages/contracts';
@@ -50,6 +52,11 @@ let room: Room | undefined,
   reconnecting = false,
   generation = 0;
 let pingTimer = 0;
+type MissionEvents = { run: () => void; wave: () => void };
+let events: MissionEvents | undefined;
+export function onMissionChange(callbacks: MissionEvents) {
+  events = callbacks;
+}
 function publish(s: Snapshot) {
   const prev = snap.peek();
   if (!prev || prev.config.runId !== s.config.runId) {
@@ -59,12 +66,12 @@ function publish(s: Snapshot) {
     mapView.value = chatOpen.value = wheelOpen.value = false;
     status.value = '';
     go('play', true);
-    window.dispatchEvent(new Event('rd-run'));
+    events?.run();
   }
   if (prev && prev.wave !== s.wave) mapView.value = false;
   if (prev?.phase === 'prep' && s.phase === 'combat') {
     mapView.value = false;
-    window.dispatchEvent(new Event('rd-wave'));
+    events?.wave();
   }
   receive(s);
   snap.value = s;
@@ -103,7 +110,8 @@ async function connect(admission: Partial<Admission>, key: number) {
     else void restore(client.roomId, key);
   });
   resetPrediction();
-  client.onMessage('party', (data: Party) => {
+  client.onMessage('party', (data: unknown) => {
+    if (!isParty(data)) return;
     if (room !== client || key !== generation) return;
     party.value = data;
     countdown(data.maintenance?.seconds);
@@ -162,7 +170,9 @@ async function connect(admission: Partial<Admission>, key: number) {
   client.onMessage('reject', (msg: string) =>
     toast(msg, true, page.peek() === 'play' && snap.peek()?.phase === 'combat'),
   );
-  client.onMessage('chat', (entry) => (messages.value = [...messages.peek().slice(-60), entry]));
+  client.onMessage('chat', (entry: unknown) => {
+    if (isChat(entry)) messages.value = [...messages.peek().slice(-60), entry];
+  });
   setVoiceRoom(client);
   clearInterval(pingTimer);
   pingTimer = window.setInterval(() => client.ping((ms) => (pingMs.value = Math.round(ms))), 2800);
@@ -185,7 +195,7 @@ async function restore(roomId: string, key: number) {
         toast('Party connection restored');
         return;
       } catch (e) {
-        if (i > 2 && e instanceof Error && /expired|different realm|Sign in/.test(e.message)) break;
+        if (i > 2 && e instanceof ServiceError && e.admissionEnded) break;
       }
     }
     if (generation === key) {
@@ -217,7 +227,13 @@ export async function join(roomId?: string, token?: string, choice = destination
   });
 }
 export function headquarters() {
-  const choice: RunChoice = { mode: 7, map: 10, difficulty: 0, modifiers: [], scaling: 'open' };
+  const choice: RunChoice = {
+    mode: ModeId.Headquarters,
+    map: RegionId.Headquarters,
+    difficulty: 0,
+    modifiers: [],
+    scaling: 'open',
+  };
   return join(undefined, undefined, choice);
 }
 export function propose(choice: RunChoice) {

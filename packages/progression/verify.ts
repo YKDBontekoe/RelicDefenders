@@ -1,10 +1,15 @@
+import { SlotId } from './catalog';
 import { abilities, classes, defenses, maps, weapons } from '../content';
-import { countStats, effects, runeTypes, sets, statNames, tiers, uniqueOffset, uniques } from './catalog';
+import { countStats, effects, runeTypes, sets, statNames, tiers, uniques } from './catalog';
 import { codex } from './collection';
 import { requireRule } from './loot';
 import { skillTree, skillWeb } from './skills';
 import type { Stats } from '../sim/types';
 
+/**
+ * Rejects inconsistent drop tables, effects, codex entries or skill graphs with RuleError at startup.
+ * Run before admitting players.
+ */
 export function validateProgression() {
   requireRule(
     tiers.length === 8 && Math.abs(tiers.reduce((sum, t) => sum + t.chance, 0) - 100) < 1e-6,
@@ -20,11 +25,13 @@ export function validateProgression() {
     'Invalid tier capacity.',
   );
   requireRule(
-    uniques.length === maps.length && effects.length === uniqueOffset + maps.length,
+    uniques.length === maps.length &&
+      new Set(uniques.map((u) => u.signature)).size === uniques.length &&
+      uniques.every((u) => !!effects[u.signature]),
     'Missing boss equipment.',
   );
   requireRule(
-    uniques.every((i) => (i.slot === 0 ? !!weapons[i.weapon] : i.weapon === -1)),
+    uniques.every((i) => (i.slot === SlotId.MainHand ? !!weapons[i.weapon] : i.weapon === -1)),
     'Invalid unique category.',
   );
   requireRule(new Set(codex.map((v) => v.id)).size === codex.length, 'Duplicate codex IDs.');
@@ -90,7 +97,7 @@ export function validateProgression() {
     requireRule(node.id === i && node.cost > 0, 'Invalid skill id or cost.');
     check(node.stats);
     requireRule(
-      node.parents.every((id) => id < i && skillTree[id]?.branch === node.branch),
+      node.parents.every((id) => id < i && skillTree[id]?.branchId === node.branchId),
       'Broken skill link ' + node.name,
     );
     requireRule(

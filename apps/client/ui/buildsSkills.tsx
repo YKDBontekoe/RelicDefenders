@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import { ChevronLeft, ChevronRight, ChevronsUpDown, Minus, Plus, RotateCcw, Search, X } from 'lucide-preact';
-import { abilities, defenses } from '../../../packages/content';
+import { weapons, abilities, defenses } from '../../../packages/content';
 import {
   buildHero,
   masteryRequired,
@@ -19,14 +19,23 @@ import { touchUI } from '../play/touchViewport';
 import { act, ask, me, selectedHero, working } from '../store';
 import { Art, Bar, Button, Header, HeroChoice, IconButton, Panel } from './common';
 import { Training, useSource } from './buildsCommon';
-import { findSkills, layoutSkills, pathBonuses, planSkill, type Branch, type Star } from './skillPaths';
+import {
+  isBranchTitle,
+  findSkills,
+  layoutSkills,
+  pathBonuses,
+  planSkill,
+  type Branch,
+  type Star,
+} from './skillPaths';
 import { SkillEffect, SkillPrice, points } from './skillDetails';
-import { glyph, SkillTree } from './skillMap';
+import { SkillTree } from './skillMap';
+import { glyph } from './skillIcons';
 import './skillWeb.css';
 
 function Assign({ h, b }: { h: Hero; b: Branch }) {
   const defense = b.tree === 'defense';
-  const ult = b.tree === 'ability' && b.subject >= 24;
+  const ult = b.tree === 'ability' && abilities[b.subject].ultimate;
   const kind = defense ? 'defense' : ult ? 'ultimate' : 'ability';
   const tools = defense ? h.defenses : ult ? [h.ultimate] : h.abilities;
   const [slot, pick] = useState(0);
@@ -137,7 +146,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
         </h4>
         {values.map((node) => (
           <div>
-            <b>{node.name === node.branch ? node.name : node.branch + ' · ' + node.name}</b>
+            <b>{isBranchTitle(node) ? node.name : node.branch + ' · ' + node.name}</b>
             <small>{node.description}</small>
           </div>
         ))}
@@ -244,7 +253,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
                 {b.tree === 'ability' || b.tree === 'defense' ? (
                   <Art sheet={b.tree === 'defense' ? 'defenses' : 'abilities'} n={b.subject} />
                 ) : b.tree === 'weapon' ? (
-                  <Art sheet="equipment" n={b.subject} />
+                  <Art sheet="equipment" n={weapons[b.subject].icon} />
                 ) : (
                   <Icon />
                 )}
@@ -255,7 +264,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
               </div>
             </div>
             <div class="branchFocus">
-              <b>{b.name === n.name ? b.focus : b.name}</b> · {b.summary}
+              <b>{isBranchTitle(n) ? b.focus : b.name}</b> · {b.summary}
             </div>
             <SkillEffect star={selected} hero={h} plan={plan} />
             {!active && (extra.length > 0 || delta.loss.length > 0) && (
@@ -270,7 +279,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
                 <div class="stack tight">
                   {extra.map((skill) => (
                     <small>
-                      <b>{skill.name === skill.branch ? skill.name : skill.branch + ' · ' + skill.name}</b> ·{' '}
+                      <b>{isBranchTitle(skill) ? skill.name : skill.branch + ' · ' + skill.name}</b> ·{' '}
                       {skill.description}
                     </small>
                   ))}

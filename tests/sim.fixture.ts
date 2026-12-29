@@ -223,7 +223,7 @@ export function play(
   config: Config,
   drivers: Driver[],
   limit = 30 * 2200,
-  observe?: (s: Snapshot) => void,
+  observe?: (s: Snapshot, session: Pick<Mission, 'privateState'>) => void,
 ): Trial {
   const m = new Mission(config, 20800),
     send = commands(m);
@@ -268,7 +268,7 @@ export function play(
     for (let sub = 0; sub < 4; sub++) m.step();
     const previous = s.tick;
     s = m.snapshot();
-    observe?.(s);
+    observe?.(s, m);
     peak = Math.max(peak, s.enemies.length);
     rewards.push(...m.drainRewards());
     if (s.tick === previous) break;

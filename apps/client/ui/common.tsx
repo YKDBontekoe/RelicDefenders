@@ -1,5 +1,9 @@
 import { type ComponentChildren, type JSX } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
+import { Dialog } from './common/dialog';
+import { TabButtons } from './common/tabs';
+export { Rule } from './common/list';
+export { Tabs } from './common/tabs';
 import { Preview } from './preview';
 import { cancelKey } from '../settings';
 import { ChevronLeft, ChevronRight, Coins, LockKeyhole, Settings, Star, Users, X } from 'lucide-preact';
@@ -33,7 +37,7 @@ import {
   type Money,
   type Profile,
 } from '../../../packages/progression';
-import type { View } from '../render/api';
+import type { View } from '../render/core/api';
 import {
   back,
   busy,
@@ -84,9 +88,6 @@ export function IconButton({
     </button>
   );
 }
-export function Rule({ children }: Kids) {
-  return <div class="rule">{children || <span>◆</span>}</div>;
-}
 export function Panel({
   title,
   kicker,
@@ -119,7 +120,7 @@ export function timer(s: number) {
   const n = Math.max(0, Math.ceil(s));
   return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
 }
-export const iconMaps = {
+const iconMaps = {
   heroes: [3, 2],
   residents: [4, 3],
   equipment: [5, 5],
@@ -146,7 +147,7 @@ export function Art({
   class?: string;
 }) {
   const [x, y] = iconMaps[sheet];
-  if (sheet === 'abilities') n = n < 24 ? n + Math.floor(n / 4) : 5 * (n - 24) + 4;
+  if (sheet === 'abilities') n = abilities[n].icon;
   const image = {
     backgroundImage: 'url(/art/' + sheet + '.webp)',
     backgroundSize: x * 100 + '% ' + y * 100 + '%',
@@ -198,7 +199,11 @@ export function ItemArt({ gear: g, size }: { gear: Pick<Gear, 'weapon' | 'slot' 
     >
       <Art
         sheet="equipment"
-        n={g.weapon >= 0 ? g.weapon : [0, 0, 15, 16, 17, 18, 19, 20, 21, 21, 22, 23, 24][canonical(g.slot)]}
+        n={
+          g.weapon >= 0
+            ? weapons[g.weapon].icon
+            : [0, 0, 15, 16, 17, 18, 19, 20, 21, 21, 22, 23, 24][canonical(g.slot)]
+        }
       />
       <b>{tiers[g.tier].icon}</b>
     </span>
@@ -352,11 +357,7 @@ export function Stage({
     >
       {panes && panes.length > 1 && (
         <nav class="paneSwitch" aria-label="Panels">
-          {panes.map((label, i) => (
-            <button type="button" aria-pressed={i === index} onClick={() => select(i)}>
-              {label}
-            </button>
-          ))}
+          <TabButtons tabs={panes} value={index} onChange={select} />
         </nav>
       )}
       {children}
@@ -400,25 +401,6 @@ export function HeroChoice() {
         </option>
       ))}
     </select>
-  );
-}
-export function Tabs({
-  tabs,
-  value,
-  onChange,
-}: {
-  tabs: string[];
-  value: number;
-  onChange: (idx: number) => void;
-}) {
-  return (
-    <div class="tabs">
-      {tabs.map((tab, i) => (
-        <button type="button" aria-pressed={i === value} onClick={() => onChange(i)}>
-          {tab}
-        </button>
-      ))}
-    </div>
   );
 }
 export function Step({
@@ -517,34 +499,34 @@ export function Overlay() {
         </div>
       )}
       {d && (
-        <div
-          class="scrim"
-          onMouseDown={(e) => {
-            if (e.currentTarget === e.target) back();
-          }}
-        >
-          <Panel class="modal">
+        <Dialog
+          title={d.title}
+          dismiss={back}
+          header={
             <div class="row between">
               <h2>{d.title}</h2>
               <IconButton title="Cancel" onClick={back}>
                 <X />
               </IconButton>
             </div>
-            <p class="multiline">{d.message}</p>
-            <div class="row end">
-              <Button onClick={back}>Cancel</Button>
-              <Button
-                accent="gold"
-                onClick={() => {
-                  dialog.value = undefined;
-                  d.confirm();
-                }}
-              >
-                {d.label}
-              </Button>
-            </div>
-          </Panel>
-        </div>
+          }
+        >
+          <p class="multiline">{d.message}</p>
+          <div class="row end">
+            <Button data-pad-dismiss="" onClick={back}>
+              Cancel
+            </Button>
+            <Button
+              accent="gold"
+              onClick={() => {
+                dialog.value = undefined;
+                d.confirm();
+              }}
+            >
+              {d.label}
+            </Button>
+          </div>
+        </Dialog>
       )}
       <div class="notices" role="status">
         {notices.value.map((n) => (

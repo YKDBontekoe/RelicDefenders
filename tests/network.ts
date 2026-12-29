@@ -108,9 +108,24 @@ export class Bot {
   }
 }
 export async function testNetwork() {
+  const page = await fetch(origin);
+  assert.match(page.headers.get('content-security-policy') ?? '', /form-action 'self'/);
+  const post = (path: string, from: string, body: string) =>
+    fetch(origin + path, {
+      method: 'POST',
+      headers: { origin: from, 'content-type': 'application/json' },
+      body,
+    });
+  assert.equal((await post('/matchmake/create/siege', origin, '{}')).status, 404);
+  assert.equal((await post('/api/session', 'https://other.example', '{}')).status, 403);
+  assert.equal((await post('/api/session', origin, JSON.stringify('x'.repeat(132000)))).status, 413);
   const [a, b] = await Promise.all([new Bot().create(0), new Bot().create(1)]);
   assert.notEqual(a.profile.id, b.profile.id);
   await a.api('admit', { version: 0, content: 'old' }, true);
+  // A stale client must get a useful response even with an otherwise matching catalog.
+  const stale = await a.api('admit', { version: version.protocol - 1, content: version.content }, true);
+  assert.equal(stale.code, 'REFRESH');
+  assert.equal(stale.message, 'The game has changed. Refresh this page.');
   for (const [mode, map] of [
     [0, 1],
     [1, 0],

@@ -363,4 +363,8 @@ function frost(t: Terrain) {
   cache(0, -23, 3.98);
 }
 
+/**
+ * Inner district builders in map order. Each writes the initial gates, routes and objectives before
+ * outer roads are attached.
+ */
 export const missions = [keep, grove, mill, quarry, frost, foundry, isles, observatory, chains, nexus];

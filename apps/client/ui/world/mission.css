@@ -1,0 +1,184 @@
+.worldPage .details {
+  --padX: clamp(20px, 1.9vw, 42px);
+  width: clamp(371px, 32vw, 655px);
+  padding: 0 var(--padX) clamp(18px, 3.2vh, 46px);
+  gap: var(--space-4);
+  border: none;
+  border-left: 1px solid #fff3da38;
+  border-radius: 0;
+  box-shadow: -15px 0 65px #080f1c44;
+  background: var(--pane);
+  backdrop-filter: var(--frost);
+}
+.sceneCard {
+  position: relative;
+  margin: 0 calc(-1 * var(--padX));
+  flex: none;
+}
+.sceneCard:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #101c2dda 3%, #101b2d42 60%, transparent 84%);
+}
+.sceneCard > div {
+  position: absolute;
+  bottom: 1.05rem;
+  left: var(--padX);
+  right: var(--padX);
+  text-shadow: 0 2px 9px #080e1a;
+  z-index: 1;
+  animation: appear 0.31s var(--ease);
+}
+.sceneCard .kicker {
+  color: #ffe0a6;
+  margin-bottom: 0.3rem;
+}
+.sceneCard h2 {
+  font-size: clamp(26px, 2.4vw, 47px);
+  font-weight: 550;
+  letter-spacing: 0.01em;
+}
+.sceneCard > .icon {
+  position: absolute;
+  right: 1.1rem;
+  top: 1.08rem;
+  z-index: 1;
+  backdrop-filter: blur(16px);
+  background: #151e2f57;
+  border-color: #ffeccb77;
+}
+.sceneCard .lands {
+  border: 0;
+  display: block;
+  aspect-ratio: 2.26;
+  border-radius: 0;
+  max-height: 25vh;
+}
+.sceneCard .lands i {
+  animation: panorama 0.62s var(--ease);
+}
+@keyframes panorama {
+  from {
+    transform: translate(-50%, -50%) scale(1.055);
+    opacity: 0.6;
+  }
+}
+.facts {
+  font: 550 0.98rem var(--cond);
+  color: #e0e5ed;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  gap: 0.32rem;
+}
+.facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36em;
+}
+.facts svg {
+  width: 1.05rem;
+  color: #dbb97d;
+}
+.details .tabs button {
+  padding-inline: 0.4em;
+}
+.missionCopy {
+  gap: 1.08rem;
+  padding: 0.53rem 0;
+  animation: appear 0.26s var(--ease);
+}
+@media (pointer: fine) and (min-width: 900px) and (min-height: 641px) {
+  .details .missionCopy {
+    padding-bottom: 1.25rem;
+    mask-image: linear-gradient(black calc(100% - 1rem), transparent);
+  }
+}
+.missionCopy h3 {
+  font: 520 1.64rem/1.16 var(--serif);
+}
+.missionCopy h3 svg {
+  width: 0.96em;
+  height: 0.96em;
+  color: var(--brass);
+  vertical-align: -0.07em;
+  fill: #d3a76933;
+}
+.missionRisk {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42em;
+  flex: none;
+  font-weight: 580;
+  letter-spacing: 0.01em;
+}
+.missionCopy p {
+  font-size: 1.01rem;
+  line-height: 1.58;
+  color: #d0d5df;
+  font-weight: 480;
+}
+.missionCopy .row + p {
+  margin-top: -0.6rem;
+}
+.missionCopy .missionMechanic {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  border-left: 2px solid #94d6cfad;
+  background: linear-gradient(90deg, #54c9c312, transparent);
+  padding: 0.65rem 0.2rem 0.65rem 0.98rem;
+}
+.missionMechanic strong {
+  font-weight: 590;
+  font-size: 0.95rem;
+  color: var(--arc);
+}
+.missionMechanic p {
+  font-size: 0.96rem;
+  color: #dbeeea;
+}
+.rosterPreview {
+  display: flex;
+  gap: 0.45rem 1.1rem;
+  flex-wrap: wrap;
+  font-size: 0.91rem;
+  letter-spacing: 0.012em;
+}
+.rosterPreview span {
+  position: relative;
+  cursor: help;
+  white-space: nowrap;
+}
+.rosterPreview span:not(:last-child):after {
+  position: absolute;
+  content: '·';
+  right: -0.65rem;
+  opacity: 0.81;
+  color: var(--brass);
+}
+.difficultyText {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+.difficultyText small {
+  color: var(--brass);
+}
+.level {
+  border-top: 1px solid var(--line);
+  padding-top: 0.82rem;
+}
+.level select {
+  text-align: center;
+  background: none;
+  border: none;
+  color: var(--gold);
+  font: 540 1.35rem var(--serif);
+  padding: 0.4em 0.78em;
+}
+.level input {
+  width: 5.7em;
+}

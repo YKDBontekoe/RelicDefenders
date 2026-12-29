@@ -2,7 +2,7 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  background: #070d18;
+  background: var(--slate);
   isolation: isolate;
 }
 .mapWindow {
@@ -102,7 +102,7 @@
   font: 680 17px/1.26 var(--roman);
   color: var(--gold);
   background: linear-gradient(90deg, transparent, #09121ff2 12% 88%, transparent);
-  text-shadow: 0 2px 4px #000;
+  text-shadow: 0 2px 4px var(--black);
   pointer-events: none;
 }
 .skillHero b {
@@ -148,7 +148,7 @@
 .skillNode.keystone .skillGem {
   width: 53px;
   height: 53px;
-  border-color: #caa363;
+  border-color: var(--bronze);
 }
 .skillNode.root .skillGem:before,
 .skillNode.keystone .skillGem:before {
@@ -163,7 +163,7 @@
   border-radius: 5px;
   rotate: 45deg;
   border-width: 2px;
-  background: linear-gradient(45deg, #caa363 5%, transparent 13% 87%, #caa363 95%);
+  background: linear-gradient(45deg, var(--bronze) 5%, transparent 13% 87%, var(--bronze) 95%);
 }
 .skillNode.major .skillGem {
   width: 68px;
@@ -281,30 +281,6 @@
 .skillWorld[data-detail='far'] .skillLinks :is(.planned, .lit) {
   stroke-width: 12;
 }
-.mapControls,
-.skillSearch,
-.mapHint {
-  position: absolute;
-  left: var(--left-pad, 1.4rem);
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  color: var(--soft);
-  background: #091320f2;
-  border: 1px solid #c3aa766b;
-  border-radius: 3px;
-  box-shadow: 0 5px 25px #0409148c;
-}
-.mapControls {
-  bottom: var(--gap);
-}
-.mapControls .icon span {
-  font: 660 0.94rem var(--cond);
-  padding-right: 0.55rem;
-}
-.mapControls .icon:has(span) {
-  padding-left: 0.55rem;
-}
 .skillSearch {
   top: var(--gap);
   padding-left: 0.9rem;
@@ -356,7 +332,7 @@
 .skillHeading {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .pointHeader h3 {
   margin-bottom: 0.55rem;
@@ -386,7 +362,7 @@
 .skillDetail {
   padding: 0.7rem 0 1.3rem;
   border-block: 1px solid #ccaf7952;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .skillDetail .tight b {
   font-size: 1.17rem;
@@ -401,7 +377,7 @@
   padding: 0.3rem 0;
 }
 .skillInspector details > .stack {
-  padding: 0.5rem;
+  padding: var(--space-2);
 }
 .skillInspector .buildItem {
   width: 100%;
@@ -414,19 +390,15 @@
   line-height: 1.65;
 }
 .skillInspector .row .btn {
-  padding-inline: 0.75rem;
+  padding-inline: var(--space-3);
 }
 @media (max-width: 980px), (max-height: 640px) {
-  .mapControls .icon span,
   .mapHint {
     display: none;
   }
-  .mapControls .icon:has(span) {
-    padding-left: 0;
-  }
   .skillsColumns .skillInspector {
     flex-basis: clamp(238px, 33vw, 280px);
-    padding: 0.75rem var(--right-pad, 0.8rem) 0.75rem 0.8rem;
+    padding: var(--space-3) var(--right-pad, 0.8rem) var(--space-3) 0.8rem;
     gap: 0.6rem;
   }
   .skillDetail {
@@ -482,7 +454,7 @@
     display: none;
   }
   .skillInspector .row .btn {
-    gap: 0.25rem;
+    gap: var(--space-1);
     padding-inline: 0.4rem;
   }
   .skillInspector .row .btn svg {
@@ -512,7 +484,7 @@
 }
 .skillDetail > .branchFocus {
   margin-top: -0.25rem;
-  padding-bottom: 0.75rem;
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--line);
 }
 .branchFocus b {
@@ -522,13 +494,13 @@
   display: grid;
   gap: 0.28rem;
   color: var(--soft);
-  font-size: 0.94rem;
+  font-size: var(--text-label);
 }
 .skillPrice > div {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .skillPrice b {
   white-space: nowrap;
@@ -562,11 +534,11 @@
 }
 .skillTooltip h3 {
   font: 600 1.75rem/1.12 var(--serif);
-  margin: 0.25rem 0;
+  margin: var(--space-1) 0;
 }
 .skillTooltip .skillEffect {
-  margin: 0.75rem 0;
-  padding: 0.75rem 0;
+  margin: var(--space-3) 0;
+  padding: var(--space-3) 0;
   border-block: 1px solid var(--line);
   gap: 0.22rem;
 }

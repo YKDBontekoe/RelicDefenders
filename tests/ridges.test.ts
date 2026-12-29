@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { castSolid } from '../apps/client/render/camera';
+import { castSolid } from '../apps/client/render/core/camera';
 import { floorAt, groundAt, layout, point } from '../packages/content/layout';
 import { terrain } from '../packages/content/terrain';
 import { Geometry, initPhysics } from '../packages/sim/physics';

@@ -4,7 +4,7 @@ import { Flame, Gem, Pencil, Radar, Shield } from 'lucide-preact';
 import {
   abilities,
   defenses,
-  enemies,
+  enemyById,
   battlefield,
   modes,
   pets,
@@ -296,8 +296,8 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
               <h3>Wave {s.wave}</h3>
               {s.forecast.map((count, i) =>
                 count > 0 ? (
-                  <div class="row between" title={enemies[i].counter}>
-                    <span>{enemies[i].name}</span>
+                  <div class="row between" title={enemyById[i].counter}>
+                    <span>{enemyById[i].name}</span>
                     <b>{count}</b>
                   </div>
                 ) : null,

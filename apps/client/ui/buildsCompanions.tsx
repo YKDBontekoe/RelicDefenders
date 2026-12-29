@@ -1,3 +1,5 @@
+import { SlotId } from '../../../packages/progression/catalog';
+import { ElementId } from '../../../packages/content/ids';
 import { visitService } from '../play/visits';
 import { useState } from 'preact/hooks';
 import {
@@ -54,7 +56,10 @@ import {
 import { GearRow, NoItems, SearchFilter, useSource, visitSource } from './buildsCommon';
 
 function RuneSlot({ g, r, p }: { g: Gear; r?: Rune; p: Profile }) {
-  const incompatible = !!r && runeTypes[r.kind].element > 0 && ![0, 12].includes(g.slot);
+  const incompatible =
+    !!r &&
+    runeTypes[r.kind].element > ElementId.Physical &&
+    !([SlotId.MainHand, SlotId.RelicI] as number[]).includes(g.slot);
   const attach = (slot: number, id: string | null) => {
     const previous = g.sockets[slot];
     const before = id && socketOf(p, id);

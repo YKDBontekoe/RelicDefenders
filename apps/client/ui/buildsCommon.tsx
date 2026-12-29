@@ -1,11 +1,11 @@
-import type { ComponentChildren } from 'preact';
+import { SearchField, EmptyList, type SearchProps, type EmptyProps } from './common/list';
 import { effect } from '@preact/signals';
 import { useState } from 'preact/hooks';
-import { ChevronRight, Crosshair, Search, Star } from 'lucide-preact';
+import { ChevronRight, Crosshair, Star } from 'lucide-preact';
 import { rollQuality, tiers, type Discovery, type Gear } from '../../../packages/progression';
 import { go, me, page, type Screen } from '../store';
 import { approachResident, visit, visitService } from '../play/visits';
-import { Button, ItemArt, Rule } from './common';
+import { Button, ItemArt } from './common';
 
 // A source link selects the relevant service once. Later visits, even with
 // another hero, use the normal default selection.
@@ -48,37 +48,11 @@ export function Training() {
     </Button>
   );
 }
-export function SearchFilter({
-  value,
-  change,
-  label,
-}: {
-  value: string;
-  change: (v: string) => void;
-  label: string;
-}) {
-  return (
-    <label class="buildSearch">
-      <Search />
-      <input
-        type="search"
-        autoComplete="off"
-        placeholder={label}
-        aria-label={label}
-        value={value}
-        onInput={(e) => change(e.currentTarget.value)}
-      />
-    </label>
-  );
+export function SearchFilter(props: SearchProps) {
+  return <SearchField class="buildSearch" {...props} />;
 }
-export function NoItems({ title, children }: { title: string; children?: ComponentChildren }) {
-  return (
-    <div class="buildEmpty stack">
-      <Rule />
-      <h3>{title}</h3>
-      {children}
-    </div>
-  );
+export function NoItems(props: EmptyProps) {
+  return <EmptyList class="buildEmpty stack" {...props} />;
 }
 export function loadoutWarning(item?: string) {
   if (!item) return '';

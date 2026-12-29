@@ -1,3 +1,4 @@
+/** Process counters and bounded timing samples. Report tick and write quantiles in milliseconds without player labels. */
 export class Metrics {
   steps = 0;
   patches = 0;
@@ -5,6 +6,13 @@ export class Metrics {
   receipts = 0;
   retries = 0;
   rejected = 0;
+  socketLimited = 0;
+  private httpLimited = 0;
+  private clientErrors = 0;
+  private serverErrors = 0;
+  private signInFailures = 0;
+  private checkouts = 0;
+  private waits: number[] = [];
   late = 0;
   dropped = 0;
   pending = 0;
@@ -28,6 +36,17 @@ export class Metrics {
     else if (kind === 'private') this.privateBytes += size;
     else this.controlBytes += size;
   }
+  response(status: number, url: string) {
+    if (status < 400) return;
+    if (status >= 500) this.serverErrors++;
+    else this.clientErrors++;
+    if (status === 429) this.httpLimited++;
+    if (/^\/api\/auth\/(?:sign-in\/|passkey\/verify-authentication(?:\?|$)|two-factor\/verify-)/.test(url))
+      this.signInFailures++;
+  }
+  checkout(ms: number) {
+    this.waits[this.checkouts++ % 500] = ms;
+  }
   measure(ms: number) {
     this.samples[this.steps++ % 3600] = ms;
   }
@@ -45,6 +64,12 @@ export class Metrics {
       [db50, db95, db99] = this.summary(this.writes);
     return {
       rooms,
+      http_client_errors_total: this.clientErrors,
+      http_server_errors_total: this.serverErrors,
+      http_rate_limits_total: this.httpLimited,
+      sign_in_failures_total: this.signInFailures,
+      pool_checkouts_total: this.checkouts,
+      pool_wait_p95_ms: this.summary(this.waits)[1],
       players,
       steps: this.steps,
       patches: this.patches,
@@ -65,6 +90,7 @@ export class Metrics {
       settlements_unwritten: this.unwritten,
       settlement_failures: this.writeFailures,
       rejected: this.rejected,
+      socket_rate_limits_total: this.socketLimited,
       late: this.late,
       dropped: this.dropped,
       tick_p50_ms: p50,
@@ -77,4 +103,5 @@ export class Metrics {
     };
   }
 }
+/** One aggregate for all rooms, the settlement queue and the transactional outbox worker. */
 export const metrics = new Metrics();

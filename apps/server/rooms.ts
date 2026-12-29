@@ -1,19 +1,14 @@
-import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { log } from './log';
+import { ModeId } from '../../packages/content/ids';
+import { RuleError } from '../../packages/progression/loot';
+import { randomBytes } from 'node:crypto';
 import { Room, matchMaker, type Client, type AuthContext, CloseCode } from '@colyseus/core';
-import { encode } from '@msgpack/msgpack';
-import { z } from 'zod';
-import { daily } from '../../packages/content';
-import {
-  roomLimit,
-  type Party,
-  type RoomInfo,
-  type RunChoice,
-  type Proposal,
-  type Visibility,
-  type Receipt,
-} from '../../packages/contracts';
-import { delta, privateDelta } from '../../packages/contracts/patch';
-import type { GameStore } from '../../packages/db';
+import { roomLimit } from '../../packages/content';
+import type { Party, RoomInfo, RunChoice, Proposal } from '../../packages/contracts';
+import { Delivery, sendMessage } from './delivery';
+import { Relay } from './relay';
+import { active, rooms, type Host, type Ticket, type Member, type Service } from './registry';
+import { validateChoice } from './admission';
 import {
   inspection,
   campaignAccess,
@@ -25,116 +20,22 @@ import {
   type Realm,
 } from '../../packages/progression';
 import { Mission } from '../../packages/sim';
-import {
-  configSchema,
-  inputSchema,
-  actionSchema,
-  type Config,
-  type Reward,
-  type Snapshot,
-  type PrivateState,
-} from '../../packages/sim/types';
+import { inputSchema, actionSchema, type Reward, type Snapshot } from '../../packages/sim/types';
 import { metrics } from './metrics';
 import { startFixedSteps } from './timestep';
 import { allowed, content, reconnectGraceMs } from './config';
-import type { SettlementQueue } from './settlements';
 
-export const rooms = new Map<string, Siege>();
-export const active = new Map<string, Siege>();
+export { active, rooms } from './registry';
+export { validateChoice } from './admission';
+export { requireStation, validateStation } from './stations';
+
 const inviteLifetime = 30 * 60_000;
-const id = z.string().min(1).max(100);
-const signal = z.strictObject({
-  to: id,
-  description: z.object({ type: z.enum(['offer', 'answer']), sdp: z.string().max(12000) }).optional(),
-  candidate: z
-    .object({
-      candidate: z.string().max(1600),
-      sdpMid: z.string().nullable().optional(),
-      sdpMLineIndex: z.number().nullable().optional(),
-      usernameFragment: z.string().nullable().optional(),
-    })
-    .optional(),
-});
-export function validateChoice(c: unknown): Config {
-  const cfg = configSchema.parse({ ...(c as object), runId: randomUUID(), seed: randomInt(0xffffffff) });
-  if (cfg.mode === 5) {
-    cfg.seed = Math.floor(Date.now() / 86400000);
-    const { map, modifiers } = daily(cfg.seed);
-    Object.assign(cfg, { map, modifiers });
-  }
-  return cfg;
-}
-type Host = { owner: string; realm: Realm; visibility: Visibility; config: Config };
-type Ticket = { playerId: string; authId: string; realm: Realm; expires: number; invite?: string };
-type Member = {
-  profile: Profile;
-  client?: Client;
-  expires: number;
-  blocked: string[];
-  previous?: PrivateState;
-  confirmed?: Pick<PrivateState, 'banked' | 'secured'>;
-  dirty: boolean;
-  receipts: Receipt[];
-  pending: number;
-  lastChat?: number;
-  lastResync?: number;
-};
-type Service = {
-  store: Pick<GameStore, 'profile' | 'social'>;
-  settlements: Pick<SettlementQueue, 'submit' | 'wait' | 'blocked'>;
-  authenticate: (headers: Headers) => Promise<{ authId: string; playerId: string } | undefined>;
-  draining: () => boolean;
-  writing?: () => boolean;
-};
 let service: Service;
+/** Bind the room dependencies once before allowing the matchmaker to accept seats. */
 export function registerGame(s: Service) {
   service = s;
   matchMaker.defineRoomType('siege', Siege);
 }
-function available(playerId: string, room?: string) {
-  const current = active.get(playerId);
-  if (current && current.roomId !== room) throw Error('Return to camp before entering another party.');
-  if (current?.members.get(playerId)?.client) throw Error('You already have an active connection.');
-  if (service.draining() && (!current || current.roomId !== room))
-    throw Object.assign(Error('Server is restarting. Try again shortly.'), { statusCode: 503 });
-}
-// Only an authenticated HTTP request can create the server-owned reservation.
-// Validate the current roster again when the socket consumes its ticket.
-export async function admit(
-  authId: string,
-  playerId: string,
-  realm: Realm,
-  args: { room?: string; visibility?: Visibility; choice?: RunChoice; invite?: string },
-) {
-  available(playerId, args.room);
-  await service.settlements.wait(playerId, realm, !!active.get(playerId)?.members.has(playerId));
-  const profile = await service.store.profile(playerId, realm);
-  if (!profile.deck.length) throw Error('Recruit a hero before leaving camp.');
-  const ticket: Ticket = { playerId, authId, realm, expires: Date.now() + 14000, invite: args.invite };
-  if (args.room) {
-    const room = rooms.get(args.room);
-    if (!room || !room.members.size || room.host.realm !== realm)
-      throw Error('Party expired or in a different realm.');
-    if (!room.members.has(playerId)) {
-      const social = await service.store.social(playerId, realm);
-      room.checkEntry(ticket, social);
-      room.checkCampaign(profile);
-    }
-    available(playerId, args.room);
-    return matchMaker.joinById(args.room, ticket);
-  }
-  available(playerId);
-  const host: Host = {
-    owner: playerId,
-    realm,
-    visibility: args.visibility || 'private',
-    config: validateChoice(args.choice),
-  };
-  const locked = campaignLock(campaignAccess(profile), host.config);
-  if (locked) throw Error(locked);
-  return matchMaker.create('siege', { ...ticket, host });
-}
-
 const invitation = () => randomBytes(20).toString('base64url');
 function canTravel(state: Snapshot) {
   return (
@@ -144,35 +45,7 @@ function canTravel(state: Snapshot) {
     (state.phase === 'prep' && state.wave === 1)
   );
 }
-/** Movement and conversation are authoritative simulation state. A menu
- * URL or a client-supplied NPC number cannot authorize a transaction. */
-export function requireStation(
-  player: string,
-  realm: Realm,
-  route: 'act' | 'social',
-  action: { type: string; op?: unknown },
-) {
-  validateStation(active.get(player)?.talkingTo(player, realm), route, action);
-}
-export function validateStation(
-  station: number | undefined,
-  route: 'act' | 'social',
-  action: { type: string; op?: unknown },
-) {
-  const smith =
-    route === 'act' && (action.type === 'lock' || (action.type === 'craft' && action.op !== 'salvage'));
-  const market =
-    route === 'act'
-      ? ['buy', 'shop'].includes(action.type)
-      : ['list', 'bid', 'order', 'purchase', 'withdraw'].includes(action.type);
-  if (!smith && !market) return;
-  if (station !== (smith ? 1 : 9))
-    throw Error(
-      smith
-        ? 'Speak to the blacksmith at headquarters first.'
-        : 'Speak to the merchant in the marketplace first.',
-    );
-}
+/** Own the authoritative mission, per-viewer baselines and travel votes for a single party. Keep reservations and recovery state across socket changes. */
 export class Siege extends Room {
   host!: Host;
   invite = invitation();
@@ -181,9 +54,13 @@ export class Siege extends Room {
   private sim!: Mission;
   private home?: Inspection;
   private last?: Snapshot;
-  private voice = new Set<string>();
-  private full = new Set<Client>();
-  private resync = new Set<Client>();
+
+  private readonly relay = new Relay(this.members, () => this.party());
+  private readonly delivery = new Delivery(
+    this.members,
+    (c) => this.party(c),
+    (id) => this.game.settlements.blocked(id, this.host.realm),
+  );
   private proposal?: Proposal;
   private transitioning = false;
   private commits = new Set<Promise<void>>();
@@ -209,7 +86,7 @@ export class Siege extends Room {
       this.disposed ||
       this.transitioning ||
       this.host.realm !== realm ||
-      this.host.config.mode !== 7 ||
+      this.host.config.mode !== ModeId.Headquarters ||
       !this.members.get(player)?.client
     )
       return;
@@ -227,7 +104,7 @@ export class Siege extends Room {
       choice: { mode, map, difficulty, modifiers, scaling },
       size: this.members.size,
       limit: roomLimit(mode),
-      phase: this.last?.phase || (mode === 7 ? 'fortress' : 'prep'),
+      phase: this.last?.phase || (mode === ModeId.Headquarters ? 'fortress' : 'prep'),
       wave: this.last?.wave || 1,
     };
   }
@@ -250,15 +127,15 @@ export class Siege extends Room {
         social.blocked.map((p) => p.id),
       )
     )
-      throw Error('This party is unavailable.');
+      throw new RuleError('This party is unavailable.');
     if (!this.members.size) {
-      if (this.host.owner !== playerId || !this.starting) throw Error('Party expired.');
+      if (this.host.owner !== playerId || !this.starting) throw new RuleError('Party expired.');
       return;
     }
     if (this.host.visibility === 'friends' && !social.friends.some((p) => p.id === this.host.owner))
-      throw Error('This party is open to friends of the leader.');
+      throw new RuleError('This party is open to friends of the leader.');
     if (this.host.visibility === 'private' && (Date.now() >= this.rotateAt || ticket.invite !== this.invite))
-      throw Error('Ask the party for a current invitation to join.');
+      throw new RuleError('Ask the party for a current invitation to join.');
   }
   private access(extra?: Profile) {
     const roster = Array.from(this.members.values(), (m) => m.profile);
@@ -269,28 +146,20 @@ export class Siege extends Room {
     const access = this.access(joiner);
     const config = this.host.config;
     const locked = campaignLock(access, config, this.members.size > 0);
-    if (locked) throw Error(locked);
+    if (locked) throw new RuleError(locked);
     // A late seat may join a different stronghold than the starting one.
     // Re-check the current region at both reservation and socket admission.
     const current = this.sim.snapshot().map;
     if (current !== config.map && !access.cleared.includes(current))
-      throw Error('Clear the party’s current region in Campaign first.');
+      throw new RuleError('Clear the party’s current region in Campaign first.');
     return access;
   }
   private rotateInvite() {
     this.invite = invitation();
     this.rotateAt = Date.now() + inviteLifetime;
   }
-  private blocked(a: string, b: string) {
-    return !!this.members.get(a)?.blocked.includes(b) || !!this.members.get(b)?.blocked.includes(a);
-  }
   updateBlocks(player: string, ids: string[]) {
-    const member = this.members.get(player);
-    if (!member || (member.blocked.length === ids.length && ids.every((id) => member.blocked.includes(id))))
-      return;
-    member.blocked = ids;
-    // Existing WebRTC peers are closed when the recipient's roster changes.
-    this.party();
+    this.relay.updateBlocks(player, ids);
   }
   private party(target?: Client) {
     const info = this.info();
@@ -310,37 +179,11 @@ export class Siege extends Room {
         campaign,
         invite: this.invite,
         proposal: this.proposal,
-        home: this.blocked(id, this.host.owner) ? undefined : this.home,
-        voice: [...this.voice].filter((other) => !this.blocked(other, id)),
+        home: this.relay.blocked(id, this.host.owner) ? undefined : this.home,
+        voice: this.relay.peers(id),
       };
-      if (this.host.config.mode === 7) this.sim.setDecor(id, data.home?.home.decor);
-      this.sendMessage(client, 'party', data);
-    }
-  }
-  // Delivery is never a reason to retry a committed transaction. Count serialized
-  // application bytes for diagnostics, excluding WebSocket and Colyseus framing.
-  private sendMessage(client: Client, type: string, payload: unknown): boolean {
-    try {
-      client.send(type, payload);
-      metrics.sent(
-        type === 'profile' || type === 'receipt' ? 'private' : 'control',
-        encode(payload).byteLength,
-      );
-      return true;
-    } catch {
-      metrics.deliveryFailures++;
-      return false;
-    }
-  }
-  private sendFrame(client: Client, type: 's' | 'd' | 'p' | 'q', bytes: Uint8Array) {
-    try {
-      client.sendBytes(type, bytes);
-      metrics.sent(type === 's' || type === 'd' ? 'public' : 'private', bytes.byteLength);
-      return true;
-    } catch {
-      metrics.deliveryFailures++;
-      this.full.add(client);
-      return false;
+      if (this.host.config.mode === ModeId.Headquarters) this.sim.setDecor(id, data.home?.home.decor);
+      sendMessage(client, 'party', data);
     }
   }
   private player(c: Client): string {
@@ -348,24 +191,24 @@ export class Siege extends Room {
   }
   private reject(c: Client, message: string) {
     metrics.rejected++;
-    this.sendMessage(c, 'reject', message);
+    sendMessage(c, 'reject', message);
   }
   private notice(message: string) {
-    for (const { client } of this.members.values()) if (client) this.sendMessage(client, 'reject', message);
+    for (const { client } of this.members.values()) if (client) sendMessage(client, 'reject', message);
   }
-  onCreate(options: { host: Host }) {
+  override onCreate(options: { host: Host }) {
     this.host = options.host;
     this.maxClients = 8;
     this.maxMessagesPerSecond = 100;
     this.autoDispose = false;
     this.sim = new Mission(options.host.config);
     rooms.set(this.roomId, this);
-    // Transport events queued by the old socket must never mutate its new seat.
-    const receive = (name: string, handler: (client: Client, data: unknown) => void) =>
-      this.onMessage(name, (client, data) => {
-        if (this.disposed || this.members.get(this.player(client))?.client !== client) return;
-        handler(client, data);
-      });
+    log('room_open', { room: this.roomId });
+
+    const receive = this.relay.bind(
+      (name, handler) => this.onMessage(name, handler),
+      () => this.disposed,
+    );
     receive('i', (c, data) => {
       const r = inputSchema.safeParse(data);
       if (!r.success || this.transitioning || !this.sim.input(this.player(c), r.data)) metrics.rejected++;
@@ -379,16 +222,7 @@ export class Siege extends Room {
       if (error) return this.reject(c, error);
       this.settle();
     });
-    receive('resync', (c) => {
-      const member = this.members.get(this.player(c));
-      const now = Date.now();
-      if (!member || member.client !== c || this.resync.has(c) || now - (member.lastResync ?? 0) < 250)
-        return;
-      member.lastResync = now;
-      metrics.resyncs++;
-      this.full.add(c);
-      this.resync.add(c);
-    });
+    receive('resync', (c) => this.delivery.request(c));
     receive('propose', (c, options) => {
       if (this.transitioning || this.proposal || this.commits.size)
         return this.reject(c, 'A vote or reward is still pending.');
@@ -396,7 +230,7 @@ export class Siege extends Room {
         return this.reject(c, 'Finish this encounter or leave the party first.');
       try {
         const config = validateChoice(options);
-        if (this.game.draining() && config.mode !== 7)
+        if (this.game.draining() && config.mode !== ModeId.Headquarters)
           return this.reject(c, 'Update pending. Only travel to headquarters is available.');
         const { mode, map, difficulty, modifiers, scaling } = config;
         const locked = campaignLock(this.access(), config, this.members.size > 1);
@@ -419,35 +253,8 @@ export class Siege extends Room {
         this.reject(c, 'Invalid destination.');
       }
     });
-    receive('vote', (c, data) => this.vote(c, data === true));
-    receive('chat', (c, text) => {
-      const id = this.player(c),
-        m = this.members.get(id);
-      if (!m || typeof text !== 'string' || !text.trim() || Date.now() - (m.lastChat ?? 0) < 600) return;
-      m.lastChat = Date.now();
-      for (const [to, member] of this.members)
-        if (member.client && !this.blocked(id, to))
-          this.sendMessage(member.client, 'chat', {
-            id,
-            name: m.profile.name,
-            text: text.trim().slice(0, 230),
-          });
-    });
-    receive('voice', (c, on) => {
-      const who = this.player(c);
-      if ((on === true) === this.voice.has(who)) return;
-      if (on === true) this.voice.add(who);
-      else this.voice.delete(who);
-      this.party();
-    });
-    receive('signal', (c, msg) => {
-      const result = signal.safeParse(msg);
-      if (!result.success) return;
-      const { to, ...data } = result.data,
-        from = this.player(c),
-        m = this.members.get(to);
-      if (m?.client && from !== to && !this.blocked(from, to) && this.voice.has(from) && this.voice.has(to))
-        this.sendMessage(m.client, 'signal', { from, ...data });
+    receive('vote', (c, data) => {
+      if (typeof data === 'boolean') this.vote(c, data);
     });
     this.onMessage('*', (c) => this.reject(c, 'Unknown message.'));
     // This is the room's only mission loop. Colyseus continues to manage its
@@ -462,7 +269,7 @@ export class Siege extends Room {
       },
     );
   }
-  async onAuth(_c: Client, options: Ticket, ctx: AuthContext) {
+  override async onAuth(_c: Client, options: Ticket, ctx: AuthContext) {
     if (
       !allowed(ctx.headers.get('origin')) ||
       !Number.isFinite(options.expires) ||
@@ -474,7 +281,7 @@ export class Siege extends Room {
     if (!user || user.authId !== options.authId || user.playerId !== options.playerId) return false;
     return { player: options.playerId };
   }
-  async onJoin(c: Client, options: Ticket) {
+  override async onJoin(c: Client, options: Ticket) {
     const id = options.playerId,
       realm = this.host.realm;
     if (this.occupied.has(id) || this.members.get(id)?.client || (active.has(id) && active.get(id) !== this))
@@ -528,9 +335,9 @@ export class Siege extends Room {
       this.members.set(id, member);
       this.pickup(profile);
       if (this.host.owner === id) this.updateHome();
-      this.full.add(c);
+      this.delivery.keyframe(c);
       this.party();
-      this.deliver(member);
+      this.delivery.deliver(member);
     } finally {
       if (!this.members.has(id) && active.get(id) === this) active.delete(id);
       this.occupied.delete(id);
@@ -546,13 +353,12 @@ export class Siege extends Room {
   }
   // A fresh seat repeats authentication on reconnect. Keep the simulation slot
   // and towers during the grace period independently of the transport.
-  onLeave(c: Client, code?: number) {
+  override onLeave(c: Client, code?: number) {
     const id = this.player(c),
       m = this.members.get(id);
     if (!m || m.client !== c) return;
-    this.voice.delete(id);
-    this.full.delete(c);
-    this.resync.delete(c);
+    this.relay.leave(id);
+    this.delivery.forget(c);
     this.proposal = undefined;
     m.client = undefined;
     m.previous = undefined;
@@ -578,7 +384,7 @@ export class Siege extends Room {
   }
   private updateHome() {
     const profile = this.members.get(this.host.owner)?.profile;
-    this.home = profile && this.host.config.mode === 7 ? inspection(profile) : undefined;
+    this.home = profile && this.host.config.mode === ModeId.Headquarters ? inspection(profile) : undefined;
   }
   refresh(p: Profile, notify = false) {
     const m = this.members.get(p.id);
@@ -589,10 +395,10 @@ export class Siege extends Room {
     this.pickup(p);
     if (notify) {
       m.dirty = true;
-      if (this.phaseEnded && m.client) this.full.add(m.client);
+      if (this.phaseEnded && m.client) this.delivery.keyframe(m.client);
     }
     let homeChanged = false;
-    if (this.host.config.mode === 7 && !this.transitioning) {
+    if (this.host.config.mode === ModeId.Headquarters && !this.transitioning) {
       this.sim.updateDeck(p.id, toLoadout(p));
       if (p.id === this.host.owner) {
         const previous = this.home;
@@ -605,7 +411,11 @@ export class Siege extends Room {
   private vote(c: Client, yes: boolean) {
     const vote = this.proposal;
     if (!vote || this.transitioning) return;
-    if (!yes || (this.game.draining() && vote.choice.mode !== 7) || vote.expires <= Date.now()) {
+    if (
+      !yes ||
+      (this.game.draining() && vote.choice.mode !== ModeId.Headquarters) ||
+      vote.expires <= Date.now()
+    ) {
       this.proposal = undefined;
       this.party();
       return;
@@ -640,7 +450,7 @@ export class Siege extends Room {
       );
       if (
         this.disposed ||
-        (config.mode !== 7 && (this.game.draining() || epoch !== this.travelEpoch)) ||
+        (config.mode !== ModeId.Headquarters && (this.game.draining() || epoch !== this.travelEpoch)) ||
         this.commits.size ||
         profiles.length > roomLimit(config.mode) ||
         profiles.length !== this.members.size ||
@@ -650,7 +460,7 @@ export class Siege extends Room {
         throw Error('Party changed.');
       const current = profiles.map((p) => {
         const member = this.members.get(p.id)!;
-        if (!this.deliver(member)) throw Error('Delivery pending.');
+        if (!this.delivery.deliver(member)) throw Error('Delivery pending.');
         return member.profile.revision > p.revision ? member.profile : p;
       });
       const access = campaignAccess(...current);
@@ -672,8 +482,8 @@ export class Siege extends Room {
         m.confirmed = undefined;
         m.dirty = true;
         this.pickup(p);
-        this.full.add(m.client!);
-        this.deliver(m);
+        this.delivery.keyframe(m.client!);
+        this.delivery.deliver(m);
       }
       this.updateHome();
     } catch {
@@ -700,8 +510,9 @@ export class Siege extends Room {
           // The database queue owns recovery. Never replay a transaction due
           // to a notification failure.
           metrics.deliveryFailures++;
+          log('delivery_error', { room: this.roomId });
           if (member.client)
-            this.sendMessage(member.client, 'reject', 'Refresh the vault to check your latest rewards.');
+            sendMessage(member.client, 'reject', 'Refresh the vault to check your latest rewards.');
         })
         .finally(() => {
           member.pending--;
@@ -715,17 +526,13 @@ export class Siege extends Room {
     const member = this.members.get(p.id);
     if (!member) return;
     this.committed(member, reward, p);
-    if (member.client) this.full.add(member.client);
+    if (member.client) this.delivery.keyframe(member.client);
   }
   private committed(m: Member, reward: Reward, p: Profile | null) {
     if (this.disposed || m !== this.members.get(reward.playerId)) return;
     if (!p) {
       if (m.client)
-        this.sendMessage(
-          m.client,
-          'reject',
-          'The vault is recovering. Check your rewards after reconnecting.',
-        );
+        sendMessage(m.client, 'reject', 'The vault is recovering. Check your rewards after reconnecting.');
       return;
     }
     if (p.revision >= m.profile.revision) {
@@ -736,44 +543,30 @@ export class Siege extends Room {
     // The victory snapshot waits for outstanding writes. A held reward can
     // recover later without another phase change, so republish shared
     // access when settlement succeeds, including on recovery.
-    if (reward.config.mode === 0 && reward.result === 'victory') this.party();
+    if (reward.config.mode === ModeId.Campaign && reward.result === 'victory') this.party();
     const { key, result, xp, gold, crystals, essence, valor } = reward;
     m.receipts.push({ key, result, xp, gold, crystals, essence, valor, count: reward.loot.length });
-  }
-  private deliver(m: Member) {
-    const c = m.client;
-    if (!c || m.pending) return false;
-    // One authoritative profile covers every ordered receipt since the last frame.
-    if (m.dirty) {
-      if (!this.sendMessage(c, 'profile', m.profile)) return false;
-      m.dirty = false;
-    }
-    while (m.receipts.length) {
-      if (!this.sendMessage(c, 'receipt', m.receipts[0])) return false;
-      m.receipts.shift();
-    }
-    return true;
   }
   updateMaintenance(now = Date.now()) {
     if (this.disposed) return;
     const draining = this.game.draining();
-    const eligible = draining && (this.host.config.mode === 7 || this.phaseEnded || this.sim.beforeFirstWave);
+    const eligible =
+      draining &&
+      (this.host.config.mode === ModeId.Headquarters || this.phaseEnded || this.sim.beforeFirstWave);
     if (this.maintenance === draining && eligible === (this.closeAt !== undefined)) return;
     if (draining && !this.maintenance) {
       this.travelEpoch++;
-      if (this.proposal?.choice.mode !== 7) this.proposal = undefined;
+      if (this.proposal?.choice.mode !== ModeId.Headquarters) this.proposal = undefined;
     }
     this.maintenance = draining;
     this.closeAt = eligible ? now + 60_000 : undefined;
     this.party();
   }
-  private runTick(tick: number) {
-    const now = Date.now();
-    if (this.disposed) return;
-    this.updateMaintenance(now);
+
+  private canClose(now: number) {
     // Keep stepping while writes are outstanding. In particular a held grant
     // can recover after its submit promise has resolved.
-    if (
+    return (
       this.closeAt !== undefined &&
       now >= this.closeAt &&
       !this.occupied.size &&
@@ -781,10 +574,17 @@ export class Siege extends Room {
       !this.commits.size &&
       !this.game.writing?.() &&
       ![...this.members.keys()].some((id) => this.game.settlements.blocked(id, this.host.realm))
-    ) {
+    );
+  }
+  private runTick(tick: number) {
+    const now = Date.now();
+    if (this.disposed) return;
+    this.updateMaintenance(now);
+    if (this.canClose(now)) {
       this.disposed = true;
       void this.disconnect(CloseCode.SERVER_SHUTDOWN).catch(() => {
         metrics.deliveryFailures++;
+        log('delivery_error', { room: this.roomId });
       });
       return;
     }
@@ -797,6 +597,7 @@ export class Siege extends Room {
       this.disposed = true;
       void this.disconnect().catch(() => {
         metrics.deliveryFailures++;
+        log('delivery_error', { room: this.roomId });
       });
       return;
     }
@@ -819,7 +620,7 @@ export class Siege extends Room {
       this.sim.step(this.maintenance);
       this.settle();
     }
-    if (tick % 2 === 0 && (!this.phaseEnded || this.full.size)) this.patch(tick);
+    if (tick % 2 === 0 && (!this.phaseEnded || this.delivery.needsFrame)) this.patch(tick);
     metrics.measure(performance.now() - start);
   }
   private patch(tick: number) {
@@ -828,45 +629,17 @@ export class Siege extends Room {
     const end = current.phase === 'defeat' || current.phase === 'victory';
     if (end && this.commits.size) return;
     this.phaseEnded = end;
-    const complete =
-      !prev || tick % 300 === 0 || (end && prev?.phase !== current.phase) || prev.map !== current.map;
-    let keyframe: Uint8Array | undefined;
-    const update = !complete ? encode(delta(prev, current)) : undefined;
-    for (const [id, m] of this.members) {
-      const c = m.client;
-      if (!c) continue;
-      if (this.resync.delete(c)) this.party(c);
-      if (!m.pending && !this.deliver(m)) {
-        this.full.add(c);
-        continue;
-      }
-      const full = this.full.delete(c) || !update;
-      const bytes = full ? (keyframe ??= encode(current)) : update;
-      if (!this.sendFrame(c, full ? 's' : 'd', bytes)) continue;
-      if (full) m.previous = undefined;
-      const state = this.sim.privateState(id);
-      // Keep movement, NPC prompts and ability costs live through an outage.
-      // Only a committed roll can increase the recipient's secured totals.
-      if (m.pending || this.game.settlements.blocked(id, this.host.realm)) {
-        state.banked = m.confirmed?.banked ?? [];
-        state.secured = m.confirmed?.secured;
-      } else {
-        m.confirmed = { banked: state.banked, secured: state.secured };
-      }
-      const change = m.previous ? privateDelta(m.previous, state) : state;
-      if (change && !this.sendFrame(c, m.previous ? 'q' : 'p', encode(change))) continue;
-      m.previous = state;
-    }
-    metrics.patches++;
+    this.delivery.patch(tick, this.sim, current, prev, end);
     this.last = current;
     if (this.proposal && !canTravel(current)) this.proposal = undefined;
     if (prev?.phase !== current.phase || current.wave !== prev?.wave) this.party();
   }
-  async onDispose() {
+  override async onDispose() {
     this.disposed = true;
     this.stopSteps?.();
     this.stopSteps = undefined;
     rooms.delete(this.roomId);
+    log('room_close', { room: this.roomId });
     // Shutdown also owns disconnected seats still inside the reconnect grace
     // period. Finalize them before releasing their room or disposing physics.
     for (const id of this.members.keys()) this.expire(id);

@@ -1,6 +1,7 @@
+import { RegionId } from '../../../packages/content/ids';
 import { floorAt, layout, type Layout, type Point } from '../../../packages/content/layout';
 import type { Snapshot, Player } from '../../../packages/sim/types';
-import { displacements } from '../render/terrain-shift';
+import { displacements } from '../render/world/terrain-shift';
 import { spatial, type Cue } from './audioEffects';
 
 const mechanisms: Cue[] = [
@@ -29,13 +30,13 @@ export function switchSounds(listener: Player, old: Snapshot, s: Snapshot, area:
   )
     return audible;
   const bits = old.state ^ s.state;
-  const arrived = s.map === 8 && old.liftStep != null && s.liftStep == null;
+  const arrived = s.map === RegionId.CrownOfChains && old.liftStep != null && s.liftStep == null;
   if ((!bits && !arrived) || !area.switches.length) return audible;
   const lever = area.switches.find((_, i) => bits & (1 << i)) ?? area.switches[0];
   const click = spatial(listener, lever);
   if (bits) audible.push({ cue: 'metal', gain: click.volume * 0.47, pan: click.pan, rate: 0.71 });
   const anchors: Point[] = [];
-  if (s.map === 8) {
+  if (s.map === RegionId.CrownOfChains) {
     for (const q of area.solids) if (q.kind === 'lift') anchors.push({ x: q.x, y: q.y + q.h, z: q.z });
   } else {
     const before = layout(s.map, s.config.seed, old.state, s.config.mode);

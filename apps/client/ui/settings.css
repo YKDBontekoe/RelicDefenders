@@ -19,7 +19,7 @@
   gap: 1em;
   border-bottom: 1px solid var(--line);
   min-height: 2.55rem;
-  padding: 0.25rem 0.4rem 0.82rem;
+  padding: var(--space-1) 0.4rem 0.82rem;
 }
 .pref > span,
 .padBinding > b {
@@ -130,7 +130,7 @@
   display: flex;
   align-items: center;
   gap: 1.4rem;
-  padding: 1rem 0;
+  padding: var(--space-4) 0;
 }
 .accountMain img {
   width: 5.6rem;
@@ -148,8 +148,8 @@
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   justify-items: center;
-  gap: 0.25rem;
-  padding: 1rem;
+  gap: var(--space-1);
+  padding: var(--space-4);
   background: #050914;
   border-radius: 4px;
 }

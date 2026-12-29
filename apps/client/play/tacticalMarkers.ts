@@ -1,7 +1,8 @@
+import { DefenseId } from '../../../packages/content/ids';
 import { defenses, mortarDeadZone } from '../../../packages/content';
 import type { Tower } from '../../../packages/sim/types';
 import type { LabelSpace } from './labelSpace';
-import type { Ghost } from '../render/api';
+import type { Ghost } from '../render/core/api';
 import type { Point } from '../../../packages/content/layout';
 
 const tau = 2 * Math.PI;
@@ -52,7 +53,7 @@ export function mapSector(t: Pick<Target, 'yaw' | 'arc' | 'kind' | 'range'>, sca
     end: forward + arc * 0.5,
     directional: arc < tau - 0.001,
     outer: t.range * scale,
-    inner: t.kind === 10 ? mortarDeadZone * scale : 0,
+    inner: t.kind === DefenseId.Mortar ? mortarDeadZone * scale : 0,
   };
 }
 

@@ -3,7 +3,7 @@
 Run these commands from the repository root with Node.js 24 or newer. The lockfile covers the game, its private workspaces and the developer tools.
 
 ```sh
-npm ci
+npm ci --include=dev --ignore-scripts
 npm run check
 ```
 
@@ -11,18 +11,19 @@ npm run check
 
 ## During development
 
-| Command                     | What it checks                                                                           |
-| --------------------------- | ---------------------------------------------------------------------------------------- |
-| `npm run lint`              | ESLint for JavaScript, TypeScript and TSX. Warnings fail the run.                        |
-| `npm run format:check`      | Prettier across the source tree, configuration and documentation.                        |
-| `npm run architecture`      | Package direction, browser dependencies and runtime cycles.                              |
-| `npm run typecheck`         | The game's strict TypeScript configuration with no emitted files.                        |
-| `npm run check:docs`        | Relative Markdown links, public guide index, section anchors and referenced npm scripts. |
-| `npm run check:audio`       | All music, ambience and speech assets, including duration, levels and cue boundaries.    |
-| `npm run quality`           | Lint, formatting, architecture, types, documentation and audio validation.               |
-| `npm test`                  | Gameplay, progression, rendering logic, architecture and enabled integration fixtures.   |
-| `npm run test:architecture` | Small positive and negative module graphs in temporary directories.                      |
-| `npm run build`             | Typecheck, produce the Vite build, emit dependency notices and hash all release files.   |
+| Command                     | What it checks                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| `npm run lint`              | ESLint for JavaScript, TypeScript and TSX. Warnings fail the run.                          |
+| `npm run format:check`      | Prettier across the source tree, configuration and documentation.                          |
+| `npm run architecture`      | Package direction, browser dependencies and runtime cycles.                                |
+| `npm run check:exports`     | Unconsumed exports in application and package code, including type-only exports.           |
+| `npm run typecheck`         | Four strict TypeScript projects, without emitted files.                                    |
+| `npm run check:docs`        | Guide links, anchors, npm commands and JSDoc on package and server exports.                |
+| `npm run check:audio`       | All music, ambience and speech assets, including duration, levels and cue boundaries.      |
+| `npm run quality`           | Lint, formatting, architecture, unused exports, types, documentation and audio validation. |
+| `npm test`                  | Gameplay, progression, rendering logic, architecture and enabled integration fixtures.     |
+| `npm run test:architecture` | Small positive and negative module graphs in temporary directories.                        |
+| `npm run build`             | Typecheck, produce the Vite build, emit dependency notices and hash all release files.     |
 
 Use `npm run lint:fix` and `npm run format` for repository-wide edits. Review the diff before committing, especially removal of unused imports. Use an explicit side-effect import for modules that must run at startup. For a smaller change, scope the tools directly.
 
@@ -37,6 +38,24 @@ The lint rules check unused values, unobserved promises, promise-returning callb
 TypeScript 7 checks and builds the game. The ESLint parser and the architecture checker use TypeScript 6's JavaScript compiler API in `scripts/quality`. Keep the parser, its TypeScript peer and `ts-api-utils` together when upgrading. The root npm override keeps that dependency on the supported compiler API. A separate override aligns the legacy `@esbuild-kit/core-utils` loader with the esbuild version used by Drizzle Kit. Check `npm ls esbuild`, `npm audit` and `node_modules/.bin/drizzle-kit check --config packages/db/drizzle.config.ts` after upgrading the database tools. Test dependency changes with a clean `npm ci` and both `npm run lint` and `npm run typecheck`.
 
 Prettier follows `.prettierrc`. Generated output, dependency directories, Drizzle migration artifacts, the lockfile and supplied design documents are excluded from automated formatting.
+
+## Document public APIs
+
+Use a `/** ... */` block on each exported declaration in `packages/*` and `apps/server`. Describe why a caller uses it, including units, ownership, failure conditions and retry semantics where relevant. A paragraph can cover a group of closely related constants or function overloads. For a re-export, document the original declaration. The [API checker](../scripts/quality/api-docs.mjs) reports missing prose by file and line. Empty blocks, ordinary line comments and tags without a description do not count. Reviewers still need to verify the meaning against the implementation.
+
+## Keep changes small
+
+ESLint checks application and package functions against a complexity limit of 25 and 120 lines of code, excluding blank lines and comments. [Existing exceptions](../scripts/quality/budgets.json) identify the source, rule, function and maximum value. A second occurrence needs its own entry. Split long functions at a clear responsibility boundary. When improving an existing exception, lower its value or remove the entry. Never regenerate the baseline to clear a failing check. A move should carry only the corresponding entries, preserving or reducing the limits.
+
+The [export check](../scripts/quality/exports.mjs) follows named imports, including test consumers, through barrels and aliases. A re-export alone does not count. Namespace and dynamic imports count conservatively as consumers of the whole module. Confirm a candidate against any generated code before removing it. Keep symbols private unless another module needs them.
+
+## Type environments and dependencies
+
+The [shared project](../tsconfig.shared.json) sees ECMAScript and the common `structuredClone` operation. The [server](../tsconfig.server.json) also sees Node and includes database code. The [client](../tsconfig.client.json) gets DOM, WebGPU and Vite declarations. Its narrowly typed browser QR encoder prevents a transitive reference from `@types/qrcode` bringing Node globals into the client. The [tests and tools](../tsconfig.tools.json) exercise both environments and the upstream QR declaration. All projects reject accidental switch fallthrough and require explicit method overrides. Run an individual project with `npx tsc -p tsconfig.server.json`.
+
+A trial of `npx tsc --noUncheckedIndexedAccess` on `445bb96` using TypeScript 7.1.2 reported 4,914 diagnostics across 247 files. This option remains off. Add guards or prove index bounds locally before enabling it. Avoid bulk assertions.
+
+Declare dependencies in the workspace that imports them. Keep test and authoring tools in development dependencies. The [game image](../Dockerfile) installs only the server workspace and its production dependencies. To check this in a disposable checkout, run `npm ci --workspace @relic/server --omit=dev --ignore-scripts`. The client build runs separately with development dependencies. Vite 8.4.6 translates the [JSX options](../apps/client/vite.config.ts) from `esbuild` into Oxc’s automatic runtime and Preact import source. Verify this translation or move the settings to Oxc when upgrading.
 
 ## Module boundaries
 
@@ -98,4 +117,4 @@ Run `npm run bench:browser` on the same setup to measure WebGPU, the HUD, Web Au
 
 ## Continuous integration
 
-The Code quality workflow runs on pushes and pull requests with read-only repository access. It uses Node.js 24, locked npm dependencies and disposable PostgreSQL and Redis services. Each static check has a separate step. The workflow builds the client before executing the integration command. It does not publish artifacts or deploy the game. Production dispatch calls the same checks before requesting owner approval. Both paths validate the deployment policy with an offline test issuer and run ShellCheck. Use `actionlint .github/workflows/*.yml` and `shellcheck infra/release/*.sh` locally when editing them. The [deployment runbook](Deploy.md) covers the isolated Python dependency lock and local policy tests.
+The [quality workflow](CI.md) runs on pushes to `main` and pull requests with read-only repository access. Open a draft PR for feedback on a branch. It uses Node.js 24, locked npm dependencies and disposable PostgreSQL and Redis services. The Quality gate checks static analysis and all jobs required by the changed paths. Production dispatch calls the same checks before requesting owner approval. Both paths validate the deployment policy with an offline test issuer and run ShellCheck. Use `actionlint .github/workflows/*.yml` and `shellcheck infra/release/*.sh` locally when editing them. The [deployment runbook](Deploy.md) covers the isolated Python dependency lock and local policy tests.

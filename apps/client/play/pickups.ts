@@ -1,11 +1,12 @@
+import { SlotId } from '../../../packages/progression/catalog';
 import type { Point } from '../../../packages/content/layout';
-import type { Drop, Hero, Stat } from '../../../packages/sim/types';
+import type { Drop, Hero, PromptKind, Stat } from '../../../packages/sim/types';
 import { dist2 } from '../../../packages/sim/move';
 import { fits, itemStats, previewLoot, type Profile, type Gear } from '../../../packages/progression';
 
 /** Match the authoritative interaction order. At a distance, preview the drop in the reticle. */
-export function focusDrop(player: Point & { yaw: number }, drops: Drop[], prompt: string) {
-  if (prompt) return prompt === 'Collect loot' ? drops.find((d) => dist2(player, d) <= 3.5 ** 2) : undefined;
+export function focusDrop(player: Point & { yaw: number }, drops: Drop[], kind: PromptKind | undefined) {
+  if (kind) return kind === 'loot' ? drops.find((d) => dist2(player, d) <= 3.5 ** 2) : undefined;
   let best: Drop | undefined;
   let score = Infinity;
   for (const drop of drops) {
@@ -52,7 +53,7 @@ export function pickupPreview(
     fits(gear, slot) ? [{ slot, worn: id ? profile.items.find((it) => it.id === id) : undefined }] : [],
   );
   const target =
-    gear.slot === 0
+    gear.slot === SlotId.MainHand
       ? slots.find((s) => s.slot === hero.weapon)
       : slots.sort((a, b) => (a.worn?.level ?? 0) - (b.worn?.level ?? 0))[0];
   if (!target) return;

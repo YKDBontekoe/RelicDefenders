@@ -2,15 +2,15 @@ import { signal } from '@preact/signals';
 import type { Snapshot } from '../../../packages/sim/types';
 import { localPlayer, party, pocket } from '../store';
 import { settings } from '../settings';
-import { nearestVisitor, traffic, type Encounter, visitors } from '../render/square';
+import { nearestVisitor, traffic, type Encounter, visitors } from '../render/world/square';
 
-export const greetings = signal<Encounter>();
+const greetings = signal<Encounter>();
 export function streetScene(s: Snapshot) {
   const visit = greetings.value;
   return visit?.run === s.config.runId && s.phase === 'fortress' ? visit : undefined;
 }
 export function passerby(s: Snapshot) {
-  if (s.phase !== 'fortress' || pocket.value?.prompt || pocket.value?.talkingTo != null) return;
+  if (s.phase !== 'fortress' || pocket.value?.promptKind || pocket.value?.talkingTo != null) return;
   const player = localPlayer(s);
   if (!player) return;
   const scene = streetScene(s);

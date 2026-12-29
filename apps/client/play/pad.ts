@@ -1,6 +1,6 @@
 import { bindPad, gamepad, padActive, padDraft, settings, type Binding } from '../settings';
 
-export type PadFrame = {
+type PadFrame = {
   axes: number[];
   held: boolean[];
   pressed: number[];
@@ -126,7 +126,7 @@ function scope() {
 }
 function preferred(items: HTMLElement[], root: ParentNode) {
   if (root instanceof HTMLElement && root.matches('.modal')) {
-    const safest = items.find((el) => el.textContent?.trim() === 'Cancel');
+    const safest = items.find((el) => el.hasAttribute('data-pad-dismiss'));
     if (safest) return safest;
   }
   return (
@@ -221,8 +221,8 @@ export function navigatePad(frame: PadFrame, back: () => void, dt: number, map =
       return;
     }
     if (root instanceof HTMLElement && root.matches('.modal,.vote')) {
-      const close = Array.from(root.querySelectorAll('button')).find(
-        (b) => /^(Cancel|Decline)$/.test(b.textContent?.trim() ?? '') && enabled(b),
+      const close = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-pad-dismiss]')).find(
+        enabled,
       );
       if (close) {
         close.click();
