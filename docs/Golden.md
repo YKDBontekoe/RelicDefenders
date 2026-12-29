@@ -9,6 +9,12 @@ Run `node --import tsx --test tests/golden.test.ts` from the repository root wit
 - [Controlled combat](../tests/golden.combat.ts) exercises 24 defenses across both branches and four evolutions each, 30 active and Ultimate abilities, 15 companion commands, both triggers on 15 weapons, 20 enemies and 10 bosses. These fixtures isolate activation and a bounded period of follow-through. The full mission tests remain responsible for complete paths, wave transitions and final balance.
 - [Progression fixtures](../tests/progress.fixture.ts) use fixed UUIDs, time and randomness. For each class the test records profile and combat build after creation, skills, a saved loadout, a crafted rune, a room upgrade, a second hero and three reward types. Two more cases cover trade reservation, refund and settlement with gold, a rune and materials.
 
+## Protocol 7 compatibility
+
+Each scenario checks two SHA-256 digests. The [protocol 6 baseline](../tests/golden.hashes.json) receives the same frames with only the six [new wire keys](Replication.md#protocol-7-and-display-labels) omitted. The [protocol 7 baseline](../tests/golden.protocol-7.hashes.json) receives the entire frame. Both sets must cover the same scenarios. This preserves the original compatibility proof while also detecting changes to the new fields.
+
+Before recording protocol 7 we ran the projection against all 120 previous digests and checked the unchanged catalog snapshot. The recording run repeated that check before writing the new list. Review any future protocol expansion separately. A temporary projection must never hide changes to an existing field.
+
 ## Inspecting a difference
 
 The [digest list](../tests/golden.hashes.json) starts at revision `445bb96`. Each scenario streams JSON arrays followed by a newline into SHA-256. Serialize in the original order, before the next step can mutate a view. Changing field order can change a digest even if the numeric values are equal.

@@ -31,8 +31,10 @@ import ids from './golden.ids.json' with { type: 'json' };
 import { fixture, reward } from './progress.fixture';
 import { basicHero, commands, config, driver, play } from './sim.fixture';
 import hashes from './golden.hashes.json' with { type: 'json' };
+import protocolSevenHashes from './golden.protocol-7.hashes.json' with { type: 'json' };
 
-const expected: Readonly<Record<string, string>> = hashes;
+const legacy: Readonly<Record<string, string>> = hashes;
+const expected: Readonly<Record<string, string>> = protocolSevenHashes;
 const registered = new Set<string>();
 
 // Only the additive fields in protocol 7 are absent from the protocol 6 baseline.
@@ -64,10 +66,13 @@ function golden(key: string, exercise: (record: RecordFrame) => void) {
   registered.add(key);
   void test('golden ' + key, () => {
     const hash = createHash('sha256');
+    const wire = createHash('sha256');
     exercise((...values) => {
+      wire.update(JSON.stringify(values)).update('\n');
       hash.update(JSON.stringify(values, protocolSix)).update('\n');
     });
-    assert.equal(hash.digest('hex'), expected[key], key);
+    assert.equal(hash.digest('hex'), legacy[key], key + ' projected onto protocol 6');
+    assert.equal(wire.digest('hex'), expected[key], key + ' on protocol 7');
   });
 }
 
@@ -167,6 +172,7 @@ for (const confirm of [true, false])
   });
 
 void test('every recorded scenario runs and every ability is exercised', () => {
+  assert.deepEqual(registered, new Set(Object.keys(legacy)));
   assert.deepEqual(registered, new Set(Object.keys(expected)));
   const casts = classes.flatMap((_, classId) => {
     const hero = basicHero(classId);
