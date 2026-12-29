@@ -22,6 +22,15 @@ export function publicError(error: unknown) {
   return { status: 500, code: 'INTERNAL', message: 'The vault could not process that request. Try again.' };
 }
 
+/** Colyseus uses nine-character nanoids for the process, room and seat.
+ * The room still authenticates the ticket and checks its expiry after the upgrade. */
+export function roomEndpoint(url: URL, processId: string) {
+  const match = /^\/([A-Za-z0-9_-]{9})\/[A-Za-z0-9_-]{9}$/.exec(url.pathname);
+  if (!match || match[1] !== processId || processId === 'matchmake') return false;
+  const sessions = url.searchParams.getAll('sessionId');
+  return sessions.length === 1 && /^[A-Za-z0-9_-]{9}$/.test(sessions[0]);
+}
+
 export function acceptsOrigin(
   value: string | null | undefined,
   canonical: string,

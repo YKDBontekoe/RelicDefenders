@@ -1,4 +1,4 @@
-import { publicError, pagePolicy } from './security';
+import { publicError, pagePolicy, roomEndpoint } from './security';
 import { RuleError } from '../../packages/progression/loot';
 import Fastify, { type FastifyRequest } from 'fastify';
 import formbody from '@fastify/formbody';
@@ -284,7 +284,7 @@ const transport = new WebSocketTransport({
   server: app.server,
   maxPayload: 16384,
   beforeUpgrade(req) {
-    if (!/^\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(new URL(req.url, origin).pathname))
+    if (!roomEndpoint(new URL(req.url), matchMaker.processId))
       return new Response('Not found', { status: 404 });
     if (!allowed(req.headers.get('origin'))) return new Response('Untrusted origin', { status: 403 });
   },

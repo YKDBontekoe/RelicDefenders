@@ -27,11 +27,12 @@ https://{$RELIC_HOST} {
 	}
 	# Avoid access logs that would record private invitations or connection tickets.
 	route {
-		@internal path /metrics /metrics/* /live /ready
+		@internal path /matchmake /matchmake/* /metrics /metrics/* /live /ready
 		respond @internal 404
 		@socket {
 			method GET
-			path_regexp room ^/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$
+			path_regexp room ^/[A-Za-z0-9_-]{9}/[A-Za-z0-9_-]{9}$
+			query sessionId=*
 			header_regexp Upgrade (?i)^websocket$
 			header_regexp Connection (?i)(^|,)[[:space:]]*upgrade[[:space:]]*(,|$)
 		}

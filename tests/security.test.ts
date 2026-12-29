@@ -2,7 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { authRequest, linkedOnly, needsRecent } from '../apps/server/auth-routes';
-import { acceptsOrigin, LoginDelay, MessageBudget, pagePolicy, publicError } from '../apps/server/security';
+import {
+  acceptsOrigin,
+  LoginDelay,
+  MessageBudget,
+  pagePolicy,
+  publicError,
+  roomEndpoint,
+} from '../apps/server/security';
 import { isChat, isParty, isRelease, isSession } from '../apps/client/validate';
 import { RuleError } from '../packages/progression/loot';
 
@@ -78,8 +85,31 @@ void test('the built game and web image agree on page policy and restrict socket
     const source = readFileSync(file, 'utf8');
     assert.match(source, /Strict-Transport-Security/);
     assert.match(source, /respond @otherUpgrade 404/);
-    assert.ok(source.includes('path_regexp room ^/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$'));
+    assert.ok(source.includes('path_regexp room ^/[A-Za-z0-9_-]{9}/[A-Za-z0-9_-]{9}$'));
+    assert.ok(source.includes('query sessionId=*'));
+    assert.ok(source.includes('path /matchmake /matchmake/*'));
   }
+});
+void test('only a room on this process with a single SDK seat can upgrade', () => {
+  const process = 'A0_Bc-123';
+  const room = '/' + process + '/aBcde-_08';
+  const valid = '?sessionId=xY0z12-_9';
+  const accepts = (path: string, id = process) => roomEndpoint(new URL(path, 'https://game.example'), id);
+  assert.ok(accepts(room + valid));
+  assert.ok(accepts(room + valid + '&reconnectionToken=fixture'));
+  assert.ok(!accepts(room + valid, 'different'));
+  assert.ok(!accepts('/matchmake/aBcde-_08' + valid, 'matchmake'));
+  for (const path of [
+    room,
+    room + '?sessionId=',
+    room + valid + '&sessionId=xY0z12-_9',
+    room + '?sessionId=short',
+    room + '/extra' + valid,
+    room.slice(0, -1) + valid,
+    '/api/session' + valid,
+    '/matchmake/create/siege' + valid,
+  ])
+    assert.ok(!accepts(path));
 });
 void test('invalid control responses cannot replace client state', () => {
   assert.ok(isSession(null));
