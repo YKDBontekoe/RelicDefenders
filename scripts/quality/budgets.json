@@ -246,12 +246,6 @@
     "max-lines-per-function: Function 'Account'": [192],
     "complexity: Function 'Account'": [32]
   },
-  "apps/client/ui/builds.tsx": {
-    "max-lines-per-function: Function 'GearBrowser'": [163],
-    "max-lines-per-function: Function 'Inventory'": [182],
-    "max-lines-per-function: Function 'ForgeAction'": [163],
-    "complexity: Function 'ForgeAction'": [35]
-  },
   "apps/client/ui/buildsCompanions.tsx": {
     "max-lines-per-function: Function 'Runes'": [150],
     "max-lines-per-function: Function 'Pets'": [159],
@@ -265,43 +259,11 @@
     "max-lines-per-function: Function 'CreateHero'": [278],
     "max-lines-per-function: Function 'Camp'": [187]
   },
-  "apps/client/ui/community.tsx": {
-    "max-lines-per-function: Function 'Outfitter'": [176],
-    "complexity: Function 'Outfitter'": [32],
-    "max-lines-per-function: Function 'ListingDetails'": [143],
-    "complexity: Function 'ListingDetails'": [38],
-    "max-lines-per-function: Function 'Exchange'": [137],
-    "max-lines-per-function: Function 'Publish'": [181],
-    "complexity: Function 'Publish'": [37],
-    "max-lines-per-function: Function 'Friends'": [128]
-  },
   "apps/client/ui/fortress.tsx": {
     "max-lines-per-function: Function 'Fortress'": [124]
   },
-  "apps/client/ui/hud.tsx": {
-    "max-lines-per-function: Function 'Hud'": [170],
-    "complexity: Function 'Hud'": [73]
-  },
-  "apps/client/ui/journal.tsx": {
-    "max-lines-per-function: Function 'EntryInfo'": [169],
-    "max-lines-per-function: Function 'CodexPreview'": [136],
-    "complexity: Function 'CodexPreview'": [26],
-    "max-lines-per-function: Function 'Codex'": [122],
-    "max-lines-per-function: Function 'Challenges'": [135]
-  },
-  "apps/client/ui/login.tsx": {
-    "max-lines-per-function: Function 'Login'": [280],
-    "complexity: Function 'Login'": [56]
-  },
   "apps/client/ui/party.tsx": {
     "max-lines-per-function: Function 'ActiveParty'": [132]
-  },
-  "apps/client/ui/results.tsx": {
-    "max-lines-per-function: Function 'Debrief'": [129],
-    "complexity: Function 'Debrief'": [29],
-    "max-lines-per-function: Function 'Field'": [166],
-    "max-lines-per-function: Function 'RunResults'": [131],
-    "complexity: Function 'RunResults'": [35]
   },
   "apps/client/ui/settings.tsx": {
     "max-lines-per-function: Function 'Settings'": [237]
@@ -315,10 +277,6 @@
   "apps/client/ui/tactical.tsx": {
     "max-lines-per-function: Function 'Tactical'": [234],
     "complexity: Function 'Tactical'": [60]
-  },
-  "apps/client/ui/world.tsx": {
-    "max-lines-per-function: Function 'World'": [652],
-    "complexity: Function 'World'": [94]
   },
   "packages/content/layout.ts": {
     "complexity: Function 'layout'": [40]

@@ -52,7 +52,7 @@ Run a focused file from the root with a command such as `node --import tsx --tes
 
 ## Mode
 
-1. Add the new ID to `ModeId`. Append an activity with explicit pacing, room size, wave and reward rules in [modes.ts](../packages/content/modes.ts) and add it to the [world screen](../apps/client/ui/world.tsx). Check [configuration parsing](../packages/sim/schemas.ts), map compatibility, `roomLimit` and minimum party size at readiness. Trace [Campaign access](../packages/progression/campaign.ts) through admission, join, proposal and travel.
+1. Add the new ID to `ModeId`. Append an activity with explicit pacing, room size, wave and reward rules in [modes.ts](../packages/content/modes.ts) and add it to the [world screen](../apps/client/ui/world/activities.tsx). Check [configuration parsing](../packages/sim/schemas.ts), map compatibility, `roomLimit` and minimum party size at readiness. Trace [Campaign access](../packages/progression/campaign.ts) through admission, join, proposal and travel.
 2. Follow the chosen mode into [Arena](../packages/sim/arena.ts), [waves](../packages/sim/waves.ts), spawn pressure, DU, objectives, route changes and [reward risk](../packages/sim/rewards.ts). A Daily keeps `ModeId.DailyChallenge` in its configuration even when it plays another activity. Preserve that distinction when choosing which rules apply.
 3. Check the summary, best-time keys, victory credit and [player handbook](Players.md#choosing-a-mission).
 
@@ -70,7 +70,7 @@ Run a focused file from the root with a command such as `node --import tsx --tes
 
 1. Add the operation to `CraftOperation` and any inputs to `CraftAction` in [progression types](../packages/progression/types.ts). Extend the strict [action parser](../packages/db/validation.ts) and append a [recipe](../packages/progression/collection.ts) so existing discovery keys remain stable.
 2. Put eligibility, materials, discounts and the displayed result in [previewCraft](../packages/progression/loot.ts). Keep the preview pure. In `craft`, recompute the quote, charge once and apply the result using the supplied random stream. Check escrow, locks, sockets and saved loadouts before destroying an item.
-3. Wire [ForgeAction](../apps/client/ui/builds.tsx) through [store.act](../apps/client/store.ts). Declare the station and owner alongside the schema. Enforce access through [stations.ts](../apps/server/stations.ts). Brann’s active conversation authorizes crafting at [FacilityId.Blacksmith](../packages/content/facilities.ts). Salvage is the existing portable exception.
+3. Wire [ForgeAction](../apps/client/ui/builds/forge.tsx) through [store.act](../apps/client/store.ts). Declare the station and owner alongside the schema. Enforce access through [stations.ts](../apps/server/stations.ts). Brann’s active conversation authorizes crafting at [FacilityId.Blacksmith](../packages/content/facilities.ts). Salvage is the existing portable exception.
 
 **Verify** an unaffordable quote, changed inventory, duplicate request ID and loss of access after dismissal or disconnect. Cover [progression](../tests/progress.test.ts), [database transactions](../tests/progress.postgres.test.ts) and [resident services](../tests/server.services.ts) with `npm run test:integration`. Use `npm run test:collection` to exercise the forge in Chrome.
 

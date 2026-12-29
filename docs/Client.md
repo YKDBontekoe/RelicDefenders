@@ -44,6 +44,34 @@ Public deltas identify their source tick. Private deltas rely on the same player
 - **Remote motion.** The [remote clock](../apps/client/play/remoteClock.ts) targets a four-tick delay within up to nine snapshots. It clamps playback to available samples. Players, enemies and projectiles interpolate by ID. Moving lifts and grounded passengers share the displayed platform position.
 - **Presentation.** Each visible animation frame calls `controlsFrame` and passes a display view to the [renderer](../apps/client/render/core/api.ts). Keep interpolated poses out of the network baseline. A local trigger can animate immediately. Hits, kills, spending and reward grants require server confirmation.
 
+## Screens and controls
+
+The Preact entry points in [apps/client/ui](../apps/client/ui) compose sections from a directory with the same name. Start at the entry point when changing page navigation, panel order or a key that resets a view. Keep the form or selection state in the nearest component shared by its readers.
+
+| Screen                                       | Where to make changes                                                                                                                                                                                                                          |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Login](../apps/client/ui/login.tsx)         | [Session actions](../apps/client/ui/login/session.ts) handle sign-in, guest linking and authenticator steps. Keep credentials local to the form.                                                                                               |
+| [World](../apps/client/ui/world.tsx)         | [Mission setup](../apps/client/ui/world/setup.ts) connects the selected destination, party progression and scout preview. [Destination helpers](../apps/client/ui/world/destinations.ts) filter maps and measure lanes from the shared layout. |
+| [HUD](../apps/client/ui/hud.tsx)             | [Context](../apps/client/ui/hud/context.tsx) selects the tactical, courtyard or combat view. [Interactions](../apps/client/ui/hud/interaction.tsx) display actions, chat and upgrades.                                                         |
+| [Builds](../apps/client/ui/builds.tsx)       | [Gear filters](../apps/client/ui/builds/filter.ts) serve both inventory and forge. [Crafting](../apps/client/ui/builds/forge.tsx) previews the action before requesting it.                                                                    |
+| [Journal](../apps/client/ui/journal.tsx)     | [Search](../apps/client/ui/journal/filter.ts) masks undiscovered hidden achievements. [Preview](../apps/client/ui/journal/preview.tsx) selects models. [Challenges](../apps/client/ui/journal/challenges.tsx) owns progress and rewards.       |
+| [Community](../apps/client/ui/community.tsx) | [Exchange](../apps/client/ui/community/exchange.tsx) and [publication](../apps/client/ui/community/publish.tsx) handle listings. [Friends](../apps/client/ui/community/friends.tsx) connects contacts, messages and trading.                   |
+| [Results](../apps/client/ui/results.tsx)     | [History](../apps/client/ui/results/history.tsx) loads a saved report on demand. [Damage bars](../apps/client/ui/results/timeline.ts) group ten-second samples into at most 100 intervals.                                                     |
+
+Use [Dialog](../apps/client/ui/common/dialog.tsx) for modal panels. Its title provides the accessible name. It moves focus inside on mount, cycles Tab and Shift+Tab through available controls and restores focus to the trigger if it still exists. Supply `dismiss` only when a backdrop click should close the panel. [Tabs](../apps/client/ui/common/tabs.tsx) and the compact panel switcher share buttons with a pressed state. [Search fields and empty lists](../apps/client/ui/common/list.tsx) accept screen-specific labels and content. [Password fields](../apps/client/ui/common/password.tsx) share the visibility control and autocomplete attributes.
+
+Run `node --import tsx --test tests/client.screens.test.ts` for filtering, mission selection, route length, price history and damage graph examples. Use `npm run test:browser` for live navigation and input checks.
+
+### Client styles
+
+[style.css](../apps/client/style.css) loads the [theme](../apps/client/ui/common/tokens.css) first. Use its colors, font families, type sizes and spacing variables for shared values. A spacing step is 0.25rem. Keep local measurements and responsive overrides with the component that uses them. Compare screenshots before replacing one shade with another.
+
+Start in [ui/common](../apps/client/ui/common). The base sheet covers elements and typography. The components sheet owns buttons, rows, panels, tabs and currency. Lists and map controls each have a separate sheet. For a change that only affects one screen, scope the rule to that screen, for example `.hud .btn`. The [style checks](../scripts/quality/styles.test.mjs) guard theme order and shared class ownership.
+
+For builds, community, HUD, journal, login, results and world, edit section styles in the matching folder under [ui](../apps/client/ui). The screen stylesheet imports the sections in cascade order. Login loads from the main stylesheet. Check the mobile stylesheets for narrow layouts and touch overrides.
+
+Before removing a selector, check generated names. Lucide emits `.lucide-lock-keyhole` and marketplace art builds names such as `.style12` and `.style14` from product IDs.
+
 ## Recovery limits
 
 - **Screen failure.** Each [screen boundary](../apps/client/recovery.tsx) covers one screen and its overlays, including the match HUD. It releases held controls. **Try again** remounts the screen and keeps the existing connection. The match clock continues. **Return to camp** leaves the room explicitly when a hero is available. Unhandled browser errors and rejected promises show a generic notice. No crash reports are sent.
