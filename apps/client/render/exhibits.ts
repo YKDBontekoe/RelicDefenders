@@ -32,7 +32,7 @@ export function exhibitTower(
   yaw = PI,
   tier = 1,
   variant = 0,
-  element = defenses[id]?.element ?? 0,
+  element: number = defenses[id]?.element ?? 0,
 ): Tower {
   return {
     id: 0,
