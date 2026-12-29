@@ -212,7 +212,7 @@ function hold(
   } else {
     // The title, camp and portrait have a separate, one-handed carry.
     weapon = T(0.38, 0.092, 0.221, -0.13, id === WeaponId.Hammer ? 0.36 : 0.52, -0.47, 0.812);
-    if (id === WeaponId.Greatsword || id === WeaponId.Scythe || id === WeaponId.Hammer) {
+    if (heavyMelee.includes(id)) {
       if (id === WeaponId.Greatsword)
         weapon = T(0.282, 0.063 + 0.035 * lift, 0.323, -0.228 + 0.117 * lift, -0.258, PI + 0.148, 0.783);
       if (id === WeaponId.Scythe)
@@ -255,6 +255,46 @@ const releases = [
   [-0.55, 0.46, -0.11, 0.1], // Night parade draws inward
   [-0.21, -0.48, 0.19, 0.08], // Transmutation sweeps across
 ];
+function releasePose(
+  action: ActionPose,
+  aiming: boolean,
+  fall: boolean,
+  dash: number,
+  slide: number,
+  reload: number,
+) {
+  const cast = action.ultimate;
+  return cast &&
+    !aiming &&
+    !fall &&
+    !dash &&
+    !slide &&
+    !reload &&
+    !action.block &&
+    !action.guard &&
+    !action.parry &&
+    !action.celebrate &&
+    !action.reducedMotion
+    ? releases[abilities[cast.id].classId]
+    : undefined;
+}
+
+function swingGrips(pose: Pose, angle: number) {
+  const swing = around([0, 0.356, 0], 0, angle);
+  pose.weapon = multiply(swing, pose.weapon);
+  pose.offhand = at(swing, pose.offhand);
+  if (pose.secondary) pose.secondary = multiply(swing, pose.secondary);
+}
+
+const heavyMelee: readonly number[] = [WeaponId.Greatsword, WeaponId.Scythe, WeaponId.Hammer];
+function gripFor(weapon: number, handle: boolean, battle: boolean | undefined, lowered: number): HandPose {
+  if (handle) return 'gun';
+  if (weapon === WeaponId.Staff || weapon === WeaponId.Wand) return 'spell';
+  if (!battle && weapon === WeaponId.Bow) return 'free';
+  if ((!battle || lowered > 0.382) && heavyMelee.includes(weapon)) return 'free';
+  return 'grip';
+}
+
 export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPose) {
   const id = hero.classId;
   const a = { ...defaultAppearance(id), ...hero.appearance, cape: 0 };
@@ -305,30 +345,11 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
   const gesture = action.battle ? undefined : action.gesture;
   const cut = melee ? meleePose(weapon, action, pitch, lowered) : undefined;
   const pose = cut ?? hold(weapon, action, pitch, idle, lowered, gesture);
-  const cast = action.ultimate;
-  const release =
-    cast &&
-    !aiming &&
-    !fall &&
-    !dash &&
-    !slide &&
-    !reload &&
-    !action.block &&
-    !action.guard &&
-    !action.parry &&
-    !action.celebrate &&
-    !action.reducedMotion
-      ? releases[abilities[cast.id].classId]
-      : undefined;
-  const phase = cast?.progress ?? 0;
+  const release = releasePose(action, aiming, fall, dash, slide, reload);
+  const phase = action.ultimate?.progress ?? 0;
   const peak = 0.27;
   const lift = release ? sin((PI / 2) * (phase < peak ? phase / peak : (1 - phase) / (1 - peak))) ** 2 : 0;
-  if (release && lift > 0) {
-    const swing = around([0, 0.356, 0], 0, release[0] * lift);
-    pose.weapon = multiply(swing, pose.weapon);
-    pose.offhand = at(swing, pose.offhand);
-    if (pose.secondary) pose.secondary = multiply(swing, pose.secondary);
-  }
+  if (release && lift > 0) swingGrips(pose, release[0] * lift);
   const [spread, lead, hipTurn, spine, hipShift, bend] = stance[id];
   const stanceWeight = action.battle ? 0.574 * still : still;
   const poseShift = action.battle ? 0 : ([0, -0.041, 0.051, 0.097][idle] ?? 0);
@@ -480,15 +501,7 @@ export function actor(stage: Stage, root: M, hero: DisplayHero, action: ActionPo
   if (cut && !lowered) clearFloor(cut, torso, weapon);
   let right = position(pose.weapon),
     left = pose.offhand;
-  const handPose: HandPose = handle
-    ? 'gun'
-    : weapon === WeaponId.Staff || weapon === WeaponId.Wand
-      ? 'spell'
-      : (!action.battle && weapon === WeaponId.Bow) ||
-          ((!action.battle || lowered > 0.382) &&
-            ([WeaponId.Greatsword, WeaponId.Scythe, WeaponId.Hammer] as number[]).includes(weapon))
-        ? 'free'
-        : 'grip';
+  const handPose = gripFor(weapon, handle, action.battle, lowered);
   if (handPose === 'free') left = sum(left, [-0.011 * sin(t * 1.351), 0.009 * breath, 0.012 * sin(t * 1.37)]);
   const bowInLeft = weapon === WeaponId.Bow && action.battle;
   if (bowInLeft) {

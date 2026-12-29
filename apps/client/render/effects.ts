@@ -492,6 +492,60 @@ export function eventTime(f: Effect, tick: number) {
 export function shellPosition(from: V, to: V, t: number, lift: number): V {
   return sum(lerp(from, to, t), [0, 4 * t * (1 - t) * lift, 0]);
 }
+function portal(
+  stage: Stage,
+  lens: Director,
+  q: V,
+  r: number,
+  c: number,
+  pulse: number,
+  time: number,
+  k: number,
+  spire: boolean,
+) {
+  const v = sum(q, [0, 0.035, 0]);
+  band(stage, v, r, c, pulse, true, true);
+  stage.draw(
+    'rift bloom',
+    (s) => {
+      s.ring(O, 1, 0.42, white, Mat.Rune, 32);
+      for (let i = 0; i < 6; i++)
+        s.ring(O, 0.526, 0.063, white, Mat.Mark, 6, (i * PI) / 3, (i * PI) / 3 + 0.724);
+    },
+    T(...v, time * 0.99, 0, 0, r),
+    c,
+    0.345 * pulse,
+    'translucent',
+  );
+  if (spire) {
+    const power = clamp(sin(PI * k) * 3);
+    const v = sum(q, [0, 0.682, 0]);
+    stage.draw(
+      'rift spire',
+      (s) =>
+        s.lathe(
+          O,
+          [
+            [0, 1],
+            [0.372, 0.59],
+            [0.791, 0.396],
+            [1, 0.02],
+          ],
+          white,
+          Mat.Mark,
+          13,
+          false,
+          false,
+        ),
+      T(...q, 0, 0, 0, r, (lens.entrance ? 0.576 : 2.669) * power, r),
+      0xbb62ff,
+      0.131 * power,
+      'add',
+    );
+    halo(stage, lens, v, r * 1.487, 0xa06eef, 0.336 * power);
+  }
+}
+
 /** Effects consume replicated lifetimes. Predicted feedback is restricted to the
  * local muzzle, recoil and pose. Damage, explosions and hits always originate
  * from the simulation, including in an offline run. */
@@ -567,47 +621,7 @@ export function effects(
       continue;
     }
     if (f.kind === 'portal') {
-      const v = sum(q, [0, 0.035, 0]);
-      band(stage, v, r, c, pulse, true, true);
-      stage.draw(
-        'rift bloom',
-        (s) => {
-          s.ring(O, 1, 0.42, white, Mat.Rune, 32);
-          for (let i = 0; i < 6; i++)
-            s.ring(O, 0.526, 0.063, white, Mat.Mark, 6, (i * PI) / 3, (i * PI) / 3 + 0.724);
-        },
-        T(...v, time * 0.99, 0, 0, r),
-        c,
-        0.345 * pulse,
-        'translucent',
-      );
-      if (f.text || detail) {
-        const power = clamp(sin(PI * k) * 3);
-        const v = sum(q, [0, 0.682, 0]);
-        stage.draw(
-          'rift spire',
-          (s) =>
-            s.lathe(
-              O,
-              [
-                [0, 1],
-                [0.372, 0.59],
-                [0.791, 0.396],
-                [1, 0.02],
-              ],
-              white,
-              Mat.Mark,
-              13,
-              false,
-              false,
-            ),
-          T(...q, 0, 0, 0, r, (lens.entrance ? 0.576 : 2.669) * power, r),
-          0xbb62ff,
-          0.131 * power,
-          'add',
-        );
-        halo(stage, lens, v, r * 1.487, 0xa06eef, 0.336 * power);
-      }
+      portal(stage, lens, q, r, c, pulse, time, k, !!f.text || detail);
       continue;
     }
     if (f.kind === 'shot' || f.kind === 'beam' || f.kind === 'bolt' || f.kind === 'tether') {

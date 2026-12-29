@@ -53,6 +53,87 @@ interface Motion extends Stride {
   pet?: V;
   petYaw?: number;
 }
+function sceneLighting(stage: Stage, camera: Director, view: Mission, e: Environment) {
+  if (camera.entrance) {
+    const { height } = camera.entrance;
+    const [x, y, z] = camera.shadowOrigin;
+    const [dx, , dz] = camera.right;
+    const [fx, , fz] = camera.forward;
+    stage.light(
+      [x + height * (dx * 0.42 - fx * 0.48), y + height * 0.59, z + height * (dz * 0.42 - fz * 0.48)],
+      0xffddaa,
+      height * 1.43,
+      1.52,
+    );
+    stage.light(
+      [x - height * (dx * 0.61 - fx * 0.29), y + height * 0.39, z - height * (dz * 0.61 - fz * 0.29)],
+      0xa597ff,
+      height * 1.19,
+      1.87,
+    );
+  } else if (!view.overhead && !e.low && camera.dialogueBlend < 0.06) {
+    const local = view.snapshot.players.find((p) => p.id === view.me);
+    if (local) {
+      const yaw = view.yaw ?? local.yaw;
+      const x = local.x - 0.511 * cos(yaw) - 1.061 * sin(yaw);
+      const z = local.z + 0.511 * sin(yaw) - 1.061 * cos(yaw);
+      stage.light([x, local.y + 2.096, z], 0xffe6c6, 2.866, 0.386);
+    }
+  }
+}
+
+function tacticalBridges(stage: Stage, scene: Director['layout']) {
+  for (const obj of scene.solids)
+    if (obj.kind === 'bridge' && !obj.approach) {
+      const { w, d, x, y, z, h } = obj;
+      const long = Math.max(w, d),
+        wide = Math.min(w, d);
+      const frame = T(x, y + h + 0.006, z, w > d ? 0 : PI / 2);
+      stage.draw(
+        'tactical-deck/' + long + '/' + wide,
+        (s) => {
+          const n = Math.ceil(long / 0.83),
+            span = long / n,
+            k = wide * 0.5;
+          for (let i = 0; i < n; i++) {
+            const a = i * span - long * 0.5,
+              b = a + 0.92 * span;
+            s.quad([a, 0, -k], [b, 0, -k], [b, 0, k], [a, 0, k], i % 2 === 0 ? 0xa67746 : 0x9c6a37, Mat.Mark);
+          }
+        },
+        frame,
+        0xffffff,
+        0.213,
+        'translucent',
+      );
+      stage.draw(
+        'tactical-edges/' + long + '/' + wide,
+        (s) => {
+          const n = Math.ceil(long / 0.964),
+            span = long / n;
+          for (const dir of [-1, 1])
+            for (let i = 0; i < n; i++) {
+              const a = i * span - long * 0.5,
+                b = a + 0.631 * span,
+                z = dir * wide * 0.5;
+              s.quad(
+                [a, 0.01, z - 0.046],
+                [b, 0.01, z - 0.046],
+                [b, 0.01, z + 0.046],
+                [a, 0.01, z + 0.046],
+                0xffda8c,
+                Mat.Mark,
+              );
+            }
+        },
+        frame,
+        0xffffff,
+        0.821,
+        'translucent',
+      );
+    }
+}
+
 export class MissionScene {
   private key = '';
   private people = new Map<string, Motion>();
@@ -79,32 +160,7 @@ export class MissionScene {
       b = scene.bounds;
     const overhead = !!view.overhead;
     const key = camera.layoutKey + '/' + r.roof;
-    if (camera.entrance) {
-      const { height } = camera.entrance;
-      const [x, y, z] = camera.shadowOrigin;
-      const [dx, , dz] = camera.right;
-      const [fx, , fz] = camera.forward;
-      stage.light(
-        [x + height * (dx * 0.42 - fx * 0.48), y + height * 0.59, z + height * (dz * 0.42 - fz * 0.48)],
-        0xffddaa,
-        height * 1.43,
-        1.52,
-      );
-      stage.light(
-        [x - height * (dx * 0.61 - fx * 0.29), y + height * 0.39, z - height * (dz * 0.61 - fz * 0.29)],
-        0xa597ff,
-        height * 1.19,
-        1.87,
-      );
-    } else if (!overhead && !e.low && camera.dialogueBlend < 0.06) {
-      const local = snap.players.find((p) => p.id === view.me);
-      if (local) {
-        const yaw = view.yaw ?? local.yaw;
-        const x = local.x - 0.511 * cos(yaw) - 1.061 * sin(yaw);
-        const z = local.z + 0.511 * sin(yaw) - 1.061 * cos(yaw);
-        stage.light([x, local.y + 2.096, z], 0xffe6c6, 2.866, 0.386);
-      }
-    }
+    sceneLighting(stage, camera, view, e);
     stage.draw(
       'court/' + key,
       (s) => s.terrain(() => courtyard(s, r, scene, snap.map)),
@@ -137,63 +193,7 @@ export class MissionScene {
       boundary(stage, r, scene, snap.map, e.low, overhead);
       if (!overhead) suspenders(stage, camera, r, snap.map, e);
     }
-    if (overhead)
-      for (const obj of scene.solids)
-        if (obj.kind === 'bridge' && !obj.approach) {
-          const { w, d, x, y, z, h } = obj;
-          const long = Math.max(w, d),
-            wide = Math.min(w, d);
-          const frame = T(x, y + h + 0.006, z, w > d ? 0 : PI / 2);
-          stage.draw(
-            'tactical-deck/' + long + '/' + wide,
-            (s) => {
-              const n = Math.ceil(long / 0.83),
-                span = long / n,
-                k = wide * 0.5;
-              for (let i = 0; i < n; i++) {
-                const a = i * span - long * 0.5,
-                  b = a + 0.92 * span;
-                s.quad(
-                  [a, 0, -k],
-                  [b, 0, -k],
-                  [b, 0, k],
-                  [a, 0, k],
-                  i % 2 === 0 ? 0xa67746 : 0x9c6a37,
-                  Mat.Mark,
-                );
-              }
-            },
-            frame,
-            0xffffff,
-            0.213,
-            'translucent',
-          );
-          stage.draw(
-            'tactical-edges/' + long + '/' + wide,
-            (s) => {
-              const n = Math.ceil(long / 0.964),
-                span = long / n;
-              for (const dir of [-1, 1])
-                for (let i = 0; i < n; i++) {
-                  const a = i * span - long * 0.5,
-                    b = a + 0.631 * span,
-                    z = dir * wide * 0.5;
-                  s.quad(
-                    [a, 0.01, z - 0.046],
-                    [b, 0.01, z - 0.046],
-                    [b, 0.01, z + 0.046],
-                    [a, 0.01, z + 0.046],
-                    0xffda8c,
-                    Mat.Mark,
-                  );
-                }
-            },
-            frame,
-            0xffffff,
-            0.821,
-            'translucent',
-          );
-        }
+    if (overhead) tacticalBridges(stage, scene);
     canals(stage, camera, r, snap, e, overhead);
     const closure = this.shifts.sample(snap, scene, e.dt, overhead || !!e.still);
     machines(stage, camera, e, r, snap, overhead, closure);

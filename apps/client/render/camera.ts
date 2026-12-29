@@ -35,6 +35,13 @@ import {
   hypot,
 } from './sculpt';
 
+const groundTraps: readonly number[] = [
+  DefenseId.SpikeTrench,
+  DefenseId.Snare,
+  DefenseId.PoisonVent,
+  DefenseId.AcidBath,
+  DefenseId.VolatileMine,
+];
 const toPoint = ([x, y, z]: V): Point => ({ x, y, z });
 const direction = (yaw: number, pitch: number): V => [
   sin(yaw) * cos(pitch),
@@ -315,6 +322,115 @@ export class Director implements CameraFrame {
     }
     return atlas.map(([x, y, z]) => this.project(x, y + 0.31, z));
   }
+  private frameWorld(view: Extract<View, { mode: 'world' }>, aspect: number, yaw: number, center: number) {
+    if (view.scout !== undefined) {
+      const mapKey = [view.selected, view.scout.activity ?? 0, 0, view.scout.state].join('/');
+      if (mapKey !== this.layoutKey) {
+        this.layoutKey = mapKey;
+        this.layout = layout(view.selected, 0, view.scout.state, view.scout.activity);
+      }
+      if (view.selected === RegionId.CrownOfChains) positionLifts(this.layout, liftStop(view.scout.state));
+      const turn = yaw - 0.215;
+      const span = abs(cos(turn)) + abs(sin(turn));
+      const distance = (20.7 + 7.9 * span) * (view.preview ? 1 : max(1, 1.9 / aspect));
+      this.frameMenu(
+        [0, 0.065, 0],
+        turn,
+        clamp(-0.962 + (view.pitch ?? 0), -1.42, -0.52),
+        distance,
+        0.61,
+        center,
+        1.05,
+      );
+      this.shadowExtent = 10;
+    } else {
+      const fov = 0.61;
+      const distance = view.preview ? 23.8 : 24 * max(1.0, 2.1 / aspect) + 3;
+      this.frameMenu(
+        [0, 0.52, 0],
+        yaw,
+        clamp(-1.0 + (view.pitch ?? 0), -1.34, -0.67),
+        distance,
+        fov,
+        center,
+        1.15,
+      );
+      this.shadowExtent = 11;
+    }
+  }
+
+  private frameTitle(view: Extract<View, { mode: 'title' }>, aspect: number, dt: number) {
+    if (!view.reducedMotion) this.titleTime += dt;
+    const shift = view.reducedMotion ? 0 : 0.011 * sin(this.titleTime * 0.274);
+    const roll = view.reducedMotion ? 0 : 0.037 * cos(this.titleTime * 0.338);
+    this.solo = false;
+    const pan = clamp((1.6 - aspect) * 0.184, -0.237, 0.132);
+    this.frameMenu(
+      [0, 1.012, -0.08],
+      -0.279 + pan + shift,
+      -0.107 + shift * 0.517,
+      (view.preview ? 4.65 : max(4.843, 7.621 / aspect)) + roll + 0.165 * this.showcase.entrance,
+      0.656,
+      view.center ?? 0.731,
+      1.09,
+    );
+    this.shadowOrigin = [0, 1.01, 0];
+    this.shadowExtent = 6.9;
+  }
+
+  private frameCamp(
+    view: Extract<View, { mode: 'camp' }>,
+    aspect: number,
+    yaw: number,
+    center: number,
+    dt: number,
+    instant: boolean,
+  ) {
+    const count = view.heroes.filter(Boolean).length;
+    const single = count === 1 ? view.heroes.findIndex(Boolean) : -1;
+    this.solo = single >= 0;
+    // Stagger the back row so the wings can frame the party without
+    // intercepting the outer heroes' projected click targets.
+    this.campSlots = this.solo
+      ? campSlots.map((p, i): V => (i === single ? [-0.274, 0, 0.069] : p))
+      : view.heroes.slice(0, count).every(Boolean) && count === 2
+        ? pairSlots
+        : view.heroes.slice(0, count).every(Boolean) && count === 3
+          ? trioSlots
+          : campSlots;
+    // Enter camp on the group shot. Only a change of selection moves the
+    // camera, and a second choice continues from the current framing.
+    const slot = view.selected ?? -1;
+    const target = count > 1 && view.heroes[slot] && this.campSlots[slot];
+    if (instant || !target) {
+      this.campZoom = this.campPan = 0;
+    } else if (slot !== this.campChoice || this.campZoom > 0) {
+      const k = view.reducedMotion ? 1 : 1 - Math.exp(-dt * 9);
+      // Ease back slightly as the old spotlight fades, then follow the new one in.
+      this.campZoom = mix(this.campZoom, this.showcase.weight(slot), k);
+      this.campPan = mix(this.campPan, target[0], k);
+    }
+    this.campChoice = slot;
+    const framing = campFraming[count > 1 ? this.campSlots.length : count];
+    const zoom = this.campZoom * (view.preview ? 0.06 : framing.zoom);
+    const pan = this.campPan * (view.preview ? 0.12 : framing.pan);
+    const distance = view.preview
+      ? 4.16
+      : this.solo
+        ? max(6.14, 10.87 / aspect)
+        : max(7.25, (count === 4 ? 13 : 12.6) / aspect);
+    this.frameMenu(
+      [view.preview && this.solo ? -0.23 : pan, this.solo ? 1.023 : 0.94 + (view.preview ? zoom : 0), -0.05],
+      0.032 * sin(yaw),
+      -0.105,
+      distance * (1 - zoom),
+      0.69,
+      center,
+      framing.width,
+    );
+    this.shadowExtent = 9;
+  }
+
   update(view: View, w: number, h: number, dt: number) {
     this.view = view;
     this.mapHeight = 0;
@@ -344,109 +460,17 @@ export class Director implements CameraFrame {
     this.shadowOrigin = [0, 0, 0];
     const yaw = view.yaw ?? 0;
     const center = clamp(view.center ?? (mode === 'world' ? 0.415 : 0.5), 0.05, 0.95);
-    if (view.mode === 'world' && view.scout !== undefined) {
-      const mapKey = [view.selected, view.scout.activity ?? 0, 0, view.scout.state].join('/');
-      if (mapKey !== this.layoutKey) {
-        this.layoutKey = mapKey;
-        this.layout = layout(view.selected, 0, view.scout.state, view.scout.activity);
-      }
-      if (view.selected === 8) positionLifts(this.layout, liftStop(view.scout.state));
-      const turn = yaw - 0.215;
-      const span = abs(cos(turn)) + abs(sin(turn));
-      const distance = (20.7 + 7.9 * span) * (view.preview ? 1 : max(1, 1.9 / aspect));
-      this.frameMenu(
-        [0, 0.065, 0],
-        turn,
-        clamp(-0.962 + (view.pitch ?? 0), -1.42, -0.52),
-        distance,
-        0.61,
-        center,
-        1.05,
-      );
-      this.shadowExtent = 10;
-    } else if (view.mode === 'world') {
-      const fov = 0.61;
-      const distance = view.preview ? 23.8 : 24 * max(1.0, 2.1 / aspect) + 3;
-      this.frameMenu(
-        [0, 0.52, 0],
-        yaw,
-        clamp(-1.0 + (view.pitch ?? 0), -1.34, -0.67),
-        distance,
-        fov,
-        center,
-        1.15,
-      );
-      this.shadowExtent = 11;
+    if (view.mode === 'world') {
+      this.frameWorld(view, aspect, yaw, center);
     } else if (view.mode === 'title') {
-      if (!view.reducedMotion) this.titleTime += dt;
-      const shift = view.reducedMotion ? 0 : 0.011 * sin(this.titleTime * 0.274);
-      const roll = view.reducedMotion ? 0 : 0.037 * cos(this.titleTime * 0.338);
-      this.solo = false;
-      const pan = clamp((1.6 - aspect) * 0.184, -0.237, 0.132);
-      this.frameMenu(
-        [0, 1.012, -0.08],
-        -0.279 + pan + shift,
-        -0.107 + shift * 0.517,
-        (view.preview ? 4.65 : max(4.843, 7.621 / aspect)) + roll + 0.165 * this.showcase.entrance,
-        0.656,
-        view.center ?? 0.731,
-        1.09,
-      );
-      this.shadowOrigin = [0, 1.01, 0];
-      this.shadowExtent = 6.9;
+      this.frameTitle(view, aspect, dt);
     } else if (view.mode === 'camp') {
-      const count = view.heroes.filter(Boolean).length;
-      const single = count === 1 ? view.heroes.findIndex(Boolean) : -1;
-      this.solo = single >= 0;
-      // Stagger the back row so the wings can frame the party without
-      // intercepting the outer heroes' projected click targets.
-      this.campSlots = this.solo
-        ? campSlots.map((p, i): V => (i === single ? [-0.274, 0, 0.069] : p))
-        : view.heroes.slice(0, count).every(Boolean) && count === 2
-          ? pairSlots
-          : view.heroes.slice(0, count).every(Boolean) && count === 3
-            ? trioSlots
-            : campSlots;
-      // Enter camp on the group shot. Only a change of selection moves the
-      // camera, and a second choice continues from the current framing.
-      const slot = view.selected ?? -1;
-      const target = count > 1 && view.heroes[slot] && this.campSlots[slot];
-      if (instant || !target) {
-        this.campZoom = this.campPan = 0;
-      } else if (slot !== this.campChoice || this.campZoom > 0) {
-        const k = view.reducedMotion ? 1 : 1 - Math.exp(-dt * 9);
-        // Ease back slightly as the old spotlight fades, then follow the new one in.
-        this.campZoom = mix(this.campZoom, this.showcase.weight(slot), k);
-        this.campPan = mix(this.campPan, target[0], k);
-      }
-      this.campChoice = slot;
-      const framing = campFraming[count > 1 ? this.campSlots.length : count];
-      const zoom = this.campZoom * (view.preview ? 0.06 : framing.zoom);
-      const pan = this.campPan * (view.preview ? 0.12 : framing.pan);
-      const distance = view.preview
-        ? 4.16
-        : this.solo
-          ? max(6.14, 10.87 / aspect)
-          : max(7.25, (count === 4 ? 13 : 12.6) / aspect);
-      this.frameMenu(
-        [
-          view.preview && this.solo ? -0.23 : pan,
-          this.solo ? 1.023 : 0.94 + (view.preview ? zoom : 0),
-          -0.05,
-        ],
-        0.032 * sin(yaw),
-        -0.105,
-        distance * (1 - zoom),
-        0.69,
-        center,
-        framing.width,
-      );
-      this.shadowExtent = 9;
+      this.frameCamp(view, aspect, yaw, center, dt, instant);
     } else if (view.mode === 'inspect' || view.mode === 'hero') {
       if (view.mode === 'inspect' && view.kind === 'defense' && view.preview) {
         // Keep the entire firing envelope above the selectors. Look down at
         // ground traps so all rows can be seen as they rise or close.
-        const trap = [1, 13, 20, 22, 23].includes(view.id);
+        const trap = groundTraps.includes(view.id);
         const arbalest = view.id === DefenseId.Ballista;
         const tall = view.id === DefenseId.RallyStandard || view.id === DefenseId.LightningSpire;
         // An extended bolt can point sideways on a phone with an offset lens.
