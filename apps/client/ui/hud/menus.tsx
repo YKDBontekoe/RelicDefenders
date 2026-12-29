@@ -20,7 +20,9 @@ export function Proposal() {
         {party.value?.size}
       </b>
       <div class="row center">
-        <Button onClick={() => vote(false)}>Decline</Button>
+        <Button data-pad-dismiss="" onClick={() => vote(false)}>
+          Decline
+        </Button>
         <Button disabled={v.yes.includes(me().id)} accent="teal" onClick={() => vote(true)}>
           Accept
         </Button>

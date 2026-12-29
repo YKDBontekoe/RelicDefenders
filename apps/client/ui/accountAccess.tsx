@@ -116,7 +116,9 @@ export function PasskeyEditor({ item, close }: { item: PasskeyEdit; close: (upda
         />
         {creating && <small>Your device will ask you to confirm.</small>}
         <div class="row end wrap">
-          <Button onClick={() => close(false)}>Cancel</Button>
+          <Button data-pad-dismiss="" onClick={() => close(false)}>
+            Cancel
+          </Button>
           <Button
             accent="gold"
             type="submit"
@@ -161,7 +163,9 @@ export function PasswordEditor({ close }: { close: () => void }) {
         <PasswordField label="New password" value={password} change={setPassword} newPassword />
         <PasswordField label="Confirm password" value={confirm} change={setConfirm} newPassword />
         <div class="row end wrap">
-          <Button onClick={close}>Cancel</Button>
+          <Button data-pad-dismiss="" onClick={close}>
+            Cancel
+          </Button>
           <Button accent="gold" type="submit">
             Save password
           </Button>

@@ -113,7 +113,9 @@ function FactorSetup({ close }: { close: () => void }) {
           </>
         )}
         <div class="row end">
-          <Button onClick={close}>Cancel</Button>
+          <Button data-pad-dismiss="" onClick={close}>
+            Cancel
+          </Button>
           <Button type="submit" accent="gold">
             {enabled ? 'Disable' : setup ? 'Verify' : 'Continue'}
           </Button>

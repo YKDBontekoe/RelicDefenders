@@ -6,13 +6,13 @@ import { timelineBars } from './timeline';
 import { me } from '../../store';
 import { classes } from '../../../../packages/content';
 
-const metrics: [string, (r: Report) => number][] = [
+const metrics: [label: string, read: (r: Report) => number, unit?: string][] = [
   ['Total damage', total],
   ['Hero damage', (r) => r.damage],
   ['Defense damage', (r) => r.defenseDamage],
   ['Boss damage', (r) => r.bossDamage],
   ['Support', (r) => r.support],
-  ['Control time', (r) => Math.round(r.control / 30)],
+  ['Control time', (r) => Math.round(r.control / 30), ' s'],
   ['Repairs', (r) => r.repairs],
   ['Critical hits', (r) => r.crits],
   ['Defeats', (r) => r.kills],
@@ -20,18 +20,18 @@ const metrics: [string, (r: Report) => number][] = [
   ['Times downed', (r) => r.deaths],
 ];
 export function TacticalValues({ stats, seconds }: { stats: Report; seconds: number }) {
-  const values: [string, number][] = [
+  const values: [string, number, string?][] = [
     ['Damage / s', Math.round(total(stats) / Math.max(1, seconds))],
-    ...metrics.slice(1).map(([label, read]): [string, number] => [label, read(stats)]),
+    ...metrics.slice(1).map(([label, read, unit]): [string, number, string?] => [label, read(stats), unit]),
   ];
   return (
     <div class="rdValues">
-      {values.map(([label, n]) => (
+      {values.map(([label, n, unit]) => (
         <div key={label}>
           <small>{label}</small>
           <b>
             {fmt(n)}
-            {label === 'Control time' ? ' s' : ''}
+            {unit}
           </b>
         </div>
       ))}
@@ -101,7 +101,7 @@ function PlayerList({
   change: (id: string) => void;
 }) {
   const [metric, setMetric] = useState(0);
-  const [label, read] = metrics[metric];
+  const [, read, unit] = metrics[metric];
   const max = Math.max(1, ...s.players.map((p) => read(s.reports[p.id])));
   return (
     <Panel class="rdRoster" kicker="Party comparison">
@@ -137,7 +137,7 @@ function PlayerList({
                   </b>
                   <b>
                     {compact(value)}
-                    {label === 'Control time' ? ' s' : ''}
+                    {unit}
                   </b>
                 </div>
                 <Bar val={value} max={max} color={p.id === selected ? 'gold' : ''} />
@@ -151,7 +151,7 @@ function PlayerList({
         <h3>Party total</h3>
         <h3 class="honey">
           {fmt(s.players.reduce((n, p) => n + read(s.reports[p.id]), 0))}
-          {label === 'Control time' ? ' s' : ''}
+          {unit}
         </h3>
       </div>
     </Panel>

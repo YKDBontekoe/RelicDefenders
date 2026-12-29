@@ -129,7 +129,9 @@ export function Evolution() {
               {name}
             </Button>
           ))}
-          <Button onClick={cancel}>Cancel</Button>
+          <Button data-pad-dismiss="" onClick={cancel}>
+            Cancel
+          </Button>
         </Dialog>
       )}
     </>

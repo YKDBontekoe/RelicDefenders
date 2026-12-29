@@ -513,7 +513,9 @@ export function Overlay() {
         >
           <p class="multiline">{d.message}</p>
           <div class="row end">
-            <Button onClick={back}>Cancel</Button>
+            <Button data-pad-dismiss="" onClick={back}>
+              Cancel
+            </Button>
             <Button
               accent="gold"
               onClick={() => {
