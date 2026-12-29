@@ -10,8 +10,8 @@ import { addStats, formatStats, statNames } from './catalog';
  * then ends with mutually exclusive keystones. Values are additive percentages
  * except the explicitly counted utility procs. A tree can be respecced for free.
  */
-const shared: Branch[] = [
-  [
+const shared = {
+  vigor: [
     'Vigor',
     'health',
     'regen',
@@ -20,7 +20,7 @@ const shared: Branch[] = [
     { health: 16, damage: -5 },
     { regen: 10, lifesteal: 2, armor: -3 },
   ],
-  [
+  rampart: [
     'Rampart',
     'armor',
     'health',
@@ -29,7 +29,7 @@ const shared: Branch[] = [
     { armor: 10, move: -5 },
     { towerHealth: 20, health: -6 },
   ],
-  [
+  bloodOath: [
     'Blood oath',
     'damage',
     'lifesteal',
@@ -37,10 +37,27 @@ const shared: Branch[] = [
     'speed',
     { damage: 20, health: -15 },
     { lifesteal: 4, damage: -6 },
+    'blood',
   ],
-  ['Swift step', 'move', 'jump', 'dodge', 'speed', { move: 10, armor: -3 }, { dodge: 18, jump: 10 }],
-  ['Cloud dancer', 'jump', 'dodge', 'move', 'cooldown', { jump: 15, weakpoint: 8 }, { dodge: 12, crit: 4 }],
-  [
+  swiftStep: [
+    'Swift step',
+    'move',
+    'jump',
+    'dodge',
+    'speed',
+    { move: 10, armor: -3 },
+    { dodge: 18, jump: 10 },
+  ],
+  cloudDancer: [
+    'Cloud dancer',
+    'jump',
+    'dodge',
+    'move',
+    'cooldown',
+    { jump: 15, weakpoint: 8 },
+    { dodge: 12, crit: 4 },
+  ],
+  vantage: [
     'Vantage',
     'range',
     'weakpoint',
@@ -48,8 +65,9 @@ const shared: Branch[] = [
     'critDamage',
     { weakpoint: 22, speed: -4 },
     { crit: 6, critDamage: 12, range: -6 },
+    'vantage',
   ],
-  [
+  siegecraft: [
     'Siegecraft',
     'towerDamage',
     'towerRange',
@@ -58,7 +76,7 @@ const shared: Branch[] = [
     { towerDamage: 22, damage: -15 },
     { towerSpeed: 16, towerRange: -6 },
   ],
-  [
+  supplyLine: [
     'Supply line',
     'mana',
     'towerCost',
@@ -67,7 +85,7 @@ const shared: Branch[] = [
     { towerCost: 8, repair: 10 },
     { mana: 18, towerHealth: -6 },
   ],
-  [
+  fieldMedicine: [
     'Field medicine',
     'healing',
     'regen',
@@ -75,8 +93,9 @@ const shared: Branch[] = [
     'repair',
     { healing: 25, damage: -8 },
     { repair: 25, towerSpeed: 6 },
+    'medicine',
   ],
-  [
+  runesmith: [
     'Runesmith',
     'elemental',
     'duration',
@@ -85,7 +104,7 @@ const shared: Branch[] = [
     { echoes: 1, damage: -4 },
     { elemental: 18, splash: 8 },
   ],
-  [
+  arcanum: [
     'Arcanum',
     'abilityDamage',
     'resource',
@@ -94,7 +113,7 @@ const shared: Branch[] = [
     { abilityDamage: 20, health: -8 },
     { cooldown: 12, resource: 12 },
   ],
-  [
+  bondkeeper: [
     'Bondkeeper',
     'petDamage',
     'petCooldown',
@@ -103,7 +122,7 @@ const shared: Branch[] = [
     { petDamage: 25, cooldown: -4 },
     { petCooldown: 16, healing: 10 },
   ],
-  [
+  sharpshooter: [
     'Sharpshooter',
     'crit',
     'critDamage',
@@ -111,8 +130,9 @@ const shared: Branch[] = [
     'range',
     { critBlast: 1, crit: 2 },
     { pierce: 1, critDamage: 12 },
+    'sharpshooter',
   ],
-  [
+  bountyHunter: [
     'Bounty hunter',
     'eliteDamage',
     'bossDamage',
@@ -121,7 +141,7 @@ const shared: Branch[] = [
     { bossDamage: 25, eliteDamage: -6 },
     { eliteDamage: 20, execute: 6 },
   ],
-  [
+  ordnance: [
     'Ordnance',
     'splash',
     'knockback',
@@ -130,7 +150,7 @@ const shared: Branch[] = [
     { split: 1, damage: -5 },
     { splash: 22, range: -4 },
   ],
-  [
+  quartermaster: [
     'Quartermaster',
     'reload',
     'magazine',
@@ -139,8 +159,8 @@ const shared: Branch[] = [
     { reload: 22, magazine: -8 },
     { magazine: 24, speed: 5 },
   ],
-];
-type Branch = [string, Stat, Stat, Stat, Stat, Stats, Stats];
+} satisfies Record<string, Branch>;
+type Branch = [string, Stat, Stat, Stat, Stat, Stats, Stats, Skill['icon']?];
 const schools: Branch[][] = [
   [
     ['Steel oath', 'armor', 'health', 'regen', 'repair', { armor: 12, move: -6 }, { health: 20, dodge: -6 }],
@@ -413,11 +433,31 @@ const studyParents = [[], [0], [0], [1], [2], [3, 4], [5], [5], [6], [7], [8], [
  * adding branches.
  */
 export const skillTree: Skill[] = [];
+/** Released root IDs for the shared disciplines. Use the keys for layout and icon selection. */
+export const sharedRoots = {
+  vigor: 0,
+  rampart: 10,
+  bloodOath: 20,
+  swiftStep: 30,
+  cloudDancer: 40,
+  vantage: 50,
+  siegecraft: 60,
+  supplyLine: 70,
+  fieldMedicine: 80,
+  runesmith: 90,
+  arcanum: 100,
+  bondkeeper: 110,
+  sharpshooter: 120,
+  bountyHunter: 130,
+  ordnance: 140,
+  quartermaster: 150,
+} as const satisfies Record<keyof typeof shared, number>;
+const sharedKeys = Object.keys(shared) as (keyof typeof shared)[];
 // Save coordinates, independent of catalog lengths and of the order in which
 // factories run. Pin every released branch by appending its starting ID here.
 // New drafts occupy only the unallocated tail. Never insert into a released range.
 const branchStarts: Record<'shared' | 'weapon' | 'class' | 'ability' | 'defense', number[]> = {
-  shared: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150],
+  shared: sharedKeys.map((key) => sharedRoots[key]),
   weapon: [160, 170, 180, 190, 200, 210, 220, 230, 240, 250, 260, 270, 280, 290, 300],
   class: [
     310, 320, 330, 340, 350, 360, 370, 380, 390, 400, 410, 420, 430, 440, 450, 460, 470, 480, 490, 500, 510,
@@ -474,6 +514,7 @@ function addBranch(
       id: offset + i,
       tree,
       subject,
+      branchId: offset,
       branch,
       weapon,
       name: node.name ?? statNames[base] + (terminal ? ' mastery' : ''),
@@ -486,22 +527,22 @@ function addBranch(
     };
   });
 }
-function discipline([title, a, b, c, d, first, last]: Branch, index: number, subject = -1) {
+function discipline([title, a, b, c, d, first, last, icon]: Branch, index: number, subject = -1) {
   const talent: Partial<Skill>[] = [
-    { name: title, stats: amount(a) },
+    { name: title, icon, stats: amount(a) },
     { stats: amount(b) },
     { stats: amount(c) },
     { name: statNames[b] + ' II', stats: amount(b, 1.5) },
     { name: statNames[c] + ' II', stats: amount(c, 1.5) },
     { stats: amount(d) },
-    { name: 'Focus', stats: addStats({}, amount(a), amount(b, 0.6)) },
-    { name: 'Balance', stats: addStats({}, amount(c), amount(d, 0.6)) },
-    { name: title + ' · Sun', stats: first },
-    { name: title + ' · Moon', stats: last },
+    { name: 'Focus', icon: 'focus', stats: addStats({}, amount(a), amount(b, 0.6)) },
+    { name: 'Balance', icon: 'balance', stats: addStats({}, amount(c), amount(d, 0.6)) },
+    { name: title + ' · Sun', icon: 'sun', stats: first },
+    { name: title + ' · Moon', icon: 'moon', stats: last },
   ];
   if (subject === -1) {
-    const t = index;
-    const m = t === 3 || t === 4 || t === 9 ? (t === 3 ? 0 : t === 4 ? 2 : 4) : -1;
+    const key = sharedKeys[index];
+    const m = key === 'swiftStep' ? 0 : key === 'cloudDancer' ? 2 : key === 'runesmith' ? 4 : -1;
     if (m >= 0)
       for (let i = 0; i < 2; i++) {
         const [mobility, name] = traversal[m + i];
@@ -510,7 +551,7 @@ function discipline([title, a, b, c, d, first, last]: Branch, index: number, sub
   }
   addBranch(subject === -1 ? 'shared' : 'class', subject, title, talent, index);
 }
-shared.forEach((b, i) => discipline(b, i));
+sharedKeys.forEach((key, i) => discipline(shared[key], i));
 weapons.forEach((weapon, id) => {
   const ranged = !weapon.melee;
   addBranch(
@@ -615,26 +656,33 @@ for (const node of skillTree) {
 }
 
 function createWeb(classId: number) {
-  const named = (name: string) => clusters.find(([n]) => n.branch === name)!;
+  const disciplineRoot = (id: number) => clusters.find(([n]) => n.id === id)!;
   const school = clusters.filter(([n]) => n.tree === 'class' && n.subject === classId);
   const weapon = (id: number) => clusters.find(([n]) => n.weapon === id)!;
   const tool = (tree: 'ability' | 'defense', id: number) =>
     clusters.find(([n]) => n.tree === tree && n.subject === id)!;
   const rings = [
-    ['Vigor', 'Arcanum', 'Siegecraft', 'Swift step', 'Blood oath', 'Runesmith'].map(named),
     [
-      named('Rampart'),
-      named('Field medicine'),
-      named('Bondkeeper'),
+      sharedRoots.vigor,
+      sharedRoots.arcanum,
+      sharedRoots.siegecraft,
+      sharedRoots.swiftStep,
+      sharedRoots.bloodOath,
+      sharedRoots.runesmith,
+    ].map(disciplineRoot),
+    [
+      disciplineRoot(sharedRoots.rampart),
+      disciplineRoot(sharedRoots.fieldMedicine),
+      disciplineRoot(sharedRoots.bondkeeper),
       school[0],
-      named('Supply line'),
+      disciplineRoot(sharedRoots.supplyLine),
       school[1],
-      named('Vantage'),
-      named('Cloud dancer'),
-      named('Sharpshooter'),
-      named('Bounty hunter'),
-      named('Ordnance'),
-      named('Quartermaster'),
+      disciplineRoot(sharedRoots.vantage),
+      disciplineRoot(sharedRoots.cloudDancer),
+      disciplineRoot(sharedRoots.sharpshooter),
+      disciplineRoot(sharedRoots.bountyHunter),
+      disciplineRoot(sharedRoots.ordnance),
+      disciplineRoot(sharedRoots.quartermaster),
     ],
     [
       [weapon(WeaponId.SwordAndShield), weapon(WeaponId.Greatsword), weapon(WeaponId.Hammer)],

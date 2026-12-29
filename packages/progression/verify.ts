@@ -97,7 +97,7 @@ export function validateProgression() {
     requireRule(node.id === i && node.cost > 0, 'Invalid skill id or cost.');
     check(node.stats);
     requireRule(
-      node.parents.every((id) => id < i && skillTree[id]?.branch === node.branch),
+      node.parents.every((id) => id < i && skillTree[id]?.branchId === node.branchId),
       'Broken skill link ' + node.name,
     );
     requireRule(

@@ -166,7 +166,10 @@ export interface Skill {
   tree: 'shared' | 'class' | 'ability' | 'defense';
   /** Subtree by class, ability or defense ID, -1 if shared. */
   subject: number;
+  /** Stable skill ID of this branch's root. The branch label can change independently. */
+  branchId: number;
   branch: string;
+  icon?: 'sun' | 'moon' | 'focus' | 'balance' | 'blood' | 'vantage' | 'medicine' | 'sharpshooter';
   name: string;
   description: string;
   /** Any parent opens this node. */
