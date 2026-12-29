@@ -9,7 +9,8 @@ import {
   type SocialPresence,
   type Receipt,
 } from '../../packages/contracts';
-import { availableAppearance } from '../../packages/progression/catalog';
+import { resolvedElement } from '../../packages/progression/loot';
+import { availableAppearance, gearFinish } from '../../packages/progression/catalog';
 import {
   type Hero,
   type Realm,
@@ -17,7 +18,7 @@ import {
   type Social,
   type Inspection,
 } from '../../packages/progression';
-import { type PrivateState, type Snapshot } from '../../packages/sim/types';
+import { type HeroBuild, type PrivateState, type Snapshot } from '../../packages/sim/types';
 import { type Renderer, type View, type DisplayHero } from './render/core/api';
 export type Screen =
   | 'login'
@@ -89,14 +90,29 @@ export function me() {
 }
 export const selectedHero = (p = me()): Hero =>
   p.heroes.find((h) => h.id === selected.value) ?? p.heroes.find((h) => h.id === p.deck[0]) ?? p.heroes[0];
+export function displayBuild(h: HeroBuild): DisplayHero {
+  const w = h.weapons[0];
+  return {
+    classId: h.classId,
+    appearance: h.appearance,
+    weapon: w?.id,
+    element: w?.element,
+    skin: w?.skin,
+    finish: w?.finish,
+    pet: h.pet
+      ? { kind: h.pet.id, stage: h.pet.stage, rare: h.pet.rare, accessory: h.pet.accessory }
+      : undefined,
+  };
+}
 export function display(p: Profile, h: Hero): DisplayHero {
   const w = p.items.find((i) => i.id === h.gear[0]);
   return {
     classId: h.classId,
     appearance: availableAppearance(p, h.appearance),
     weapon: w?.weapon,
-    element: w?.element,
+    element: w ? resolvedElement(p, w) || undefined : undefined,
     skin: w?.skin,
+    finish: gearFinish(w?.tier),
     pet: p.pets.find((a) => a.id === h.pet),
   };
 }

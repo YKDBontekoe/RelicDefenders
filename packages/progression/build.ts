@@ -2,7 +2,7 @@ import { economy } from './economy';
 import { curseStats } from './curses';
 import { classes } from '../content';
 import type { HeroBuild, Mobility, Stats, Tool } from '../sim/types';
-import { addStats, availableAppearance, fits, petGear, petSkills, sets, RoomId } from './catalog';
+import { addStats, availableAppearance, fits, gearFinish, petGear, petSkills, sets, RoomId } from './catalog';
 import { bagSpace, bindEquipped, findById, itemStats, requireRule, resolvedElement } from './loot';
 import { skillPreview, skillTree, unlocked } from './skills';
 import type { Hero, Inspection, Loadout, Pet, Profile } from './types';
@@ -86,6 +86,8 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
       const el = resolvedElement(p, gear);
       if (el) part.element = el;
       part.skin = gear.skin;
+      const finish = gearFinish(gear.tier);
+      if (type === 'weapon' && finish) part.finish = finish;
     }
     return part;
   };

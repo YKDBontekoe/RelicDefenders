@@ -1,4 +1,4 @@
-import type { Appearance } from '../progression/types';
+import type { Appearance, GearFinish } from '../progression/types';
 
 /** Percent modifiers, except flat counts multishot through echoes. All optional. */
 export type Stat =
@@ -57,6 +57,7 @@ export interface Tool {
   element?: number;
   stats?: Stats;
   skin?: number;
+  finish?: GearFinish;
 }
 /**
  * Server projection of one equipped hero. The order of weapons and defenses defines command slots.

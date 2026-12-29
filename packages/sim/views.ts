@@ -1,5 +1,5 @@
 import type { BuffKind, CueKind, PromptKind } from './cues';
-import type { Appearance } from '../progression/types';
+import type { Appearance, GearFinish } from '../progression/types';
 import type { Point } from '../content/layout';
 import type { Mobility, Stats } from './builds';
 import type { Config } from './schemas';
@@ -43,6 +43,8 @@ export interface Hero {
   appearance?: Appearance;
   weapons: number[];
   skins: number[];
+  /** Same slot order as weapons. Omitted when both have the standard finish. */
+  finishes?: GearFinish[];
   elements: number[];
   defenses: number[];
   abilities: number[];

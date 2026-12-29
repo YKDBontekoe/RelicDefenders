@@ -26,6 +26,7 @@ import {
   copy,
   go,
   inspect,
+  displayBuild,
   inspected,
   interact,
   link,
@@ -280,30 +281,13 @@ export function Inspect() {
   const [idx, choose] = useState(0),
     [tab, setTab] = useState(0);
   const hero = data.deck[idx];
-  const w = hero?.weapons[0];
   const pet = hero?.pet;
   const friend = social.value?.friends.some((p) => p.id === data.id);
   const canAdd = !friend && data.id !== me().id && !social.value?.outgoing.some((p) => p.id === data.id);
   const home = presence.value.rooms.find(
     (r) => r.leader === data.id && r.choice.mode === ModeId.Headquarters,
   );
-  useScene(
-    hero
-      ? {
-          mode: 'hero',
-          hero: {
-            classId: hero.classId,
-            appearance: hero.appearance,
-            weapon: w?.id,
-            element: w?.element,
-            skin: w?.skin,
-            pet: pet
-              ? { kind: pet.id, stage: pet.stage, accessory: pet.accessory, rare: pet.rare }
-              : undefined,
-          },
-        }
-      : { mode: 'camp', heroes: [] },
-  );
+  useScene(hero ? { mode: 'hero', hero: displayBuild(hero) } : { mode: 'camp', heroes: [] });
   return (
     <Shell title="Inspect player" gallery={!!hero} panes={hero ? ['Heroes', 'Loadout'] : ['Heroes']}>
       <Panel class="rail" title={data.name} kicker={data.realm + ' · ' + data.code}>

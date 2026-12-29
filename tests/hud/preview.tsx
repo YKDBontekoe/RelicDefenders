@@ -293,10 +293,10 @@ async function measureFloor(count: number, scale: number) {
   };
 }
 
-async function paint(scale: number, lowEffects: boolean) {
+async function paint(scale: number, lowEffects: boolean, multisample = false) {
   const renderer = (graphics.value ??= await (
     await import('../../apps/client/render/core/index')
-  ).createRenderer(canvas, console.error, false));
+  ).createRenderer(canvas, console.error, multisample));
   const { state, drops, mission, frame } = frameInput(scale, lowEffects, true);
   let submitted = false;
   for (let tries = 0; !submitted && tries < 120; tries++) {

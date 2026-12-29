@@ -143,7 +143,10 @@ export function GearBrowser({
               class="bagSlot"
               data-open-pane="1"
               aria-label={g.name + ' · Lv. ' + g.level}
-              title={g.name + ' · ' + g.location}
+              aria-description={tiers[g.tier].name + ' · ' + g.location + (g.favorite ? ' · Locked' : '')}
+              title={
+                g.name + ' · ' + tiers[g.tier].name + ' · ' + g.location + (g.favorite ? ' · Locked' : '')
+              }
               aria-pressed={selected?.id === g.id}
               onClick={() => change(g.id)}
             >
@@ -155,13 +158,13 @@ export function GearBrowser({
                 </span>
               )}
               {g.favorite ? (
-                <LockKeyhole />
+                <LockKeyhole aria-label="Locked" />
               ) : g.location === 'equipped' ? (
-                <Check />
+                <Check aria-label="Equipped" />
               ) : g.location === 'vault' ? (
-                <Vault />
+                <Vault aria-label="Vault" />
               ) : g.location === 'escrow' ? (
-                <ShoppingBag />
+                <ShoppingBag aria-label="Listed" />
               ) : null}
             </button>
           ))}

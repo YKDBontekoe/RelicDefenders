@@ -4,7 +4,8 @@ import { resolve } from 'node:path';
 import { createServer } from 'vite';
 import { chromium, type Page } from 'playwright-core';
 import { defaultHud } from '../apps/client/play/hudLayout';
-import { chromeOptions } from './browser.chrome';
+import { checkEquipment } from './hud/equipment';
+import { chromeOptions, configureDebugGraphics } from './browser.chrome';
 import { merchantHud, raidHud } from './hud/fixture';
 import { checkTouch } from './hud/touch';
 import { fullFloor } from './hud/floor';
@@ -311,6 +312,7 @@ try {
       isMobile: mobile,
       viewport: { width: 1280, height: 720 },
     });
+    await configureDebugGraphics(p, true);
     const faults: string[] = [];
     p.on('pageerror', (err) => {
       console.error(err.message);
@@ -332,6 +334,8 @@ try {
     await p.waitForFunction(() => window.hudChecks);
     if (process.argv.includes('--floor')) await equipment(p, mobile);
     else if (process.argv.includes('--economy')) await economyScreens(p, out, process.argv.includes('--gpu'));
+    else if (process.argv.includes('--equipment'))
+      await checkEquipment(p, raid.prep, out, mobile, process.argv.includes('--gpu'));
     else if (process.argv.includes('--briefing')) await briefing(p, process.argv.includes('--gpu'));
     else if (process.argv.includes('--gpu')) await webgpu(p);
     else if (mobile) await checkTouch(p, raid, out);

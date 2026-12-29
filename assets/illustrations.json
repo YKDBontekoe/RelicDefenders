@@ -19,10 +19,35 @@
     "prompt": "One exact 4-column by 6-row sprite sheet of square high-end stylized fantasy game icons. STRICT grid evenly sized, aspect ratio 4:6, perfectly aligned. No captions, text, borders, numbers or UI frames. Square tiles with very dark midnight blue background and a little magical backlight glow, adjacent with no gutters. Iconic hand-painted richly colored 3D objects, chunky with bold silhouettes, gold rim highlights and jewel accents. One isolated object per square, entirely visible and centered with margin on all sides. Crisp legibility at tiny scale, gleaming polished craft. 24 defense building icons. Strict left-to-right reading order. Small complete isometric towers, like tabletop models. Row 1: iron barricade, steel spike trap, siege cannon, red rally banner. Row 2: icy blue frost runes, purple lightning spire, prism laser, black hole vortex. Row 3: gold rifle turret, tiny robot drones nest, short wide mortar, green cross repair station. Row 4: wooden ballista, bear snare trap, hanging volley of downward arrows, straw scarecrow decoy. Row 5: skeletal warrior, violet skull lantern, grave gate arch, spectral flying swords. Row 6: poison gas grate, fiery flamethrower, bubbling acid pool, round explosive mine. NO writing, characters, or branding. No overlapping edges.",
     "export": "WebP quality 93"
   },
-  "apps/client/public/art/equipment.webp": {
+  "assets/concepts/equipment.webp": {
     "generator": "OpenAI built-in Imagegen",
     "prompt": "One exact 5-column by 5-row sprite sheet of square high-end stylized fantasy game icons. STRICT grid evenly sized, aspect ratio 5:5, perfectly aligned. No captions, text, borders, numbers or UI frames. Square tiles with very dark midnight blue background and a little magical backlight glow, adjacent with no gutters. Iconic hand-painted richly colored 3D objects, chunky with bold silhouettes, gold rim highlights and jewel accents. One isolated object per square, entirely visible and centered with margin on all sides. Crisp legibility at tiny scale, gleaming polished craft. Strict left-to-right reading order. Fantasy tech arsenal. Row 1: a long brass and wood automatic rifle, double-barrel short shotgun, long scoped sniper rifle, six-barreled gatling gun, large golden rocket launcher. Row 2: curved yew longbow, red crossbow, icy blue crystal staff, small bright gold magic wand, heavy broad greatsword. Row 3: pair of curved knives, violet reaper scythe, great battle hammer, sword and blue shield together, grenade launcher with a rotating barrel. Row 4: a steel helmet with red plume, knight breastplate, armored pants, pair gauntlets, tall armored boots. Row 5: jeweled pendant necklace, sapphire ring, thick leather belt, red cloak, blue diamond relic. NO writing, characters, or branding. No overlapping edges.",
     "export": "WebP quality 93"
+  },
+  "apps/client/public/art/equipment.webp": {
+    "generator": "Relic Defenders project with OpenAI Codex, scripts/equipment.ts",
+    "source": "Original procedural equipment models in apps/client/render/actors, standard finish",
+    "export": "npm run assets:equipment, 5 × 5 cells at 128 px, WebP quality 93"
+  },
+  "apps/client/public/art/equipment-1.webp": {
+    "generator": "Relic Defenders project with OpenAI Codex, scripts/equipment.ts",
+    "source": "Original procedural equipment models in apps/client/render/actors, Legendary finish",
+    "export": "npm run assets:equipment, 5 × 5 cells at 128 px, WebP quality 93"
+  },
+  "apps/client/public/art/equipment-2.webp": {
+    "generator": "Relic Defenders project with OpenAI Codex, scripts/equipment.ts",
+    "source": "Original procedural equipment models in apps/client/render/actors, Mythic finish",
+    "export": "npm run assets:equipment, 5 × 5 cells at 128 px, WebP quality 93"
+  },
+  "apps/client/public/art/equipment-3.webp": {
+    "generator": "Relic Defenders project with OpenAI Codex, scripts/equipment.ts",
+    "source": "Original procedural equipment models in apps/client/render/actors, Ascendant finish",
+    "export": "npm run assets:equipment, 5 × 5 cells at 128 px, WebP quality 93"
+  },
+  "apps/client/public/art/equipment-4.webp": {
+    "generator": "Relic Defenders project with OpenAI Codex, scripts/equipment.ts",
+    "source": "Original procedural equipment models in apps/client/render/actors, Divine finish",
+    "export": "npm run assets:equipment, 5 × 5 cells at 128 px, WebP quality 93"
   },
   "apps/client/public/art/pets.webp": {
     "generator": "OpenAI built-in Imagegen",

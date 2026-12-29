@@ -32,6 +32,13 @@ The [lockfile](../package-lock.json) records the package versions. The following
 | `@gltf-transform/core` and `@gltf-transform/extensions` 4.5.1 | GLB serialization and compression extension    | MIT        |
 | `meshoptimizer` 1.3.0                                         | Local mesh stream encoder and decoder          | MIT        |
 | `ktx-parse` 2.0.0                                             | KTX2 reader and writer                         | MIT        |
+| `sharp` 0.35.6                                                | Offline WebP atlas export                      | Apache-2.0 |
+
+### Equipment artwork
+
+The [weapon recipes](../apps/client/render/actors/weapons.ts) share their grips, moving parts and effect sockets between the field and the Codex. [Equipment](../apps/client/render/actors/equipment.ts) stages these models and the ten armor and accessory families for drops, merchant reveals and icons. [Metalwork](../apps/client/render/actors/metalwork.ts) adds the tier-specific trim. A weapon's elemental stone and the player's skin remain independent of that finish.
+
+The [icon exporter](../scripts/equipment.ts) samples the actual triangles, depth, normals and materials at four times the tile resolution, then shades and downsamples them into five WebP sheets. Sharp processes the sheets during export only. The client uses the [same cell lookup](../apps/client/ui/equipmentArt.ts) for all five. The bag, gear rack and pickup cards use the same illustrations. See the [art record](../assets/illustrations.json) for the source and the archived early concept.
 
 ## Regeneration
 
@@ -39,8 +46,11 @@ From the repository root, after installing the locked dependencies, run the foll
 
 ```sh
 npm run assets
-node --import tsx --test tests/art-assets.test.ts
+npm run assets:equipment
+node --import tsx --test tests/art-assets.test.ts tests/art-equipment.test.ts tests/art-loot.test.ts tests/art-showcase.test.ts tests/art-weapons.test.ts
 ```
+
+Regenerate the icon sheets when changing item geometry, finishes, poses, materials or atlas ordering. For a stationary WebGPU comparison use `ART_SIZE=580x500 node --import tsx tests/art/capture.ts weapon3stillplatesingle weapon3tier7stillplatesingle equipment2tier7stillplatesingle`. The first number is the weapon or slot ID. The optional tier is the inventory rarity. Leave off `single` for multisampling. Use `hero0held13tier4pet2stillplate` for a Vanguard with a Legendary sword and shield or `hero4held10tier7pet0stillplate` for a Reaper with Divine daggers.
 
 [The exporter](../scripts/assets.ts) hashes the renderer source files. Regenerate after changing model or renderer code, even when the binary assets are unchanged. Keep the uncompressed reference, provenance file, [catalog](../apps/client/public/models/catalog.json) and catalogued files together in a revision.
 

@@ -1,5 +1,5 @@
 import { appraisalPrice, economy, tierChances } from './economy';
-import type { Appearance, Cost, Money, Profile, Gear, Skill } from './types';
+import type { Appearance, Cost, Money, Profile, Gear, GearFinish, Skill } from './types';
 import type { Stat, Stats } from '../sim/types';
 
 const published = tierChances(5).map((p) => p * 100);
@@ -33,6 +33,12 @@ export const tiers = [
   },
   { name: 'Divine', color: '#ffe288', icon: '✵', chance: published[7], affixes: 8, sockets: 6, effects: 2 },
 ];
+const finishes: readonly GearFinish[] = [0, 0, 0, 0, 1, 2, 3, 4];
+/** Map a rarity to its cosmetic finish. Common through Epic, missing and
+ * unknown tiers use the standard model. Legendary through Divine add trim. */
+export function gearFinish(tier = 0): GearFinish {
+  return finishes[tier] ?? 0;
+}
 /** Stable equipment slot identifiers. Keep numeric values when changing display names. */
 export const SlotId = {
   MainHand: 0,

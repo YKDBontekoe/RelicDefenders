@@ -38,7 +38,7 @@ import { heroModel, J, hemLength, bodyScale, type HandPose } from './costumes';
 import { classes, weapons } from '../../../../packages/content';
 import { defaultAppearance } from '../../../../packages/progression/catalog';
 import type { Hero } from '../../../../packages/sim/types';
-import { drawWeapon, muzzle, arc, shield, magazineOffset, stringGrip } from './weapons';
+import { drawWeapon, muzzle, elements, shield, magazineOffset, stringGrip } from './weapons';
 import { footCycle, type Traversal } from './locomotion';
 import { contact } from '../world/ambient';
 import { type AttackPose, clearFloor, meleePose } from './melee-motion';
@@ -49,6 +49,7 @@ export function displayHero(hero: Hero): DisplayHero {
     appearance: hero.appearance,
     weapon: hero.weapons[hero.weapon],
     skin: hero.skins[hero.weapon],
+    finish: hero.finishes?.[hero.weapon],
     element: hero.elements[hero.weapon],
     pet:
       hero.pet >= 0
@@ -913,28 +914,50 @@ class HeroRig {
         : undefined;
     let secondary: M | undefined;
     if (!handsDown) {
+      const element = hero.element ?? weapons[weapon]?.element ?? 0;
       drawWeapon(
         stage,
         main,
         weapon,
-        hero.element ?? weapons[weapon]?.element ?? 0,
+        element,
         hero.skin ?? 0,
         opacity,
         action.detail,
         mechanism,
+        hero.finish,
       );
       if (pose.secondary && !raiseHand) {
         secondary = multiply(multiply(base, torso), pose.secondary);
         if (weapon === WeaponId.SwordAndShield)
           stage.draw(
-            'guard' + a.dye + a.trim,
-            (s) => shield(s, color(a.dye), color(a.trim), arc, 0.84),
+            'guard/' + [a.dye, a.trim, element, hero.finish ?? 0].join('/'),
+            (s) =>
+              shield(
+                s,
+                color(a.dye),
+                color(a.trim),
+                elements[element] ?? elements[0],
+                0.84,
+                false,
+                hero.finish,
+              ),
             secondary,
             0xffffff,
             opacity,
             layer,
           );
-        else drawWeapon(stage, secondary, weapon, hero.element, hero.skin, opacity, action.detail);
+        else
+          drawWeapon(
+            stage,
+            secondary,
+            weapon,
+            element,
+            hero.skin,
+            opacity,
+            action.detail,
+            undefined,
+            hero.finish,
+          );
       }
       if (id === ClassId.Arcanist && !action.battle && !cheer) {
         const p = at(matrices[J.handL], [0, 0.126 + 0.016 * sin(t * 2), 0]);

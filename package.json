@@ -21,6 +21,7 @@
     "migrate": "tsx packages/db/migrate.ts",
     "seed": "tsx packages/db/seed.ts",
     "assets": "node --import tsx scripts/assets.ts",
+    "assets:equipment": "node --import tsx scripts/equipment.ts",
     "check:docs": "node scripts/quality/docs.mjs",
     "check:audio": "node --import tsx scripts/score.ts && node --import tsx scripts/voices.ts",
     "smoke": "tsx tests/browser.ts",

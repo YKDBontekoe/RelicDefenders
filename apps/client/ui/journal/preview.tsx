@@ -2,7 +2,7 @@ import { type Profile, type Discovery, runeTypes, uniques } from '../../../../pa
 import type { View } from '../../render/core/api';
 import { display, selectedHero, working, act } from '../../store';
 import { defenseModels } from '../../play/defensePlacement';
-import { SlotId } from '../../../../packages/progression/catalog';
+import { tiers } from '../../../../packages/progression/catalog';
 import { icons } from './entries';
 import { isKnown, secret } from './filter';
 import { useState } from 'preact/hooks';
@@ -12,15 +12,18 @@ import { Eye, ChevronLeft, Play, ChevronRight, Bookmark, BadgeCheck, LockKeyhole
 import { EntryInfo } from './facts';
 import { EntryActions } from './actions';
 
+// Keep the preview independent of the player's discovery and equipment state.
+const finishTiers = [0, 4, 5, 6, 7];
+const finishNames = finishTiers.map((tier) => (tier ? tiers[tier].name : 'Standard'));
 function model(p: Profile, entry: Discovery, step: number, replay: number): View {
   const { kind: id, category } = entry;
   const hero = display(p, selectedHero(p));
   const base = { mode: 'inspect', center: 0.497 } as const;
   switch (category) {
     case 'Weapons':
-      return { ...base, kind: 'weapon', id };
+      return { ...base, kind: 'weapon', id, tier: finishTiers[step] };
     case 'Armor':
-      return { ...base, kind: 'armor', id: hero.appearance?.armor ?? 0, hero };
+      return { ...base, kind: 'equipment', id, tier: finishTiers[step] };
     case 'Runes':
       return { ...base, kind: 'rune', id: runeTypes[id].element, variant: id };
     case 'Pets':
@@ -44,9 +47,8 @@ function model(p: Profile, entry: Discovery, step: number, replay: number): View
     case 'Uniques': {
       const data = uniques[id];
       if (data.weapon >= 0)
-        return { ...base, kind: 'weapon', id: data.weapon, element: data.element, variant: 5 };
-      if (data.slot === SlotId.RelicI) return { ...base, kind: 'rune', id: data.element };
-      return { ...base, kind: 'armor', id: id + 1, hero };
+        return { ...base, kind: 'weapon', id: data.weapon, element: data.element, variant: 5, tier: 5 };
+      return { ...base, kind: 'equipment', id: data.slot, tier: 5 };
     }
   }
 }
@@ -127,7 +129,9 @@ export function CodexPreview({
       ? ['Hatchling', 'Young', 'Mature', 'Rare hatchling', 'Rare young', 'Rare mature']
       : d.category === 'Defenses'
         ? defenseModels[d.kind].map((v) => v.name)
-        : [];
+        : d.category === 'Weapons' || d.category === 'Armor'
+          ? finishNames
+          : [];
   useScene(model(p, d, step, replay));
   return (
     <>

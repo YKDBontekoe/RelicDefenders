@@ -1,6 +1,7 @@
 import { type Hero, type Profile, slots, fits } from '../../../../packages/progression';
 import { SlotId } from '../../../../packages/progression/catalog';
-import { defenses, weapons, classes } from '../../../../packages/content';
+import { equipmentIcon } from '../equipmentArt';
+import { defenses, classes } from '../../../../packages/content';
 import { inventoryItem, toast } from '../../store';
 import { ItemArt, Art } from '../common';
 
@@ -45,16 +46,10 @@ export function Equipped({ h, p, pick }: { h: Hero; p: Profile; pick: (id: strin
                 {g ? (
                   <ItemArt gear={g} />
                 ) : (
-                  <>
-                    <Art
-                      sheet="equipment"
-                      n={
-                        slot < SlotId.Helm
-                          ? weapons[classes[h.classId].weapons[slot]].icon
-                          : [0, 0, 15, 16, 17, 18, 19, 20, 21, 21, 22, 23, 24, 24, 24, 24][slot]
-                      }
-                    />
-                  </>
+                  <Art
+                    sheet="equipment"
+                    n={equipmentIcon(slot, slot < SlotId.Helm ? classes[h.classId].weapons[slot] : -1)}
+                  />
                 )}
                 <span data-short={compactSlot[name]}>{name}</span>
               </button>

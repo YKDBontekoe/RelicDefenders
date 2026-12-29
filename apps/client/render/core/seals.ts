@@ -1,5 +1,5 @@
 import { WeaponId } from '../../../../packages/content/ids';
-import { SlotId, tiers } from '../../../../packages/progression/catalog';
+import { gearFinish, SlotId, tiers } from '../../../../packages/progression/catalog';
 import { equipment } from '../actors/equipment';
 import { brass, edge } from '../actors/weapons';
 import { band, halo, line, mote } from '../world/ambient';
@@ -14,6 +14,8 @@ export interface SealDisplay {
   phase: 'closed' | 'opening' | 'cracked' | 'revealed';
   slot: number;
   weapon?: number;
+  element?: number;
+  skin?: number;
   tier?: number;
   outcome?: number;
   cursed?: boolean;
@@ -67,10 +69,20 @@ function magic(stage: Stage, lens: Director, q: V, t: number, c: number, amount:
   band(stage, [0, 0.137, 0], 0.624 + 0.142 * cos(t * 2.1), c, 0.682, true, true);
 }
 
+function revealedItem(stage: Stage, seal: SealDisplay, q: V, turn: number) {
+  const { slot, weapon = -1, tier } = seal;
+  const finish = gearFinish(tier);
+  stage.draw(
+    'unsealed/' + [slot, weapon, finish, seal.element ?? 0, seal.skin ?? 0].join('/'),
+    (s) => equipment(s, slot, weapon, finish, seal.element, seal.skin),
+    T(...q, turn, 0.071, 0, 2.218),
+  );
+}
+
 /** Reveal uses the same item meshes as the field. Time drives only the
  * effects. Reduced motion skips the cracking and orbit phases entirely. */
 export function showSeal(stage: Stage, lens: Director, e: Environment, seal: SealDisplay, yaw: number) {
-  const { slot, weapon = -1, phase, cursed, outcome = 0, tier = 0 } = seal;
+  const { slot, phase, cursed, outcome = 0, tier = 0 } = seal;
   const open = phase === 'revealed',
     breaking = phase === 'cracked';
   const t = e.still ? 0 : e.time;
@@ -79,11 +91,7 @@ export function showSeal(stage: Stage, lens: Director, e: Environment, seal: Sea
   const q: V = [0, y, 0];
   const turn = yaw + 0.294 * sin(t * 0.838);
   if (open) {
-    stage.draw(
-      'unsealed/' + slot + '/' + weapon,
-      (s) => equipment(s, slot, weapon),
-      T(...q, turn, 0.071, 0, 2.218),
-    );
+    revealedItem(stage, seal, q, turn);
     stage.light([0, 1.789, -0.644], c, 2.7, 0.716 + outcome * 0.082);
   } else {
     stage.draw('sealed/' + slot, (s) => cover(s, slot), T(...q, turn, 0.064, 0, 1.66));

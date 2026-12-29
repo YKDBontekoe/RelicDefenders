@@ -55,6 +55,17 @@ export class LabelSpace {
       this.place(x, y + height + 2, width, height)
     );
   }
+  /** A high-tier roll can still show its rarity glyph in the gap between a
+   * hero and a nearby beam. Never cover the crosshair or the pickup marker. */
+  loot(x: number, y: number, unit: number, rarity: number, count: number) {
+    const height = Math.max(14, 17 * unit);
+    const width = rarity < 3 ? 55 : count > 1 ? 132 : 108;
+    const full = this.place(x, y, width * unit, height, 18 * unit);
+    if (full !== undefined) return { y: full, compact: false };
+    if (rarity < 4) return;
+    const mark = this.place(x, y, count > 1 ? 55 * unit : height, height, 18 * unit);
+    if (mark !== undefined) return { y: mark, compact: true };
+  }
   place(x: number, y: number, width: number, height: number, lift = 0) {
     if (
       x - width / 2 < 3 ||

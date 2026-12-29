@@ -506,12 +506,13 @@ export class Director implements CameraFrame {
       return this.framePortrait(view, close, centerY, center, aspect);
     }
     const isCharacter = view.mode === 'hero' || view.kind === 'hero' || view.kind === 'armor';
+    const item = view.mode === 'inspect' && (view.kind === 'weapon' || view.kind === 'equipment');
     const fov = 0.63;
     this.frameMenu(
-      [0, isCharacter ? centerY : 1.04, 0],
+      [0, isCharacter ? centerY : item ? 1.18 : 1.04, 0],
       0,
       clamp((view.pitch ?? 0) + (isCharacter ? -0.076 : -0.208), -1.2, 0.56),
-      (isCharacter ? 4.7 : 5.25) * (view.preview ? 0.94 : max(1, 1.52 / aspect)),
+      (isCharacter ? 4.7 : item ? 4.12 : 5.25) * (view.preview ? 0.94 : max(1, 1.52 / aspect)),
       fov,
       center,
       isCharacter ? 0.85 : 1.0,
@@ -1023,6 +1024,7 @@ export class Director implements CameraFrame {
       x: ax,
       y: ay,
       depth,
+      pixelsPerMeter: mult,
       visible:
         depth > this.nearPlane &&
         depth < this.farPlane &&

@@ -91,6 +91,8 @@ function rateItems(groups: Piles, selected?: string, tracked?: string) {
       rarity: gear.tier,
       weapon: gear.weapon,
       slot: gear.slot,
+      skin: gear.skin,
+      element: gear.element,
       targeted: drop.loot.id === selected,
     };
   });

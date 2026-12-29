@@ -4,6 +4,8 @@ import type { HeroBuild, Mobility, Stat, Stats, Report } from '../sim/types';
 export type Sense = 'keen' | 'seeker' | 'artisan' | 'prospector';
 /** Independent progression scopes for one account. Exchange participants must share a realm. */
 export type Realm = 'eternal' | 'seasonal';
+/** Cosmetic metalwork, derived from rarity. Independent of skin and combat element. */
+export type GearFinish = 0 | 1 | 2 | 3 | 4;
 /** Whole spendable currency balances for one realm. Reserved gold has already been deducted. */
 export type Money = { gold: number; essence: number; crystals: number; valor: number; shards?: number };
 /**

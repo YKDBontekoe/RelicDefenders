@@ -30,6 +30,20 @@ void test('A player standing over the core cannot hide its tactical health meter
   }
 });
 
+void test('Loot labels can contract to a high-tier glyph without obscuring a pickup or a hero', () => {
+  const space = new LabelSpace();
+  space.reset(640, 480);
+  space.reserve(300, 240, 110, 211);
+  space.reserve(394, 218, 30, 30);
+  assert.equal(space.loot(394, 218, 1, 7, 1), undefined);
+  assert.equal(space.loot(195, 220, 1, 3, 1), undefined);
+  assert.deepEqual(space.loot(195, 220, 1, 4, 1), { y: 220, compact: true });
+  assert.equal(space.loot(195, 220, 1, 4, 1), undefined);
+  assert.deepEqual(space.loot(87, 220, 1, 6, 1), { y: 220, compact: false });
+  assert.deepEqual(space.loot(195, 144, 1, 5, 12), { y: 144, compact: true });
+  assert.equal(space.loot(209, 144, 1, 5, 1), undefined);
+});
+
 void test('tactical arrows leave switch labels and allies clear without shifting the remaining route', () => {
   for (const compact of [false, true]) {
     const space = new LabelSpace();
