@@ -1,3 +1,4 @@
+import { log } from './log';
 import { RuleError } from '../../packages/progression/loot';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { GameStore, QueuedReward } from '../../packages/db';
@@ -136,7 +137,7 @@ export class SettlementQueue {
         const { code, retry } = failure(error);
         this.counters.writeFailures++;
         if (applying && !retry) queue.paused = true;
-        console.error('Reward settlement deferred', applying ? 'apply' : 'journal', code);
+        log(applying ? 'apply_deferred' : 'journal_deferred', { code });
         this.hold(queue);
         return;
       }

@@ -57,6 +57,22 @@ Prometheus checks for failed scrapes, sustained tick overruns, settlement retrie
 
 The server reports rolling p50, p95 and p99 measurements. One step at 30 Hz has a 33.3 ms budget. Inspect dropped steps, retry count, resident memory, private database health and free disk before increasing load. The number of players a host can sustain depends on its measured workload.
 
+### Server diagnostics
+
+Read the game process's JSON lines with `infra/ops.sh logs --tail 100 game`. Each line includes UTC time, level and a fixed event name. An `http_error` or `auth_error` carries a server-generated request ID and HTTP status. Room lifecycle and delivery errors carry a server-issued room ID. Failed settlement attempts distinguish `journal_deferred` from `apply_deferred` and include a recognized database or connection code when available. Do not add request bodies, account identifiers, player names, session material, URLs, SQL or exception messages to these events. Keep room IDs and operational logs private.
+
+The [health handlers](../apps/server/health.ts) serve private aggregate metrics. The [alert rules](../infra/monitoring/rules.yml) evaluate every 15 seconds. Treat the initial thresholds as investigation triggers and review them against measured normal traffic.
+
+| Signal                                                                                           | What to check                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `relic_http_server_errors_total`, `relic_http_client_errors_total`                               | Separate 5xx service failures from 4xx requests. Look for an error increase outside planned drains and correlate it with startup and dependency events.                                                                       |
+| `relic_sign_in_failures_total`, `relic_http_rate_limits_total`, `relic_socket_rate_limits_total` | Look for failed login, passkey or second-factor responses, HTTP 429s and rejected per-channel messages. Compare with party count and the latest client revision. These counts do not identify a player.                       |
+| `relic_pool_wait_p95_ms`, `relic_pool_waiting`                                                   | The last 500 connection acquisitions include queueing, connection setup and timeouts. A growing queue alongside slow checkouts suggests contention. Check locks and PostgreSQL availability before raising connection limits. |
+| `relic_event_loop_delay_p99_ms`                                                                  | Node samples every 10 ms and reports the last 15-second window. Compare sustained delay with dropped steps, tick time, CPU and memory.                                                                                        |
+| `relic_disk_available_bytes`, `relic_disk_total_bytes`                                           | Check available space on the game process's working filesystem. Missing samples mean the filesystem probe was unavailable. Monitor PostgreSQL volumes, separate host filesystems and off-host backup storage independently.   |
+
+A fatal `uncaught_exception` or `unhandled_rejection` initiates one shutdown and a nonzero exit. The server stops admitting new parties, closes the outbox and rooms, finishes settlement work and releases Redis and PostgreSQL. A failed stage still allows later cleanup. The process has a 110-second fallback deadline inside the 120-second Compose grace period. After `shutdown_error` or `shutdown_timeout`, check the recovery gauges and journal before resuming admission. A host failure before the journal write can still lose an unconfirmed reward.
+
 ## Social sessions and live balances
 
 The server holds dropped seats for 75 seconds by default. Set `RECONNECT_GRACE_SECONDS` in the deployment environment to adjust that window. Private invitations rotate every 30 minutes and when the party leader changes. Players already holding a seat can reconnect after a link expires. The server verifies their account and realm again.

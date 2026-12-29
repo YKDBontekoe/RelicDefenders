@@ -1,3 +1,4 @@
+import { log } from './log';
 import { LoginDelay } from './security';
 import { setTimeout as delay } from 'node:timers/promises';
 import { betterAuth } from 'better-auth';
@@ -56,6 +57,22 @@ function randomName() {
   return noun[randomInt(noun.length)] + title[randomInt(title.length)] + ' ' + randomInt(100, 999);
 }
 
+function accountDenial(
+  path: string,
+  current: { user: { isAnonymous?: boolean | null }; session: { createdAt: Date } } | null,
+) {
+  if (linkedOnly(path)) {
+    if (!current || current.user.isAnonymous)
+      return { status: 403, message: 'Link your guest save to an account first.' };
+    if (needsRecent(path, current.session.createdAt))
+      return { status: 403, message: 'Sign out and back in to manage your passkeys.' };
+  }
+  if (current?.user.isAnonymous && (path === 'sign-in/username' || path === 'passkey/verify-authentication'))
+    return { status: 409, message: 'Link your guest to a new account before switching saves.' };
+  if (current && !current.user.isAnonymous && path === 'sign-up/username')
+    return { status: 409, message: 'Sign out before creating another account.' };
+}
+
 /** Migrate provider tables and install account routes before opening admission. Return the cookie session reader. The link callback must preserve the guest player. */
 export async function registerAuth(
   app: FastifyInstance,
@@ -65,6 +82,7 @@ export async function registerAuth(
   const attempts = new LoginDelay();
   const auth = betterAuth({
     appName: 'Relic Defenders',
+    logger: { disabled: true },
     baseURL: origin,
     trustedOrigins: prod ? [origin] : [origin, 'http://127.0.0.1:' + port],
     secret: secret(),
@@ -136,19 +154,8 @@ export async function registerAuth(
         path === 'sign-up/username'
           ? await session(headers)
           : null;
-      if (linkedOnly(path)) {
-        if (!current || current.user.isAnonymous)
-          return res.code(403).send({ message: 'Link your guest save to an account first.' });
-        if (needsRecent(path, current.session.createdAt))
-          return res.code(403).send({ message: 'Sign out and back in to manage your passkeys.' });
-      }
-      if (
-        current?.user.isAnonymous &&
-        (path === 'sign-in/username' || path === 'passkey/verify-authentication')
-      )
-        return res.code(409).send({ message: 'Link your guest to a new account before switching saves.' });
-      if (current && !current.user.isAnonymous && path === 'sign-up/username')
-        return res.code(409).send({ message: 'Sign out before creating another account.' });
+      const denial = accountDenial(path, current);
+      if (denial) return res.code(denial.status).send({ message: denial.message });
       const route = authRequest(path, req.body, randomName);
       // Never create a blank account if a guest cookie expired while the form was open.
       // Likewise, don't transfer a different tab's guest when starting from the title screen.
@@ -178,7 +185,7 @@ async function sendResult(
   user: Parameters<typeof authResponse>[2],
 ) {
   if (result.status >= 500) {
-    console.error(JSON.stringify({ event: 'auth_error', request: requestId, status: result.status }));
+    log('auth_error', { request: requestId, status: result.status });
     return res
       .code(500)
       .send({ code: 'AUTH_ERROR', message: 'Account service unavailable. Try again shortly.' });
