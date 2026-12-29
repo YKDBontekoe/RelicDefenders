@@ -1,4 +1,4 @@
-import { BossId, RegionId, ModeId } from '../content/ids';
+import { type CatalogTable, EnemyId, ElementId, BossId, RegionId, ModeId } from '../content/ids';
 import { liftStop } from '../content/lifts';
 import { inField } from '../content/footprint';
 import { battlefield, maps } from '../content';
@@ -105,23 +105,7 @@ export function useControl(a: Arena, m: Member, index: number, socket?: Point) {
   for (const e of a.foes) {
     const v = e.view;
     if (v.boss < 0 || v.hp <= 0) continue;
-    let counter = '';
-    if (v.boss === BossId.Millbreaker && e.purpose === 'Wheel spin' && v.tell && a.world.state & 1)
-      counter = 'Wheel jammed';
-    if (v.boss === BossId.QuartzMaw && e.purpose === 'Crystal beam' && v.tell) counter = 'Beam reflected';
-    if (v.boss === BossId.MoltenColossus && v.phase === 2 && flood(a, e)) counter = 'Shell cooled';
-    if (v.boss === BossId.TempestRoc && (v.tell || v.flying)) {
-      counter = 'Harpooned';
-      v.flying = false;
-      Object.assign(v, a.nav.nearest(v));
-      recoverLane(a.scene, e);
-      e.air = 0;
-    }
-    if (v.boss === BossId.PaleAstronomer && v.tell && e.purpose === 'Alignment') counter = 'Alignment broken';
-    if (v.boss === BossId.RiftArchitect && (a.world.state === 0 || a.world.state === 3)) {
-      for (const zone of a.zones) if (zone.owner === e) zone.effect.end = a.tick;
-      counter = 'Portals synchronized';
-    }
+    const counter = encounters[v.boss].counter?.(a, e, v);
     if (counter) {
       expose(a, e, 210, counter);
       a.fx('bolt', where, 0.18, 12, { owner: m.view.id, to: centerOf(v), element: 3 });
@@ -179,11 +163,11 @@ export function tickZones(a: Arena) {
     if (z.kind === 'tether' && z.owner) z.effect.to = centerOf(z.owner.view);
     if (z.due > a.tick) continue;
     if (z.kind === 'portal' && a.foes.length < 240) {
-      spawn(a, 0, z.lane, -1, false, z.effect, true);
+      spawn(a, EnemyId.Grunt, z.lane, -1, false, z.effect, true);
       z.due = a.tick + 65;
     }
     if (z.kind === 'corpse' && a.foes.length < 240) {
-      spawn(a, 0, z.lane, -1, false, z.effect, true);
+      spawn(a, EnemyId.Grunt, z.lane, -1, false, z.effect, true);
       z.effect.end = a.tick;
     }
     if (z.kind === 'anchor' || z.kind === 'tether' || z.kind === 'roots') {
@@ -277,17 +261,187 @@ export function tickMap(a: Arena) {
     a.fx('portal', p, 2.1, 55, { hostile: true, text: 'Unstable route' });
     a.after(50, () => {
       if (a.world.state !== 0 && a.world.state !== 3 && a.foes.length < 220)
-        spawn(a, 11, lane, -1, false, p, true);
+        spawn(a, EnemyId.RiftMage, lane, -1, false, p, true);
     });
   }
 }
-const counterHints: readonly number[] = [
-  BossId.Millbreaker,
-  BossId.QuartzMaw,
-  BossId.TempestRoc,
-  BossId.PaleAstronomer,
-];
-const bossRadii = [3.6, 4.4, 5.8, 3.6, 5.4, 5.1, 5, 7.4, 5.2, 5.7];
+
+type BossEvent = (a: Arena, e: EnemyState, v: EnemyState['view']) => void;
+interface Encounter {
+  name: string;
+  element: number;
+  radius: number;
+  time: number;
+  wedge?: boolean;
+  shortRange?: boolean;
+  hint?: boolean;
+  frost?: boolean;
+  counter?: (a: Arena, e: EnemyState, v: EnemyState['view']) => string | undefined;
+  phase?: BossEvent;
+  windup?: BossEvent;
+  impact?: (a: Arena, e: EnemyState, v: EnemyState['view'], dest: Point, radius: number) => void;
+}
+
+function charge(a: Arena, e: EnemyState, v: EnemyState['view'], dest: Point) {
+  // Keep damage on the marked spot, but stop on the approach side of
+  // the stone even when the mark belongs to a hero standing beside it.
+  const core = a.world.objectives.find((o) => within(dest, o, e.reach));
+  const landing = core ? plus(core, direction(toward(core, v)), e.reach) : dest;
+  if (!a.nav.blocked(landing.x, landing.z)) {
+    v.x = landing.x;
+    v.z = landing.z;
+    v.y = a.nav.height(v.x, v.z);
+    recoverLane(a.scene, e);
+  }
+
+  if (v.boss === BossId.CinderMarshal) v.shield = false;
+}
+function beam(a: Arena, e: EnemyState, v: EnemyState['view'], dest: Point, radius: number) {
+  a.fx('beam', centerOf(v), 0.85, 17, { to: dest, hostile: true, element: encounters[v.boss].element });
+  hostileBeam(a, e, dest, radius, e.attack * 0.7);
+}
+
+function portal(a: Arena, e: EnemyState) {
+  setState(a, 1);
+  anchors(a, e, 'portal');
+}
+
+// Radius is in metres. The warning and resolved impact share the same row.
+const encounters: CatalogTable<typeof BossId, Encounter> = {
+  [BossId.CinderMarshal]: {
+    name: 'Shield charge',
+    time: 48,
+    radius: 3.6,
+    element: ElementId.Fire,
+    wedge: true,
+    shortRange: true,
+    impact: charge,
+  },
+  [BossId.ThornRegent]: {
+    name: 'Thorn burst',
+    time: 48,
+    radius: 4.4,
+    element: ElementId.Poison,
+    phase: (a, e, v) => {
+      if (v.phase <= 2) anchors(a, e, 'roots');
+    },
+    impact: (a, e) => anchors(a, e, 'roots'),
+  },
+  [BossId.Millbreaker]: {
+    name: 'Wheel spin',
+    time: 102,
+    radius: 5.8,
+    element: ElementId.Physical,
+    hint: true,
+    counter: (a, e, v) =>
+      e.purpose === 'Wheel spin' && v.tell && a.world.state & 1 ? 'Wheel jammed' : undefined,
+    impact: (_a, e) => {
+      e.speed = Math.min(3, e.speed * 1.12);
+    },
+  },
+  [BossId.QuartzMaw]: {
+    name: 'Crystal beam',
+    time: 102,
+    radius: 3.6,
+    element: ElementId.Electricity,
+    wedge: true,
+    hint: true,
+    counter: (_a, e, v) => (e.purpose === 'Crystal beam' && v.tell ? 'Beam reflected' : undefined),
+    impact: beam,
+  },
+  [BossId.RimeMatron]: {
+    name: 'Whiteout',
+    time: 48,
+    radius: 5.4,
+    element: ElementId.Ice,
+    frost: true,
+    phase: (a, e, v) => {
+      if (v.phase === 2) anchors(a, e, 'anchor');
+    },
+    windup: (a, e, v) => {
+      if (v.phase > 0 && e.casts % 3 === 0) anchors(a, e, 'anchor');
+    },
+  },
+  [BossId.MoltenColossus]: {
+    name: 'Molten fissure',
+    time: 48,
+    radius: 5.1,
+    element: ElementId.Fire,
+    wedge: true,
+    phase: (a, e, v) => {
+      if (v.phase === 2 && flood(a, e)) setState(a, a.world.state ^ 1);
+    },
+    counter: (a, e, v) => (v.phase === 2 && flood(a, e) ? 'Shell cooled' : undefined),
+    impact: beam,
+  },
+  [BossId.TempestRoc]: {
+    name: 'Sky dive',
+    time: 64,
+    radius: 5,
+    element: ElementId.Electricity,
+    shortRange: true,
+    hint: true,
+    counter: (a, e, v) => {
+      if (!v.tell && !v.flying) return;
+      v.flying = false;
+      Object.assign(v, a.nav.nearest(v));
+      recoverLane(a.scene, e);
+      e.air = 0;
+      return 'Harpooned';
+    },
+    impact: charge,
+  },
+  [BossId.PaleAstronomer]: {
+    name: 'Alignment',
+    time: 102,
+    radius: 7.4,
+    element: ElementId.Electricity,
+    hint: true,
+    counter: (_a, e, v) => (v.tell && e.purpose === 'Alignment' ? 'Alignment broken' : undefined),
+    impact: (_a, _e, v) => {
+      v.hp = Math.min(v.maxHp, v.hp + Math.round(0.032 * v.maxHp));
+    },
+  },
+  [BossId.ChainSovereign]: {
+    name: 'Chain pull',
+    time: 48,
+    radius: 5.2,
+    element: ElementId.Physical,
+    phase: (a, e, v) => {
+      if (v.phase === 2) anchors(a, e, 'tether');
+    },
+    windup: (a, e) => {
+      if (e.casts % 2 === 0) anchors(a, e, 'tether');
+    },
+    impact: (a, _e, v, dest, radius) => {
+      for (const m of a.members.values())
+        if (alive(m) && within(dest, m.view, radius) && !m.view.dodgeTicks) {
+          const x = (v.x + m.view.x) / 2,
+            z = (v.z + m.view.z) / 2;
+          if (!a.nav.blocked(x, z))
+            slideBody(m.view, a.scene, x - m.view.x, z - m.view.z, false, { world: a.world, decor: m.decor });
+        }
+    },
+  },
+  [BossId.RiftArchitect]: {
+    name: 'Rift collapse',
+    time: 48,
+    radius: 5.7,
+    element: ElementId.Poison,
+    phase: (a, e, v) => {
+      if (v.phase === 2) portal(a, e);
+    },
+    windup: (a, e) => {
+      if (e.casts % 2 === 0) portal(a, e);
+    },
+    counter: (a, e) => {
+      if (a.world.state !== 0 && a.world.state !== 3) return;
+      for (const zone of a.zones) if (zone.owner === e) zone.effect.end = a.tick;
+      return 'Portals synchronized';
+    },
+    impact: (a, e, _v, dest) => hazard(a, e, 'portal', dest, 200, 155),
+  },
+};
 /**
  * Advance a boss by at most one health threshold per call. Cancel its windup on transition, restore
  * breakable parts and apply phase-specific summons, hazards and defenses.
@@ -318,16 +472,7 @@ export function phases(a: Arena, e: EnemyState) {
           true,
         );
     }
-    if (v.phase === 2 || (v.phase === 1 && b === BossId.ThornRegent)) {
-      if (b === BossId.ThornRegent) anchors(a, e, 'roots');
-      if (b === BossId.RimeMatron) anchors(a, e, 'anchor');
-      if (b === BossId.MoltenColossus && flood(a, e)) setState(a, a.world.state ^ 1);
-      if (b === BossId.ChainSovereign) anchors(a, e, 'tether');
-      if (b === BossId.RiftArchitect) {
-        setState(a, 1);
-        anchors(a, e, 'portal');
-      }
-    }
+    encounters[b].phase?.(a, e, v);
     if (v.phase === 3) {
       e.attack = Math.ceil(e.attack * 1.25);
       e.speed *= 1.24;
@@ -352,18 +497,6 @@ export function phases(a: Arena, e: EnemyState) {
       wards ||
       (b === BossId.PaleAstronomer && v.tell > 0));
 }
-const abilities = [
-  'Shield charge',
-  'Thorn burst',
-  'Wheel spin',
-  'Crystal beam',
-  'Whiteout',
-  'Molten fissure',
-  'Sky dive',
-  'Alignment',
-  'Chain pull',
-  'Rift collapse',
-];
 /**
  * Capture the target position and schedule the boss windup in ticks. Charge and dive stay ready
  * until a target is within fourteen horizontal metres.
@@ -373,34 +506,23 @@ export function bossTell(a: Arena, e: EnemyState, target: Point) {
     b = v.boss;
   // Keep the charge and dive ready while the boss closes the distance.
   // A distant Heartstone is the default target when no hero is nearby.
-  if ((b === BossId.CinderMarshal || b === BossId.TempestRoc) && !within(v, target, 14)) return;
-  const time =
-    b === BossId.PaleAstronomer || b === BossId.QuartzMaw || b === BossId.Millbreaker
-      ? 102
-      : b === BossId.TempestRoc
-        ? 64
-        : 48;
-  e.purpose = abilities[b];
+  const encounter = encounters[b];
+  if (encounter.shortRange && !within(v, target, 14)) return;
+  const { time, radius, wedge, element } = encounter;
+  e.purpose = encounter.name;
   e.target = at(target);
   e.casts++;
   v.tell = time;
   e.ability = a.tick + time + Math.max(74, 194 - v.phase * 21 - a.config.difficulty * 5);
   v.yaw = toward(v, target);
-  const radius = bossRadii[b];
-  const wedge = b === BossId.CinderMarshal || b === BossId.QuartzMaw || b === BossId.MoltenColossus;
   e.warning = a.fx(wedge ? 'wedge' : 'warn', wedge ? v : e.target, radius, time, {
     to: wedge ? e.target : undefined,
     hostile: true,
     text: e.purpose,
-    element: [1, 4, 0, 3, 2, 1, 3, 3, 0, 4][b],
+    element,
   });
-  if (counterHints.includes(b)) a.announce(maps[b].counter, time);
-  if (b === BossId.RimeMatron && v.phase > 0 && e.casts % 3 === 0) anchors(a, e, 'anchor');
-  if (b === BossId.ChainSovereign && e.casts % 2 === 0) anchors(a, e, 'tether');
-  if (b === BossId.RiftArchitect && e.casts % 2 === 0) {
-    setState(a, 1);
-    anchors(a, e, 'portal');
-  }
+  if (encounter.hint) a.announce(maps[b].counter, time);
+  encounter.windup?.(a, e, v);
 }
 /**
  * Resolve the completed windup at its recorded target. A charging boss may land short of a
@@ -410,40 +532,12 @@ export function bossImpact(a: Arena, e: EnemyState) {
   const v = e.view,
     b = v.boss,
     dest = e.target;
-  const radius = bossRadii[b];
-  if (b === BossId.CinderMarshal || b === BossId.TempestRoc) {
-    // Keep damage on the marked spot, but stop on the approach side of
-    // the stone even when the mark belongs to a hero standing beside it.
-    const core = a.world.objectives.find((o) => within(dest, o, e.reach));
-    const landing = core ? plus(core, direction(toward(core, v)), e.reach) : dest;
-    if (!a.nav.blocked(landing.x, landing.z)) {
-      v.x = landing.x;
-      v.z = landing.z;
-      v.y = a.nav.height(v.x, v.z);
-      recoverLane(a.scene, e);
-    }
-    if (b === BossId.CinderMarshal) v.shield = false;
-  }
-  if (b === BossId.ThornRegent) anchors(a, e, 'roots');
-  if (b === BossId.Millbreaker) e.speed = Math.min(3, e.speed * 1.12);
-  if (b === BossId.QuartzMaw || b === BossId.MoltenColossus) {
-    a.fx('beam', centerOf(v), 0.85, 17, { to: dest, hostile: true, element: b === BossId.QuartzMaw ? 3 : 1 });
-    hostileBeam(a, e, dest, radius, e.attack * 0.7);
-  }
-  if (b === BossId.PaleAstronomer) v.hp = Math.min(v.maxHp, v.hp + Math.round(0.032 * v.maxHp));
-  if (b === BossId.ChainSovereign)
-    for (const m of a.members.values())
-      if (alive(m) && within(dest, m.view, radius) && !m.view.dodgeTicks) {
-        const x = (v.x + m.view.x) / 2,
-          z = (v.z + m.view.z) / 2;
-        if (!a.nav.blocked(x, z))
-          slideBody(m.view, a.scene, x - m.view.x, z - m.view.z, false, { world: a.world, decor: m.decor });
-      }
-  if (b === BossId.RiftArchitect) hazard(a, e, 'portal', dest, 200, 155);
-  hostileArea(a, dest, radius, e.attack * 1.2, e, b === BossId.RimeMatron);
+  const { radius, impact, frost } = encounters[b];
+  impact?.(a, e, v, dest, radius);
+  hostileArea(a, dest, radius, e.attack * 1.2, e, !!frost);
   if (a.config.difficulty >= 3 || v.phase === 3) {
     const flank = plus(dest, direction(v.yaw + Math.PI / 2), 5);
     a.fx('warn', flank, 3.8, 34, { hostile: true });
-    a.after(34, () => hostileArea(a, flank, 3.8, e.attack * 0.75, e, b === BossId.RimeMatron));
+    a.after(34, () => hostileArea(a, flank, 3.8, e.attack * 0.75, e, !!frost));
   }
 }
