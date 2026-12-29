@@ -53,6 +53,9 @@ export class GameStore {
   async profile(id: string, realm: Realm) {
     return profiles.profile(this.db, id, realm);
   }
+  async report(id: string, realm: Realm, run: string) {
+    return profiles.report(this.db, id, realm, run);
+  }
   async inspect(id: string, realm: Realm, targetId: string) {
     return profiles.inspect(this.db, id, realm, targetId);
   }

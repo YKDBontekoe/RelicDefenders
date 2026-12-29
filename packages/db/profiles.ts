@@ -1,4 +1,4 @@
-import type { Action, Realm } from '../progression/types';
+import type { Action, Profile, Realm } from '../progression/types';
 import { inspection } from '../progression/build';
 import { applyAction } from '../progression/profile';
 import { requireRule } from '../progression/loot';
@@ -55,5 +55,32 @@ export async function act(database: Database, id: string, realm: Realm, request:
     applyAction(p, action, ctx);
     await writeProfiles(tx, [{ before, after: p }], operation, action.type, { action });
     return p;
+  });
+}
+
+/** Send the newest report immediately for the results screen. Older entries
+ * retain summary statistics so archive filtering never needs a round trip.
+ * Only use this projection at the delivery boundary, never for persistence.
+ */
+export function wireProfile(p: Profile): Profile {
+  if (p.records.length < 2) return p;
+  return {
+    ...p,
+    records: p.records.map((r, index) => (index ? { ...r, stats: { ...r.stats, timeline: [] } } : r)),
+  };
+}
+
+/** Resolve one retained report in the authenticated player's selected realm.
+ * A missing, expired or foreign run has the same response. Never create a save.
+ */
+export async function report(database: Database, id: string, realm: Realm, run: string) {
+  const runId = parseId(run);
+  return database.transaction(async (tx) => {
+    await fence(tx);
+    const [player] = await lockPlayers(tx, [id]);
+    const p = await readProfile(tx, player, realm, Date.now(), false);
+    const entry = p.records.find((record) => record.runId === runId);
+    requireRule(entry, 'Report unavailable.');
+    return entry;
   });
 }
