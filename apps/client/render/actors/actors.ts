@@ -457,8 +457,12 @@ class Equipment {
     this.ranged = ranged;
     this.pitch = pitch;
     this.grips(action, idle, gesture, attack, steps);
-    this.casting =
-      id === ClassId.Arcanist &&
+    this.casting = this.sampleCast(id, action, steps, attack);
+  }
+  private sampleCast(id: number, action: ActionPose, steps: Gait, attack: number) {
+    const { weapon, reload, kick, drawing } = this;
+    const { fall, dash } = steps;
+    return id === ClassId.Arcanist &&
       action.cast &&
       !action.reducedMotion &&
       !fall &&
@@ -469,14 +473,8 @@ class Equipment {
       !action.guard &&
       !action.parry &&
       !action.celebrate
-        ? castPose(
-            this.pose,
-            action.cast.ability,
-            action.cast.progress,
-            clamp(attack + kick + drawing),
-            weapon,
-          )
-        : 0;
+      ? castPose(this.pose, action.cast.ability, action.cast.progress, clamp(attack + kick + drawing), weapon)
+      : 0;
   }
   private grips(action: ActionPose, idle: number, gesture: Gesture | undefined, attack: number, steps: Gait) {
     const { fall } = steps;

@@ -140,7 +140,6 @@ export class CombatBudget implements Stage {
   private adaptive = new AdaptiveQuality();
   private used = new Set<string>();
   private seen = new Set<number>();
-  readonly volleys = new Map<string, number>();
   private cells = new Uint16Array(columns * rows);
   private phases = new Uint16Array(columns * rows);
   private hazards = new Float32Array(16 * 4);
@@ -230,7 +229,6 @@ export class CombatBudget implements Stage {
     this.bursts = this.nextPoint = this.cursor = this.lightCount = this.count = 0;
     this.used.clear();
     this.seen.clear();
-    this.volleys.clear();
     this.cells.fill(0);
     this.phases.fill(0);
     this.entries.length = 0;
@@ -548,6 +546,37 @@ export class CombatBudget implements Stage {
     return alpha;
   }
 
+  private reserveCoverage(key: string, mesh: Geometry, m: M, role: Role, fill: number, alpha: number) {
+    const s = this.stats,
+      b = this.limit;
+    const triangles = mesh.indices.length / 3;
+    if (s.triangles + triangles > b.triangles) return 0;
+    const { eye, forward } = this.lens;
+    const depth = (m[3] - eye[0]) * forward[0] + (m[7] - eye[1]) * forward[1] + (m[11] - eye[2]) * forward[2];
+    const d = max(0.5, depth);
+    // Project the three face pairs, using the two longest axes. Thin bolts
+    // occupy length times width, never the square of their length.
+    const x = Math.sqrt(m[0] * m[0] + m[4] * m[4] + m[8] * m[8]);
+    const y = Math.sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);
+    const z = Math.sqrt(m[2] * m[2] + m[6] * m[6] + m[10] * m[10]);
+    const area = key === 'halo' || key === 'powder smoke' ? x * z : max(x * y, y * z, z * x);
+    const screen = (this.scale * fill * 4 * area) / (d * d);
+    if (key.startsWith('vfx/')) {
+      // Fade in the camera's immediate foreground. An effect behind the
+      // camera cannot spend the projected budget of one in front of it.
+      alpha *= this.visibility(m, depth, max(x, z));
+      if (alpha < 0.004) return 0;
+    }
+    // Reserve enough coverage for subsequent bodies and range indicators.
+    // When looking into a burst, reject large peripheral layers first.
+    const ceiling = role === 'particle' ? 0.74 : role === 'mark' ? 0.62 : role === 'debris' ? 0.86 : 1;
+    if (s.screen + screen > b.screen * ceiling || screen > b.screen * (role === 'particle' ? 0.158 : 0.31))
+      return 0;
+    s.screen += screen;
+    s.triangles += triangles;
+    return alpha;
+  }
+
   private submit(
     key: string,
     mesh: Geometry,
@@ -573,32 +602,8 @@ export class CombatBudget implements Stage {
     if (s.draws + added > b.draws) return false;
     const transparent = layer === 'add' || layer === 'translucent';
     if (transparent) {
-      const triangles = mesh.indices.length / 3;
-      if (s.triangles + triangles > b.triangles) return false;
-      const { eye, forward } = this.lens;
-      const depth =
-        (m[3] - eye[0]) * forward[0] + (m[7] - eye[1]) * forward[1] + (m[11] - eye[2]) * forward[2];
-      const d = max(0.5, depth);
-      // Project the three face pairs, using the two longest axes. Thin bolts
-      // occupy length times width, never the square of their length.
-      const x = Math.sqrt(m[0] * m[0] + m[4] * m[4] + m[8] * m[8]);
-      const y = Math.sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);
-      const z = Math.sqrt(m[2] * m[2] + m[6] * m[6] + m[10] * m[10]);
-      const area = key === 'halo' || key === 'powder smoke' ? x * z : max(x * y, y * z, z * x);
-      const screen = (this.scale * fill * 4 * area) / (d * d);
-      if (key.startsWith('vfx/')) {
-        // Fade in the camera's immediate foreground. An effect behind the
-        // camera cannot spend the projected budget of one in front of it.
-        alpha *= this.visibility(m, depth, max(x, z));
-        if (alpha < 0.004) return false;
-      }
-      // Reserve enough coverage for subsequent bodies and range indicators.
-      // When looking into a burst, reject large peripheral layers first.
-      const ceiling = role === 'particle' ? 0.74 : role === 'mark' ? 0.62 : role === 'debris' ? 0.86 : 1;
-      if (s.screen + screen > b.screen * ceiling || screen > b.screen * (role === 'particle' ? 0.158 : 0.31))
-        return false;
-      s.screen += screen;
-      s.triangles += triangles;
+      alpha = this.reserveCoverage(key, mesh, m, role, fill, alpha);
+      if (!alpha) return false;
     }
     s.instances++;
     if (role === 'mark') s.marks++;

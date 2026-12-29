@@ -1,3 +1,4 @@
+import { RegionId } from '../../../../packages/content/ids';
 import { inField } from '../../../../packages/content/footprint';
 import { type Layout, type Solid, floorAt, beneath, waterAt } from '../../../../packages/content/layout';
 import type { Effect } from '../../../../packages/sim/types';
@@ -24,26 +25,34 @@ function material(map: number, surface: Solid | undefined, height: number): Surf
   if (surface) {
     if (surface.kind === 'lift' || surface.landmark === 'chain') return 'metal';
     if (surface.kind === 'ice') return 'snow';
-    if (surface.kind === 'bridge' && (map === 1 || map === 2 || map === 3 || map === 6)) return 'wood';
+    if (
+      surface.kind === 'bridge' &&
+      (map === RegionId.VerdantRuins ||
+        map === RegionId.BrasswaterMill ||
+        map === RegionId.LanternQuarry ||
+        map === RegionId.GalehookIsles)
+    )
+      return 'wood';
     return 'stone';
   }
   if (height > 0.004) return 'stone';
-  if (map === 4) return 'snow';
-  if (map === 2) return 'sand';
-  if (map === 0 || map === 1 || map === 6) return 'grass';
-  return map >= 0 && map <= 10 ? 'stone' : 'generic';
+  if (map === RegionId.FrostveilPass) return 'snow';
+  if (map === RegionId.BrasswaterMill) return 'sand';
+  if (map === RegionId.EmberfallKeep || map === RegionId.VerdantRuins || map === RegionId.GalehookIsles)
+    return 'grass';
+  return map >= 0 && map <= RegionId.Headquarters ? 'stone' : 'generic';
 }
 
 // A boundary and its cracks usually repeat the exact same height queries
 // for their whole lifetime. Hash for lookup only. Never quantize the sample
-// or reuse a result across decks. The Nexus has moving floors.
+// or reuse a result across decks. Crown of Chains has moving floors.
 const heightSlots = 2048;
 const outlineSlots = 16;
 const maxStrokes = 24;
 export const surfaceBytes = (heightSlots * 4 + outlineSlots * maxStrokes * 12) * 8;
 const heights = new WeakMap<Layout, Float64Array>();
 export function surfaceHeight(scene: Layout, map: number, x: number, z: number, y: number) {
-  if (map === 8) return height(scene, map, x, z, y);
+  if (map === RegionId.CrownOfChains) return height(scene, map, x, z, y);
   let entries = heights.get(scene);
   if (!entries) {
     entries = new Float64Array(heightSlots * 4);
@@ -77,6 +86,22 @@ function contact(): Contact {
   return { point: [0, 0, 0], normal: [0, 1, 0], type: 'generic', supported: false };
 }
 
+function floorNormal(s: Solid, x: number, z: number, n: V) {
+  if (s.approach !== 'steps' && (s.kind === 'ramp' || s.crest)) {
+    const a = (floorAt(s, x - 0.01, z) - floorAt(s, x + 0.01, z)) * 50;
+    const b = (floorAt(s, x, z - 0.01) - floorAt(s, x, z + 0.01)) * 50;
+    const k = 1 / Math.sqrt(a * a + b * b + 1);
+    n[0] = a * k;
+    n[1] = k;
+    n[2] = b * k;
+  }
+}
+
+function debrisCount(pass: CombatBudget) {
+  if (!pass.detailed) return 4;
+  return pass.level === 2 ? 14 : 9;
+}
+
 /** Side and grade normals come from the same structural layout as the aim
  * trace. Only a near face is a valid source of surface particles. */
 export function surfaceAt(scene: Layout, map: number, x: number, y: number, z: number, out = contact()) {
@@ -98,14 +123,7 @@ export function surfaceAt(scene: Layout, map: number, x: number, y: number, z: n
     if (beneath(s, x, z) && (abs(floor - h) < 0.002 || (s.approach === 'steps' && abs(floor - h) < 0.19))) {
       out.solid = s;
       out.type = material(map, s, floor);
-      if (s.approach !== 'steps' && (s.kind === 'ramp' || s.crest)) {
-        const a = (floorAt(s, x - 0.01, z) - floorAt(s, x + 0.01, z)) * 50;
-        const b = (floorAt(s, x, z - 0.01) - floorAt(s, x, z + 0.01)) * 50;
-        const k = 1 / Math.sqrt(a * a + b * b + 1);
-        n[0] = a * k;
-        n[1] = k;
-        n[2] = b * k;
-      }
+      floorNormal(s, x, z, n);
     }
     if (y > floor || y < s.y) continue;
     const dx = abs(abs(x - s.x) - s.w / 2),
@@ -191,32 +209,18 @@ class Outline {
 }
 const outlines = new WeakMap<Layout, Outline[]>();
 
-// Area effects test 3D distance. On an elevated or airborne impact the
-// ground cross-section shortens. Melee uses a horizontal sector instead.
-export function boundary(
+function outlineFor(
   pass: CombatBudget,
   center: V,
   r: number,
-  c: number,
-  alpha: number,
-  yaw = 0,
-  arc = TAU,
-  spherical = true,
+  yaw: number,
+  arc: number,
+  count: number,
+  spherical: boolean,
 ) {
-  if (!(r > 0) || alpha < 0.015 || pass.density > 3) return;
-  const count =
-    arc === TAU
-      ? pass.crowded && !pass.level
-        ? 8
-        : pass.crowded || !pass.level
-          ? 12
-          : r > 4
-            ? maxStrokes
-            : 16
-      : 8;
   const layout = pass.lens.layout;
   let slot: Outline | undefined;
-  if (pass.map !== 8) {
+  if (pass.map !== RegionId.CrownOfChains) {
     let rows = outlines.get(layout);
     if (!rows) {
       rows = Array.from({ length: outlineSlots }, () => new Outline());
@@ -234,8 +238,7 @@ export function boundary(
       slot.yaw === yaw &&
       slot.arc === arc
     ) {
-      for (let i = 0; i < slot.length; i++) paintStroke(pass, slot.poses[i], c, alpha);
-      return;
+      return slot;
     }
     slot.x = x;
     slot.y = y;
@@ -246,6 +249,35 @@ export function boundary(
     slot.yaw = yaw;
     slot.spherical = spherical;
     slot.length = 0;
+  }
+  return slot;
+}
+
+function strokeCount(pass: CombatBudget, r: number, arc: number) {
+  if (arc !== TAU || (pass.crowded && !pass.level)) return 8;
+  if (pass.crowded || !pass.level) return 12;
+  return r > 4 ? maxStrokes : 16;
+}
+
+// Area effects test 3D distance. On an elevated or airborne impact the
+// ground cross-section shortens. Melee uses a horizontal sector instead.
+export function boundary(
+  pass: CombatBudget,
+  center: V,
+  r: number,
+  c: number,
+  alpha: number,
+  yaw = 0,
+  arc = TAU,
+  spherical = true,
+) {
+  if (!(r > 0) || alpha < 0.015 || pass.density > 3) return;
+  const count = strokeCount(pass, r, arc);
+  const layout = pass.lens.layout;
+  const slot = outlineFor(pass, center, r, yaw, arc, count, spherical);
+  if (slot && slot.length > 0) {
+    for (let i = 0; i < slot.length; i++) paintStroke(pass, slot.poses[i], c, alpha);
+    return;
   }
   const width = min(0.58, ((r * arc) / count) * 0.22);
   for (let i = 0; i < count; i++) {
@@ -377,7 +409,7 @@ export function displace(
   if (!hit.supported || pass.quiet || k >= 0.98) return;
   const { point: p, normal: n, type } = hit;
   const preset = surfaces[type];
-  const count = pass.detailed ? (pass.level === 2 ? 14 : 9) : 4;
+  const count = debrisCount(pass);
   const strength = pass.strength;
   const water = type === 'water';
   if (water) {

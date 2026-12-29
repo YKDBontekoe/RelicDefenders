@@ -706,6 +706,14 @@ function batchWriter(
   active: Batch[],
   frame: { clock: number; rows: number },
 ) {
+  function requestBatch(uid: string, key: string, layer: Layer, model: Model, upgrade: DetailRecipe) {
+    const mesh = upgrades.request(uid, upgrade);
+    if (mesh === null) {
+      const distant = layer + '0' + key;
+      return cache.get(distant) ?? compile(distant, model, layer, 0);
+    }
+    if (mesh) return compile(uid, mesh, layer, 1);
+  }
   function draw(
     key: string,
     model: Model,
@@ -721,13 +729,7 @@ function batchWriter(
   ) {
     const uid = layer + detail + key;
     let b = cache.get(uid);
-    if (!b && detail === 1 && upgrade) {
-      const mesh = upgrades.request(uid, upgrade);
-      if (mesh === null) {
-        const distant = layer + '0' + key;
-        b = cache.get(distant) ?? compile(distant, model, layer, 0);
-      } else if (mesh) b = compile(uid, mesh, layer, detail);
-    }
+    if (!b && detail === 1 && upgrade) b = requestBatch(uid, key, layer, model, upgrade);
     b ??= compile(uid, model, layer, detail);
     if (frame.rows + b.joints > MAX_JOINTS) return;
     if (!b.length) {

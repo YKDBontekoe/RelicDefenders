@@ -1,3 +1,4 @@
+import { AbilityId, WeaponId } from '../../../../packages/content/ids';
 import type { Effect } from '../../../../packages/sim/types';
 import type { CombatBudget } from './combat-budget';
 import { ease, glow, noise, out, polar, puff } from './combat-motion';
@@ -23,9 +24,12 @@ import { type V, PI, TAU, sin, cos, blend, atan2, min, max } from './sculpt';
 function motif(f: Effect): Motif {
   if (f.cueKind === 'gas' || f.cueKind === 'corrosion' || f.cueKind === 'viral') return 'poison';
   if (f.cueKind === 'magnetic' || f.cueKind === 'plasma' || f.cueKind === 'interrupted') return 'lightning';
-  if (f.cueKind === 'blast' || f.ultimate === 25) return 'fire';
+  if (f.cueKind === 'blast' || f.ultimate === AbilityId.FallingStar) return 'fire';
   if (f.cueKind === 'shatter') return 'ice';
-  return element(f.element, f.weapon === 8 || f.weapon === 7 ? 'arcane' : 'physical');
+  return element(
+    f.element,
+    f.weapon === WeaponId.Wand || f.weapon === WeaponId.Staff ? 'arcane' : 'physical',
+  );
 }
 
 function eject(
@@ -38,10 +42,10 @@ function eject(
   full: boolean,
   alpha: number,
 ) {
-  const star = f.ultimate === 25;
-  const crossbow = f.weapon === 6,
-    grenade = f.weapon === 14,
-    slug = f.weapon === 1;
+  const star = f.ultimate === AbilityId.FallingStar;
+  const crossbow = f.weapon === WeaponId.Crossbow,
+    grenade = f.weapon === WeaponId.GrenadeLauncher,
+    slug = f.weapon === WeaponId.Shotgun;
   const n = full ? (pass.level === 0 ? 6 : star ? (pass.level === 2 ? 26 : 13) : grenade ? 16 : 15) : 4;
   const dx = heading == null ? 0 : sin(heading),
     dz = heading == null ? 0 : cos(heading);
@@ -52,7 +56,7 @@ function eject(
     const t = k / (0.58 + noise(id, 1) * 0.42);
     if (t >= 1) continue;
     const a = 2.399 * i + noise(f.id, 1) * TAU;
-    const d = (0.38 + noise(id, 2) * 0.61) * r * (f.weapon === 4 ? 1.18 : 1);
+    const d = (0.38 + noise(id, 2) * 0.61) * r * (f.weapon === WeaponId.RocketLauncher ? 1.18 : 1);
     const x = (sin(a) * (1 - bias * 0.68) + dx * bias) * d;
     const z = (cos(a) * (1 - bias * 0.68) + dz * bias) * d;
     const h = (0.29 + 0.69 * noise(id, 3)) * r * (slug ? 0.42 : 0.84);
@@ -62,41 +66,82 @@ function eject(
     if (v < surfaceHeight(pass.lens.layout, pass.map, q[0], q[2], p[1])) continue;
     const heat = alpha * ease((1 - t) * 3.1);
     const size = r * (0.013 + 0.038 * noise(id, 4)) * ease((1 - t) * 3);
-    const ice = star && i % 3 === 0;
-    const rock = (star && i % 3 === 1) || (f.weapon === 4 && i % 4 === 2);
-    const solid = ice || rock || crossbow || (grenade && i % 2 === 0);
-    if (solid) {
-      const shape = ice ? shard : rock ? coal : sliver;
-      const length = ice ? 3.5 : crossbow ? 3.27 : 1.04;
-      const w = crossbow ? size * 0.52 : rock ? size * 1.17 : size;
-      pass.put(
-        shape,
-        pass.pose(...q, a + t * 8.46, t * 7.9, i + t * 9.3, w, size * length, w),
-        ice ? 0x9aefff : rock ? 0xffffff : crossbow ? 0xe7a364 : 0x9e99a5,
-        heat,
-        'debris',
-      );
-    }
-    const before = max(0, t - (solid ? 0.078 : 0.143)),
-      tail = before * (1.88 - 0.88 * before);
-    const prev = pass.point(p[0] + x * tail, p[1] + h * before * (1.89 - 2.1 * before), p[2] + z * tail);
-    if (!solid || rock || ice)
-      pass.put(
-        spark,
-        pass.between(prev, q, size * (rock ? 0.58 : 0.28)),
-        ice ? 0x98faff : i % 2 ? color : 0xffe6a3,
-        heat,
-      );
-    if (full && i % 4 === 0) glow(pass, q, size * 2.9, ice ? 0x84f8ff : color, heat * 0.67);
+    fragmentTrail(pass, f, i, p, q, x, z, h, t, a, size, color, heat, full);
   }
 }
 
+function fragmentTrail(
+  pass: CombatBudget,
+  f: Effect,
+  i: number,
+  p: V,
+  q: V,
+  x: number,
+  z: number,
+  h: number,
+  t: number,
+  a: number,
+  size: number,
+  color: number,
+  heat: number,
+  full: boolean,
+) {
+  const star = f.ultimate === AbilityId.FallingStar;
+  const crossbow = f.weapon === WeaponId.Crossbow;
+  const grenade = f.weapon === WeaponId.GrenadeLauncher;
+  const ice = star && i % 3 === 0;
+  const rock = (star && i % 3 === 1) || (f.weapon === WeaponId.RocketLauncher && i % 4 === 2);
+  const solid = ice || rock || crossbow || (grenade && i % 2 === 0);
+  if (solid) blastFragment(pass, q, i, a, t, size, heat, ice, rock, crossbow);
+  const before = max(0, t - (solid ? 0.078 : 0.143)),
+    tail = before * (1.88 - 0.88 * before);
+  const prev = pass.point(p[0] + x * tail, p[1] + h * before * (1.89 - 2.1 * before), p[2] + z * tail);
+  if (!solid || rock || ice)
+    pass.put(
+      spark,
+      pass.between(prev, q, size * (rock ? 0.58 : 0.28)),
+      ice ? 0x98faff : i % 2 ? color : 0xffe6a3,
+      heat,
+    );
+  if (full && i % 4 === 0) glow(pass, q, size * 2.9, ice ? 0x84f8ff : color, heat * 0.67);
+}
+
+function blastFragment(
+  pass: CombatBudget,
+  q: V,
+  i: number,
+  a: number,
+  t: number,
+  size: number,
+  heat: number,
+  ice: boolean,
+  rock: boolean,
+  crossbow: boolean,
+) {
+  const shape = ice ? shard : rock ? coal : sliver;
+  const length = ice ? 3.5 : crossbow ? 3.27 : 1.04;
+  const w = crossbow ? size * 0.52 : rock ? size * 1.17 : size;
+  pass.put(
+    shape,
+    pass.pose(...q, a + t * 8.46, t * 7.9, i + t * 9.3, w, size * length, w),
+    ice ? 0x9aefff : rock ? 0xffffff : crossbow ? 0xe7a364 : 0x9e99a5,
+    heat,
+    'debris',
+  );
+}
+
+function flameCount(pass: CombatBudget, full: boolean, star: boolean, grenade: boolean) {
+  if (!full || pass.level === 0) return 3;
+  if (pass.level === 1) return 5;
+  return star ? 10 : grenade ? 6 : 7;
+}
+
 function fireball(pass: CombatBudget, f: Effect, p: V, k: number, r: number, alpha: number, full: boolean) {
-  const star = f.ultimate === 25;
-  const grenade = f.weapon === 14;
+  const star = f.ultimate === AbilityId.FallingStar;
+  const grenade = f.weapon === WeaponId.GrenadeLauncher;
   const impact = out((k + 0.026) * 4.8);
   const heat = ease((0.79 - k) * 2);
-  const n = full && pass.level ? (pass.level === 2 ? (star ? 10 : grenade ? 6 : 7) : 5) : 3;
+  const n = flameCount(pass, full, star, grenade);
   const rotate = noise(f.id, 0) * TAU;
   const radius = r * (star ? 1 : grenade ? 0.68 : 0.79);
   for (let i = 0; i < n; i++) {
@@ -187,32 +232,24 @@ function chemicalBurst(
   }
 }
 
-/** A hit can arrive mid-animation or on a new viewer. No client timer,
- * predicted detonation or unbounded emitter survives the authoritative end. */
-export function detonate(pass: CombatBudget, f: Effect, k: number) {
-  const star = f.ultimate === 25;
-  const reaction = f.kind === 'shock' || f.cueKind === 'shatter' || f.cueKind === 'interrupted';
-  const secondary = reaction || pass.density >= 2;
-  const repeated = pass.bursts > 3 && (f.owner !== pass.me || pass.stats.blasts > 0);
-  const full = !secondary && !repeated && pass.blast();
-  const magic = f.weapon === 7 || f.weapon === 8;
-  const type = motif(f),
-    color = palette[type];
-  const r =
-    min(star ? 5.4 : 4.7, max(0.35, f.radius)) *
-    (secondary ? 0.36 : magic ? 0.69 : pass.level === 0 ? 0.72 : 1);
-  const heading = f.heading == null ? undefined : (f.heading * TAU) / 256;
-  const scene = pass.lens.layout;
-  const ground = surfaceHeight(scene, pass.map, f.x, f.z, f.y);
-  const p = pass.point(f.x, max(ground + 0.038, f.y) + (secondary ? 0.24 : 0.015), f.z);
-  const alpha = pass.strength * (secondary ? 0.69 : 1) * ease((1 - k) * 3.72);
-  const age = pass.quiet ? 0.33 : k;
+function simpleBlast(
+  pass: CombatBudget,
+  f: Effect,
+  p: V,
+  type: Motif,
+  age: number,
+  r: number,
+  alpha: number,
+  repeated: boolean,
+  secondary: boolean,
+) {
+  const color = palette[type];
   if (repeated) {
     // One small directional accent at every impact. The original columns,
     // warning information and area marker still come from the snapshot.
     infuse(pass, type, p, f.id, age, r * 0.36, alpha, pass.density ? 1 : 2);
     glow(pass, p, 0.44 + 0.29 * r, color, alpha * ease((1 - age) * 2) * 0.41);
-    return;
+    return true;
   }
   if (!secondary && f.radius > 1.3) boundary(pass, p, f.radius, color, alpha * 0.28);
   if (
@@ -220,37 +257,74 @@ export function detonate(pass: CombatBudget, f: Effect, k: number) {
     (pass.crowded || pass.density > 1 || pass.level === 0 || pass.stats.screen > pass.limit.screen * 0.62)
   ) {
     infuse(pass, type, p, f.id, age, r * 0.58, alpha, 1);
-    return;
+    return true;
   }
-  flare(pass, p, color, k * 1.79, full ? r * 0.45 : r * 0.27, alpha);
-  if (magic) {
-    // Staff orbs open like a six-point star. The wand folds back into the
-    // target with a final discharge rather than expanding into a fireball.
-    const wand = f.weapon === 8;
-    const t = wand ? 1 - ease(age * 1.22) : out(age * 2.1);
-    const n = full ? 6 : 3;
-    for (let i = 0; i < n; i++) {
-      const a = (TAU * i) / n + age * (wand ? 3.7 : 1.14);
-      const q = polar(pass, p, a, (0.16 + 0.69 * t) * r, (0.18 + 0.23 * t) * r);
-      pass.put(arcaneRune, pass.pose(...q, a, 0.2, 0, r * 0.139), wand ? 0xcf91ff : 0x92eaff, alpha);
-      if (wand) lightning(pass, p, q, f.id * 6 + i, age, 0.019, 0xc28bff, alpha, false);
-      else pass.put(ray, pass.between(p, q, 0.029), 0x6adbff, alpha * 0.86);
-    }
-    glow(pass, p, r * 0.73, wand ? 0xe69dff : 0x64ceff, alpha);
+  return false;
+}
+
+function magicBurst(
+  pass: CombatBudget,
+  f: Effect,
+  p: V,
+  age: number,
+  r: number,
+  alpha: number,
+  full: boolean,
+) {
+  // Staff orbs open like a six-point star. The wand folds back into the
+  // target with a final discharge rather than expanding into a fireball.
+  const wand = f.weapon === WeaponId.Wand;
+  const t = wand ? 1 - ease(age * 1.22) : out(age * 2.1);
+  const n = full ? 6 : 3;
+  for (let i = 0; i < n; i++) {
+    const a = (TAU * i) / n + age * (wand ? 3.7 : 1.14);
+    const q = polar(pass, p, a, (0.16 + 0.69 * t) * r, (0.18 + 0.23 * t) * r);
+    pass.put(arcaneRune, pass.pose(...q, a, 0.2, 0, r * 0.139), wand ? 0xcf91ff : 0x92eaff, alpha);
+    if (wand) lightning(pass, p, q, f.id * 6 + i, age, 0.019, 0xc28bff, alpha, false);
+    else pass.put(ray, pass.between(p, q, 0.029), 0x6adbff, alpha * 0.86);
   }
+  glow(pass, p, r * 0.73, wand ? 0xe69dff : 0x64ceff, alpha);
+}
+
+function blastBody(
+  pass: CombatBudget,
+  f: Effect,
+  p: V,
+  type: Motif,
+  age: number,
+  r: number,
+  alpha: number,
+  full: boolean,
+  magic: boolean,
+) {
+  const star = f.ultimate === AbilityId.FallingStar;
+  if (magic) magicBurst(pass, f, p, age, r, alpha, full);
   if (type === 'fire' && !magic) fireball(pass, f, p, age, r, alpha, full);
-  else if (type === 'poison' && f.weapon === 14) chemicalBurst(pass, f, p, age, r, alpha, full);
+  else if (type === 'poison' && f.weapon === WeaponId.GrenadeLauncher)
+    chemicalBurst(pass, f, p, age, r, alpha, full);
   else infuse(pass, type, p, f.id, age, r, alpha, full ? 8 : 3);
   if (star && !pass.quiet) {
     // A low second fan of frozen glass breaks away from the rising lava.
     infuse(pass, 'ice', p, f.id, age, r * 0.67, alpha * 0.73, full && pass.level ? 7 : 3);
     if (full) pass.light(p, 0xff682f, r * 1.47, 2.7 * alpha * (1 - age));
   }
-  if (secondary) {
-    if (f.cueKind === 'blast' || f.cueKind === 'magnetic') infuse(pass, 'ice', p, f.id, age, r, alpha, 2);
-    if (f.cueKind === 'plasma') infuse(pass, 'fire', p, f.id, age, r, alpha, 2);
-    return;
-  }
+}
+
+function blastSurface(
+  pass: CombatBudget,
+  f: Effect,
+  p: V,
+  type: Motif,
+  ground: number,
+  age: number,
+  r: number,
+  alpha: number,
+  full: boolean,
+  magic: boolean,
+) {
+  const star = f.ultimate === AbilityId.FallingStar;
+  const color = palette[type];
+  const heading = f.heading == null ? undefined : (f.heading * TAU) / 256;
   if (!pass.quiet && !magic) eject(pass, f, p, age, r, heading, full, alpha);
   // A midair explosion may reach a nearby floor. The body stays on the
   // replicated impact point. Only the displacement is projected below it.
@@ -272,9 +346,40 @@ export function detonate(pass: CombatBudget, f: Effect, k: number) {
   }
 }
 
+/** A hit can arrive mid-animation or on a new viewer. No client timer,
+ * predicted detonation or unbounded emitter survives the authoritative end. */
+export function detonate(pass: CombatBudget, f: Effect, k: number) {
+  const star = f.ultimate === AbilityId.FallingStar;
+  const reaction = f.kind === 'shock' || f.cueKind === 'shatter' || f.cueKind === 'interrupted';
+  const secondary = reaction || pass.density >= 2;
+  const repeated = pass.bursts > 3 && (f.owner !== pass.me || pass.stats.blasts > 0);
+  const full = !secondary && !repeated && pass.blast();
+  const magic = f.weapon === WeaponId.Staff || f.weapon === WeaponId.Wand;
+  const type = motif(f),
+    color = palette[type];
+  const r =
+    min(star ? 5.4 : 4.7, max(0.35, f.radius)) *
+    (secondary ? 0.36 : magic ? 0.69 : pass.level === 0 ? 0.72 : 1);
+  const scene = pass.lens.layout;
+  const ground = surfaceHeight(scene, pass.map, f.x, f.z, f.y);
+  const p = pass.point(f.x, max(ground + 0.038, f.y) + (secondary ? 0.24 : 0.015), f.z);
+  const alpha = pass.strength * (secondary ? 0.69 : 1) * ease((1 - k) * 3.72);
+  const age = pass.quiet ? 0.33 : k;
+
+  if (simpleBlast(pass, f, p, type, age, r, alpha, repeated, secondary)) return;
+  flare(pass, p, color, k * 1.79, full ? r * 0.45 : r * 0.27, alpha);
+  blastBody(pass, f, p, type, age, r, alpha, full, magic);
+  if (secondary) {
+    if (f.cueKind === 'blast' || f.cueKind === 'magnetic') infuse(pass, 'ice', p, f.id, age, r, alpha, 2);
+    if (f.cueKind === 'plasma') infuse(pass, 'fire', p, f.id, age, r, alpha, 2);
+    return;
+  }
+  blastSurface(pass, f, p, type, ground, age, r, alpha, full, magic);
+}
+
 function slam(pass: CombatBudget, f: Effect, k: number) {
   if (!f.to) return;
-  const hammer = f.weapon === 12;
+  const hammer = f.weapon === WeaponId.Hammer;
   const r = f.radius;
   const yaw = atan2(f.to.x - f.x, f.to.z - f.z);
   const hit = contactAt(pass, f.x, f.y - 1, f.z);

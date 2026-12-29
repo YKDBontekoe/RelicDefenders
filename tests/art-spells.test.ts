@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { decode, encode } from '@msgpack/msgpack';
 import { actor } from '../apps/client/render/actors/actors';
 import { Director } from '../apps/client/render/core/camera';
-import { AdaptiveQuality, CombatBudget, budgets, intensity } from '../apps/client/render/core/combat-budget';
+import { AdaptiveQuality, budgets, intensity } from '../apps/client/render/core/combat-budget';
 import { forms } from '../apps/client/render/core/combat-shapes';
 import { EffectPass } from '../apps/client/render/core/effects';
 import { DAY, type Environment, type Stage } from '../apps/client/render/core/pipeline';

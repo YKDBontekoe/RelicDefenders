@@ -83,6 +83,8 @@ interface Motion extends Stride {
   pet?: V;
   petYaw?: number;
   petDistance?: number;
+  casting: { ability: number; progress: number };
+  ultimatePose: { id: number; progress: number };
 }
 function trackPeer(state: Motion, p: Player, snap: Mission['snapshot'], e: Environment) {
   state.release.sample(p, snap, e.dt);
@@ -362,6 +364,39 @@ export class MissionScene {
     );
     this.combat.pause();
   }
+  private activeCast(
+    view: Mission,
+    p: Player,
+    tick: number,
+    state: Motion,
+    hero: DisplayHero,
+    e: Environment,
+    r: Region,
+  ) {
+    const summon = view.snapshot.effects.findLast(
+      (f) =>
+        f.owner === p.id &&
+        f.kind === 'summon' &&
+        (f.cueKind === 'ability' || f.ultimate != null) &&
+        (f.casterSlot == null || f.casterSlot === p.active) &&
+        f.start <= tick &&
+        f.end > tick,
+    );
+    state.casting.progress = state.ultimatePose.progress = 1;
+    if (!summon || view.overhead || e.still || p.state !== 'alive') return summon;
+    const skill = summon.ultimate ?? summon.ability;
+    const ultimate = summon.ultimate === p.deck[p.active].ultimate;
+    if (p.id === view.me && ultimate) e.mood = castLight(r.mood, eventTime(summon, tick));
+    const progress = clamp((tick - summon.start) / (summon.ultimate == null ? 15 : 24));
+    if (hero.classId === ClassId.Arcanist && skill != null && arcanistSkill(skill)) {
+      state.casting.ability = skill;
+      state.casting.progress = progress;
+    } else if (ultimate) {
+      state.ultimatePose.id = p.deck[p.active].ultimate;
+      state.ultimatePose.progress = progress;
+    }
+    return summon;
+  }
   private drawPlayer(
     stage: Stage,
     view: Mission,
@@ -398,26 +433,7 @@ export class MissionScene {
     lowerWeapon(view, e, state, p, release, self, !!spec?.melee);
     contact(stage, shadow, 0.593, 0.511 / (1 + max(0, p.y - level)), 0.387, yaw);
     const body = cutaway(stage, visible);
-    const summon = snap.effects.findLast(
-      (f) =>
-        f.owner === p.id &&
-        f.kind === 'summon' &&
-        (f.cueKind === 'ability' || f.ultimate != null) &&
-        (f.casterSlot == null || f.casterSlot === p.active) &&
-        f.start <= tick &&
-        f.end > tick,
-    );
-    const skill = summon?.ultimate ?? summon?.ability;
-    const arcanist =
-      arcanistSkill(skill) &&
-      hero.classId === ClassId.Arcanist &&
-      !overhead &&
-      !e.still &&
-      p.state === 'alive';
-    const cast = summon ? clamp((tick - summon.start) / (summon.ultimate == null ? 15 : 24)) : 0;
-    const ultimate = summon?.ultimate === h.ultimate && !overhead && !e.still && p.state === 'alive';
-    if (self && ultimate) e.mood = castLight(r.mood, eventTime(summon, tick));
-
+    const summon = this.activeCast(view, p, tick, state, hero, e, r);
     const model = poseHero(
       body,
       view,
@@ -433,9 +449,6 @@ export class MissionScene {
       yaw,
       reload,
       near,
-      ultimate && !arcanist,
-      cast,
-      arcanist ? skill : undefined,
     );
     if (spec?.melee) attachSlam(p, model, release);
     if (summon) model.cast = summon.id;
@@ -473,6 +486,8 @@ export class MissionScene {
       release: new Discharge(),
       trails: new BladeTrails(),
       reloadTicks: 0,
+      casting: { ability: 0, progress: 1 },
+      ultimatePose: { id: 0, progress: 1 },
       lowered: snap.map === RegionId.Headquarters ? 1 : 0,
       x: p.x,
       z: p.z,
@@ -599,9 +614,6 @@ function poseHero(
   yaw: number,
   reload: number,
   near: boolean,
-  ultimate: boolean,
-  cast: number,
-  ability?: number,
 ): Anchor {
   const self = p.id === view.me,
     h = p.deck[p.active],
@@ -612,8 +624,8 @@ function poseHero(
     surface,
     time: t + index * 0.757,
     battle: true,
-    cast: ability != null && cast < 1 ? { ability, progress: cast } : undefined,
-    ultimate: ultimate && cast < 1 ? { id: h.ultimate, progress: cast } : undefined,
+    cast: state.casting.progress < 1 ? state.casting : undefined,
+    ultimate: state.ultimatePose.progress < 1 ? state.ultimatePose : undefined,
     lowered: state.lowered,
     pitch: self ? view.pitch : p.pitch,
     speed: state.speed,

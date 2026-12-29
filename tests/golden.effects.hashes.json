@@ -1,0 +1,138 @@
+{
+  "mode 4": {
+    "gameplay": "d57f0c1f101863cfe78616103e7967d49e8e883b8a3d91eca18e8eadf3cac268",
+    "wire": "57070f41a055ceb4e3a8833fdbfcaa701c370ab4f63629427c8d11be89ee252b"
+  },
+  "complete indoor siege": {
+    "gameplay": "e0080b0b82ce3b68702a92566f3abe13c977aeff09d940a7c64f502484397065",
+    "wire": "087bcbcaf8d01ef643ca059e0b57959762f7e7a59c95e6afaa3558b26f075500"
+  },
+  "spells 0": {
+    "gameplay": "4d5d1e28e243548cec54eeaa6fe7fc39b736cde17bbcff8a4cdf0c95728f63cb",
+    "wire": "a504ec950039154a9b06f17dafd253acdc11bbe6fcd4b0b2438698809e854f93"
+  },
+  "spells 1": {
+    "gameplay": "bdd971a4a3f3e8ffd4523249ca91f5525bf50bbf639ef96af0ef58ebd95041b1",
+    "wire": "9104b8a25ca7bdd6c728e2fb16205b87845f45c77c4b7a78dc1695263d7efba1"
+  },
+  "spells 2": {
+    "gameplay": "6eac90235d89deb633eff377ef148710b69dcdb8aa9ea96590dcb7da9e2e32df",
+    "wire": "2efff8dd284bbd68d90a4bb5d94d9b3151eb46fa48ca2bebf22ccfee3c843c89"
+  },
+  "spells 3": {
+    "gameplay": "d4b102e9fcfaf4841295e49ad4b7e2eda8f19ca5264242c814ec1ad8fba603a3",
+    "wire": "fb4e4ebad55125afbba408099c191227c32333c5df330a85d57668e1be3b10ef"
+  },
+  "spells 4": {
+    "gameplay": "bccc44e8536dc40cc5fb01cd351345130ae82976a4f1cc25ab95a4071ccd0508",
+    "wire": "0a3f936d18360f2d8d7208de2d572d0cd3dcaab3c3d8c6a90bf252fec1e4be9d"
+  },
+  "spells 5": {
+    "gameplay": "150ac7ed6d2d9b2ecf67d392ba0ebd56fd7a576b82ef10eea12e268836c57925",
+    "wire": "e3484b294404ef01103ffa5ddfb964c2fe134013dc45893e6990506708beeb4f"
+  },
+  "companion 0": {
+    "gameplay": "9dd44d64f729107e08bc9e95147b05250ae264a8697d1de781723937dfcfdca1",
+    "wire": "7273ca0fc23086cf8e28d09d1cf7580230f95616b95e54985156d0fa52e1d6af"
+  },
+  "companion 1": {
+    "gameplay": "15388168bd44ddd441076abe27f71f6cc2c0fb7c35d2de453a0db13da80f9b91",
+    "wire": "9db37ef692030ca02e028a902a0ee421087f7ba58029ffecbff91c6b1b61df49"
+  },
+  "companion 2": {
+    "gameplay": "a38d821dc51f5e2aba305558c310a3526ecb56d310e086bdf931b46f307da79e",
+    "wire": "43c46b49c743bf7620dcb596b2ed40a4267fefaf68b474f85560b84503ccc53e"
+  },
+  "companion 3": {
+    "gameplay": "78074dd9c5a5960e925a8a05e5118364495180541b9429fa6d95358f34dcf5cf",
+    "wire": "777c78a8fb58d26a31875207e4990e7f05416439b4f0b0223ed484860ddc9b70"
+  },
+  "companion 4": {
+    "gameplay": "447375cde2fd614b7d681819c4a30622355b47f59e189833bf3b7419c980ebda",
+    "wire": "0ef9f818f22c5ade6d331660ef2acb1a397f6899fa8a06f213df1c8c87c66956"
+  },
+  "companion 5": {
+    "gameplay": "81e70142c35b36467ebaea74a62a6826781045d1cbfed18b16fcef4a2534fca3",
+    "wire": "b17adfef74a2d38d8f2d64e893380b9de4f40b0be7cbc8d0adb225399a6018c2"
+  },
+  "companion 6": {
+    "gameplay": "3098073b9db74f398d242b2de7920ad0b85b12b4f9dfa529af306c8efd6a738d",
+    "wire": "f55728f35be9e15822a0549285e0c0375be3fd004d864e49a8c207b89d1f3806"
+  },
+  "companion 7": {
+    "gameplay": "80e69576c219fab291e4f55d6c66fb78f82208478f1dc1d1c1537844d15d9119",
+    "wire": "62fe3f6d770e49e75687bba3ce0e0b9b0c84b6c2e7afe72182a01639e1b6a4fe"
+  },
+  "companion 8": {
+    "gameplay": "050183a47f3df0afeee22a7c76487914f9aa382dd5a0696468ea05fa1e19071b",
+    "wire": "42fb6af2e5655a86014c989348dc134026854611998f9172acb60d3ab5faa98f"
+  },
+  "companion 9": {
+    "gameplay": "39c2d4972b0ea548e9e1606e9030be23273563da555886e8fbb01e88cd9db718",
+    "wire": "5035d6d02e03494041636c9d3a9060f94cfc3c70d6609a7e605f91e417d496f5"
+  },
+  "companion 10": {
+    "gameplay": "09f607c2eb8e9f16bf7bf26aec980718d9f517cbcfa3ad6e62bada7d4d633f4b",
+    "wire": "807f9ab47643406a1c492016494843e9662cd325022536cc64352bf3eea55d49"
+  },
+  "companion 11": {
+    "gameplay": "6e6899d8715419f6c47923c950dd9cb63a910eedd7cebbd65c2c9db2914c7297",
+    "wire": "5a019d3fefe097ea782a6ec6cf7001fab5428637dedf18ca8b2fb9444a9b4bec"
+  },
+  "companion 12": {
+    "gameplay": "a1311355e7eb8bc242fd21e845c7539c80260a11d045d0132537bf2b7f001780",
+    "wire": "f887d873ebc7438cc51d05a65b6756eea6980fa4e9bdd66fa4e0e166bcaaba50"
+  },
+  "companion 13": {
+    "gameplay": "2e0a96f5fcd8dded05f29dc3801fe82a8578f9235c597841ea12f5c524deaa0f",
+    "wire": "213447f99b576b3d3e6b5aff253daa2390792781b6f20bed5c9ea83c76290007"
+  },
+  "companion 14": {
+    "gameplay": "39fc3d93199340978b2f4b51236c1b96fb3daefb820efa7640d31594a2096e83",
+    "wire": "9d0aa8401c823ad0d4e19787b72fb10f1097a8f7ca904d4116355eb07c6c47f4"
+  },
+  "defense 2": {
+    "gameplay": "29a9fb7d288e7db1497cd5e73667457bb3d92f3a437f32dc9227ac7c032b1bc0",
+    "wire": "9d1c29d87276e2a7c11d2316b30c61cc3f4c3c76a92f9e41353000d7379bdc23"
+  },
+  "defense 10": {
+    "gameplay": "64a27260832de111fcb5846c53c3a509774c7f0dd953c0b301e6c9656cd76fda",
+    "wire": "7523c92aba8d8063f30d8836823c6fcf793f4f1bc08820115c3380f819beb9ac"
+  },
+  "weapon 1": {
+    "gameplay": "d02059ce2da3b925733e504d46d34394fcb0aaa4a6c0661545f7c0a6987d576b",
+    "wire": "0dda411f2056acccc8ff77b7137ee5b962dab0ebc12ed59a8f53d88ea66d48cf"
+  },
+  "weapon 4": {
+    "gameplay": "eee2fa0b55af5e512974cabae178143e4307af72da98a41c4bb470122ba84086",
+    "wire": "fcffd1b13998b1a45fc08de5bc1afd2f023406c740e9f61b53cda9a2d7d65d6b"
+  },
+  "weapon 5": {
+    "gameplay": "4ee2d0e767a1fad0a9a000dcaca3265bcbda4beabd82e2b3df37680d8c2d5cc6",
+    "wire": "ea83443a41a1bb037ada12bb67d1ca19db39a4ad286e48d046e27411e3eb186c"
+  },
+  "weapon 6": {
+    "gameplay": "26a2e3ac6735f09934c44b8c577bd91e142628dc3b26d7e0d7221ecb1b6c383a",
+    "wire": "7a7a1af578a2d9fd87d9b5829794c9fd738ed0eec0dfff7c7ea0543a33794421"
+  },
+  "weapon 7": {
+    "gameplay": "b68b8c4d077ebf248232fa7f3b98abdc1c5b686097ee4189915881eddc030f3d",
+    "wire": "e6e0a41bddb0811a1b9255323618178eb81d5a516f275fc1cbf48823d4ac8510"
+  },
+  "weapon 8": {
+    "gameplay": "9f2a7947ef90683c84717fa55facad9461f2818cda7decb22ce82a98b958158f",
+    "wire": "66062b511937b0edf1d040ada5305fad93b8b1f09e54856e1a914d821dda0545"
+  },
+  "weapon 10": {
+    "gameplay": "d1e091d13f1c5535d6fa96030fae40198af9a3f4a104c2d08b856e93b5e05e9a",
+    "wire": "1d1d2fdca186dc64d1b1d04f84228f17f7f469caed0358577b9e41acc538d4ce"
+  },
+  "weapon 13": {
+    "gameplay": "cca6b8e6fbe4e335d683c38e7e2532b5179a411ae4e8acf50cd554beb5cbb1e9",
+    "wire": "3f403624eecb431e1a0cf2be6e5444dbf5a4cd8382da145de1a1146429450cbf"
+  },
+  "weapon 14": {
+    "gameplay": "d774bf9b24b2031762463516bcdf07d357b6f6089523f0abb093039c8afcc332",
+    "wire": "a3d75ea4083bdf2945ecc4badab4d32a2ad3e3623ed08740917c714a8c214d1e"
+  }
+}

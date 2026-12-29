@@ -732,6 +732,8 @@ export function hit(
   if (depth === 0 && attack.budget.left > 0) secondaryHits(a, attack, e, amount, crit);
   return amount;
 }
+
+/** Return the splash-adjusted radius in metres shared by area damage and its visible boundary. */
 export function areaRadius(attack: Attack, radius: number) {
   return radius * bonus(attack.stats, 'splash', 0.4, 2.2);
 }

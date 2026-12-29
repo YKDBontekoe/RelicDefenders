@@ -1,3 +1,4 @@
+import { AbilityId } from '../../../../packages/content/ids';
 import type { Effect } from '../../../../packages/sim/types';
 import type { Anchor } from '../actors/arms';
 import type { CombatBudget } from './combat-budget';
@@ -22,24 +23,40 @@ import { PI, TAU, sin, cos, clamp, min, max, atan2, abs } from './sculpt';
 import { boundary, contactAt, cracks, rangeStroke, surfaceHeight } from './surface-response';
 
 export function arcanistSkill(id?: number) {
-  return id === 4 || id === 5 || id === 6 || id === 7 || id === 25;
+  return (
+    id === AbilityId.Hoarfrost ||
+    id === AbilityId.ForkedSpark ||
+    id === AbilityId.SunPrism ||
+    id === AbilityId.Singularity ||
+    id === AbilityId.FallingStar
+  );
 }
-const colors: Record<number, number> = { 4: 0x7deaff, 5: 0xb68bff, 6: 0xffca4e, 7: 0xcb75ff, 25: 0xff9441 };
+const colors: Record<number, number> = {
+  [AbilityId.Hoarfrost]: 0x7deaff,
+  [AbilityId.ForkedSpark]: 0xb68bff,
+  [AbilityId.SunPrism]: 0xffca4e,
+  [AbilityId.Singularity]: 0xcb75ff,
+  [AbilityId.FallingStar]: 0xff9441,
+};
+
+function castOrigin(anchor?: Anchor) {
+  return anchor?.palm ?? anchor?.hand;
+}
 
 // Only the cast socket follows the actor. A delayed or persistent effect
 // keeps its original position, even after a change of hero or disconnection.
 function release(pass: CombatBudget, f: Effect, anchor: Anchor | undefined, k: number) {
   const age = pass.tick - f.start;
   const color = colors[(f.ultimate ?? f.ability)!];
-  const palm = anchor?.palm ?? anchor?.hand;
-  if (f.ability === 5 && f.to && age < 8) {
+  const palm = castOrigin(anchor);
+  if (f.ability === AbilityId.ForkedSpark && f.to && age < 8) {
     const start = palm ?? pass.point(f.x, f.y + 0.74, f.z);
     const end = pass.point(f.to.x, f.to.y, f.to.z);
     lightning(pass, start, end, f.id, age / 8, 0.031, color, pass.strength * ease((8 - age) / 4), true, 0.72);
   }
   if (!palm || pass.quiet) return;
   const a = ease((1 - k) * 1.84) * pass.strength;
-  const r = (f.ultimate === 25 ? 0.26 : 0.19) * (0.48 + 0.52 * sin(k * PI));
+  const r = (f.ultimate === AbilityId.FallingStar ? 0.26 : 0.19) * (0.48 + 0.52 * sin(k * PI));
   if (f.owner === pass.me || !pass.crowded || pass.level === 2) glow(pass, palm, 2.1 * r, color, a * 0.94);
   pass.put(gleam, pass.billboard(...palm, r, r * 1.14), color, a);
   if (pass.detailed) {
@@ -48,6 +65,11 @@ function release(pass: CombatBudget, f: Effect, anchor: Anchor | undefined, k: n
       pass.put(spark, pass.between(q, palm, 0.012), color, a);
     }
   }
+}
+
+function spireCount(pass: CombatBudget) {
+  if (!pass.detailed) return pass.crowded ? 6 : 9;
+  return pass.level === 2 ? 19 : 14;
 }
 
 // The low ice shelf grows first. Taller, uneven spires rise farther from
@@ -63,7 +85,7 @@ function glacier(pass: CombatBudget, f: Effect, k: number, field: boolean) {
   boundary(pass, p, r, color, power * 0.41);
   if (!field) flare(pass, p, color, k, r * 0.61, power);
   const detail = pass.detailed;
-  const n = detail ? (pass.level === 2 ? 19 : 14) : pass.crowded ? 6 : 9;
+  const n = spireCount(pass);
   const radius = min(field ? 6.28 : 5.44, r * 0.91);
   const offset = noise(f.id, 0) * TAU;
   for (let i = 0; i < n; i++) {
@@ -174,7 +196,7 @@ function sun(pass: CombatBudget, f: Effect, k: number, anchor?: Anchor) {
     end = pass.point(f.to.x, f.to.y, f.to.z);
   const focus = polar(pass, p, yaw, min(length * 0.58, 3.64), 1.49);
   const lens = polar(pass, p, yaw, min(length * 0.42, 1.98), 1.21 + 0.19 * sin(t * PI));
-  const hand = anchor?.palm ?? anchor?.hand ?? p;
+  const hand = castOrigin(anchor) ?? p;
   tracer(pass, pass.lens, hand, lens, 0.089, 0xffac29, strength, true);
   tracer(pass, pass.lens, lens, focus, 0.137, 0xffde53, strength, true);
   tracer(pass, pass.lens, focus, end, width, 0xff9a18, strength, true);
@@ -325,9 +347,9 @@ function meteor(pass: CombatBudget, f: Effect) {
 export function arcanist(pass: CombatBudget, f: Effect, k: number, anchor?: Anchor) {
   if (f.kind === 'summon') return release(pass, f, anchor, k);
   switch (f.ultimate ?? f.ability) {
-    case 4:
+    case AbilityId.Hoarfrost:
       return glacier(pass, f, k, false);
-    case 5:
+    case AbilityId.ForkedSpark:
       if (f.kind === 'bolt') return fork(pass, f, k);
       // A missed cast discharges into the ground. No fictional chain hits.
       if (f.kind === 'shock') {
@@ -336,12 +358,12 @@ export function arcanist(pass: CombatBudget, f: Effect, k: number, anchor?: Anch
         infuse(pass, 'lightning', p, f.id, k, min(3, f.radius), pass.strength, 5);
       }
       break;
-    case 6:
+    case AbilityId.SunPrism:
       return sun(pass, f, k, anchor);
-    case 7:
+    case AbilityId.Singularity:
       if (f.kind === 'pull') gravity(pass, f, k);
       break;
-    case 25:
+    case AbilityId.FallingStar:
       if (f.kind === 'mark') meteor(pass, f);
       if (f.kind === 'explosion') detonate(pass, f, k);
       break;

@@ -18,6 +18,7 @@ const stage = await makePipeline(
 await initPhysics();
 let frames: CombatView[] = [];
 let time = 0;
+let previousTick = -9;
 const renderer = bindRenderer(canvas, stage, multisample, new Scenery(), () => time);
 const profile = params.has('profile');
 if (profile) await setRenderTaskGpuTimingEnabled(stage.engine, true);
@@ -43,7 +44,8 @@ async function loadLabels() {
 async function render(tick: number, save: boolean) {
   const view = frames[tick + 8];
   const prior = profile ? getRenderTaskGpuTimings(stage.engine).frameIndex : 0;
-  time += 1000 / 30;
+  time += (1000 / 30) * Math.max(1, tick - previousTick);
+  previousTick = tick;
   const start = performance.now();
   if (!renderer.frame(view)) throw Error('Skipped capture frame');
   const cpu = performance.now() - start;
@@ -69,6 +71,7 @@ declare global {
 }
 window.spells = {
   start(key) {
+    previousTick = -9;
     frames = spellFrames(key);
     return frames.length;
   },

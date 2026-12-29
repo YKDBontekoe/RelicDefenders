@@ -540,6 +540,29 @@ export class EffectPass {
     this.anchors = anchors;
     this.time = time;
     this.low = low;
+    this.drawPrioritized(pass, tick);
+    for (const s of snap.projectiles)
+      projectile(
+        s.hostile ? stage : pass.source(s.owner === view.me ? 0.5 : 0.25),
+        lens,
+        s,
+        time,
+        low || !!e.still,
+      );
+    confirmedContacts(pass, lens, e, tick, snap.effects, view.me, !!view.overhead);
+    for (const f of snap.effects) {
+      if (directed(f) || tick < f.start) continue;
+      const k = eventTime(f, tick);
+      if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
+      this.stage = critical(f) ? stage : pass.source(intensity(f, view.me));
+      this.prepare(f, k, mounts);
+      this.event(f, k);
+    }
+    pass.finish();
+    if (view.drops?.length) drawEquipment(stage, lens, e, view.drops, low);
+  }
+  private drawPrioritized(pass: CombatBudget, tick: number) {
+    const { view, anchors } = this;
     const count = pass.sort();
     for (let i = 0; i < count; i++) {
       const f = pass.select(i);
@@ -568,25 +591,6 @@ export class EffectPass {
         this.ultimate(f, k, tick);
       } else weaponAction(pass.source(0.5), f, k);
     }
-    for (const s of snap.projectiles)
-      projectile(
-        s.hostile ? stage : pass.source(s.owner === view.me ? 0.5 : 0.25),
-        lens,
-        s,
-        time,
-        low || !!e.still,
-      );
-    confirmedContacts(pass, lens, e, tick, snap.effects, view.me, !!view.overhead);
-    for (const f of snap.effects) {
-      if (directed(f) || tick < f.start) continue;
-      const k = eventTime(f, tick);
-      if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
-      this.stage = critical(f) ? stage : pass.source(intensity(f, view.me));
-      this.prepare(f, k, mounts);
-      this.event(f, k);
-    }
-    pass.finish();
-    if (view.drops?.length) drawEquipment(stage, lens, e, view.drops, low);
   }
   private ultimate(f: Effect, k: number, tick: number) {
     const { stage, lens, view, e, anchors, low } = this;
