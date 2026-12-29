@@ -4,7 +4,7 @@
 
 ## Decision
 
-Keep every published content ID attached to the same meaning. Append entries where catalog position supplies the ID. Preserve explicit skill IDs and string discovery keys. If an identity must change, migrate the stored references and review compatibility with outstanding rewards.
+Keep every published content ID attached to the same meaning. [Named constants](../../packages/content/ids.ts) preserve the numeric values in rules. Append catalog rows and retain their original ordering. Pin every released skill branch independently of catalog lengths and reference boss effects explicitly. If an identity must change, migrate stored references and review compatibility with outstanding rewards.
 
 ## Why
 
@@ -14,6 +14,10 @@ The [content revision](../../scripts/revision.ts) lets the server detect incompa
 
 ## Consequences
 
-Review the complete ID diff. Appending a weapon can affect later generated [skill branches](../../packages/progression/skills.ts). Check existing loadouts and boss signatures as well as the new entry. Check [packed impact fields](../../packages/content/impact.ts) for collisions with reserved source values. Any incompatible wire change also needs a protocol update.
+Review the complete ID diff. The [skill table](../../packages/progression/skills.ts) gives each branch a starting ID. A weapon adds ten nodes, an ability or defense twelve. Allocate new blocks after the last published node across all categories. Unpinned blocks are provisional. The web attaches new branches to its outer ring, preserving the prerequisites of earlier branches.
+
+Append ordinary effects at the end of the [gear catalog](../../packages/progression/catalog.ts). A boss template points directly to its signature, so a later ordinary effect remains eligible for extraction. Class ownership and Ultimate status come from the [ability record](../../packages/content/abilities.ts).
+
+Check [packed hit fields](../../packages/content/impact.ts) and reserved IDs before expanding a catalog. In particular, the training dummy and Headquarters already use the next sequential enemy and outdoor region IDs. An incompatible wire change needs a protocol update.
 
 Use the [golden test guide](../Golden.md) to review identities and deterministic traces. The [skill path tests](../../tests/skillPaths.test.ts) check reachability and saved builds. A display-name change warrants a focused baseline diff and a check that saved references still resolve.
