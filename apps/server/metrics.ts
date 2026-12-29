@@ -1,3 +1,4 @@
+/** Process counters and bounded timing samples. Report tick and write quantiles in milliseconds without player labels. */
 export class Metrics {
   steps = 0;
   patches = 0;
@@ -77,4 +78,5 @@ export class Metrics {
     };
   }
 }
+/** One aggregate for all rooms, the settlement queue and the transactional outbox worker. */
 export const metrics = new Metrics();

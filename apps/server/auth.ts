@@ -21,6 +21,7 @@ import {
 } from './auth-routes';
 
 const site = new URL(origin);
+/** Allow WebAuthn only for a domain served over HTTPS or the localhost development origin. */
 export const passkeysEnabled =
   !isIP(site.hostname.replace(/^\[|\]$/g, '')) &&
   (site.protocol === 'https:' || site.hostname === 'localhost');
@@ -55,6 +56,7 @@ function randomName() {
   return noun[randomInt(noun.length)] + title[randomInt(title.length)] + ' ' + randomInt(100, 999);
 }
 
+/** Migrate provider tables and install account routes before opening admission. Return the cookie session reader. The link callback must preserve the guest player. */
 export async function registerAuth(
   app: FastifyInstance,
   pool: Pool,

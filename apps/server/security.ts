@@ -31,6 +31,7 @@ export function roomEndpoint(url: URL, processId: string) {
   return sessions.length === 1 && /^[A-Za-z0-9_-]{9}$/.test(sessions[0]);
 }
 
+/** Require exact origins for public writes and upgrades. A missing header is allowed on reads and in local tools. */
 export function acceptsOrigin(
   value: string | null | undefined,
   canonical: string,
@@ -55,6 +56,7 @@ const budgets = {
   signal: 60,
 };
 type Channel = keyof typeof budgets;
+/** Bound each channel per socket over one-second windows measured against monotonic time. */
 export class MessageBudget {
   private readonly windows = new Map<Channel, { started: number; count: number }>();
   allow(channel: Channel, now = performance.now()) {

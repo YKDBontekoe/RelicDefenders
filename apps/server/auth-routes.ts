@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Session } from '../../packages/contracts';
 
+/** Private login names use 3–24 ASCII characters and start with a letter. Public names have separate rules. */
 export const usernameFormat = /^[A-Za-z][A-Za-z0-9_]{2,23}$/;
+/** Maximum session age in seconds for managing passkeys. Existing keys still work after this window. */
 export const recentSeconds = 15 * 60;
 const credentials = z.strictObject({
   username: z
@@ -65,17 +67,20 @@ const routes = new Map<string, Route>([
   ['passkey/delete-passkey', post(z.strictObject({ id: keyId }), 'recent')],
   ['passkey/update-passkey', post(z.strictObject({ id: keyId, name: keyLabel }), 'recent')],
 ]);
+/** Match the exact method and account path before passing a request to the authentication provider. */
 export function permitted(method: string, path: string) {
   return routes.get(path)?.method === method;
 }
+/** Require an upgraded identity for account management. Unknown paths fail closed. */
 export function linkedOnly(path: string) {
   return routes.get(path)?.access !== 'public';
 }
+/** Reject sensitive key changes at or beyond the freshness window measured from session creation. */
 export function needsRecent(path: string, createdAt: Date) {
   return routes.get(path)?.access === 'recent' && Date.now() - createdAt.getTime() >= recentSeconds * 1000;
 }
 
-// Better Auth's internal email is never exposed or used for mail.
+/** Parse the route body before forwarding it. Registration creates an internal address and keeps guest intent local. Invalid fields throw a validation error. */
 export function authRequest(
   path: string,
   data: unknown,
@@ -107,8 +112,7 @@ const passkeyInfo = z.object({ id: keyId, name: z.string().nullish(), createdAt:
 type AccountName = Pick<Session['user'], 'username' | 'displayUsername' | 'name'>;
 const accountLabel = (u: AccountName) => u.displayUsername || u.username || u.name;
 
-// Sessions are transported solely in HTTP-only cookies. Keep library account
-// fields, internal addresses and credentials out of the game's JSON responses.
+/** Project provider JSON onto the allowed browser fields. Keep session tokens, credential IDs and internal addresses out of account responses. */
 export function authResponse(path: string, value: unknown, current?: AccountName) {
   if (path === 'passkey/list-user-passkeys') return z.array(passkeyInfo).parse(value);
   if (path === 'passkey/generate-authenticate-options') return value;

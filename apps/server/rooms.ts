@@ -41,7 +41,9 @@ import { startFixedSteps } from './timestep';
 import { allowed, content, reconnectGraceMs } from './config';
 import type { SettlementQueue } from './settlements';
 
+/** Live rooms keyed by server-issued room ID. Filter visibility for the viewer before listing them. */
 export const rooms = new Map<string, Siege>();
+/** Index each participating player to a single room, including seats held during reconnect grace. */
 export const active = new Map<string, Siege>();
 const inviteLifetime = 30 * 60_000;
 const id = z.string().min(1).max(100);
@@ -57,6 +59,7 @@ const signal = z.strictObject({
     })
     .optional(),
 });
+/** Validate the requested run and assign server randomness. Daily runs share the UTC day seed, map and modifiers. */
 export function validateChoice(c: unknown): Config {
   const cfg = configSchema.parse({ ...(c as object), runId: randomUUID(), seed: randomInt(0xffffffff) });
   if (cfg.mode === 5) {
@@ -89,6 +92,7 @@ type Service = {
   writing?: () => boolean;
 };
 let service: Service;
+/** Bind the room dependencies once before allowing the matchmaker to accept seats. */
 export function registerGame(s: Service) {
   service = s;
   matchMaker.defineRoomType('siege', Siege);
@@ -101,8 +105,7 @@ function available(playerId: string, room?: string) {
   if (service.draining() && (!current || current.roomId !== room))
     throw new RuleError('Server is restarting. Try again shortly.', 503, 'RESTART');
 }
-// Only an authenticated HTTP request can create the server-owned reservation.
-// Validate the current roster again when the socket consumes its ticket.
+/** Reserve a short-lived seat for an authenticated player after checking the current roster, campaign access and pending rewards. Revalidate on socket entry. */
 export async function admit(
   authId: string,
   playerId: string,
@@ -157,6 +160,7 @@ export function requireStation(
 ) {
   validateStation(active.get(player)?.talkingTo(player, realm), route, action);
 }
+/** Reject remote smith and merchant operations unless the simulation confirms the required conversation. Salvage remains portable. */
 export function validateStation(
   station: number | undefined,
   route: 'act' | 'social',
@@ -176,6 +180,7 @@ export function validateStation(
         : 'Speak to the merchant in the marketplace first.',
     );
 }
+/** Own the authoritative mission, per-viewer baselines and travel votes for a single party. Keep reservations and recovery state across socket changes. */
 export class Siege extends Room {
   host!: Host;
   invite = invitation();
