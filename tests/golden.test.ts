@@ -37,7 +37,14 @@ const registered = new Set<string>();
 
 // Only the additive fields in protocol 7 are absent from the protocol 6 baseline.
 // Keep all labels, values, array positions and the order of the pre-existing fields.
-const additions = new Set(['cueKind', 'buffKinds', 'promptKind', 'promptResident', 'noticeBoss']);
+const additions = new Set([
+  'cueKind',
+  'buffKinds',
+  'promptKind',
+  'promptResident',
+  'noticeBoss',
+  'weaponReload',
+]);
 function protocolSix(key: string, value: unknown) {
   return additions.has(key) ? undefined : value;
 }

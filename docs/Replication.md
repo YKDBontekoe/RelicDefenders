@@ -15,9 +15,23 @@ The server sends both baselines to new and reconnected clients, on resynchroniza
 
 An edit can replace or delete a field, update a subtree, resize a list, or map new entity positions to old positions. Loot on the ground uses the nested roll ID. Other keyed lists use each entry's ID. Retained objects keep their identity for interpolation. Changed objects are copied. MessagePack carries an explicit `undefined` as `null`, while a field deletion removes the key.
 
+## Protocol 7 and display labels
+
+Admission checks both the [protocol](../packages/contracts/index.ts) and shared content revision. A stale client gets HTTP 409 with code `REFRESH` and a request to refresh the page. Rebuild and restart both peers together.
+
+| Field                                       | Visibility | How to use it                                                                                                                                     |
+| ------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Effect.cueKind`                            | Public     | Distinguish variants of the same visual effect. For example, `slam` and `crystalBeam` need different warning shapes. Generic effects can omit it. |
+| `Player.buffKinds`                          | Public     | Match the order of `buffs`. Use the IDs for trigger timing and the strings for display.                                                           |
+| `Snapshot.noticeBoss`                       | Public     | Suppress a duplicate entrance hint while its boss is present. Zero is a valid boss ID.                                                            |
+| `PrivateState.promptKind`, `promptResident` | Owner only | Offer a contextual action. A talk offer names the resident by index. Only `talkingTo` represents an open conversation.                            |
+| `PrivateState.weaponReload`                 | Owner only | Read the active hero's weapon-specific percentage by slot and add it to the hero's reload stat.                                                   |
+
+Define labels in [content](../packages/content/cues.ts) and use [cue types](../packages/sim/cues.ts) for dispatch. A windup stores its private `purposeKind` until impact. Translated text must never select an impact, a counter, a sound or an input action. Check [delta round trips](../tests/patch.test.ts) and both [simulation](../tests/sim.cues.test.ts) and [client](../tests/client.cues.test.ts) behavior after renaming a label.
+
 ## Defense placement and firing
 
-In protocol 6, `Snapshot.du` gives every player the same remaining Defense Units. The [arena](../packages/sim/arena.ts) subtracts the cost of each surviving permanent defense from the current region's budget, even if its builder has left. The server checks this balance and the builder's `Player.mana` on each placement.
+Since protocol 6, `Snapshot.du` gives every player the same remaining Defense Units. The [arena](../packages/sim/arena.ts) subtracts the cost of each surviving permanent defense from the current region's budget, even if its builder has left. The server checks this balance and the builder's `Player.mana` on each placement.
 
 `PrivateState.placement` mirrors the active hero's equipped slots and travels with the private costs. Each entry contains a kind, effective range in metres, full firing angle in radians and element. A hero switch refreshes both lists. A slot from a previous hero is ignored if the kind changed. A placed defense publishes its own range, angle, specialization and evolution for everyone to see. Moving preserves these values. The client never supplies them to the server.
 

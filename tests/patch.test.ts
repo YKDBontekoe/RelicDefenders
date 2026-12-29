@@ -216,12 +216,19 @@ void test('the captain at index zero and route false survive private encoding, t
     const pocket = privateStep(begin, open);
     assert.equal(pocket.talkingTo, 0);
     assert.equal(pocket.prompt, '');
+    assert.equal(pocket.promptKind, undefined);
+    assert.equal(pocket.promptResident, undefined);
     assert.equal(privateDelta(other, game.privateState(ally)), null);
     assert.equal(send(id, { type: 'dismiss' }), null);
     const closed = game.privateState(id);
     const exit = privateStep(open, closed, pocket);
     assert.ok(!Object.hasOwn(exit, 'talkingTo'));
     assert.match(exit.prompt, /Aveline/);
+    assert.equal(exit.promptKind, 'talk');
+    assert.equal(exit.promptResident, 0);
+    const reopened = privateStep(closed, open, exit);
+    assert.ok(!Object.hasOwn(reopened, 'promptKind'));
+    assert.ok(!Object.hasOwn(reopened, 'promptResident'));
     const changes = structuredClone(closed);
     changes.route = false;
     delete changes.pending;
@@ -456,6 +463,36 @@ void test('Changing heroes updates only the builder’s private defense profiles
     game.disconnect(player.id);
     game.reconnect(player.id);
     assert.deepEqual(wire(game.privateState(player.id)).placement, changed.placement);
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('protocol 7 carries stable cues through label changes and clears them on expiry', () => {
+  const { game, arena } = testRoom(false, 1);
+  try {
+    const before = game.snapshot();
+    arena.announce('Fixture', 50, 0);
+    const player = arena.world.players[0];
+    player.buffs = ['Fixture'];
+    player.buffKinds = ['overclock'];
+    arena.fx('warn', player, 3, 50, { hostile: true, text: 'Fixture', cueKind: 'slam' });
+    arena.world.tick++;
+    const active = game.snapshot();
+    const seen = publicStep(before, active);
+    assert.equal(seen.noticeBoss, 0);
+    assert.equal(seen.effects.at(-1)?.cueKind, 'slam');
+    assert.deepEqual(seen.players[0].buffKinds, ['overclock']);
+    const translated = structuredClone(active);
+    translated.tick++;
+    translated.notice = 'Avis';
+    translated.effects.at(-1)!.text = 'Danger';
+    translated.players[0].buffs = ['Surcharge'];
+    const renamed = publicStep(active, translated, seen);
+    assert.equal(renamed.players[0].buffKinds, seen.players[0].buffKinds);
+    const expired = publicStep(translated, { ...before, tick: translated.tick + 1 }, renamed);
+    assert.ok(!Object.hasOwn(expired, 'noticeBoss'));
+    assert.deepEqual(expired.players[0].buffKinds, []);
   } finally {
     game.dispose();
   }
