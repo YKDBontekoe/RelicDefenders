@@ -25,7 +25,7 @@ interface Chamber {
 function delay(weapon: number, alt: boolean, p: Player, speed: number) {
   const prior = p.lastShot;
   if (prior?.weapon === weapon && prior.alt === alt) return prior.interval;
-  return shotInterval(weaponDelay(weapon, alt, speed), p.buffs.includes('Overclock'));
+  return shotInterval(weaponDelay(weapon, alt, speed), p.buffKinds.includes('overclock'));
 }
 
 // Project only local trigger timing onto a throwaway copy of the active chamber.
