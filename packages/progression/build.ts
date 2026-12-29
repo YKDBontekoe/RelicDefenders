@@ -1,7 +1,8 @@
+import { economy } from './economy';
 import { curseStats } from './curses';
 import { classes } from '../content';
 import type { HeroBuild, Mobility, Stats, Tool } from '../sim/types';
-import { addStats, availableAppearance, fits, petGear, petSkills, sets } from './catalog';
+import { addStats, availableAppearance, fits, petGear, petSkills, sets, RoomId } from './catalog';
 import { bagSpace, bindEquipped, findById, itemStats, requireRule, resolvedElement } from './loot';
 import { skillPreview, skillTree, unlocked } from './skills';
 import type { Hero, Inspection, Loadout, Pet, Profile } from './types';
@@ -21,9 +22,15 @@ export const petStage = (xp: number): 0 | 1 | 2 => (xp >= 3600 ? 2 : xp >= 700 ?
 /** Total skill selections a companion can sustain at its current growth stage. */
 export const petPoints = (pet: Pet) => 1 + 2 * pet.stage;
 /** Charge for changing to nondefault companion gear. The plain collar is free. */
-export const petGearCost = { gold: 55, essence: 5 };
+export function petGearCost(p: Profile) {
+  const { mira } = economy;
+  return {
+    gold: Math.round(mira.petGear * (1 - p.home.rooms[RoomId.PetSanctuary] * mira.room)),
+    essence: mira.petEssence,
+  };
+}
 /** Valor charged for changing to a nonzero accessory. Removing one is free. */
-export const accessoryCost = { valor: 4 };
+export const accessoryCost = { valor: economy.mira.accessoryValor };
 
 /** Counts equipped pieces by set ID. Standalone gear contributes to no set. */
 export function setCounts(p: Profile, hero: Hero): number[] {

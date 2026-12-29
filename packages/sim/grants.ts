@@ -1,11 +1,19 @@
+import type { Sense } from '../progression/types';
 import type { Config } from './schemas';
 
 /** Server-authoritative roll request. Actual item construction belongs to progression. */
 export interface Loot {
   id: string;
   seed: number;
+  /** Independent per-item sample, absent on pre-split grants. */
+  secondarySeed?: number;
+  /** Absent on legacy pending rewards, which retain their original tables. */
+  source?: 'enemy' | 'boss' | 'carrier' | 'wave' | 'victory' | 'cache';
+  minimum?: number;
+  /** 0 Bronze, 1 Silver, 2 Gold. */
+  grade?: number;
   /** Fixed when gear hits the ground. Older queued grants resolve against the saved profile. */
-  roll?: { level: number; target: number; pity: number };
+  roll?: { level: number; target: number; pity: number; sense?: Sense; strength?: number; signature?: true };
   /** -1 ordinary, 0-9 specific boss */
   boss: number;
   /** Additional rarity weight in percent. */
@@ -33,6 +41,8 @@ export interface Reward {
   gold: number;
   essence: number;
   crystals: number;
+  /** Optional for existing grants and ranks below Chaos. */
+  shards?: number;
   valor: number;
   /** Incremental credit since last bank, keyed by zero-based catalog ID. */
   weapons: Record<number, number>;

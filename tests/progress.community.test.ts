@@ -10,6 +10,8 @@ import { GameStore } from '../packages/db';
 import { validateStation } from '../apps/server/rooms';
 import { initPhysics, Mission } from '../packages/sim';
 import { resale, toLoadout } from '../packages/progression';
+import { checkEconomyPanels } from './economy/browser';
+import { campaignWin } from './campaign.fixture';
 import { reward } from './progress.fixture';
 
 // Host the real progression panels. Two independent browser contexts
@@ -279,7 +281,12 @@ void test(
 void test('community panels in two browsers against PostgreSQL', options, async (t) => {
   const { store, a, b, home, settle, press, screenshot, logs, browser, base } = await community(t);
   try {
+    for (const user of [a, b]) {
+      const current = await store.profile(user.id, 'eternal');
+      await store.settle(user.id, 'eternal', campaignWin(current));
+    }
     await a.page.goto(home);
+    await press(a.page, 'Quartermaster');
     await a.page.getByText('Assault rifle').first().waitFor();
     await screenshot(a.page, 'stock');
     for (const [width, height] of [
@@ -587,3 +594,7 @@ void test(
     }
   },
 );
+
+void test('economy panels and a timed hundred-item inventory against PostgreSQL', options, async (t) => {
+  await checkEconomyPanels(await community(t));
+});

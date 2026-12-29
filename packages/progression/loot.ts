@@ -1,7 +1,22 @@
+import {
+  ascendPrice,
+  economy,
+  salvageAmounts,
+  salePrice,
+  upgradePrice,
+  levelPremium,
+  equipmentLevel,
+  rollFloor,
+  senseEffects,
+  signatureChance,
+  sideChances,
+  tierChances,
+  treasure,
+} from './economy';
 import { curseStats } from './curses';
 import { RoomId, SlotId } from './catalog';
 import { random } from '../content/random';
-import { weapons } from '../content';
+import { pets, weapons } from '../content';
 import type { Loot, Stat, Stats } from '../sim/types';
 import type { Affix, Cost, CraftAction, Gear, Profile, Rune } from './types';
 import {
@@ -53,7 +68,7 @@ export function findById<T extends { id: string }>(all: T[], id: string | undefi
  */
 export function pay(p: Profile, cost: Cost) {
   requireRule(canPay(p, cost), 'Requires ' + formatCost(cost) + '.');
-  for (const key of currencies) p.money[key] -= cost[key] ?? 0;
+  for (const key of currencies) if (cost[key]) p.money[key] = (p.money[key] ?? 0) - (cost[key] ?? 0);
   if (cost.material !== undefined) p.materials[cost.material] -= cost.quantity ?? 1;
   if (cost.effect !== undefined) p.effects[cost.effect]--;
 }
@@ -161,10 +176,15 @@ export function affixText(a: Affix): string {
     )[a.stat] ?? statNames[a.stat];
   return (reduced ? '−' : '+') + affixValue(a) + '% ' + name;
 }
-function roll(a: Affix, rand: () => number) {
-  a.value = round(a.min + (a.max - a.min) * rand());
+function roll(a: Affix, rand: () => number, floor = 0) {
+  const width = a.max - a.min;
+  // Preserve native ranges and the pre-overhaul stream when the full range is available.
+  const ceiling = lowerBetter.has(a.stat);
+  const u = rand() * (1 - floor) + (ceiling ? 0 : floor);
+  a.value = round(a.min + width * u);
+  if (floor && quality(a) < floor * 100) a.value = round(a.value + (ceiling ? -0.01 : 0.01));
 }
-function addAffix(item: Gear, rand: () => number) {
+function addAffix(item: Gear, rand: () => number, floor = 0) {
   const available =
     item.slot === SlotId.MainHand ? weaponStats : item.slot === SlotId.RelicI ? relicStats : armorStats;
   const stat = choose(
@@ -185,12 +205,12 @@ function addAffix(item: Gear, rand: () => number) {
     hi = round((4.5 + 0.25 * item.tier) * rate);
   const [min, max] = lowerBetter.has(stat) ? [-hi, -lo] : [lo, hi];
   const a: Affix = { stat, value: 0, min, max, locked: false, masterwork: 0 };
-  roll(a, rand);
+  roll(a, rand, floor);
   item.affixes.push(a);
 }
-function fillCapacity(item: Gear, rand: () => number) {
+function fillCapacity(item: Gear, rand: () => number, floor = 0) {
   const cap = tiers[item.tier];
-  while (item.affixes.length < cap.affixes) addAffix(item, rand);
+  while (item.affixes.length < cap.affixes) addAffix(item, rand, floor);
   while (item.effects.length < cap.effects) {
     const choices = effects
       .map((_, i) => i)
@@ -276,27 +296,33 @@ export function canTrade(i: Gear, recipient?: string): boolean {
     (rule === 'open' || (rule === 'party' && !!recipient && i.party.includes(recipient)))
   );
 }
-/** Published maximum campaign odds before modifiers. Low difficulties
- * transfer proportional high-tier probability to common drops. */
-export function dropOdds(difficulty: number, bonus = 0): number[] {
-  const growth = Math.min(1, 0.53 + Math.max(0, difficulty) * 0.094);
-  const modifier = 1 + Math.min(300, Math.max(0, bonus)) / 100;
-  const weights = tiers.map(
-    ({ chance }, i) =>
-      chance * (i === 0 ? 1 : Math.pow(growth, 1 + (i - 1) * 0.45)) * Math.pow(modifier, i / 5),
+/** Exclusive rarity percentages for one roll with the supplied minimum and Sense. */
+export function dropOdds(difficulty: number, bonus = 0, twice = 0, minimum = 0) {
+  return tierChances(difficulty, bonus, twice, minimum).map((p) => p * 100);
+}
+
+// Legacy queued receipts must resolve to exactly the same item on replay.
+function oldOdds(difficulty: number, bonus: number) {
+  const { legacy, oldOdds, odds, rewards } = economy;
+  const growth = Math.min(1, legacy.growth + Math.max(0, difficulty) * legacy.rank);
+  const modifier = 1 + Math.min(rewards.maxBonus, Math.max(0, bonus)) / 100;
+  const weights = oldOdds.map(
+    (chance, i) =>
+      chance *
+      (i === 0 ? 1 : Math.pow(growth, 1 + (i - 1) * legacy.weight)) *
+      Math.pow(modifier, i / odds.modifierPower),
   );
   if (growth < 1)
-    weights[0] += tiers
+    weights[0] += oldOdds
       .slice(1)
-      .reduce((sum, t, i) => sum + t.chance * (1 - Math.pow(growth, 1 + i * 0.45)), 0);
-  const sum = weights.reduce((a, b) => a + b, 0);
+      .reduce<number>((sum, t, i) => sum + t * (1 - Math.pow(growth, 1 + i * legacy.weight)), 0);
+  const sum = weights.reduce((a, b) => a + b);
   return weights.map((w) => (w * 100) / sum);
 }
-function rarity(seed: number, bonus = 0, difficulty = 0): number {
-  const chance = dropOdds(difficulty, bonus);
-  let v = random(seed)() * 100;
+function rarity(chance: number[], draw: number) {
+  let v = draw * 100;
   for (let i = 0; i < chance.length; i++) if ((v -= chance[i]) < 0) return i;
-  return 7;
+  return chance.length - 1;
 }
 /**
  * Boss unique chance in percent, including the bonus and that boss's pity counter. Fourteen misses
@@ -304,10 +330,7 @@ function rarity(seed: number, bonus = 0, difficulty = 0): number {
  */
 export function uniqueChance(p: Profile, boss: number, bonus = 0, pity?: number): number {
   if (boss < 0 || boss >= uniques.length) return 0;
-  const failures = pity ?? p.pity[boss];
-  return failures >= 14
-    ? 100
-    : Math.min(95, round((8 + 2 * failures) * (1 + Math.min(300, Math.max(0, bonus)) / 100)));
+  return signatureChance(pity ?? p.pity[boss], bonus);
 }
 /**
  * Rolls one gear instance using the supplied random stream. A boss template overrides the requested
@@ -323,6 +346,7 @@ export function rollItem(
   region: number,
   unique = -1,
   party: string[] = [],
+  find?: { difficulty: number; pristine: boolean },
 ): Gear {
   const spec = uniques[unique],
     set = spec ? -1 : Math.floor(rand() * sets.length);
@@ -350,9 +374,13 @@ export function rollItem(
     location: 'bag',
     region,
   };
-  fillCapacity(item, rand);
+  fillCapacity(item, rand, find ? rollFloor(find.difficulty, find.pristine) : 0);
   const count = tiers[item.tier].sockets;
-  item.sockets = Array(count === 0 ? 0 : 1 + Math.floor(rand() * count)).fill(null);
+  if (count) {
+    const draw =
+      find && find.difficulty >= economy.gear.betterSocketsFrom ? Math.max(rand(), rand()) : rand();
+    item.sockets = Array(1 + Math.floor(draw * count)).fill(null);
+  }
   return item;
 }
 function signature(p: Profile, loot: Loot, pity?: number) {
@@ -367,13 +395,16 @@ function signature(p: Profile, loot: Loot, pity?: number) {
  * Uncollected misses cannot increase the saved profile's chances. */
 export function missionLoot(profile: () => Profile) {
   const remaining = new Map<number, number>();
-  return (loot: Loot) => {
+  return (loot?: Loot) => {
     const p = profile();
     const level = Math.max(1, ...p.heroes.filter((h) => p.deck.includes(h.id)).map((h) => h.level));
-    const { boss } = loot;
-    const pity = Math.min(p.pity[boss] ?? 0, remaining.get(boss) ?? Infinity);
-    if (boss >= 0) remaining.set(boss, signature(p, loot, pity).unique >= 0 ? 0 : pity + 1);
-    return { level, target: p.target, pity };
+    // Gold and carrier hooks may read the current deck without reserving
+    // a drop or consuming a boss guarantee.
+    const boss = loot?.boss ?? -1;
+    const pity = boss < 0 ? 0 : (remaining.get(boss) ?? p.pity[boss] ?? 0);
+    const hit = loot && boss >= 0 && signature(p, loot, pity).unique >= 0;
+    if (boss >= 0) remaining.set(boss, hit ? 0 : pity + 1);
+    return { level, target: p.target, pity, ...treasure(p), ...(hit ? { signature: true as const } : {}) };
   };
 }
 
@@ -384,10 +415,13 @@ export function missionLoot(profile: () => Profile) {
 export function previewLoot(p: Profile, loot: Loot, difficulty: number): Gear {
   const { rand, unique } = signature(p, loot, loot.roll?.pity);
   const target = loot.roll?.target ?? p.target;
-  const slot = target >= 0 && rand() < 0.55 ? canonical(target) : choose(canonicalSlots, rand);
-  const weapon = rand() < 0.5 ? loot.map % weapons.length : Math.floor(rand() * weapons.length);
   const level =
     loot.roll?.level ?? Math.max(1, ...p.heroes.filter((h) => p.deck.includes(h.id)).map((h) => h.level));
+  if (loot.source) return findGear(loot, difficulty, unique, target, level);
+  const slot =
+    target >= 0 && rand() < economy.sense.target ? canonical(target) : choose(canonicalSlots, rand);
+  const weapon =
+    rand() < economy.gear.localWeapon ? loot.map % weapons.length : Math.floor(rand() * weapons.length);
   const itemLevel =
     Math.max(1, Math.min(100, Math.floor(level + rand() * 5 - 1 + loot.wave / 3 + difficulty * 1.5))) +
     (difficulty >= 6 ? Math.floor(4 * Math.sqrt(difficulty - 5)) : 0);
@@ -396,23 +430,90 @@ export function previewLoot(p: Profile, loot: Loot, difficulty: number): Gear {
     rand,
     slot,
     weapon,
-    rarity(loot.seed, loot.bonus, difficulty),
+    rarity(oldOdds(difficulty, loot.bonus), random(loot.seed)()),
     itemLevel,
     loot.map,
     unique,
     loot.party,
   );
 }
-type Salvage = { gold: number; essence: number; crystals: number; material: number; quantity: number };
-function salvageYield(item: Gear): Salvage {
+// A receipt carries only the samples for this event. New hooks can add
+// purposes here without consuming a draw from any of the existing purposes.
+function named(seed: number, name: string) {
+  for (const c of name) seed = Math.imul(seed ^ c.charCodeAt(0), 0x01000193);
+  return random(seed);
+}
+
+function findGear(loot: Loot, difficulty: number, unique: number, target: number, level: number) {
+  const effects = senseEffects(loot.roll?.sense, loot.roll?.strength);
+  const stream = (name: string) => named(loot.seed, name);
+  const draw = (name: string) => stream(name)();
+  const chances = dropOdds(difficulty, loot.bonus, 0, loot.minimum);
+  const base = rarity(chances, draw('rarity'));
+  const twice = draw('keen') < effects.double;
+  const tier = twice ? Math.max(base, rarity(chances, draw('second'))) : base;
+  const pristine = draw('artisan') < effects.pristine;
+  const focus = target < 0 ? -1 : canonical(target);
+  const aim = draw('seek');
+  const slot =
+    focus >= 0 && aim < effects.target
+      ? focus
+      : choose(focus < 0 ? canonicalSlots : canonicalSlots.filter((s) => s !== focus), stream('slot'));
+  const weapon =
+    draw('local') < economy.gear.localWeapon
+      ? loot.map % weapons.length
+      : Math.floor(draw('weapon') * weapons.length);
+  const item = rollItem(
+    loot.id,
+    stream('gear'),
+    slot,
+    weapon,
+    tier,
+    equipmentLevel(level, difficulty, loot.wave, draw('level')),
+    loot.map,
+    unique,
+    loot.party,
+    { difficulty, pristine },
+  );
+  if (pristine) item.discovery = 'Artisan · Pristine';
+  else if (unique < 0 && twice)
+    item.discovery =
+      tier > base
+        ? 'Keen Eye · ' + tiers[base].name + ' → ' + tiers[tier].name
+        : 'Keen Eye · second roll kept ' + tiers[tier].name;
+  else if (unique < 0 && focus >= 0 && slot === focus && aim >= economy.sense.target)
+    item.discovery = 'Seeker · found ' + slotNames[slot];
+  const side = secondaryRewards(loot, difficulty, unique >= 0);
+  if (side.extra) item.discovery = 'Prospector · ' + side.extra;
+  return item;
+}
+
+/** Reproduce the exact side rewards. Named draws isolate both chances and families. */
+export function secondaryRewards(loot: Loot, difficulty: number, signature: boolean) {
+  const seed = loot.secondarySeed ?? loot.seed ^ 0xda9;
+  const draw = (name: string) => named(seed, name)();
+  const index = (name: string, n: number) =>
+    draw(name + '-local') < economy.gear.localWeapon ? loot.map % n : Math.floor(draw(name + '-kind') * n);
+  const { sides } = economy;
+  const base = sideChances(difficulty);
+  const chance = sideChances(difficulty, senseEffects(loot.roll?.sense, loot.roll?.strength).sides);
+  const extra: string[] = [];
+  function wins(key: keyof typeof chance) {
+    const u = draw(key);
+    if (u >= chance[key]) return false;
+    if (u >= base[key]) extra.push('extra ' + key);
+    return true;
+  }
+  const materials = signature ? sides.signatureMaterials : Number(wins('material'));
+  const rune = signature || wins('rune') ? index('rune', runeTypes.length) : -1;
+  const egg = (signature ? draw('egg') < sides.signatureEgg : wins('egg')) ? index('egg', pets.length) : -1;
+  return { materials, rune, egg, extra: extra.join(', ') };
+}
+/** Exact, gold-free return of a loose item. Starter gear has no salvage value. */
+export function salvageYield(item: Gear) {
   return {
-    gold: item.starter
-      ? 0
-      : Math.min(4 + item.tier * 4, item.merchant ? Math.floor(item.merchant.price * 0.2) : Infinity),
-    essence: item.starter ? 0 : 1 + item.tier,
-    crystals: !item.starter && item.tier >= 4 ? 1 : 0,
     material: item.region,
-    quantity: item.starter ? 0 : 1 + Math.floor(item.tier / 2),
+    ...(item.starter ? { essence: 0, quantity: 0, crystals: 0 } : salvageAmounts(item.tier)),
   };
 }
 /** Invalidate saved sets that depend on an item leaving this owner permanently. */
@@ -431,7 +532,6 @@ export function discard(p: Profile, i: Gear) {
  */
 export function gainSalvage(p: Profile, i: Gear) {
   const salvage = salvageYield(i);
-  p.money.gold += salvage.gold;
   p.money.essence += salvage.essence;
   p.money.crystals += salvage.crystals;
   p.materials[salvage.material] += salvage.quantity;
@@ -448,8 +548,8 @@ function forgeDiscount(p: Profile, i: Gear) {
       Math.round(
         n *
           (1 -
-            p.home.rooms[facility] * 0.06 -
-            (i.slot === SlotId.RelicI ? p.home.rooms[RoomId.DefenseWorkshop] * 0.04 : 0)),
+            p.home.rooms[facility] * economy.forge.room -
+            (i.slot === SlotId.RelicI ? p.home.rooms[RoomId.DefenseWorkshop] * economy.forge.relicRoom : 0)),
       ),
     );
 }
@@ -464,19 +564,26 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
   requireRule(i.location !== 'escrow', 'Withdraw this item first.');
   requireRule(!i.favorite, 'Unlock this item before modifying it.');
   const discount = forgeDiscount(p, i);
+  const f = economy.forge;
   const material = (quantity = 1) => ({ material: region, quantity });
   switch (a.op) {
     case 'upgrade':
-      requireRule(i.level < 100, 'Level 100 is the forge limit. Infuse Rift equipment to exceed it.');
+      requireRule(
+        i.level < economy.gear.cap,
+        'Level 100 is the forge limit. Infuse Rift equipment to exceed it.',
+      );
       return {
-        cost: { gold: discount(12 + 2 * i.level), ...material() },
+        cost: { gold: discount(upgradePrice(i.level)), ...material() },
         description: 'Raise the base level to ' + (i.level + 1) + '. Keep all roll values.',
       };
     case 'reforge': {
       const locked = i.affixes.filter((x) => x.locked).length;
       requireRule(locked < i.affixes.length, 'Unlock at least one affix.');
       return {
-        cost: { gold: discount(20 + locked * 10, RoomId.ArcaneLibrary), essence: 2 + locked },
+        cost: {
+          gold: discount(f.reforge + locked * f.lock, RoomId.ArcaneLibrary),
+          essence: f.reforgeEssence + locked,
+        },
         description:
           'Reroll ' +
           (i.affixes.length - locked) +
@@ -486,6 +593,7 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
     case 'ascend': {
       requireRule(i.tier < 7, 'Already Divine.');
       const nextTier = i.tier + 1;
+      const quote = ascendPrice(nextTier);
       const rule = tradeRule({ ...i, tier: nextTier });
       let binding = rule === 'party' ? ' Party trade only.' : '';
       if (rule === 'bound') binding = ' Remains bound.';
@@ -495,9 +603,9 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
       }
       return {
         cost: {
-          gold: discount(50 * (i.tier + 1)),
-          crystals: Math.max(0, i.tier - 2),
-          ...material(1 + i.tier),
+          ...quote,
+          gold: discount(quote.gold),
+          material: region,
         },
         description:
           'Ascend to ' + tiers[nextTier].name + ' and gain an affix. Existing rolls stay.' + binding,
@@ -507,7 +615,7 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
       requireRule(index > 0 && index <= 4, 'Choose an element.');
       requireRule(i.element !== index, 'Already enchanted with this element.');
       return {
-        cost: { essence: 12 },
+        cost: { essence: f.enchant },
         description: 'Replace the innate element. Socketed elements take precedence.',
       };
     case 'extract':
@@ -523,20 +631,24 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
       const k = a.replace ?? 0;
       requireRule(ordinaryEffect(i.effects[k]), 'Choose a replaceable effect on Legendary or better gear.');
       return {
-        cost: { effect: index, essence: 18 },
+        cost: { effect: index, essence: f.imprint },
         description: 'Replace ' + effects[i.effects[k]].name + ' with ' + effects[index].name + '.',
       };
     }
     case 'unlock':
       requireRule(i.sockets.length < tiers[i.tier].sockets, 'No socket capacity. Ascend first.');
       return {
-        cost: { gold: discount(30), essence: 8 },
+        cost: { gold: discount(f.unlock), essence: f.unlockEssence },
         description: 'Open socket ' + (i.sockets.length + 1) + ' of ' + tiers[i.tier].sockets + '.',
       };
     case 'masterwork':
       requireRule(i.affixes[index] && i.affixes[index].masterwork < 3, 'Choose an affix below rank three.');
       return {
-        cost: { crystals: 1 + i.affixes[index].masterwork, gold: discount(100), ...material(2) },
+        cost: {
+          crystals: 1 + i.affixes[index].masterwork,
+          gold: discount(f.masterwork),
+          ...material(f.masterMaterials),
+        },
         description: 'Gain 20% of this roll. Permanently bind this item.',
       };
     case 'transmog':
@@ -548,55 +660,59 @@ export function previewCraft(p: Profile, a: CraftAction): { cost: Cost; descript
       );
       requireRule(index !== i.skin, 'Already wearing that style.');
       return {
-        cost: { gold: 10 },
+        cost: { gold: f.transmog },
         description:
           'Apply ' +
           (i.slot === SlotId.MainHand ? weaponSkins[index] : armorSkins[index]) +
           ' without changing stats.',
       };
-    case 'salvage': {
-      loose(i);
-      const y = salvageYield(i);
-      return {
-        cost: { consume: i.id },
-        description:
-          'Dismantle ' +
-          i.name +
-          '. Return all runes.' +
-          (i.starter
-            ? ' No resources for starter equipment.'
-            : ' Gain ' +
-              y.gold +
-              ' Gold, ' +
-              y.essence +
-              ' Essence, ' +
-              y.crystals +
-              ' Crystals and ' +
-              y.quantity +
-              ' ' +
-              regions[i.region] +
-              '.'),
-      };
-    }
-    case 'infuse': {
-      const other = findById(p.items, a.sacrifice, 'sacrifice');
-      loose(other);
-      requireRule(other.level > i.level, 'Choose a higher-level sacrifice.');
-      requireRule(other.slot === i.slot, 'Choose matching equipment.');
-      requireRule(!other.starter, 'Starter items cannot be sacrificed.');
-      return {
-        cost: { gold: discount(25), essence: 5, consume: other.id },
-        description:
-          'Destroy ' +
-          other.name +
-          ' to raise ' +
-          i.name +
-          ' to level ' +
-          other.level +
-          '. Preserve all rolls and return runes.',
-      };
-    }
+    case 'salvage':
+      return salvageQuote(i);
+    case 'infuse':
+      return infusionQuote(p, i, a.sacrifice);
   }
+}
+function salvageQuote(i: Gear) {
+  loose(i);
+  const y = salvageYield(i);
+  const gains = [
+    y.essence + ' Essence',
+    y.crystals + ' Rift Crystals',
+    y.quantity + ' ' + regions[i.region],
+  ].join(', ');
+  return {
+    cost: { consume: i.id },
+    description:
+      'Dismantle ' +
+      i.name +
+      '. Return all runes. ' +
+      (i.starter ? 'No resources for starter equipment.' : 'Gain ' + gains + '.'),
+  };
+}
+function infusionQuote(p: Profile, i: Gear, sacrifice?: string) {
+  const other = findById(p.items, sacrifice, 'sacrifice');
+  loose(other);
+  requireRule(other.level > i.level, 'Choose a higher-level sacrifice.');
+  requireRule(other.slot === i.slot, 'Choose matching equipment.');
+  requireRule(!other.starter, 'Starter items cannot be sacrificed.');
+  // A donor must not bypass the high-rarity level premium or create
+  // resale profit at low tiers, even after a perfect reforge.
+  const floor = (level: number) =>
+    i.tier >= economy.storage.protectFrom
+      ? levelPremium(i.tier, level, i.slot === SlotId.RelicI)
+      : salePrice(i.tier, level, 100, tiers[i.tier].sockets);
+  const gold = Math.max(forgeDiscount(p, i)(economy.forge.infuse), floor(other.level) - floor(i.level));
+  return {
+    cost: { gold, essence: economy.forge.infuseEssence, consume: other.id },
+    description:
+      'Destroy ' +
+      other.name +
+      ' to raise ' +
+      i.name +
+      ' to level ' +
+      other.level +
+      '. Preserve all rolls and return runes.',
+  };
 }
 /**
  * Revalidates the quote, charges the profile and applies the operation in place. Use the supplied
@@ -606,6 +722,8 @@ export function craft(p: Profile, a: CraftAction, rand: () => number) {
   const { cost } = previewCraft(p, a);
   const item = findById(p.items, a.item, 'item'),
     index = a.option ?? -1;
+  if (a.op === 'salvage' && item.tier >= economy.storage.protectFrom)
+    requireRule(a.confirmTier === item.tier, 'Confirm this high rarity item separately.');
   pay(p, cost);
   switch (a.op) {
     case 'upgrade':

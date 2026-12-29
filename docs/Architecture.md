@@ -40,6 +40,12 @@ flowchart LR
 
 Forge requests use `/api/act`. Trades and marketplace orders use `/api/social`. The server checks resident access where required. [GameStore](../packages/db/index.ts) rechecks ownership and balances inside the transaction. Reuse the request ID on retries to prevent a second charge.
 
+## Loot and economy
+
+The [live mission factory](../apps/server/mission.ts) creates a secret for each attempt, including Daily. Only this process holds the key. [Named streams](../packages/sim/streams.ts) separate combat and spawning from equipment, side rewards and carrier selection. The browser receives the common battlefield seed and individual samples for its own previews. Each player's private drop fixes the eligible party, region, level, target, pity, Sense and strength. Clients cannot submit a roll or a price.
+
+The [economy configuration](../packages/progression/economy.ts) supplies the numeric rules and pure formulas for the simulation, progression, map estimates and [balance study](Balance.md). The simulation imports this file through a narrow exception in the [import policy](../scripts/quality/architecture.mjs). It cannot import profile mutations. [Mira](../packages/progression/mira.ts) owns quotes, reservations and sales. [Recycling](../packages/progression/recycle.ts) checks deck upgrades, rules and batch eligibility. The database locks the current profile before settling [saved rewards](Persistence.md) or spending balances. Forge work and market transactions require the correct resident. Portable salvage and loot preferences use the same validated action path.
+
 ## Making a change
 
 Start with the [extension recipes](Extending.md) and [import rules](CodeQuality.md#module-boundaries). Review [trust boundaries](Security.md), [compatibility checks](Extending.md#check-compatibility-first) and [CI jobs](CI.md). Before restarting the server, follow the [drain and recovery procedures](Operations.md).

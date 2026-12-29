@@ -24,9 +24,6 @@ const standard = {
   bossHp: 4050,
   secretHp: 2350,
   du: (map: number) => 42 + 7 * map,
-  reward: 0,
-  valor: 3,
-  bossLoot: 0,
   duration(wave: number, waves: number) {
     const [base, extra] = waves === 5 ? [98, 10] : waves === 7 ? [78, 3] : waves === 10 ? [57, 2] : [35, 1.6];
     return base + wave * extra;
@@ -76,7 +73,6 @@ const activities: CatalogTable<typeof ModeId, Activity> = {
       coreHp: 1750,
       bossHp: 9300,
       secretHp: 9300,
-      bossLoot: 20,
       duration: (wave) => [72, 86, 139][wave - 1],
       pace: () => 0.43,
       bossArrival: 0.43,
@@ -120,7 +116,7 @@ const activities: CatalogTable<typeof ModeId, Activity> = {
     min: 1,
     max: 4,
     risk: false,
-    rules: { ...standard, reward: 20, valor: 5 },
+    rules: { ...standard },
   },
   [ModeId.EndlessRift]: {
     name: 'Endless Rift',

@@ -414,7 +414,7 @@ type DefenseHandler = (
   all: EnemyState[],
 ) => void;
 const service: DefenseHandler = (a, structure, attack, damage) => {
-  pulse(a, structure, attack, damage, a.roll() < 0.05 + (attack.stats.crit ?? 0) / 100);
+  pulse(a, structure, attack, damage, a.streams.combat() < 0.05 + (attack.stats.crit ?? 0) / 100);
 };
 const strike: DefenseHandler = (a, structure, attack, damage, all) => {
   const t = structure.view;

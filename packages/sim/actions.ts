@@ -43,7 +43,7 @@ function act(a: Arena, m: Member, c: Action): string | null {
       return build(a, m, c);
     case 'claim':
       if (!alive(m)) return 'Recover before collecting loot.';
-      return claim(a, m, c.id);
+      return claim(a, m, c.id, c.nearby);
     case 'protect':
       return protect(a, m, c.id);
     case 'ping':

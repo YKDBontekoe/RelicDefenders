@@ -805,7 +805,7 @@ void test('wet chains, heavy shatters, damage-over-time ownership and proc limit
   });
 });
 
-void test('personal drops are independent of party size, join order and a teammate’s cache', () => {
+void test('larger parties change the kill threshold alone and a teammate’s cache and join order never shift rolls', () => {
   function rolls(ids: string[], cache = false) {
     const a = new Arena(config());
     try {
@@ -836,7 +836,12 @@ void test('personal drops are independent of party size, join order and a teamma
   assert.notDeepEqual([...first.keys()], [...second.keys()]);
   assert.deepEqual(rolls(['first', 'second'], true)[1], second);
   assert.deepEqual(rolls(['second', 'first']), [second, first]);
-  assert.deepEqual(rolls(['first', 'second', 'third', 'fourth']).slice(0, 2), [first, second]);
+  const larger = rolls(['first', 'second', 'third', 'fourth']);
+  for (const [n, pair] of [first, second].entries()) {
+    assert.equal(larger[n].get(64), pair.get(64));
+    for (const [serial, seed] of larger[n]) assert.equal(seed, pair.get(serial));
+  }
+  assert.ok(larger[0].size + larger[1].size < first.size + second.size);
 });
 
 void test('private drops land on a playable floor after elevated and airborne kills', () => {
@@ -868,13 +873,15 @@ void test('a secret claim survives risk waves exactly once and survival rejects 
       for (let i = 1; i < 5; i++) {
         a.world.wave = i;
         closeWave(a, m);
-        assert.equal(m.data.risk.length, 1);
+        assert.equal(m.data.risk.filter((l) => l.source === 'cache').length, 1);
+        assert.equal(m.data.risk.filter((l) => l.source === 'wave').length, 4 * i);
       }
       a.world.wave = 5;
       closeWave(a, m);
       assert.equal(m.data.risk.length, 0);
       assert.equal(a.rewards.length, 1);
-      assert.equal(a.rewards[0].loot.length, 1);
+      assert.equal(a.rewards[0].loot.filter((l) => l.source === 'cache').length, 1);
+      assert.equal(a.rewards[0].loot.filter((l) => l.source === 'wave').length, 20);
       assert.equal(m.view.mana, 0);
       assert.equal(a.world.du, 0);
       const e = target(a);

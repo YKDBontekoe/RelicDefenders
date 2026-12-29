@@ -156,6 +156,7 @@ function hostileTargets(
   for (const t of a.structures) if (inside(t.view, 0.65)) hurtTower(a, t, damage * 1.35, source);
   for (const o of a.world.objectives)
     if (inside(o, 1.25)) {
+      if (damage > 0) a.coreDamaged = true;
       o.hp = Math.max(0, o.hp - Math.ceil(damage * 0.72));
       o.hit = 13;
       a.fx('spark', at(o, 1.8), 1.2, 15, { hostile: true, amount: Math.ceil(damage * 0.72) });
@@ -305,7 +306,7 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
     m.build.some((h) => h.classId === ClassId.Engineer)
   ) {
     const wounded = a.structures.filter((t) => t.owner === m && t.view.hp > 0 && t.view.hp < t.view.maxHp);
-    if (wounded.length) mend(a, m, wounded[Math.floor(a.roll() * wounded.length)], 8);
+    if (wounded.length) mend(a, m, wounded[Math.floor(a.streams.combat() * wounded.length)], 8);
   }
 }
 function record(a: Arena, attack: Attack, e: EnemyState, amount: number, crit: boolean, uncapped: number) {
@@ -713,7 +714,7 @@ export function hit(
   attack.budget.left--;
   const stats = attack.stats;
   let amount = power;
-  const crit = depth === 0 && a.roll() < clamp(0.05 + (stats.crit ?? 0) * 0.01, 0, 0.98);
+  const crit = depth === 0 && a.streams.combat() < clamp(0.05 + (stats.crit ?? 0) * 0.01, 0, 0.98);
   amount = scaleDamage(a, attack, e, amount, crit, weak);
   const casting = v.tell > 0;
   const part = v.part > 0;

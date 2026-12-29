@@ -1,3 +1,4 @@
+import { exerciseEconomy } from './economy/database';
 import { marketLock } from '../packages/db/storage';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -64,6 +65,25 @@ void test(
     const interact = (id: string, action: SocialAction, realm: Realm = 'eternal') =>
       s.interact(id, realm, randomUUID(), action);
     const self = (id = a, realm: Realm = 'eternal') => s.profile(id, realm);
+    const clear = async (id: string, realm: Realm = 'eternal') => {
+      const p = await self(id, realm);
+      const win = reward(p, {
+        config: { ...reward(p).config, runId: randomUUID() },
+        loot: [],
+        xp: 0,
+        gold: 0,
+        essence: 0,
+        crystals: 0,
+        valor: 0,
+        shards: 0,
+        bosses: [],
+        secrets: [],
+        kills: {},
+        weapons: {},
+        defenses: {},
+      });
+      await s.settle(id, realm, win);
+    };
     await t.test('simultaneous profile creation, account linking and conflict rollback', async () => {
       assert.deepEqual(
         new Set(await Promise.all(Array.from({ length: 16 }, () => s.identify(one)))),
@@ -202,6 +222,27 @@ void test(
       await assert.rejects(s.inspect(a, 'eternal', b), /unavailable/);
       await assert.rejects(interact(a, { type: 'trade', player: b }), /unavailable/);
       await interact(b, { type: 'unblock', player: a });
+    });
+    await t.test('fresh guests cannot transfer their starting grant in either direction', async () => {
+      await assert.rejects(interact(b, { type: 'trade', player: a }), /Campaign/);
+      await assert.rejects(interact(a, { type: 'trade', player: b }), /Campaign/);
+      await assert.rejects(
+        interact(b, { type: 'order', order: { kind: 'rune', id: 0 }, price: 400 }),
+        /Campaign/,
+      );
+      await assert.rejects(
+        interact(b, { type: 'list', offer: { rune: (await self(b)).runes[0].id }, price: 1 }),
+        /Campaign/,
+      );
+      const listing = (
+        await interact(a, { type: 'list', offer: { material: 0, quantity: 1 }, price: 400, reserve: 1 })
+      ).listings[0];
+      await assert.rejects(interact(b, { type: 'bid', listing: listing.id, amount: 300 }), /Campaign/);
+      await assert.rejects(interact(b, { type: 'purchase', listing: listing.id }), /Campaign/);
+      assert.equal((await self(b)).money.gold, 400);
+      await interact(a, { type: 'withdraw', listing: listing.id });
+      await clear(b);
+      await clear(c);
     });
     await t.test(
       'two-sided revisions invalidate stale confirmations, settle once and preserve ownership',
@@ -434,11 +475,26 @@ void test(
         assert.ok(temp.collection?.includes('Bosses-0'));
         assert.ok(!temp.discovered.includes('Bosses-0'));
         assert.equal(temp.stats.bossesSeen, 0);
+        await clear(a, 'seasonal');
+        await s.settle(
+          a,
+          'seasonal',
+          reward(temp, {
+            key: 'crown',
+            result: 'checkpoint',
+            config: { ...reward(temp).config, difficulty: 5, runId: randomUUID() },
+            shards: 2,
+            loot: [],
+            gold: 0,
+          }),
+        );
         const v = await act(a, { type: 'buy', kind: 'armor', id: 8 }, 'seasonal');
         const item = v.items.at(-1)!;
         await interact(a, { type: 'list', offer: { item: item.id }, price: 100 }, 'seasonal');
         await assert.rejects(interact(a, { type: 'trade', player: b }, 'seasonal'), /not entered/);
         await self(b, 'seasonal');
+        await assert.rejects(interact(a, { type: 'trade', player: b }, 'seasonal'), /Campaign/);
+        await clear(b, 'seasonal');
         const trade = (await interact(a, { type: 'trade', player: b }, 'seasonal')).trades[0];
         await interact(
           a,
@@ -454,11 +510,13 @@ void test(
         await audit(pool);
         const after = await self();
         assert.equal(after.money.gold, initial.money.gold + v.money.gold);
+        assert.equal(after.money.shards, (initial.money.shards ?? 0) + 2);
         assert.equal(after.items.find((i) => i.id === item.id)!.location, 'season');
         assert.equal(after.heroes.length, initial.heroes.length + 1);
         assert.equal(after.runes.find((r) => r.id === v.runes[0].id)!.escrow, false);
         const reset = await self(a, 'seasonal');
         assert.equal(reset.items.length, 0);
+        assert.equal(reset.money.shards, 0);
         assert.equal(reset.heroes.length, 0);
         assert.equal(reset.season, 'Storm tide');
         assert.ok(reset.cosmetics.includes(1));
@@ -562,6 +620,9 @@ void test(
       await verifyTotals(2, 1);
       await audit(pool);
     });
+    await t.test('private shop, automatic salvage, bulk actions and reward storage', () =>
+      exerciseEconomy(s, pool),
+    );
     await t.test(
       'the outbox publishes revision hints and cleans expired hints without removing receipts',
       async () => {

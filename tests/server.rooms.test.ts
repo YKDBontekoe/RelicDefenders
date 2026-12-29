@@ -1,3 +1,4 @@
+import { unpackPrivate, type PrivateFrame } from '../packages/contracts/private';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -16,7 +17,7 @@ import { spawn } from '../packages/sim/spawn';
 import { finish } from '../packages/sim/waves';
 import type { Party } from '../packages/contracts';
 import { applyPrivateDelta, type PrivatePatch } from '../packages/contracts/patch';
-import { applyReward, type Profile, type Social } from '../packages/progression';
+import { applyReward, economy, type Profile, type Social } from '../packages/progression';
 import { fixture, reward, source } from './progress.fixture';
 
 await initPhysics();
@@ -41,7 +42,8 @@ function socket() {
     },
     sendBytes(kind: string, body: Uint8Array) {
       if (fail.delete(kind)) throw Error('Closed transport');
-      packets.push({ kind, body: decode(body) });
+      const value = decode(body);
+      packets.push({ kind, body: kind === 'p' ? unpackPrivate(value as PrivateFrame) : value });
     },
   } as unknown as Client;
   const all = (type: string) => packets.filter((packet) => packet.kind === type);
@@ -319,7 +321,7 @@ void test('re-entry binds the same authenticated player and repairs only the rec
   assert.equal(restored.last<Profile>('profile').id, a.id);
 });
 
-void test('one boss kill gives each defender a private pickup even at the same spot', async (t) => {
+void test('one boss kill gives each defender a private pile even at the same spot', async (t) => {
   const { room, a, b, join, tick, action, send } = harness(t, 0, async (id, r) => {
     const player = id === a.id ? a : b;
     applyReward(player, r, { ...source(), uuid: randomUUID });
@@ -343,7 +345,12 @@ void test('one boss kill gives each defender a private pickup even at the same s
   await turn();
   const manual = second.last<PrivateState>('p');
   assert.equal(manual.prompt, 'Collect loot');
-  assert.equal(manual.drops.length, 1);
+  for (const { drops } of [manual, first.last<PrivateState>('p')]) {
+    const ordinary = drops.filter(({ loot }) => !loot.roll?.signature);
+    assert.equal(ordinary.length, economy.boss.count);
+    assert.ok(ordinary.every(({ loot }) => loot.source === 'boss' && loot.minimum === 2));
+    assert.equal(drops.filter(({ loot }) => loot.boss === 0).length, 1);
+  }
   const drop = manual.drops[0].loot;
   const own = first.last<PrivateState>('p').drops[0].loot.id;
   assert.notEqual(own, drop.id);
@@ -352,7 +359,7 @@ void test('one boss kill gives each defender a private pickup even at the same s
     false,
   );
   assert.equal(first.all('receipt').length, 0);
-  assert.equal(first.last<PrivateState>('p').drops.length, 1);
+  assert.equal(first.last<PrivateState>('p').drops[0].loot.id, own);
   assert.equal(second.all('receipt').length, 0);
   action(first, { type: 'claim', id: drop.id });
   assert.match(first.last<string>('reject'), /unavailable/);

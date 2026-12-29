@@ -3,11 +3,15 @@ import { useScene, Shell, HeroChoice, Panel, Tabs, Button, GearDetails } from '.
 import { useState } from 'preact/hooks';
 import { gearHero } from './builds/filter';
 import { GearBrowser, Favourite } from './builds/browser';
-import { slots, fits, sets, setCounts, formatStats } from '../../../packages/progression';
+import { slots, fits, sets, setCounts, formatStats, overflowLock } from '../../../packages/progression';
 import { visitService } from '../play/visits';
 import { Training, NoItems } from './buildsCommon';
 import { ShoppingBag, Vault, Hammer, Gem } from 'lucide-preact';
-import { Loadouts, LootOptions } from './builds/loadouts';
+import { ClearOut } from './economy/clear';
+import { takeResource } from './economy/links';
+import { Resources } from './resources';
+import { LootOptions } from './builds/rules';
+import { Loadouts } from './builds/loadouts';
 import { classes, defenses } from '../../../packages/content';
 import { Equipped } from './builds/equipment';
 import { HeroStats, Comparison } from './builds/stats';
@@ -20,7 +24,8 @@ function useInventory() {
   const p = me(),
     h = selectedHero(p);
   useScene({ mode: 'hero', hero: { ...display(p, h), pet: undefined } });
-  const [left, setLeft] = useState(0),
+  const [highlight] = useState(takeResource);
+  const [left, setLeft] = useState(highlight ? 3 : 0),
     [right, setRight] = useState(0),
     [chooseSlot, slotSelect] = useState(-1);
   const g =
@@ -66,7 +71,23 @@ function useInventory() {
       );
     else action();
   }
-  return { p, h, g, setLeft, left, pick, right, setRight, held, slot, slotSelect, choices, equip, service };
+  return {
+    p,
+    h,
+    g,
+    highlight,
+    setLeft,
+    left,
+    pick,
+    right,
+    setRight,
+    held,
+    slot,
+    slotSelect,
+    choices,
+    equip,
+    service,
+  };
 }
 function Inspector({
   p,
@@ -191,19 +212,37 @@ export function Inventory() {
       }
     >
       <Panel class="buildRail">
-        <Tabs value={left} onChange={setLeft} tabs={['Equipment', 'Loadouts', 'Loot rules']} />
+        {left !== 4 && (
+          <div class="inventoryTabs">
+            <Tabs
+              value={left}
+              onChange={setLeft}
+              tabs={['Equipment', 'Loadouts', 'Loot rules', 'Resources']}
+            />
+          </div>
+        )}
         {left === 0 ? (
           <>
+            {overflowLock(p) && <small class="warn">{overflowLock(p)}</small>}
             <GearBrowser p={p} selected={g} change={pick} />
-            <Button onClick={() => visitService('market')}>
-              <ShoppingBag />
-              Marketplace
-            </Button>
+            <div class="row inventoryTools">
+              <Button class="grow" onClick={() => setLeft(4)}>
+                Clear out gear
+              </Button>
+              <Button onClick={() => visitService('market')}>
+                <ShoppingBag />
+                Marketplace
+              </Button>
+            </div>
           </>
         ) : left === 1 ? (
           <Loadouts key={h.id} hero={h} />
-        ) : (
+        ) : left === 2 ? (
           <LootOptions />
+        ) : left === 3 ? (
+          <Resources highlight={model.highlight} />
+        ) : (
+          <ClearOut close={() => setLeft(0)} inspect={(g) => pick(g.id)} />
         )}
       </Panel>
       <div class="heroFit grow">

@@ -1,5 +1,16 @@
 import type { Drop, Loot, PrivateState } from './types';
 
+function sameRoll(a: Loot['roll'], b: Loot['roll']) {
+  if (!a || !b) return a === b;
+  return (
+    a.sense === b.sense &&
+    a.strength === b.strength &&
+    a.signature === b.signature &&
+    a.level === b.level &&
+    a.target === b.target &&
+    a.pity === b.pity
+  );
+}
 // Floor rolls can outlive several waves. Reuse an unchanged, detached view
 // from this recipient's last successful delivery. Never return the arena row.
 function receipt(item: Loot, prior?: Loot): Loot {
@@ -7,13 +18,15 @@ function receipt(item: Loot, prior?: Loot): Loot {
     prior &&
     item.id === prior.id &&
     item.seed === prior.seed &&
+    item.secondarySeed === prior.secondarySeed &&
+    item.source === prior.source &&
+    item.minimum === prior.minimum &&
+    item.grade === prior.grade &&
+    sameRoll(item.roll, prior.roll) &&
     item.map === prior.map &&
     item.wave === prior.wave &&
     item.boss === prior.boss &&
     item.bonus === prior.bonus &&
-    item.roll?.level === prior.roll?.level &&
-    item.roll?.target === prior.roll?.target &&
-    item.roll?.pity === prior.roll?.pity &&
     item.party.length === prior.party.length &&
     item.party.every((id, i) => id === prior.party[i])
   )

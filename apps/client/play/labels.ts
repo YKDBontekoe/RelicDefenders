@@ -333,7 +333,10 @@ function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrop
   drawRadarTerrain(s, l, p, radar, u, f);
   for (const t of s.towers) dot(t.x * f, -t.z * f, 2 * u, teal, true);
   for (const e of s.enemies)
-    if (!e.hidden) dot(e.x * f, -e.z * f, (e.boss >= 0 ? 5 : 2.4) * u, e.elite ? gold : red);
+    if (!e.hidden) {
+      if (e.id === s.carrier) lootDiamond(e.x * f, -e.z * f, 4 * u, gold, true);
+      else dot(e.x * f, -e.z * f, (e.boss >= 0 ? 5 : 2.4) * u, e.elite ? gold : red);
+    }
   for (const o of s.objectives) {
     dot(o.x * f, -o.z * f, 5.6 * u, o.hit > 0 ? red : teal, true);
     if (o.hit > 0) {
@@ -626,6 +629,12 @@ function drawRoutes(
     }
   }
 }
+function carrierMark(a: Projection, unit: number, map: boolean) {
+  lootDiamond(a.x, a.y, 6 * unit, gold, true);
+  const free = space.place(a.x, a.y - 23 * unit, 140 * unit, 21 * unit, 24 * unit);
+  if (free != null) plate('Treasure carrier', a.x, free, gold, 14 * unit);
+  return map;
+}
 function drawTargets(
   s: Snapshot,
   p: Player,
@@ -645,6 +654,7 @@ function drawTargets(
     const def = boss ? maps[enemy.boss] : enemyById[enemy.kind];
     const a = point(enemy, map ? 0.5 : (def?.height || 1.8) + 0.31);
     if (!a.visible) continue;
+    if (enemy.id === s.carrier && carrierMark(a, unit, map)) continue;
     if (map) {
       dot(a.x, a.y, boss ? 8 : enemy.elite ? 5 : 3.8, enemy.elite ? gold : red);
       continue;
@@ -704,6 +714,12 @@ function drawPartyLabels(s: Snapshot, p: Player, point: Project, map: boolean, h
   }
   drawTowerLabels(s, point, map, unit);
 }
+function groupLabel(d: RatedDrops[number]) {
+  const tier = tiers[d.rarity];
+  const count = d.count > 1 ? ' ×' + d.count : '';
+  if (d.rarity < 3) return count ? tier.icon + count : '';
+  return tier.icon + ' ' + tier.name + count;
+}
 function drawDrops(
   p: Player,
   point: Project,
@@ -712,6 +728,7 @@ function drawDrops(
   drops: RatedDrops,
   tracked: ReturnType<typeof markerFor>,
 ) {
+  let remaining = touchUI.peek() ? 4 : 9;
   for (const d of drops) {
     const a = point(d, 1.05);
     if (!a.visible) continue;
@@ -720,9 +737,20 @@ function drawDrops(
       lootDiamond(a.x, a.y, unit * 5.2, tier.color, d === tracked);
     } else if (d.targeted) {
       lootDiamond(a.x, a.y, unit * 5, tier.color, true);
-    } else if (a.depth < 15 && d !== tracked) {
-      const free = space.place(a.x, a.y, 108 * unit, Math.max(14, 17 * unit), 18 * unit);
-      if (free != null) text(tier.icon + ' ' + tier.name, a.x, free, tier.color, 14 * unit);
+    } else if (d !== tracked && a.depth < (d.rarity >= 4 ? 30 : 14) && remaining > 0) {
+      const label = groupLabel(d);
+      if (!label) continue;
+      const free = space.place(
+        a.x,
+        a.y,
+        (d.rarity >= 3 ? 132 : 55) * unit,
+        Math.max(14, 17 * unit),
+        18 * unit,
+      );
+      if (free != null) {
+        text(label, a.x, free, tier.color, 14 * unit);
+        remaining--;
+      }
     }
     if (d === tracked) {
       const offset = map ? 22 : 14;

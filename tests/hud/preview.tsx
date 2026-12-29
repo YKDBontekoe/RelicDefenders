@@ -4,6 +4,8 @@ import { render } from 'preact';
 import { batch } from '@preact/signals';
 import { Hud, Proposal } from '../../apps/client/ui/hud';
 import { World } from '../../apps/client/ui/world';
+import { Inventory } from '../../apps/client/ui/builds';
+import { Forge } from '../../apps/client/ui/builds/forge';
 import { Results } from '../../apps/client/ui/results';
 import { PartyBrowser } from '../../apps/client/ui/party/browser';
 import '../../apps/client/ui/party.css';
@@ -43,6 +45,8 @@ import '../../apps/client/ui/touch.css';
 setupViewport(() => {});
 function App() {
   if (page.value === 'world') return <World />;
+  if (page.value === 'inventory') return <Inventory />;
+  if (page.value === 'forge') return <Forge />;
   if (page.value === 'results')
     return (
       <>
@@ -85,7 +89,7 @@ function hudBox() {
   const r = radius + 10 * unit;
   return { ...bounds, mini: { left: cx - r, right: cx + r, top: cy - r, bottom: cy + r } };
 }
-type Panel = 'play' | 'build' | 'settings' | 'cursed' | 'results' | 'party' | 'world';
+type Panel = 'play' | 'build' | 'settings' | 'cursed' | 'results' | 'party' | 'world' | 'inventory' | 'forge';
 type Fixture = { state: Snapshot; info: PrivateState; owner: Profile };
 const nextPaint = () => new Promise((resolve) => requestAnimationFrame(resolve));
 async function show(panel: Panel, { state, info, owner }: Fixture) {
@@ -226,10 +230,7 @@ async function showBrowser(fixture: Fixture) {
   await show('party', fixture);
 }
 
-async function paint(scale: number, lowEffects: boolean) {
-  const renderer = (graphics.value ??= await (
-    await import('../../apps/client/render/core/index')
-  ).createRenderer(canvas, console.error, false));
+function frameInput(scale: number, lowEffects: boolean, reducedMotion: boolean) {
   const state = snap.peek()!;
   const drops = ratedDrops(state);
   const mission = page.peek() === 'play';
@@ -248,7 +249,55 @@ async function paint(scale: number, lowEffects: boolean) {
         smoothing: 0,
       }
     : view.peek()!;
-  const frame = { ...base, scale, lowEffects, reducedMotion: true, preview: previewBounds.peek() };
+  return {
+    state,
+    mission,
+    drops,
+    frame: { ...base, scale, lowEffects, reducedMotion, preview: previewBounds.peek() },
+  };
+}
+
+// Keep the real renderer and HUD active. Warm up before timing and include
+// outstanding GPU work at the end so buffering cannot inflate the result.
+async function measureFloor(count: number, scale: number) {
+  await paint(scale, true);
+  const renderer = graphics.peek()!;
+  const times: number[] = [];
+  let submitted = 0;
+  let groups = 0;
+  let prior = performance.now();
+  const start = prior;
+  while (submitted < count) {
+    await nextPaint();
+    const { state, drops, frame } = frameInput(scale, true, false);
+    groups = drops.length;
+    if (!renderer.frame(frame)) continue;
+    submitted++;
+    drawLabels(state, drops);
+    const now = performance.now();
+    times.push(now - prior);
+    prior = now;
+  }
+  await window.lastQueue?.onSubmittedWorkDone();
+  const elapsed = performance.now() - start;
+  times.sort((a, b) => a - b);
+  const stats = renderer.stats();
+  return {
+    submitted,
+    groups,
+    elapsed,
+    fps: (1000 * submitted) / elapsed,
+    median: times[Math.floor(count * 0.5)],
+    p95: times[Math.floor(count * 0.95)],
+    stats,
+  };
+}
+
+async function paint(scale: number, lowEffects: boolean) {
+  const renderer = (graphics.value ??= await (
+    await import('../../apps/client/render/core/index')
+  ).createRenderer(canvas, console.error, false));
+  const { state, drops, mission, frame } = frameInput(scale, lowEffects, true);
   let submitted = false;
   for (let tries = 0; !submitted && tries < 120; tries++) {
     await nextPaint();
@@ -271,6 +320,7 @@ const checks = {
   adjust,
   hudBox,
   paint,
+  measureFloor,
   preferences: () => settings.peek(),
 };
 declare global {

@@ -1,3 +1,4 @@
+import { overflowLock } from '../../packages/progression/recycle';
 import { Battle } from './observability/battle';
 import { measure } from './observability/measurements';
 import { log } from './log';
@@ -27,7 +28,8 @@ import {
   type Profile,
   type Realm,
 } from '../../packages/progression';
-import { Mission } from '../../packages/sim';
+import type { Mission } from '../../packages/sim';
+import { liveMission } from './mission';
 import { inputSchema, actionSchema, type Reward, type Snapshot } from '../../packages/sim/types';
 import { metrics } from './metrics';
 import { startFixedSteps } from './timestep';
@@ -190,7 +192,7 @@ export class Siege extends Room {
   checkCampaign(joiner: Profile) {
     const access = this.access(joiner);
     const config = this.host.config;
-    const locked = campaignLock(access, config, this.members.size > 0);
+    const locked = campaignLock(access, config, this.members.size > 0) || overflowLock(joiner, config.mode);
     if (locked) throw new RuleError(locked);
     // A late seat may join a different stronghold than the starting one.
     // Re-check the current region at both reservation and socket admission.
@@ -246,7 +248,7 @@ export class Siege extends Room {
     this.maxClients = 8;
     this.maxMessagesPerSecond = 100;
     this.autoDispose = false;
-    this.sim = new Mission(options.host.config, undefined, readySeconds);
+    this.sim = liveMission(options.host.config, readySeconds);
     this.diagnostics.begin(this.roomId, this.host.config);
     rooms.set(this.roomId, this);
     log('room_open', { room: this.roomId });
@@ -289,7 +291,12 @@ export class Siege extends Room {
         if (this.game.draining() && config.mode !== ModeId.Headquarters)
           return this.reject(c, 'Update pending. Only travel to headquarters is available.');
         const { mode, map, difficulty, modifiers, scaling } = config;
-        const locked = campaignLock(this.access(), config, this.members.size > 1);
+        const locked =
+          campaignLock(this.access(), config, this.members.size > 1) ||
+          groupStorage(
+            Array.from(this.members.values(), (m) => m.profile),
+            mode,
+          );
         if (locked) return this.reject(c, locked);
         if (
           this.player(c) !== this.host.owner &&
@@ -566,9 +573,9 @@ export class Siege extends Room {
         return member.profile.revision > p.revision ? member.profile : p;
       });
       const access = campaignAccess(...current);
-      const locked = campaignLock(access, config, current.length > 1);
+      const locked = campaignLock(access, config, current.length > 1) || groupStorage(current, config.mode);
       if (locked) return this.notice(locked);
-      next = new Mission(config, undefined, readySeconds);
+      next = liveMission(config, readySeconds);
       for (const p of current) next.join(p.id, p.name, toLoadout(p));
       next.shareRegions(access.cleared);
       this.sim.dispose();
@@ -650,7 +657,17 @@ export class Siege extends Room {
     // access when settlement succeeds, including on recovery.
     if (reward.config.mode === ModeId.Campaign && reward.result === 'victory') this.party();
     const { key, result, xp, gold, crystals, essence, valor } = reward;
-    m.receipts.push({ key, result, xp, gold, crystals, essence, valor, count: reward.loot.length });
+    m.receipts.push({
+      key,
+      result,
+      xp,
+      gold,
+      crystals,
+      essence,
+      valor,
+      ...(reward.shards ? { shards: reward.shards } : {}),
+      count: reward.loot.length,
+    });
   }
   updateMaintenance(now = Date.now()) {
     if (this.disposed) return;
@@ -758,4 +775,9 @@ export class Siege extends Room {
     await Promise.all(this.commits);
     this.sim.dispose();
   }
+}
+
+function groupStorage(roster: Profile[], mode: number) {
+  const blocked = roster.find((p) => overflowLock(p, mode));
+  return blocked ? 'A party member needs to clear inventory overflow before travel.' : '';
 }

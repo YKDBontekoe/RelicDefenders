@@ -456,11 +456,15 @@ void test('private claims, invalid distance, one protected reward and checkpoint
     a.world.wave = 5;
     closeWave(a, other);
     assert.equal(a.rewards[1].result, 'checkpoint');
-    assert.equal(a.rewards[1].loot.length, 1);
+    assert.deepEqual(
+      a.rewards[1].loot.filter((l) => l.source !== 'wave').map((l) => l.id),
+      [retained],
+    );
+    assert.equal(a.rewards[1].loot.filter((l) => l.source === 'wave').length, 4);
     assert.equal(a.rewards[1].protectedId, retained);
     assert.equal(other.data.protectedId, '');
     assert.equal(other.data.risk.length, 0);
-    assert.equal(other.data.banked.length, 1);
+    assert.deepEqual(other.data.banked, a.rewards[1].loot);
   } finally {
     a.dispose();
   }

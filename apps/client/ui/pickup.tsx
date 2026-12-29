@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { Player, PrivateState } from '../../../packages/sim/types';
-import { bagSpace, tiers } from '../../../packages/progression';
+import { bagSpace, tiers, economy, wouldSalvage } from '../../../packages/progression';
 import { focusDrop, pickupPreview } from '../play/pickups';
 import { interactOnce } from '../play/controls';
 import { key, padActive } from '../settings';
 import { me, graphics } from '../store';
-import { Head, ItemArt } from './common';
+import { send } from '../net';
+import { Head, ItemArt, Button } from './common';
 import { MapPin, MapPinCheck } from 'lucide-preact';
 import {
   chosenLoot,
@@ -39,7 +40,7 @@ export function Pickup({ p, info, difficulty }: { p: Player; info: PrivateState;
     mobile = touchUI.value;
   const ready = info.promptKind === 'loot' && !!choice;
   const ids = info.pickupIds ?? [];
-  const salvaged = gear.unique < 0 && gear.tier < 4 && profile.salvage >= gear.tier;
+  const salvaged = wouldSalvage(profile, gear, info.protectedId);
   return (
     <aside
       class={'pickup glass' + (detail ? ' expanded' : '')}
@@ -49,7 +50,7 @@ export function Pickup({ p, info, difficulty }: { p: Player; info: PrivateState;
       <EquipmentSummary view={view} profile={profile} />
       {ready && (salvaged || full) && (
         <strong class="honey bagNotice">
-          {salvaged ? 'Auto-salvage on pickup' : 'Bag full · Sends to Overflow'}
+          {salvaged ? 'Auto-salvage when secured' : 'Bag full · Sends to Overflow'}
         </strong>
       )}
       <div class="row lootButtons">
@@ -80,12 +81,34 @@ export function FloorLoot({ p, info, difficulty }: { p: Player; info: PrivateSta
   const profile = me(),
     pin = trackedLoot.value;
   const options = useMemo(() => mapItems(profile, info.drops, difficulty), [profile, info.drops, difficulty]);
+  const [offset, setOffset] = useState(0);
+  const size = 12;
+  const start = Math.min(offset, Math.max(0, Math.floor((options.length - 1) / size) * size));
+  const nearest = selectedLoot(info);
   if (!options.length) return null;
   return (
     <section class="floorLoot" aria-label="Uncollected loot">
       <Head>Your drops · {options.length}</Head>
       <p>Only you can collect these items. Mark one to track it on the field.</p>
-      {options.map(({ drop, gear }) => {
+      {nearest && (info.pickupIds?.length ?? 0) > 1 && (
+        <Button onClick={() => send({ type: 'claim', id: nearest, nearby: true })}>
+          Collect nearby · {Math.min(info.pickupIds!.length, economy.storage.pickup)}
+        </Button>
+      )}
+      {options.length > size && (
+        <div class="row between">
+          <Button disabled={!start} onClick={() => setOffset(start - size)}>
+            Previous
+          </Button>
+          <small>
+            {start + 1}–{Math.min(start + size, options.length)}
+          </small>
+          <Button disabled={start + size >= options.length} onClick={() => setOffset(start + size)}>
+            Next
+          </Button>
+        </div>
+      )}
+      {options.slice(start, start + size).map(({ drop, gear }) => {
         const marked = drop.loot.id === pin;
         return (
           <button

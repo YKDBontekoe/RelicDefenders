@@ -73,13 +73,13 @@ export function Debrief({
       !c.claimed &&
       (prior.challenges.find((old) => old.id === c.id)?.progress ?? 0) < c.goal,
   );
-  const gains = (['gold', 'essence', 'crystals', 'valor'] as const).map(
+  const gains = (['gold', 'essence', 'crystals', 'valor', 'shards'] as const).map(
     (key) =>
       [
         key,
         Math.max(
-          data?.[key] ?? receipts.value.reduce((n, r) => n + r[key], 0),
-          p.money[key] - prior.money[key],
+          data?.[key] ?? receipts.value.reduce((n, r) => n + (r[key] ?? 0), 0),
+          (p.money[key] ?? 0) - (prior.money[key] ?? 0),
         ),
       ] as const,
   );

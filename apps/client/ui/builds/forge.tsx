@@ -15,13 +15,15 @@ import {
   affixText,
   canPay,
   quality,
+  economy,
+  tiers,
 } from '../../../../packages/progression';
 import { useState } from 'preact/hooks';
 import { SlotId } from '../../../../packages/progression/catalog';
 import { loadoutWarning, useSource, NoItems } from '../buildsCommon';
 import { ask, act, working, me, inventoryItem, go } from '../../store';
 import { Head, GearDetails, CostLine, Button, Shell, Panel, Rule } from '../common';
-import { elements } from '../../../../packages/content';
+import { elements, maps } from '../../../../packages/content';
 import { Hammer, Package, Gem, LockKeyhole, UnlockKeyhole } from 'lucide-preact';
 import { GearBrowser, Favourite } from './browser';
 import { gearHero } from './filter';
@@ -90,6 +92,7 @@ function useCraft({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) {
     option,
     replace: op === 'imprint' ? replace : undefined,
     sacrifice: op === 'infuse' ? other?.id : undefined,
+    confirmTier: op === 'salvage' && g.tier >= economy.storage.protectFrom ? g.tier : undefined,
   };
   let preview: ReturnType<typeof previewCraft> | undefined,
     issue = '';
@@ -102,6 +105,7 @@ function useCraft({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) {
   const execute = () => {
     if (!preview) return;
     const details = [
+      action.confirmTier !== undefined ? 'Permanently dismantle this ' + tiers[g.tier].name + ' item.' : '',
       preview.description,
       preview.cost.consume
         ? 'Consumes ' + p.items.find((i) => i.id === preview.cost.consume)?.name + '.'
@@ -151,7 +155,10 @@ function ForgeAction({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) 
   } = useCraft({ p, g, op });
   return (
     <div class="stack forgeAction">
-      <Head extra={<small>{regions[g.region]}</small>}>{name}</Head>
+      <Head>{name}</Head>
+      <small>
+        {regions[g.region]} · {maps[g.region].name}
+      </small>
       {op === 'enchant' && chooseFrom('New element', options, option, choose, (i) => elements[i].name)}
       {op === 'transmog' && chooseFrom('Appearance', options, option, choose, (i) => names[i])}
       {op === 'extract' &&
@@ -226,6 +233,62 @@ function ForgeAction({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) 
     </div>
   );
 }
+const groups: [string, [CraftOperation, string][]][] = [
+  [
+    'Power',
+    [
+      ['upgrade', 'Raise the item level.'],
+      ['ascend', 'Raise rarity and keep your rolls.'],
+      ['infuse', 'Take the level of a donor item.'],
+      ['masterwork', 'Strengthen a bonus and bind the item.'],
+    ],
+  ],
+  [
+    'Bonuses',
+    [
+      ['reforge', 'Reroll unlocked bonuses.'],
+      ['enchant', 'Change the innate element.'],
+      ['unlock', 'Open a rune socket.'],
+      ['imprint', 'Apply a stored effect.'],
+    ],
+  ],
+  ['Appearance', [['transmog', 'Change the look and keep the stats.']]],
+  [
+    'Recycle',
+    [
+      ['extract', 'Dismantle gear to save an effect.'],
+      ['salvage', 'Dismantle gear for crafting supplies.'],
+    ],
+  ],
+];
+
+function Services({ op, select }: { op: CraftOperation; select: (next: CraftOperation) => void }) {
+  return (
+    <div class="forgeMenu stack">
+      {groups.map(([group, services]) => (
+        <div class="stack tight">
+          <div class="kicker">{group}</div>
+          {services.map(([value, help]) => {
+            const { name } = recipes.find((r) => r.op === value)!;
+            return (
+              <Button
+                aria-label={name}
+                aria-pressed={value === op}
+                onClick={(e) => {
+                  select(value);
+                  e.currentTarget.closest('.scroll')?.scrollTo(0, 0);
+                }}
+              >
+                <b>{name}</b>
+                <small>{help}</small>
+              </Button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
 export function Forge() {
   const p = me(),
     entry = useSource();
@@ -287,15 +350,9 @@ export function Forge() {
             <Panel>
               <Head>Services</Head>
               <div class="scroll grow stack">
-                <div class="grid forgeMenu">
-                  {recipes.map((r) => (
-                    <Button aria-pressed={r.op === op} onClick={() => select(r.op)}>
-                      {r.name}
-                    </Button>
-                  ))}
-                </div>
-                <Rule />
                 <ForgeAction key={g.id + op} p={p} g={g} op={op} />
+                <Rule />
+                <Services op={op} select={select} />
               </div>
             </Panel>
           </>

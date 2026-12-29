@@ -5,6 +5,7 @@ import type { Page } from 'playwright-core';
 import { maps, npcs } from '../packages/content';
 import { GameStore } from '../packages/db';
 import { runeTypes, type Profile, type Realm } from '../packages/progression';
+import { unlockCampaign } from './campaign.fixture';
 import { drop, reward } from './progress.fixture';
 import { account, button, camp, click, field, guest, hero, origin, scenario, text } from './browser.session';
 
@@ -77,14 +78,14 @@ async function pets(p: Page, step: Step) {
   await click(p, /Steel collar/);
   await accept(p);
   await click(p, 'Accessories');
-  await text(p.locator('.costRow'), '8 available');
+  await text(p.locator('.costRow'), '8 / 4');
   await click(p, 'Scarf');
   const ready = await accept(p);
   assert.equal(ready.heroes[0].pet, ready.pets[1].id);
   assert.deepEqual(ready.pets[1].skills, [0]);
   assert.equal(ready.pets[1].gear, 1);
   assert.equal(ready.pets[1].accessory, 1);
-  assert.deepEqual(ready.money, { gold: 345, essence: 55, crystals: 2, valor: 4 });
+  assert.deepEqual(ready.money, { gold: 345, essence: 55, crystals: 2, valor: 4, shards: 0 });
   await camp(p);
   step('purchasing a selected egg from Mira and returning to the same egg');
   await click(p, 'Companions');
@@ -92,11 +93,13 @@ async function pets(p: Page, step: Step) {
   await click(p, /Frost Finch/);
   await click(p, 'Visit Mira for eggs');
   await service(p, 9);
+  assert.ok(await button(p, 'New listing').isDisabled());
+  assert.ok(await button(p, 'Player exchange').isDisabled());
   await text(p.locator('.marketCard[aria-pressed=true]'), 'Frost Finch');
-  await text(p.locator('.costRow'), '345 available');
+  await text(p.locator('.costRow'), '345 / 90');
   await text(p.locator('.costRow'), '✓ Enough');
   await click(p, 'Valor styles');
-  await text(p.locator('.costRow'), '21 short');
+  await text(p.locator('.costRow'), 'Need 21 more Valor Tokens');
   assert.ok(await button(p, 'Insufficient funds').isDisabled());
   await click(p, 'Pet eggs');
   await click(p, /Frost Finch/);
@@ -251,6 +254,8 @@ async function exchange(a: Page, b: Page, bought: Profile, step: Step) {
   await farewell(a);
   await click(a, 'Party');
   await guest(b, 'Grove');
+  await unlockCampaign([await profile(b)], [0]);
+  await refresh(b);
   await click(b, 'Party & friends');
   const code = await b.getByTitle('Copy friend code').locator('b').innerText();
   await field(a, 'Friend code').fill(code);
@@ -275,7 +280,7 @@ async function exchange(a: Page, b: Page, bought: Profile, step: Step) {
   await click(b, 'Place bid');
   const bid = await accept(b, true);
   assert.equal(bid.money.gold, 370);
-  await text(b.locator('.costRow'), '400 available');
+  await text(b.locator('.costRow'), '400 / 100');
   await click(b, 'Buy now');
   const won = await accept(b, true);
   assert.equal(won.money.gold, 300);
@@ -461,10 +466,12 @@ async function lateRewards(p: Page) {
     376, 568, 108, 229, 364, 334, 10, 61, 68, 13, 16, 133, 399, 428,
     // Two compatible legendary weapons, an infusion sacrifice and the five other tiers.
     107, 4, 17, 7, 0, 67, 1726, 43,
+    // Three extra legacy materials cover Mythic ascension and masterwork.
+    86, 131, 222,
   ];
   const grant = reward(player, {
     xp: 8000,
-    gold: 1000,
+    gold: 16000,
     essence: 100,
     crystals: 10,
     config: { ...reward(player).config, runId: randomUUID(), difficulty: 5 },
@@ -554,7 +561,8 @@ async function endgame(p: Page, step: Step) {
   await choose(salvage.name);
   const complete = await smith('Salvage');
   assert.ok(!complete.items.some((i) => i.id === salvage.id));
-  assert.ok(complete.money.gold > bound.money.gold);
+  assert.equal(complete.money.gold, bound.money.gold);
+  assert.equal(complete.money.essence, bound.money.essence + 1 + salvage.tier);
   assert.equal(complete.discovered.filter((id) => id.startsWith('Recipes-')).length, 11);
   await farewell(p);
   await returnHome(p);
@@ -566,7 +574,7 @@ await scenario('Collection', async (create, step) => {
   step('creating a new guest with starter resources');
   const a = await create();
   await guest(a, 'Dawn');
-  for (const name of ['Gold', 'Essence', 'Rift Crystals', 'Valor Tokens']) {
+  for (const name of ['Gold', 'Essence', 'Rift Crystals', 'Valor Tokens', 'Crown Shards']) {
     const label = a.locator('header .currencyName').filter({ hasText: name });
     await label.locator('..').hover();
     await label.waitFor({ state: 'visible' });
@@ -575,6 +583,9 @@ await scenario('Collection', async (create, step) => {
   }
   await pets(a, step);
   await starterForge(a, step);
+  step('seeding one zero-payout Campaign win after verifying the guest trade lock');
+  await unlockCampaign([await profile(a)], [0]);
+  await refresh(a);
   const bought = await source(a, step);
   await exchange(a, await create(), bought, step);
   const before = await home(a, step);

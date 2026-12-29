@@ -388,7 +388,7 @@ function PetTraining({ pet, p }: { pet: Pet; p: Profile }) {
     void act({ type: 'petSkill', pet: pet.id, skills: next });
   };
   const equip = (accessory: boolean, n: number) => {
-    const cost = accessory ? accessoryCost : petGearCost;
+    const cost = accessory ? accessoryCost : petGearCost(p);
     const label = accessory ? petAccessories[n] : petGear[n].name;
     const action = () =>
       void act(
@@ -450,13 +450,13 @@ function PetTraining({ pet, p }: { pet: Pet; p: Profile }) {
           </>
         ) : tab === 1 ? (
           <>
-            <CostLine cost={petGearCost} />
+            <CostLine cost={petGearCost(p)} />
             {petGear.map((g, i) => (
               <button
                 class="buildItem"
                 type="button"
                 aria-pressed={pet.gear === i}
-                disabled={working.value || pet.gear === i || (!!i && !canPay(p, petGearCost))}
+                disabled={working.value || pet.gear === i || (!!i && !canPay(p, petGearCost(p)))}
                 onClick={() => equip(false, i)}
               >
                 <div class="grow">

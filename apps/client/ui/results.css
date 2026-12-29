@@ -191,3 +191,69 @@
   color: var(--text);
   line-height: 1.35;
 }
+
+/* Preserve the character on Report. On Loot, reserve space for the selected
+   equipment, its cost or returns, and the two inventory actions. */
+@media (max-width: 519px),
+  (max-width: 899px) and (max-aspect-ratio: 11/10),
+  (pointer: coarse) and (orientation: portrait) {
+  .shell.rdReport .stage.rdSummary[data-pane='1'] {
+    grid-template-rows: minmax(0, 23%) auto minmax(0, 1fr);
+  }
+  .shell.rdReport .rdSummary[data-pane='1'] .rdChampion {
+    display: none;
+  }
+}
+@media (pointer: coarse), (max-width: 899px), (max-height: 640px) {
+  .shell.rdReport .paneStage .rdLoot.panel {
+    gap: 5px;
+    padding: 7px;
+  }
+  .shell.rdReport .rdLootTitle {
+    margin: -5px -5px 0;
+    min-height: 42px;
+    max-height: 54px;
+    padding: 3px 8px;
+    gap: 8px;
+  }
+  .rdReport .rdLootTitle .rdChest {
+    width: 52px;
+    height: 40px;
+  }
+  .rdReport .rdLootTitle > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rdReport .rdLootTitle .kicker {
+    display: none;
+  }
+  .rdReport .rdLootTitle h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  .shell.rdReport .rdLoot > .tabs button {
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.12;
+    padding-inline: 5px;
+  }
+  .shell.rdReport .paneStage .rdLoot > .rdItems {
+    min-height: 0;
+    overflow-y: auto;
+    gap: 5px;
+  }
+  .shell.rdReport .rdItems > .scroll {
+    flex: none;
+    overflow: visible;
+  }
+  .shell.rdReport .rdLoot .lootTools {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .rdLoot .lootTools .btn {
+    white-space: normal;
+    line-height: 1.15;
+    min-width: 0;
+  }
+}

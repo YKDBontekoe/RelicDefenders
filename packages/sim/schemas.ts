@@ -98,7 +98,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('route'), requestId, risk: z.boolean() }),
   z.strictObject({ type: z.literal('extract'), requestId }),
-  z.strictObject({ type: z.literal('claim'), requestId, id: key }),
+  z.strictObject({ type: z.literal('claim'), requestId, id: key, nearby: z.boolean().optional() }),
   z.strictObject({ type: z.literal('protect'), requestId, id: key }),
   z.strictObject({ type: z.literal('ping'), requestId, ...pos }),
   z.strictObject({ type: z.literal('draw'), requestId, points: z.array(z.strictObject(pos)).min(2).max(32) }),

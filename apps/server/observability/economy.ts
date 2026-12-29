@@ -25,7 +25,7 @@ function purchase(merchant: NonNullable<Gear['merchant']>) {
 export const economy: EconomyObserver = (before, after, kind) => {
   const source = kind === 'unseal' || kind === 'vend' || kind === 'reward' ? kind : 'progression';
   for (const currency of currencies) {
-    const delta = after.money[currency] - before.money[currency];
+    const delta = (after.money[currency] ?? 0) - (before.money[currency] ?? 0);
     if (delta)
       measure.currency.record(Math.abs(delta), {
         currency,

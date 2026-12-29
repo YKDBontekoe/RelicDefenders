@@ -29,7 +29,8 @@ function merge(p: Profile, season: Profile) {
   }
   p.pets.push(...season.pets);
   p.runes.push(...season.runes);
-  for (const key of currencies) p.money[key] += season.money[key];
+  for (const key of currencies)
+    if (season.money[key]) p.money[key] = (p.money[key] ?? 0) + (season.money[key] ?? 0);
   for (const field of ['eggs', 'materials', 'effects'] as const)
     season[field].forEach((value, i) => (p[field][i] += value));
   for (const field of ['weapons', 'defenses'] as const)

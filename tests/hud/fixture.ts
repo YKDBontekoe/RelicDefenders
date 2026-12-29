@@ -85,11 +85,11 @@ export function merchantHud() {
     if (conversation.info.talkingTo !== facility) throw Error('Missing Vesper conversation');
     const buyer = structuredClone(owner);
     // One deterministic Forbidden roll so rare curse details are always visible in this fixture.
-    const roll = ctx.rand;
+    const roll = ctx.merchant;
     let first = true;
     unseal(buyer, sealQuote(buyer, 1, 0).request, {
       ...ctx,
-      rand: () => {
+      merchant: () => {
         if (!first) return roll();
         first = false;
         return 0.99;

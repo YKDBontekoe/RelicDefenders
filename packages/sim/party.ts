@@ -3,7 +3,6 @@ import { clearPrompt } from './cues';
 import { memberTimers, tickMember } from './timers';
 import { ClassId, ModifierId } from '../content/ids';
 import { abilities, classes, defenses, pets, weapons } from '../content';
-import { random } from '../content/random';
 import {
   at,
   type Arena,
@@ -173,16 +172,6 @@ export function spawnPlayer(a: Arena, index: number): Point {
     z: a.scene.spawn.z - (index === 7 ? 1.8 : 0),
   };
 }
-// Each co-op seat keeps its own stream across reconnects. Include the run
-// ID so repeated Daily missions with the same map seed roll fresh gear.
-function personalLoot(a: Arena, id: string) {
-  let seed = a.config.seed;
-  for (const c of a.config.runId + '/' + id) seed = Math.imul(seed ^ c.charCodeAt(0), 0x01000193);
-  const roll = random(seed);
-  // Preserve seeded solo combat until the first teammate joins. A departure
-  // must never switch the remaining defender back to the combat stream.
-  return () => (a.members.size === 1 && !a.departed.size ? a.roll() : roll());
-}
 /**
  * Register a new seat with its own loot stream, private state and report. Throws on duplicate entry,
  * a full party, a finished mission or an invalid deck. Reuse an existing seat on reconnect.
@@ -219,7 +208,6 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
     frame: still(p),
     lastInput: -9,
     seq: 0,
-    lootRandom: personalLoot(a, id),
     requests: new Map(),
     earn: earnings(),
     data: {
@@ -456,6 +444,7 @@ export function hurt(a: Arena, m: Member, damage: number, origin: Point) {
   }
   damage = Math.round(damage);
   if (!damage) return;
+  m.waveHurt = true;
   h.hp = Math.max(0, h.hp - damage);
   m.hit = 90;
   a.fx('spark', at(p, 1.1), 0.54, 10, { hostile: true, owner: p.id, amount: damage });
@@ -520,6 +509,8 @@ export function resetHeroes(a: Arena, m: Member) {
   m.view.swap = 0;
   m.recovery = true;
   m.deaths = 0;
+  m.waveHurt = false;
+  m.foughtBoss = false;
   m.slow = 0;
   m.guard = m.boost = m.power = m.ward = 0;
   m.guardFrom = m.boostFrom = m.powerFrom = m.cadence = undefined;

@@ -53,7 +53,7 @@ import {
 import { reactionFor, rememberPose } from './bestiary-reactions';
 export { prepareBestiary, drawFallen } from './bestiary-reactions';
 
-type EnemyOptions = { inspect?: boolean; scale?: number; step?: number };
+type EnemyOptions = { inspect?: boolean; scale?: number; step?: number; gilded?: boolean };
 type Reaction = ReturnType<typeof reactionFor>;
 const flare = 0xff4c1d,
   sun = 0xffbe53,
@@ -725,6 +725,27 @@ function drawStatus(stage: Stage, mob: Enemy, root: M, t: number) {
 }
 
 /** Assemble the same rig for the field, boss entrance and codex turntable. */
+function enemyLook(k: number, b: number, style: number, hidden: boolean, gilded = false) {
+  const name = b >= 0 ? 'boss' + b : k === EnemyId.Mimic && hidden ? 'cache' : k;
+  const key = 'foe/' + name + (style ? '/' + style : '') + (gilded ? '/gold' : '');
+  const body = (s: Sculpt) => {
+    const draw = () => enemyBody(s, k, b, hidden, style);
+    if (!gilded) {
+      draw();
+      return;
+    }
+    s.cast(0xffbe4c, Mat.Brass, 0xffffa7, draw);
+    // The diadem follows the existing head joint, including hits and falls.
+    s.bind(Head, () => {
+      s.ring([0, 2.025, 0], 0.238, 0.033, 0xffdb72, Mat.Brass, 12);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * TAU) / 6;
+        s.crystal([0.22 * sin(a), 2.074, 0.22 * cos(a)], 0.054, i % 2 ? 0.18 : 0.125, 0xffec94, Mat.Light, 4);
+      }
+    });
+  };
+  return { key, body };
+}
 export function drawEnemy(
   stage: Stage,
   mob: Enemy,
@@ -786,8 +807,7 @@ export function drawEnemy(
   if (options.inspect && !mob.flying)
     contact(stage, [mob.x, mob.y + 0.019, mob.z], r * 0.72, 0.57, r * 0.511, mob.yaw);
   const style = detail && (k === EnemyId.Grunt || k === EnemyId.Brute) ? (pattern >>> 17) % 3 : 0;
-  const key =
-    'foe/' + (b >= 0 ? 'boss' + b : k === EnemyId.Mimic && hidden ? 'cache' : k) + (style ? '/' + style : '');
+  const { key, body } = enemyLook(k, b, style, hidden, options.gilded);
   const fx = !options.inspect;
   const lit = fx && (mob.hit > 0 || (reaction?.flash ?? 0) > 0);
   const faded = hidden && k !== EnemyId.Mimic;
@@ -800,7 +820,6 @@ export function drawEnemy(
   // The opaque shader reads values above one as flash intensity. Every
   // simultaneous hit can share the original mesh and its pose stream.
   const flash = lit && detail && !e.still ? (reaction?.flash ?? 0.294 * clamp(mob.hit / 5)) : 0;
-  const body = (s: Sculpt) => enemyBody(s, k, b, hidden, style);
   stage.draw(
     key,
     body,

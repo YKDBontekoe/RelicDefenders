@@ -149,4 +149,5 @@ export function assetLabel(asset: Tradable) {
 export const listingName = (l: Listing) => (l.sale ? describeGoods(l.sale) : describeOrder(l.order!));
 export const refreshMarket = () => Promise.all([updateSocial(), refresh()]).catch(fail);
 
-export type Section = 'Stock' | 'Exchange' | 'Publish' | 'Shop' | 'History';
+export type Section =
+  'Personal' | 'Case' | 'Sell' | 'Swap' | 'Stock' | 'Exchange' | 'Publish' | 'Shop' | 'History';

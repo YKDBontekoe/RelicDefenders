@@ -1,5 +1,7 @@
+import './economy/economy.css';
 import { type ComponentChildren, type JSX } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
+import { openResources } from './economy/links';
 import { CurseDetails } from './curseDetails';
 import { Dialog } from './common/dialog';
 import { TabButtons } from './common/tabs';
@@ -26,6 +28,7 @@ import {
   currencyNames,
   effects,
   formatStats,
+  possibleUpgrade,
   quality,
   regions,
   rollQuality,
@@ -220,32 +223,43 @@ export function CostLine({ cost, reservedGold = 0 }: { cost: Cost; reservedGold?
   const rows = currencies
     .filter((key) => cost[key])
     .map((key) => ({
+      resource: true,
       name: currencyNames[key],
       required: cost[key]!,
-      available: p.money[key] + (key === 'gold' ? reservedGold : 0),
+      available: (p.money[key] ?? 0) + (key === 'gold' ? reservedGold : 0),
     }));
   if (cost.material !== undefined) {
     rows.push({
+      resource: true,
       name: regions[cost.material],
       required: cost.quantity ?? 1,
       available: p.materials[cost.material],
     });
   }
   if (cost.effect !== undefined) {
-    rows.push({ name: effects[cost.effect].name, required: 1, available: p.effects[cost.effect] });
+    rows.push({
+      resource: false,
+      name: effects[cost.effect].name,
+      required: 1,
+      available: p.effects[cost.effect],
+    });
   }
   return (
     <div class="costLine" role="group" aria-label="Cost and available resources">
-      {rows.map(({ name, required, available }) => (
+      {rows.map(({ name, required, available, resource }) => (
         <div class="costRow" key={name}>
-          <strong>
-            {name} × {fmt(required)}
-          </strong>
-          <span>{fmt(available)} available</span>
+          <strong>{name}</strong>
+          <span aria-label={fmt(available) + ' available · ' + fmt(required) + ' required'}>
+            {fmt(available)} / {fmt(required)}
+          </span>
           {available >= required ? (
             <b class="leaf">✓ Enough</b>
+          ) : resource ? (
+            <button type="button" class="shortfall" onClick={() => openResources(name)}>
+              Need {fmt(required - available)} more {name} <ChevronRight />
+            </button>
           ) : (
-            <b class="warn">{fmt(required - available)} short</b>
+            <b class="warn">Extract {name} first</b>
           )}
         </div>
       ))}
@@ -453,12 +467,20 @@ export function GearDetails({ g, p = me(), compact = false }: { g: Gear; p?: Pro
           </small>
         </div>
       </div>
+      {g.location !== 'equipped' && possibleUpgrade(p, g) && (
+        <small class="upgradeBadge">↑ Possible upgrade</small>
+      )}
+      {g.discovery && <strong class="aqua">{g.discovery}</strong>}
       <div class="row">
         <b style={{ color: e.color }}>{e.name}</b>
         <span>{g.weapon >= 0 ? weapons[g.weapon].name : slotNames[g.slot]}</span>
         <div class="grow" />
         <small>
-          {tradeRule(g) === 'bound' ? 'Bound' : tradeRule(g) === 'party' ? 'Party only' : 'Tradable'}
+          {tradeRule(g) === 'open'
+            ? 'Tradable'
+            : tradeRule(g) === 'party' && g.party.length > 1
+              ? 'Party only'
+              : 'Bound'}
         </small>
       </div>
       {g.weapon >= 0 && !compact && (

@@ -1,10 +1,11 @@
+import { rewardBonus } from '../progression/economy';
 import type { memberTimers, enemyTimers } from './timers';
 import { DefenseId, ModeId } from '../content/ids';
 import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
 import { battlefield, daily, defenses, enemyShape, featured, heartstoneHp, maps, modes } from '../content';
 import { layout, openingState, type Layout, type Point } from '../content/layout';
-import { random } from '../content/random';
+import { missionStreams, type RewardInputs } from './streams';
 import { buildPrice } from './build';
 import { clamp, dist2, distance2, HZ } from './move';
 import { readySecondsSchema } from './schemas';
@@ -67,7 +68,17 @@ export const blankReport = (): Report => ({
 });
 type Earnings = Pick<
   Reward,
-  'xp' | 'gold' | 'essence' | 'crystals' | 'valor' | 'weapons' | 'defenses' | 'kills' | 'bosses' | 'secrets'
+  | 'xp'
+  | 'gold'
+  | 'essence'
+  | 'crystals'
+  | 'shards'
+  | 'valor'
+  | 'weapons'
+  | 'defenses'
+  | 'kills'
+  | 'bosses'
+  | 'secrets'
 >;
 /** Start a fresh set of incremental awards, leaving the previous grant’s arrays and counters intact. */
 export const earnings = (): Earnings => ({
@@ -93,8 +104,7 @@ export interface Member extends ReturnType<typeof memberTimers> {
   decor?: readonly Decoration[];
   build: HeroBuild[];
   data: PrivateState;
-  readonly lootRandom: () => number;
-  lootContext?: (loot: Loot) => NonNullable<Loot['roll']>;
+  lootContext?: (loot?: Loot) => NonNullable<Loot['roll']>;
   queue: Input[];
   frame: Input;
   lastInput: number;
@@ -102,6 +112,8 @@ export interface Member extends ReturnType<typeof memberTimers> {
   requests: Map<string, string | null>;
   earn: Earnings;
   manaRemainder?: number;
+  waveHurt?: boolean;
+  foughtBoss?: boolean;
   recovery: boolean;
   deaths: number;
   boostFrom?: Supporter;
@@ -220,6 +232,7 @@ export function defenseReport(t: Structure) {
  * countdowns run in ticks and the linked warning belongs to the current cast.
  */
 export interface EnemyState extends ReturnType<typeof enemyTimers> {
+  serial: number;
   view: Enemy;
   speed: number;
   reach: number;
@@ -310,6 +323,7 @@ export interface Zone {
 }
 /** Queued wave entry. `due` counts ticks from the start of combat for this wave. */
 export interface Spawn {
+  carrier?: true;
   due: number;
   kind: number;
   lane: number;
@@ -377,7 +391,17 @@ export class Arena {
   readonly mode: number;
   readonly activity: (typeof modes)[number];
   readonly featured: boolean;
-  readonly roll: () => number;
+  readonly streams: ReturnType<typeof missionStreams>;
+  readonly rewardCopies: number;
+  readonly onKill?: RewardInputs['onKill'];
+  private nextReward = 1;
+  private nextEnemy = 1;
+  rewardId() {
+    return this.nextReward++;
+  }
+  enemySerial() {
+    return this.nextEnemy++;
+  }
   readonly world: Snapshot;
   readonly members = new Map<string, Member>();
   readonly departed = new Set<string>();
@@ -398,6 +422,7 @@ export class Arena {
   battleTime = 0;
   modifier = -1;
   playersAtStart = 1;
+  coreDamaged = false;
   danger = 0;
   stage = 0;
   /** Server-selected destinations shared by everyone in a multi-region run. */
@@ -411,13 +436,15 @@ export class Arena {
   respawnMana = 0;
   private next = 1;
   readonly readyTicks: number;
-  constructor(config: Config, day?: number, readySeconds?: number) {
+  constructor(config: Config, day?: number, readySeconds?: number, rewards: RewardInputs = {}) {
     this.readyTicks = readySecondsSchema.parse(readySeconds) * HZ;
     this.config = { ...config, modifiers: [...config.modifiers] };
     this.mode = config.mode === ModeId.DailyChallenge ? daily(config.seed).mode : config.mode;
     this.activity = modes[this.mode];
     this.featured = config.map === featured(day);
-    this.roll = random(config.seed);
+    this.streams = missionStreams(config.seed, config.runId, rewards.draw);
+    this.rewardCopies = rewards.copies ?? 1;
+    this.onKill = rewards.onKill;
     const state = openingState(config.map);
     this.scene = layout(config.map, config.seed, state, this.mode);
     this.physics = new Geometry(this.scene);
@@ -485,12 +512,7 @@ export class Arena {
     return this.mode === ModeId.Headquarters;
   }
   get rewardBonus() {
-    return (
-      10 * this.config.modifiers.length +
-      this.danger * 20 +
-      (this.featured ? 15 : 0) +
-      modes[this.config.mode].rules.reward
-    );
+    return rewardBonus(this.config.mode, this.config.modifiers.length, this.featured, this.danger);
   }
   get syncLevel() {
     return 5 + this.world.map * 4 + this.config.difficulty * 7;

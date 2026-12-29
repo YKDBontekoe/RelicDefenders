@@ -1,14 +1,7 @@
-import {
-  type Hero,
-  skillPreview,
-  skillCost,
-  tiers,
-  slotNames,
-  regions,
-} from '../../../../packages/progression';
+import { type Hero, skillPreview, skillCost } from '../../../../packages/progression';
 import { useState } from 'preact/hooks';
 import { me, act, working, ask } from '../../store';
-import { Button, Head, IconButton, Art, fmt } from '../common';
+import { Button, Head, IconButton, Art } from '../common';
 import { CirclePlus, Trash2 } from 'lucide-preact';
 import { defenses } from '../../../../packages/content';
 
@@ -111,68 +104,6 @@ export function Loadouts({ hero: h }: { hero: Hero }) {
           </div>
         );
       })}
-    </div>
-  );
-}
-export function LootOptions() {
-  const p = me();
-  return (
-    <div class="scroll grow stack">
-      <Head>Pickup rules</Head>
-      <p>
-        Collect equipment by hand. Track drops on the tactical map and use Interact nearby. A full bag sends
-        collected gear to Overflow. Gold and resources are automatic.
-      </p>
-      <label class="inputStack">
-        Salvage automatically
-        <select
-          value={p.salvage}
-          onChange={(e) => {
-            const value = +e.currentTarget.value;
-            if (value < 0) void act({ type: 'options', salvage: -1 });
-            else
-              ask(
-                'Salvage incoming gear?',
-                'New ' +
-                  tiers[value].name +
-                  ' and lower items become materials when secured. Unique items are protected.',
-                'Enable',
-                () => void act({ type: 'options', salvage: value }),
-              );
-          }}
-        >
-          <option value={-1}>Off</option>
-          {tiers.slice(0, 4).map((t, i) => (
-            <option value={i}>{t.name} and lower</option>
-          ))}
-        </select>
-      </label>
-      <label class="inputStack">
-        Target a slot
-        <select
-          value={p.target}
-          onChange={(e) =>
-            void act({ type: 'options', target: +e.currentTarget.value }, 'Loot target updated')
-          }
-        >
-          <option value={-1}>No preference</option>
-          {[0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12].map((i) => (
-            <option value={i}>{slotNames[i]}</option>
-          ))}
-        </select>
-      </label>
-      <p>55% of ordinary rolls use your chosen slot. Remaining drops can still match.</p>
-      <p>
-        Secured valuables that miss your bag go to overflow storage. At-risk items follow the mission’s
-        banking rules.
-      </p>
-      <Head>Regional materials</Head>
-      {regions.map((name, i) => (
-        <div class="row between">
-          <span>{name}</span>
-          <b class="honey">{fmt(p.materials[i])}</b>
-        </div>
-      ))}
     </div>
   );
 }

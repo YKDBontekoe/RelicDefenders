@@ -3,12 +3,23 @@ import { type WorldSetup, patch } from './setup';
 import { LockKeyhole, Castle, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-preact';
 import { Button, IconButton } from '../common';
 import { join } from '../../net';
-import { party } from '../../store';
+import { overflowLock } from '../../../../packages/progression';
+import { go, party } from '../../store';
 import { ModeId } from '../../../../packages/content/ids';
 
 const levels = difficulties.map((x) => x.name);
 export function Launch({ model }: { model: WorldSetup }) {
   const { locked, campaign, chapter, d, limit, mode, map } = model;
+  const full = overflowLock(model.p, d.mode);
+  if (full)
+    return (
+      <>
+        <small class="warn">{full}</small>
+        <Button accent="gold" onClick={() => go('inventory')}>
+          Clear out gear
+        </Button>
+      </>
+    );
   return (
     <>
       {locked ? (

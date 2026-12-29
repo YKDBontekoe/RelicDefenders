@@ -6,6 +6,8 @@ export function source(seed = 90122): Source {
   return {
     now: Date.UTC(2026, 11, 27, 17, 3),
     rand: random(seed),
+    merchant: random(seed ^ 0x75ed),
+    crafting: random(seed ^ 0x9fe5),
     uuid: () => '00000000-0000-4000-8000-' + (n++).toString(16).padStart(12, '0'),
   };
 }

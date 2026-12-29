@@ -26,6 +26,13 @@ const coins = {
       <path d="m9 8-2 11m8-11 2 11" />
     </>
   ),
+  shards: (
+    <>
+      <path d="m2 5 5 3 5-6 5 6 5-3-3 11-7 6-7-6Z" fill="#663549" />
+      <path d="m12 4 4 6-4 9-4-9Z" fill="#f3b35b" stroke="#ffe0a6" />
+      <path d="m12 5 1 5-1 6-3-6Z" fill="#fff3c8" stroke="none" />
+    </>
+  ),
   valor: (
     <>
       <path d="M12 2C8 5 5 5 2 4l2 10 8 8 8-8 2-10c-4 1-7 1-10-2Z" fill="#8d3037" />

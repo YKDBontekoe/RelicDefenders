@@ -19,11 +19,19 @@ if (
 
 export async function scenario(label: string, run: Scenario) {
   const browser = await chromium.launch(chromeOptions());
+  const browsers = [browser];
   let checkpoint = 'starting browser';
   let faults = 0;
   const statuses: number[] = [];
   const create = async (options?: BrowserContextOptions, nativeGraphics = false) => {
-    const p = await browser.newPage({
+    // A busy software GPU queue in headquarters can starve the next guest's
+    // adapter request. Give simultaneous software players independent queues.
+    let instance = browser;
+    if (process.env.DEBUG_WEBGPU === 'swiftshader' && browser.contexts().length) {
+      instance = await chromium.launch(chromeOptions());
+      browsers.push(instance);
+    }
+    const p = await instance.newPage({
       viewport: { width: 1280, height: 720 },
       ...options,
       acceptDownloads: false,
@@ -83,7 +91,7 @@ export async function scenario(label: string, run: Scenario) {
       `${label} failed while ${checkpoint} (${category ?? name}, ${at ?? 'no source'}, ${faults} page errors, HTTP failures ${statuses.join(',') || 'none'}).`,
     );
   } finally {
-    await browser.close();
+    await Promise.all(browsers.map((b) => b.close()));
   }
 }
 export const button = (container: Page | Locator, name: string | RegExp) =>

@@ -1,5 +1,6 @@
 import {
   countStats,
+  possibleUpgrade,
   effects,
   itemStats,
   slots,
@@ -33,6 +34,8 @@ export function EquipmentSummary({ view, profile }: { view: Preview; profile: Pr
             {tier.icon} {tier.name} · Level {gear.level}
           </small>
           <h3>{gear.name}</h3>
+          {possibleUpgrade(profile, gear) && <small class="leaf">↑ Possible upgrade</small>}
+          {gear.discovery && <small class="aqua">{gear.discovery}</small>}
         </div>
       </div>
       <div class="lootStats">

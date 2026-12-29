@@ -1,3 +1,4 @@
+import { economy, senses } from '../progression/economy';
 import {
   ArmorSkinId,
   armorSkins,
@@ -27,7 +28,7 @@ import {
 import { classes, maps, weapons, pets, abilities, defenses } from '../content';
 import { categories, seals } from '../progression/merchant';
 import { z } from 'zod';
-import type { Action, SocialAction } from '../progression/types';
+import type { Action, SocialAction, Sense } from '../progression/types';
 const integer = (max: number, min = 0) => z.int().min(min).max(max);
 const id = z.uuid();
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
@@ -79,7 +80,58 @@ type Rules<A extends { type: string }> = {
 
 // Validation belongs at the database boundary. The matching pure handler
 // declares how to select its subject from the actor's locked profile.
+const revision = integer(2_147_483_647);
+const tradeRevision = integer(1_000_000);
+const batch = z.array(id).min(1).max(economy.storage.batch);
+const tier = integer(economy.base.length - 1);
+const confirmTier = tier.optional();
+const category = integer(slots.length - 1).refine((i) => canonicalSlots.includes(i));
+const level = integer(economy.gear.cap + economy.gear.riftLimit, 1);
 const actions = {
+  restock: { station: 'market', schema: z.strictObject({ ...kind('restock'), revision }) },
+  purchase: { station: 'market', schema: z.strictObject({ ...kind('purchase'), item: id, revision }) },
+  display: {
+    station: 'market',
+    schema: z.strictObject({
+      ...kind('display'),
+      tier: integer(economy.base.length - 1, economy.storage.protectFrom),
+      slot: category,
+      weapon: integer(weapons.length - 1).optional(),
+      level: integer(economy.gear.cap, 1),
+      revision,
+    }),
+  },
+  pin: { station: 'market', schema: z.strictObject({ ...kind('pin'), item: id, pinned: z.boolean() }) },
+  exchange: {
+    station: 'market',
+    schema: z.strictObject({
+      ...kind('exchange'),
+      from: integer(regions.length - 1),
+      to: integer(regions.length - 1),
+      quantity: integer(1_000_000, 1),
+      revision,
+    }),
+  },
+  salvage: { station: 'portable', schema: z.strictObject({ ...kind('salvage'), items: batch, revision }) },
+  sell: {
+    station: 'market',
+    schema: z.strictObject({ ...kind('sell'), items: batch, revision, confirmTier }),
+  },
+  lootRules: {
+    station: 'portable',
+    schema: z.strictObject({
+      ...kind('lootRules'),
+      rules: z.strictObject({
+        tiers: z.array(tier).max(economy.base.length),
+        slots: z.array(category).min(1).max(canonicalSlots.length).optional(),
+        minLevel: level.optional(),
+        maxLevel: level.optional(),
+        minQuality: integer(100).optional(),
+        maxQuality: integer(100).optional(),
+      }),
+      confirmTier,
+    }),
+  },
   unseal: {
     station: 'cursed',
     schema: z.strictObject({
@@ -172,6 +224,7 @@ const actions = {
       ).optional(),
       replace: integer(1).optional(),
       sacrifice: id.optional(),
+      confirmTier,
     }),
   },
   socket: {
@@ -244,7 +297,8 @@ const actions = {
     station: 'portable',
     schema: z.strictObject({
       ...kind('options'),
-      salvage: integer(3, -1).optional(),
+      salvage: integer(economy.storage.protectFrom - 1, -1).optional(),
+      sense: z.enum(Object.keys(senses) as Sense[]).optional(),
       target: integer(slots.length - 1, -1).optional(),
     }),
   },
@@ -267,7 +321,7 @@ const order = z.strictObject({
   tier: integer(6).optional(),
   quantity: integer(1_000_000, 1).optional(),
 });
-const revision = integer(1_000_000);
+
 type SocialOwner = 'friendCode' | 'contact' | 'member' | 'party' | 'stall' | 'counterparty' | 'seller';
 type SocialRules = Rules<SocialAction> & Record<SocialAction['type'], { owner: SocialOwner }>;
 const interactions = {
@@ -317,17 +371,17 @@ const interactions = {
   offer: {
     station: 'portable',
     owner: 'party',
-    schema: z.strictObject({ ...kind('offer'), trade: id, revision, offer }),
+    schema: z.strictObject({ ...kind('offer'), trade: id, revision: tradeRevision, offer }),
   },
   confirm: {
     station: 'portable',
     owner: 'party',
-    schema: z.strictObject({ ...kind('confirm'), trade: id, revision }),
+    schema: z.strictObject({ ...kind('confirm'), trade: id, revision: tradeRevision }),
   },
   cancel: {
     station: 'portable',
     owner: 'party',
-    schema: z.strictObject({ ...kind('cancel'), trade: id, revision }),
+    schema: z.strictObject({ ...kind('cancel'), trade: id, revision: tradeRevision }),
   },
   list: {
     station: 'market',

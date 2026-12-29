@@ -1,12 +1,11 @@
 import { ModifierId } from '../content/ids';
 import { enemies, battlefield, indoorMaps, indoorSiege, maps, modifiers } from '../content';
 import { openingState } from '../content/layout';
-import { random } from '../content/random';
 import { type Arena, type Spawn, alive, at, buildOf, inPlay, playerCount } from './arena';
 import { clearPrompt } from './cues';
 import { initialMana, resetHeroes, spawnPlayer } from './party';
 import { bodyAt, HZ } from './move';
-import { closeWave, settle } from './rewards';
+import { closeWave, markCarrier, settle } from './rewards';
 import { spawn } from './spawn';
 import { assault, rank, wavePlan } from '../content/assault';
 import { troops } from './density';
@@ -45,7 +44,7 @@ function nextRegion(a: Arena, preferred: number, avoid?: number) {
 export function planRoutes(a: Arena) {
   const w = a.world;
   if (a.activity.rules.route === 'vote' && a.stage < 2) {
-    const next = random(a.config.seed ^ ((a.stage + 1) * 283));
+    const next = a.streams.route(a.stage);
     const safe = nextRegion(a, w.map + 1 + Math.floor(next() * 4));
     const risky = nextRegion(a, w.map + 5 + Math.floor(next() * 5), safe);
     if (w.routeOptions?.[0] !== safe || w.routeOptions?.[1] !== risky)
@@ -75,7 +74,7 @@ export function prepare(a: Arena) {
   if (w.phase !== 'prep') return;
   const scene = battlefield(w.map, a.mode),
     size = Math.max(1, playerCount(a));
-  const rand = random((a.config.seed + 583 * w.wave + 61 * w.map) >>> 0);
+  const rand = a.streams.forecast(w.wave, w.map);
   a.modifier = a.config.difficulty >= 4 ? waveModifiers[Math.floor(rand() * waveModifiers.length)] : -1;
   w.modifier = a.modifier;
   planRoutes(a);
@@ -137,6 +136,8 @@ function start(a: Arena) {
   w.phase = 'combat';
   w.remaining = 0;
   a.waveTime = 0;
+  a.coreDamaged = false;
+  markCarrier(a);
   a.playersAtStart = Math.max(1, playerCount(a));
   a.bonusSummoned = false;
   for (const m of a.members.values()) m.view.ready = false;
@@ -194,7 +195,7 @@ export function spawnWave(a: Arena) {
     a.foes.length < assault.maxActive - assault.reserves
   ) {
     const event = a.queue.shift()!;
-    spawn(
+    const foe = spawn(
       a,
       event.kind,
       event.lane,
@@ -205,6 +206,10 @@ export function spawnWave(a: Arena) {
       event.boss >= 0 && event.boss !== w.map,
       event.boss < 0 ? rank(a.config.difficulty) : undefined,
     );
+    if (event.carrier) {
+      w.carrier = foe.view.id;
+      a.announce('Treasure carrier spotted! Look for the gilded enemy.');
+    }
   }
   w.toSpawn = a.queue.length;
   for (const o of w.objectives) if (o.hit > 0) o.hit--;

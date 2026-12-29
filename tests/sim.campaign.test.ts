@@ -45,7 +45,7 @@ void test('building, precision shooting and support strategies clear different w
 });
 void test('Apocalypse twin bosses and per-wave modifiers are playable', () => {
   const run = play(config({ difficulty: 5 }), [
-    { ...driver(0, 'hybrid', 85), blueprint: [2, 0], guardCore: true },
+    { ...driver(0, 'hybrid', 85), blueprint: [0, 2], guardCore: true },
   ]);
   verifyRun(run);
   assert.equal(run.result.objectives[0].maxHp, 600);
