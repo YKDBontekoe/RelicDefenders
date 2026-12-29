@@ -1,8 +1,9 @@
 import { SpeciesId } from '../../../../packages/progression/catalog';
-import { type Sculpt, Mat, O, PI, T, TAU, sin, cos, sides, tint } from '../core/sculpt';
+import { type Sculpt, color, Mat, O, PI, T, TAU, sin, cos, sides, tint } from '../core/sculpt';
 import { type CastMember, staff } from '../actors/portraits';
 import { visitors, type Trade } from './square';
 import { staffModel } from '../actors/uniforms';
+import { setting, plume } from '../core/relief';
 import { J } from '../actors/costumes';
 import { lantern } from './ambient';
 import { ink, arc, wood, steel, brass, cream, shield } from '../actors/weapons';
@@ -22,7 +23,7 @@ export const cast: CastMember[] = visitors.map(({ coat, color, trade }, i) => {
     height: member.height * (trade === 'pupil' ? 0.915 : 0.952 + 0.051 * sin(i * 2.32)),
     appearance: {
       ...v,
-      face: (i * 5 + 2) % 13,
+      face: trade === 'runner' ? 3 + (i % 5) : (i * 5 + 2) % 13,
       hair: isFolk ? (i * 3 + 2) % 8 : v.hair,
       skin: isFolk ? skin[(i * 3 + 1) % skin.length] : v.skin,
       dye: color,
@@ -190,12 +191,35 @@ export function visitorModel(s: Sculpt, id: number) {
   const person = visitors[id];
   staffModel(s, cast[id], false);
   s.bind(handwork.main, () => tools(s, person.trade));
-  if (person.trade === 'guard')
-    s.bind(J.foreL, () =>
-      s.group(T(-0.109, 0.46, 0.026, -PI * 0.46, 0, 0, 1, 3.3, 1), () =>
-        shield(s, ink, brass, arc, 0.621, true),
-      ),
-    );
+  if (person.trade === 'guard') {
+    // The wrist is a rigid frame. A stretched forearm segment can
+    // pivot almost flat as the guard steps forward.
+    const inset = [arc, 0xdd6047, 0x7dcd96, 0xe7be56][id % 4];
+    s.bind(J.handL, () => {
+      s.rod([0, -0.072, 0.042], [0, 0.074, 0.042], 0.014, wood, Mat.Wood);
+      s.group(T(-0.037, 0.047, 0.124, -0.488, -0.546, 0.13), () => {
+        shield(s, color(person.color), brass, inset, 0.61, true);
+        if (s.detail)
+          for (let i = 0; i < 8; i++) {
+            const a = (i * PI) / 4;
+            s.group(T(0, 0, 0, 0, 0, a), () =>
+              plume(
+                s,
+                [0, 0.098, 0.083],
+                [0, 0.127, 0.088],
+                [0, 0.182, 0.061],
+                0.021,
+                [0, 0, 1],
+                brass,
+                cream,
+                Mat.Gilt,
+              ),
+            );
+          }
+      });
+    });
+    s.bind(J.torso, () => setting(s, [0.089, 0.318, 0.188], 0.027, brass, inset, 4));
+  }
   if (person.trade === 'runner')
     s.bind(J.torso, () => {
       s.box([0, -0.032, -0.179], [0.381, 0.239, 0.13], 0x6d3625, Mat.Wood, 0.031);

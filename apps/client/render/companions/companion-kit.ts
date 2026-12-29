@@ -8,6 +8,8 @@ import {
   T,
   Mat,
   PI,
+  TAU,
+  cos,
   O,
   sides,
   sum,
@@ -53,7 +55,7 @@ export type Coat = {
   id: number;
   rare: boolean;
 };
-/** The animated eye group compresses around the socket in bind space.
+/** The lid edges and clockwork shutters meet at this height in bind space.
  * Heights follow content order, including the offset of the head group. */
 export const eyeLine = [
   0.634, 0.628, 0.634, 0.687, 0.637, 0.296, 0.634, 0.623, 0.634, 0.35, 0.621, 0.634, 0.634, 0.637, 0.494,
@@ -111,35 +113,78 @@ export function coat({ kind, stage = 0, rare = false }: Companion): Coat {
 }
 export function oval(s: Sculpt, p: V, r: V, c: number, m: Material = Mat.Fur, upper = c) {
   const small = Math.max(...r) < 0.077;
-  const n = s.detail === 2 ? (small ? 10 : 20) : small ? 7 : 12;
+  const n = s.detail === 2 ? (small ? 9 : 20) : small ? 7 : 12;
   s.oval(p, r, c, m, n, Math.ceil(n * 0.61), true, upper);
 }
 
-export function eye(s: Sculpt, p: V, c: number, d: number, r = 0.055, scaleY = 1, slit = false) {
-  // Keep the pupil, iris and reflections together even during a nod or quick blink.
-  s.bind(B.iris, () =>
-    s.group(T(...p, d * 0.42, 0, 0, r, r * scaleY, r), () => {
-      const n = s.detail > 1 ? 18 : 10;
-      s.oval(O, [1.09, 1.16, 0.56], black, Mat.Paint, n, n / 2);
-      s.oval(
-        [-0.064 * d, -0.035, 0.229],
-        [0.914, 1.027, 0.489],
-        c,
-        Mat.Crystal,
-        n,
-        n / 2,
-        true,
-        tint(c, 0.31),
-      );
-      s.oval([-0.153 * d, 0.115, 0.437], [slit ? 0.382 : 0.645, 0.811, 0.355], black, Mat.Paint, n, n / 2);
-      s.oval([0.156, 0.462, 0.747], [0.228, 0.199, 0.073], pearl, Mat.Light, 8, 4);
-      if (s.detail) {
-        s.oval([-0.319, -0.404, 0.698], [0.094, 0.08, 0.041], pearl, Mat.Light, 6, 4);
-        if (s.detail > 1)
-          s.oval([-0.089 * d, -0.804, 0.531], [0.223, 0.076, 0.042], blend(c, pearl), Mat.Paint, 8, 4);
-      }
-    }),
-  );
+// Two hinged folds slide over the lens without scaling its highlights.
+// Only the free edge moves. The other rows inherit the local head or
+// body binding (the ray and the slime have no separate neck).
+function petLids(s: Sculpt, p: Coat) {
+  const parent = p.id === CompanionId.RiftRay || p.id === CompanionId.Slime ? B.body : B.head;
+  const n = s.detail > 1 ? 18 : s.detail ? 12 : 8;
+  const lid = blend(p.main, p.dark, 0.19);
+  for (const side of sides) {
+    const top = side > 0;
+    s.patch(
+      n,
+      2,
+      (u, _v, _i, j) => {
+        const t = PI * u;
+        const x = cos(t);
+        const arc = sin(t);
+        if (j === 2) return [x * 1.129, side * 1.197 * arc, -0.042];
+        if (j === 1) return [x * 1.084, side * 1.054 * arc, 0.673 - 0.226 * x * x];
+        return [x * 1.052, side * (top ? 0.848 : 0.929) * arc, (top ? 0.936 : 0.908) - 0.39 * x * x];
+      },
+      (_u, v) => (v === 0 ? (top ? black : blend(black, lid, 0.264)) : tint(lid, 1.213 - 0.344 * v)),
+      Mat.Fur,
+      false,
+      (_i, j) => (j === 0 ? B.iris : parent),
+    );
+  }
+}
+
+export function eye(s: Sculpt, p: V, coat: Coat, d: number, r = 0.055, scaleY = 1, slit = false) {
+  const c = coat.eye;
+  s.group(T(...p, d * 0.42, 0, 0, r, r * scaleY, r), () => {
+    // A single continuous lens avoids intersections between stacked
+    // spheres. The iris contracts horizontally for cats and dragons.
+    const rings = [0.002, 0.56, 0.685, 0.729, 0.829, 0.907, 0.974, 1.035, 0.89];
+    const n = s.detail === 2 ? 28 : s.detail ? 16 : 10;
+    const amber = blend(c, 0xffcb71, 0.29);
+    s.patch(
+      n,
+      rings.length - 1,
+      (u, _v, _i, j) => {
+        const a = u * TAU;
+        const radius = rings[j];
+        const inset = j < 3 ? 1 : j === 3 ? 0.8 : 0;
+        const x = radius * sin(a) * (slit ? 1 - 0.277 * inset : 1) - 0.067 * d * inset;
+        const y = radius * cos(a) * (1.028 + 0.054 * inset) + 0.047 * inset;
+        return [x, y, j === 8 ? -0.071 : 0.765 - 0.426 * (x * x + y * y * 0.81)];
+      },
+      (u, v) => {
+        const a = u * TAU;
+        if (v < 0.346) return tint(black, 0.514 + 0.503 * v);
+        if (v > 0.71) return tint(black, 0.63 + 0.37 * (1 - cos(a)));
+        const lower = 0.5 - 0.5 * cos(a);
+        const iris = blend(c, amber, lower * lower);
+        const star = 0.106 * sin(9 * a) + 0.071 * cos(13 * a);
+        const glow = 0.245 + lower * 0.84 + star;
+        return tint(v === 0.375 ? blend(iris, pearl, lower * 0.253) : iris, glow);
+      },
+      Mat.Cornea,
+      true,
+    );
+    s.oval([0.254, 0.359, 0.719], [0.204, 0.184, 0.055], pearl, Mat.Light, 8, 4);
+    if (s.detail) {
+      s.oval([-0.335, -0.384, 0.691], [0.086, 0.079, 0.034], 0xe9ffff, Mat.Light, 6, 3);
+      if (s.detail > 1)
+        s.oval([0.039, -0.776, 0.56], [0.178, 0.042, 0.024], blend(c, pearl, 0.79), Mat.Light, 7, 3);
+    }
+    petLids(s, coat);
+  });
 }
 
 export function accessory(s: Sculpt, id: number, p: Coat, y: number, z: number, r = 0.236) {

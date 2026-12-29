@@ -190,14 +190,16 @@ function collapse(p: Pose, hit: Impact, t: number, spin: number) {
   const beast = onFourLegs(hit.kind, hit.boss);
   const winged = hit.kind === EnemyId.Wyvern || hit.boss === BossId.TempestRoc;
   const reach = sin(PI * clamp(t * 1.12));
+  // The head and wrists carry on after the centre of mass hits the floor.
+  const recoil = sin(PI * clamp((t - 0.42) / 0.38));
   const turn = cos(hit.yaw - p.yaw);
   const tuck = clamp(t * 1.83);
   bend(
     joints,
-    [J.head, J.jaw],
+    hit.kind === EnemyId.Leech || hit.kind === EnemyId.MirrorWisp ? [J.head, J.jaw] : [J.head, J.jaw, J.gaze],
     [0, 1.37, beast ? 0.633 : 0],
     p.yaw,
-    turn * (0.26 * reach - 0.17 * tuck),
+    turn * (0.26 * reach - 0.17 * tuck + 0.114 * recoil),
     spin * 0.132 * tuck,
   );
   for (let i = 0; i < 2; i++) {
@@ -215,7 +217,7 @@ function collapse(p: Pose, hit: Impact, t: number, spin: number) {
     } else if (winged) {
       bend(
         joints,
-        [J.wing + i],
+        [J.wing + i, J.wrist + i],
         [side * 0.275, 1.242, 0],
         p.yaw,
         0.237 * tuck,
@@ -229,6 +231,10 @@ function collapse(p: Pose, hit: Impact, t: number, spin: number) {
       if (i === 0 && (hit.kind === EnemyId.Shieldbearer || hit.boss === BossId.CinderMarshal))
         hand.push(J.guard);
       bend(joints, hand, shoulder, p.yaw, -turn * reach * (0.62 + side * spin * 0.27), side * 0.397 * reach);
+      if (joints[J.palm + i]) {
+        const { hand: grip } = limb(giant ? 1 : hit.kind, side);
+        bend(joints, [J.palm + i], grip, p.yaw, 0.294 * recoil, -side * 0.163 * recoil);
+      }
       if (joints[J.ankle + i]) {
         bend(
           joints,

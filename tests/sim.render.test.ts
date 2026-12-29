@@ -19,6 +19,7 @@ import { build, at, ID, multiply, T, type M } from '../apps/client/render/core/s
 import { DAY, type Stage, type Environment } from '../apps/client/render/core/pipeline';
 import { layout, floorAt } from '../packages/content/layout';
 import { enemies, enemyById, EnemyId, maps, defenses } from '../packages/content';
+import { BossId } from '../packages/content/ids';
 import { sampleFrame, sampleImpact } from './sim.impact.fixture';
 
 // Exercise the same recipes and joint matrices that are submitted to WebGPU.
@@ -293,6 +294,57 @@ function responseScene() {
   };
   return { camera, env, stage, bodies };
 }
+
+void test('wyvern and roc wing tips flex at the wrist and stay attached through the entire beat', () => {
+  for (const boss of [false, true]) {
+    const { camera, stage, env, bodies } = responseScene();
+    const mob = exhibitEnemy(boss ? BossId.TempestRoc : EnemyId.Wyvern, boss);
+    for (let i = 0; i <= 60; i++) {
+      env.still = i === 60;
+      env.time += env.dt;
+      drawEnemy(stage, mob, env, camera);
+      const { pose } = bodies[i];
+      for (const side of [0, 1]) {
+        const wing = pose[Joint.wing + side]!,
+          wrist = pose[Joint.wrist + side]!;
+        const d = 2 * side - 1;
+        const hinge = (m: M) => at(m, boss ? [d * 0.954, 1.437, 0.19] : [d * 0.894, 1.633, 0.271]);
+        const root = hinge(wing);
+        assert.ok(hinge(wrist).every((x, j) => Math.abs(x - root[j]) < 1e-6));
+        if (env.still) assert.deepEqual(wing, wrist);
+        else assert.notDeepEqual(wing, wrist);
+      }
+    }
+  }
+});
+
+void test('enemy eyelids share the moving socket, freeze mid-blink and rest open with reduced motion', () => {
+  for (const [kind, boss] of [
+    [EnemyId.Grunt, false],
+    [EnemyId.MirrorWisp, false],
+    [BossId.TempestRoc, true],
+  ] as const) {
+    const { camera, stage, env, bodies } = responseScene();
+    const mob = exhibitEnemy(kind, boss);
+    const parent = mob.kind === EnemyId.MirrorWisp ? Joint.chest : Joint.head;
+    env.time = 3.63 / (boss ? 0.77 : 0.938);
+    drawEnemy(stage, mob, env, camera);
+    const shut = bodies[0].pose;
+    assert.notDeepEqual(shut[Joint.gaze], shut[parent]);
+    mob.frozen = true;
+    env.time += 0.28;
+    drawEnemy(stage, mob, env, camera);
+    assert.deepEqual(bodies[1].pose[Joint.gaze], shut[Joint.gaze]);
+    mob.frozen = false;
+    env.time += 0.28;
+    drawEnemy(stage, mob, env, camera);
+    assert.deepEqual(bodies[2].pose[Joint.gaze], bodies[2].pose[parent]);
+    env.still = true;
+    env.time -= 0.56;
+    drawEnemy(stage, mob, env, camera);
+    assert.deepEqual(bodies[3].pose[Joint.gaze], bodies[3].pose[parent]);
+  }
+});
 
 void test('freezing holds the running, casting and flying rigs mid-pose until thaw', () => {
   for (const kind of [2, 4, 7, 12]) {

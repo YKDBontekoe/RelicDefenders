@@ -1,9 +1,14 @@
+import { blinkAt } from '../../core/blink';
 import type { Director } from '../../core/camera';
 import type { DisplayHero } from '../../core/api';
 import type { Environment, Mood, Stage } from '../../core/pipeline';
 import type { RealmView } from '../../core/realms';
 import {
   type M,
+  type Sculpt,
+  sides,
+  pivot,
+  segment,
   type Recipe,
   type V,
   ID,
@@ -159,30 +164,83 @@ export function bolt(land: Landscape, a: V, b: V, width: number, c: number, phas
   }
 }
 
-/** Shared procession props use two independent footsteps per figure,
- * with a short cloak, pack and walking staff on the same transform. */
+function pilgrim(s: Sculpt) {
+  const leather = 0x542e27,
+    gold = 0xefbc73;
+  s.lathe(
+    O,
+    [
+      [0.333, 0.364, 0.319],
+      [0.391, 0.381, 0.338],
+      [0.828, 0.242, 0.229],
+      [1.113, 0.26, 0.203],
+      [1.187, 0.16, 0.157],
+    ],
+    0x883728,
+    Mat.Cloth,
+    11,
+    true,
+    true,
+    0xe3873b,
+  );
+  s.cylinder([0, 0.815, 0], 0.268, 0.092, leather, Mat.Leather, 10, 0.251);
+  s.oval([0, 1.311, 0.024], [0.248, 0.287, 0.262], 0x742f2a, Mat.Cloth, 10, 7, true, 0xd66c36);
+  s.oval([0, 1.291, 0.153], [0.197, 0.204, 0.167], 0x3e2032, Mat.Distant, 10, 6);
+  s.cylinder([0, 1.125, 0], 0.293, 0.104, gold, Mat.Cloth, 10, 0.234);
+  s.box([0, 0.898, -0.287], [0.456, 0.575, 0.311], leather, Mat.Leather, 0.041);
+  s.rod([-0.303, 1.192, -0.337], [0.303, 1.192, -0.337], 0.105, 0x4c7884, Mat.Cloth);
+  for (const [i, d] of sides.entries()) {
+    s.bind(3, () => s.oval([0.081 * d, 1.302, 0.298], [0.023, 0.042, 0.021], gold, Mat.Light, 6, 4));
+    s.bind(6 + i, () => s.rod(O, [0, 1, 0], 0.089, 0x352031, Mat.Leather));
+    s.bind(1 + i, () => {
+      s.oval([0.133 * d, 0.083, 0.047], [0.105, 0.083, 0.149], leather, Mat.Leather, 7, 5);
+    });
+    s.bind(i === 1 ? 4 : 5, () => {
+      s.rod([0.22 * d, 1.04, 0], [0.309 * d, 0.826, 0.102], 0.113, 0xb95127, Mat.Cloth, 0.074, 7);
+      s.oval([0.311 * d, 0.829, 0.129], [0.09, 0.094, 0.089], leather, Mat.Leather, 7, 5);
+      if (d < 0) return;
+      s.rod([0.33, 0, 0.126], [0.315, 1.52, 0.11], 0.036, 0x714431, Mat.Wood);
+      s.crystal([0.315, 1.514, 0.11], 0.071, 0.224, gold, Mat.Crystal);
+    });
+  }
+}
+
+/** The staff and sleeve share a grip. Boots lift at mid-swing. */
 export function travelers(land: Landscape, x: number, y: number, z: number) {
-  const { stage, time } = land;
+  const { stage, time, still } = land;
   for (let i = 0; i < 3; i++) {
     const travel = (time * 0.039 + 0.41 + i * 0.028) % 1;
-    const stride = sin(time * 7.35 + 0.74 * i);
+    const phase = time * 7.35 + 0.74 * i;
+    const stride = sin(phase);
     const scale = 0.36 * min(1, travel * 24, (1 - travel) * 24);
     const root = T(x + travel * 18 - 9, y, z + sin(i * 4) * 0.273, 1.57, 0, 0, max(0.001, scale));
+    const boot = (d: number) => T(0, 0.061 * max(0, d * cos(phase)), 0.254 * d * stride);
+    const left = boot(-1),
+      right = boot(1);
+    // Keep the tops of the leggings inside the coat as the soles travel.
+    const shin = (foot: M, x: number) => multiply(root, segment(at(foot, [x, 0.082, 0]), [x, 0.469, 0]));
+    const arm = (d: number) =>
+      multiply(root, pivot([0.22 * d, 1.04, 0], 0, d * stride * (d > 0 ? 0.241 : 0.622), 0));
+    const blink = still ? 0 : blinkAt(i, time);
+    const gaze = multiply(root, T(0, 1.184 * blink, 0, 0, 0, 0, 1, 1 - 0.91 * blink, 1));
     stage.draw(
       'realm/pilgrim',
-      (s) => {
-        s.cylinder([0, 0.78, 0], 0.375, 0.81, 0xd16c30, Mat.Cloth, 7, 0.213);
-        s.oval([0, 1.27, 0.037], [0.236, 0.276, 0.245], 0xf3cb95, Mat.Cloth, 8, 4);
-        s.box([0, 0.898, -0.287], [0.456, 0.575, 0.311], 0x4b2f28, Mat.Leather, 0.041);
-        s.rod([0.33, 0, 0.09], [0.315, 1.52, 0.11], 0.036, 0x714431, Mat.Wood);
-      },
+      pilgrim,
       root,
+      0xffffff,
+      1,
+      'opaque',
+      [
+        root,
+        multiply(root, left),
+        multiply(root, right),
+        gaze,
+        arm(1),
+        arm(-1),
+        shin(left, -0.133),
+        shin(right, 0.133),
+      ],
+      0,
     );
-    for (const d of [-1, 1])
-      stage.draw(
-        'realm/pilgrim-boot',
-        (s) => s.rod(O, [0, -0.486, 0], 0.09, 0x352031, Mat.Leather),
-        multiply(root, T(0.133 * d, 0.469, 0, 0, d * stride * 0.677)),
-      );
   }
 }

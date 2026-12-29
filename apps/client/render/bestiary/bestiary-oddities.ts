@@ -1,3 +1,4 @@
+import { plume, setting } from '../core/relief';
 import { type Sculpt, T, PI, TAU, Mat, sides, sin, cos, abs, tint } from '../core/sculpt';
 import {
   Joint as J,
@@ -83,90 +84,7 @@ export function burrower(s: Sculpt) {
         });
     }
   }
-  s.bind(J.head, () => {
-    form(
-      s,
-      [
-        [1.138, 0.274, 0.32, 0, 0.146],
-        [1.344, 0.434, 0.477, 0, 0.156],
-        [1.582, 0.404, 0.456, 0, 0.147],
-        [1.734, 0.267, 0.343, 0, 0.091],
-        [1.824, 0.103, 0.119],
-        [1.836, 0, 0],
-      ],
-      chitin,
-      Mat.Skin,
-      16,
-      carapace,
-    );
-    for (const d of sides) {
-      for (let i = 0; i < 3; i++) {
-        const x = 0.102 + 0.113 * i,
-          y = 1.438 + 0.038 * i,
-          z = 0.614 - 0.018 * i - 0.032 * i * i;
-        fieryEye(s, [d * x, y, z], 0.062 - 0.011 * i, 0.045 - 0.009 * i, d, fire, 0.271, 0.247 + i * 0.322);
-      }
-      sweep(
-        s,
-        [
-          [d * 0.023, 1.467, 0.644, 0.036],
-          [d * 0.167, 1.549, 0.586, 0.064],
-          [d * 0.321, 1.655, 0.392, 0.086],
-          [d * 0.418, 1.813, 0.147, 0],
-        ],
-        carapace,
-        Mat.Stone,
-        10,
-        ochre,
-      );
-      sweep(
-        s,
-        [
-          [d * 0.311, 1.235, 0.397, 0.121],
-          [d * 0.406, 1.191, 0.611, 0.124],
-          [d * 0.373, 1.22, 0.796, 0.086],
-          [d * 0.241, 1.381, 0.858, 0.052],
-          [d * 0.197, 1.553, 0.833, 0],
-        ],
-        chitin,
-        Mat.Stone,
-        10,
-        bone,
-      );
-      if (s.detail) {
-        sweep(
-          s,
-          [
-            [d * 0.197, 1.688, 0.103, 0.037],
-            [d * 0.369, 1.921, -0.033, 0.026],
-            [d * 0.583, 2.053, 0.038, 0.019],
-            [d * 0.703, 2.016, 0.246, 0],
-          ],
-          chitin,
-          Mat.Skin,
-          7,
-          ochre,
-        );
-        for (let k = 0; k < 4; k++) {
-          const x = d * (0.041 + 0.069 * k);
-          fang(s, [x, 1.321, 0.624], [x, 1.261, 0.694], [x * 0.807, 1.208, 0.674], 0.031, bone, ochre);
-        }
-      }
-    }
-    sweep(
-      s,
-      [
-        [0, 1.536, 0.368, 0.121],
-        [0, 1.736, 0.413, 0.094],
-        [0, 1.911, 0.569, 0.041],
-        [0, 2.021, 0.76, 0],
-      ],
-      chitin,
-      Mat.Stone,
-      10,
-      ochre,
-    );
-  });
+  burrowerHead(s);
   for (const [i, d] of sides.entries())
     s.bind(J.arm + i, () => {
       sweep(
@@ -212,6 +130,32 @@ export function burrower(s: Sculpt) {
         );
       }
     });
+}
+export function marquetry(s: Sculpt, base: number, gem: number) {
+  for (const d of sides) {
+    for (const k of sides) {
+      // The corner inlay follows the lid and the painted plank seams.
+      const y = base + (k === 1 ? 0.596 : 0.105);
+      sweep(
+        s,
+        [
+          [d * 0.413, y, 0.487, 0.024],
+          [d * 0.271, y - k * 0.017, 0.491, 0.019],
+          [d * 0.153, base + 0.339 + k * 0.051, 0.497, 0.013],
+          [d * 0.053, base + 0.316, 0.513, 0],
+        ],
+        bronze,
+        Mat.Gilt,
+        7,
+        gold,
+      );
+    }
+    setting(s, [d * 0.338, base + 0.34, 0.483], 0.069, bronze, gem, 4);
+    s.group(T(d * 0.642, base + 0.336, 0, (d * PI) / 2), () => {
+      setting(s, [0, 0, 0], 0.181, bronze, iron, 6);
+      s.group(T(0, -0.077, 0.113, 0, PI / 2), () => s.hoop([0, 0, 0], 0.126, 0.021, gold, Mat.Gilt, 14, 5));
+    });
+  }
 }
 export function falseChest(s: Sculpt, base: number) {
   for (const [i, d] of sides.entries()) {
@@ -329,11 +273,40 @@ export function leech(s: Sculpt) {
       ([x, y, z], a, t) => [x * (1 + 0.051 * sin(a * 8 + t)), y, z],
     );
     for (const d of sides) {
+      if (s.detail) {
+        for (let j = 0; j < 7; j++) {
+          const t = j / 6;
+          const y = 1.432 - 0.589 * t;
+          const x = d * (0.32 - 0.076 * t);
+          plume(
+            s,
+            [x, y, 0.131],
+            [x * 1.63, y + 0.021, 0.113],
+            [x * 1.97, y + 0.279 - 0.31 * t, -0.151],
+            0.083,
+            [d * 0.27, 0.171, 1],
+            purple,
+            j % 2 ? 0xd33c78 : warm,
+            Mat.Gel,
+          );
+        }
+        for (let k = 0; k < 6; k++) {
+          const t = k / 5;
+          s.oval(
+            [d * (0.242 - 0.118 * t), 1.675 + 0.151 * t, 0.176 - 0.175 * t],
+            [0.021, 0.013, 0.022],
+            k % 2 ? warm : 0xf35778,
+            Mat.Gel,
+            6,
+            4,
+          );
+        }
+      }
       for (let j = 0; j < 3; j++) {
         const x = d * (0.112 + j * 0.091),
           y = 1.587 - 0.039 * j,
           z = 0.326 - 0.045 * j;
-        fieryEye(s, [x, y, z], 0.082 - 0.017 * j, 0.054 - 0.012 * j, d, 0xff284f, 0.258, 0.551);
+        fieryEye(s, [x, y, z], 0.082 - 0.017 * j, 0.054 - 0.012 * j, d, 0xff284f, 0.258, 0.551, 0x913965);
       }
       sweep(
         s,
@@ -396,6 +369,99 @@ export function leech(s: Sculpt) {
       }
     });
   });
+  tendrils(s, purple, warm);
+}
+export function wispHeart(s: Sculpt) {
+  s.bind(J.chest, () => {
+    s.oval([0, 1.074, 0], [0.391, 0.441, 0.387], 0x201343, Mat.Metal, 13, 9, true, 0x60437d);
+    if (s.detail) {
+      for (const d of sides) {
+        for (let i = 0; i < 5; i++) {
+          const t = i / 4;
+          plume(
+            s,
+            [d * 0.281, 0.892 + 0.21 * t, 0.216],
+            [d * 0.453, 0.961 + 0.337 * t, 0.204],
+            [d * (0.672 - 0.132 * t), 0.953 + 0.667 * t, 0.121],
+            0.085,
+            [d * 0.171, 0.044, 1],
+            0x53266b,
+            i % 2 ? 0xcc79f2 : gold,
+            Mat.Scale,
+          );
+        }
+        sweep(
+          s,
+          [
+            [0, 1.316, 0.324, 0.012],
+            [d * 0.153, 1.289, 0.346, 0.018],
+            [d * 0.274, 1.179, 0.339, 0.018],
+            [d * 0.306, 1.004, 0.271, 0],
+          ],
+          bronze,
+          Mat.Gilt,
+          7,
+          gold,
+        );
+      }
+      setting(s, [0, 1.335, 0.344], 0.072, gold, 0xff6fcf, 4);
+      setting(s, [0, 0.841, 0.378], 0.052, gold, 0xae94ff, 4);
+    }
+    fieryEye(s, [0, 1.117, 0.414], 0.203, 0.107, 0, 0xff68da);
+    for (const d of sides) {
+      sweep(
+        s,
+        [
+          [0, 0.478, 0.144, 0.011],
+          [d * 0.102, 0.768, 0.362, 0.039],
+          [d * 0.273, 0.956, 0.324, 0.062],
+          [d * 0.314, 1.158, 0.261, 0.046],
+          [d * 0.194, 1.359, 0.321, 0.052],
+          [d * 0.012, 1.492, 0.143, 0.019],
+        ],
+        bronze,
+        Mat.Brass,
+        8,
+        gold,
+      );
+      sweep(
+        s,
+        [
+          [0, 0.518, 0.039, 0.037],
+          [d * 0.218, 0.784, 0.129, 0.079],
+          [d * 0.387, 1.051, 0.111, 0.065],
+          [d * 0.481, 1.436, 0.034, 0.049],
+          [d * 0.348, 1.74, 0.184, 0],
+        ],
+        iron,
+        Mat.Metal,
+        10,
+        edge,
+      );
+      if (s.detail)
+        for (let i = 0; i < 5; i++) {
+          const t = i * 0.21;
+          sweep(
+            s,
+            [
+              [d * 0.319, 0.937 + 0.143 * t, 0.096, 0.065],
+              [d * (0.391 + 0.023 * i), 1.004 + 0.278 * t, 0.011, 0.071],
+              [d * (0.511 + 0.026 * i), 1.084 + 0.329 * t, -0.116, 0.043],
+              [d * (0.671 + 0.028 * i), 1.316 + 0.183 * t, -0.126, 0],
+            ],
+            steel,
+            Mat.Metal,
+            8,
+            edge,
+          );
+        }
+    }
+    s.crystal([0, 1.597, 0.146], 0.076, 0.496, 0xb6edff, Mat.Crystal);
+    s.crystal([0, 0.409, 0.097], 0.103, 0.694, 0xbc6ee9, Mat.Crystal);
+  });
+}
+
+function tendrils(s: Sculpt, purple: number, warm: number) {
   for (const [i, d] of sides.entries()) {
     s.bind(J.arm + i, () => {
       sweep(
@@ -449,59 +515,130 @@ export function leech(s: Sculpt) {
     });
   }
 }
-export function wispHeart(s: Sculpt) {
-  s.bind(J.chest, () => {
-    s.oval([0, 1.074, 0], [0.391, 0.441, 0.387], 0x201343, Mat.Metal, 13, 9, true, 0x60437d);
-    fieryEye(s, [0, 1.117, 0.414], 0.203, 0.107, 0, 0xff68da);
+
+function burrowerScales(s: Sculpt, d: number) {
+  for (let k = 0; k < 6; k++) {
+    const t = k / 5;
+    const x = d * (0.053 + 0.221 * t);
+    plume(
+      s,
+      [x, 1.566 + 0.064 * t, 0.596 - 0.189 * t],
+      [1.27 * x, 1.759, 0.442 - 0.139 * t],
+      [1.41 * x, 1.842 - 0.102 * t, 0.081 - 0.074 * t],
+      0.047,
+      [d * 0.461, 0.5, 1],
+      chitin,
+      k % 2 ? ochre : carapace,
+      Mat.Scale,
+    );
+    plume(
+      s,
+      [d * 0.225, 1.292 - 0.022 * k, 0.523],
+      [d * (0.361 + 0.022 * t), 1.359 - 0.049 * k, 0.412],
+      [d * (0.514 + 0.061 * t), 1.476 - 0.056 * k, 0.211],
+      0.058,
+      [d * 0.78, 0, 1],
+      chitin,
+      carapace,
+      Mat.Scale,
+    );
+  }
+}
+
+function burrowerHead(s: Sculpt) {
+  s.bind(J.head, () => {
+    form(
+      s,
+      [
+        [1.138, 0.274, 0.32, 0, 0.146],
+        [1.344, 0.434, 0.477, 0, 0.156],
+        [1.582, 0.404, 0.456, 0, 0.147],
+        [1.734, 0.267, 0.343, 0, 0.091],
+        [1.824, 0.103, 0.119],
+        [1.836, 0, 0],
+      ],
+      chitin,
+      Mat.Skin,
+      16,
+      carapace,
+    );
     for (const d of sides) {
+      if (s.detail) burrowerScales(s, d);
+      for (let i = 0; i < 3; i++) {
+        const x = 0.102 + 0.113 * i,
+          y = 1.438 + 0.038 * i,
+          z = 0.614 - 0.018 * i - 0.032 * i * i;
+        fieryEye(
+          s,
+          [d * x, y, z],
+          0.062 - 0.011 * i,
+          0.045 - 0.009 * i,
+          d,
+          fire,
+          0.271,
+          0.247 + i * 0.322,
+          chitin,
+        );
+      }
       sweep(
         s,
         [
-          [0, 0.478, 0.144, 0.011],
-          [d * 0.102, 0.768, 0.362, 0.039],
-          [d * 0.273, 0.956, 0.324, 0.062],
-          [d * 0.314, 1.158, 0.261, 0.046],
-          [d * 0.194, 1.359, 0.321, 0.052],
-          [d * 0.012, 1.492, 0.143, 0.019],
+          [d * 0.023, 1.467, 0.644, 0.036],
+          [d * 0.167, 1.549, 0.586, 0.064],
+          [d * 0.321, 1.655, 0.392, 0.086],
+          [d * 0.418, 1.813, 0.147, 0],
         ],
-        bronze,
-        Mat.Brass,
-        8,
-        gold,
-      );
-      sweep(
-        s,
-        [
-          [0, 0.518, 0.039, 0.037],
-          [d * 0.218, 0.784, 0.129, 0.079],
-          [d * 0.387, 1.051, 0.111, 0.065],
-          [d * 0.481, 1.436, 0.034, 0.049],
-          [d * 0.348, 1.74, 0.184, 0],
-        ],
-        iron,
-        Mat.Metal,
+        carapace,
+        Mat.Stone,
         10,
-        edge,
+        ochre,
       );
-      if (s.detail)
-        for (let i = 0; i < 5; i++) {
-          const t = i * 0.21;
-          sweep(
-            s,
-            [
-              [d * 0.319, 0.937 + 0.143 * t, 0.096, 0.065],
-              [d * (0.391 + 0.023 * i), 1.004 + 0.278 * t, 0.011, 0.071],
-              [d * (0.511 + 0.026 * i), 1.084 + 0.329 * t, -0.116, 0.043],
-              [d * (0.671 + 0.028 * i), 1.316 + 0.183 * t, -0.126, 0],
-            ],
-            steel,
-            Mat.Metal,
-            8,
-            edge,
-          );
+      sweep(
+        s,
+        [
+          [d * 0.311, 1.235, 0.397, 0.121],
+          [d * 0.406, 1.191, 0.611, 0.124],
+          [d * 0.373, 1.22, 0.796, 0.086],
+          [d * 0.241, 1.381, 0.858, 0.052],
+          [d * 0.197, 1.553, 0.833, 0],
+        ],
+        chitin,
+        Mat.Stone,
+        10,
+        bone,
+      );
+      if (s.detail) {
+        sweep(
+          s,
+          [
+            [d * 0.197, 1.688, 0.103, 0.037],
+            [d * 0.369, 1.921, -0.033, 0.026],
+            [d * 0.583, 2.053, 0.038, 0.019],
+            [d * 0.703, 2.016, 0.246, 0],
+          ],
+          chitin,
+          Mat.Skin,
+          7,
+          ochre,
+        );
+        for (let k = 0; k < 4; k++) {
+          const x = d * (0.041 + 0.069 * k);
+          fang(s, [x, 1.321, 0.624], [x, 1.261, 0.694], [x * 0.807, 1.208, 0.674], 0.031, bone, ochre);
         }
+      }
     }
-    s.crystal([0, 1.597, 0.146], 0.076, 0.496, 0xb6edff, Mat.Crystal);
-    s.crystal([0, 0.409, 0.097], 0.103, 0.694, 0xbc6ee9, Mat.Crystal);
+    sweep(
+      s,
+      [
+        [0, 1.536, 0.368, 0.121],
+        [0, 1.736, 0.413, 0.094],
+        [0, 1.911, 0.569, 0.041],
+        [0, 2.021, 0.76, 0],
+      ],
+      chitin,
+      Mat.Stone,
+      10,
+      ochre,
+    );
   });
 }

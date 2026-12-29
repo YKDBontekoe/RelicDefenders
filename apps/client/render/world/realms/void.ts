@@ -1,3 +1,5 @@
+import { blinkAt } from '../../core/blink';
+import { plume } from '../../core/relief';
 import { RegionId } from '../../../../../packages/content/ids';
 import { type V, type Sculpt, T, O, Mat, PI, TAU, sin, cos, sides, random, lerp } from '../../core/sculpt';
 import { regions, NIGHT } from '../regions';
@@ -141,6 +143,8 @@ function watcher(land: Landscape) {
   const { stage, lens } = land;
   const alpha = pulse(age, 1);
   const y = -5.4 + 5.33 * alpha;
+  const shut = land.still ? 0 : blinkAt(1, land.time * 0.763);
+  const root = T(5.2, y, 18);
   stage.draw(
     'realm/watcher',
     (s) => {
@@ -148,16 +152,36 @@ function watcher(land: Landscape) {
       for (const d of sides) {
         s.rod([d * 2.71, 2.271, 0], [d * 8.116, 7.964, -0.87], 1.461, 0x281743, Mat.Stone, 0.064);
         s.oval([d * 4.96, -5.37, 0.17], [4.461, 4.778, 3.02], deep, Mat.Stone, 13, 7);
-        s.oval([d * 1.391, 0.34, -3.201], [0.613, 0.377, 0.392], 0xff91df, Mat.Light, 9, 5);
+        s.bind(1, () => {
+          s.oval([d * 1.391, 0.34, -3.201], [0.613, 0.377, 0.392], 0xff91df, Mat.Light, 9, 5);
+          s.oval([d * 1.374, 0.34, -3.566], [0.122, 0.271, 0.063], 0x351134, Mat.Cornea, 7, 4);
+        });
+        for (let j = 0; j < 4; j++) {
+          const x = d * (1.021 + j * 0.448);
+          plume(
+            s,
+            [x, 1.015, -3.135 + 0.21 * j],
+            [x * 1.342, 2.489, -3.61 + j * 0.285],
+            [x * 1.817, 4.876 - j * 0.358, -2.116],
+            0.461,
+            [0, 0, -1],
+            deep,
+            0x793f96,
+            Mat.Scale,
+          );
+        }
       }
       s.crystal([0, 2.27, -3.24], 0.723, 2.523, lilac, Mat.Light);
     },
-    T(5.2, y, 18),
+    root,
     0xffffff,
     alpha * 0.92,
     'translucent',
+    [root, T(5.2, y + 0.305 * shut, 18, 0, 0, 0, 1, 1 - 0.896 * shut, 1)],
+    0,
   );
-  for (const d of sides) halo(stage, lens, [5.2 + d * 1.39, y + 0.34, 14.61], 2.96, 0xff86d8, alpha * 0.661);
+  for (const d of sides)
+    halo(stage, lens, [5.2 + d * 1.39, y + 0.34, 14.61], 2.96, 0xff86d8, alpha * 0.661 * (1 - shut));
 }
 
 export const voidRealm: Realm = {

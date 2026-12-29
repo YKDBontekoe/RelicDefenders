@@ -1,5 +1,21 @@
+import { blinkAt } from '../../core/blink';
 import { brass, wood } from '../../actors/weapons';
-import { type V, type Sculpt, Mat, O, PI, TAU, sin, cos, T, sides, clamp, random } from '../../core/sculpt';
+import {
+  type V,
+  type Sculpt,
+  Mat,
+  O,
+  PI,
+  TAU,
+  sin,
+  cos,
+  T,
+  sides,
+  clamp,
+  random,
+  pivot,
+  multiply,
+} from '../../core/sculpt';
 import { DAY } from '../../core/pipeline';
 import { halo, lantern, line } from '../ambient';
 import { banner, boulder, oak, tuft } from '../landscape';
@@ -147,6 +163,36 @@ function bell(land: Landscape) {
   }
 }
 
+// A single instanced bird, including two wing hinges. Narrow swept
+// primaries and the fork in the tail remain legible across the valley.
+function swallow(s: Sculpt) {
+  const mantle = 0x20314c;
+  const breast = 0xefc99b;
+  s.oval([0, 0.038, -0.032], [0.153, 0.141, 0.342], breast, Mat.Distant, 8, 5, true, mantle);
+  s.oval([0, 0.116, 0.197], [0.137, 0.129, 0.146], 0xba522d, Mat.Distant, 8, 5, true, mantle);
+  s.rod([0, 0.098, 0.309], [0, 0.091, 0.461], 0.057, 0x331e24, Mat.Distant, 0.002, 5);
+  for (const d of sides) {
+    s.tri([0, 0.01, -0.182], [d * 0.117, 0.017, -0.18], [d * 0.276, 0.042, -0.831], mantle, Mat.Distant);
+    s.bind(3, () => s.oval([d * 0.09, 0.145, 0.286], [0.029, 0.031, 0.026], 0x151323, Mat.Distant, 5, 3));
+    s.bind(d < 0 ? 1 : 2, () => {
+      s.patch(
+        5,
+        3,
+        (u, v) => {
+          const lift = sin(PI * u);
+          return [
+            d * (0.058 + 1.123 * u),
+            0.087 + 0.166 * lift - 0.085 * v,
+            0.193 + 0.121 * lift - 0.571 * u * u - v * (0.386 + 0.293 * lift) * (1 - u ** 2),
+          ];
+        },
+        (u, v) => (v > 0.6 && u < 0.7 ? 0x51637e : mantle),
+        Mat.Distant,
+      );
+    });
+  }
+}
+
 function swallows(land: Landscape) {
   const { stage, time, still, reaction, low } = land;
   const rare = occasion(land, 43, 9, 920);
@@ -156,18 +202,38 @@ function swallows(land: Landscape) {
     const spread = (1 - (1 - startle) ** 2) * (1 - j * 0.013);
     const x = d * (0.822 + spread * (4 + j * 0.61));
     const y = 0.883 + spread * (1.71 + 0.22 * j) + 0.23 * sin(PI * startle);
-    const wing = spread > 0 ? 1.12 * sin(17.5 * time + j) : 0.041;
     const size = (j % 3 === 0 ? 0.112 : 0.087) * (1 - 0.49 * spread);
-    for (const side of sides)
-      stage.draw(
-        'realm/swallow',
-        (s) => {
-          s.tri(O, [1.27, 0.43, 0.438], [0.546, -0.16, 0.39], 0x252237, Mat.Distant);
-          s.tri(O, [0.546, -0.16, 0.39], [0.068, -0.12, 0.754], 0x422e42, Mat.Distant);
-        },
-        T(x, y, -0.786 + j * 0.128 + spread * (2 + 0.583 * j), side < 0 ? PI : 0, 0, wing, size),
-        rare >= 0 ? 0xffbe5b : 0xffffff,
+    const flap = clamp(spread * 4);
+    const beat = 17.5 * time + j * 1.019;
+    const wing = (0.166 + 0.824 * sin(beat) - 0.073 * sin(2 * beat)) * flap;
+    const turn = reaction ? Math.tanh((2 - reaction.age) * 4) * flap : 0;
+    const roll = d * 0.421 * flap * cos(j + spread * PI);
+    const root = T(
+      x,
+      y,
+      -0.786 + j * 0.128 + spread * (2 + 0.583 * j),
+      d * 0.891 + PI * 0.5 * (1 - turn),
+      -0.243 * turn,
+      roll,
+      size,
+    );
+    const flight = (side: number) =>
+      multiply(
+        root,
+        pivot([side * 0.072, 0.079, 0], side * (1.281 - 1.11 * flap), 0, side * (wing - 0.461 * (1 - flap))),
       );
+    const blink = still ? 0 : blinkAt(j, time);
+    const eye = multiply(root, T(0, 0.131 * blink, 0, 0, 0, 0, 1, 1 - 0.903 * blink, 1));
+    stage.draw(
+      'realm/swallow',
+      swallow,
+      root,
+      rare >= 0 ? 0xffbe5b : 0xffffff,
+      1,
+      'opaque',
+      [root, flight(-1), flight(1), eye],
+      0,
+    );
   }
 }
 

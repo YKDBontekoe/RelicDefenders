@@ -39,6 +39,8 @@ import { classes, weapons } from '../../../../packages/content';
 import { defaultAppearance } from '../../../../packages/progression/catalog';
 import type { Hero } from '../../../../packages/sim/types';
 import { drawWeapon, muzzle, elements, shield, magazineOffset, stringGrip } from './weapons';
+import { Bearing, carriage } from './hero-motion';
+import { expressionKeys, lowerLip, eyePose } from './faces';
 import { footCycle, type Traversal } from './locomotion';
 import { contact } from '../world/ambient';
 import { type AttackPose, clearFloor, meleePose } from './melee-motion';
@@ -97,6 +99,19 @@ export function joint(a: V, b: V, pole: V, l1: number, l2: number): V {
   const bend = unit(sub(pole, scale(axis, dot(pole, axis))));
   return sum(sum(a, scale(axis, offset)), scale(bend, sqrt(max(0.0021, l1 * l1 - offset * offset))));
 }
+/** Gather the top of the trouser leg under the belt when the knee rises.
+ * The knee, boot and measured stride remain on the original IK solution. */
+function trouserLeg(hip: V, knee: V) {
+  const leg = segment(hip, knee);
+  const flex = clamp((0.386 + leg[5]) * 4.12);
+  const gather = 0.092 * flex * sqrt(flex);
+  leg[7] -= gather;
+  leg[5] += gather;
+  leg[4] *= 1 - 0.363 * flex;
+  leg[6] *= 1 - 0.363 * flex;
+  return leg;
+}
+
 interface Pose {
   weapon: M;
   offhand: V;
@@ -215,7 +230,7 @@ function hold(
     weapon = T(0.38, 0.092, 0.221, -0.13, id === WeaponId.Hammer ? 0.36 : 0.52, -0.47, 0.812);
     if (heavyMelee.includes(id)) {
       if (id === WeaponId.Greatsword)
-        weapon = T(0.282, 0.063 + 0.035 * lift, 0.323, -0.228 + 0.117 * lift, -0.258, PI + 0.148, 0.783);
+        weapon = T(0.255, 0.063 + 0.035 * lift, 0.323, -0.228 + 0.117 * lift, -0.258, PI + 0.106, 0.783);
       if (id === WeaponId.Scythe)
         weapon = T(
           0.386 - 0.021 * lift,
@@ -317,6 +332,7 @@ class Gait {
   gait = 0;
   stride = 0;
   still = 0;
+  readonly bearing = new Bearing();
   breath = 0;
   bob = 0;
   across = 0;
@@ -342,8 +358,12 @@ class Gait {
     this.gait = action.step ?? t * 8;
     this.stride = -sin(this.gait) * this.speed * this.ground;
     this.still = 1 - this.motion;
-    this.breath = sin(t * 2.39 + id * 0.349) * this.still;
-    this.bob = this.breath * 0.007 + (0.012 - 0.028 * cos(this.gait * 2)) * this.speed * this.ground;
+    this.bearing.sample(id, action, this.stride, this.ground, this.still);
+    this.breath = this.bearing.breath;
+    // Brief compression just after contact, followed by a longer rise.
+    const beat = this.gait * 2 - 0.27;
+    const step = carriage(id).step * (0.32 - cos(beat) - 0.19 * cos(beat * 2));
+    this.bob = this.breath * 0.008 + step * this.speed * this.ground - this.bearing.drop;
     const turn = action.sidestep ?? 0;
     this.across = sin(turn);
     this.along = cos(turn);
@@ -506,7 +526,7 @@ class HeroRig {
     this.balance(id, idle, action, gesture);
     const hips = this.pelvis(id, t, action, gesture);
     const torso = this.chest(id, t, a, action, gesture, hips);
-    const head = this.face(id, t, action, gesture, torso, headScale);
+    const head = this.face(id, gesture, torso, headScale);
     this.matrices = [];
     this.set(J.torso, torso);
     this.set(J.head, head);
@@ -518,19 +538,14 @@ class HeroRig {
     for (const side of sides) {
       const l = side < 0;
       const knee = this.leg(id, action, stage, hips, side, l);
-      if (id === ClassId.Arcanist || id === ClassId.Reaper) {
-        // Project the leading knee into the belt frame. The front panel
-        // can lift off the thigh without dragging the entire hem forward.
-        const leg = sub(knee, position(hips));
-        const forward = dot(leg, vector(hips, [0, 0, 1]));
-        const drop = dot(leg, vector(hips, [0, -1, 0]));
-        lift = max(lift, Math.atan2(forward - 0.106, max(0.08, drop)));
+      if (hemLength[id] || id === ClassId.Vanguard) {
+        lift = max(lift, this.panel(id, hips, side, knee));
       }
       this.arm(id, t, action, torso, side, l);
     }
     if (id === ClassId.Arcanist || id === ClassId.Reaper) {
       const fold = min(1, (this.posture.hipY - 0.046) / 0.52);
-      const swing = around([0, 0, 0.146], 0, -min(1.02, lift));
+      const swing = around([0, 0, 0.146], 0, -min(1.23, lift));
       this.set(J.tabard, multiply(hips, multiply(swing, T(0, 0, 0, 0, 0, 0, 1, fold, 1))));
     }
     return this.submit(stage, hero, action, id, t, a, torso);
@@ -543,8 +558,9 @@ class HeroRig {
     const poseShift = action.battle ? 0 : ([0, -0.041, 0.051, 0.097][idle] ?? 0);
     const readyLean =
       (release?.[2] ?? 0) * lift +
-      0.121 * air * rise +
-      0.188 * landing +
+      this.steps.bearing.lean +
+      0.155 * air * rise +
+      0.224 * landing +
       0.052 * speed +
       0.108 * run +
       (cut?.lean ?? -kick * 0.034) -
@@ -561,7 +577,7 @@ class HeroRig {
     this.posture.lean = mix(lean, 0.49, this.steps.curl);
   }
   private pelvis(id: number, t: number, action: ActionPose, gesture: Gesture | undefined) {
-    const { fall, dash, slide, air, landing, bank, ground, speed, motion, gait, stride, still, bob, pivot } =
+    const { fall, dash, slide, air, landing, bank, ground, speed, motion, gait, stride, bob, pivot } =
       this.steps;
     const { lowered, cut, release, lift } = this.equipment;
     const { stanceWeight } = this.posture;
@@ -579,7 +595,7 @@ class HeroRig {
       ? 0
       : cos(gait) * speed * ground * 0.038 +
         0.039 * bank +
-        0.017 * still * sin(1.76 * t) +
+        this.steps.bearing.shift +
         hipShift * stanceWeight +
         (gesture?.lean ?? 0);
     const drive =
@@ -596,7 +612,7 @@ class HeroRig {
     return hips;
   }
   private chest(id: number, t: number, a: Outfit, action: ActionPose, gesture: Gesture | undefined, hips: M) {
-    const { fall, dash, slide, bank, stride, breath, across, pivot } = this.steps;
+    const { fall, dash, slide, bank, breath, across, pivot } = this.steps;
     const { weapon, handle, ranged, lowered, cut, release, lift } = this.equipment;
     const { stanceWeight, poseShift, lean } = this.posture;
     const [, , hipTurn, spine, hipShift] = stance[id];
@@ -612,7 +628,7 @@ class HeroRig {
     const yaw =
       (ranged && action.battle ? -hipTurn : spine) * stanceWeight +
       (release?.[1] ?? 0) * lift +
-      0.177 * stride +
+      this.steps.bearing.twist +
       twist * (1 - lowered * 0.84) +
       (cut ? cut.chest - cut.hips : 0);
     const torso = multiply(
@@ -627,8 +643,8 @@ class HeroRig {
           ? 0.271
           : -0.11 * bank -
               0.31 * across * dash +
-              0.204 * across * slide -
-              0.054 * stride -
+              0.204 * across * slide +
+              this.steps.bearing.roll -
               1.36 * hipShift * stanceWeight +
               (cut?.roll ?? 0),
       ),
@@ -638,14 +654,7 @@ class HeroRig {
     this.posture.yaw = yaw;
     return torso;
   }
-  private face(
-    id: number,
-    t: number,
-    action: ActionPose,
-    gesture: Gesture | undefined,
-    torso: M,
-    headScale: number,
-  ) {
+  private face(id: number, gesture: Gesture | undefined, torso: M, headScale: number) {
     const { width, height } = this;
     const { fall, breath } = this.steps;
     const { pitch, aiming, cut } = this.equipment;
@@ -660,20 +669,40 @@ class HeroRig {
         -yaw * 0.859 -
           hipTurn * stanceWeight -
           (cut?.hips ?? 0) +
-          mix(0.098, 0.023, action.ready ?? Number(aiming)) * sin(t * 0.838 + id) +
+          this.steps.bearing.look * (aiming ? 0.22 : 1) +
           (gesture?.look ?? 0),
         mix(
           -0.43 * pitch - 0.018 * breath - 0.674 * lean + (gesture?.dip ?? 0) + (gesture?.nod ?? 0) * 0.137,
           0.233,
           this.steps.curl,
         ),
-        fall ? 0.15 : -0.017 * sin(t * 1.84) + (gesture?.look ?? 0) * 0.15 - (cut?.roll ?? 0) * 0.62,
+        fall ? 0.15 : this.steps.bearing.follow + (gesture?.look ?? 0) * 0.15 - (cut?.roll ?? 0) * 0.62,
         headScale / width,
         headScale / (0.5 + 0.5 * height),
         headScale,
       ),
     );
     return head;
+  }
+  private expression(action: ActionPose, gesture: Gesture | undefined, head: M) {
+    const { blink, dart, effort, breath } = this.steps.bearing;
+    const close = max(blink, effort * 0.23);
+    const dx = 0.00152 * (gesture?.glance ?? 0) + 0.00139 * dart;
+    const dy = -0.00152 * (gesture?.dip ?? 0) + 0.00027 * breath;
+    const eyes = eyePose(head, close, dx, dy);
+    this.set(J.eyes, eyes.lower);
+    this.set(expressionKeys.blink, eyes.upper);
+    this.set(J.pupils, eyes.gaze);
+    if (action.detail === 0) return;
+    const lift = (gesture?.lift ?? 0) + 0.67 * (gesture?.nod ?? 0);
+    for (const side of sides) {
+      const roll = side * (0.124 * effort - 0.055 * lift);
+      const high =
+        0.004 * lift + 0.0011 * breath - 0.0026 * effort - 0.0014 * blink + max(0, side * dart) * 0.0019;
+      const brow = T(0, high - roll * side * 0.034, 0.00048 * lift, 0, 0, roll);
+      this.set(side < 0 ? expressionKeys.left : expressionKeys.right, multiply(head, brow));
+    }
+    this.set(lowerLip, multiply(head, T(0, -0.0017 * effort + 0.00038 * breath, 0.00038 * effort)));
   }
   private costume(
     id: number,
@@ -686,21 +715,27 @@ class HeroRig {
   ) {
     const { speed, stride, breath } = this.steps;
     const { hipY } = this.posture;
-    const blink = gesture?.still ? 0 : clamp(1 - abs(((t + id * 0.441) % 4.457) - 3.63) / 0.113);
-    const eyelids = multiply(head, T(0, 0.001 * blink, 0, 0, 0, 0, 1, 1 - 0.944 * blink, 1));
-    this.set(J.eyes, eyelids);
-    if (action.detail === 2) {
-      const dx = 0.0028 * (gesture?.glance ?? 0);
-      const dy = -0.0023 * (gesture?.dip ?? 0);
-      this.set(J.pupils, multiply(eyelids, T(dx, dy, 0)));
-    }
+    this.expression(action, gesture, head);
     this.set(J.belt, hips);
     const hem = hemLength[id];
     if (hem) {
       const fold = min(1, (hipY - 0.054) / hem);
       this.set(
         J.skirt,
-        multiply(hips, T(0, 0, 0, 0.074 * stride, 0.093 * speed, 0, 1, fold, 1 + 0.32 * (1 - fold))),
+        multiply(
+          hips,
+          T(
+            0,
+            0,
+            0,
+            0.064 * stride - 0.163 * this.steps.bank,
+            0.138 * speed,
+            0.029 * stride,
+            1,
+            fold,
+            1 + 0.32 * (1 - fold),
+          ),
+        ),
       );
     }
     // A shoulder-height orbit repeatedly occludes the face in the roster. Keep
@@ -712,8 +747,35 @@ class HeroRig {
           ? T(0, 0.146, -0.032, t * 1.09 + 0.723)
           : T(0, 0.461, 0, t * 1.09);
     this.set(J.device, multiply(torso, device));
-    const tailSwing = 0.334 * sin(t * 2.47) + 0.116 * sin(t * 3.114 + 0.421) - 0.135 * stride;
+    const tailSwing =
+      0.334 * sin(t * 2.47) + 0.116 * sin(t * 3.114 + 0.421) - 0.241 * stride + 0.337 * this.steps.bank;
     this.set(J.tail, multiply(hips, T(0, 0, 0, tailSwing, 0.092 * breath + 0.14 * speed)));
+  }
+  private panel(id: number, hips: M, side: number, knee: V) {
+    // Resolve the bend in the belt's frame. Only the leading leg lifts
+    // the tabard, while the coat can drape around each leg independently.
+    const leg = sub(knee, at(hips, [side * 0.091, 0, 0]));
+    const forward = dot(leg, vector(hips, [0, 0, 1]));
+    const out = side * dot(leg, vector(hips, [1, 0, 0]));
+    const drop = max(0.08, -dot(leg, vector(hips, [0, 1, 0])));
+    const key = side < 0 ? J.panelL : J.panelR;
+    if (id === ClassId.Vanguard) {
+      // Pivot at the leading corner of the hip plate. Its upper lip
+      // slides under the belt instead of crossing the buckle on high steps.
+      const swing = around(
+        [side * 0.159, 0, 0.101 * clamp(forward * 4.2, -1, 1)],
+        0,
+        -0.691 * Math.atan2(forward, drop),
+        side * clamp(Math.atan2(out, drop), -0.08, 0.43),
+      );
+      this.set(key, multiply(hips, swing));
+    } else {
+      const spread = 1 + clamp(0.83 * out + 0.227 * abs(forward) - 0.036, 0, 0.266);
+      // Scaling from the centre keeps both rows along the back seam
+      // coincident, even while one side billows around a leading knee.
+      this.matrices[key] = multiply(this.matrices[J.skirt], T(0, 0, 0, 0, 0, 0, spread, 1, 1));
+    }
+    return Math.atan2(forward - 0.052, drop);
   }
   private leg(id: number, action: ActionPose, stage: Stage, hips: M, side: number, l: boolean) {
     const { width } = this;
@@ -791,7 +853,7 @@ class HeroRig {
       ankle[1] += back + dy * (0.055 / 0.204) + abs(dy) * 0.089;
     }
     const knee = joint(hip, ankle, [sin(pivot) + side * 0.267, 0, cos(pivot)], 0.432, 0.421);
-    this.set(l ? J.thighL : J.thighR, segment(hip, knee));
+    this.set(l ? J.thighL : J.thighR, trouserLeg(hip, knee));
     this.set(l ? J.shinL : J.shinR, segment(knee, ankle));
     const socket = l ? J.footL : J.footR;
     this.set(
@@ -1021,7 +1083,12 @@ class Hands {
       // The archer grips the bow on the left in battle and on the right
       // in the roster. Only the free hand leaves the equipment.
       const salute = a.celebration === 0;
-      const raise: V = salute ? [0.14, 0.694, 0.121] : [0.416, 0.902, 0.13];
+      const pump = sin(t * 4 - 0.4);
+      const raise: V = salute
+        ? [0.131, 0.686, 0.136]
+        : a.celebration === 1
+          ? [0.346 + 0.083 * pump, 0.829 + 0.131 * pump, 0.214]
+          : [0.519, 0.865, 0.091];
       if (bowInLeft) right = lerp(right, raise, cheer);
       else left = lerp(left, [-raise[0], raise[1], raise[2]], cheer);
     }

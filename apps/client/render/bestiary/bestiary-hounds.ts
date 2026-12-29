@@ -1,3 +1,4 @@
+import { plume, setting } from '../core/relief';
 import { EnemyId, BossId } from '../../../../packages/content/ids';
 import { type Sculpt, type V, T, O, PI, TAU, Mat, sides, sin, cos, abs, lerp, tint } from '../core/sculpt';
 import {
@@ -384,6 +385,58 @@ function body(s: Sculpt, breed: Breed) {
     }
   });
 }
+function facets(s: Sculpt) {
+  // A quartz plate grows along the brow and splits into stepped facets at
+  // the snout. Leave a channel between the crystal seams and all six eyes.
+  for (const d of sides) {
+    for (let i = 0; i < 6; i++) {
+      const t = i / 5,
+        y = 1.126 + 0.09 * t;
+      plume(
+        s,
+        [d * (0.153 + 0.021 * t), y, 1.309],
+        [d * (0.199 + 0.157 * t), y + 0.041, 1.304 - 0.109 * t],
+        [d * (0.359 + 0.134 * t), y + 0.032, 1.195 - 0.332 * t],
+        0.061,
+        [d * 0.359, 0.623, 1],
+        hide.maw,
+        i % 2 ? purple : 0x9d6ccd,
+        Mat.Scale,
+      );
+    }
+    for (let j = 0; j < 4; j++) {
+      const k = j / 3;
+      plume(
+        s,
+        [d * 0.298, 1.203 - 0.099 * k, 1.004],
+        [d * 0.448, 1.238 - 0.106 * k, 0.872],
+        [d * (0.597 + 0.036 * k), 1.144 - 0.216 * k, 0.602],
+        0.083,
+        [d, 0, 0.56],
+        hide.maw,
+        j === 2 ? frost : purple,
+        Mat.Scale,
+      );
+    }
+    sweep(
+      s,
+      [
+        [d * 0.051, 1.256, 1.331, 0.008],
+        [d * 0.088, 1.283, 1.322, 0.019],
+        [d * 0.131, 1.305, 1.281, 0.007],
+      ],
+      black,
+      Mat.Stone,
+      8,
+      purple,
+    );
+    for (let j = 0; j < 3; j++)
+      s.group(T(d * (0.047 + 0.033 * j), 1.331 + 0.055 * j, 1.243 - 0.064 * j, 0, 0.49, -d * 0.67), () =>
+        s.crystal([0, 0.056, 0], 0.043, 0.197, j === 0 ? glow : purple, Mat.Crystal, 5),
+      );
+  }
+}
+
 function maw(s: Sculpt) {
   s.bind(J.head, () => {
     sweep(
@@ -402,10 +455,11 @@ function maw(s: Sculpt) {
       0x765390,
       [0, 1, 0],
     );
+    if (s.detail) facets(s);
     for (const d of sides) {
       for (const i of [0, 1, 2]) {
-        const p: V = [d * (0.235 + 0.069 * i), 1.359 - 0.031 * i, 1.218 - 0.067 * i];
-        fieryEye(s, p, 0.057 - i * 0.004, 0.027, d, glow, 0.326, 0.473);
+        const p: V = [d * (0.235 + 0.069 * i), 1.354 - 0.031 * i, 1.257 - 0.069 * i];
+        fieryEye(s, p, 0.057 - i * 0.004, 0.029, d, glow, 0.326, 0.473, 0x9457a2);
         s.group(
           T(d * (0.284 + 0.049 * i), 1.429 - 0.095 * i, 0.89, 0.349 * d, -0.673, -d * (0.513 + 0.356 * i)),
           () => s.crystal([0, 0.129, 0], 0.088, 0.632 - 0.041 * i, i === 0 ? glow : frost, Mat.Crystal),
@@ -476,6 +530,58 @@ function maw(s: Sculpt) {
       }
   });
 }
+function ruff(s: Sculpt, small: boolean, m: number, c: number) {
+  const tips = small ? 0xdf4a31 : 0xb97846;
+  for (const d of sides) {
+    for (let j = 0; j < 6; j++) {
+      const t = j / 5;
+      const y = 1.226 - 0.187 * t;
+      plume(
+        s,
+        [d * m * (0.197 + 0.058 * t), y, 1.129 - 0.085 * t],
+        [d * m * (0.357 + 0.028 * t), y + 0.013, 1.08 - 0.148 * t],
+        [d * m * (0.489 + 0.028 * sin(j * 4)), y + 0.048 - 0.182 * t, 0.889 - 0.25 * t],
+        0.06,
+        [d * 0.717, 0.187, 0.931],
+        tint(c, 1.093),
+        j % 3 === 0 ? tips : tint(c, 1.753),
+        Mat.Fur,
+      );
+    }
+    for (let j = 0; j < 4; j++) {
+      const y = 1.265 + 0.057 * j;
+      const x = 0.095 + 0.051 * j;
+      plume(
+        s,
+        [d * m * x, y, 1.196 - 0.081 * j],
+        [d * m * (x + 0.061), y + 0.088, 1.122 - 0.06 * j],
+        [d * m * (x + 0.016), y + 0.171, 0.961 - 0.1 * j],
+        0.042,
+        [d * 0.467, 0.529, 1],
+        c,
+        tips,
+        Mat.Fur,
+      );
+    }
+    // Muzzle pads define the corners of the mouth below the nose.
+    s.oval(
+      [d * 0.081 * m, 1.087, 1.283],
+      [0.116 * m, 0.083, 0.119],
+      tint(c, 0.741),
+      Mat.Fur,
+      10,
+      6,
+      true,
+      tint(c, 1.784),
+    );
+    for (let j = 0; j < 3; j++) {
+      const x = d * (0.107 + 0.034 * j) * m;
+      s.oval([x, 1.087 + 0.011 * cos(j * 3), 1.395 - 0.021 * j], [0.011, 0.008, 0.01], black, Mat.Fur, 5, 3);
+    }
+  }
+  if (!small) setting(s, [0, 1.491, 0.993], 0.066, bronze, fire, 4);
+}
+
 function muzzle(s: Sculpt, small: boolean) {
   const c = small ? hide.runner : hide.siege;
   const m = small ? 0.694 : 1;
@@ -497,115 +603,7 @@ function muzzle(s: Sculpt, small: boolean) {
       tint(c, 1.34),
       [0, 1, 0],
     );
-    for (const d of sides) {
-      fieryEye(s, [d * m * 0.239, 1.293, 1.103], m * 0.089, 0.036, d, small ? ember : fire, 0.298, 0.524);
-      sweep(
-        s,
-        [
-          [d * m * 0.061, 1.317, 1.181, 0.021],
-          [d * m * 0.217, 1.361, 1.103, 0.061],
-          [d * m * 0.319, 1.406, 0.994, 0.069],
-          [d * m * 0.404, 1.485, 0.788, 0],
-        ],
-        tint(c, 0.62),
-        Mat.Fur,
-        8,
-        tint(c, 1.279),
-      );
-      if (s.detail) {
-        for (let j = 0; j < 5; j++) {
-          const x = m * (0.269 + 0.026 * sin(j * 3)),
-            y = 1.337 - 0.081 * j;
-          sweep(
-            s,
-            [
-              [d * x, y, 0.917, 0.091],
-              [d * (x + m * 0.143), y + 0.021, 0.802, 0.089],
-              [d * (x + m * 0.219), y - 0.037, 0.661, 0.068],
-              [d * (x + m * 0.247), y - 0.137, 0.468, 0],
-            ],
-            tint(c, 0.65),
-            Mat.Fur,
-            7,
-            small ? 0xcf402b : 0xa3613b,
-          );
-        }
-      }
-      if (small) {
-        sweep(
-          s,
-          [
-            [d * 0.143, 1.37, 0.759, 0.093, 0.078],
-            [d * 0.199, 1.503, 0.736, 0.117, 0.081],
-            [d * 0.285, 1.641, 0.658, 0.083, 0.056],
-            [d * 0.311, 1.868, 0.583, 0],
-          ],
-          c,
-          Mat.Fur,
-          9,
-          0x2a1325,
-        );
-        sweep(
-          s,
-          [
-            [d * 0.169, 1.432, 0.828, 0.061, 0.041],
-            [d * 0.232, 1.543, 0.793, 0.048, 0.033],
-            [d * 0.307, 1.751, 0.66, 0],
-          ],
-          0xa52929,
-          Mat.Skin,
-          7,
-          ember,
-        );
-      } else {
-        sweep(
-          s,
-          [
-            [d * 0.298, 1.34, 0.619, 0.099],
-            [d * 0.448, 1.444, 0.519, 0.092],
-            [d * 0.529, 1.561, 0.452, 0],
-          ],
-          c,
-          Mat.Fur,
-          9,
-          tint(c, 1.468),
-        );
-        sweep(
-          s,
-          [
-            [d * 0.178, 1.025, 1.071, 0.11],
-            [d * 0.321, 1.071, 1.254, 0.099],
-            [d * 0.472, 1.143, 1.308, 0.086],
-            [d * 0.53, 1.284, 1.283, 0.061],
-            [d * 0.478, 1.442, 1.177, 0],
-          ],
-          0x895639,
-          Mat.Stone,
-          11,
-          bone,
-        );
-        if (s.detail)
-          s.rod(
-            [d * 0.289, 1.063, 1.2],
-            [d * 0.347, 1.081, 1.251],
-            0.114,
-            bronze,
-            Mat.Brass,
-            0.111,
-            10,
-            true,
-          );
-      }
-      fang(
-        s,
-        [d * m * 0.151, 1.038, 1.267],
-        [d * m * 0.174, 0.966, 1.278],
-        [d * m * 0.173, 0.912, 1.246],
-        0.037,
-        bone,
-        ochre,
-      );
-    }
+    cheeks(s, small, m, c);
     if (!small) {
       sweep(
         s,
@@ -635,6 +633,7 @@ function muzzle(s: Sculpt, small: boolean) {
       );
       belt(s, [0, 1.383, 0.734], 0.412, 0.328, 0.04, bronze, Mat.Brass);
     }
+    if (s.detail) ruff(s, small, m, c);
     const n = small ? 0.119 : 0.163;
     s.oval([0, 1.159, 1.367], [n, 0.089, 0.092], black, Mat.Skin, 11, 7, true, 0x4c3434);
     for (const d of sides)
@@ -677,4 +676,107 @@ export function hound(s: Sculpt, breed: Breed) {
   body(s, breed);
   if (breed === 'maw') maw(s);
   else muzzle(s, breed === 'runner');
+}
+
+function cheeks(s: Sculpt, small: boolean, m: number, c: number) {
+  for (const d of sides) {
+    fieryEye(s, [d * m * 0.239, 1.293, 1.103], m * 0.089, 0.036, d, small ? ember : fire, 0.298, 0.524, c);
+    sweep(
+      s,
+      [
+        [d * m * 0.061, 1.317, 1.181, 0.021],
+        [d * m * 0.217, 1.361, 1.103, 0.061],
+        [d * m * 0.319, 1.406, 0.994, 0.069],
+        [d * m * 0.404, 1.485, 0.788, 0],
+      ],
+      tint(c, 0.62),
+      Mat.Fur,
+      8,
+      tint(c, 1.279),
+    );
+    if (s.detail) {
+      for (let j = 0; j < 5; j++) {
+        const x = m * (0.269 + 0.026 * sin(j * 3)),
+          y = 1.337 - 0.081 * j;
+        sweep(
+          s,
+          [
+            [d * x, y, 0.917, 0.091],
+            [d * (x + m * 0.143), y + 0.021, 0.802, 0.089],
+            [d * (x + m * 0.219), y - 0.037, 0.661, 0.068],
+            [d * (x + m * 0.247), y - 0.137, 0.468, 0],
+          ],
+          tint(c, 0.65),
+          Mat.Fur,
+          7,
+          small ? 0xcf402b : 0xa3613b,
+        );
+      }
+    }
+    if (small) {
+      sweep(
+        s,
+        [
+          [d * 0.143, 1.37, 0.759, 0.093, 0.078],
+          [d * 0.199, 1.503, 0.736, 0.117, 0.081],
+          [d * 0.285, 1.641, 0.658, 0.083, 0.056],
+          [d * 0.311, 1.868, 0.583, 0],
+        ],
+        c,
+        Mat.Fur,
+        9,
+        0x2a1325,
+      );
+      sweep(
+        s,
+        [
+          [d * 0.169, 1.432, 0.828, 0.061, 0.041],
+          [d * 0.232, 1.543, 0.793, 0.048, 0.033],
+          [d * 0.307, 1.751, 0.66, 0],
+        ],
+        0xa52929,
+        Mat.Skin,
+        7,
+        ember,
+      );
+    } else {
+      sweep(
+        s,
+        [
+          [d * 0.298, 1.34, 0.619, 0.099],
+          [d * 0.448, 1.444, 0.519, 0.092],
+          [d * 0.529, 1.561, 0.452, 0],
+        ],
+        c,
+        Mat.Fur,
+        9,
+        tint(c, 1.468),
+      );
+      sweep(
+        s,
+        [
+          [d * 0.178, 1.025, 1.071, 0.11],
+          [d * 0.321, 1.071, 1.254, 0.099],
+          [d * 0.472, 1.143, 1.308, 0.086],
+          [d * 0.53, 1.284, 1.283, 0.061],
+          [d * 0.478, 1.442, 1.177, 0],
+        ],
+        0x895639,
+        Mat.Stone,
+        11,
+        bone,
+      );
+      if (s.detail)
+        s.rod([d * 0.289, 1.063, 1.2], [d * 0.347, 1.081, 1.251], 0.114, bronze, Mat.Brass, 0.111, 10, true);
+    }
+    fang(
+      s,
+      [d * m * 0.151, 1.038, 1.267],
+      [d * m * 0.174, 0.966, 1.278],
+      [d * m * 0.173, 0.912, 1.246],
+      0.037,
+      bone,
+      ochre,
+    );
+  }
 }

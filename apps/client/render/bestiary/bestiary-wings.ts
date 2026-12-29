@@ -1,3 +1,4 @@
+import { plume } from '../core/relief';
 import {
   type Sculpt,
   type V,
@@ -53,7 +54,7 @@ function feather(s: Sculpt, a: V, b: V, w: number, base: number, end: number, fa
       [...b, 0, 0],
     ],
     base,
-    Mat.Fur,
+    Mat.Feather,
     6,
     end,
     face,
@@ -70,7 +71,7 @@ function talons(s: Sculpt, bird: boolean, d: number) {
       [d * 0.302, 0.387, -0.173, 0.058],
     ],
     bird ? night : ash,
-    bird ? Mat.Fur : Mat.Skin,
+    bird ? Mat.Feather : Mat.Skin,
     11,
     bird ? sky : flame,
   );
@@ -130,6 +131,24 @@ function talons(s: Sculpt, bird: boolean, d: number) {
     }
 }
 function rocWing(s: Sculpt, d: number) {
+  // Overlapping leading-edge coverts face forward in a level glide.
+  if (s.detail)
+    for (let j = 0; j < 12; j++) {
+      const t = j / 11;
+      const x = d * (0.288 + 0.669 * t),
+        y = 1.233 + 0.183 * t;
+      const z = 0.251 + 0.088 * sin(PI * t);
+      plume(
+        s,
+        [x, y + 0.043, z - 0.082],
+        [x + d * 0.072, y + 0.023, z + 0.061],
+        [x + d * 0.261, y - 0.221 + 0.103 * t, z - 0.07],
+        0.071,
+        [0, -0.133, 1],
+        night,
+        j % 4 === 0 ? 0x9bd5de : sky,
+      );
+    }
   sweep(
     s,
     [
@@ -140,7 +159,7 @@ function rocWing(s: Sculpt, d: number) {
       [d * 1.341, 1.541, -0.244, 0.023],
     ],
     night,
-    Mat.Fur,
+    Mat.Feather,
     12,
     sky,
   );
@@ -174,7 +193,7 @@ function rocWing(s: Sculpt, d: number) {
             [...e, 0.002],
           ],
           sky,
-          Mat.Fur,
+          Mat.Feather,
           4,
           white,
         );
@@ -324,10 +343,51 @@ function wyvernWing(s: Sculpt, d: number) {
     }
   }
 }
-function rocHead(s: Sculpt) {
-  s.oval([0, 1.386, 0.744], [0.266, 0.261, 0.332], 0xac955f, Mat.Fur, 14, 9, true, white);
+function crown(s: Sculpt, bird: boolean) {
   for (const d of sides) {
-    fieryEye(s, [d * 0.162, 1.451, 0.992], 0.071, 0.032, d, frost, 0.314, 0.589);
+    const base = bird ? 0x917349 : ash;
+    const glow = bird ? white : flame;
+    const trim = bird ? sky : flameTip;
+    const material = bird ? Mat.Feather : Mat.Scale;
+    for (let j = 0; j < 5; j++) {
+      const t = j / 4;
+      const x = (0.026 + t * 0.157) * d;
+      const y = 1.559 - 0.031 * t;
+      plume(
+        s,
+        [x, y, 0.896],
+        [x * 1.396, y + 0.117, 0.792],
+        [x * 1.744, y + 0.121 + 0.053 * cos(j * 1.07), 0.527],
+        0.048,
+        [0, 1, 0.525],
+        base,
+        j % 2 === 0 ? glow : trim,
+        material,
+      );
+    }
+    for (let j = 0; j < 5; j++) {
+      const t = j / 4,
+        y = 1.411 - 0.146 * t;
+      plume(
+        s,
+        [d * 0.137, y, 0.979 - 0.137 * t],
+        [d * 0.263, y - 0.016, 0.933 - 0.122 * t],
+        [d * (0.359 - 0.068 * t), y + 0.027 - 0.067 * t, 0.724 - 0.209 * t],
+        0.045,
+        [d * 0.71, 0.177, 0.637],
+        base,
+        j === 1 ? trim : glow,
+        material,
+      );
+    }
+  }
+}
+
+function rocHead(s: Sculpt) {
+  if (s.detail) crown(s, true);
+  s.oval([0, 1.386, 0.744], [0.266, 0.261, 0.332], 0xac955f, Mat.Feather, 14, 9, true, white);
+  for (const d of sides) {
+    fieryEye(s, [d * 0.162, 1.451, 0.992], 0.071, 0.032, d, frost, 0.314, 0.589, 0xb9c4cb);
     sweep(
       s,
       [
@@ -337,7 +397,7 @@ function rocHead(s: Sculpt) {
         [d * 0.29, 1.608, 0.694, 0],
       ],
       ochre,
-      Mat.Fur,
+      Mat.Feather,
       8,
       white,
     );
@@ -399,6 +459,7 @@ function rocHead(s: Sculpt) {
   });
 }
 function dragonHead(s: Sculpt) {
+  if (s.detail) crown(s, false);
   sweep(
     s,
     [
@@ -412,13 +473,13 @@ function dragonHead(s: Sculpt) {
       [0, 1.364, 1.383, 0],
     ],
     ash,
-    Mat.Skin,
+    Mat.Scale,
     14,
     0xbf3929,
     [0, 1, 0],
   );
   for (const d of sides) {
-    fieryEye(s, [d * 0.177, 1.469, 0.978], 0.073, 0.029, d, emberEye, 0.304, 0.569);
+    fieryEye(s, [d * 0.177, 1.469, 0.978], 0.073, 0.029, d, emberEye, 0.304, 0.569, flame);
     sweep(
       s,
       [
@@ -428,7 +489,7 @@ function dragonHead(s: Sculpt) {
         [d * 0.297, 1.63, 0.694, 0],
       ],
       ash,
-      Mat.Skin,
+      Mat.Scale,
       9,
       flame,
     );
@@ -455,11 +516,11 @@ function dragonHead(s: Sculpt) {
         [d * 0.347, 1.54, 0.548, 0],
       ],
       ash,
-      Mat.Skin,
+      Mat.Scale,
       8,
       flame,
     );
-    s.oval([d * 0.087, 1.452, 1.292], [0.049, 0.03, 0.044], ash, Mat.Skin, 8, 5, true, flame);
+    s.oval([d * 0.087, 1.452, 1.292], [0.049, 0.03, 0.044], ash, Mat.Scale, 8, 5, true, flame);
     s.oval([d * 0.092, 1.467, 1.318], [0.03, 0.014, 0.022], black, Mat.Paint, 7, 4);
     if (s.detail) {
       s.oval([d * 0.087, 1.468, 1.331], [0.015, 0.009, 0.012], ember, Mat.Light, 5, 4);
@@ -499,42 +560,7 @@ function dragonHead(s: Sculpt) {
         );
       }
   }
-  s.bind(J.jaw, () => {
-    sweep(
-      s,
-      [
-        [0, 1.276, 0.862, 0.147, 0.089],
-        [0, 1.207, 1.083, 0.139, 0.076],
-        [0, 1.196, 1.236, 0.115, 0.062],
-        [0, 1.227, 1.334, 0],
-      ],
-      ash,
-      Mat.Skin,
-      12,
-      flame,
-      [0, 1, 0],
-    );
-    sweep(
-      s,
-      [
-        [0, 1.293, 0.886, 0.116, 0.037],
-        [0, 1.261, 1.052, 0.137, 0.037],
-        [0, 1.238, 1.228, 0.091, 0.031],
-        [0, 1.244, 1.291, 0],
-      ],
-      0x60132b,
-      Mat.Skin,
-      8,
-      ember,
-      [0, 1, 0],
-    );
-    if (s.detail)
-      for (const d of sides)
-        for (let i = 0; i < 4; i++) {
-          const z = 1.198 - i * 0.063;
-          s.rod([d * 0.099, 1.231, z], [d * 0.109, 1.292, z - 0.027], 0.018, bone, Mat.Stone, 0, 5);
-        }
-  });
+  dragonJaw(s);
 }
 export function flyingBeast(s: Sculpt, bird: boolean) {
   const hide = bird ? sky : flame;
@@ -551,13 +577,13 @@ export function flyingBeast(s: Sculpt, bird: boolean) {
         [0, 1.341, 0.651, 0.214, 0.219],
       ],
       bird ? night : ash,
-      bird ? Mat.Fur : Mat.Skin,
+      bird ? Mat.Feather : Mat.Scale,
       14,
       hide,
       [0, 1, 0],
     );
     if (bird) {
-      s.oval([0, 1.103, 0.513], [0.327, 0.398, 0.271], 0x8b5728, Mat.Fur, 12, 8, true, white);
+      s.oval([0, 1.103, 0.513], [0.327, 0.398, 0.271], 0x8b5728, Mat.Feather, 12, 8, true, white);
       for (let j = 0; j < (s.detail ? 3 : 2); j++) {
         const n = s.detail ? 14 : 7;
         for (let i = 0; i < n; i++) {
@@ -581,7 +607,7 @@ export function flyingBeast(s: Sculpt, bird: boolean) {
         const z = 0.499 + 0.262 * cos(a * PI * 0.944);
         const y = 1.217 - 0.683 * sin(a * PI * 0.514);
         s.group(T(0, y, z, 0, -1.51 + 1.452 * a), () => {
-          s.oval(O, [0.183 + 0.061 * sin(a * PI), 0.078, 0.142], 0x773731, Mat.Skin, 10, 5, true, flameTip);
+          s.oval(O, [0.183 + 0.061 * sin(a * PI), 0.078, 0.142], 0x773731, Mat.Scale, 10, 5, true, flameTip);
         });
         if (s.detail)
           for (const d of sides) {
@@ -594,7 +620,7 @@ export function flyingBeast(s: Sculpt, bird: boolean) {
                 [x + d * 0.011, y - 0.083, z, 0],
               ],
               ash,
-              Mat.Skin,
+              Mat.Scale,
               7,
               0xb83424,
             );
@@ -616,6 +642,60 @@ export function flyingBeast(s: Sculpt, bird: boolean) {
       }
     }
   });
+  flightTail(s, bird);
+  s.bind(J.head, () => (bird ? rocHead(s) : dragonHead(s)));
+  for (const [i, d] of sides.entries()) {
+    s.bind(J.leg + i, () => talons(s, bird, d));
+    s.bind(J.wing + i, () =>
+      s.hinge(
+        J.wrist + i,
+        (x) => d * x > (bird ? 0.958 : 0.942),
+        () => (bird ? rocWing(s, d) : wyvernWing(s, d)),
+      ),
+    );
+  }
+}
+
+function dragonJaw(s: Sculpt) {
+  s.bind(J.jaw, () => {
+    sweep(
+      s,
+      [
+        [0, 1.276, 0.862, 0.147, 0.089],
+        [0, 1.207, 1.083, 0.139, 0.076],
+        [0, 1.196, 1.236, 0.115, 0.062],
+        [0, 1.227, 1.334, 0],
+      ],
+      ash,
+      Mat.Scale,
+      12,
+      flame,
+      [0, 1, 0],
+    );
+    sweep(
+      s,
+      [
+        [0, 1.293, 0.886, 0.116, 0.037],
+        [0, 1.261, 1.052, 0.137, 0.037],
+        [0, 1.238, 1.228, 0.091, 0.031],
+        [0, 1.244, 1.291, 0],
+      ],
+      0x60132b,
+      Mat.Scale,
+      8,
+      ember,
+      [0, 1, 0],
+    );
+    if (s.detail)
+      for (const d of sides)
+        for (let i = 0; i < 4; i++) {
+          const z = 1.198 - i * 0.063;
+          s.rod([d * 0.099, 1.231, z], [d * 0.109, 1.292, z - 0.027], 0.018, bone, Mat.Stone, 0, 5);
+        }
+  });
+}
+
+function flightTail(s: Sculpt, bird: boolean) {
   s.bind(J.tail, () => {
     if (bird) {
       for (let i = -5; i <= 5; i++) {
@@ -642,16 +722,11 @@ export function flyingBeast(s: Sculpt, bird: boolean) {
           [0.008, 1.631, -1.802, 0],
         ],
         ash,
-        Mat.Skin,
+        Mat.Scale,
         10,
         flame,
       );
       s.group(T(0.138, 1.609, -1.779, 0, 0.219, 0.819), () => s.crystal(O, 0.059, 0.275, flameTip, Mat.Fire));
     }
   });
-  s.bind(J.head, () => (bird ? rocHead(s) : dragonHead(s)));
-  for (const [i, d] of sides.entries()) {
-    s.bind(J.leg + i, () => talons(s, bird, d));
-    s.bind(J.wing + i, () => (bird ? rocWing(s, d) : wyvernWing(s, d)));
-  }
 }

@@ -28,6 +28,7 @@ import {
   tint,
   clamp,
 } from '../core/sculpt';
+import { blinkAt } from '../core/blink';
 import { contact, halo, mote } from '../world/ambient';
 import { brass, cream, edge, steel, iron, wood, cog, elements } from '../actors/weapons';
 import { raider, ashClan, limb, faceSpace } from './bestiary-raiders';
@@ -35,7 +36,7 @@ import { Joint, sweep, stud, fang, fieryEye, belt, bronze, leather, ochre, black
 import { colossus, millEngine } from './bestiary-giants';
 import { occult } from './bestiary-occult';
 import { thornRegent, gildedVeil } from './bestiary-ancients';
-import { burrower, leech, wispHeart, falseChest } from './bestiary-oddities';
+import { burrower, leech, wispHeart, falseChest, marquetry } from './bestiary-oddities';
 import { hound, onFourLegs } from './bestiary-hounds';
 import { flyingBeast } from './bestiary-wings';
 import { knight, armored } from './bestiary-knights';
@@ -121,13 +122,6 @@ function crest(s: Sculpt, p: V, r: number, c: number, metal = brass) {
     s.cylinder(O, r, r * 0.18, metal, Mat.Brass, 4);
     s.cylinder([0, 0.09 * r, 0], r * 0.72, r * 0.2, deep, Mat.Metal, 4);
     s.crystal([0, 0.26 * r, 0], r * 0.52, r * 0.46, c, Mat.Light, 4);
-  });
-}
-function eye(s: Sculpt, p: V, w: number, c: number, d: number, cat = false) {
-  s.group(T(...p, d * 0.2, 0, d * 0.28), () => {
-    if (s.detail) s.oval([0, 0, -0.013], [w * 1.3, w * 0.83, w * 0.4], deep, Mat.Paint, 7, 4);
-    s.oval(O, [w, w * 0.49, w * 0.33], c, Mat.Light, 7, 4);
-    if (s.detail && cat) s.oval([0, 0, w * 0.32], [w * 0.16, w * 0.46, 0.009], coal, Mat.Paint, 5, 4);
   });
 }
 function plate(s: Sculpt, p: V, r: number, h: number, c: number, trim = brass) {
@@ -254,6 +248,28 @@ const spellcasters: readonly number[] = [
 const spellcastingBosses: readonly number[] = [rime, architect, astronomer];
 type PoseJoint = (joint: number, parent: M, p: V, yaw?: number, pitch?: number, roll?: number) => M;
 
+// Most eyes follow the skull. The floating wisp and leech carry theirs
+// on the trunk, and the mimic's eyes rotate with the open lid.
+function gaze(m: Enemy, head: M, body: M, t: number, wind: number, still: boolean) {
+  const { kind, boss } = m;
+  const trunk = kind === EnemyId.Leech || kind === EnemyId.MirrorWisp;
+  const parent = trunk ? body : head;
+  if (still) return parent;
+  const blink = blinkAt(m.id, t * (boss >= 0 ? 0.77 : 0.938)) * (1 - wind);
+  if (!blink) return parent;
+  const depth =
+    kind === EnemyId.MirrorWisp
+      ? 0.078
+      : kind === EnemyId.Mimic
+        ? 0.05
+        : kind === EnemyId.Saboteur
+          ? 0.021
+          : boss === mill
+            ? 0.094
+            : 0.034;
+  return multiply(parent, T(0, kind === EnemyId.Mimic ? -0.036 * blink : 0, -depth * blink));
+}
+
 function animateEquipment(
   m: Enemy,
   root: M,
@@ -324,7 +340,7 @@ function animateWing(
       d * 0.098,
       m.flying ? 0.159 + 0.131 * wind - 0.229 * strike + 0.07 * sin(beat * 0.5 + d) : 0,
     );
-  pose(
+  const wing = pose(
     Wing + i,
     body,
     [d * 0.275, 1.242, 0],
@@ -332,6 +348,15 @@ function animateWing(
     wind * 0.142 + (inspect || still ? 0 : 0.094 * cos(beat)),
     d * (flap + 0.417 * wind - 0.323 * strike - 0.72 * kick) + side,
   );
+  // The wrist trails the elbow through the downbeat and folds on recovery.
+  if (still || inspect) {
+    pose(Joint.wrist + i, wing, O);
+    return;
+  }
+  const flex =
+    (m.flying ? 0.212 * cos(beat - 0.44) + 0.063 * sin(2 * beat) : -0.141) - 0.248 * wind + 0.219 * strike;
+  const wrist: V = m.boss === roc ? [d * 0.954, 1.437, 0.19] : [d * 0.894, 1.633, 0.271];
+  pose(Joint.wrist + i, wing, wrist, -d * (0.288 * flex), 0.173 * flex, -d * flex);
 }
 
 // Only numeric samples are shared between the synchronous rig stages. Each
@@ -354,6 +379,24 @@ class EnemyRig {
   private rise = 0;
   private brace = 0;
   private breathe = 0;
+  private gather = 0;
+  private recover = 0;
+  private glance = 0;
+  private tilt = 0;
+  private attention(m: Enemy, s: Motion, inactive: boolean) {
+    const k = inactive ? 0 : 1;
+    const phase = m.boss < 0 ? 0 : clamp((m.phase - 1) * 0.5);
+    const age = s.clock - s.release;
+    const tempo = this.heavy ? 0.449 : 0.268;
+    // Drive the silhouette from the recorded wind-up and release. Interrupts
+    // remove the recovery along with the strike. Feet stay on their march clock.
+    this.gather = k * s.wind * (1 + 0.269 * phase);
+    this.recover = k * sin(PI * clamp((age - tempo * 0.641) / tempo)) * (this.heavy ? 1 : 0.697);
+    const idle = k * (1 - s.stride) * (1 - s.wind) * (1 - this.strike);
+    const scan = 0.84 * sin(this.t * 1.173) + 0.16 * cos(this.t * 2.319);
+    this.glance = idle * scan * (this.beast || this.flyer ? 0.144 : this.heavy ? 0.037 : 0.088);
+    this.tilt = idle * (this.beast ? 0.042 * sin(3.441 * this.t) : 0.018 * cos(this.t * 1.371));
+  }
 
   private classify({ kind, boss }: Enemy) {
     this.beast = onFourLegs(kind, boss);
@@ -373,6 +416,7 @@ class EnemyRig {
   private sample(m: Enemy, s: Motion, options: EnemyOptions, e: Environment, reaction: Reaction) {
     const t = (this.t = s.ambient + m.id * 0.422);
     this.strike = attackStroke(s.clock - s.release, this.heavy);
+    this.attention(m, s, !!(e.still || options.inspect || m.kind === EnemyId.TrainingDummy));
     this.swing = sin(s.step) * s.stride;
     this.beat = t * (m.boss === roc ? 3.48 : 7.54);
     const still = options.inspect || m.frozen || e.still;
@@ -407,10 +451,14 @@ class EnemyRig {
       root,
       [0, 0.64, 0],
       side * 0.713 +
+        (this.caster ? 0.152 : -0.058) * this.gather +
+        0.075 * this.recover +
         (walking
           ? 0.119 * cos(s.step) * s.stride + (kind === EnemyId.Brute ? 0.06 : 0.172) * wind - 0.269 * strike
           : 0.094 * swing),
       lean +
+        (this.heavy ? -0.106 : beast ? 0.076 : -0.037) * this.gather -
+        0.063 * this.recover +
         stagger +
         breathe -
         rise * 0.376 +
@@ -435,11 +483,16 @@ class EnemyRig {
       Head,
       body,
       kind === EnemyId.Mimic ? [0, 1.04, -0.42] : flyer ? [0, 1.221, 0.471] : [0, 1.37, beast ? 0.633 : 0],
-      -swing * 0.064 - side * headImpact * 0.593 + bank * 0.172,
+      this.glance - swing * 0.064 - side * headImpact * 0.593 + bank * 0.172,
       kind === EnemyId.Mimic
         ? -0.361 * wind + 0.291 * strike + breathe * 3 - kick * 0.67
-        : -0.114 * wind + 0.142 * strike + (stagger - rise) * headImpact - breathe,
-      -side * headImpact + bank * 0.104,
+        : -0.114 * wind +
+            0.142 * strike +
+            (stagger - rise) * headImpact -
+            breathe +
+            this.tilt +
+            0.126 * this.recover,
+      -side * headImpact + bank * 0.104 - this.glance * 0.432,
     );
   }
   private features(
@@ -461,7 +514,7 @@ class EnemyRig {
         root,
         [0, 1.403, -0.141],
         0.083 * swing - bank * 0.34,
-        -0.139 * s.stride - 0.038 * breathe,
+        -0.139 * s.stride - 0.038 * breathe - 0.061 * this.gather + 0.043 * this.recover,
         0.037 * swing,
       );
     if (ashClan(kind)) {
@@ -474,14 +527,15 @@ class EnemyRig {
       );
     }
     if (kind === EnemyId.Mimic) pose(Jaw, body, [0, 0.997, 0.385], sin(t * 3.9) * 0.088, 0.078 * wind);
-    if (beast || flyer) pose(Jaw, head, [0, beast ? 1.029 : 1.291, 0.896], 0, breathe + 0.47 * wind);
+    if (beast || flyer)
+      pose(Jaw, head, [0, beast ? 1.029 : 1.291, 0.896], 0, breathe + 0.47 * wind + 0.082 * this.recover);
     if (kind === EnemyId.Leech) pose(Tail, body, [0, 0.707, 0], 0.399 * sin(t * 3.1), 0.213 * cos(t * 4.3));
     if (flyer || beast)
       pose(
         Tail,
         body,
         [0, 0.995, -0.51],
-        0.197 * sin(t * 3.21) + 0.43 * bank - 0.138 * swing,
+        0.197 * sin(t * 3.21) + 0.43 * bank - 0.138 * swing - 0.316 * this.glance,
         0.132 * sin(t * 2.02) +
           (flyer && m.flying && !options.inspect && !e.still ? 0.155 * sin(beat - 1.18) : 0),
       );
@@ -573,7 +627,8 @@ class EnemyRig {
           lift - d * swing * 0.317 + breathe + stagger * 0.621,
           spread + d * kick * 0.443,
         );
-        pose(Palm + i, arm, [d * 0.451, 0.791, 0.234], 0, -0.157 * wind);
+        if (boss === mill) pose(Palm + i, arm, [d * 0.657, 0.716, 0.367], 0, 0, d * (t * 2.88 + TAU * wind));
+        else pose(Palm + i, arm, [d * 0.451, 0.791, 0.234], 0, -0.157 * wind);
       }
     }
   }
@@ -620,7 +675,7 @@ class EnemyRig {
       upper,
       elbow,
       0,
-      -0.153 * wind + 0.217 * strike - flex * (brute ? 0.159 : 0.382),
+      -0.153 * wind + 0.217 * strike - 0.176 * this.recover - flex * (brute ? 0.159 : 0.382),
     );
     pose(
       Palm + i,
@@ -668,6 +723,7 @@ class EnemyRig {
 
     const body = this.torso(m, s, pose, root);
     const head = this.head(m, s, pose, body, reaction);
+    if (detail) joints[Joint.gaze] = gaze(m, head, body, t, wind, !!(options.inspect || e.still));
     this.features(m, e, s, options, pose, root, body, head);
     for (let i = 0; i < 2; i++) {
       this.legs(kind, s, pose, root, i, joints, pivotStep, ramp, detail);
@@ -1244,6 +1300,7 @@ function mimic(s: Sculpt, hidden: boolean) {
     for (const y of [base + 0.049, base + 0.655])
       s.box([0, y, 0], [1.31, 0.11, 0.963], brass, Mat.Brass, 0.031);
     for (const d of sides) s.box([d * 0.485, base + 0.34, 0], [0.128, 0.655, 0.96], brass, Mat.Brass, 0.023);
+    if (s.detail) marquetry(s, base, hidden ? 0x5ff6ed : flare);
     if (hidden) s.box([0, base + 0.573, 0.488], [0.33, 0.293, 0.074], brass, Mat.Brass, 0.021);
     crest(s, [0, base + (hidden ? 0.572 : 0.301), 0.54], 0.182, hidden ? 0x5ff6ed : flare);
     if (!hidden) s.box([0, base + 0.708, 0], [1.14, 0.058, 0.758], deep, Mat.Paint);
@@ -1335,6 +1392,46 @@ function wisp(s: Sculpt) {
     });
   });
 }
+function strawHat(s: Sculpt) {
+  belt(s, [0, 1.918, 0], 0.201, 0.202, 0.066, red, Mat.Cloth);
+  s.hoop([0, 1.855, 0], 0.344, 0.016, ochre, Mat.Cloth, 22, 6);
+  for (let i = 0; i < 13; i++) {
+    const a = TAU * (i / 13);
+    const x = sin(a),
+      z = cos(a);
+    const t = 0.243 + 0.066 * cos(i * 2.7);
+    sweep(
+      s,
+      [
+        [0.18 * x, 1.839, 0.18 * z, 0.018],
+        [0.229 * x, 1.76, 0.229 * z, 0.03],
+        [t * x, 1.714 + 0.061 * z, t * z, 0.017],
+        [(t + 0.026) * x, 1.646 + 0.138 * z, (t + 0.026) * z, 0],
+      ],
+      wood,
+      Mat.Hair,
+      5,
+      ochre,
+    );
+  }
+  for (const d of sides) {
+    for (let i = 0; i < 5; i++) {
+      const x = d * (0.024 + 0.029 * i);
+      const y = 1.545 + 0.021 * i;
+      const z = 0.208 - 0.004 * i;
+      s.rod(
+        [x - 0.006 * d, y + 0.012, z],
+        [x + 0.009 * d, y - 0.013, z + 0.009],
+        0.005,
+        coal,
+        Mat.Cloth,
+        0.005,
+        5,
+      );
+    }
+  }
+  crest(s, [0.109, 1.922, 0.177], 0.051, sun);
+}
 function dummy(s: Sculpt) {
   s.cylinder([0, 0.065, 0], 0.431, 0.128, iron, Mat.Metal);
   s.cylinder([0, 0.75, 0], 0.114, 1.48, wood, Mat.Wood);
@@ -1348,7 +1445,8 @@ function dummy(s: Sculpt) {
     });
   });
   s.bind(Head, () => {
-    s.oval([0, 1.674, 0], [0.257, 0.276, 0.231], 0xc88d54, Mat.Cloth);
+    if (s.detail) strawHat(s);
+    s.oval([0, 1.674, 0], [0.257, 0.276, 0.231], 0xc88d54, Mat.Cloth, 14, 9, true, 0xe6b074);
     s.cylinder([0, 1.859, 0], 0.351, 0.061, wood, Mat.Wood, 12);
     s.cylinder([0, 1.935, 0], 0.207, 0.13, 0x985e3b, Mat.Wood, 10, 0.136);
     for (const d of sides)
@@ -1467,11 +1565,32 @@ function waterWheel(s: Sculpt) {
     s.rod([d * 0.363, 1.315, 0], [d * 0.669, 1.12, -0.06], 0.183, iron, Mat.Metal, 0.108);
     s.rod([d * 0.669, 1.12, -0.06], [d * 0.615, 0.762, 0.31], 0.134, brass, Mat.Brass, 0.197);
     plate(s, [d * 0.477, 1.311, 0.038], 0.217, 0.264, rust);
-    s.group(T(d * 0.657, 0.716, 0.367, 0, PI / 2), () => {
-      cog(s, O, 0.317, steel, 10, 0.289);
-      s.cylinder([0, 0.177, 0], 0.143, 0.106, rust, Mat.Brass, 8);
-      s.cylinder([0, 0.24, 0], 0.087, 0.049, flare, Mat.Light, 8);
-    });
+    if (s.detail) {
+      for (let i = 0; i < 4; i++) {
+        const a = i * 0.594;
+        stud(s, [d * (0.468 + 0.197 * cos(a)), 1.294, 0.051 + 0.211 * sin(a)], 0.023, brass);
+      }
+      for (let j = 0; j < 3; j++) {
+        const h = 0.857 + 0.096 * j;
+        s.group(T(d * 0.638, h, 0.254 - j * 0.086, 0, -0.737), () =>
+          s.hoop(O, 0.177 - j * 0.014, 0.016, iron, Mat.Metal, 14, 5),
+        );
+      }
+    }
+    s.bind(Palm + (d > 0 ? 1 : 0), () =>
+      s.group(T(d * 0.657, 0.716, 0.367, 0, PI / 2), () => {
+        cog(s, O, 0.317, steel, 10, 0.289);
+        s.cylinder([0, 0.177, 0], 0.143, 0.106, rust, Mat.Brass, 8);
+        s.cylinder([0, 0.24, 0], 0.087, 0.049, flare, Mat.Light, 8);
+        if (s.detail) {
+          s.hoop([0, 0.161, 0], 0.19, 0.02, brass, Mat.Gilt, 16, 5);
+          for (let j = 0; j < 10; j++) {
+            const a = (j * TAU) / 10;
+            stud(s, [0.231 * sin(a), 0.146, 0.231 * cos(a)], 0.02, cream);
+          }
+        }
+      }),
+    );
   });
 }
 function oracle(s: Sculpt, moon: boolean) {
@@ -1481,7 +1600,7 @@ function oracle(s: Sculpt, moon: boolean) {
   s.bind(Head, () => {
     if (moon) {
       s.oval([0, 1.593, 0.067], [0.183, 0.232, 0.183], deep, Mat.Crystal, 12, 8);
-      eye(s, [0, 1.629, 0.249], 0.106, cream, 0, true);
+      fieryEye(s, [0, 1.629, 0.249], 0.106, 0.054, 0, cream);
       for (let i = 0; i < 3; i++)
         s.group(T(0, 1.59, 0, 0, -0.05 + i * 0.395), () => {
           s.hoop(O, 0.227, 0.018, brass, Mat.Brass, 16, 5);
@@ -1561,7 +1680,7 @@ function portalMaster(s: Sculpt) {
   });
   s.bind(Head, () => {
     s.oval([0, 1.574, 0.042], [0.184, 0.244, 0.234], deep, Mat.Crystal, 10, 7);
-    s.crystal([0, 1.613, 0.253], 0.067, 0.226, 0xf788ff, Mat.Light, 4);
+    if (!s.detail) s.crystal([0, 1.613, 0.253], 0.067, 0.226, 0xf788ff, Mat.Light, 4);
     for (const d of sides) {
       s.group(T(d * 0.159, 1.63, 0.143, 0, -0.131, -d * 0.325), () => {
         s.lathe(

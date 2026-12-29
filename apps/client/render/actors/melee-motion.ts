@@ -99,6 +99,32 @@ function support(m: M, id: number): V {
   return at(m, [0, id === WeaponId.Scythe ? -0.283 : -0.164, 0]);
 }
 
+function shieldPose(
+  time: number,
+  weight: number,
+  ready: number,
+  parry: number,
+  brace: number,
+  lowered: number,
+) {
+  // Pull the shield clear of the sword's return path, then meet the
+  // block with the plate square to the incoming blow.
+  const shield = lerp(
+    [-0.353 - 0.056 * weight, 0.154 + 0.053 * weight, 0.305 - 0.143 * weight - 0.119 * ready],
+    [-0.398 + 0.082 * parry, 0.426 + 0.071 * parry, 0.507 - 0.075 * parry],
+    brace,
+  );
+  const offhand = lerp(shield, [-0.447, -0.036, 0.079], lowered);
+  const secondary = T(
+    ...offhand,
+    -0.487 - 0.428 * weight - 0.86 * lowered + 0.284 * brace - 0.331 * parry,
+    -0.169 + 0.064 * brace - 0.164 * parry,
+    0.042 * sin(time * 1.77) - 0.197 * weight,
+    0.921,
+  );
+  return { offhand, secondary };
+}
+
 export function meleePose(id: number, action: AttackPose, pitch: number, lowered: number): MeleePose {
   const { strike: phase = 0, combo = 1, alt, guard = Number(!!action.block), time, carry = 0 } = action;
   const sword = id === WeaponId.SwordAndShield,
@@ -129,17 +155,27 @@ export function meleePose(id: number, action: AttackPose, pitch: number, lowered
   const brace = sword ? guard : 0;
   const parry = sword && !action.reducedMotion ? (action.parry ?? 0) : 0;
   const ready = daggers ? 0 : ease(carry) * (effort - weight) * (1 - brace) * (1 - lowered);
+  // Compress before the cut and let the shoulders settle just after the
+  // blade passes its low point. Never advance the simulation strike.
+  const anticipation = sin(PI * clamp(phase / 0.207)) ** 2 * weight;
+  const settle = sin(PI * clamp((phase - 0.43) / 0.37)) ** 2 * weight;
   const body = {
     hips: 0.32 * rotation * hips * weight + brace * 0.065 - 0.105 * ready,
     chest: rotation * chest * weight + brace * 0.174 - 0.357 * ready + 0.216 * pull - 0.162 * parry,
-    lean: heave * (0.32 * drive - 0.107 * weight) + 0.052 * brace - 0.097 * parry,
+    lean:
+      heave * (0.32 * drive - 0.107 * weight - 0.066 * anticipation + 0.057 * settle) +
+      0.052 * brace -
+      0.097 * parry,
     // Drop the opposite shoulder to clear the high cut. The cloak
     // follows the turn a little later, as the point catches up.
     roll:
       (chop ? 0.196 * weight - 0.137 * drive : thrust ? 0.153 * extension : 0.14 * side * chest * weight) -
       0.087 * brace,
     follow: rotation * (edge - chest) * weight,
-    sink: heave * (0.028 * weight + 0.093 * drive) + 0.048 * brace + 0.052 * parry,
+    sink:
+      heave * (0.024 * weight + 0.093 * drive + 0.033 * anticipation + 0.014 * settle) +
+      0.048 * brace +
+      0.052 * parry,
     advance: heave * (0.157 * drive - 0.044 * weight) + (thrust ? 0.117 * extension : 0) - 0.048 * parry,
   };
   const aim = -0.417 * pitch * (1 - 0.8 * drive);
@@ -188,21 +224,7 @@ export function meleePose(id: number, action: AttackPose, pitch: number, lowered
       0.439 * weight,
       0.812,
     );
-    // Pull the shield clear of the sword's return path, then meet the
-    // block with the plate square to the incoming blow.
-    const shield = lerp(
-      [-0.353 - 0.056 * weight, 0.154 + 0.053 * weight, 0.305 - 0.143 * weight - 0.119 * ready],
-      [-0.398 + 0.082 * parry, 0.426 + 0.071 * parry, 0.507 - 0.075 * parry],
-      brace,
-    );
-    const offhand = lerp(shield, [-0.447, -0.036, 0.079], lowered);
-    const secondary = T(
-      ...offhand,
-      -0.487 - 0.428 * weight - 0.86 * lowered + 0.284 * brace - 0.331 * parry,
-      -0.169 + 0.064 * brace - 0.164 * parry,
-      0.042 * sin(time * 1.77) - 0.197 * weight,
-      0.921,
-    );
+    const { offhand, secondary } = shieldPose(time, weight, ready, parry, brace, lowered);
     return { ...body, weapon: blade, offhand, secondary };
   }
 
@@ -221,7 +243,7 @@ export function meleePose(id: number, action: AttackPose, pitch: number, lowered
     const rebound = sin(PI * clamp((phase - 0.439) / 0.214));
     tilt =
       mix(slam ? 0.069 : 0.277, (slam ? 1.961 : 1.815) + (hammer ? 0.128 : 0), (1 - edge) * 0.5) -
-      0.067 * rebound;
+      0.13 * rebound;
     bank = hammer ? 0 : 1.236;
   } else if (hook) {
     // The crescent reaches a metre across the haft. Lead with its hook

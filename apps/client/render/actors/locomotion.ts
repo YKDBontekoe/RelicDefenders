@@ -65,6 +65,9 @@ export class Traversal {
     return this.dodgePhase ** 2 * (3 - 2 * this.dodgePhase);
   }
   bank = 0;
+  /** Fore/aft weight transfer in the facing frame. Decays to zero even
+   * while sprinting, and reverses briefly when the player brakes. */
+  transfer = 0;
   private descent = 0;
   private impact = 0;
   private age = 0;
@@ -83,6 +86,8 @@ export class Traversal {
     // strafe. Project the velocity difference so looking around doesn't bank.
     const delta = (p.vx - this.vx) * cos(yaw) - (p.vz - this.vz) * sin(yaw);
     this.bank = still ? 0 : clamp((this.bank + delta / 10) * Math.exp(-dt * 9), -1, 1);
+    const thrust = (p.vx - this.vx) * sin(yaw) + (p.vz - this.vz) * cos(yaw);
+    this.transfer = still || aerial ? 0 : clamp((this.transfer + thrust / 7) * Math.exp(-dt * 6.7), -1, 1);
     this.vx = p.vx;
     this.vz = p.vz;
     if (still || aerial) this.impact = 0;
@@ -119,8 +124,8 @@ export function footCycle(gait: number, side: number, speed: number) {
   // of the cubic Hermite curve so that a sprint does not overextend a leg.
   const forward =
     support * (2 * v * v * (3 - 2 * v) - 1) + (carry * v * (1 - v) * (2 * v - 1)) / (1 + 10 * v * (1 - v));
-  const lift = arc ** 1.48 * (0.146 + 0.137 * run) * (0.925 + 0.281 * sin(TAU * v));
-  const pitch = arc ** 1.42 * (0.16 + 0.313 * run + 0.335 * sin(TAU * v));
+  const lift = arc ** 1.48 * (0.139 + 0.144 * run) * (0.961 + 0.296 * sin(TAU * v) - 0.052 * cos(TAU * v));
+  const pitch = arc ** 1.42 * (0.149 + 0.297 * run + 0.385 * sin(TAU * v));
   return { forward: forward * moving, lift: lift * moving, pitch: pitch * moving };
 }
 

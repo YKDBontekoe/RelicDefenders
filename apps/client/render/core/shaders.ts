@@ -157,17 +157,48 @@ const wearables = /* wgsl */ `
     spec=.106+nap*.094;
     glossy=26.+nap*16.;
     n=normalize(n+vec3f(rough,strokes.g-.5,grain.b-.5)*textureFade*.055);
-  } else if(id==12u){
+  } else if(id==12u||id==52u){
+    // Split the broad painted locks with fine fibres. Keep the specular
+    // band attached to the surface as the head or a flight feather turns.
     let hair=mask(swapAxes(mapping),vec2f(.68,2.3),vec2f(.12*grain.x,.035*grain.g));
     let thread=(hair.w-.5)*.48+(hair.y-.5)*.52;
-    c*=1.+textureFade*(thread*.242+rough*.14);
-    spec=.117;
-    glossy=32.;
-    c+=vec3f(.051,.031,.029)*pow(1.-ndv,2.);
+    let silk=material==37u||id==52u;
+    c*=1.+textureFade*(thread*.48+rough*.21);
+    spec=select(.058,.136,silk);
+    glossy=select(21.,41.,silk);
+    let sweep=1.-abs(n.y-.33+.18*thread);
+    let sheen=smoothstep(.71,.99,sweep)*(.46+.54*ndv);
+    c+=base*sheen*select(.036,.122,silk);
+    c+=vec3f(.062,.041,.046)*rim;
   } else if(id==9u){
-    c*=1.+textureFade*rough*.074;
-    spec=.077;
-    glossy=24.;
+    c*=1.+textureFade*rough*.064;
+    spec=.061;
+    glossy=34.;
+  } else if(id==51u){
+    // Saturated irises read even under a hood. The catchlight follows
+    // the camera while the painted limbal ring follows the eyeball.
+    spec=.34;
+    glossy=91.;
+    emit=albedo*.42;
+  } else if(id==53u){
+    let ridge=smoothstep(.31,.67,strokes.b+.38*rough);
+    c*=.93+.14*ridge+.18*rim;
+    spec=.18+.22*ridge;
+    glossy=52.;
+    n=normalize(n+vec3f(rough,strokes.g-.5,grain.b-.5)*textureFade*.083);
+  } else if(id==54u){
+    metal=.89;
+    spec=1.44;
+    glossy=92.;
+    c*=.94+.14*grain.r;
+  } else if(id==55u){
+    // Colour absorption through the deep centre, skylight on the thin rim.
+    let edge=pow(max(0.,1.-ndv),2.4);
+    let wave=.5+.5*cos(17.*f.original.y+5.*f.original.x+rough*.36);
+    c*=.76+.14*wave+.68*edge;
+    spec=.78;
+    glossy=104.;
+    emit=albedo*(.14+.32*edge)+vec3f(.081,.163,.182)*edge;
   } else if(id==2u||id==3u){
     metal=select(.69,.86,id==3u);
     spec=select(1.25,1.86,id==3u);
@@ -539,7 +570,7 @@ ${terrainSource}
     let color=mix(deep,vec3f(.024,.219,.258),coast*(.25+.84*brushA.r));
     return vec4f(color+vec3f(.156,.425,.497)*(foam+spark),dep);
   }
-  let actorSurface=id==1u||id==2u||id==3u||id==9u||id==11u||id==12u||id==50u;
+  let actorSurface=id==1u||id==2u||id==3u||id==9u||id==11u||id==12u||id>=50u;
   let normal=select(n,f.localNormal,actorSurface);
 
   // Static terrain batches bake all their transforms in level metres. Keep
@@ -892,8 +923,15 @@ ${wearables} else if(id==6u){
   var specular=(glint*direct+metal*(steelSky*refl+rim*.46+softbox*.59))*specColor;
   var irradiance=diff*direct+indirect;
   if(id==9u){
-    irradiance+=vec3f(.29,.125,.097)*max(.0,.72-raw);
-    irradiance*=vec3f(1.044,1.,1.);
+    // A broad warm penumbra softens cast shadows from brows and hair.
+    let wrap=smoothstep(-.52,.88,raw);
+    let scatter=vec3f(.331,.154,.122)*max(.0,.74-raw);
+    irradiance=indirect+scatter+u.sunlight.rgb*u.sun.w*mix(diff,wrap,.49)*(.22+.78*shade);
+    irradiance+=vec3f(.097,.066,.071)*ndv;
+  }else if(id==51u){
+    specular+=vec3f(.65,.82,1.)*(.44*softbox+.073*rim);
+  }else if(id==54u){
+    specular+=base*(.29*line+.33*softbox+.16*rim);
   }
   if(id==46u){
     // Backlit sailcloth admits a warm diffuse glow through its thin weave.

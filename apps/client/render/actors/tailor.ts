@@ -161,8 +161,11 @@ export function piping(
   c: number,
   mat: Material = Mat.Brass,
 ) {
-  const path = Array.from({ length: n + 1 }, (_, i) => f(i / n));
-  flute(s, path, r, c, mat, 1, [0, 0, 1], 5, 1);
+  // Extra rings on a millimetre-wide cord collapse to the same pixel
+  // outside a portrait. Retain the endpoints and full roundover up close.
+  const cuts = s.detail === 2 ? n : max(4, Math.ceil(n * (s.detail ? 0.811 : 0.584)));
+  const path = Array.from({ length: cuts + 1 }, (_, i) => f(i / cuts));
+  flute(s, path, r, c, mat, 1, [0, 0, 1], s.detail === 2 ? 5 : 4, 1);
 }
 export function tab(s: Sculpt, path: V[], w: number, c: number, trim: number, hide = false) {
   const center = (t: number) => curve(path, t);

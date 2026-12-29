@@ -734,7 +734,8 @@ async function preview() {
   }
   requestAnimationFrame(frame);
 }
-if (key.startsWith('row') || key.startsWith('close')) await import('./actors');
+if (key.startsWith('cast-')) await import('./cast');
+else if (key.startsWith('row') || key.startsWith('close')) await import('./actors');
 else if (key.startsWith('zoo')) await import('./gallery');
 else if (key.startsWith('models')) await import('./models');
 else if (key.startsWith('fortifications')) await import('./defenses');
