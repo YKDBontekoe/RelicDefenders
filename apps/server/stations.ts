@@ -1,3 +1,4 @@
+import { requiredStation } from '../../packages/db/validation';
 import { FacilityId } from '../../packages/content';
 import type { Realm } from '../../packages/progression';
 import { RuleError } from '../../packages/progression/loot';
@@ -19,13 +20,9 @@ export function validateStation(
   route: 'act' | 'social',
   action: { type: string; op?: unknown },
 ) {
-  const smith =
-    route === 'act' && (action.type === 'lock' || (action.type === 'craft' && action.op !== 'salvage'));
-  const market =
-    route === 'act'
-      ? ['buy', 'shop'].includes(action.type)
-      : ['list', 'bid', 'order', 'purchase', 'withdraw'].includes(action.type);
-  if (!smith && !market) return;
+  const required = requiredStation(route, action);
+  if (!required) return;
+  const smith = required === 'smith';
   if (station !== (smith ? FacilityId.Blacksmith : FacilityId.Marketplace))
     throw new RuleError(
       smith
