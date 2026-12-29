@@ -9,7 +9,7 @@ import { topOfStep } from './locomotion';
 import { type Solid, type Layout, floorAt, gradient, groundAt } from '../../../packages/content/layout';
 
 export const stepLength = 0.585;
-export function gaitClock(step: number, side: number) {
+function gaitClock(step: number, side: number) {
   return ((((step + (side > 0 ? 0 : PI)) % TAU) + TAU) % TAU) / PI;
 }
 /** Distance per half-cycle in bind space. Fast, small creatures spend

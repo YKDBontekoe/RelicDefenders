@@ -157,7 +157,7 @@ export function styleReward(skin: number) {
   if (skin && effect) return effect.name + (effect.aura === skin ? ' aura' : ' trail');
 }
 export const weaponSkins = ['Plain', 'Ivory', 'Copper', 'Verdant', 'Obsidian', 'Runic'];
-export const armorPrices = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 40, 60];
+const armorPrices = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 40, 60];
 // Starter palettes mirror the six illustrated portrait cells. No species or body changes combat stats.
 export const hues = ['#4062a8', '#325eb9', '#c27338', '#587233', '#513173', '#268a79'];
 const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura' | 'cape'>[] = [
@@ -333,7 +333,7 @@ export function addStats(target: Stats, ...sources: (Stats | undefined)[]): Stat
       }
   return target;
 }
-export type Effect = {
+type Effect = {
   name: string;
   stats: Stats;
   description: string;
@@ -419,16 +419,8 @@ export function acceptsEffect(item: Gear, index: number): boolean {
   const group = effects[index]?.group;
   return group === 'all' || group === (item.slot === 0 ? 'weapon' : item.slot === 12 ? 'relic' : 'armor');
 }
-export const reactions = [
-  { pair: [1, 4], name: 'Gas', description: 'Ignite the cloud for a burst.' },
-  { pair: [3, 4], name: 'Corrosion', description: 'Strip enemy armor.' },
-  { pair: [1, 2], name: 'Blast', description: 'Release an area burst.' },
-  { pair: [2, 3], name: 'Magnetic', description: 'Break shields.' },
-  { pair: [1, 3], name: 'Plasma', description: 'Chain explosions.' },
-  { pair: [2, 4], name: 'Viral', description: 'Increase damage taken.' },
-];
-export type Specialization = { name: string; stats: Stats };
-export type RuneKind = {
+type Specialization = { name: string; stats: Stats };
+type RuneKind = {
   name: string;
   element: number;
   stat: Stat;
@@ -554,7 +546,7 @@ export const petGear: { name: string; stats: Stats }[] = [
   { name: 'Spirit bell', stats: { resource: 8, healing: 6 } },
 ];
 export const petAccessories = ['None', 'Scarf', 'Circlet', 'Goggles'];
-export const buyPrices = { egg: 90, weapon: 55, armor: 45 };
+const buyPrices = { egg: 90, weapon: 55, armor: 45 };
 export const roomBenefits = [
   'Decoration space',
   'Upgrade savings',

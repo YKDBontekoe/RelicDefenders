@@ -53,7 +53,7 @@ export const blankReport = (): Report => ({
   revives: 0,
   timeline: [],
 });
-export type Earnings = Pick<
+type Earnings = Pick<
   Reward,
   'xp' | 'gold' | 'essence' | 'crystals' | 'valor' | 'weapons' | 'defenses' | 'kills' | 'bosses' | 'secrets'
 >;
@@ -146,13 +146,13 @@ export interface Structure {
 }
 export type Supporter = Member | Structure;
 /** A faster cooldown is an assist only if the next attack actually fires early. */
-export interface Cadence {
+interface Cadence {
   source: Supporter;
   ready: number;
   interval: number;
 }
 
-export interface Rally {
+interface Rally {
   standard: Structure;
   bonus: number;
 }
@@ -285,7 +285,7 @@ export const inPlay = (m: Member) => m.view.state !== 'extracted';
 export const alive = (m: Member) => m.view.state === 'alive';
 export const close = (a: Point, b: Point, r: number) => dist2(a, b) <= r * r;
 export const within = (a: Point, b: Point, r: number) => distance2(a, b) <= r * r;
-export const wavesFor = (map: number, mode: number) =>
+const wavesFor = (map: number, mode: number) =>
   mode === 7 || mode === 6 || mode === 1
     ? 0
     : mode === 2

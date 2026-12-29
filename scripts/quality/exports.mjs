@@ -1,7 +1,6 @@
 import { relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import baseline from './exports.json' with { type: 'json' };
 
 // Resolve imports to declarations, even through renamed exports and barrels.
 // A forwarding module alone is not evidence that the game consumes a symbol.
@@ -55,8 +54,7 @@ export function unusedExports(root) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const unused = unusedExports(process.cwd());
-  const added = unused.filter((name) => !baseline.includes(name));
-  console.log('Unused exports:', unused.length, 'including', added.length, 'new.');
-  for (const name of added) console.error(name);
-  if (added.length) process.exitCode = 1;
+  console.log('Unused exports:', unused.length);
+  for (const name of unused) console.error(name);
+  if (unused.length) process.exitCode = 1;
 }

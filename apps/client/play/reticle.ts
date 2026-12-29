@@ -4,7 +4,7 @@ import type { Player } from '../../../packages/sim/types';
 import type { LabelSpace } from './labelSpace';
 import { hitFeedback, type Contact, type Strike } from './feedback';
 
-export const feedbackTint: Record<Contact, string> = {
+const feedbackTint: Record<Contact, string> = {
   hit: '#fffff0',
   guard: '#9ee6ff',
   weak: '#ffd987',

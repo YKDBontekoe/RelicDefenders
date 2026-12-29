@@ -157,7 +157,7 @@ export function cameraReach(o: V, d: V, scene: Layout, clearance: number) {
   }
   return reach;
 }
-export const campSlots: V[] = [
+const campSlots: V[] = [
   [-0.67, 0, 0.2],
   [0.67, 0, 0.2],
   [-1.733, 0, 1.172],

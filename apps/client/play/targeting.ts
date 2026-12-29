@@ -3,7 +3,7 @@ import type { Point } from '../../../packages/content/layout';
 import { dist2 } from '../../../packages/sim/move';
 import type { Enemy, Player } from '../../../packages/sim/types';
 
-export type Sight = (from: Point, to: Point) => boolean;
+type Sight = (from: Point, to: Point) => boolean;
 type Camera = { yaw: number; pitch: number };
 export function aimCenter(foe: Enemy): Point {
   const shape = foe.boss >= 0 ? maps[foe.boss] : enemies[foe.kind];

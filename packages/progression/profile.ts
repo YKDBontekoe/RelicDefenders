@@ -115,7 +115,7 @@ export function freshProfile(
   refreshChallenges(p, now);
   return p;
 }
-export function newRune(id: string, kind: number): Rune {
+function newRune(id: string, kind: number): Rune {
   return { id, kind, level: 1, xp: 0, spec: -1, favorite: false, escrow: false };
 }
 function newPet(id: string, kind: number, rare: boolean): Pet {

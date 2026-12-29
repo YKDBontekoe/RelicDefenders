@@ -16,7 +16,7 @@ export interface Region {
   weather: string;
   mood: Mood;
 }
-export const DUSK: Mood = {
+const DUSK: Mood = {
   sun: [0.54, 0.25, 0.83],
   strength: 0.87,
   ambient: [0.26, 0.28, 0.45],

@@ -74,7 +74,6 @@ export const interactPrompt = computed(() => {
   // Do not invite players into a new mission while they are placing a defense or furnishing.
   return prompt === castle.siegePrompt && (building.value || decor.value) ? undefined : prompt;
 });
-export const decorSelected = signal<string | undefined>(undefined);
 export const training = signal(false);
 export const practicingUntil = signal(-1);
 export const trainingStart = signal({ time: 0, damage: 0 });

@@ -12,8 +12,8 @@ export type Trade =
   | 'porter'
   | 'keeper'
   | 'pupil';
-export type Stop = readonly [x: number, z: number, pause?: number, look?: number];
-export interface Visitor {
+type Stop = readonly [x: number, z: number, pause?: number, look?: number];
+interface Visitor {
   name: string;
   trade: Trade;
   coat: number;

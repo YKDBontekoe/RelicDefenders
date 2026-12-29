@@ -32,7 +32,7 @@ import {
 } from '../store';
 import { Button, Crest, IconButton, Rule } from './common';
 import { Preview } from './preview';
-export function Embers() {
+function Embers() {
   return (
     <div class="embers" aria-hidden>
       {Array.from({ length: 36 }, (_, i) => (

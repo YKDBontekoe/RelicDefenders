@@ -64,7 +64,7 @@ export function wheel(s: Sculpt, c = wood, metal = brass, detail = true) {
     });
   }
 }
-export function cart(s: Sculpt) {
+function cart(s: Sculpt) {
   s.box([0, 0.561, 0], [1.632, 0.374, 2.052], iron, Mat.Metal, 0.084);
   for (const d of sides)
     for (const side of sides) {

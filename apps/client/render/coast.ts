@@ -21,7 +21,7 @@ import { brass, wood, iron } from './weapons';
 
 /** Wind-bent trunks, offset crowns and individual, split fronds. Each
  * tree sits on a rock in the sea beyond the traversable headland. */
-export function palm(s: Sculpt, h: number, seed: number) {
+function palm(s: Sculpt, h: number, seed: number) {
   const rng = random(seed);
   const bend = 0.098 + rng() * 0.22;
   const trunk = (u: number): V => [h * bend * sin(u * 1.13), h * u, h * u * u * 0.108];

@@ -103,7 +103,7 @@ function Favourite({ item }: { item: Gear }) {
     </IconButton>
   );
 }
-export function GearBrowser({
+function GearBrowser({
   p,
   selected,
   change,

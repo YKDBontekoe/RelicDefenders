@@ -1,6 +1,6 @@
 import type { Snapshot } from '../../../packages/sim/types';
 export type Layer = 'hearth' | 'breeze' | 'fire' | 'siege' | 'omen' | `region${number}`;
-export type Mix = Partial<Record<Layer, number>>;
+type Mix = Partial<Record<Layer, number>>;
 
 /** Only the musical layers share the forty-second clock. The environmental
  * recordings have their own natural cycle to keep the two from repeating together. */
@@ -27,7 +27,7 @@ export function soundtrack(s?: Snapshot, home = 0): Mix {
     breeze: 0.12,
   };
 }
-export const isAtmosphere = (layer: Layer) => layer === 'breeze' || layer === 'fire';
+const isAtmosphere = (layer: Layer) => layer === 'breeze' || layer === 'fire';
 export const period = (layer: Layer) => (isAtmosphere(layer) ? 25 : 40);
 export function transition(param: AudioParam, target: number, now: number, fade = 0.06) {
   // setTargetAtTime continues from the value at the cancellation timestamp.

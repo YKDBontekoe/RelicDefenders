@@ -66,7 +66,7 @@ import {
 import { contact, halo, mote } from './ambient';
 import { brass, edge, cream, arc, ember, steel, iron, ink, wood, cog, bolt, elements } from './weapons';
 
-export type TowerOptions = {
+type TowerOptions = {
   inspect?: boolean;
   scale?: number;
   ghost?: boolean;

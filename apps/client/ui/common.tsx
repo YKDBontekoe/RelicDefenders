@@ -119,7 +119,7 @@ export function timer(s: number) {
   const n = Math.max(0, Math.ceil(s));
   return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
 }
-export const iconMaps = {
+const iconMaps = {
   heroes: [3, 2],
   residents: [4, 3],
   equipment: [5, 5],

@@ -4,7 +4,7 @@ import { localPlayer, party, pocket } from '../store';
 import { settings } from '../settings';
 import { nearestVisitor, traffic, type Encounter, visitors } from '../render/square';
 
-export const greetings = signal<Encounter>();
+const greetings = signal<Encounter>();
 export function streetScene(s: Snapshot) {
   const visit = greetings.value;
   return visit?.run === s.config.runId && s.phase === 'fortress' ? visit : undefined;

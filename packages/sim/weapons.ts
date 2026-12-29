@@ -77,7 +77,7 @@ export function normalize(from: Point, to: Point) {
   const len = Math.max(0.001, Math.sqrt(dist2(from, to)));
   return { x: (to.x - from.x) / len, y: (to.y - from.y) / len, z: (to.z - from.z) / len };
 }
-export function seek(a: Arena, origin: Point, d: Point, range: number, angle = 0.12) {
+function seek(a: Arena, origin: Point, d: Point, range: number, angle = 0.12) {
   let best = Math.cos(angle);
   let result: EnemyState | undefined;
   for (const e of a.foes) {
@@ -269,7 +269,7 @@ export function projectiles(a: Arena) {
       detonate(a, s);
   }
 }
-export function reload(m: Member) {
+function reload(m: Member) {
   const h = active(m),
     tool = equipped(m);
   if (h.reload || h.ammo[h.weapon] === h.capacity[h.weapon] || !weapons[tool.id].ammo) return;

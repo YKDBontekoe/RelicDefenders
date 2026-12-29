@@ -5,7 +5,7 @@ import { recoverLane } from './navigation';
 import { HZ } from './move';
 import type { Enemy } from './types';
 
-export function pressure(a: Arena) {
+function pressure(a: Arena) {
   const d = a.config.difficulty;
   const endless = a.mode === 1 || a.mode === 6;
   const map = a.world.map;

@@ -77,7 +77,7 @@ export interface Affix {
   locked: boolean;
   masterwork: number;
 }
-export type Location = 'equipped' | 'bag' | 'vault' | 'overflow' | 'season' | 'escrow';
+type Location = 'equipped' | 'bag' | 'vault' | 'overflow' | 'season' | 'escrow';
 export interface Gear {
   id: string;
   sourceDrop?: string;

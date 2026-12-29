@@ -46,7 +46,7 @@ export function originAttack(
     budget: { left: 54 },
   };
 }
-export function breakTower(a: Arena, t: Structure) {
+function breakTower(a: Arena, t: Structure) {
   const v = t.view;
   if (v.hp <= 0) return;
   v.hp = 0;

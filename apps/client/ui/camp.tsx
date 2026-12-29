@@ -100,7 +100,7 @@ const palette = [
   '#1a1930',
 ];
 const skinColors = ['#f9d1ab', '#edb183', '#d79971', '#bd805b', '#874f34', '#623925', '#482a24', '#86a7a5'];
-export function startHero(id = '') {
+function startHero(id = '') {
   editId.value = id;
   go('create');
 }

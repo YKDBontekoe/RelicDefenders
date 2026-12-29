@@ -83,12 +83,7 @@ function advance(
   return { kind: 'shot', seq: frame.seq, weapon, alt: alternate, charge, interval: chamber.fire };
 }
 
-export function predictTrigger(
-  p: Player,
-  queue: readonly Input[],
-  speed = 0,
-  remote = false,
-): Trigger | undefined {
+function predictTrigger(p: Player, queue: readonly Input[], speed = 0, remote = false): Trigger | undefined {
   const h = p.deck[p.active],
     weapon = h.weapons[h.weapon];
   const chamber: Chamber = {

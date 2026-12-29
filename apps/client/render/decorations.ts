@@ -71,7 +71,7 @@ export function gemStand(s: Sculpt, c: number) {
   }
   s.ring([0, 0.69, 0], 0.462, 0.048, c, Mat.Light, 28);
 }
-export function reliquary(s: Sculpt, c: number) {
+function reliquary(s: Sculpt, c: number) {
   s.group(T(0, 0, 0, 0, 0, 0, 0.821, 1, 0.821), () => gemStand(s, c));
   for (let k = 0; k < 4; k++) {
     const a = ((k + 0.5) * PI) / 2;
@@ -174,7 +174,7 @@ export function runeCircle(s: Sculpt, c: number, r = 1.28) {
     }
   });
 }
-export function decorModel(s: Sculpt, kind: number, variant: number) {
+function decorModel(s: Sculpt, kind: number, variant: number) {
   const c = glaze[variant] ?? glaze[0],
     cloth = dye[variant] ?? dye[0];
   switch (kind) {

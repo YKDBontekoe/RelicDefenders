@@ -61,7 +61,7 @@ export function saleOffer(asset: Tradable): Offer {
       return { material: asset.material, quantity: asset.quantity };
   }
 }
-export function previewOffer(p: Profile, offer: Offer, recipient?: string): Tradable[] {
+function previewOffer(p: Profile, offer: Offer, recipient?: string): Tradable[] {
   const values: Tradable[] = [];
   requireRule(p.money.gold >= (offer.gold ?? 0), 'Insufficient gold.');
   if (offer.item) {

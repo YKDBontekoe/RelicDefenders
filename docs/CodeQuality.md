@@ -43,7 +43,7 @@ Prettier follows `.prettierrc`. Generated output, dependency directories, Drizzl
 
 ESLint checks application and package functions against a complexity limit of 25 and 120 lines of code, excluding blank lines and comments. [Existing exceptions](../scripts/quality/budgets.json) identify the source, rule, function and maximum value. A second occurrence needs its own entry. Split long functions at a clear responsibility boundary. When improving an existing exception, lower its value or remove the entry. Never regenerate the baseline to clear a failing check. A move should carry only the corresponding entries, preserving or reducing the limits.
 
-The [export check](../scripts/quality/exports.mjs) follows named imports, including test consumers, through barrels and aliases. A re-export alone does not count. Namespace and dynamic imports count conservatively as consumers of the whole module. Confirm a candidate against any generated code before removing it. Existing [candidates](../scripts/quality/exports.json) can be removed as each module is reviewed. Keep symbols private unless another module needs them.
+The [export check](../scripts/quality/exports.mjs) follows named imports, including test consumers, through barrels and aliases. A re-export alone does not count. Namespace and dynamic imports count conservatively as consumers of the whole module. Confirm a candidate against any generated code before removing it. Keep symbols private unless another module needs them.
 
 ## Type environments and dependencies
 

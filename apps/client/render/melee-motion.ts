@@ -34,7 +34,7 @@ export interface AttackPose {
 
 /** Offsets in the hero's own frame. The root and planted feet never follow
  * the lunge. Both wrists are solved from the same moving hilt. */
-export interface MeleePose {
+interface MeleePose {
   weapon: M;
   offhand: V;
   secondary?: M;

@@ -42,7 +42,6 @@ export const Joint = {
   robe: 24,
 } as const;
 export const black = 0x171323,
-  seam = 0x332333,
   leather = 0x663827,
   tan = 0xa96036,
   bronze = 0xcf8842,

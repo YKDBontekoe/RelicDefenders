@@ -1,6 +1,6 @@
 import { bindPad, gamepad, padActive, padDraft, settings, type Binding } from '../settings';
 
-export type PadFrame = {
+type PadFrame = {
   axes: number[];
   held: boolean[];
   pressed: number[];

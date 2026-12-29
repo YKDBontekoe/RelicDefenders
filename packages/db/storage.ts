@@ -27,7 +27,7 @@ export const seasonLock = 530011;
 export const marketLock = 530012;
 export const authLock = 530013;
 export const schemaLock = 530014;
-export const newCode = () => randomBytes(5).toString('hex').toUpperCase();
+const newCode = () => randomBytes(5).toString('hex').toUpperCase();
 export async function activeSeason(tx: Tx) {
   const [row] = await tx.select().from(db.seasons).where(eq(db.seasons.active, true));
   requireRule(row, 'No active season.');
@@ -236,7 +236,7 @@ export async function openProfiles(tx: Tx, ids: string[], realm: Realm, now: num
   for (const player of players) profiles.set(player.id, await readProfile(tx, player, realm, now));
   return ids.map((id) => profiles.get(id)!);
 }
-export interface Change {
+interface Change {
   before?: Profile;
   after: Profile;
   awaitingEntry?: true;

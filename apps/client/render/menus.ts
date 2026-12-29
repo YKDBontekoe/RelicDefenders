@@ -202,7 +202,7 @@ const weaponFrames: Record<number, [number, number, number]> = {
   13: [0.378, 0, 1.26],
   14: [0.105, 0.151, 1.26],
 };
-export function exhibitWeapon(id: number, yaw: number, hand = 1) {
+function exhibitWeapon(id: number, yaw: number, hand = 1) {
   const horizontal = id < 7 || id === 14;
   const [y, z, size] = weaponFrames[id] ?? [0.105, 0.241, 1.26];
   const turn = horizontal ? PI / 2 : id === 11 ? 0.907 : 0;

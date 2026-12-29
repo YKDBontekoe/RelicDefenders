@@ -93,12 +93,7 @@ const vertices: GPUVertexBufferLayout[] = [
     ],
   },
 ];
-export type Layer = 'opaque' | 'backdrop' | 'translucent' | 'add';
-export interface Light {
-  p: V;
-  energy: V;
-  radius: number;
-}
+type Layer = 'opaque' | 'backdrop' | 'translucent' | 'add';
 export interface Mood {
   /** Direction from a surface to the sun. */
   sun: V;
@@ -765,4 +760,3 @@ async function configure(
     },
   };
 }
-export type Pipeline = Awaited<ReturnType<typeof makePipeline>>;

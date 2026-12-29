@@ -4,7 +4,7 @@
  * This module is shared by simulation, rendering, audio and HUD.
  */
 const otherSources = ['defense', 'spell', 'pet', 'environment'] as const;
-export type ImpactSource = 'weapon' | (typeof otherSources)[number];
+type ImpactSource = 'weapon' | (typeof otherSources)[number];
 export type ImpactSurface = 'shield' | 'wood' | 'armor' | 'flesh';
 export interface Impact {
   kind: number;

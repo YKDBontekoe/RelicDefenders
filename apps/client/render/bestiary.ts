@@ -52,7 +52,7 @@ import {
 import { reactionFor, rememberPose } from './bestiary-reactions';
 export { prepareBestiary, drawFallen } from './bestiary-reactions';
 
-export type EnemyOptions = { inspect?: boolean; scale?: number; step?: number };
+type EnemyOptions = { inspect?: boolean; scale?: number; step?: number };
 type Reaction = ReturnType<typeof reactionFor>;
 const flare = 0xff4c1d,
   sun = 0xffbe53,

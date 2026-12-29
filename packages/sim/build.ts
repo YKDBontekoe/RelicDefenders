@@ -13,8 +13,8 @@ export interface Placement extends Point {
   /** Existing defense ID when moving. */
   id?: number;
 }
-export type BuildView = Pick<Snapshot, 'towers' | 'du' | 'objectives' | 'config' | 'phase' | 'map' | 'state'>;
-export const combatReach = 10;
+type BuildView = Pick<Snapshot, 'towers' | 'du' | 'objectives' | 'config' | 'phase' | 'map' | 'state'>;
+const combatReach = 10;
 const epsilon = 0.105;
 function wallFace(scene: Layout, p: Point) {
   let face: { axis: 'x' | 'z'; coordinate: number; normal: number } | undefined;

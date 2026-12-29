@@ -118,7 +118,7 @@ const relicStats: Stat[] = [
   'eliteDamage',
   'splash',
 ];
-export const lowerBetter = new Set<Stat>(['towerCost', 'cooldown', 'petCooldown']);
+const lowerBetter = new Set<Stat>(['towerCost', 'cooldown', 'petCooldown']);
 /** %-roll independent of level and masterwork. Discounts display as negative. */
 export function quality(a: Affix): number {
   if (a.min === a.max) return 100;
@@ -127,7 +127,7 @@ export function quality(a: Affix): number {
 export function rollQuality(gear: Gear) {
   return Math.round(gear.affixes.reduce((n, a) => n + quality(a), 0) / gear.affixes.length);
 }
-export function affixValue(a: Affix): number {
+function affixValue(a: Affix): number {
   return round(Math.abs(a.value) * (1 + 0.2 * a.masterwork));
 }
 export function affixText(a: Affix): string {
@@ -252,7 +252,7 @@ export function dropOdds(difficulty: number, bonus = 0): number[] {
   const sum = weights.reduce((a, b) => a + b, 0);
   return weights.map((w) => (w * 100) / sum);
 }
-export function rarity(seed: number, bonus = 0, difficulty = 0): number {
+function rarity(seed: number, bonus = 0, difficulty = 0): number {
   const chance = dropOdds(difficulty, bonus);
   let v = random(seed)() * 100;
   for (let i = 0; i < chance.length; i++) if ((v -= chance[i]) < 0) return i;
@@ -326,8 +326,8 @@ export function previewLoot(p: Profile, loot: Loot, difficulty: number): Gear {
     loot.party,
   );
 }
-export type Salvage = { gold: number; essence: number; crystals: number; material: number; quantity: number };
-export function salvageYield(item: Gear): Salvage {
+type Salvage = { gold: number; essence: number; crystals: number; material: number; quantity: number };
+function salvageYield(item: Gear): Salvage {
   return {
     gold: item.starter ? 0 : 4 + item.tier * 4,
     essence: item.starter ? 0 : 1 + item.tier,
@@ -337,7 +337,7 @@ export function salvageYield(item: Gear): Salvage {
   };
 }
 /** A gear destruction releases socketed runes and invalidates incomplete presets. */
-export function discard(p: Profile, i: Gear) {
+function discard(p: Profile, i: Gear) {
   for (const h of p.heroes) h.loadouts = h.loadouts.filter((l) => !l.gear.includes(i.id));
   p.items.splice(p.items.indexOf(i), 1);
 }

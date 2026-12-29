@@ -3,7 +3,7 @@ import { arc, brass, cream, ink } from './weapons';
 
 /** All distances are metres. The pivot of each piece is the centre of the
  * suspended stone. This source doubles as the fallback for the exported GLB. */
-export function relic(s: Sculpt) {
+function relic(s: Sculpt) {
   s.crystal(O, 0.628, 1.871, 0x33c7dc, Mat.Crystal, 7);
   for (let i = 0; i < 7; i++) {
     const a = (i * TAU) / 7;
@@ -20,7 +20,7 @@ export function relic(s: Sculpt) {
   }
   for (const d of sides) s.crystal([0, d * 0.905, 0], 0.081, 0.254, brass, Mat.Brass, 7);
 }
-export function aureole(s: Sculpt) {
+function aureole(s: Sculpt) {
   s.hoop(O, 0.897, 0.038, brass, Mat.Brass, 36, 6);
   s.hoop(O, 0.801, 0.018, arc, Mat.Light, 36, 5);
   for (let i = 0; i < 8; i++) {
