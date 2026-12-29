@@ -47,7 +47,11 @@ const routes = new Map<string, Route>([
     'change-password',
     post(
       z
-        .strictObject({ currentPassword: password.shape.password, newPassword: credentials.shape.password })
+        .strictObject({
+          currentPassword: password.shape.password,
+          newPassword: credentials.shape.password,
+          revokeOtherSessions: z.literal(true).optional(),
+        })
         .transform((data) => ({ ...data, revokeOtherSessions: true })),
       'linked',
     ),

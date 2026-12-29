@@ -183,6 +183,14 @@ void test(
       await interact(a, { type: 'message', player: b, body: 'https://example.test/?room=example' });
       assert.equal((await s.social(b, 'eternal')).messages[0].from.id, a);
       assert.equal((await s.social(c, 'eternal')).messages.length, 0);
+      await pool.query(
+        "insert into messages(id,owner,target,body) select gen_random_uuid(), $1, $2, 'Recent' from generate_series(1,29)",
+        [a, b],
+      );
+      await assert.rejects(
+        interact(a, { type: 'message', player: b, body: 'Over the limit' }),
+        /Too many messages/,
+      );
       await pool.query("update messages set created_at=now()-interval '31 days' where owner=$1", [a]);
       assert.equal((await s.social(b, 'eternal')).messages.length, 0);
       await s.maintenance();

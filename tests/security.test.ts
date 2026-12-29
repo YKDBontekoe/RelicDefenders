@@ -28,6 +28,11 @@ void test('only explicit rules expose player text, including when a dependency s
 });
 void test('account routes reject additional keys and enforce linked and recent access', () => {
   const valid = {
+    'change-password': {
+      currentPassword: 'fixture passphrase',
+      newPassword: 'updated passphrase',
+      revokeOtherSessions: true,
+    },
     'sign-in/anonymous': {},
     'sign-out': {},
     'sign-in/social': { provider: 'google', callbackURL: 'https://game.example' },
