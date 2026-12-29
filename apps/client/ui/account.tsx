@@ -1,3 +1,4 @@
+import { Dialog } from './common/dialog';
 import { batch } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import { Clock, Copy, Globe2, LogOut, ShieldCheck, Trophy, Link2, KeyRound } from 'lucide-preact';
@@ -59,68 +60,66 @@ function FactorSetup({ close }: { close: () => void }) {
     });
   }
   return (
-    <div class="scrim">
-      <Panel class="modal" title={enabled ? 'Remove authenticator' : 'Protect your account'}>
-        <form
-          class="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          {setup ? (
-            <>
-              <p>
-                Scan the QR code in your authenticator app. Store these single-use recovery codes somewhere
-                safe before continuing.
-              </p>
-              <img class="authQr" src={qr} alt="Authenticator QR code" />
-              <code class="safetyCodes">
-                {setup.backupCodes.map((v) => (
-                  <span>{v}</span>
-                ))}
-              </code>
-              <Button onClick={() => void copy(setup.backupCodes.join('\n'))}>
-                <Copy />
-                Copy recovery codes
-              </Button>
-              <input
-                aria-label="Authenticator code"
-                placeholder="Six-digit code"
-                inputMode="numeric"
-                required
-                autoComplete="one-time-code"
-                onInput={(e) => setCode(e.currentTarget.value)}
-                value={code}
-              />
-            </>
-          ) : (
-            <>
-              <p>
-                Confirm your password to{' '}
-                {enabled
-                  ? 'turn off two-step verification.'
-                  : 'set up two-step verification with an authenticator app.'}
-              </p>
-              <input
-                type="password"
-                placeholder="Current password"
-                required
-                autoComplete="current-password"
-                onInput={(e) => setSecret(e.currentTarget.value)}
-                value={secret}
-              />
-            </>
-          )}
-          <div class="row end">
-            <Button onClick={close}>Cancel</Button>
-            <Button type="submit" accent="gold">
-              {enabled ? 'Disable' : setup ? 'Verify' : 'Continue'}
+    <Dialog title={enabled ? 'Remove authenticator' : 'Protect your account'}>
+      <form
+        class="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        {setup ? (
+          <>
+            <p>
+              Scan the QR code in your authenticator app. Store these single-use recovery codes somewhere safe
+              before continuing.
+            </p>
+            <img class="authQr" src={qr} alt="Authenticator QR code" />
+            <code class="safetyCodes">
+              {setup.backupCodes.map((v) => (
+                <span>{v}</span>
+              ))}
+            </code>
+            <Button onClick={() => void copy(setup.backupCodes.join('\n'))}>
+              <Copy />
+              Copy recovery codes
             </Button>
-          </div>
-        </form>
-      </Panel>
-    </div>
+            <input
+              aria-label="Authenticator code"
+              placeholder="Six-digit code"
+              inputMode="numeric"
+              required
+              autoComplete="one-time-code"
+              onInput={(e) => setCode(e.currentTarget.value)}
+              value={code}
+            />
+          </>
+        ) : (
+          <>
+            <p>
+              Confirm your password to{' '}
+              {enabled
+                ? 'turn off two-step verification.'
+                : 'set up two-step verification with an authenticator app.'}
+            </p>
+            <input
+              type="password"
+              placeholder="Current password"
+              required
+              autoComplete="current-password"
+              onInput={(e) => setSecret(e.currentTarget.value)}
+              value={secret}
+            />
+          </>
+        )}
+        <div class="row end">
+          <Button onClick={close}>Cancel</Button>
+          <Button type="submit" accent="gold">
+            {enabled ? 'Disable' : setup ? 'Verify' : 'Continue'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 async function changeRealm(next: Realm) {

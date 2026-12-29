@@ -1,5 +1,9 @@
 import { type ComponentChildren, type JSX } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
+import { Dialog } from './common/dialog';
+import { TabButtons } from './common/tabs';
+export { Rule } from './common/list';
+export { Tabs } from './common/tabs';
 import { Preview } from './preview';
 import { cancelKey } from '../settings';
 import { ChevronLeft, ChevronRight, Coins, LockKeyhole, Settings, Star, Users, X } from 'lucide-preact';
@@ -83,9 +87,6 @@ export function IconButton({
       {children}
     </button>
   );
-}
-export function Rule({ children }: Kids) {
-  return <div class="rule">{children || <span>◆</span>}</div>;
 }
 export function Panel({
   title,
@@ -356,11 +357,7 @@ export function Stage({
     >
       {panes && panes.length > 1 && (
         <nav class="paneSwitch" aria-label="Panels">
-          {panes.map((label, i) => (
-            <button type="button" aria-pressed={i === index} onClick={() => select(i)}>
-              {label}
-            </button>
-          ))}
+          <TabButtons tabs={panes} value={index} onChange={select} />
         </nav>
       )}
       {children}
@@ -404,25 +401,6 @@ export function HeroChoice() {
         </option>
       ))}
     </select>
-  );
-}
-export function Tabs({
-  tabs,
-  value,
-  onChange,
-}: {
-  tabs: string[];
-  value: number;
-  onChange: (idx: number) => void;
-}) {
-  return (
-    <div class="tabs">
-      {tabs.map((tab, i) => (
-        <button type="button" aria-pressed={i === value} onClick={() => onChange(i)}>
-          {tab}
-        </button>
-      ))}
-    </div>
   );
 }
 export function Step({
@@ -521,34 +499,32 @@ export function Overlay() {
         </div>
       )}
       {d && (
-        <div
-          class="scrim"
-          onMouseDown={(e) => {
-            if (e.currentTarget === e.target) back();
-          }}
-        >
-          <Panel class="modal">
+        <Dialog
+          title={d.title}
+          dismiss={back}
+          header={
             <div class="row between">
               <h2>{d.title}</h2>
               <IconButton title="Cancel" onClick={back}>
                 <X />
               </IconButton>
             </div>
-            <p class="multiline">{d.message}</p>
-            <div class="row end">
-              <Button onClick={back}>Cancel</Button>
-              <Button
-                accent="gold"
-                onClick={() => {
-                  dialog.value = undefined;
-                  d.confirm();
-                }}
-              >
-                {d.label}
-              </Button>
-            </div>
-          </Panel>
-        </div>
+          }
+        >
+          <p class="multiline">{d.message}</p>
+          <div class="row end">
+            <Button onClick={back}>Cancel</Button>
+            <Button
+              accent="gold"
+              onClick={() => {
+                dialog.value = undefined;
+                d.confirm();
+              }}
+            >
+              {d.label}
+            </Button>
+          </div>
+        </Dialog>
       )}
       <div class="notices" role="status">
         {notices.value.map((n) => (

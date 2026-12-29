@@ -1,6 +1,6 @@
 import { Eye, EyeOff } from 'lucide-preact';
 import { useState } from 'preact/hooks';
-import { IconButton } from './common';
+import { IconButton } from '../common';
 
 export function PasswordField({
   label,
