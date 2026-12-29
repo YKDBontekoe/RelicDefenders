@@ -1,5 +1,5 @@
 import { WeaponId } from '../../../../packages/content/ids';
-import { enemies, maps } from '../../../../packages/content';
+import { enemyById, maps } from '../../../../packages/content';
 import { impactOf, type ImpactSurface } from '../../../../packages/content/impact';
 import { waterAt, groundAt, floorAt, beneath } from '../../../../packages/content/layout';
 import type { Effect } from '../../../../packages/sim/types';
@@ -212,7 +212,7 @@ function hitBurst(
 function breakApart(stage: Stage, lens: Director, contact: Contact, full: boolean, still: boolean) {
   const { k, info, effect: f, depth } = contact;
   const boss = info.boss >= 0;
-  const h = (boss ? maps[info.boss] : enemies[info.kind])?.height ?? 1.8;
+  const h = (boss ? maps[info.boss] : enemyById[info.kind])?.height ?? 1.8;
   const height = min(h, 3.713);
   const p: V = [f.x, f.y - 0.65 + 0.469 * height, f.z];
   const radius = min(height * 0.548, depth * Math.tan(lens.fov / 2) * 0.421);

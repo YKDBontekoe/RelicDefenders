@@ -2,7 +2,7 @@ import { type WorldSetup, patch } from './setup';
 import { Head, timer } from '../common';
 import { TriangleAlert, ShieldCheck, Crown } from 'lucide-preact';
 import { ModeId } from '../../../../packages/content/ids';
-import { maps, indoorMaps, enemies, difficulties, modifiers } from '../../../../packages/content';
+import { maps, indoorMaps, enemyById, difficulties, modifiers } from '../../../../packages/content';
 import { uniques } from '../../../../packages/progression';
 
 export function MissionBrief({ model }: { model: WorldSetup }) {
@@ -89,7 +89,7 @@ export function MissionBrief({ model }: { model: WorldSetup }) {
       <p>{zone.counter}</p>
       <small class="rosterPreview">
         {zone.roster.map((i) => (
-          <span title={enemies[i].counter}>{enemies[i].name}</span>
+          <span title={enemyById[i].counter}>{enemyById[i].name}</span>
         ))}
       </small>
       <div class="difficultyText">

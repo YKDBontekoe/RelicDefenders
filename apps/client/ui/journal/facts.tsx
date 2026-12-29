@@ -16,7 +16,7 @@ import {
   elements,
   weapons,
   pets,
-  enemies,
+  enemyById,
   maps,
   indoorMaps,
   featured,
@@ -111,7 +111,7 @@ export function EntryInfo({ entry: d, p }: { entry: Discovery; p: Profile }) {
         </>
       );
     case 'Bestiary': {
-      const enemy = enemies[n];
+      const enemy = enemyById[n];
       return (
         <>
           <p>{enemy.counter}</p>
@@ -142,7 +142,7 @@ export function EntryInfo({ entry: d, p }: { entry: Discovery; p: Profile }) {
               {field('Weather', region.weather)}
               {field('Gates', region.gates)}
               {field('Objectives', region.objectives)}
-              <small>{region.roster.map((i) => enemies[i].name).join(' · ')}</small>
+              <small>{region.roster.map((i) => enemyById[i].name).join(' · ')}</small>
               <h3>{region.boss}</h3>
             </>
           )}

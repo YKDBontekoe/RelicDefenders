@@ -6,7 +6,7 @@ import { EffectPass, enchantment, eventTime } from './effects';
 import { castLight } from './magic';
 import { weaponCue, Ejections, BladeTrails, type Anchor } from '../actors/arms';
 import { Discharge } from '../defenses/discharge';
-import { weapons, enemies, defenses, enemyShape } from '../../../../packages/content';
+import { weapons, enemyById, defenses, enemyShape } from '../../../../packages/content';
 import { TerrainShift } from '../world/terrain-shift';
 import { machines } from '../world/machinery';
 import { chamber } from '../world/chamber';
@@ -254,7 +254,7 @@ export class MissionScene {
     prepareBestiary(snap, camera, tick);
     for (const mob of snap.enemies) {
       if (camera.entrance && camera.entrance.id !== mob.id) {
-        const def = enemies[mob.kind];
+        const def = enemyById[mob.kind];
         // Include the articulated wings and outstretched weapons beyond
         // the smaller collision bodies used by the simulation.
         const extent = mob.flying ? 2.26 : (def?.radius ?? 0.67) + 0.317;

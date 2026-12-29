@@ -6,7 +6,7 @@ import { drawEnemy } from '../bestiary/bestiary';
 import { demonstration } from '../defenses/defense-motion';
 import { drawTower } from '../defenses/fortifications';
 import { exhibitEnemy, exhibitTower } from '../world/exhibits';
-import { classes, defenses, enemies, maps, weapons } from '../../../../packages/content';
+import { classes, defenses, enemyById, maps, weapons } from '../../../../packages/content';
 import { campScene, turntable, rosette } from '../world/sanctuary';
 import { contact, band } from '../world/ambient';
 import type { View } from './api';
@@ -138,7 +138,7 @@ function showExhibit(
   if (kind === 'enemy' || kind === 'boss') {
     const boss = kind === 'boss';
     const mob = exhibitEnemy(id, boss, yaw);
-    const template = boss ? maps[id] : enemies[id];
+    const template = boss ? maps[id] : enemyById[id];
     drawEnemy(stage, mob, e, camera, {
       inspect: true,
       scale: Math.min(1.355, 1.877 / (template?.height ?? 1.8)),

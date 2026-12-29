@@ -27,8 +27,8 @@ export function Training({ s, p }: { s: Snapshot; p: Player }) {
       </div>
       <select value={kind} onChange={(e) => pick(+e.currentTarget.value)}>
         <option value={EnemyId.TrainingDummy}>Practice dummies</option>
-        {enemies.map((e, i) => (
-          <option value={i}>{e.name}</option>
+        {enemies.map((e) => (
+          <option value={e.kind}>{e.name}</option>
         ))}
       </select>
       <Button

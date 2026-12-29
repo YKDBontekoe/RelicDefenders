@@ -1,7 +1,7 @@
 import type { Snapshot, Player } from '../../../../packages/sim/types';
 import { pocket, party, go } from '../../store';
 import { ModeId } from '../../../../packages/content/ids';
-import { modes, battlefield, modifiers, maps, enemies } from '../../../../packages/content';
+import { modes, battlefield, modifiers, maps, enemyById } from '../../../../packages/content';
 import {
   Castle,
   Swords,
@@ -212,7 +212,7 @@ export function TopHud({ s, p }: PlayerView) {
             </div>
             <small>
               {s.forecast
-                .map((n, i) => (n ? enemies[i].name + '\u00a0×' + n : ''))
+                .map((n, i) => (n ? enemyById[i].name + '\u00a0×' + n : ''))
                 .filter(Boolean)
                 .join(' · ')}
             </small>

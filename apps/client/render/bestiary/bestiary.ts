@@ -1,6 +1,6 @@
 import { BossId, EnemyId } from '../../../../packages/content/ids';
 import type { Enemy } from '../../../../packages/sim/types';
-import { enemies, maps } from '../../../../packages/content';
+import { enemyById, maps } from '../../../../packages/content';
 import { groundAt } from '../../../../packages/content/layout';
 import type { Environment, Stage } from '../core/pipeline';
 import type { Director } from '../core/camera';
@@ -734,7 +734,7 @@ export function drawEnemy(
 ) {
   const b = mob.boss,
     k = mob.kind;
-  const template = b >= 0 ? maps[b] : enemies[k];
+  const template = b >= 0 ? maps[b] : enemyById[k];
   const scale = options.scale ?? 1;
   const varied = !options.inspect && k >= 0 && k !== EnemyId.TrainingDummy;
   const pattern = varied ? Math.imul(mob.id + 17, 0x65b82931) >>> 0 : 0;

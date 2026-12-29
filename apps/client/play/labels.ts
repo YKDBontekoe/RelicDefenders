@@ -1,5 +1,5 @@
 import { EnemyId, RegionId } from '../../../packages/content/ids';
-import { FacilityId, battlefield, enemies, facilities, maps, npcs } from '../../../packages/content';
+import { FacilityId, battlefield, enemyById, facilities, maps, npcs } from '../../../packages/content';
 import { castle } from '../../../packages/content/castle';
 import { type Point } from '../../../packages/content/layout';
 import { mappedItem, markerFor, dropDistance, trackedLoot } from './lootMap';
@@ -638,7 +638,7 @@ function drawTargets(
     if (enemy.hidden || (hq && !map && enemy.kind === EnemyId.TrainingDummy && distance2(p, enemy) > 128))
       continue;
     const boss = enemy.boss >= 0;
-    const def = boss ? maps[enemy.boss] : enemies[enemy.kind];
+    const def = boss ? maps[enemy.boss] : enemyById[enemy.kind];
     const a = point(enemy, map ? 0.5 : (def?.height || 1.8) + 0.31);
     if (!a.visible) continue;
     if (map) {
@@ -934,7 +934,7 @@ function drawRankedTargets(targets: TargetLabel[], unit: number, H: number) {
 }
 
 function targetName(e: Enemy, boss: boolean) {
-  return boss ? maps[e.boss].boss : enemies[e.kind]?.name || 'Target';
+  return boss ? maps[e.boss].boss : enemyById[e.kind]?.name || 'Target';
 }
 function targetTint(e: Enemy) {
   return e.frozen ? '#86eaff' : e.shield ? '#b8c5ff' : e.elite ? '#ffc869' : red;
