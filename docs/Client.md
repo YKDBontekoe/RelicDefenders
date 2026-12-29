@@ -9,7 +9,7 @@ Start with [main.tsx](../apps/client/main.tsx) for screen selection. It starts [
 3. Entering checks the account again, chooses the realm from the invitation or saved preference and calls `POST /api/session`. This returns the game profile and any active room. A player with heroes goes to camp. An empty roster opens creation. An invitation can take an existing hero directly into a party.
 4. The visible tab polls `POST /api/status` for social changes, presence and newer profile data. Polling slows outside the party and market screens. A response for a different viewer or realm is discarded. A newer local social result takes precedence over an outstanding poll.
 
-`user` describes the account. `profile` represents a player in one realm. Use the player ID to find the local actor. For the same player and realm, `apply` ignores older profile revisions. A progression action retries a network `TypeError` once with the same request ID. Social actions have a separate path. Read [Persistence](Persistence.md) before changing retry behavior.
+`user` describes the account. `profile` represents a player in one realm. Use the player ID to find the local actor. For the same player and realm, `apply` ignores older profile revisions. Both progression and social actions retry a network `TypeError` once with the same request ID, realm and action. A service rejection ends the request. Read [Persistence](Persistence.md) before changing retry behavior.
 
 ## Reading previous runs
 
@@ -42,7 +42,7 @@ Public deltas identify their source tick. Private deltas rely on the same player
 - **Simulation input.** At 30 Hz, `input` assigns a sequence number through [prediction](../apps/client/play/prediction.ts) and sends the command. A slow display frame advances at most three input ticks. A fractional preview uses a temporary pose and consumes no extra press.
 - **Reconciliation.** Normal public updates arrive at 15 Hz. The client discards acknowledged commands and replays the remaining inputs on a copy of the authoritative local player. The queue retains up to 45 commands. Small corrections decay over display frames. A large correction snaps to the reconciled pose.
 - **Remote motion.** The [remote clock](../apps/client/play/remoteClock.ts) targets a four-tick delay within up to nine snapshots. It clamps playback to available samples. Players, enemies and projectiles interpolate by ID. Moving lifts and grounded passengers share the displayed platform position.
-- **Presentation.** Each visible animation frame calls `controlsFrame` and passes a display view to the [renderer](../apps/client/render/core/api.ts). Keep interpolated poses out of the network baseline. A local trigger can animate immediately. Hits, kills, spending and reward grants require server confirmation.
+- **Presentation.** Each visible animation frame calls `controlsFrame` and passes a display view to the [renderer](../apps/client/render/core/api.ts). Keep interpolated poses out of the network baseline. A local trigger can animate immediately. [Trigger prediction](../apps/client/play/trigger.ts) uses the hero and equipped weapon reload bonuses for both manual and empty-magazine reloads. See [the slot-switch regression](../tests/client.reload.test.ts). Hits, kills, spending and reward grants require server confirmation.
 
 ## Screens and controls
 
