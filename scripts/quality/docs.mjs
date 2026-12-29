@@ -4,7 +4,10 @@ import { dirname, relative, resolve, sep } from 'node:path';
 const guides = readdirSync('docs')
   .filter((name) => name.endsWith('.md'))
   .map((name) => 'docs/' + name);
-const files = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', ...guides];
+const decisions = readdirSync('docs/decisions')
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => 'docs/decisions/' + name);
+const files = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', ...guides, ...decisions];
 const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts;
 const broken = [];
 let count = 0;
