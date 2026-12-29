@@ -4,7 +4,7 @@ import { pets } from '../../../../packages/content/pets';
 import { heroSpell, sustained } from './hero-spells';
 import { arcanist, arcanistSkill } from './arcanist';
 import { CombatBudget, intensity } from './combat-budget';
-import { detonate, towerPulse, weaponAction } from './detonation';
+import { detonate, gasCloud, towerPulse, weaponAction } from './detonation';
 import { drawResidue } from './surface-response';
 import { lightning } from './elemental';
 import { tracer } from './ribbons';
@@ -463,10 +463,21 @@ function portal(
 function movementCue(f: Effect) {
   return f.weapon == null && (f.mobility === 'slam' || f.kind === 'jump' || f.kind === 'dash');
 }
+function blastCue(f: Effect) {
+  // Each Transmutation pulse uses the Alchemist’s elemental runes.
+  return (
+    (f.kind === 'explosion' && f.ultimate !== AbilityId.Transmutation) ||
+    (f.kind === 'shock' && f.cueKind != null)
+  );
+}
+function confirmedHit(f: Effect) {
+  return (f.kind === 'spark' || f.kind === 'death') && f.impact != null;
+}
 function directed(f: Effect) {
   if (f.hostile) return false;
   return (
     f.kind === 'explosion' ||
+    f.kind === 'gas' ||
     (f.kind === 'shock' && f.mobility === 'slam') ||
     f.kind === 'jump' ||
     f.kind === 'dash' ||
@@ -535,8 +546,16 @@ export class EffectPass {
     const time = e.time;
     pass.source(0.5);
     drawResidue(pass);
-    for (const f of snap.effects) {
-      if (!directed(f)) continue;
+    // A volley can end with hundreds of contacts and elemental reactions.
+    // Avoid classifying that tail twice when only the warning needs a second pass.
+    let remaining = 0;
+    for (let i = 0; i < snap.effects.length; i++) {
+      const f = snap.effects[i];
+      if (confirmedHit(f)) continue;
+      if (!directed(f)) {
+        remaining = i + 1;
+        continue;
+      }
       // The replicated pull owns the full gravity effect. Its simultaneous
       // damage pulse must not take up a second density slot.
       if (f.kind === 'shock' && f.ability === AbilityId.Singularity) continue;
@@ -565,10 +584,10 @@ export class EffectPass {
         low || !!e.still,
       );
     confirmedContacts(pass, lens, e, tick, snap.effects, view.me, !!view.overhead);
-    for (const f of snap.effects) {
-      if (directed(f) || tick < f.start) continue;
+    for (let i = 0; i < remaining; i++) {
+      const f = snap.effects[i];
+      if (confirmedHit(f) || directed(f) || tick < f.start || tick >= f.end) continue;
       const k = eventTime(f, tick);
-      if (k >= 1 || (f.impact != null && (f.kind === 'spark' || f.kind === 'death'))) continue;
       if (critical(f)) this.stage = stage;
       else {
         this.stage = pass.source(intensity(f, view.me), 1, f.owner !== view.me || f.tower != null);
@@ -590,9 +609,13 @@ export class EffectPass {
       const f = pass.select(i);
       if (!f) continue;
       const k = eventTime(f, tick);
+      if (f.kind === 'gas') {
+        gasCloud(pass.source(0.5), f, k);
+        continue;
+      }
       const ability = f.ultimate ?? f.ability;
-      const owner = f.owner ? anchors.get(f.owner) : undefined;
       const root = f.kind === 'summon' ? f.id : f.cast;
+      const owner = f.owner && (root != null || f.pet != null) ? anchors.get(f.owner) : undefined;
       const anchor = root != null && owner?.cast === root ? owner : undefined;
       if (f.pet != null && pets[f.pet]) {
         commandEffect(pass.source(0.5), f, k, view, owner);
@@ -601,10 +624,7 @@ export class EffectPass {
         if (f.ultimate === AbilityId.FallingStar && f.kind === 'summon') this.accents(pass, f, k, tick);
       } else if (f.ability != null && abilities[f.ability]) {
         heroSpell(pass.source(0.5), f, k, view, anchor);
-      } else if (
-        (f.kind === 'explosion' && f.ultimate !== AbilityId.Transmutation) ||
-        (f.kind === 'shock' && f.cueKind != null)
-      ) {
+      } else if (blastCue(f)) {
         detonate(pass.source(0.5), f, k);
       } else if (f.ultimate != null && abilities[f.ultimate]?.ultimate) {
         heroSpell(pass.source(0.5), f, k, view, anchor);

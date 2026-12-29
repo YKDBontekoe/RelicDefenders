@@ -170,6 +170,8 @@ The [camera impulse](../apps/client/render/core/combat-feedback.ts) rotates arou
 
 The [surface response](../apps/client/render/core/surface-response.ts) samples walkable height, grade, side faces, water and local paving. Wood splinters, stone cracks, foliage, powder, sparks, sand and ripples are cosmetic. Unknown materials use neutral chips. Temporary scorch marks follow a moving lift, fade within 3.9 seconds and clear between layouts. A blast in open air only leaves ground marks if it reaches a nearby supported face. Short edge strokes follow the intersection of a sphere with the floor. Melee sectors retain their horizontal radius.
 
+[Elemental reactions](../apps/client/render/core/detonation.ts) share the originating blast’s lighting in a crowd. Each affected target keeps a small animated body, even with particles disabled. Ignitable gas has rising drops and a broken edge at its horizontal trigger radius. A Poison Vent uses its three-dimensional tower range. Both use the server’s lifetime. An ignition removes the gas on the same tick as its explosion.
+
 The [combat pass](../apps/client/render/core/combat-budget.ts) prioritizes local abilities and merges nearby lighting requests. Initial intensity weights run from ordinary defenses (15%), remote shots (25%), companions (35%) and local shots (50%) to remote skills (55%), local skills (75%), remote ultimates (80%) and local ultimates (100%). Distance and overlap in a 12 by 8 screen grid reduce detail. A tower activation adds a short elemental kick at its base. During crossfire, secondary bolts use a single bent mesh between their confirmed endpoints. Several simultaneous detonations share a detailed impact with smaller accents at the other locations. Enemy tells, hostile projectiles, objectives, loot and the HUD stay outside the friendly budget. Fire and smoke soften near the reticle and in front of prominent visible subjects.
 
 | Friendly effects per camera      |      Low |   Medium |      High |
@@ -231,12 +233,15 @@ node --import tsx tests/art/spell-capture.ts battle@0,13,23,26,31 spell4@6 spell
 VFX_RUN=compact VFX_SINGLE=1 node --import tsx tests/art/spell-capture.ts spell4lowsize390x844@7 spell25stillsize1024x768@18
 VFX_RUN=labels VFX_LABELS=1 node --import tsx tests/art/spell-capture.ts crowd@20,24 spell25@22,26
 VFX_RUN=overlap VFX_PROFILE=1 ART_METRICS_ONLY=1 VFX_TICKS=10,18,24,30 node --import tsx tests/art/spell-capture.ts crowd stars battery mixed
+VFX_RUN=chain VFX_SINGLE=1 node --import tsx tests/art/spell-capture.ts ignition@14,36,51,54 ignitionlow@36,54
 node --import tsx tests/art/spell-bench.ts
 node --expose-gc --import tsx tests/art/spell-soak.ts
 node --import tsx tests/art/spell-load.ts
 ```
 
 The [roster tests](../tests/art-rollout.test.ts) exercise all 30 skills, 15 commands and six movement unlocks at high quality and with secondary effects disabled. Capture `spell0` through `spell29` or `pet0` through `pet14` in catalog order. Use `move0` through `move5` for air dash, wall run, glide, grapple, slam and teleport. To inspect a grapple in flight and both phases of slam, run `node --import tsx tests/art/spell-capture.ts move3@4 move4@2,8`.
+
+In `ignition`, three players aim fire, poison and fire rockets into the same group. Compare the active clouds at tick 36 with the moment the third rocket ignites them at tick 51. The hostile ground warning stays visible throughout the chain.
 
 The [capture tool](../tests/art/spell-capture.ts) uses port 5308. It writes frames and metrics to `.artifacts/vfx/` under the selected run name. Omit the ticks to capture a sequence at 30 samples per simulated second. Append `near`, `far`, `observer`, `inside`, `low`, `med` or `still` to a scene name for different views or levels. Use `weapon4` for the rocket or `weapon14alt` for a remote grenade. `crowd` staggers eight Arcanists. `stars` fires eight meteors together. `battery` schedules 96 orbital strikes. `mixed` combines all six ultimates across eight heroes. Task profiling waits for GPU completion and reports the interval from the first to the last GPU task. Use metrics-only mode for elapsed times without PNG readback.
 

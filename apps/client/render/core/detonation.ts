@@ -4,6 +4,7 @@ import type { CombatBudget } from './combat-budget';
 import { ease, glow, noise, out, polar, puff } from './combat-motion';
 import {
   arcaneRune,
+  bubbles,
   coal,
   droplet,
   eddy,
@@ -14,9 +15,11 @@ import {
   ray,
   rubble,
   shard,
+  shortArc,
   sliver,
   splash,
   spark,
+  vapour,
 } from './combat-shapes';
 import { element, flare, infuse, lightning, palette, type Motif } from './elemental';
 import { boundary, contactAt, cracks, displace, residue, surfaceHeight } from './surface-response';
@@ -245,6 +248,20 @@ function simpleBlast(
   secondary: boolean,
 ) {
   const color = palette[type];
+  if (repeated && f.cueKind === 'ignited') {
+    // Every pocket ignites at its own position. Share the heavy fireball,
+    // ground fragments and light across the chain.
+    const size = min(f.radius, 4.7) * (0.25 + 0.75 * out(age * 5));
+    const radius = size * 0.109 * (1 - 0.45 * age);
+    boundary(pass, p, f.radius, color, alpha * 0.21);
+    pass.put(
+      flame,
+      pass.pose(...p, noise(f.id, 0) * TAU, 0.28 * (1 - age), 0, radius, size * (0.62 - 0.18 * age), radius),
+      0xffd185,
+      alpha,
+    );
+    return true;
+  }
   if (repeated) {
     // One small directional accent at every impact. The original columns,
     // warning information and area marker still come from the snapshot.
@@ -347,13 +364,108 @@ function blastSurface(
   }
 }
 
+/** A chain can apply a status to most of a wave on the same tick. One
+ * animated body per affected enemy keeps the hit visible even with particles
+ * off. Leave the flash, light and wider debris fan to the originating blast. */
+function chainHit(pass: CombatBudget, f: Effect, k: number) {
+  const age = pass.quiet ? 0.31 : k;
+  const a = pass.strength * ease((1 - k) * 2.8);
+  const x = f.x,
+    z = f.z,
+    y = f.y + 0.08;
+  const size = min(f.radius * 0.18, 0.45) * (0.6 + 0.4 * sin(PI * age));
+  const spin = noise(f.id, 0) * TAU;
+  const type = motif(f);
+  if (type === 'poison') {
+    const drip = f.cueKind === 'corrosion';
+    const width = size * (drip ? 0.18 : 0.27);
+    const lift = drip ? 0.21 - 0.36 * age * age : 0.54 * age;
+    pass.put(
+      droplet,
+      pass.pose(x, y + lift, z, spin, drip ? PI : 0, 0, width, width * (drip ? 2.16 : 1.04), width),
+      palette.poison,
+      a,
+      'body',
+    );
+  } else if (type === 'lightning') {
+    const broken = f.cueKind === 'guardBroken';
+    const width = size * (broken ? 0.147 : 0.042);
+    pass.put(
+      broken ? prism : shortArc,
+      pass.pose(x, y, z, spin, 0.65 + age, 0, width, size * 1.46, width),
+      broken ? 0xffdca1 : palette.lightning,
+      a,
+    );
+  } else if (type === 'fire') {
+    pass.put(
+      flame,
+      pass.pose(x, y, z, spin, 0.37 * (1 - age), 0, size * 0.47, size * 1.53, size * 0.47),
+      palette.fire,
+      a,
+    );
+  } else {
+    infuse(pass, type, pass.point(x, y, z), f.id, age, size, a, 1);
+  }
+}
+
+// The simulation tests gas ignition in XZ. Follow the actual deck at the
+// perimeter even when the enemy that created this pocket was airborne.
+export function gasCloud(pass: CombatBudget, f: Effect, k: number) {
+  const r = f.radius;
+  if (pass.visibleDepth(f.x, f.y, f.z, r) <= -r) return;
+  const y = surfaceHeight(pass.lens.layout, pass.map, f.x, f.z, f.y);
+  const center = pass.point(f.x, f.tower != null || !Number.isFinite(y) ? f.y : y, f.z);
+  const alpha = min(0.82, pass.strength * 2.15) * ease((1 - k) * 7);
+  const compact = pass.crowded || !pass.level || pass.density > 0;
+  const phase = pass.quiet ? 0.31 : (pass.tick - f.start) / 41;
+  const growth = pass.quiet ? 1 : out(k * 9);
+  // Poison Vent uses the tower’s 3D range instead of an ignition zone.
+  boundary(pass, center, r, palette.poison, alpha * 0.39, 0, TAU, f.tower != null);
+  const n = compact ? 1 : pass.level === 1 ? 3 : 5;
+  const size = min(3.8, r);
+  const yaw = atan2(pass.lens.forward[0], pass.lens.forward[2]);
+  for (let i = 0; i < n; i++) {
+    const t = 0.5 - 0.5 * cos(TAU * (phase + noise(f.id, i)));
+    const angle = i * 2.399 + noise(f.id, 7) * TAU + t * 0.32;
+    const q = i === 0 ? center : polar(pass, center, angle, r * growth * (0.39 + 0.31 * noise(f.id, i + 11)));
+    if (i > 0) {
+      q[1] = surfaceHeight(pass.lens.layout, pass.map, q[0], q[2], center[1]);
+      if (!Number.isFinite(q[1]) || Math.abs(q[1] - center[1]) > r) continue;
+    }
+    const width = size * (0.043 + 0.015 * sin(PI * t));
+    if (i === 0) {
+      // Keep the stem anchored to the ground. Only a few bubbles rise
+      // clear of a Brute, so the vapour does not cover the front row.
+      const lift = size * (0.21 + 0.53 * growth + 0.12 * t);
+      pass.put(bubbles, pass.pose(q[0], q[1] + lift, q[2], yaw, 0, t * 0.36, width), 0xeeff83, alpha);
+    } else {
+      const h = size * (0.12 + 0.29 * t);
+      pass.put(
+        droplet,
+        pass.pose(q[0], q[1] + h, q[2], angle, 0.16, 0, width, width * (1.68 - 0.62 * t), width),
+        palette.poison,
+        alpha * (0.43 + 0.5 * sin(PI * t)),
+      );
+    }
+    if (pass.density > 1) continue;
+    const volume = size * (0.22 + 0.21 * growth) * (0.85 + 0.15 * sin(PI * t));
+    pass.put(
+      vapour,
+      pass.billboard(q[0], q[1] + 0.44 + 0.41 * t, q[2], volume, volume * 0.82),
+      0xa3ef3d,
+      alpha * 0.87,
+    );
+  }
+}
+
 /** A hit can arrive mid-animation or on a new viewer. No client timer,
  * predicted detonation or unbounded emitter survives the authoritative end. */
 export function detonate(pass: CombatBudget, f: Effect, k: number) {
+  if (pass.crowded && f.kind === 'shock') return chainHit(pass, f, k);
   const star = f.ultimate === AbilityId.FallingStar;
   const reaction = f.kind === 'shock' || f.cueKind === 'shatter' || f.cueKind === 'interrupted';
   const secondary = reaction || pass.density >= 2;
-  const repeated = pass.bursts > 3 && (f.owner !== pass.me || pass.stats.blasts > 0);
+  const repeated = pass.repeated(f);
   const full = !secondary && !repeated && pass.blast();
   const magic = f.weapon === WeaponId.Staff || f.weapon === WeaponId.Wand;
   const type = motif(f),

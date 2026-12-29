@@ -233,6 +233,106 @@ function sample(view: CombatView, harness = recorder()) {
   assignCasts(sockets, view);
   return harness.render(view, 1280, 720, false, sockets);
 }
+await test('Ignitable gas has a persistent body and a terrain edge at its horizontal trigger radius', () => {
+  const view = spellFrames('weapon4')[3];
+  const { snapshot } = view;
+  const f = {
+    id: 501,
+    kind: 'gas' as const,
+    x: 2,
+    y: 1.6,
+    z: -3.4,
+    radius: 3.8,
+    element: 4,
+    hostile: false,
+    start: snapshot.tick - 30,
+    end: snapshot.tick + 100,
+  };
+  snapshot.effects = [f];
+  for (const quiet of [false, true]) {
+    const scene = { ...view, lowEffects: quiet, reducedMotion: quiet, particleDensity: quiet ? 0 : 1 };
+    const { rows } = sample(scene);
+    assert.ok(rows.some((row) => row.key === 'vfx/bubbles'));
+    if (!quiet) assert.ok(rows.some((row) => row.key === 'vfx/drop'));
+    const marks = rows.filter((row) => row.key === 'vfx/boundary');
+    assert.ok(marks.length >= 6);
+    for (const { m } of marks) assert.ok(Math.abs(Math.hypot(m[3] - f.x, m[11] - f.z) - f.radius) < 0.001);
+    snapshot.effects.push({ ...f });
+    assert.deepEqual(sample(scene).rows, rows);
+    snapshot.effects.pop();
+  }
+  snapshot.effects = [{ ...f, tower: 10 }];
+  const vent = sample(view).rows.filter((row) => row.key === 'vfx/boundary');
+  assert.ok(vent.length >= 6);
+  for (const { m } of vent)
+    assert.ok(Math.abs(Math.hypot(m[3] - f.x, m[7] - 0.036 - f.y, m[11] - f.z) - f.radius) < 0.07);
+  snapshot.tick = f.end;
+  assert.equal(sample(view).rows.length, 0);
+});
+
+await test('Simultaneous ignition replaces the active gas on the authoritative tick and shares the blast', () => {
+  const frames = spellFrames('ignition');
+  const at = frames.findIndex((v) => v.snapshot.effects.some((f) => f.cueKind === 'ignited'));
+  assert.ok(at > 0);
+  const clouds = frames[at - 1].snapshot.effects.filter((f) => f.kind === 'gas');
+  assert.ok(clouds.length >= 4);
+  const view = frames[at];
+  const ignited = view.snapshot.effects.filter((f) => f.cueKind === 'ignited');
+  assert.equal(ignited.length, clouds.length);
+  assert.ok(!view.snapshot.effects.some((f) => f.kind === 'gas'));
+  for (const quiet of [false, true]) {
+    const harness = recorder();
+    const settings = { lowEffects: quiet, reducedMotion: quiet, particleDensity: quiet ? 0 : 1 };
+    const before = sample({ ...frames[at - 1], ...settings }, harness);
+    const marker = before.rows.filter((r) => r.key === 'vfx/bubbles');
+    const brute = view.snapshot.enemies[0];
+    const head = brute.y + enemyShape(brute).height;
+    // The persistent cloud starts at the enemy's feet. Its upper bubbles
+    // must clear the tall front row even without any optional fog.
+    assert.ok(marker.some(({ m }) => m[7] > head && Math.hypot(m[3] - brute.x, m[11] - brute.z) < 0.001));
+    for (const f of clouds) assert.ok(marker.some(({ m }) => Math.hypot(m[3] - f.x, m[11] - f.z) < 0.001));
+    const { rows, stats, fields } = sample({ ...view, ...settings }, harness);
+    assert.ok(!rows.some((r) => r.key === 'vfx/drop' || r.key === 'vfx/bubbles'));
+    assert.equal(harness.pass.bursts, ignited.length + 1);
+    assert.ok(fields > 0);
+    assert.ok(stats.blasts <= 1);
+    const fire = rows.filter((q) => q.key === 'vfx/flame');
+    for (const f of ignited) assert.ok(fire.some(({ m }) => Math.hypot(m[3] - f.x, m[11] - f.z) < 0.6));
+  }
+});
+
+await test('A dense elemental chain keeps its confirmed positions and warning without repeated flares', () => {
+  const view = spellFrames('crowd')[11];
+  const { snapshot } = view;
+  const warning = snapshot.effects.find((f) => f.kind === 'warn')!;
+  const hits = Array.from({ length: 64 }, (_, index) => ({
+    id: 1000 + index,
+    kind: 'shock' as const,
+    cueKind: 'corrosion' as const,
+    hostile: false,
+    x: 2 + ((index % 8) - 4) * 0.46,
+    y: 1.37,
+    z: -3.4 + Math.floor(index / 8) * 0.43,
+    start: snapshot.tick - 4,
+    end: snapshot.tick + 14,
+    radius: 2.25,
+    element: 4,
+    owner: view.me,
+  }));
+  snapshot.effects = [warning, ...hits];
+  for (const quiet of [false, true]) {
+    const scene = { ...view, lowEffects: quiet, reducedMotion: quiet, particleDensity: quiet ? 0 : 1 };
+    const { rows, fields } = sample(scene);
+    assert.ok(fields > 0);
+    const drops = rows.filter((q) => q.key === 'vfx/drop');
+    assert.equal(drops.length, hits.length);
+    for (const f of hits) assert.ok(drops.some(({ m }) => Math.hypot(m[3] - f.x, m[11] - f.z) < 0.001));
+    assert.ok(!rows.some((q) => q.key === 'vfx/radiance'));
+    snapshot.effects.reverse();
+    assert.deepEqual(sample(scene).rows, rows);
+  }
+});
+
 function tickOf(key: string) {
   return key.startsWith('move') ? 2 : key === 'spell29' ? 4 : 5;
 }

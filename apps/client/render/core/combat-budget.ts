@@ -365,7 +365,7 @@ export class CombatBudget implements Stage {
     this.seen.add(f.id);
     const i = this.count++;
     this.entries.push(f);
-    if (f.kind === 'explosion' && f.owner) this.bursts++;
+    if (f.kind === 'explosion' && (f.owner || f.cueKind === 'ignited')) this.bursts++;
     if (f.kind === 'summon' && f.ultimate != null) this.ultimates++;
     this.order[i] = i;
     const distance = Math.sqrt(
@@ -375,9 +375,11 @@ export class CombatBudget implements Stage {
       intensity(f, me) *
       (f.owner === me && f.tower == null ? 1 : this.friendly) *
       clamp(1.34 - distance / 54, 0.26, 1);
-    // Keep an on-screen local ability ahead of more numerous peer bursts.
-    this.priority[i] =
-      this.gains[i] + (f.owner === me && (f.ability != null || f.ultimate != null) ? 0.31 : 0);
+    // Resolve primary shots and ignition zones before secondary reactions
+    // can fill their cells and crowd out the attack that caused them.
+    const cast = f.ability != null || f.ultimate != null;
+    const reaction = !cast && f.kind === 'shock' && f.cueKind != null;
+    this.priority[i] = this.gains[i] + (cast && f.owner === me ? 0.31 : reaction ? -1 : 0);
   }
   private compare = (a: number, b: number) =>
     this.priority[b] - this.priority[a] || this.entries[a].id - this.entries[b].id;
@@ -454,6 +456,11 @@ export class CombatBudget implements Stage {
   }
   get strength() {
     return clamp(this.gain * 1.24, 0.093, 1);
+  }
+  // An ignition has no owner. Give the first visible pocket a shared
+  // fireball unless a primary impact has already supplied one.
+  repeated(f: Effect) {
+    return this.bursts > 3 && (this.stats.blasts > 0 || (f.owner !== this.me && f.cueKind !== 'ignited'));
   }
   blast() {
     if (

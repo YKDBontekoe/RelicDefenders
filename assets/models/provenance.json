@@ -211,7 +211,7 @@
     },
     {
       "path": "apps/client/render/core/combat-budget.ts",
-      "sha256": "16ed7f874941a6e622c4a3023b5af48bd12ce9e2d2f88b263ac312fbc7de7c30"
+      "sha256": "fb787ba9227d6f7ca669cb7b9f7b1e974b5c16067d0a5cfdc38288b2cda1bf95"
     },
     {
       "path": "apps/client/render/core/combat-feedback.ts",
@@ -223,7 +223,7 @@
     },
     {
       "path": "apps/client/render/core/combat-shapes.ts",
-      "sha256": "4a283230d5aa17aa8733fbb520d0b278f6c2e644f80bc5b5719ec57f18fc928f"
+      "sha256": "1c91c5dbbf7352dd37ccbf8bb425918a2185a9a6a271c02e34c04d5cf42110df"
     },
     {
       "path": "apps/client/render/core/companion-commands.ts",
@@ -239,7 +239,7 @@
     },
     {
       "path": "apps/client/render/core/detonation.ts",
-      "sha256": "52d2ac49f116db5f3d14122dfed0deb6917fb170aa56abfac1ef3650af3f22be"
+      "sha256": "996a8acf8b3dc0f828674b0944cb5643f9e1e90f5c2b8a2afe3bb45b7e123d5f"
     },
     {
       "path": "apps/client/render/core/drops.ts",
@@ -247,7 +247,7 @@
     },
     {
       "path": "apps/client/render/core/effects.ts",
-      "sha256": "c79faeee93d3c0b45ed443e810df4a06fb76575a9771cf3fc0fd68d6509c65d9"
+      "sha256": "89a3748c8490b282e562a22057fedc2d5232d376173847a18f71d1e85f4d0035"
     },
     {
       "path": "apps/client/render/core/elemental.ts",
@@ -343,7 +343,7 @@
     },
     {
       "path": "apps/client/render/core/surface-response.ts",
-      "sha256": "4ea2d1eec7298b6b8c2760ad691085cc84732cd18bd4e89624d37e698dd9e67a"
+      "sha256": "99edba1835d2a29b28042a5eb9e925da6cfb6ccbd0b6d1297e442c69f6a40d99"
     },
     {
       "path": "apps/client/render/core/terrain-shader.ts",

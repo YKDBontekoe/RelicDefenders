@@ -23,6 +23,7 @@ const names = [
   'crowdstill',
   'weapon4alt',
   'weapon14alt',
+  'ignition',
   'spell13',
   'pet0',
   'pet6',

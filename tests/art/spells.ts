@@ -1,6 +1,7 @@
 import type { View } from '../../apps/client/render/core/api';
 import type { Anchor } from '../../apps/client/render/actors/arms';
 import { T } from '../../apps/client/render/core/sculpt';
+import { ElementId, WeaponId } from '../../packages/content/ids';
 import { point } from '../../packages/content/layout';
 import { Mission } from '../../packages/sim';
 import { enqueue, readInput } from '../../packages/sim/input';
@@ -118,7 +119,8 @@ export function spellFrames(key: string) {
   if (move) return travelFrames(key, move);
   const pet = Number(key.match(/pet(\d+)/)?.[1] ?? -1);
   const skill = Number(key.match(/spell(\d+)/)?.[1] ?? 4);
-  const weapon = Number(key.match(/weapon(\d+)/)?.[1] ?? -1);
+  const ignition = key.startsWith('ignition');
+  const weapon = ignition ? WeaponId.RocketLauncher : Number(key.match(/weapon(\d+)/)?.[1] ?? -1);
   const alt = key.includes('alt');
   const crowd = key.includes('crowd');
   const battery = key.includes('battery');
@@ -133,13 +135,16 @@ export function spellFrames(key: string) {
         ? [25, 24, 26, 27, 28, 29, 25, 26]
         : crowd
           ? [25, 4, 5, 6, 7, 5, 6, 4]
-          : [skill];
+          : ignition
+            ? [skill, skill, skill]
+            : [skill];
   const a = new Arena(config({ mode: ids.length > 4 ? 4 : 0, runId: 'vfx-' + key }));
   try {
     const party = ids.map((id, i) => {
       const hero = basicHero(weapon >= 0 ? 5 : id >= 24 ? id - 24 : Math.floor(id / 4));
       if (pet >= 0) hero.pet = { id: pet, stage: 2, rare: false, accessory: 0 };
-      if (weapon >= 0) hero.weapons[0] = { id: weapon };
+      if (ignition) hero.weapons[0] = { id: weapon, element: i === 1 ? ElementId.Poison : ElementId.Fire };
+      else if (weapon >= 0) hero.weapons[0] = { id: weapon };
       const m = addPlayer(a, 'p' + i, 'Defender ' + i, [hero]);
       const offset = [0, -2.2, 2.2, -4.4, 4.4, -3.4, 3.4, -1.2][i];
       const z = weapon >= 9 && weapon <= 13 && !(weapon === 10 && alt) ? -5.33 : i < 5 ? -10 : -8;
@@ -184,7 +189,7 @@ export function spellFrames(key: string) {
       if (t === 0 && ids.length > 1) a.fx('warn', point(4, -6), 1.8, 60, { hostile: true });
       for (const [i, m] of party.entries()) {
         if (weapon === 14 && alt && t === 4) fire(a, m, { ...still(m.view), alt: true });
-        if (t !== (crowd ? [0, 3, 6, 10, 13, 18, 19, 21][i] : 0)) continue;
+        if (t !== (crowd ? [0, 3, 6, 10, 13, 18, 19, 21][i] : ignition ? [0, 9, 46][i] : 0)) continue;
         if (weapon >= 0) {
           // Start on the final charge tick for the burst rifle and longbow.
           if (weapon === 0 && alt) active(m).draw = 14;
