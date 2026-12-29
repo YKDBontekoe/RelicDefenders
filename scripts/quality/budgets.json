@@ -28,9 +28,7 @@
     "complexity: Function 'advance'": [30]
   },
   "apps/client/render/actors/actors.ts": {
-    "complexity: Function 'hold'": [57],
-    "max-lines-per-function: Function 'actor'": [430],
-    "complexity: Function 'actor'": [242]
+    "complexity: Function 'hold'": [57]
   },
   "apps/client/render/world/ambient.ts": {
     "complexity: Function 'embers'": [31]
@@ -90,8 +88,6 @@
   },
   "apps/client/render/bestiary/bestiary.ts": {
     "complexity: Function 'track'": [38],
-    "max-lines-per-function: Function 'animate'": [261],
-    "complexity: Function 'animate'": [166],
     "max-lines-per-function: Function 'drawEnemy'": [148],
     "complexity: Function 'drawEnemy'": [88]
   },
