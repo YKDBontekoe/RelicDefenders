@@ -63,7 +63,15 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
   redis.on('error', () => log('redis_error'));
   pool.on('error', () => log('database_error'));
   const state = new Availability();
-  let transport: WebSocketTransport | undefined;
+  const transport = new WebSocketTransport({
+    server: app.server,
+    maxPayload: 16384,
+    beforeUpgrade(req) {
+      if (!roomEndpoint(new URL(req.url), matchMaker.processId))
+        return new Response('Not found', { status: 404 });
+      if (!allowed(req.headers.get('origin'))) return new Response('Untrusted origin', { status: 403 });
+    },
+  });
   let accepting = false;
   onClose(async () => {
     state.stopping = state.draining = true;
@@ -73,7 +81,7 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
         if (accepting) await matchMaker.gracefullyShutdown();
       },
       async () => {
-        transport?.shutdown();
+        transport.shutdown();
       },
       () => app.close(),
       () => settlements.close(),
@@ -96,15 +104,6 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
   signal.throwIfAborted();
   const session = await registerAuth(app, pool, (a, b) => store.link(a, b));
   signal.throwIfAborted();
-  transport = new WebSocketTransport({
-    server: app.server,
-    maxPayload: 16384,
-    beforeUpgrade(req) {
-      if (!roomEndpoint(new URL(req.url), matchMaker.processId))
-        return new Response('Not found', { status: 404 });
-      if (!allowed(req.headers.get('origin'))) return new Response('Untrusted origin', { status: 403 });
-    },
-  });
   new Server({ transport, greet: false, gracefullyShutdown: false });
 
   const game: Service = {
