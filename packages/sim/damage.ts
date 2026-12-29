@@ -637,6 +637,45 @@ function secondaryHits(a: Arena, attack: Attack, e: EnemyState, amount: number, 
   if (crit && stats.chainOnCrit) chain(a, { ...attack, element: 3 }, e, amount * 0.6, 3, 8, 1);
   if (crit && stats.summonOnCrit && !attack.tower) turret(a, attack, v);
 }
+// Keep execution and phase floors together. The report credits only HP
+// actually removed, while assist accounting also needs the uncapped hit.
+function applyDamage(
+  a: Arena,
+  attack: Attack,
+  e: EnemyState,
+  amount: number,
+  depth: number,
+  weak: boolean,
+  crit: boolean,
+) {
+  const v = e.view,
+    m = attack.owner,
+    stats = attack.stats;
+  let executed = false;
+  if (depth === 0) {
+    amount *= bonus(stats, 'elemental', 0.3, 5);
+    const threshold = clamp((attack.execute ?? 0) + (stats.execute ?? 0), 0, 35);
+    if (v.boss < 0 && v.kind !== EnemyId.TrainingDummy && v.hp <= (v.maxHp * threshold) / 100) {
+      amount = v.hp;
+      executed = true;
+    }
+  }
+  const uncapped = executed ? Infinity : amount;
+  amount = clamp(Math.round(amount), 1, v.hp);
+  // Honor every major phase transition even when a critical hit would skip one.
+  if (v.boss >= 0 && v.phase < 3) {
+    const floor = Math.floor(v.maxHp * (0.75 - 0.25 * v.phase));
+    amount = Math.max(0, Math.min(amount, v.hp - floor));
+  }
+  if (!amount) return 0;
+  v.hp -= amount;
+  v.hit = 5;
+  record(a, attack, e, amount, crit, uncapped);
+  if (weak && active(m).classId === ClassId.Huntress) grantResource(m, 6);
+  if (v.tell > 0 && enemies[v.kind]?.interruptible && (weak || amount >= v.maxHp * 0.18 || attack.heavy))
+    control(a, attack, e, 20);
+  return amount;
+}
 /**
  * Resolve a single contact and return HP removed from this target. Dead, immune, over-depth or
  * exhausted attacks return zero. An accepted contact spends budget even if a boss phase threshold
@@ -661,8 +700,7 @@ export function hit(
   )
     return 0;
   attack.budget.left--;
-  const m = attack.owner,
-    stats = attack.stats;
+  const stats = attack.stats;
   let amount = power;
   const crit = depth === 0 && a.roll() < clamp(0.05 + (stats.crit ?? 0) * 0.01, 0, 0.98);
   amount = scaleDamage(a, attack, e, amount, crit, weak);
@@ -672,29 +710,8 @@ export function hit(
   const shield = v.shield && e.magnetic <= 0 && e.exposed <= 0;
   const guard = shield && ((v.kind !== EnemyId.Shieldbearer && v.boss !== BossId.CinderMarshal) || frontal);
   amount = mitigate(a, attack, e, amount, weak, shield, frontal);
-  let executed = false;
-  if (depth === 0) {
-    amount *= bonus(stats, 'elemental', 0.3, 5);
-    const threshold = clamp((attack.execute ?? 0) + (stats.execute ?? 0), 0, 35);
-    if (v.boss < 0 && v.kind !== EnemyId.TrainingDummy && v.hp <= (v.maxHp * threshold) / 100) {
-      amount = v.hp;
-      executed = true;
-    }
-  }
-  const uncapped = executed ? Infinity : amount;
-  amount = clamp(Math.round(amount), 1, v.hp);
-  // Honor every major phase transition even when a critical hit would skip one.
-  if (v.boss >= 0 && v.phase < 3) {
-    const floor = Math.floor(v.maxHp * (0.75 - 0.25 * v.phase));
-    amount = Math.max(0, Math.min(amount, v.hp - floor));
-  }
+  amount = applyDamage(a, attack, e, amount, depth, weak, crit);
   if (!amount) return 0;
-  v.hp -= amount;
-  v.hit = 5;
-  record(a, attack, e, amount, crit, uncapped);
-  if (weak && active(m).classId === ClassId.Huntress) grantResource(m, 6);
-  if (v.tell > 0 && enemies[v.kind]?.interruptible && (weak || amount >= v.maxHp * 0.18 || attack.heavy))
-    control(a, attack, e, 20);
   contactEffects(a, attack, e, amount, crit, weak, depth, trace, guard, part, shield, casting);
   if (depth === 0 && attack.budget.left > 0) secondaryHits(a, attack, e, amount, crit);
   return amount;
