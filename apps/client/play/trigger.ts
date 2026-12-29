@@ -16,6 +16,7 @@ interface Chamber {
   draw: number;
   fire: number;
   reload: number;
+  reloadBonus: number;
   block: boolean;
   ammo: number;
   capacity: number;
@@ -42,7 +43,7 @@ function advance(
   if (chamber.fire > 0) chamber.fire--;
   if (chamber.reload > 0 && --chamber.reload === 0) chamber.ammo = chamber.capacity;
   if (frame.reload && !chamber.reload && chamber.ammo < chamber.capacity && w.ammo) {
-    chamber.reload = reloadTicks(weapon, 0);
+    chamber.reload = reloadTicks(weapon, chamber.reloadBonus);
     chamber.draw = 0;
   }
   if (weapon === WeaponId.GrenadeLauncher && alt) {
@@ -72,7 +73,7 @@ function advance(
   const charge = chamber.draw;
   chamber.draw = 0;
   if (w.ammo && chamber.ammo <= 0) {
-    chamber.reload = reloadTicks(weapon, 0);
+    chamber.reload = reloadTicks(weapon, chamber.reloadBonus);
     return;
   }
   const alternate = alt || (weapon === WeaponId.AssaultRifle && charge > 0);
@@ -81,18 +82,25 @@ function advance(
   return { kind: 'shot', seq: frame.seq, weapon, alt: alternate, charge, interval: chamber.fire };
 }
 
-function predictTrigger(p: Player, queue: readonly Input[], speed = 0, remote = false): Trigger | undefined {
+function predictTrigger(
+  p: Player,
+  queue: readonly Input[],
+  data: PrivateState | undefined,
+  remote: boolean,
+): Trigger | undefined {
   const h = p.deck[p.active],
     weapon = h.weapons[h.weapon];
   const chamber: Chamber = {
     draw: h.draw,
     fire: h.fire,
     reload: h.reload,
+    reloadBonus: (data?.stats.reload ?? 0) + (data?.weaponReload?.[h.weapon] ?? 0),
     block: h.block,
     ammo: h.ammo[h.weapon],
     capacity: h.capacity[h.weapon],
     remote,
   };
+  const speed = data?.stats.speed ?? 0;
   let event: Trigger | undefined;
   for (const cmd of queue) event = advance(chamber, cmd, p, weapon, speed);
   return event;
@@ -132,7 +140,7 @@ export class TriggerQueue {
     }
     if (s.phase === 'fortress' && input.interact && !(p.held & 16)) return;
     this.frames.push(input);
-    const trigger = predictTrigger(p, this.frames, data?.stats.speed, this.remote);
+    const trigger = predictTrigger(p, this.frames, data, this.remote);
     if (trigger?.kind === 'shot') {
       this.launches.push(trigger);
       if (this.launches.length > 45) this.launches.shift();
