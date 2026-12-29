@@ -211,7 +211,7 @@
     },
     {
       "path": "apps/client/render/core/combat-budget.ts",
-      "sha256": "16ed7f874941a6e622c4a3023b5af48bd12ce9e2d2f88b263ac312fbc7de7c30"
+      "sha256": "fb787ba9227d6f7ca669cb7b9f7b1e974b5c16067d0a5cfdc38288b2cda1bf95"
     },
     {
       "path": "apps/client/render/core/combat-feedback.ts",
@@ -239,7 +239,7 @@
     },
     {
       "path": "apps/client/render/core/detonation.ts",
-      "sha256": "52d2ac49f116db5f3d14122dfed0deb6917fb170aa56abfac1ef3650af3f22be"
+      "sha256": "0728506dfa81875bbc1d0e19317e8f890fa138501a46c9645882e7b621e6aeea"
     },
     {
       "path": "apps/client/render/core/drops.ts",
@@ -247,7 +247,7 @@
     },
     {
       "path": "apps/client/render/core/effects.ts",
-      "sha256": "c79faeee93d3c0b45ed443e810df4a06fb76575a9771cf3fc0fd68d6509c65d9"
+      "sha256": "361ac530592b9192dfb914e7c551b8f257d8448993856991f4822f2a5bdda24a"
     },
     {
       "path": "apps/client/render/core/elemental.ts",
