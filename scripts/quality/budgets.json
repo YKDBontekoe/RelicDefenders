@@ -25,7 +25,7 @@
     "complexity: Function 'switchSounds'": [26]
   },
   "apps/client/play/trigger.ts": {
-    "complexity: Function 'advance'": [37]
+    "complexity: Function 'advance'": [30]
   },
   "apps/client/render/actors/actors.ts": {
     "complexity: Function 'hold'": [57],
@@ -94,10 +94,6 @@
     "complexity: Function 'animate'": [166],
     "max-lines-per-function: Function 'drawEnemy'": [148],
     "complexity: Function 'drawEnemy'": [88]
-  },
-  "apps/client/render/core/camera.ts": {
-    "max-lines-per-function: Method 'update'": [427],
-    "complexity: Method 'update'": [207]
   },
   "apps/client/render/world/cloister.ts": {
     "max-lines-per-function: Function 'orchard'": [138]
@@ -201,18 +197,11 @@
     "max-lines-per-function: Function 'showHero'": [122],
     "complexity: Function 'showHero'": [56]
   },
-  "apps/client/render/core/mission.ts": {
-    "max-lines-per-function: Method 'draw'": [336],
-    "complexity: Method 'draw'": [160]
-  },
   "apps/client/render/world/people.ts": {
     "max-lines-per-function: Function 'routine'": [229],
     "max-lines-per-function: Function 'staffPose'": [142],
     "complexity: Function 'staffPose'": [42],
     "complexity: Function 'attendant'": [32]
-  },
-  "apps/client/render/core/pipeline.ts": {
-    "max-lines-per-function: Async function 'configure'": [512]
   },
   "apps/client/render/world/ridges.ts": {
     "max-lines-per-function: Function 'ridge'": [153],
@@ -335,13 +324,6 @@
     "max-lines-per-function: Function 'World'": [652],
     "complexity: Function 'World'": [94]
   },
-  "apps/server/auth.ts": {
-    "complexity: Async method 'handler'": [33]
-  },
-  "apps/server/rooms.ts": {
-    "complexity: Method 'runTick'": [29],
-    "complexity: Method 'patch'": [36]
-  },
   "packages/content/layout.ts": {
     "complexity: Function 'layout'": [40]
   },
@@ -351,28 +333,15 @@
   "packages/content/terrain.ts": {
     "max-lines-per-function: Function 'terrain'": [258]
   },
-  "packages/db/market.ts": {
-    "max-lines-per-function: Async function 'exchange'": [308],
-    "complexity: Async function 'exchange'": [73]
-  },
   "packages/progression/loot.ts": {
     "max-lines-per-function: Function 'previewCraft'": [147],
     "complexity: Function 'previewCraft'": [28]
   },
   "packages/progression/profile.ts": {
-    "max-lines-per-function: Function 'applyAction'": [183],
-    "complexity: Function 'applyAction'": [56],
     "complexity: Function 'applyReward'": [32]
   },
-  "packages/sim/abilities.ts": {
-    "complexity: Function 'pet'": [39],
-    "max-lines-per-function: Function 'cast'": [226],
-    "complexity: Function 'cast'": [85]
-  },
   "packages/sim/ai.ts": {
-    "complexity: Function 'resolve'": [42],
-    "complexity: Function 'conditions'": [26],
-    "complexity: Function 'think'": [47]
+    "complexity: Function 'think'": [44]
   },
   "packages/sim/build.ts": {
     "complexity: Function 'validatePlacement'": [43],
@@ -380,25 +349,14 @@
   },
   "packages/sim/damage.ts": {
     "complexity: Function 'record'": [31],
-    "complexity: Function 'status'": [40],
-    "max-lines-per-function: Function 'hit'": [146],
-    "complexity: Function 'hit'": [107]
+    "complexity: Function 'status'": [26]
   },
   "packages/sim/defenses.ts": {
     "complexity: Function 'build'": [47],
-    "complexity: Function 'pulse'": [31],
-    "max-lines-per-function: Function 'runDefenses'": [215],
-    "complexity: Function 'runDefenses'": [92]
+    "complexity: Function 'pulse'": [31]
   },
   "packages/sim/encounters.ts": {
-    "complexity: Function 'setState'": [27],
-    "complexity: Function 'useControl'": [30],
-    "complexity: Function 'tickMap'": [51],
-    "complexity: Function 'phases'": [28]
-  },
-  "packages/sim/index.ts": {
-    "complexity: Function 'act'": [52],
-    "complexity: Function 'interactions'": [27]
+    "complexity: Function 'setState'": [27]
   },
   "packages/sim/move.ts": {
     "complexity: Function 'translate'": [32],
@@ -408,19 +366,14 @@
     "complexity: Method 'steer'": [31]
   },
   "packages/sim/party.ts": {
-    "complexity: Function 'normalize'": [29],
-    "complexity: Function 'clockMember'": [37]
+    "complexity: Function 'normalize'": [29]
   },
   "packages/sim/spawn.ts": {
-    "complexity: Function 'spawn'": [45]
-  },
-  "packages/sim/waves.ts": {
-    "complexity: Function 'prepare'": [37]
+    "complexity: Function 'spawn'": [43]
   },
   "packages/sim/weapons.ts": {
     "complexity: Function 'projectiles'": [34],
     "complexity: Function 'melee'": [31],
-    "max-lines-per-function: Function 'fire'": [145],
-    "complexity: Function 'fire'": [93]
+    "complexity: Function 'fire'": [27]
   }
 }

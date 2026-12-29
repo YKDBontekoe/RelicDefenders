@@ -156,13 +156,40 @@ export class MissionScene {
     this.ejections = new Ejections();
     this.shifts = new TerrainShift();
   }
+
+  private readonly anchors = new Map<string, Anchor>();
+  private readonly mounts = new Map<number, TowerSockets>();
   draw(stage: Stage, view: Mission, e: Environment, camera: Director, r: Region) {
     const snap = view.snapshot;
-    const t = e.time;
     if (this.key !== snap.config.runId) this.reset(snap.config.runId);
     this.subTick = snap.tick !== this.lastTick ? 0 : min(1.37, this.subTick + 30 * e.dt);
     this.lastTick = snap.tick;
     const tick = snap.tick + this.subTick;
+
+    this.drawWorld(stage, view, e, camera, r);
+    this.anchors.clear();
+    this.drawParty(stage, view, e, camera, r, tick);
+    this.drawEnemies(stage, view, e, camera, tick);
+    this.mounts.clear();
+    this.drawDefenses(stage, view, e, camera, tick);
+    markers(stage, camera, view, e);
+    this.effects.draw(stage, camera, view, e, tick, this.anchors, this.mounts);
+    if (view.ghost) {
+      const g = view.ghost;
+      const variant = Math.max(0, g.branch ?? 0) + 2 * Math.max(0, g.evolution ?? 0);
+      const tower = exhibitTower(g.kind, g.yaw, g.tier, variant, g.element);
+      tower.x = g.x;
+      tower.y = g.y;
+      tower.z = g.z;
+      if (g.surface === 'ceiling' || g.surface === 'wall') tower.surface = g.surface;
+      coverage(stage, camera, g, true, true);
+      drawTower(stage, tower, e, camera, { ghost: true, valid: g.valid });
+    }
+  }
+
+  private drawWorld(stage: Stage, view: Mission, e: Environment, camera: Director, r: Region) {
+    const snap = view.snapshot,
+      t = e.time;
     const scene = camera.layout,
       b = scene.bounds;
     const overhead = !!view.overhead;
@@ -221,168 +248,9 @@ export class MissionScene {
         r.weather,
         snap.map === RegionId.Headquarters,
       );
-    // The authoritative cooldown can be a few ticks behind the input.
-    // Keep the muzzle and strike pose responsive while snapshots catch up.
-    const anchors = new Map<string, Anchor>();
-    for (const id of this.people.keys()) {
-      if (!snap.players.some((p) => p.id === id)) this.people.delete(id);
-    }
-    for (const [index, p] of snap.players.entries()) {
-      const h = p.deck[p.active];
-      if (!h || p.state === 'extracted' || p.state === 'dead') {
-        this.people.delete(p.id);
-        continue;
-      }
-      const self = p.id === view.me;
-      const hero = displayHero(h),
-        spec = weapons[hero.weapon ?? 0];
-      const state = this.people.get(p.id) ?? {
-        travel: new Traversal(),
-        gait: index * 0.63,
-        strafe: 0,
-        speed: 0,
-        release: new Discharge(),
-        trails: new BladeTrails(),
-        reloadTicks: 0,
-        lowered: snap.map === RegionId.Headquarters ? 1 : 0,
-        x: p.x,
-        z: p.z,
-      };
-      this.people.set(p.id, state);
-      const release = self ? camera.release : state.release;
-      const yaw = self ? (view.yaw ?? p.yaw) : p.yaw;
-      if (!self) {
-        release.sample(p, snap, e.dt);
-        if (hypot(state.x - p.x, state.z - p.z) > travelResetDistance) state.travel = new Traversal();
-        state.travel.sample(p, yaw, e.dt, !!e.still);
-      }
-      const speed = advanceStride(state, p, yaw, e.dt);
-      // The actual reload can be shorter than the catalogue animation
-      // when gear grants speed. Follow the remaining ticks from its start.
-      state.reloadTicks = h.reload ? max(h.reload, state.reloadTicks) : 0;
-      const reload = spec?.reload && h.reload ? clamp(1 - (h.reload - this.subTick) / state.reloadTicks) : 0;
-      // Advance the gesture even when the actor is hidden by a camera cut.
-      if (camera.entrance && camera.coversEntrance(point(p), 0.66, 1.97)) continue;
-      if (camera.dialogueBlend > 0.175 && (self || hypot(...sub(point(p), camera.eye)) < 4.8)) continue;
-      const visible = self ? camera.localOpacity : camera.foreground(point(p), 0.59, 1.926, 'peer');
-      const near = self || hypot(...sub(point(p), camera.eye)) < 12;
-      const surface = (x: number, z: number) => walkSurface(scene, snap.map, x, z, p.y);
-      const level = surface(p.x, p.z);
-      const shadow = ground(scene, p, 0.016);
-      if (p.grounded) shadow[1] = max(shadow[1] - 0.016, level) + 0.008;
-      const feet = p.grounded ? clamp(level - p.y, -0.034, 0.082) : 0;
-      // The practice dummies are always present in town. Only a live opponent
-      // or a deliberate attack, block or lock-on should put heroes on guard.
-      const peaceful =
-        snap.map === RegionId.Headquarters &&
-        !snap.enemies.some((enemy) => enemy.kind !== EnemyId.TrainingDummy && enemy.hp > 0) &&
-        !h.block &&
-        !h.draw &&
-        !h.reload &&
-        !h.fire &&
-        release.age > 0.961 &&
-        !(self && (view.aiming || view.firing || view.focusEnemy != null));
-      if (peaceful) state.lowered = e.still ? 1 : 1 - (1 - state.lowered) * Math.exp(-e.dt * 7.53);
-      else if (spec?.melee && !e.still && state.lowered > 0) {
-        // Bring the blade in from a walk through town. Even a fast
-        // opening attack must have both hands in place by the cut.
-        state.lowered = max(0, min(state.lowered - 8 * e.dt, 1 - release.progress / 0.15, 1 - release.guard));
-      } else state.lowered = 0;
-      contact(stage, shadow, 0.593, 0.511 / (1 + max(0, p.y - level)), 0.387, yaw);
-      const body = cutaway(stage, visible);
-      const summon = snap.effects.findLast(
-        (f) => f.owner === p.id && f.kind === 'summon' && f.start <= tick && f.end > tick,
-      );
-      const cast = summon ? clamp((tick - summon.start) / (summon.ultimate == null ? 15 : 24)) : 0;
-      const ultimate = summon?.ultimate === h.ultimate && !overhead && !e.still && p.state === 'alive';
-      if (self && ultimate) e.mood = castLight(r.mood, eventTime(summon, tick));
-      const model: Anchor = actor(body, T(p.x, p.y + feet, p.z, yaw), hero, {
-        surface,
-        time: t + index * 0.757,
-        battle: true,
-        ultimate: ultimate && cast < 1 ? { id: h.ultimate, progress: cast } : undefined,
-        lowered: state.lowered,
-        pitch: self ? view.pitch : p.pitch,
-        speed: state.speed,
-        travel: self ? camera.travel : state.travel,
-        jump: !p.grounded,
-        step: state.gait,
-        sidestep: state.strafe,
-        strike: release.progress,
-        combo: release.combo,
-        carry: release.carry,
-        guard: e.still ? Number(h.block) : release.guard,
-        parry: e.still ? 0 : release.parry,
-        reducedMotion: e.still,
-        shotAge: e.still ? undefined : release.age,
-        rotor: e.still ? 0 : release.rotor,
-        ready: release.ready,
-        charge: release.charge,
-        kick: e.still ? 0 : release.kick,
-        alt: release.alt,
-        reload,
-        celebrate: snap.phase === 'victory' && !release.progress,
-        aim: self && view.aiming,
-        draw: !h.block && release.age > 0.104 ? h.draw : 0,
-        block: h.block,
-        down: p.state === 'down',
-        detail: near && !e.low && !overhead ? 1 : 0,
-      });
-      if (
-        spec?.melee &&
-        release.alt &&
-        release.progress &&
-        p.lastShot?.alt &&
-        p.lastShot.weapon === release.weapon
-      )
-        model.slam = { tick: p.lastShot.tick, progress: release.progress };
-      anchors.set(p.id, model);
-      if (!overhead) {
-        weaponCue(
-          body,
-          camera,
-          p,
-          model,
-          yaw,
-          self ? (view.pitch ?? p.pitch) : p.pitch,
-          release,
-          e,
-          self,
-          this.ejections,
-          state.trails,
-        );
-        if (p.state !== 'alive') continue;
-        enchantment(body, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
-        if (hero.pet) {
-          const side = self && view.shoulder === -1 ? 1 : -1;
-          const x = clamp(p.x + side * 0.989 * cos(yaw) - 0.32 * sin(yaw), -b + 0.44, b - 0.44);
-          const z = clamp(p.z - side * 0.989 * sin(yaw) - 0.32 * cos(yaw), -b + 0.44, b - 0.44);
-          const smooth =
-            !state.pet || e.still || hypot(...sub(state.pet, point(p))) > 3.18
-              ? 1
-              : 1 - Math.exp(-e.dt * 10.4);
-          const dest = lerp(state.pet ?? point(p), [x, p.y, z], smooth);
-          const floor = groundAt(scene, dest[0], dest[2], p.y + 0.683);
-          const water = waterAt(scene, dest[0], dest[2]);
-          const height = max(floor, water ? water.y - 0.07 : 0, p.y - 0.339);
-          dest[1] = max(floor, (state.pet?.[1] ?? height) + smooth * (height - (state.pet?.[1] ?? height)));
-          const direction = state.petYaw ?? yaw;
-          state.petYaw = direction + smooth * atan2(sin(yaw - direction), cos(yaw - direction));
-          state.pet = dest;
-          if (hypot(...sub(camera.eye, dest)) > 1.514 && !camera.coversEntrance(dest, 0.46, 1.22))
-            drawPet(stage, camera, e, dest, state.petYaw, hero.pet, {
-              floor: [dest[0], floor, dest[2]],
-              scale: 0.731,
-              hover: 0.784,
-              phase: index * 0.662,
-              speed: state.speed,
-              cast,
-              detail: near && !e.low ? 1 : 0,
-            });
-        }
-      }
-    }
-    this.ejections.draw(stage, camera, e, e.low || overhead || !!camera.entrance);
+  }
+  private drawEnemies(stage: Stage, view: Mission, e: Environment, camera: Director, tick: number) {
+    const snap = view.snapshot;
     prepareBestiary(snap, camera, tick);
     for (const mob of snap.enemies) {
       if (camera.entrance && camera.entrance.id !== mob.id) {
@@ -402,7 +270,10 @@ export class MissionScene {
       drawEnemy(cutaway(stage, visible), mob, e, camera);
     }
     drawFallen(stage, snap, e, camera);
-    const mounts = new Map<number, TowerSockets>();
+  }
+  private drawDefenses(stage: Stage, view: Mission, e: Environment, camera: Director, tick: number) {
+    const snap = view.snapshot,
+      overhead = !!view.overhead;
     for (const tower of snap.towers) {
       if (camera.entrance && camera.coversEntrance(point(tower), defenses[tower.kind]?.radius ?? 0.77, 2.69))
         continue;
@@ -414,22 +285,312 @@ export class MissionScene {
         attack:
           tower.activated == null || tick - tower.activated > 32 ? undefined : activationPhase(tower, tick),
       });
-      if (sockets) mounts.set(tower.id, sockets);
+      if (sockets) this.mounts.set(tower.id, sockets);
       const focus = String(view.selectedTower) === String(tower.id);
       if (focus || (view.showCoverage && !overhead)) coverage(stage, camera, tower, focus);
     }
-    markers(stage, camera, view, e);
-    this.effects.draw(stage, camera, view, e, tick, anchors, mounts);
-    if (view.ghost) {
-      const g = view.ghost;
-      const variant = Math.max(0, g.branch ?? 0) + 2 * Math.max(0, g.evolution ?? 0);
-      const tower = exhibitTower(g.kind, g.yaw, g.tier, variant, g.element);
-      tower.x = g.x;
-      tower.y = g.y;
-      tower.z = g.z;
-      if (g.surface === 'ceiling' || g.surface === 'wall') tower.surface = g.surface;
-      coverage(stage, camera, g, true, true);
-      drawTower(stage, tower, e, camera, { ghost: true, valid: g.valid });
-    }
   }
+  private drawParty(stage: Stage, view: Mission, e: Environment, camera: Director, r: Region, tick: number) {
+    const snap = view.snapshot,
+      overhead = !!view.overhead;
+    // The authoritative cooldown can be a few ticks behind the input.
+    // Keep the muzzle and strike pose responsive while snapshots catch up.
+    for (const id of this.people.keys()) {
+      if (!snap.players.some((p) => p.id === id)) this.people.delete(id);
+    }
+    for (const [index, p] of snap.players.entries()) {
+      const h = p.deck[p.active];
+      if (!h || p.state === 'extracted' || p.state === 'dead') {
+        this.people.delete(p.id);
+        continue;
+      }
+
+      this.drawPlayer(stage, view, e, camera, r, tick, index, p);
+    }
+    this.ejections.draw(stage, camera, e, e.low || overhead || !!camera.entrance);
+  }
+  private drawPlayer(
+    stage: Stage,
+    view: Mission,
+    e: Environment,
+    camera: Director,
+    r: Region,
+    tick: number,
+    index: number,
+    p: Player,
+  ) {
+    const snap = view.snapshot,
+      h = p.deck[p.active],
+      scene = camera.layout,
+      overhead = !!view.overhead;
+    const self = p.id === view.me;
+    const hero = displayHero(h),
+      spec = weapons[hero.weapon ?? 0];
+    const state = this.playerMotion(p, index, snap);
+    const release = self ? camera.release : state.release;
+    const yaw = self ? (view.yaw ?? p.yaw) : p.yaw;
+    if (!self) {
+      release.sample(p, snap, e.dt);
+      if (hypot(state.x - p.x, state.z - p.z) > travelResetDistance) state.travel = new Traversal();
+      state.travel.sample(p, yaw, e.dt, !!e.still);
+    }
+    const speed = advanceStride(state, p, yaw, e.dt);
+    const reload = this.reloadProgress(state, h.reload, !!spec?.reload);
+
+    if (hiddenByCut(camera, p, self)) return;
+    const visible = self ? camera.localOpacity : camera.foreground(point(p), 0.59, 1.926, 'peer');
+    const near = self || hypot(...sub(point(p), camera.eye)) < 12;
+    const surface = (x: number, z: number) => walkSurface(scene, snap.map, x, z, p.y);
+    const level = surface(p.x, p.z);
+    const shadow = ground(scene, p, 0.016);
+    if (p.grounded) shadow[1] = max(shadow[1] - 0.016, level) + 0.008;
+    const feet = p.grounded ? clamp(level - p.y, -0.034, 0.082) : 0;
+
+    lowerWeapon(view, e, state, p, release, self, !!spec?.melee);
+    contact(stage, shadow, 0.593, 0.511 / (1 + max(0, p.y - level)), 0.387, yaw);
+    const body = cutaway(stage, visible);
+    const summon = snap.effects.findLast(
+      (f) => f.owner === p.id && f.kind === 'summon' && f.start <= tick && f.end > tick,
+    );
+    const cast = summon ? clamp((tick - summon.start) / (summon.ultimate == null ? 15 : 24)) : 0;
+    const ultimate = summon?.ultimate === h.ultimate && !overhead && !e.still && p.state === 'alive';
+    if (self && ultimate) e.mood = castLight(r.mood, eventTime(summon, tick));
+
+    const model = poseHero(
+      body,
+      view,
+      e,
+      camera,
+      index,
+      p,
+      state,
+      release,
+      hero,
+      surface,
+      feet,
+      yaw,
+      reload,
+      near,
+      ultimate,
+      cast,
+    );
+    if (spec?.melee) attachSlam(p, model, release);
+    this.anchors.set(p.id, model);
+    if (!overhead)
+      this.drawEquipment(
+        stage,
+        body,
+        camera,
+        view,
+        e,
+        index,
+        p,
+        model,
+        hero,
+        state,
+        release,
+        speed,
+        yaw,
+        near,
+        cast,
+      );
+  }
+  private reloadProgress(state: Motion, ticks: number, canReload: boolean) {
+    // Gear can shorten the animation. Measure the actual cooldown from its start.
+    state.reloadTicks = ticks ? max(ticks, state.reloadTicks) : 0;
+    return canReload && ticks ? clamp(1 - (ticks - this.subTick) / state.reloadTicks) : 0;
+  }
+  private playerMotion(p: Player, index: number, snap: Mission['snapshot']): Motion {
+    const state = this.people.get(p.id) ?? {
+      travel: new Traversal(),
+      gait: index * 0.63,
+      strafe: 0,
+      speed: 0,
+      release: new Discharge(),
+      trails: new BladeTrails(),
+      reloadTicks: 0,
+      lowered: snap.map === RegionId.Headquarters ? 1 : 0,
+      x: p.x,
+      z: p.z,
+    };
+    this.people.set(p.id, state);
+    return state;
+  }
+  private drawEquipment(
+    stage: Stage,
+    body: Stage,
+    camera: Director,
+    view: Mission,
+    e: Environment,
+    index: number,
+    p: Player,
+    model: Anchor,
+    hero: DisplayHero,
+    state: Motion,
+    release: Discharge,
+    speed: number,
+    yaw: number,
+    near: boolean,
+    cast: number,
+  ) {
+    const self = p.id === view.me,
+      t = e.time;
+    weaponCue(
+      body,
+      camera,
+      p,
+      model,
+      yaw,
+      self ? (view.pitch ?? p.pitch) : p.pitch,
+      release,
+      e,
+      self,
+      this.ejections,
+      state.trails,
+    );
+    if (p.state !== 'alive') return;
+    enchantment(body, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
+
+    if (hero.pet) followHero(stage, view, e, camera, index, p, state, hero.pet, yaw, near, cast);
+  }
+}
+type Player = Mission['snapshot']['players'][number];
+type DisplayHero = ReturnType<typeof displayHero>;
+
+function hiddenByCut(camera: Director, p: Player, self: boolean) {
+  // Advance the gesture even when the actor is hidden by a camera cut.
+  if (camera.entrance && camera.coversEntrance(point(p), 0.66, 1.97)) return true;
+  if (camera.dialogueBlend > 0.175 && (self || hypot(...sub(point(p), camera.eye)) < 4.8)) return true;
+
+  return false;
+}
+function lowerWeapon(
+  view: Mission,
+  e: Environment,
+  state: Motion,
+  p: Player,
+  release: Discharge,
+  self: boolean,
+  melee: boolean,
+) {
+  const snap = view.snapshot,
+    h = p.deck[p.active];
+  // The practice dummies are always present in town. Only a live opponent
+  // or a deliberate attack, block or lock-on should put heroes on guard.
+  const peaceful =
+    snap.map === RegionId.Headquarters &&
+    !snap.enemies.some((enemy) => enemy.kind !== EnemyId.TrainingDummy && enemy.hp > 0) &&
+    !h.block &&
+    !h.draw &&
+    !h.reload &&
+    !h.fire &&
+    release.age > 0.961 &&
+    !(self && (view.aiming || view.firing || view.focusEnemy != null));
+  if (peaceful) state.lowered = e.still ? 1 : 1 - (1 - state.lowered) * Math.exp(-e.dt * 7.53);
+  else if (melee && !e.still && state.lowered > 0) {
+    // Bring the blade in from a walk through town. Even a fast
+    // opening attack must have both hands in place by the cut.
+    state.lowered = max(0, min(state.lowered - 8 * e.dt, 1 - release.progress / 0.15, 1 - release.guard));
+  } else state.lowered = 0;
+}
+function poseHero(
+  body: Stage,
+  view: Mission,
+  e: Environment,
+  camera: Director,
+  index: number,
+  p: Player,
+  state: Motion,
+  release: Discharge,
+  hero: DisplayHero,
+  surface: (x: number, z: number) => number,
+  feet: number,
+  yaw: number,
+  reload: number,
+  near: boolean,
+  ultimate: boolean,
+  cast: number,
+): Anchor {
+  const self = p.id === view.me,
+    h = p.deck[p.active],
+    snap = view.snapshot,
+    t = e.time,
+    overhead = !!view.overhead;
+  return actor(body, T(p.x, p.y + feet, p.z, yaw), hero, {
+    surface,
+    time: t + index * 0.757,
+    battle: true,
+    ultimate: ultimate && cast < 1 ? { id: h.ultimate, progress: cast } : undefined,
+    lowered: state.lowered,
+    pitch: self ? view.pitch : p.pitch,
+    speed: state.speed,
+    travel: self ? camera.travel : state.travel,
+    jump: !p.grounded,
+    step: state.gait,
+    sidestep: state.strafe,
+    strike: release.progress,
+    combo: release.combo,
+    carry: release.carry,
+    guard: e.still ? Number(h.block) : release.guard,
+    parry: e.still ? 0 : release.parry,
+    reducedMotion: e.still,
+    shotAge: e.still ? undefined : release.age,
+    rotor: e.still ? 0 : release.rotor,
+    ready: release.ready,
+    charge: release.charge,
+    kick: e.still ? 0 : release.kick,
+    alt: release.alt,
+    reload,
+    celebrate: snap.phase === 'victory' && !release.progress,
+    aim: self && view.aiming,
+    draw: !h.block && release.age > 0.104 ? h.draw : 0,
+    block: h.block,
+    down: p.state === 'down',
+    detail: near && !e.low && !overhead ? 1 : 0,
+  });
+}
+function followHero(
+  stage: Stage,
+  view: Mission,
+  e: Environment,
+  camera: Director,
+  index: number,
+  p: Player,
+  state: Motion,
+  pet: NonNullable<DisplayHero['pet']>,
+  yaw: number,
+  near: boolean,
+  cast: number,
+) {
+  const self = p.id === view.me,
+    scene = camera.layout,
+    b = scene.bounds;
+  const side = self && view.shoulder === -1 ? 1 : -1;
+  const x = clamp(p.x + side * 0.989 * cos(yaw) - 0.32 * sin(yaw), -b + 0.44, b - 0.44);
+  const z = clamp(p.z - side * 0.989 * sin(yaw) - 0.32 * cos(yaw), -b + 0.44, b - 0.44);
+  const smooth =
+    !state.pet || e.still || hypot(...sub(state.pet, point(p))) > 3.18 ? 1 : 1 - Math.exp(-e.dt * 10.4);
+  const dest = lerp(state.pet ?? point(p), [x, p.y, z], smooth);
+  const floor = groundAt(scene, dest[0], dest[2], p.y + 0.683);
+  const water = waterAt(scene, dest[0], dest[2]);
+  const height = max(floor, water ? water.y - 0.07 : 0, p.y - 0.339);
+  dest[1] = max(floor, (state.pet?.[1] ?? height) + smooth * (height - (state.pet?.[1] ?? height)));
+  const direction = state.petYaw ?? yaw;
+  state.petYaw = direction + smooth * atan2(sin(yaw - direction), cos(yaw - direction));
+  state.pet = dest;
+  if (hypot(...sub(camera.eye, dest)) > 1.514 && !camera.coversEntrance(dest, 0.46, 1.22))
+    drawPet(stage, camera, e, dest, state.petYaw, pet, {
+      floor: [dest[0], floor, dest[2]],
+      scale: 0.731,
+      hover: 0.784,
+      phase: index * 0.662,
+      speed: state.speed,
+      cast,
+      detail: near && !e.low ? 1 : 0,
+    });
+}
+
+function attachSlam(p: Player, model: Anchor, release: Discharge) {
+  if (release.alt && release.progress && p.lastShot?.alt && p.lastShot.weapon === release.weapon)
+    model.slam = { tick: p.lastShot.tick, progress: release.progress };
 }

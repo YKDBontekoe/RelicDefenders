@@ -839,11 +839,7 @@ export class EffectPass {
   private shot(f: Effect, k: number, p: V, v: V) {
     const { stage, lens, e, view, mount, detail, fade, c } = this;
     const shell = f.radius > 0.141;
-    const bow =
-      f.weapon === WeaponId.Bow ||
-      f.weapon === WeaponId.Crossbow ||
-      mount?.kind === DefenseId.Ballista ||
-      mount?.kind === DefenseId.CeilingVolley;
+    const bow = usesArrow(f, mount);
     const wand = f.weapon === WeaponId.Wand;
     const strength = this.volleyStrength(f);
     if (!strength) return;
@@ -1066,4 +1062,13 @@ export class EffectPass {
 }
 function taper(kind: Effect['kind']) {
   return kind === 'pull' ? 0.986 : kind === 'burn' ? 1.43 : 0.562;
+}
+
+function usesArrow(f: Effect, mount?: TowerSockets) {
+  return (
+    f.weapon === WeaponId.Bow ||
+    f.weapon === WeaponId.Crossbow ||
+    mount?.kind === DefenseId.Ballista ||
+    mount?.kind === DefenseId.CeilingVolley
+  );
 }

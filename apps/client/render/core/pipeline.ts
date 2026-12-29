@@ -250,6 +250,110 @@ async function configure(
   const completed = () => {
     pending = false;
   };
+
+  const resources = await allocateTargets(engine, multisample);
+  const { catalog, source, texture, scene, hdr, geometry, shadow, bloom } = resources;
+  let heartstone: AnimatedStone | undefined;
+  let model = catalog ? 'loading' : 'generated';
+  if (catalog) {
+    fetchStone(engine, catalog)
+      .then((stone) => {
+        if (dead) return;
+        heartstone = stone;
+        model = 'meshopt';
+      })
+      .catch((err) => {
+        model = 'generated';
+        if (!dead) console.warn('Using generated Heartstone geometry.', err);
+      });
+  }
+
+  const passes = await compilePasses(engine, multisample, resources);
+  const { release } = passes;
+  const batches = createBatches(engine, passes);
+  const { active, cache, upgrades, free, draw, orderLayers } = batches;
+  const { field, light, updateLighting, resetLighting } = createLighting(engine, resources);
+  let environment: Environment;
+  function reset(e: Environment) {
+    if (dead) return;
+    environment = e;
+    const lens = e.camera;
+    const w = Math.min(8192, max(1, Math.round(lens.width * e.resolution)));
+    const h = Math.min(8192, max(1, Math.round(lens.height * e.resolution)));
+    if (canvas.width !== w || canvas.height !== h) setEngineSize(engine, w, h);
+
+    batches.begin();
+    resetLighting();
+    active.length = 0;
+    trimModels(cache, batches.clock, batches.bytes, e.low, free);
+    for (const b of cache.values()) {
+      b.draw.enabled = false;
+      if (b.masked) b.masked.enabled = false;
+      if (b.caster) b.caster.enabled = false;
+      b.length = 0;
+    }
+  }
+  function submit() {
+    if (dead) return;
+
+    const e = environment;
+    updateLighting(e);
+    uploadInstances(engine, resources, active);
+    orderLayers();
+    renderFrame(engine, clamp(e.dt * 1000, 0.1, 80));
+    if (info.isFallbackAdapter) {
+      pending = true;
+      void waitForGpuIdle(engine).then(completed, completed);
+    }
+  }
+  function stats() {
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      samples: multisample ? 4 : 1,
+      mipLevels: getTextureMetadata(texture)?.mipLevelCount,
+      draws: engine.drawCallCount,
+      gpuMs: engine.gpuFrameTimeMs,
+      adapter,
+      model,
+      surface: source,
+      geometryMB: Math.round(batches.bytes / 10000) * 0.01,
+      batches: cache.size,
+      bones: batches.rows,
+    };
+  }
+  function dispose() {
+    if (dead) return;
+    dead = true;
+    upgrades.dispose();
+    unregisterScene(scene);
+    for (const [key, b] of cache) free(key, b);
+    disposeScene(scene);
+    for (const clean of release) clean();
+    if (geometry !== hdr) disposeRenderTargetTexture(geometry);
+    for (const rt of [shadow, hdr, bloom]) disposeRenderTargetTexture(rt);
+    disposeEngine(engine);
+  }
+  return {
+    reset,
+    draw,
+    light,
+    field,
+    submit,
+    get pending() {
+      return pending;
+    },
+    stats,
+    dispose,
+    engine,
+    scene,
+    get heartstone() {
+      return heartstone;
+    },
+  };
+}
+
+async function allocateTargets(engine: EngineContext, multisample: boolean) {
   const maps = surfaces();
   const scene = createSceneContext(engine, { defaultRenderTask: false });
   const camera: FreeCamera = createFreeCamera({ x: 0, y: 2, z: -4 }, { x: 0, y: 1, z: 0 });
@@ -316,28 +420,31 @@ async function configure(
     new ImageData(new Uint8ClampedArray(pixels), TILE_SIZE, TILE_SIZE),
     { invertY: false, srgb: false, premultiplyAlpha: false, mipMaps: true },
   );
-  let heartstone: AnimatedStone | undefined;
-  let model = catalog ? 'loading' : 'generated';
-  if (catalog) {
-    fetchStone(engine, catalog)
-      .then((stone) => {
-        if (dead) return;
-        heartstone = stone;
-        model = 'meshopt';
-      })
-      .catch((err) => {
-        model = 'generated';
-        if (!dead) console.warn('Using generated Heartstone geometry.', err);
-      });
-  }
-  const [brush, shadows, screen, glow] = await Promise.all([
-    createComputeTextureResource(engine, texture),
-    createComputeTextureResource(engine, shadow.texture, { sampleType: 'depth' }),
-    createComputeTextureResource(engine, hdr.texture),
-    createComputeTextureResource(engine, bloom.texture),
-  ]);
-  onRenderTargetTextureResize(hdr, () => invalidateComputeTextureResource(screen));
-  onRenderTargetTextureResize(bloom, () => invalidateComputeTextureResource(glow));
+
+  return {
+    catalog,
+    source,
+    texture,
+    scene,
+    camera,
+    uniforms,
+    bones,
+    pages,
+    globals,
+    jointBuffer,
+    pageBuffer,
+    shadow,
+    hdr,
+    geometry,
+    bloom,
+    linear,
+    wrap,
+    checker,
+  };
+}
+type Resources = Awaited<ReturnType<typeof allocateTargets>>;
+function renderTasks(engine: EngineContext, multisample: boolean, resources: Resources) {
+  const { scene, shadow, geometry, hdr, bloom, globals } = resources;
   const task = (name: string, target: RenderDrawTask['target']) => {
     const t = createRenderDrawTask(engine, { name, target, clear: true });
     addTask(scene, t);
@@ -380,6 +487,21 @@ async function configure(
     });
     return { shader, set, task };
   }
+
+  return { sun, main, down, post, program, release, compiles };
+}
+async function compilePasses(engine: EngineContext, multisample: boolean, resources: Resources) {
+  const { scene, texture, shadow, hdr, bloom, jointBuffer, pageBuffer, linear, wrap, checker } = resources;
+  const [brush, shadows, screen, glow] = await Promise.all([
+    createComputeTextureResource(engine, texture),
+    createComputeTextureResource(engine, shadow.texture, { sampleType: 'depth' }),
+    createComputeTextureResource(engine, hdr.texture),
+    createComputeTextureResource(engine, bloom.texture),
+  ]);
+  onRenderTargetTextureResize(hdr, () => invalidateComputeTextureResource(screen));
+  onRenderTargetTextureResize(bloom, () => invalidateComputeTextureResource(glow));
+
+  const { sun, main, down, post, program, release, compiles } = renderTasks(engine, multisample, resources);
   const bindings = [storage('bones', 1), storage('pages', 2)];
   const streams = { bones: jointBuffer, pages: pageBuffer };
   const depth = program(sun, 'Shadow casters', shadowSource, bindings, streams, {
@@ -449,11 +571,13 @@ async function configure(
   );
   await Promise.all(compiles);
   await registerScene(scene);
-  let clock = 0,
-    rows = 0,
-    lights = 0,
-    fields = 0,
-    environment: Environment;
+
+  return { sun, main, sky, material, depth, solid, masked, release };
+}
+type Passes = Awaited<ReturnType<typeof compilePasses>>;
+function createBatches(engine: EngineContext, passes: Passes) {
+  const { sun, main, sky, material, depth, solid, masked } = passes;
+  const frame = { clock: 0, rows: 0 };
   let bytes = 0;
   const cache = new Map<string, Batch>();
   const upgrades = new DetailQueue();
@@ -488,7 +612,7 @@ async function configure(
     slots.push(b.index);
   }
   function compile(key: string, model: Model, layer: Layer, detail: number): Batch {
-    if (!slots.length) for (const [k, b] of cache) if (!b.length && b.lastFrame !== clock) free(k, b);
+    if (!slots.length) for (const [k, b] of cache) if (!b.length && b.lastFrame !== frame.clock) free(k, b);
     const index = slots.pop();
     if (index === undefined) throw new Error('Renderer instance page budget exceeded');
     const g = typeof model === 'function' ? build(model, detail) : model;
@@ -525,12 +649,42 @@ async function configure(
       masked: material[layer] === solid ? make(masked) : undefined,
       needsMask: false,
       caster: layer === 'opaque' ? make(depth) : undefined,
-      lastFrame: clock,
+      lastFrame: frame.clock,
     };
     cache.set(key, b);
     layerOrderChanged = true;
     return b;
   }
+
+  return {
+    active,
+    cache,
+    upgrades,
+    free,
+    orderLayers,
+    draw: batchWriter(cache, upgrades, compile, active, frame),
+    get clock() {
+      return frame.clock;
+    },
+    get bytes() {
+      return bytes;
+    },
+    get rows() {
+      return frame.rows;
+    },
+    begin() {
+      frame.clock++;
+      frame.rows = 0;
+    },
+  };
+}
+function batchWriter(
+  cache: Map<string, Batch>,
+  upgrades: DetailQueue,
+  compile: (key: string, model: Model, layer: Layer, detail: number) => Batch,
+  active: Batch[],
+  frame: { clock: number; rows: number },
+) {
   function draw(
     key: string,
     model: Model,
@@ -553,11 +707,11 @@ async function configure(
       } else if (mesh) b = compile(uid, mesh, layer, detail);
     }
     b ??= compile(uid, model, layer, detail);
-    if (rows + b.joints > MAX_JOINTS) return;
+    if (frame.rows + b.joints > MAX_JOINTS) return;
     if (!b.length) {
       active.push(b);
       b.needsMask = false;
-      b.lastFrame = clock;
+      b.lastFrame = frame.clock;
     }
     // A single dissolving or cutaway instance opts this batch into clipping.
     b.needsMask ||= coverage < 1 || opacity < 0;
@@ -583,9 +737,15 @@ async function configure(
       s[k + 14] = blue;
       s[k + 15] = opacity;
     }
-    rows += b.joints;
+    frame.rows += b.joints;
     b.length += inc;
   }
+
+  return draw;
+}
+function createLighting(engine: EngineContext, { camera, uniforms, globals }: Resources) {
+  let lights = 0,
+    fields = 0;
   function light(p: V, c: number, radius: number, brightness = 1) {
     if (lights >= 8) return;
     const s = 68 + lights * 8;
@@ -622,28 +782,8 @@ async function configure(
     uniforms[k + 11] = strength;
     return true;
   }
-  function reset(e: Environment) {
-    if (dead) return;
-    environment = e;
-    const lens = e.camera;
-    const w = Math.min(8192, max(1, Math.round(lens.width * e.resolution)));
-    const h = Math.min(8192, max(1, Math.round(lens.height * e.resolution)));
-    if (canvas.width !== w || canvas.height !== h) setEngineSize(engine, w, h);
-    clock++;
-    rows = 0;
-    lights = 0;
-    fields = 0;
-    active.length = 0;
-    trimModels(cache, clock, bytes, e.low, free);
-    for (const b of cache.values()) {
-      b.draw.enabled = false;
-      if (b.masked) b.masked.enabled = false;
-      if (b.caster) b.caster.enabled = false;
-      b.length = 0;
-    }
-  }
-  function submit() {
-    if (dead) return;
+
+  function updateLighting(environment: Environment) {
     const e = environment,
       lens = e.camera,
       m = e.mood;
@@ -690,73 +830,33 @@ async function configure(
     uniforms[138] = m.shafts && m.strength > 1.3 ? 1 : 0;
     uniforms[139] = e.paving ?? 0;
     updateUniformBuffer(engine, globals, uniforms);
-    let p = 0;
-    for (const b of active) {
-      pages[b.index * 2] = p / 16;
-      pages[b.index * 2 + 1] = b.joints;
-      bones.set(b.stream.subarray(0, b.length), p);
-      p += b.length;
-      const instances = b.length / (16 * b.joints);
-      const draw = b.needsMask && b.masked ? b.masked : b.draw;
-      draw.enabled = true;
-      setRenderDrawCount(draw, b.count, instances);
-      if (b.caster) {
-        b.caster.enabled = true;
-        setRenderDrawCount(b.caster, b.count, instances);
-      }
-    }
-    updateStorageBuffer(engine, pageBuffer, pages);
-    if (p) updateStorageBuffer(engine, jointBuffer, bones.subarray(0, p));
-    orderLayers();
-    renderFrame(engine, clamp(e.dt * 1000, 0.1, 80));
-    if (info.isFallbackAdapter) {
-      pending = true;
-      void waitForGpuIdle(engine).then(completed, completed);
-    }
-  }
-  function stats() {
-    return {
-      width: canvas.width,
-      height: canvas.height,
-      samples: multisample ? 4 : 1,
-      mipLevels: getTextureMetadata(texture)?.mipLevelCount,
-      draws: engine.drawCallCount,
-      gpuMs: engine.gpuFrameTimeMs,
-      adapter,
-      model,
-      surface: source,
-      geometryMB: Math.round(bytes / 10000) * 0.01,
-      batches: cache.size,
-      bones: rows,
-    };
-  }
-  function dispose() {
-    if (dead) return;
-    dead = true;
-    upgrades.dispose();
-    unregisterScene(scene);
-    for (const [key, b] of cache) free(key, b);
-    disposeScene(scene);
-    for (const clean of release) clean();
-    if (geometry !== hdr) disposeRenderTargetTexture(geometry);
-    for (const rt of [shadow, hdr, bloom]) disposeRenderTargetTexture(rt);
-    disposeEngine(engine);
   }
   return {
-    reset,
-    draw,
     light,
     field,
-    submit,
-    get pending() {
-      return pending;
-    },
-    stats,
-    dispose,
-    engine,
-    scene,
-    get heartstone() {
-      return heartstone;
+    updateLighting,
+    resetLighting() {
+      lights = fields = 0;
     },
   };
+}
+function uploadInstances(engine: EngineContext, resources: Resources, active: Batch[]) {
+  const { pages, bones, pageBuffer, jointBuffer } = resources;
+  let p = 0;
+  for (const b of active) {
+    pages[b.index * 2] = p / 16;
+    pages[b.index * 2 + 1] = b.joints;
+    bones.set(b.stream.subarray(0, b.length), p);
+    p += b.length;
+    const instances = b.length / (16 * b.joints);
+    const draw = b.needsMask && b.masked ? b.masked : b.draw;
+    draw.enabled = true;
+    setRenderDrawCount(draw, b.count, instances);
+    if (b.caster) {
+      b.caster.enabled = true;
+      setRenderDrawCount(b.caster, b.count, instances);
+    }
+  }
+  updateStorageBuffer(engine, pageBuffer, pages);
+  if (p) updateStorageBuffer(engine, jointBuffer, bones.subarray(0, p));
 }

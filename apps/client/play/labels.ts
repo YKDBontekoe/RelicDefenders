@@ -193,17 +193,11 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
   const now = performance.now();
   hitFeedback.ingest(s, p.id, now);
   reserveHud(s, p, point, W, H, map, hq, unit, pref);
-
   drawTacticalOverlay(s, p, r, point, H, map, layout, d);
-
   drawSignalsAndObjectives(s, p, r, point, map, unit);
-
   drawResidents(p, point, map, hq, unit, layout);
-
   drawRoutes(s, point, W, H, map, unit, layout);
-
   drawTargets(s, p, point, W, H, map, hq, unit);
-
   drawPartyLabels(s, p, point, map, hq, unit);
 
   const tracked = markerFor(drops);
@@ -214,12 +208,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
 
   if (!map) {
     drawMini(s, W, H, unit, drops);
-    if (
-      !building.peek() &&
-      !decor.peek() &&
-      (p.state === 'alive' || p.state === 'down') &&
-      (!hq || training.peek() || practicingUntil.peek() >= s.tick || locked.peek() != null || aiming())
-    )
+    if (showReticle(s, p, hq))
       drawReticle(ctx, p, now, unit, pref.reducedMotion || pref.steady, cfg.motionNumbers);
     if (!building.peek()) {
       const cues = compass(
@@ -949,4 +938,13 @@ function targetName(e: Enemy, boss: boolean) {
 }
 function targetTint(e: Enemy) {
   return e.frozen ? '#86eaff' : e.shield ? '#b8c5ff' : e.elite ? '#ffc869' : red;
+}
+
+function showReticle(s: Snapshot, p: Player, hq: boolean) {
+  return (
+    !building.peek() &&
+    !decor.peek() &&
+    (p.state === 'alive' || p.state === 'down') &&
+    (!hq || training.peek() || practicingUntil.peek() >= s.tick || locked.peek() != null || aiming())
+  );
 }

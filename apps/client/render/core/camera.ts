@@ -202,6 +202,10 @@ export const atlas: V[] = [
   [-2.15, 1.31, 0.84],
 ];
 
+type Mission = Extract<View, { mode: 'mission' }>;
+type MissionPlayer = Mission['snapshot']['players'][number];
+type MissionEnemy = Mission['snapshot']['enemies'][number];
+
 export class Director implements CameraFrame {
   readonly showcase = new Showcase();
   private face?: V;
@@ -467,356 +471,496 @@ export class Director implements CameraFrame {
     } else if (view.mode === 'camp') {
       this.frameCamp(view, aspect, yaw, center, dt, instant);
     } else if (view.mode === 'inspect' || view.mode === 'hero') {
-      if (view.mode === 'inspect' && view.kind === 'defense' && view.preview) {
-        // Keep the entire firing envelope above the selectors. Look down at
-        // ground traps so all rows can be seen as they rise or close.
-        const trap = groundTraps.includes(view.id);
-        const arbalest = view.id === DefenseId.Ballista;
-        const tall = view.id === DefenseId.RallyStandard || view.id === DefenseId.LightningSpire;
-        // An extended bolt can point sideways on a phone with an offset lens.
-        const sideView = abs(view.preview.x + view.preview.width / 2 - w / 2) > w * 0.12;
-        const span = arbalest ? (sideView ? 1.82 : 1.46) : trap ? 0.98 : 0.93;
-        this.frameMenu(
-          [0, trap ? 0.625 : arbalest ? 0.89 : tall ? 1.178 : 1.084, 0],
-          0,
-          clamp((view.pitch ?? 0) + (trap ? -0.547 : -0.212), -1.2, 0.56),
-          trap ? 4.38 : 4.985,
-          0.63,
-          center,
-          span,
-        );
-        this.shadowExtent = 6;
-        return;
-      }
-      const close = this.showcase.portrait;
-      const staff =
-        view.mode === 'hero' &&
-        (view.hero.weapon ?? classes[view.hero.classId]?.weapons[0]) === WeaponId.Staff;
-      const centerY = staff ? 1.132 : 1.07;
-      if (view.mode === 'hero' && close > 0) {
-        const { classId, appearance } = view.hero;
-        const spec = { ...defaultAppearance(classId), ...appearance };
-        const { height, head } = bodyScale(spec, classId);
-        const [x, y, z] = this.face ?? [0, height * (classId === ClassId.Reaper ? 1.598 : 1.64), -0.021];
-        const focus: V = lerp([0, centerY, 0], [x * 0.83, y - 0.079 * head, z], close);
-        // Equal ratios of magnification per step keep the last third of a
-        // close-up from accelerating abruptly towards the face.
-        const near = 1.565 * (0.71 + 0.29 * head);
-        const distance = 4.7 * (near / 4.7) ** close;
-        this.frameMenu(
-          focus,
-          0,
-          clamp(
-            (view.pitch ?? 0) + mix(-0.076, -0.027, close),
-            mix(-1.2, -0.921, close),
-            mix(0.56, 0.493, close),
-          ),
-          distance * (view.preview ? 0.94 : max(1, 1.52 / aspect)),
-          mix(0.63, 0.578, close),
-          center,
-          0.85,
-        );
-        this.shadowOrigin = lerp([0, 0, 0], focus, close);
-        this.shadowExtent = mix(6, 2.264, close);
-        return;
-      }
-      const isCharacter = view.mode === 'hero' || view.kind === 'hero' || view.kind === 'armor';
-      const fov = 0.63;
-      this.frameMenu(
-        [0, isCharacter ? centerY : 1.04, 0],
-        0,
-        clamp((view.pitch ?? 0) + (isCharacter ? -0.076 : -0.208), -1.2, 0.56),
-        (isCharacter ? 4.7 : 5.25) * (view.preview ? 0.94 : max(1, 1.52 / aspect)),
-        fov,
-        center,
-        isCharacter ? 0.85 : 1.0,
-      );
-      this.shadowExtent = 6;
+      this.framePreview(view, w, aspect, center);
     } else {
-      const snap = view.snapshot;
-      const layoutKey = [
-        snap.map,
-        snap.config.mode,
-        snap.config.seed,
-        snap.map === RegionId.CrownOfChains ? 0 : snap.state,
-      ].join('/');
-      if (this.layoutKey !== layoutKey) {
-        this.layoutKey = layoutKey;
-        this.layout = layout(snap.map, snap.config.seed, snap.state, snap.config.mode);
-      }
-      if (snap.map === RegionId.CrownOfChains)
-        positionLifts(this.layout, snap.liftStep ?? liftStop(snap.state));
-      const player = snap.players.find((p) => p.id === view.me) ?? snap.players[0];
-      if (switched) this.release = new Discharge();
-      if (player) this.release.sample(player, snap, dt, view);
-      const hero = player?.deck[player.active];
-      const at = player ? point(player) : point(this.layout.spawn);
-      const pYaw = view.yaw ?? player?.yaw ?? 0;
-      const pPitch = view.pitch ?? player?.pitch ?? -0.15;
-      if (
-        switched ||
-        (!instant && !overhead && hypot(at[0] - this.pivot[0], at[2] - this.pivot[2]) > travelResetDistance)
-      )
-        this.travel = new Traversal();
-      if (player) this.travel.sample(player, pYaw, dt, !!view.reducedMotion);
-      if (view.overhead || !player) {
-        const centerZ = snap.map === RegionId.Headquarters ? (castle.north - castle.court) / 2 : 0;
-        const b = this.layout.bounds - centerZ;
-        this.dialogueBlend = 0;
-        this.dialogueDepth = 0;
-        this.speaker = -1;
-        const frame = view.mapFrame;
-        if (frame) {
-          // Keep the high gate and both flanks accessible outside the map
-          // controls. Projection, placement and drawing share this camera.
-          const depth = b * 3.1 * this.height;
-          let distance = depth / max(1, min(frame.height, frame.width / 1.08));
-          if (frame.labelPadding != null) {
-            // The desktop docks span the full height. Keep the usual zoom
-            // until a playable edge or raised gate would meet a side panel.
-            const halfWidth =
-              snap.map === RegionId.Headquarters
-                ? castle.court
-                : this.layout.indoor
-                  ? indoorSites[snap.map].halfWidth
-                  : b;
-            const usable = max(1, frame.width - 2 * frame.labelPadding);
-            const alongX = this.height / (Math.tan(0.405) * usable);
-            distance = max(depth / frame.height, halfWidth * alongX);
-            for (const [gate] of this.layout.lanes) {
-              distance = max(distance, Math.abs(gate.x) * alongX + gate.y + 0.5);
-            }
-          }
-          const center = (frame.x + frame.width / 2) / this.width;
-          const z = ((2 * frame.y + frame.height - this.height) / this.height) * Math.tan(0.405) * distance;
-          this.orbit([0, 0, z + centerZ], 0, -PI * 0.5 + 0.0001, distance, 0.81, center);
-        } else this.orbit([0, 0, centerZ], 0, -PI * 0.5 + 0.0001, b * 3.1 * max(1, 1.08 / aspect), 0.81, 0.5);
-        this.mapHeight = this.eye[1];
-        this.shadowExtent = b * 1.35;
-        return;
-      }
-      const boss = snap.enemies.find((e) => e.boss >= 0);
-      const melee = !!weapons[hero?.weapons[hero.weapon]]?.melee;
-      const build = !!view.building,
-        aim = !!view.aiming && !melee && !build;
-      const motion = !view.fixed && !view.reducedMotion;
-      // Move in beside the visitor on approach. A camera directly behind
-      // the hero would conceal both the artisan's hands and the workbench.
-      // Keep yaw, pitch and every shot/aim mode under the player's control.
-      let visiting = 0;
-      if (
-        snap.map === RegionId.Headquarters &&
-        motion &&
-        !build &&
-        !view.aiming &&
-        !view.steady &&
-        view.focusEnemy == null
-      ) {
-        for (const npc of this.layout.npcs) {
-          const dx = npc.x - at[0],
-            dz = npc.z - at[2],
-            d = hypot(dx, dz);
-          if (d > 4.7 || d < 0.24 || abs(npc.y - at[1]) > 1.3) continue;
-          const facing = (sin(pYaw) * dx + cos(pYaw) * dz) / d;
-          const focus = clamp((4.7 - d) * 0.512) * clamp((facing - 0.711) * 3.759);
-          visiting = max(visiting, focus * focus * (3 - 2 * focus));
+      this.frameMission(view, dt, aspect, switched, instant, overhead);
+    }
+  }
+  private framePreview(
+    view: Extract<View, { mode: 'hero' | 'inspect' }>,
+    w: number,
+    aspect: number,
+    center: number,
+  ) {
+    if (view.mode === 'inspect' && view.kind === 'defense' && view.preview) {
+      return this.frameDefense(view, w, center, view.preview);
+    }
+    const close = this.showcase.portrait;
+    const staff =
+      view.mode === 'hero' && (view.hero.weapon ?? classes[view.hero.classId]?.weapons[0]) === WeaponId.Staff;
+    const centerY = staff ? 1.132 : 1.07;
+    if (view.mode === 'hero' && close > 0) {
+      return this.framePortrait(view, close, centerY, center, aspect);
+    }
+    const isCharacter = view.mode === 'hero' || view.kind === 'hero' || view.kind === 'armor';
+    const fov = 0.63;
+    this.frameMenu(
+      [0, isCharacter ? centerY : 1.04, 0],
+      0,
+      clamp((view.pitch ?? 0) + (isCharacter ? -0.076 : -0.208), -1.2, 0.56),
+      (isCharacter ? 4.7 : 5.25) * (view.preview ? 0.94 : max(1, 1.52 / aspect)),
+      fov,
+      center,
+      isCharacter ? 0.85 : 1.0,
+    );
+    this.shadowExtent = 6;
+  }
+  private frameDefense(
+    view: Extract<View, { mode: 'inspect' }>,
+    w: number,
+    center: number,
+    preview: NonNullable<View['preview']>,
+  ) {
+    // Keep the entire firing envelope above the selectors. Look down at
+    // ground traps so all rows can be seen as they rise or close.
+    const trap = groundTraps.includes(view.id);
+    const arbalest = view.id === DefenseId.Ballista;
+    const tall = view.id === DefenseId.RallyStandard || view.id === DefenseId.LightningSpire;
+    // An extended bolt can point sideways on a phone with an offset lens.
+    const sideView = abs(preview.x + preview.width / 2 - w / 2) > w * 0.12;
+    const span = arbalest ? (sideView ? 1.82 : 1.46) : trap ? 0.98 : 0.93;
+    this.frameMenu(
+      [0, trap ? 0.625 : arbalest ? 0.89 : tall ? 1.178 : 1.084, 0],
+      0,
+      clamp((view.pitch ?? 0) + (trap ? -0.547 : -0.212), -1.2, 0.56),
+      trap ? 4.38 : 4.985,
+      0.63,
+      center,
+      span,
+    );
+    this.shadowExtent = 6;
+  }
+  private framePortrait(
+    view: Extract<View, { mode: 'hero' }>,
+    close: number,
+    centerY: number,
+    center: number,
+    aspect: number,
+  ) {
+    const { classId, appearance } = view.hero;
+    const spec = { ...defaultAppearance(classId), ...appearance };
+    const { height, head } = bodyScale(spec, classId);
+    const [x, y, z] = this.face ?? [0, height * (classId === ClassId.Reaper ? 1.598 : 1.64), -0.021];
+    const focus: V = lerp([0, centerY, 0], [x * 0.83, y - 0.079 * head, z], close);
+    // Equal ratios of magnification per step keep the last third of a
+    // close-up from accelerating abruptly towards the face.
+    const near = 1.565 * (0.71 + 0.29 * head);
+    const distance = 4.7 * (near / 4.7) ** close;
+    this.frameMenu(
+      focus,
+      0,
+      clamp(
+        (view.pitch ?? 0) + mix(-0.076, -0.027, close),
+        mix(-1.2, -0.921, close),
+        mix(0.56, 0.493, close),
+      ),
+      distance * (view.preview ? 0.94 : max(1, 1.52 / aspect)),
+      mix(0.63, 0.578, close),
+      center,
+      0.85,
+    );
+    this.shadowOrigin = lerp([0, 0, 0], focus, close);
+    this.shadowExtent = mix(6, 2.264, close);
+  }
+  private frameMission(
+    view: Mission,
+    dt: number,
+    aspect: number,
+    switched: boolean,
+    instant: boolean,
+    overhead: boolean,
+  ) {
+    const snap = view.snapshot;
+    const layoutKey = [
+      snap.map,
+      snap.config.mode,
+      snap.config.seed,
+      snap.map === RegionId.CrownOfChains ? 0 : snap.state,
+    ].join('/');
+    if (this.layoutKey !== layoutKey) {
+      this.layoutKey = layoutKey;
+      this.layout = layout(snap.map, snap.config.seed, snap.state, snap.config.mode);
+    }
+    if (snap.map === RegionId.CrownOfChains)
+      positionLifts(this.layout, snap.liftStep ?? liftStop(snap.state));
+    const player = snap.players.find((p) => p.id === view.me) ?? snap.players[0];
+    if (switched) this.release = new Discharge();
+    if (player) this.release.sample(player, snap, dt, view);
+
+    const at = player ? point(player) : point(this.layout.spawn);
+    const pYaw = view.yaw ?? player?.yaw ?? 0;
+    const pPitch = view.pitch ?? player?.pitch ?? -0.15;
+    if (
+      switched ||
+      (!instant && !overhead && hypot(at[0] - this.pivot[0], at[2] - this.pivot[2]) > travelResetDistance)
+    )
+      this.travel = new Traversal();
+    if (player) this.travel.sample(player, pYaw, dt, !!view.reducedMotion);
+    if (view.overhead || !player) {
+      return this.frameMap(view, aspect);
+    }
+    this.followPlayer(view, player, dt, aspect, instant, at, pYaw, pPitch);
+  }
+  private frameMap(view: Mission, aspect: number) {
+    const snap = view.snapshot;
+    const centerZ = snap.map === RegionId.Headquarters ? (castle.north - castle.court) / 2 : 0;
+    const b = this.layout.bounds - centerZ;
+    this.dialogueBlend = 0;
+    this.dialogueDepth = 0;
+    this.speaker = -1;
+    const frame = view.mapFrame;
+    if (frame) {
+      // Keep the high gate and both flanks accessible outside the map
+      // controls. Projection, placement and drawing share this camera.
+      const depth = b * 3.1 * this.height;
+      let distance = depth / max(1, min(frame.height, frame.width / 1.08));
+      if (frame.labelPadding != null) {
+        // The desktop docks span the full height. Keep the usual zoom
+        // until a playable edge or raised gate would meet a side panel.
+        const halfWidth =
+          snap.map === RegionId.Headquarters
+            ? castle.court
+            : this.layout.indoor
+              ? indoorSites[snap.map].halfWidth
+              : b;
+        const usable = max(1, frame.width - 2 * frame.labelPadding);
+        const alongX = this.height / (Math.tan(0.405) * usable);
+        distance = max(depth / frame.height, halfWidth * alongX);
+        for (const [gate] of this.layout.lanes) {
+          distance = max(distance, Math.abs(gate.x) * alongX + gate.y + 0.5);
         }
       }
-      const base = clamp(view.distance ?? 3.08, 1.8, 9.5);
-      const dist = view.fixed
-        ? base
-        : build
-          ? base + 1.12
-          : aim
-            ? base * 0.512
-            : melee
-              ? base + 0.85
-              : base + (boss?.hp ? 0.42 : 0);
-      const lock =
-        view.focusEnemy != null && !build
-          ? snap.enemies.find((e) => e.id === view.focusEnemy && !e.hidden && e.hp > 0)
-          : undefined;
-      const focus = lock && (lock.boss >= 0 ? maps[lock.boss] : enemies[lock.kind]);
-      const height = focus?.height ?? 1.8;
-      const gap = lock ? hypot(lock.x - at[0], lock.z - at[2]) : Infinity;
-      const proximity = clamp((5.6 - gap) / 4.4);
-      // When a boss closes the last metre, player-to-target pitch can go
-      // vertical. Orbit from above the shoulder and aim separately from
-      // the resulting eye. Diving the boom along the aim ray would put the
-      // camera at ground level between the combatants' legs.
-      const lift = proximity * clamp(height * 0.334, 0.41, 1.52);
-      const rise = (view.fixed ? 0.2 : build ? 0.79 : aim ? 0.174 : melee ? 0.43 : 0.22) + lift;
-      const shoulder =
-        (view.shoulder ?? 1) *
-        ((view.fixed ? 0.88 : build ? 0.56 : aim ? 0.787 : melee ? 0.12 : 0.87) + proximity * 0.481);
-      const fov = (clamp(view.fov ?? 64, 60, 120) * PI) / 180;
-      const run = hypot(player.vx, player.vz) > 7.1;
-      const lens = fov * (!motion ? 1 : aim ? 0.81 : run ? 1.045 : 1);
-      const speed = clamp(view.smoothing ?? 0.36);
-      const k = instant || !speed || view.reducedMotion ? 1 : 1 - Math.exp(-dt * (32 - 24 * speed));
-      const visitDistance = min(dist, 3.456);
-      const visitOffset = min(1.919, 0.665 * visitDistance * Math.tan(lens / 2) * aspect);
-      // When zoomed, retain a usable view of an approaching locked boss.
-      // Collision still caps the boom if there is less room behind the hero.
-      const framing =
-        lock && lock.boss >= 0 && !view.fixed
-          ? clamp((height * 0.671) / Math.tan(lens * 0.5) - gap, 0, 6.418)
-          : 0;
-      this.follow = mix(this.follow, mix(max(dist, framing), visitDistance, visiting), k);
-      this.rise = mix(this.rise, rise, k);
-      // Portrait screens narrow the horizontal field of view. Leave room
-      // for the hero on either shoulder without changing the aiming ray.
-      const shoulderLimit = dist * Math.tan(lens / 2) * aspect * (aim ? 0.55 : 0.36);
-      const framed = aspect < 1 ? clamp(shoulder, -shoulderLimit, shoulderLimit) : shoulder;
-      this.offset = mix(this.offset, mix(framed, (view.shoulder ?? 1) * visitOffset, visiting), k);
-      this.pitchAdjust = mix(this.pitchAdjust, build && !view.fixed ? -0.24 : 0, k);
-      this.lens = mix(this.lens, lens, k);
-      const kick = motion && !view.steady && !build ? this.release.cameraKick : 0;
-      this.fov = this.lens + kick * (aim ? 0.0039 : 0.0092);
-      const posePitch = lock ? clamp(pPitch, -0.74, 0.083) * (1 - proximity * 0.863) : pPitch;
-      this.direction(pYaw, clamp(posePitch + this.pitchAdjust, -1.54, 1.54));
-      // Follow the same crouch as the local rig. A binary height switch
-      // pulls the head across the reticle before the knees even bend.
-      const crouch = player.state === 'down' ? 1 : this.travel.slide;
-      const target: V = [at[0], at[1] + mix(1.42, 0.86, crouch), at[2]];
-      // Height damping handles tiny stair corrections. Horizontal input remains immediate.
-      const ky =
-        instant || !motion || abs(target[1] - this.pivot[1]) > 1.3
-          ? 1
-          : 1 - Math.exp(-dt * (55 - 30 * speed));
-      this.pivot = [target[0], mix(this.pivot[1], target[1], ky), target[2]];
-      const offset = sum(scale(this.right, this.offset), scale(this.up, this.rise));
-      const boom = sub(offset, scale(this.forward, this.follow));
-      const dir = unit(boom),
-        distance = hypot(...boom);
-      const collision = castLevel(this.pivot, dir, this.layout, 0.2);
-      const limit = max(
-        0.135,
-        min(distance, (collision?.time ?? Infinity) - 0.05, cameraReach(this.pivot, dir, this.layout, -0.15)),
+      const center = (frame.x + frame.width / 2) / this.width;
+      const z = ((2 * frame.y + frame.height - this.height) / this.height) * Math.tan(0.405) * distance;
+      this.orbit([0, 0, z + centerZ], 0, -PI * 0.5 + 0.0001, distance, 0.81, center);
+    } else this.orbit([0, 0, centerZ], 0, -PI * 0.5 + 0.0001, b * 3.1 * max(1, 1.08 / aspect), 0.81, 0.5);
+    this.mapHeight = this.eye[1];
+    this.shadowExtent = b * 1.35;
+  }
+  private followPlayer(
+    view: Mission,
+    player: MissionPlayer,
+    dt: number,
+    aspect: number,
+    instant: boolean,
+    at: V,
+    pYaw: number,
+    pPitch: number,
+  ) {
+    const snap = view.snapshot;
+    const hero = player.deck[player.active];
+    const boss = snap.enemies.find((e) => e.boss >= 0);
+    const melee = !!weapons[hero?.weapons[hero.weapon]]?.melee;
+    const build = !!view.building,
+      aim = !!view.aiming && !melee && !build;
+    const motion = !view.fixed && !view.reducedMotion;
+
+    const visiting = this.approachWeight(view, at, pYaw, motion, build);
+    const dist = this.followDistance(view, build, aim, melee, boss);
+    const lock =
+      view.focusEnemy != null && !build
+        ? snap.enemies.find((e) => e.id === view.focusEnemy && !e.hidden && e.hp > 0)
+        : undefined;
+    const focus = lock && (lock.boss >= 0 ? maps[lock.boss] : enemies[lock.kind]);
+    const height = focus?.height ?? 1.8;
+    const gap = lock ? hypot(lock.x - at[0], lock.z - at[2]) : Infinity;
+    const proximity = clamp((5.6 - gap) / 4.4);
+
+    const speed = clamp(view.smoothing ?? 0.36);
+    const k = instant || !speed || view.reducedMotion ? 1 : 1 - Math.exp(-dt * (32 - 24 * speed));
+    this.adjustLens(
+      view,
+      player,
+      build,
+      aim,
+      melee,
+      motion,
+      aspect,
+      visiting,
+      dist,
+      proximity,
+      height,
+      gap,
+      lock,
+      k,
+    );
+    this.positionShoulder(
+      view,
+      player,
+      at,
+      pYaw,
+      pPitch,
+      motion,
+      build,
+      aim,
+      instant,
+      speed,
+      dt,
+      k,
+      proximity,
+      lock,
+      height,
+    );
+    this.localOpacity = this.foreground(at, 0.546, 1.89, 'self');
+    this.shadowExtent = view.lowEffects ? 18 : 23;
+    this.shadowOrigin = sum(this.pivot, scale(direction(pYaw, 0), min(10, this.shadowExtent * 0.47)));
+    if (snap.bossIntro > 0 && boss && motion && !build && player.state === 'alive') {
+      this.frameBoss(boss, snap, dt, aspect);
+    }
+    this.frameDialogue(view, dt, instant, aspect);
+  }
+  private approachWeight(view: Mission, at: V, pYaw: number, motion: boolean, build: boolean) {
+    const snap = view.snapshot;
+    // Move in beside the visitor on approach. A camera directly behind
+    // the hero would conceal both the artisan's hands and the workbench.
+    // Keep yaw, pitch and every shot/aim mode under the player's control.
+    let visiting = 0;
+    if (
+      snap.map === RegionId.Headquarters &&
+      motion &&
+      !build &&
+      !view.aiming &&
+      !view.steady &&
+      view.focusEnemy == null
+    ) {
+      for (const npc of this.layout.npcs) {
+        const dx = npc.x - at[0],
+          dz = npc.z - at[2],
+          d = hypot(dx, dz);
+        if (d > 4.7 || d < 0.24 || abs(npc.y - at[1]) > 1.3) continue;
+        const facing = (sin(pYaw) * dx + cos(pYaw) * dz) / d;
+        const focus = clamp((4.7 - d) * 0.512) * clamp((facing - 0.711) * 3.759);
+        visiting = max(visiting, focus * focus * (3 - 2 * focus));
+      }
+    }
+
+    return visiting;
+  }
+  private followDistance(
+    view: Mission,
+    build: boolean,
+    aim: boolean,
+    melee: boolean,
+    boss: MissionEnemy | undefined,
+  ) {
+    const base = clamp(view.distance ?? 3.08, 1.8, 9.5);
+    const dist = view.fixed
+      ? base
+      : build
+        ? base + 1.12
+        : aim
+          ? base * 0.512
+          : melee
+            ? base + 0.85
+            : base + (boss?.hp ? 0.42 : 0);
+
+    return dist;
+  }
+  private adjustLens(
+    view: Mission,
+    player: MissionPlayer,
+    build: boolean,
+    aim: boolean,
+    melee: boolean,
+    motion: boolean,
+    aspect: number,
+    visiting: number,
+    dist: number,
+    proximity: number,
+    height: number,
+    gap: number,
+    lock: MissionEnemy | undefined,
+    k: number,
+  ) {
+    // When a boss closes the last metre, player-to-target pitch can go
+    // vertical. Orbit from above the shoulder and aim separately from
+    // the resulting eye. Diving the boom along the aim ray would put the
+    // camera at ground level between the combatants' legs.
+    const lift = proximity * clamp(height * 0.334, 0.41, 1.52);
+    const rise = (view.fixed ? 0.2 : build ? 0.79 : aim ? 0.174 : melee ? 0.43 : 0.22) + lift;
+    const shoulder =
+      (view.shoulder ?? 1) *
+      ((view.fixed ? 0.88 : build ? 0.56 : aim ? 0.787 : melee ? 0.12 : 0.87) + proximity * 0.481);
+    const fov = (clamp(view.fov ?? 64, 60, 120) * PI) / 180;
+    const run = hypot(player.vx, player.vz) > 7.1;
+    const lens = fov * (!motion ? 1 : aim ? 0.81 : run ? 1.045 : 1);
+    const visitDistance = min(dist, 3.456);
+    const visitOffset = min(1.919, 0.665 * visitDistance * Math.tan(lens / 2) * aspect);
+    // When zoomed, retain a usable view of an approaching locked boss.
+    // Collision still caps the boom if there is less room behind the hero.
+    const framing =
+      lock && lock.boss >= 0 && !view.fixed
+        ? clamp((height * 0.671) / Math.tan(lens * 0.5) - gap, 0, 6.418)
+        : 0;
+    this.follow = mix(this.follow, mix(max(dist, framing), visitDistance, visiting), k);
+    this.rise = mix(this.rise, rise, k);
+    // Portrait screens narrow the horizontal field of view. Leave room
+    // for the hero on either shoulder without changing the aiming ray.
+    const shoulderLimit = dist * Math.tan(lens / 2) * aspect * (aim ? 0.55 : 0.36);
+    const framed = aspect < 1 ? clamp(shoulder, -shoulderLimit, shoulderLimit) : shoulder;
+    this.offset = mix(this.offset, mix(framed, (view.shoulder ?? 1) * visitOffset, visiting), k);
+    this.pitchAdjust = mix(this.pitchAdjust, build && !view.fixed ? -0.24 : 0, k);
+    this.lens = mix(this.lens, lens, k);
+  }
+  private positionShoulder(
+    view: Mission,
+    player: MissionPlayer,
+    at: V,
+    pYaw: number,
+    pPitch: number,
+    motion: boolean,
+    build: boolean,
+    aim: boolean,
+    instant: boolean,
+    speed: number,
+    dt: number,
+    k: number,
+    proximity: number,
+    lock: MissionEnemy | undefined,
+    height: number,
+  ) {
+    const kick = motion && !view.steady && !build ? this.release.cameraKick : 0;
+    this.fov = this.lens + kick * (aim ? 0.0039 : 0.0092);
+    const posePitch = lock ? clamp(pPitch, -0.74, 0.083) * (1 - proximity * 0.863) : pPitch;
+    this.direction(pYaw, clamp(posePitch + this.pitchAdjust, -1.54, 1.54));
+    // Follow the same crouch as the local rig. A binary height switch
+    // pulls the head across the reticle before the knees even bend.
+    const crouch = player.state === 'down' ? 1 : this.travel.slide;
+    const target: V = [at[0], at[1] + mix(1.42, 0.86, crouch), at[2]];
+    // Height damping handles tiny stair corrections. Horizontal input remains immediate.
+    const ky =
+      instant || !motion || abs(target[1] - this.pivot[1]) > 1.3 ? 1 : 1 - Math.exp(-dt * (55 - 30 * speed));
+    this.pivot = [target[0], mix(this.pivot[1], target[1], ky), target[2]];
+    const offset = sum(scale(this.right, this.offset), scale(this.up, this.rise));
+    const boom = sub(offset, scale(this.forward, this.follow));
+    const dir = unit(boom),
+      distance = hypot(...boom);
+    const collision = castLevel(this.pivot, dir, this.layout, 0.2);
+    const limit = max(
+      0.135,
+      min(distance, (collision?.time ?? Infinity) - 0.05, cameraReach(this.pivot, dir, this.layout, -0.15)),
+    );
+    this.cameraDistance = min(limit, mix(this.cameraDistance, limit, k));
+    this.eye = sum(this.pivot, scale(dir, this.cameraDistance));
+    // Recoil moves the lens along its sightline. Never rotate the aim ray
+    // or perturb shoulder smoothing, even while firing into a small target.
+    if (kick > 0) {
+      const back = scale(this.forward, -1);
+      const clearance = min(
+        (castLevel(this.eye, back, this.layout, 0.2)?.time ?? Infinity) - 0.05,
+        cameraReach(this.eye, back, this.layout, -0.15),
       );
-      this.cameraDistance = min(limit, mix(this.cameraDistance, limit, k));
-      this.eye = sum(this.pivot, scale(dir, this.cameraDistance));
-      // Recoil moves the lens along its sightline. Never rotate the aim ray
-      // or perturb shoulder smoothing, even while firing into a small target.
-      if (kick > 0) {
-        const back = scale(this.forward, -1);
-        const clearance = min(
-          (castLevel(this.eye, back, this.layout, 0.2)?.time ?? Infinity) - 0.05,
-          cameraReach(this.eye, back, this.layout, -0.15),
+      this.eye = sum(this.eye, scale(back, clamp(clearance, 0, kick * (aim ? 0.031 : 0.072))));
+    }
+    if (lock) {
+      const delta = sub([lock.x, lock.y + height * 0.55, lock.z], this.eye);
+      this.direction(atan2(delta[0], delta[2]), atan2(delta[1], hypot(delta[0], delta[2])));
+    }
+  }
+  private frameBoss(boss: MissionEnemy, snap: Mission['snapshot'], dt: number, aspect: number) {
+    const { height, radius } = maps[boss.boss];
+    const focus: V = [boss.x, boss.y + height * 0.417, boss.z];
+    // Pick a clear side of the lane once. Holding that choice prevents
+    // a cut whenever an enemy advances through the shot.
+    if (this.shotId !== boss.id) {
+      this.shotId = boss.id;
+      this.shotTime = 0;
+      let best = -1;
+      for (const offset of [0.431, 0.316, -0.316, -0.51, 0.766, -0.766, 0]) {
+        const dir = direction(boss.yaw + offset, -0.049);
+        const score = min(
+          height * 2.52,
+          castLevel(focus, dir, this.layout, 0.66)?.time ?? Infinity,
+          cameraReach(focus, dir, this.layout, 0.8),
         );
-        this.eye = sum(this.eye, scale(back, clamp(clearance, 0, kick * (aim ? 0.031 : 0.072))));
-      }
-      if (lock) {
-        const delta = sub([lock.x, lock.y + height * 0.55, lock.z], this.eye);
-        this.direction(atan2(delta[0], delta[2]), atan2(delta[1], hypot(delta[0], delta[2])));
-      }
-      this.localOpacity = this.foreground(at, 0.546, 1.89, 'self');
-      this.shadowExtent = view.lowEffects ? 18 : 23;
-      this.shadowOrigin = sum(this.pivot, scale(direction(pYaw, 0), min(10, this.shadowExtent * 0.47)));
-      if (snap.bossIntro > 0 && boss && motion && !build && player.state === 'alive') {
-        const { height, radius } = maps[boss.boss];
-        const focus: V = [boss.x, boss.y + height * 0.417, boss.z];
-        // Pick a clear side of the lane once. Holding that choice prevents
-        // a cut whenever an enemy advances through the shot.
-        if (this.shotId !== boss.id) {
-          this.shotId = boss.id;
-          this.shotTime = 0;
-          let best = -1;
-          for (const offset of [0.431, 0.316, -0.316, -0.51, 0.766, -0.766, 0]) {
-            const dir = direction(boss.yaw + offset, -0.049);
-            const score = min(
-              height * 2.52,
-              castLevel(focus, dir, this.layout, 0.66)?.time ?? Infinity,
-              cameraReach(focus, dir, this.layout, 0.8),
-            );
-            if (score > best) {
-              this.shotOffset = offset;
-              best = score;
-            }
-            if (best >= height * 2.52) break;
-          }
+        if (score > best) {
+          this.shotOffset = offset;
+          best = score;
         }
-        this.shotTime = max(this.shotTime + dt, (90 - snap.bossIntro) / 30);
-        const movement = clamp(this.shotTime / 2.67);
-        const yaw = boss.yaw + this.shotOffset * (1.112 - movement * 0.303);
-        const tilt = -0.016 + movement * 0.075;
-        const side = direction(yaw, -tilt);
-        const boom = height * (2.417 - movement * 0.29);
-        const distance = max(
-          height,
-          min(
-            boom,
-            (castLevel(focus, side, this.layout, 0.337)?.time ?? Infinity) - 0.05,
-            cameraReach(focus, side, this.layout, 0.37),
-          ),
-        );
-        // The hero boom still follows input behind the cut. Keep the final
-        // close-up until the title disappears, then expose that live camera.
-        // Interpolating between these two positions can cross a wall or gate.
-        this.eye = sum(focus, scale(side, distance));
-        this.direction(yaw + PI, tilt);
-        const halfFrame = max(0.945 + (1 - movement) * 0.064, (revealHalfSpan[boss.boss] ?? 0.9) / aspect);
-        this.fov = 2 * Math.atan((height * halfFrame) / distance);
-        this.shadowOrigin = focus;
-        this.shadowExtent = height * 1.94;
-        this.entrance = { id: boss.id, distance, radius, height };
+        if (best >= height * 2.52) break;
       }
-      const talking = view.talkingTo ?? -1;
-      if (this.layout.npcs[talking]) {
-        this.speaker = talking;
-        this.dialogueBounds = view.preview;
-      }
-      const speaker = this.layout.npcs[this.speaker];
-      if (!speaker) {
-        this.dialogueBlend = 0;
-        this.dialogueDepth = 0;
-        this.speaker = -1;
-        return;
-      }
-      const targetBlend = talking >= 0 ? 1 : 0;
-      this.dialogueBlend =
-        instant || view.reducedMotion
-          ? targetBlend
-          : mix(this.dialogueBlend, targetBlend, 1 - Math.exp(-dt * 12.49));
-      if (this.dialogueBlend < 0.005) {
-        this.dialogueBlend = 0;
-        this.dialogueDepth = 0;
-        this.speaker = -1;
-      } else {
-        const k = this.dialogueBlend ** 2 * (3 - 2 * this.dialogueBlend);
-        const distance = 1.858 * (this.dialogueBounds ? 1 : max(1, 1.516 / aspect)),
-          fov = 0.629;
-        const focus: V = [
-          speaker.x,
-          speaker.y + eyeHeight(this.speaker) - 0.352 * distance * Math.tan(fov * 0.5),
-          speaker.z,
-        ];
-        const eye = this.eye,
-          forward = this.forward,
-          glass = this.fov;
-        this.frameMenu(
-          focus,
-          speaker.yaw + PI + 0.169,
-          -0.078,
-          distance,
-          fov,
-          0.368,
-          0.86,
-          this.dialogueBounds,
-        );
-        const depth = dot(this.forward, sub(focus, this.eye));
-        this.eye = lerp(eye, this.eye, k);
-        const angle = atan2(forward[0], forward[2]);
-        const turn = atan2(this.forward[0], this.forward[2]) - angle;
-        this.direction(
-          angle + k * atan2(sin(turn), cos(turn)),
-          mix(Math.asin(forward[1]), Math.asin(this.forward[1]), k),
-        );
-        this.fov = mix(glass, this.fov, k);
-        this.shadowOrigin = lerp(this.shadowOrigin, focus, k);
-        this.shadowExtent = mix(this.shadowExtent, 3.124, k);
-        this.dialogueDepth = mix(13, depth, k);
-      }
+    }
+    this.shotTime = max(this.shotTime + dt, (90 - snap.bossIntro) / 30);
+    const movement = clamp(this.shotTime / 2.67);
+    const yaw = boss.yaw + this.shotOffset * (1.112 - movement * 0.303);
+    const tilt = -0.016 + movement * 0.075;
+    const side = direction(yaw, -tilt);
+    const boom = height * (2.417 - movement * 0.29);
+    const distance = max(
+      height,
+      min(
+        boom,
+        (castLevel(focus, side, this.layout, 0.337)?.time ?? Infinity) - 0.05,
+        cameraReach(focus, side, this.layout, 0.37),
+      ),
+    );
+    // The hero boom still follows input behind the cut. Keep the final
+    // close-up until the title disappears, then expose that live camera.
+    // Interpolating between these two positions can cross a wall or gate.
+    this.eye = sum(focus, scale(side, distance));
+    this.direction(yaw + PI, tilt);
+    const halfFrame = max(0.945 + (1 - movement) * 0.064, (revealHalfSpan[boss.boss] ?? 0.9) / aspect);
+    this.fov = 2 * Math.atan((height * halfFrame) / distance);
+    this.shadowOrigin = focus;
+    this.shadowExtent = height * 1.94;
+    this.entrance = { id: boss.id, distance, radius, height };
+  }
+  private frameDialogue(view: Mission, dt: number, instant: boolean, aspect: number) {
+    const talking = view.talkingTo ?? -1;
+    if (this.layout.npcs[talking]) {
+      this.speaker = talking;
+      this.dialogueBounds = view.preview;
+    }
+    const speaker = this.layout.npcs[this.speaker];
+    if (!speaker) {
+      this.dialogueBlend = 0;
+      this.dialogueDepth = 0;
+      this.speaker = -1;
+      return;
+    }
+    const targetBlend = talking >= 0 ? 1 : 0;
+    this.dialogueBlend =
+      instant || view.reducedMotion
+        ? targetBlend
+        : mix(this.dialogueBlend, targetBlend, 1 - Math.exp(-dt * 12.49));
+    if (this.dialogueBlend < 0.005) {
+      this.dialogueBlend = 0;
+      this.dialogueDepth = 0;
+      this.speaker = -1;
+    } else {
+      const k = this.dialogueBlend ** 2 * (3 - 2 * this.dialogueBlend);
+      const distance = 1.858 * (this.dialogueBounds ? 1 : max(1, 1.516 / aspect)),
+        fov = 0.629;
+      const focus: V = [
+        speaker.x,
+        speaker.y + eyeHeight(this.speaker) - 0.352 * distance * Math.tan(fov * 0.5),
+        speaker.z,
+      ];
+      const eye = this.eye,
+        forward = this.forward,
+        glass = this.fov;
+      this.frameMenu(
+        focus,
+        speaker.yaw + PI + 0.169,
+        -0.078,
+        distance,
+        fov,
+        0.368,
+        0.86,
+        this.dialogueBounds,
+      );
+      const depth = dot(this.forward, sub(focus, this.eye));
+      this.eye = lerp(eye, this.eye, k);
+      const angle = atan2(forward[0], forward[2]);
+      const turn = atan2(this.forward[0], this.forward[2]) - angle;
+      this.direction(
+        angle + k * atan2(sin(turn), cos(turn)),
+        mix(Math.asin(forward[1]), Math.asin(this.forward[1]), k),
+      );
+      this.fov = mix(glass, this.fov, k);
+      this.shadowOrigin = lerp(this.shadowOrigin, focus, k);
+      this.shadowExtent = mix(this.shadowExtent, 3.124, k);
+      this.dialogueDepth = mix(13, depth, k);
     }
   }
   /** Near-lens cutaway for actors and emplacements only. The corridor
