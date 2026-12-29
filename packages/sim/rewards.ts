@@ -202,7 +202,7 @@ export function closeWave(a: Arena, m: Member) {
   }
   m.pendingCaches = 0;
   m.data.risk.push(...m.data.drops.splice(0).map((d) => d.loot));
-  if (a.risk && a.world.wave % 5 !== 0) return;
+  if (a.risk && a.world.wave % a.activity.rules.checkpointEvery !== 0) return;
   if (a.world.wave !== a.world.waves) settle(a, m, 'checkpoint');
 }
 /**

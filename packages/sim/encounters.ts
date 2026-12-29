@@ -1,4 +1,4 @@
-import { type CatalogTable, EnemyId, ElementId, BossId, RegionId, ModeId } from '../content/ids';
+import { type CatalogTable, EnemyId, ElementId, BossId, RegionId } from '../content/ids';
 import { liftStop } from '../content/lifts';
 import { inField } from '../content/footprint';
 import { battlefield, maps } from '../content';
@@ -143,7 +143,7 @@ export function hazard(a: Arena, e: EnemyState, kind: Zone['kind'], where: Point
 }
 function anchors(a: Arena, e: EnemyState, kind: 'roots' | 'anchor' | 'portal' | 'tether') {
   const v = e.view;
-  const count = a.mode === ModeId.Raid ? 3 : a.playersAtStart > 1 ? 2 : 1;
+  const count = a.activity.rules.anchors(a.playersAtStart);
   for (let n = 0; n < count; n++) {
     const pos = plus(v, direction(v.yaw + Math.PI * 0.35 + (n * Math.PI * 2) / count), 4);
     pos.x = clamp(pos.x, 2 - a.scene.bounds, a.scene.bounds - 2);

@@ -5,7 +5,7 @@ import { controlText, useControl } from './encounters';
 import { cageAt } from './lifts';
 import { claim, foundSecret } from './rewards';
 import { spawn } from './spawn';
-import { prepare } from './waves';
+import { echoBoss, prepare } from './waves';
 
 /** Check proximity in metres and uninterrupted eye-level line of sight to the requested resident. */
 export function canTalk(a: Arena, m: Member, i: number, radius: number) {
@@ -52,7 +52,7 @@ export function interactions(a: Arena, m: Member, pressed: boolean) {
     data.prompt = a.training ? 'Explore hidden room' : 'Unseal cache and summon an echo';
     if (pressed && foundSecret(a, m, index)) {
       if (a.training) a.announce('Hidden room discovered.');
-      else if (a.inBattle) spawn(a, -1, 0, (a.world.map + 9) % 10, false, undefined, false, true);
+      else if (a.inBattle) spawn(a, -1, 0, echoBoss(a.world.map), false, undefined, false, true);
       else {
         a.bonusSummoned = true;
         prepare(a);

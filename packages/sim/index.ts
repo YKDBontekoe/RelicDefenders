@@ -45,7 +45,7 @@ export class Mission {
   /** Recompute the route vote when a late join narrows the destinations.
    * Keep the active wave, enemies and random stream intact. */
   shareRegions(regions: number[]) {
-    if (!this.a.activity.rules.travel) return;
+    if (this.a.activity.rules.route === 'none') return;
     this.a.routePool = [...regions];
     planRoutes(this.a);
   }

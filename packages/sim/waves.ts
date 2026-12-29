@@ -1,4 +1,4 @@
-import { EnemyId, ModeId, ModifierId } from '../content/ids';
+import { EnemyId, ModifierId } from '../content/ids';
 import { enemies, battlefield, indoorMaps, indoorSiege, maps, modifiers } from '../content';
 import { openingState } from '../content/layout';
 import { random } from '../content/random';
@@ -39,7 +39,7 @@ function nextRegion(a: Arena, preferred: number, avoid?: number) {
  */
 export function planRoutes(a: Arena) {
   const w = a.world;
-  if (a.mode === ModeId.Expedition && a.stage < 2) {
+  if (a.activity.rules.route === 'vote' && a.stage < 2) {
     const next = random(a.config.seed ^ ((a.stage + 1) * 283));
     const safe = nextRegion(a, w.map + 1 + Math.floor(next() * 4));
     const risky = nextRegion(a, w.map + 5 + Math.floor(next() * 5), safe);
@@ -52,6 +52,18 @@ export function planRoutes(a: Arena) {
     w.routeVotes = [0, 0];
   }
 }
+// Hardcore remains opt-in. Preserve this order for seeded Chaos draws.
+const waveModifiers = [
+  ModifierId.Haste,
+  ModifierId.Drought,
+  ModifierId.Volatile,
+  ModifierId.Vanguard,
+  ModifierId.Twins,
+];
+
+/** A sealed cache summons the previous region's boss both in combat and in the next forecast. */
+export const echoBoss = (map: number) => (map + maps.length - 1) % maps.length;
+
 /** Seeded forecasts are rebuilt on roster changes, never after combat starts. */
 export function prepare(a: Arena) {
   const w = a.world;
@@ -59,10 +71,9 @@ export function prepare(a: Arena) {
   const scene = battlefield(w.map, a.mode),
     size = Math.max(1, playerCount(a));
   const rand = random((a.config.seed + 583 * w.wave + 61 * w.map) >>> 0);
-  a.modifier = a.config.difficulty >= 4 ? [0, 1, 2, 3, 5][Math.floor(rand() * 5)] : -1;
+  a.modifier = a.config.difficulty >= 4 ? waveModifiers[Math.floor(rand() * waveModifiers.length)] : -1;
   w.modifier = a.modifier;
   planRoutes(a);
-  const boss = finale(a);
   const rules = a.activity.rules;
   const formation = a.mode === indoorSiege ? indoorMaps[w.map].formation : undefined;
   const duration = rules.duration(w.wave, scene.waves);
@@ -98,9 +109,18 @@ export function prepare(a: Arena) {
     list.push({ kind, due, lane, boss: -1, elite: rand() < chance });
     w.forecast[kind]++;
   }
+  appendBosses(a, list, scene.gates, dispatch);
+  a.queue = list.sort((x, y) => x.due - y.due);
+  w.toSpawn = list.length;
+  if (a.modifier >= 0) a.announce('Wave modifier · ' + modifiers[a.modifier].name);
+}
+function appendBosses(a: Arena, list: Spawn[], gates: number, dispatch: number) {
+  const w = a.world,
+    rules = a.activity.rules,
+    boss = finale(a);
   w.bossCount = boss ? (a.has(ModifierId.Twins) || a.config.difficulty >= 5 ? 2 : 1) : 0;
   for (let i = 0; i < w.bossCount; i++) {
-    const lane = (w.wave + i * Math.ceil(scene.gates / 2)) % scene.gates;
+    const lane = (w.wave + i * Math.ceil(gates / 2)) % gates;
     list.push({
       kind: -1,
       boss: w.map,
@@ -110,12 +130,9 @@ export function prepare(a: Arena) {
     });
   }
   if (a.bonusSummoned) {
-    list.push({ kind: -1, boss: (w.map + 9) % 10, lane: 0, due: 3 * HZ, elite: false });
+    list.push({ kind: -1, boss: echoBoss(w.map), lane: 0, due: 3 * HZ, elite: false });
     w.bossCount++;
   }
-  a.queue = list.sort((x, y) => x.due - y.due);
-  w.toSpawn = list.length;
-  if (a.modifier >= 0) a.announce('Wave modifier · ' + modifiers[a.modifier].name);
 }
 /**
  * Publish safe then risky vote counts. Retain votes from disconnected seats until they leave or
@@ -194,7 +211,7 @@ export function finish(a: Arena, victory: boolean) {
 function advanceRegion(a: Arena) {
   const w = a.world;
   w.previousMaps!.push({ map: w.map, state: w.state, heat: [...w.heat] });
-  if (a.mode === ModeId.Expedition) {
+  if (a.activity.rules.route === 'vote') {
     voteRoutes(a);
     const risky = w.routeVotes![1] > w.routeVotes![0];
     w.map = w.routeOptions![Number(risky)];
@@ -248,7 +265,7 @@ export function resolveWave(a: Arena) {
   }
   a.clearShots();
   a.zones.length = 0;
-  if (a.activity.rules.travel && finale(a)) {
+  if (a.activity.rules.route !== 'none' && finale(a)) {
     w.effects = [];
     advanceRegion(a);
   } else {
