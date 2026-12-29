@@ -54,15 +54,21 @@ export function apply(p: Profile) {
   )
     profile.value = p;
 }
+// A lost response can follow a committed transaction. Reuse its idempotency key and realm.
+async function submit<T>(path: 'act' | 'social', action: Action | SocialAction) {
+  const args = { action, realm: realm.peek(), request: id() };
+  try {
+    return await request<T>(path, args);
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
+    return request<T>(path, args);
+  }
+}
 export async function act(action: Action, msg?: string): Promise<Profile | undefined> {
   if (working.peek()) return;
   working.value = true;
   try {
-    const args = { action, realm: realm.peek(), request: id() };
-    const p = await request<Profile>('act', args).catch((e) => {
-      if (e instanceof TypeError) return request<Profile>('act', args);
-      throw e;
-    });
+    const p = await submit<Profile>('act', action);
     apply(p);
     if (msg) toast(msg);
     return p;
@@ -76,11 +82,7 @@ export async function interact(action: SocialAction, msg?: string) {
   if (working.peek()) return;
   working.value = true;
   try {
-    const r = await request<{ social: Social; profile: Profile }>('social', {
-      action,
-      realm: realm.peek(),
-      request: id(),
-    });
+    const r = await submit<{ social: Social; profile: Profile }>('social', action);
     batch(() => {
       social.value = r.social;
       apply(r.profile);
