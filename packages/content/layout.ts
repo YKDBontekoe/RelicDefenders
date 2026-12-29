@@ -4,15 +4,18 @@ export interface Point {
   y: number;
   z: number;
 }
+/** A world position with yaw in radians measured from positive Z toward positive X. */
 export interface FacingPoint extends Point {
   yaw: number;
 }
+/** Axis-aligned plan view in metres. The centre is (x, z) and w and d are full spans along X and Z. */
 export interface Footprint {
   x: number;
   z: number;
   w: number;
   d: number;
 }
+/** A pool’s footprint and surface elevation in world metres. */
 export interface Water extends Footprint {
   y: number;
 }
@@ -54,6 +57,10 @@ export interface Solid extends Point {
   d: number;
   kind: 'platform' | 'wall' | 'bridge' | 'ramp' | 'ice' | 'roof' | 'lift';
 }
+/**
+ * Shared geometry for movement, placement, rendering and routing. Each lane uses the same index in
+ * routes to select its destination objective.
+ */
 export interface Layout {
   indoor?: true;
   /** World and tactical frame. The floor excludes the authored cutouts. */
@@ -85,6 +92,7 @@ import { terrain } from './terrain';
 import { outskirts } from './outskirts';
 import { missions } from './missions';
 
+/** Construct a world point from horizontal X and Z in metres, with optional elevation Y last. */
 export const point = (x: number, z: number, y = 0): Point => ({ x, y, z });
 /** Signed rise per metre along the grade axis. */
 export function gradient(s: Solid) {
@@ -93,6 +101,10 @@ export function gradient(s: Solid) {
   return g ? (g.high - g.low) / (g.axis === 'x' ? s.w : s.d) : s.h / s.d;
 }
 
+/**
+ * Sample a solid’s top elevation in metres at both horizontal coordinates. Graded surfaces clamp at
+ * their edges. Check the footprint separately for containment.
+ */
 export function floorAt(s: Solid, x: number, z: number) {
   const c = s.crest;
   if (c) {
@@ -115,6 +127,10 @@ export function floorAt(s: Solid, x: number, z: number) {
   const amount = Math.max(0, Math.min(1, t + 0.5));
   return s.y + (g ? g.low + (g.high - g.low) * amount : s.h * amount);
 }
+/**
+ * Test a horizontal point against inclusive footprint edges. A positive margin expands each edge by
+ * that many metres.
+ */
 export function beneath(s: Footprint, x: number, z: number, margin = 0) {
   return Math.abs(x - s.x) <= s.w / 2 + margin + 1e-7 && Math.abs(z - s.z) <= s.d / 2 + margin + 1e-7;
 }
@@ -124,6 +140,10 @@ export function approachHeight(scene: Layout, x: number, z: number) {
   for (const s of scene.solids) if (s.approach && beneath(s, x, z)) y = Math.max(y, floorAt(s, x, z));
   return y;
 }
+/**
+ * Find the first pool under a horizontal point, allowing a margin in metres. Returns undefined on dry
+ * ground.
+ */
 export function waterAt(scene: Layout, x: number, z: number, margin = 0) {
   return scene.water.find((w) => beneath(w, x, z, margin));
 }
@@ -151,6 +171,10 @@ export function innerGate(map: number, lane: Point[]) {
   const b = innerBounds(map);
   return lane.find((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) === b)!;
 }
+/**
+ * Build an independent scene from a map ID, seed, switch state and chosen mode. Throws for an unknown
+ * map or a region without the requested interior.
+ */
 export function layout(map: number, seed = 0, state = 0, mode = 0): Layout {
   const site = mode === indoorSiege ? indoorSites[map] : undefined;
   if (mode === indoorSiege && !site) throw Error('Unknown indoor arena');

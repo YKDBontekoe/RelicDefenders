@@ -5,7 +5,12 @@
  */
 const otherSources = ['defense', 'spell', 'pet', 'environment'] as const;
 type ImpactSource = 'weapon' | (typeof otherSources)[number];
+/** Contact material for hit sounds and particles. A guarded hit takes precedence over body material. */
 export type ImpactSurface = 'shield' | 'wood' | 'armor' | 'flesh';
+/**
+ * Server-confirmed contact for presentation. Boss and weapon indices use −1 when absent. Angles
+ * describe the incoming direction in radians.
+ */
 export interface Impact {
   kind: number;
   boss: number;
@@ -21,6 +26,10 @@ export interface Impact {
   lethal: boolean;
 }
 const tau = 2 * Math.PI;
+/**
+ * Encode a confirmed hit in 30 bits. Supply catalog IDs and a pitch within ±π/2. Angles lose
+ * precision, so damage resolution must use the original values.
+ */
 export function packImpact(hit: Impact): number {
   // 8 bits horizontal, 7 vertical (zero at 63), 5 family, 5 source, 5 flags.
   // Normalized angles and IDs are never used to resolve damage.
@@ -62,6 +71,10 @@ function material(kind: number, boss: number, guard: boolean, weak: boolean): Im
   return 'flesh';
 }
 
+/**
+ * Decode a packed effect into hit flags, approximate direction and material. Returns undefined when
+ * the impact field is absent.
+ */
 export function impactOf(f: { impact?: number }): (Impact & { surface: ImpactSurface }) | undefined {
   const bits = f.impact;
   if (bits == null) return;

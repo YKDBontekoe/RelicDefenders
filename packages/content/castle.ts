@@ -21,6 +21,7 @@ export const castle = {
   siegePrompt: 'Plan an indoor siege',
 } as const;
 
+/** Selects the matching Headquarters model for a solid in the great hall or its entrance. */
 export type CastlePiece =
   | 'jamb'
   | 'passage'
@@ -34,6 +35,10 @@ export type CastlePiece =
   | 'throne'
   | 'brazier';
 
+/**
+ * Extend a fresh courtyard layout in place. Call once to add the northern hall, its stairs and the
+ * floor cutouts that bound both rooms.
+ */
 export function extendCastle(scene: Layout) {
   const {
     court,

@@ -29,7 +29,15 @@ import { parseAction, parseId, parseRealm, parseSocial } from './validation';
 import { blocked, exchange, getSocial, reclaimExpired } from './market';
 import { rollSeason } from './season';
 
+/**
+ * Durable settlement input. Keep the original roll with the realm and season in which it was earned
+ * so recovery cannot credit a later season.
+ */
 export type QueuedReward = { realm: Realm; season: string; reward: db.RecordedReward };
+/**
+ * Transactional entry point for identities, profiles, settlement and trading. The caller owns the
+ * connection pool and must migrate before accepting game traffic.
+ */
 export class GameStore {
   readonly db: Database;
   constructor(readonly pool: Pool) {

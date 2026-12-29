@@ -1,7 +1,12 @@
+/** A resident’s optional dialogue exchange. Reading a reply grants no service access. */
 export interface Topic {
   question: string;
   reply: string;
 }
+/**
+ * A resident’s presentation, two conversation choices and service label. The facility index
+ * determines which interaction the server permits.
+ */
 export interface Npc {
   name: string;
   role: string;

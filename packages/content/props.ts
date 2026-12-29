@@ -2,8 +2,14 @@ import { defenses } from './index';
 import { beneath, floorAt, gradient, type FacingPoint, type Layout, type Point, type Solid } from './layout';
 
 type Site = Point & { kind: number; surface?: string; tier?: number };
+/** Scale factor for both the visible chassis and its movement collider, starting at tier one. */
 export const towerScale = (tier = 1) => 1 + 0.025 * (tier - 1);
+/**
+ * Wall-mounted chassis offsets in metres relative to the anchor and a uniform model scale before tier
+ * scaling.
+ */
 export const wallMount = { up: -0.565, forward: 0.532, scale: 0.752 };
+/** Uniform size multiplier for hanging defenses, shared by geometry and collision. */
 export const ceilingScale = 0.797;
 
 /** A construction point is on the collision plane. The feet sit above the
@@ -36,6 +42,10 @@ const chassisHeight = [
   1.53, 0.24, 1.27, 1.96, 0.33, 1.56, 1.28, 1.38, 1.35, 0.91, 1.39, 1.39, 1.17, 0.23, 0.93, 1.84, 1.86, 1.63,
   1.9, 1.1, 0.35, 1.16, 0.39, 0.4,
 ];
+/**
+ * Build the static movement collider for a placed defense. Match the mounted base and ramp footing
+ * while leaving moving weapon parts outside collision.
+ */
 export function defenseBox(scene: Layout, t: Site & FacingPoint) {
   const size = towerScale(t.tier);
   const h = chassisHeight[t.kind] * size;
@@ -59,11 +69,19 @@ export function defenseBox(scene: Layout, t: Site & FacingPoint) {
 }
 
 // Shared with the crossing models. Raised bridges have a through lane.
+/** Distance in metres from each staircase edge to its post centres. */
 export const stairInset = 0.111;
+/** Fraction along a staircase for post index zero through three, measured from the low Z edge. */
 export const stairPost = (i: number) => (i + 0.091) / 3.18;
+/** Side clearance in metres from a bridge edge to its row of posts. */
 export const bridgeInset = 0.103;
+/** Distance in metres from the end of a bridge to the centre of its end posts. */
 export const bridgeEnd = 0.287;
 const fixtures = new WeakMap<Layout, Solid[]>();
+/**
+ * Return collision boxes for static fixtures and railings. The cache uses scene identity, so finish
+ * authoring before calling and leave the returned array unchanged.
+ */
 export function mapProps(scene: Layout) {
   const cached = fixtures.get(scene);
   if (cached) return cached;
@@ -108,6 +126,10 @@ export function mapProps(scene: Layout) {
 // and the flat rune circle traversable.
 type Decor = readonly (FacingPoint & { kind: number })[];
 const furnishings = new WeakMap<Decor, Solid[]>();
+/**
+ * Build movement boxes for the visible home’s decorations, leaving archways open. Replace the input
+ * array on edits because the cache keys by identity.
+ */
 export function decorBoxes(decor: Decor) {
   const cached = furnishings.get(decor);
   if (cached) return cached;

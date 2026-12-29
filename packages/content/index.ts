@@ -4,6 +4,7 @@ import { indoorSiege, indoorSites } from './indoor';
 export { indoorSiege } from './indoor';
 export { npcs, type Npc, type Topic } from './npcs';
 
+/** Damage element IDs are shared by weapons, gear, abilities and defenses. Index zero is physical. */
 export const elements = [
   { name: 'Physical', color: '#f9e6ba' },
   { name: 'Fire', color: '#ff8545' },
@@ -11,6 +12,10 @@ export const elements = [
   { name: 'Electricity', color: '#b599ff' },
   { name: 'Poison', color: '#9dde63' },
 ];
+/**
+ * Unordered element pairs that trigger a combined effect. The simulation dispatches by the matching
+ * row index.
+ */
 export const reactions = [
   { name: 'Gas', elements: [1, 4], description: 'Ignite the lingering cloud with fire.' },
   { name: 'Corrosion', elements: [3, 4], description: 'Strip armor for six seconds.' },
@@ -19,6 +24,10 @@ export const reactions = [
   { name: 'Plasma', elements: [1, 3], description: 'Chain explosions to nearby targets.' },
   { name: 'Viral', elements: [2, 4], description: 'Increase damage received for six seconds.' },
 ];
+/**
+ * Hero archetypes in saved class order. Weapon pairs seed new heroes and affinity lists determine
+ * class weapon damage bonuses.
+ */
 export const classes = [
   {
     name: 'Vanguard',
@@ -90,6 +99,10 @@ function weapon(
 ) {
   return { name, primary, alternate, damage, interval, range, ammo, reload, element, melee: range < 6 };
 }
+/**
+ * Weapon IDs are stored on gear and packed into hit events. Intervals and reloads use simulation
+ * ticks, ranges use metres and zero ammunition means no magazine.
+ */
 export const weapons = [
   weapon('Assault rifle', 'Automatic fire', 'Charged burst', 21, 4, 50, 36, 39),
   weapon('Shotgun', 'Pellet spread', 'Explosive slug', 24, 23, 23, 7, 48),
@@ -108,6 +121,10 @@ export const weapons = [
   weapon('Grenade launcher', 'Bouncing grenades', 'Remote detonation', 137, 24, 38, 7, 52, 4),
 ];
 
+/**
+ * Physical plane selected for placement. A defense that supports several planes still has one
+ * attachment surface once built.
+ */
 export type Surface = 'ground' | 'wall' | 'ceiling';
 function defense(
   name: string,
@@ -128,6 +145,10 @@ function defense(
 }
 /** Horizontal clearance required for a mortar shot, in world metres. */
 export const mortarDeadZone = 3.8;
+/**
+ * Base stats indexed by defense kind. Cost is mana, interval is ticks, range and radius are metres,
+ * and the targeting arc is in degrees.
+ */
 export const defenses = [
   defense(
     'Iron wall',
@@ -348,11 +369,17 @@ export const defenses = [
   defense('Acid bath', 'Weaken armor and slow enemies passing through.', 70, 5, 32, 34, 4.2, 310, 4, 0.8),
   defense('Volatile mine', 'Trigger an explosive charge, then rearm.', 50, 4, 155, 105, 3.3, 190, 1, 0.63),
 ];
+/** Targeting options in the order accepted by the tower priority command. */
 export const priorities = ['First', 'Strongest', 'Weakest', 'Nearest', 'Air', 'Boss'];
+/** Tier-three specialization labels for offensive defenses, indexed by the chosen branch. */
 export const branches = ['Piercing', 'Multishot'];
+/** Tier-five offensive upgrade labels in the order used by damage and firing rules. */
 export const evolutions = ['Boss hunter', 'Barrage', 'Lightning', 'Armor break'];
+/** Tier-three options for support defenses. Their branch indices control power or range. */
 export const supportBranches = ['Amplify', 'Extend'];
+/** Tier-five options for support defenses, indexed by the tower’s final evolution. */
 export const supportEvolutions = ['Reinforce', 'Rapid pulse', 'Conduct', 'Cripple'];
+/** Defense kinds that use the support specialization and evolution choices. */
 export const supportDefenses = [0, 3, 11, 15];
 
 function skill(
@@ -402,6 +429,7 @@ export const abilities = [
 function companion(name: string, ability: string, cooldown: number, element = 0) {
   return { name, ability, cooldown, element };
 }
+/** Companion species in saved order. Ability cooldowns are seconds before pet bonuses. */
 export const pets = [
   companion('Baby Dragon', 'Fire breath', 14, 1),
   companion('Mechanical Owl', 'Mark targets', 12),
@@ -432,6 +460,10 @@ function mob(
 ) {
   return { name, counter, hp, speed, damage, reach, height, radius };
 }
+/**
+ * Base enemy stats in spawn order by kind. Speed is metres per second. Reach, height and body radius
+ * are metres before encounter adjustments.
+ */
 export const enemies = [
   mob('Grunt', 'Thin out groups before they converge.', 90, 2.3, 14, 1.6),
   mob('Brute', 'Break the heavy windup before it connects.', 305, 1.5, 47, 2.5, 2.65, 0.88),
@@ -485,6 +517,10 @@ function region(
     waves: { Small: 5, Medium: 7, Large: 10, Massive: 15 }[size],
   };
 }
+/**
+ * Outdoor regions in campaign order. Each index also selects a boss, its dimensions in metres and the
+ * region’s equipment pool.
+ */
 export const maps = [
   region(
     'Emberfall Keep',
@@ -635,12 +671,20 @@ export const indoorMaps = indoorSites.map((site, id) => ({
   size: 'Small' as const,
   waves: 4,
 }));
+/**
+ * Resolve the combat catalog for a validated map and mode. Indoor missions reuse regional IDs and
+ * have a smaller set of valid maps.
+ */
 export function battlefield(map: number, mode: number) {
   return mode === indoorSiege ? indoorMaps[map] : maps[map];
 }
 function activity(name: string, description: string, duration: string, min = 1, max = 4, risk = false) {
   return { name, description, duration, min, max, risk };
 }
+/**
+ * Activity descriptions and party sizes by chosen mode ID. Daily keeps its own ID even when it runs
+ * another activity’s rules.
+ */
 export const modes = [
   activity('Campaign', 'Defend the Heartstones. Secure every pickup and earn a victory chest.', '15–25 min'),
   activity(
@@ -683,6 +727,7 @@ export const modes = [
     '5–8 min',
   ),
 ];
+/** Difficulty tiers in increasing order. The final entry represents all numbered Rift levels. */
 export const difficulties = [
   { name: 'Normal', description: 'Standard siege.' },
   { name: 'Hard', description: 'Elite enemies lead the charge.' },
@@ -692,9 +737,11 @@ export const difficulties = [
   { name: 'Apocalypse', description: 'Face simultaneous bosses.' },
   { name: 'Rift', description: 'Unbounded scaling and higher-level loot.' },
 ];
+/** Format a nonnegative difficulty index. Rift numbering starts at one after the last fixed tier. */
 export function difficultyName(d: number) {
   return d >= 6 ? 'Rift ' + (d - 5) : difficulties[d].name;
 }
+/** Mission modifiers in the order used by saved run choices and the deterministic daily rotation. */
 export const modifiers = [
   { name: 'Haste', description: 'Enemies move 25% faster.' },
   { name: 'Drought', description: 'Earn 30% less mana.' },
@@ -703,6 +750,7 @@ export const modifiers = [
   { name: 'Hardcore', description: 'No in-wave respawns.' },
   { name: 'Twins', description: 'Two bosses arrive at once.' },
 ];
+/** Headquarters services in the same order as residents, conversation targets and travel destinations. */
 export const facilities = [
   { name: 'Great Hall', description: 'Party' },
   { name: 'Blacksmith', description: 'Crafting' },
@@ -717,6 +765,10 @@ export const facilities = [
   { name: 'Vault', description: 'Shared inventory' },
   { name: 'Defense Workshop', description: 'Tower testing' },
 ];
+/**
+ * Resolve a UTC day number since the Unix epoch to a map, underlying activity and two distinct
+ * modifiers. Pass the original day when replaying a run.
+ */
 export function daily(day = Math.floor(Date.now() / 86400000)) {
   const rand = random(day ^ 0x136b);
   const map = Math.floor(rand() * 10);
@@ -724,10 +776,15 @@ export function daily(day = Math.floor(Date.now() / 86400000)) {
   const mod = Math.floor(rand() * 6);
   return { map, mode, modifiers: [mod, (mod + 1 + Math.floor(rand() * 5)) % 6] };
 }
+/** Select the featured outdoor region deterministically from the UTC day number since the Unix epoch. */
 export function featured(day = Math.floor(Date.now() / 86400000)) {
   return Math.floor(random(day ^ 0x7d36)() * 10);
 }
 
+/**
+ * Check catalog sizes, unique names within each table, loadouts, resident dialogue and combat
+ * references. Throws on the first invalid entry during startup.
+ */
 export function validateContent() {
   const tables = [
     classes,

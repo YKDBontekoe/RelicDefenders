@@ -10,24 +10,52 @@ import type { Gear, Profile, Realm, Rune } from '../progression/types';
 import * as db from './schema';
 import { parseId, parseRealm, displayName } from './validation';
 
+/**
+ * Bind Drizzle to a PostgreSQL pool or a checked-out client. The caller retains responsibility for
+ * closing or releasing the supplied resource.
+ */
 export const connect = (pool: Pool | PoolClient) => drizzle(pool);
+/**
+ * Drizzle handle for operations that can open a transaction. Pass the transaction handle down through
+ * all writes in a single operation.
+ */
 export type Database = ReturnType<typeof connect>;
+/** Transaction-scoped database handle. Queries using it share locks and commit or roll back together. */
 export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+/**
+ * Capture Unix time in milliseconds once per progression operation and provide fresh UUIDs and random
+ * draws in the half-open interval [0, 1).
+ */
 export const context = (): Source => ({
   now: Date.now(),
   uuid: randomUUID,
   rand: () => randomInt(0x100000000) / 0x100000000,
 });
+/** Project a profile to the player ID, public display name and friend code used in social responses. */
 export const person = (p: Pick<Profile, 'id' | 'name' | 'code'>) => ({
   id: p.id,
   name: p.name,
   code: p.code,
 });
+/**
+ * PostgreSQL advisory key shared by ordinary profile transactions and held exclusively through season
+ * rollover.
+ */
 export const seasonLock = 530011;
+/**
+ * Exclusive advisory key for escrow and social mutations. Acquire it after the season fence and
+ * before locking player rows.
+ */
 export const marketLock = 530012;
+/** Transaction advisory key serializing identity creation with guest conversion. */
 export const authLock = 530013;
+/**
+ * Session advisory key held across migration transactions. Release it before returning the client to
+ * the pool.
+ */
 export const schemaLock = 530014;
 const newCode = () => randomBytes(5).toString('hex').toUpperCase();
+/** Return the active season name or reject the operation if no season is open. */
 export async function activeSeason(tx: Tx) {
   const [row] = await tx.select().from(db.seasons).where(eq(db.seasons.active, true));
   requireRule(row, 'No active season.');
@@ -40,6 +68,10 @@ export async function fence(tx: Tx, market = false) {
   await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(${seasonLock})`);
   if (market) await tx.execute(sql`SELECT pg_advisory_xact_lock(${marketLock})`);
 }
+/**
+ * Validate and deduplicate player UUIDs, then lock rows in stable ID order to prevent opposing trades
+ * from deadlocking. Reject missing players.
+ */
 export async function lockPlayers(tx: Tx, ids: string[]) {
   const keys = [...new Set(ids.map(parseId))];
   const rows = await tx
@@ -51,6 +83,10 @@ export async function lockPlayers(tx: Tx, ids: string[]) {
   requireRule(rows.length === keys.length, 'Player not found.');
   return rows;
 }
+/**
+ * Under the identity lock, resolve an active sign-in or create its player and mapping atomically.
+ * Reject converted guests to protect the linked save.
+ */
 export async function ensureIdentity(tx: Tx, authId: string, name?: string) {
   requireRule(typeof authId === 'string' && authId.length > 0 && authId.length <= 256, 'Invalid identity.');
   const [row] = await tx.select().from(db.identities).where(eq(db.identities.authId, authId));
@@ -63,11 +99,18 @@ export async function ensureIdentity(tx: Tx, authId: string, name?: string) {
   await tx.insert(db.identities).values({ player: id, authId });
   return id;
 }
+/** Match both owner and realm when selecting or updating a player’s private rows. */
 export const scope = (table: { owner: AnyColumn; realm: AnyColumn }, owner: string, realm: Realm) =>
   and(eq(table.owner, owner), eq(table.realm, realm));
-// A closed seasonal save keeps its membership row for ledger and receipt
-// continuity. Older active saves have no marker and remain active.
+/**
+ * SQL predicate for active membership. Legacy rows count as entered. A closed Seasonal save waits for
+ * explicit re-entry before receiving a starter allowance.
+ */
 export const enteredRealm = sql`coalesce(${db.realms.state}->>'awaitingEntry','false') <> 'true'`;
+/**
+ * Check a scoped operation receipt inside the transaction that guards the change. A positive result
+ * means the mutation already committed.
+ */
 export async function seen(tx: Tx, owner: string, realm: Realm, operation: string) {
   const [row] = await tx
     .select({ revision: db.receipts.revision })
@@ -75,6 +118,10 @@ export async function seen(tx: Tx, owner: string, realm: Realm, operation: strin
     .where(and(scope(db.receipts, owner, realm), eq(db.receipts.operation, operation)));
   return !!row;
 }
+/**
+ * Write a receipt at the resulting profile revision and enqueue its invalidation in the same
+ * transaction. The operation must be unique for this player and realm.
+ */
 export async function journal(
   tx: Tx,
   p: Profile,
@@ -129,6 +176,10 @@ function snapshot(p: Profile) {
     },
   };
 }
+/**
+ * Reassemble a locked player’s realm in saved order and check balances. Time is Unix milliseconds.
+ * Disable initialization for inspection so missing or closed saves fail without creating progress.
+ */
 export async function readProfile(
   tx: Tx,
   player: Player,
@@ -230,6 +281,10 @@ export async function readProfile(
   updateCollection(p);
   return p;
 }
+/**
+ * Lock distinct players in stable order, then load or initialize their realm saves at one Unix time
+ * in milliseconds. Results follow caller order and repeated IDs share a profile.
+ */
 export async function openProfiles(tx: Tx, ids: string[], realm: Realm, now: number) {
   const players = await lockPlayers(tx, ids);
   const profiles = new Map<string, Profile>();

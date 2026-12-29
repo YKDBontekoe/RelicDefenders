@@ -22,6 +22,7 @@ const between = (a: string, b: string) =>
     and(eq(db.relations.owner, b), eq(db.relations.target, a)),
   );
 const addressed = (id: string) => or(eq(db.relations.owner, id), eq(db.relations.target, id));
+/** Check for an account-wide block in either direction. A self lookup has no peer edge. */
 export async function blocked(tx: Tx, id: string, target: string) {
   if (id === target) return false;
   const rows = await tx
@@ -30,6 +31,10 @@ export async function blocked(tx: Tx, id: string, target: string) {
     .where(and(between(id, target), eq(db.relations.state, 'blocked')));
   return rows.length > 0;
 }
+/**
+ * Build the requesting player’s contacts, messages and realm market view. Apply both directions of
+ * blocking to peer data and return only anonymous prices in public sale history.
+ */
 export async function getSocial(tx: Tx, id: string, realm: Realm): Promise<Social> {
   const messages = await tx
     .select()
@@ -128,6 +133,10 @@ async function refundTrade(tx: Tx, realm: Realm, trade: Trade, now: number) {
   await removeTrade(tx, trade);
   await writeProfiles(tx, changes, 'refund:' + trade.id, 'trade-refund', { trade: trade.id });
 }
+/**
+ * Under the market lock, settle auctions and refund other escrow due by the supplied Unix time in
+ * milliseconds. Use all only when closing every offer in a realm at rollover.
+ */
 export async function reclaimExpired(tx: Tx, realm: Realm, now: number, all = false) {
   const time = new Date(now);
   for (const l of await tx
@@ -176,6 +185,10 @@ export async function reclaimExpired(tx: Tx, realm: Realm, now: number, all = fa
     await refundTrade(tx, realm, t.data, now);
   }
 }
+/**
+ * Apply one validated social operation under the season and market locks. The caller checks the
+ * receipt first. Stale offers, unauthorized actions and invalid balances abort the transaction.
+ */
 export async function exchange(
   tx: Tx,
   id: string,

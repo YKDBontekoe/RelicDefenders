@@ -175,14 +175,34 @@ const social = z.discriminatedUnion('type', [
   z.strictObject({ ...kind('purchase'), listing: id, offer: offer.optional() }),
   z.strictObject({ ...kind('withdraw'), listing: id }),
 ]);
+/**
+ * Validate a progression request’s shape and bounds. Invalid inputs throw a Zod error. The mutation
+ * still checks ownership, resources and current state.
+ */
 export function parseAction(input: unknown): Action {
   return action.parse(input);
 }
+/**
+ * Validate a social or trading request before opening a transaction. Reject extra fields and invalid
+ * offer shapes. Check counterparties and revisions under lock.
+ */
 export function parseSocial(input: unknown): SocialAction {
   return social.parse(input);
 }
+/**
+ * Require a UUID for player, run and operation identifiers. Malformed strings throw before they reach
+ * a query.
+ */
 export const parseId = (value: string) => id.parse(value);
+/**
+ * Accept only the two persisted realm names. Never silently route an invalid selection to another
+ * save.
+ */
 export const parseRealm = (value: string) => z.enum(['eternal', 'seasonal']).parse(value);
+/**
+ * Trim a proposed public name and fall back to Defender when it is missing or invalid. Login names
+ * use a separate validation path.
+ */
 export function displayName(raw: string | undefined) {
   const n = name.safeParse(raw);
   return n.success ? n.data : 'Defender';
