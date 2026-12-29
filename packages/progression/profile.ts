@@ -325,194 +325,212 @@ export function decorationIssue(p: Profile, d: Omit<Decoration, 'id'> & { id?: s
   return '';
 }
 
+type Requests = { [A in Action as A['type']]: A };
+type Handler<K extends keyof Requests> = (p: Profile, a: Requests[K], ctx: Source) => void;
+type Handlers = { [K in keyof Requests]: Handler<K> };
+
+// Select from the authenticated player's inventory before mutating. Compound
+// operations such as crafting verify their additional inputs inside the rule.
+function on<K extends keyof Requests, T>(
+  select: (p: Profile, a: Requests[K]) => T,
+  change: (target: T, a: Requests[K], p: Profile, ctx: Source) => void,
+): Handler<K> {
+  return (p, a, ctx) => change(select(p, a), a, p, ctx);
+}
+
+const self = (p: Profile) => p;
+const hero = (p: Profile, a: { hero: string }) => findById(p.heroes, a.hero, 'hero');
+const gear = (p: Profile, a: { item: string }) => findById(p.items, a.item, 'item');
+const item = (p: Profile, a: { item: string }) => findById([...p.items, ...p.runes], a.item, 'item');
+const companion = (p: Profile, a: { pet: string }) => findById(p.pets, a.pet, 'companion');
+const rune = (p: Profile, a: { rune: string }) => findById(p.runes, a.rune, 'rune');
+
+const roster: Pick<
+  Handlers,
+  'name' | 'create' | 'appearance' | 'deck' | 'equip' | 'loadout' | 'skills' | 'tool' | 'prestige'
+> = {
+  name: on(self, (p, a) => {
+    p.name = a.name;
+  }),
+  create: on(self, (p, a, _p, ctx) => {
+    addHero(p, a, ctx);
+  }),
+  appearance: on(hero, (h, a, p) => {
+    const next = { ...availableAppearance(p, h.appearance), ...a.appearance };
+    checkAppearance(p, next);
+    h.appearance = next;
+    if (a.name) h.name = a.name;
+  }),
+  deck: on(self, (p, a) => {
+    requireRule(
+      a.deck.length > 0 && a.deck.length <= 4 && new Set(a.deck).size === a.deck.length,
+      'Choose one to four different heroes.',
+    );
+    for (const id of a.deck) findById(p.heroes, id, 'hero');
+    p.deck = [...a.deck];
+  }),
+  equip: on(hero, (h, a, p) => {
+    setEquipment(p, h, a.slot, a.item);
+  }),
+  loadout: on(hero, (h, a, p) => {
+    if (a.op === 'save') saveLoadout(h, a.index, a.name);
+    else {
+      const selected = h.loadouts[a.index];
+      requireRule(selected, 'Unknown loadout.');
+      if (a.op === 'delete') h.loadouts.splice(a.index, 1);
+      else restoreLoadout(p, h, selected);
+    }
+  }),
+  skills: on(hero, (h, a) => {
+    changeSkills(h, a.skills);
+  }),
+  tool: on(hero, (h, a, p) => {
+    wearTool(p, h, a);
+  }),
+  prestige: on(hero, (h, a, p) => {
+    requireRule(a.confirm && h.level === 100, 'Only a level 100 hero can prestige.');
+    h.level = 1;
+    h.xp = 0;
+    h.prestige++;
+    h.abilities = nativeTools('ability', h.classId);
+    h.defenses = nativeTools('defense', h.classId);
+    h.ultimate = ultimateFor(h.classId);
+    changeSkills(h, []);
+    unlockSkin(p, 12);
+  }),
+};
+
+const inventory: Pick<
+  Handlers,
+  'favorite' | 'store' | 'lock' | 'craft' | 'socket' | 'rune' | 'fuse' | 'specialize'
+> = {
+  favorite: on(item, (entry) => {
+    requireRule(
+      'location' in entry ? entry.location !== 'escrow' : !entry.escrow,
+      'Withdraw this item first.',
+    );
+    entry.favorite = !entry.favorite;
+  }),
+  store: on(gear, (i, a, p) => {
+    requireRule(i.location !== 'equipped' && i.location !== 'escrow', 'Unequip or withdraw this item first.');
+    if (a.location === 'bag' && i.location !== 'bag') requireRule(bagSpace(p) > 0, 'Bag full.');
+    i.location = a.location;
+  }),
+  lock: on(gear, (i, a) => {
+    requireRule(i.location !== 'escrow' && i.affixes[a.affix], 'Unknown or unavailable affix.');
+    i.affixes[a.affix].locked = !i.affixes[a.affix].locked;
+  }),
+  craft: on(self, (p, a, _p, ctx) => {
+    craft(p, a, ctx.rand);
+    advance(p, 'craft');
+    advance(p, 'craft-' + a.op);
+    discover(
+      p,
+      'Recipes',
+      recipes.findIndex((r) => r.op === a.op),
+    );
+  }),
+  socket: on(self, (p, a) => {
+    socket(p, a);
+  }),
+  rune: on(self, (p, a, _p, ctx) => {
+    requireRule(runeTypes[a.kind], 'Unknown rune.');
+    pay(p, runeCost(p));
+    p.runes.push(newRune(ctx.uuid(), a.kind));
+    advance(p, 'createdRunes');
+  }),
+  fuse: on(self, (p, a) => {
+    fuse(p, a.rune, a.consume);
+  }),
+  specialize: on(rune, (r, a) => {
+    requireRule(!r.escrow && r.level === 10, 'Choose an available level 10 rune.');
+    r.spec = a.spec;
+  }),
+};
+
+const companions: Pick<Handlers, 'hatch' | 'pet' | 'petSkill' | 'petGear'> = {
+  hatch: on(self, (p, a, _p, ctx) => {
+    requireRule(p.eggs[a.kind] > 0, 'Find or buy this egg first.');
+    p.eggs[a.kind]--;
+    p.pets.push(newPet(ctx.uuid(), a.kind, ctx.rand() < 0.08));
+  }),
+  pet: on(hero, (h, a, p) => {
+    assignPet(p, h, a.pet);
+  }),
+  petSkill: on(companion, (pet, a) => {
+    petTalent(pet, a.skills);
+  }),
+  petGear: on(companion, (pet, a, p) => {
+    if (a.gear !== undefined && a.gear !== pet.gear) {
+      if (a.gear) pay(p, petGearCost);
+      pet.gear = a.gear;
+    }
+    if (a.accessory !== undefined && a.accessory !== pet.accessory) {
+      if (a.accessory) pay(p, accessoryCost);
+      pet.accessory = a.accessory;
+    }
+  }),
+};
+
+const fortressActions: Pick<Handlers, 'buy' | 'home' | 'room' | 'decorate' | 'remove' | 'shop'> = {
+  buy: on(self, (p, a, _p, ctx) => {
+    purchase(p, a, ctx);
+  }),
+  home: on(self, (p, a) => {
+    for (const field of ['theme', 'light', 'weather', 'music'] as const)
+      if (a[field] !== undefined) p.home[field] = a[field];
+  }),
+  room: on(self, (p, a) => {
+    requireRule(p.home.rooms[a.room] < 3, 'Already fully restored.');
+    pay(p, roomCost(p, a.room));
+    p.home.rooms[a.room]++;
+  }),
+  decorate: on(self, (p, a, _p, ctx) => {
+    const issue = decorationIssue(p, a.decor);
+    requireRule(!issue, issue);
+    const item = { ...a.decor, id: a.decor.id ?? ctx.uuid() };
+    if (a.decor.id) p.home.decor[p.home.decor.findIndex((d) => d.id === a.decor.id)] = item;
+    else p.home.decor.push(item);
+  }),
+  remove: on(self, (p, a) => {
+    findById(p.home.decor, a.id, 'decoration');
+    p.home.decor = p.home.decor.filter((d) => d.id !== a.id);
+  }),
+  shop: on(self, (p, a) => {
+    p.shop = a.name;
+  }),
+};
+
+const journal: Pick<Handlers, 'map' | 'track' | 'challenge' | 'options'> = {
+  map: on(self, (p, a) => {
+    toggle(p.favorites, a.map);
+  }),
+  track: on(self, (p, a) => {
+    requireRule(
+      codex.some((c) => c.id === a.id),
+      'Unknown collection entry.',
+    );
+    toggle(p.tracked, a.id, 12);
+  }),
+  challenge: on(self, (p, a, _p, ctx) => {
+    challengeAction(p, a, ctx.now);
+  }),
+  options: on(self, (p, a) => {
+    for (const field of ['salvage', 'pickup', 'target'] as const)
+      if (a[field] !== undefined) p[field] = a[field];
+  }),
+};
+
+const handlers: Handlers = { ...roster, ...inventory, ...companions, ...fortressActions, ...journal };
 /**
  * Mutates a working profile for a validated action. The caller checks station access and must discard
  * the working copy on RuleError.
  */
-export function applyAction(p: Profile, a: Action, ctx: Source) {
+export function applyAction<K extends keyof Requests>(p: Profile, a: Requests[K] & { type: K }, ctx: Source) {
   refreshChallenges(p, ctx.now);
-  const hero = (id: string) => findById(p.heroes, id, 'hero');
-  switch (a.type) {
-    case 'name':
-      p.name = a.name;
-      break;
-    case 'create':
-      addHero(p, a, ctx);
-      break;
-    case 'appearance': {
-      const h = hero(a.hero);
-      const next = { ...availableAppearance(p, h.appearance), ...a.appearance };
-      checkAppearance(p, next);
-      h.appearance = next;
-      if (a.name) h.name = a.name;
-      break;
-    }
-    case 'deck':
-      requireRule(
-        a.deck.length > 0 && a.deck.length <= 4 && new Set(a.deck).size === a.deck.length,
-        'Choose one to four different heroes.',
-      );
-      a.deck.forEach(hero);
-      p.deck = [...a.deck];
-      break;
-    case 'equip':
-      setEquipment(p, hero(a.hero), a.slot, a.item);
-      break;
-    case 'loadout': {
-      const h = hero(a.hero);
-      if (a.op === 'save') saveLoadout(h, a.index, a.name);
-      else {
-        const selected = h.loadouts[a.index];
-        requireRule(selected, 'Unknown loadout.');
-        if (a.op === 'delete') h.loadouts.splice(a.index, 1);
-        else restoreLoadout(p, h, selected);
-      }
-      break;
-    }
-    case 'skills':
-      changeSkills(hero(a.hero), a.skills);
-      break;
-    case 'tool':
-      wearTool(p, hero(a.hero), a);
-      break;
-    case 'prestige': {
-      const h = hero(a.hero);
-      requireRule(a.confirm && h.level === 100, 'Only a level 100 hero can prestige.');
-      h.level = 1;
-      h.xp = 0;
-      h.prestige++;
-      h.abilities = nativeTools('ability', h.classId);
-      h.defenses = nativeTools('defense', h.classId);
-      h.ultimate = ultimateFor(h.classId);
-      changeSkills(h, []);
-      unlockSkin(p, 12);
-      break;
-    }
-    case 'favorite': {
-      const entry = findById([...p.items, ...p.runes], a.item, 'item');
-      requireRule(
-        'location' in entry ? entry.location !== 'escrow' : !entry.escrow,
-        'Withdraw this item first.',
-      );
-      entry.favorite = !entry.favorite;
-      break;
-    }
-    case 'store': {
-      const item = findById(p.items, a.item, 'item');
-      requireRule(
-        item.location !== 'equipped' && item.location !== 'escrow',
-        'Unequip or withdraw this item first.',
-      );
-      if (a.location === 'bag' && item.location !== 'bag') requireRule(bagSpace(p) > 0, 'Bag full.');
-      item.location = a.location;
-      break;
-    }
-    case 'lock': {
-      const gear = findById(p.items, a.item, 'item');
-      requireRule(gear.location !== 'escrow' && gear.affixes[a.affix], 'Unknown or unavailable affix.');
-      gear.affixes[a.affix].locked = !gear.affixes[a.affix].locked;
-      break;
-    }
-    case 'craft':
-      craft(p, a, ctx.rand);
-      advance(p, 'craft');
-      advance(p, 'craft-' + a.op);
-      discover(
-        p,
-        'Recipes',
-        recipes.findIndex((r) => r.op === a.op),
-      );
-      break;
-    case 'socket':
-      socket(p, a);
-      break;
-    case 'rune':
-      requireRule(runeTypes[a.kind], 'Unknown rune.');
-      pay(p, runeCost(p));
-      p.runes.push(newRune(ctx.uuid(), a.kind));
-      advance(p, 'createdRunes');
-      break;
-    case 'fuse':
-      fuse(p, a.rune, a.consume);
-      break;
-    case 'specialize': {
-      const r = findById(p.runes, a.rune, 'rune');
-      requireRule(!r.escrow && r.level === 10, 'Choose an available level 10 rune.');
-      r.spec = a.spec;
-      break;
-    }
-    case 'hatch': {
-      requireRule(p.eggs[a.kind] > 0, 'Find or buy this egg first.');
-      p.eggs[a.kind]--;
-      p.pets.push(newPet(ctx.uuid(), a.kind, ctx.rand() < 0.08));
-      break;
-    }
-    case 'pet':
-      assignPet(p, hero(a.hero), a.pet);
-      break;
-    case 'petSkill':
-      petTalent(findById(p.pets, a.pet, 'companion'), a.skills);
-      break;
-    case 'petGear': {
-      const pet = findById(p.pets, a.pet, 'companion');
-      if (a.gear !== undefined && a.gear !== pet.gear) {
-        if (a.gear) pay(p, petGearCost);
-        pet.gear = a.gear;
-      }
-      if (a.accessory !== undefined && a.accessory !== pet.accessory) {
-        if (a.accessory) pay(p, accessoryCost);
-        pet.accessory = a.accessory;
-      }
-      break;
-    }
-    case 'buy':
-      purchase(p, a, ctx);
-      break;
-    case 'home':
-      for (const field of ['theme', 'light', 'weather', 'music'] as const)
-        if (a[field] !== undefined) p.home[field] = a[field];
-      break;
-    case 'room':
-      requireRule(p.home.rooms[a.room] < 3, 'Already fully restored.');
-      pay(p, roomCost(p, a.room));
-      p.home.rooms[a.room]++;
-      break;
-    case 'decorate': {
-      const issue = decorationIssue(p, a.decor);
-      requireRule(!issue, issue);
-      const item = { ...a.decor, id: a.decor.id ?? ctx.uuid() };
-      if (a.decor.id) p.home.decor[p.home.decor.findIndex((d) => d.id === a.decor.id)] = item;
-      else p.home.decor.push(item);
-      break;
-    }
-    case 'remove':
-      findById(p.home.decor, a.id, 'decoration');
-      p.home.decor = p.home.decor.filter((d) => d.id !== a.id);
-      break;
-    case 'map':
-      toggle(p.favorites, a.map);
-      break;
-    case 'track':
-      requireRule(
-        codex.some((c) => c.id === a.id),
-        'Unknown collection entry.',
-      );
-      toggle(p.tracked, a.id, 12);
-      break;
-    case 'challenge':
-      challengeAction(p, a, ctx.now);
-      break;
-    case 'options':
-      for (const field of ['salvage', 'pickup', 'target'] as const)
-        if (a[field] !== undefined) p[field] = a[field];
-      break;
-    case 'shop':
-      p.shop = a.name;
-      break;
-  }
+  handlers[a.type](p, a, ctx);
   updateCollection(p);
 }
-
 /** A level cap converts excess hero XP to account mastery once per award. */
 function progressDeck(p: Profile, r: Reward) {
   const heroes = p.heroes.filter((h) => r.heroes.includes(h.id));

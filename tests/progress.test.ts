@@ -47,7 +47,7 @@ import {
   xpRequired,
 } from '../packages/progression';
 import type { Appearance, CraftAction } from '../packages/progression';
-import { parseAction, parseSocial } from '../packages/db/validation';
+import { parseAction, parseSocial, requiredStation } from '../packages/db/validation';
 import { drop, fixture, reward } from './progress.fixture';
 
 void test('all skill paths are reachable and alter the active build in their scope', () => {
@@ -487,4 +487,18 @@ void test('strict request validation rejects arbitrary identity, credit, negativ
     { type: 'list', offer: { material: 0, quantity: -10 }, price: 42 },
   ])
     assert.throws(() => parseSocial(raw));
+});
+
+void test('station rules follow the validated routes, including portable salvage', () => {
+  for (const type of ['lock', 'craft']) assert.equal(requiredStation('act', { type }), 'smith');
+  assert.equal(requiredStation('act', { type: 'craft', op: 'salvage' }), undefined);
+  for (const type of ['buy', 'shop']) assert.equal(requiredStation('act', { type }), 'market');
+  for (const type of ['list', 'bid', 'order', 'purchase', 'withdraw'])
+    assert.equal(requiredStation('social', { type }), 'market');
+  for (const type of ['trade', 'confirm', 'cancel', 'message', 'offer'])
+    assert.equal(requiredStation('social', { type }), undefined);
+  for (const type of ['toString', '__proto__', 'constructor', 'unknown']) {
+    assert.throws(() => parseAction({ type }));
+    assert.throws(() => parseSocial({ type }));
+  }
 });

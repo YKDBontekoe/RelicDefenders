@@ -486,11 +486,15 @@ export interface Social {
  */
 export type SocialAction =
   | { type: 'request'; code: string }
-  | { type: 'accept' | 'remove' | 'block' | 'unblock'; player: string }
+  | { type: 'accept'; player: string }
+  | { type: 'remove'; player: string }
+  | { type: 'block'; player: string }
+  | { type: 'unblock'; player: string }
   | { type: 'message'; player: string; body: string }
   | { type: 'trade'; player: string }
   | { type: 'offer'; trade: string; revision: number; offer: Offer }
-  | { type: 'confirm' | 'cancel'; trade: string; revision: number }
+  | { type: 'confirm'; trade: string; revision: number }
+  | { type: 'cancel'; trade: string; revision: number }
   | { type: 'list'; offer: Offer; price: number; reserve?: number; hours?: number }
   | { type: 'bid'; listing: string; amount: number }
   | { type: 'order'; order: Order; price: number }

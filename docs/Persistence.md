@@ -2,6 +2,12 @@
 
 Use [GameStore](../packages/db/index.ts) for durable game operations. PostgreSQL holds saves, account links, economic history and pending rewards. Redis holds short-lived online presence. A live room can disappear while a reward is pending, so recovery must work without the room, socket or original HTTP request.
 
+## Choose a transaction
+
+[GameStore](../packages/db/index.ts) owns the database handle and migration lock. Use its methods to keep the transaction boundary in one place. [Accounts](../packages/db/accounts.ts) resolve identities. [Profiles](../packages/db/profiles.ts) handle inspection and actions. [Social transactions](../packages/db/social.ts) cover polling and escrow. [Settlement](../packages/db/settlement.ts) stages and applies rewards. [Events](../packages/db/events.ts) handle publishing and maintenance.
+
+Add a member to the [action union](../packages/progression/types.ts), then register its strict schema and station in [validation](../packages/db/validation.ts). The server checks the current resident against this registry. Only salvage is portable among forge operations. For profile changes, register a [handler](../packages/progression/profile.ts) with an ownership selector. Use `on(hero, ...)` to resolve a hero from the authenticated player's roster. Use `on(self, ...)` for the whole profile and check every secondary input in the rule. For [social actions](../packages/db/market.ts), declare the ownership policy in the schema registry. Authorize the peer, trade or listing and lock every affected profile before dispatch. The compiler requires entries in both the registry and the handler table.
+
 ## Trace a save
 
 The [schema](../packages/db/schema.ts) splits each profile across several tables. Follow [readProfile and writeProfiles](../packages/db/storage.ts) together when changing a field.
