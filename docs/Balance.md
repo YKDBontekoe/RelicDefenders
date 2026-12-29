@@ -2,7 +2,7 @@
 
 **Protect the Heartstone as enemies enter the keep.** All six starting classes cleared the expanded Emberfall Keep on each of three seeds with this strategy. The Huntress lost two runs in the last wave when she chased nearby enemies. Keeping her aim on threats near the stone let her defend it while her traps covered the ground approaches.
 
-These results describe 168 deterministic solo trials on 28 December 2026. Each run starts with a fresh level-one hero on Normal. The trials exercise missions directly, so they can measure starting gear in later activities. In the actual game, [Campaign wins unlock those activities](Players.md#choosing-a-mission).
+The Emberfall results describe 168 deterministic solo trials on 28 December 2026. A [separate comparison](#indoor-siege) covers 72 trials in the four smaller rooms. Each run starts with a fresh level-one hero on Normal. The trials exercise missions directly, so they can measure starting gear in later activities. [Campaign wins unlock the outdoor activities](Players.md#choosing-a-mission). All four indoor rooms are available to new heroes.
 
 ## Campaign
 
@@ -59,6 +59,25 @@ Ten of 18 longer Endless Rift attempts extracted. The ten successes lasted 701�
 | Reaper    |       0/3 |                3/4 | 623–711 |           4–6 |         20 |     3 |
 | Alchemist |       1/3 |                5/6 | 687–820 |          9–16 |          7 |     3 |
 
+## Indoor siege
+
+Six starting classes fought four [indoor battles](Players.md#indoor-siege) on each of the same three seeds. These 72 solo trials used fresh level-one profiles on Normal, no modifiers and the full kit strategy. The Vanguard, Reaper and Alchemist targeted attackers closest to the Heartstone. The other classes targeted the foe closest to the hero. All used their own defenses and weapons. The driver readied immediately and left the room switch at its starting position.
+
+| Room              |  Wins | Boss credits | Seconds | Final Heartstone health | Secured drops | Downs |
+| ----------------- | ----: | -----------: | ------: | ----------------------: | ------------: | ----: |
+| Crown Hall        | 18/18 |           18 | 244–275 |                 95–100% |          2–13 |    13 |
+| Briar Cloister    | 18/18 |           18 | 240–266 |                    100% |          2–11 |    10 |
+| Tidewheel Cistern | 16/18 |           16 | 120–264 |                   0–98% |          0–11 |     2 |
+| Prism Crypt       | 18/18 |           18 | 246–272 |                    100% |          3–10 |    27 |
+
+The table includes losses, reports the weaker Heartstone in Prism Crypt and sums downs over all 18 trials in a room.
+
+The Reaper lost in Tidewheel Cistern on wave two with seed 256 and wave four with seed 1789. In three follow-up runs, the Reaper targeted the nearest foe and added Spectral blades after Grave gate and Soul lantern. That strategy cleared the Cistern on all three seeds with 68–79% Heartstone health.
+
+These are simulated fights with accurate targeting. A player's time also includes planning, building and recovery between waves.
+
+Run the four rooms with `node --import tsx tests/sim.balance.ts indoor`. To inspect one class and seed, use `node --import tsx tests/sim.balance.ts indoor 2 256 --rows`. This batch ran on 29 December 2026 using shared revision `8af5eb50e1cfa8dc648d`, Node 24.22.3 and Linux with a four-CPU quota. The default comparison still uses Emberfall Keep.
+
 ## Reproduce
 
 Run from the repository root with dependencies installed. The first command prints a compact comparison. The second prints one JSON record per run.
@@ -73,6 +92,6 @@ node --import tsx tests/sim.balance.ts deep --rows
 node --import tsx --test --test-name-pattern='both melee' tests/sim.runs.test.ts
 ```
 
-The measured revision was `347f7fd799ad742313d2` on Node v26.7.0. All runs settled within the 1,450-second simulation limit. The [balance harness](../tests/sim.balance.ts) uses Normal difficulty on Emberfall Keep with no modifiers. Nine strategies × six classes × three seeds (42, 256, 1789) give 162 runs. Six additional melee sweep runs complete the 168. It initializes Rapier, uses the public Mission API, checks receipts against private secured totals and applies rewards through ordinary progression.
+The measured revision for Emberfall was `347f7fd799ad742313d2` on Node v26.7.0. All runs settled within the 1,450-second simulation limit. The [balance harness](../tests/sim.balance.ts) uses Normal difficulty on Emberfall Keep with no modifiers. Nine strategies × six classes × three seeds (42, 256, 1789) give 162 runs. Six additional melee sweep runs complete the 168. It initializes Rapier, uses the public Mission API, checks receipts against private secured totals and applies rewards through ordinary progression.
 
 The [driver](../tests/sim.fixture.ts) submits input every four server ticks. It attempts placements within six metres along each axis of the objective, then repairs and upgrades in preparation. Combat input uses the first weapon, the staff beam for weapon-only Arcanists and automatic casts when available. `support` skips weapon fire. `build` skips all combat input. The driver knows exact target coordinates and votes ready immediately. Timing reflects simulated combat, rounded up to whole seconds. The tests omit network latency, input errors, player judgment and social coordination.

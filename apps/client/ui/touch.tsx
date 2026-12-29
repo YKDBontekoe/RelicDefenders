@@ -36,6 +36,7 @@ import {
   Zap,
 } from 'lucide-preact';
 import { weapons } from '../../../packages/content';
+import { castle } from '../../../packages/content/castle';
 import type { Mobility, Player, Snapshot } from '../../../packages/sim/types';
 import { go, pocket } from '../store';
 import { settings } from '../settings';
@@ -45,6 +46,8 @@ import {
   decor,
   drawing,
   heroKeys,
+  interactOnce,
+  interactPrompt,
   locked,
   selectTower,
   setBuild,
@@ -232,6 +235,7 @@ function Combat({ p }: { p: Player }) {
 
 export function TouchControls({ p, exploring }: { p: Player; exploring: boolean }) {
   const info = pocket.value;
+  const prompt = interactPrompt.value;
   const alive = p.state === 'alive';
   const build = building.value;
   return (
@@ -249,12 +253,22 @@ export function TouchControls({ p, exploring }: { p: Player; exploring: boolean 
       )}
       {(alive || p.state === 'down') && !build && <Combat p={p} />}
       {build && <Placement />}
-      {alive && !build && info?.prompt && (
-        <Control hold action="use" label={info.prompt.split(' · ')[0]}>
-          <Hand />
-          {info.prompt.split(' · ')[0]}
-        </Control>
-      )}
+      {/* Open a menu on click. Swapping the HUD on pointerdown can send the
+          synthesized click to the mission proposal button underneath it. */}
+      {alive &&
+        !build &&
+        prompt &&
+        (prompt === castle.siegePrompt ? (
+          <Control action="use" label={prompt} onTap={interactOnce}>
+            <Hand />
+            {prompt}
+          </Control>
+        ) : (
+          <Control hold action="use" label={prompt.split(' · ')[0]}>
+            <Hand />
+            {prompt.split(' · ')[0]}
+          </Control>
+        ))}
       {exploring && settings.value.hints && !info?.prompt && (
         <span class="touchHint">Drag to look · Push the stick farther to sprint</span>
       )}

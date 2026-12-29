@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { routeArrows } from '../apps/client/play/tacticalMarkers';
 import { Director } from '../apps/client/render/camera';
 import { allyStatus, lowHealth } from '../apps/client/play/ally';
 import { bearing, compass } from '../apps/client/play/compass';
@@ -16,6 +17,49 @@ import {
   attentionOrder,
   type FloatHit,
 } from '../apps/client/play/labelSpace';
+
+void test('A player standing over the core cannot hide its tactical health meter', () => {
+  const space = new LabelSpace();
+  for (const y of [360, 384]) {
+    space.reset(1024, 656);
+    space.reserve(512, y, 17, 17);
+    const meter = space.objective(512, 384, 0.81, true);
+    assert.ok(meter != null && Math.abs(meter - 384) <= 30);
+    assert.ok(Math.abs(meter - y) > 21);
+    assert.equal(space.place(512, meter, 6, 6), undefined);
+  }
+});
+
+void test('tactical arrows leave switch labels and allies clear without shifting the remaining route', () => {
+  for (const compact of [false, true]) {
+    const space = new LabelSpace();
+    space.reset(640, 480);
+    const step = compact ? 58 : 86;
+    const first = compact ? 25 : 38;
+    const corner = first + step;
+    const lane = [
+      { x: 0, y: 1, z: 120 },
+      { x: corner, y: 0, z: 120 },
+      { x: corner, y: 0, z: 120 + 3.5 * step },
+    ];
+    space.reserve(corner, 120, 84, 23);
+    space.reserve(corner, 120 + step * 2, 17, 17);
+    const arrows: number[][] = [];
+    for (let copy = 0; copy < 2; copy++)
+      routeArrows(
+        lane,
+        (p) => ({ x: p.x, y: p.z }),
+        compact,
+        space,
+        (x, y, yaw, down) => arrows.push([x, y, yaw, +down]),
+      );
+    assert.deepEqual(arrows, [
+      [first, 120, Math.PI / 2, 1],
+      [corner, 120 + step, Math.PI, 0],
+      [corner, 120 + step * 3, Math.PI, 0],
+    ]);
+  }
+});
 
 void test('loot prompt agrees with server interaction order including height, switches and priority revives', () => {
   const { p } = fixture();

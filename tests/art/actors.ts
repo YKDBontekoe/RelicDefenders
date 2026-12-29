@@ -25,6 +25,8 @@ function frame(time: number) {
       right: [1, 0, 0],
       up: cross(fwd, [1, 0, 0]),
       fov: row ? 0.69 : 0.64,
+      nearPlane: 0.045,
+      farPlane: 480,
       width: innerWidth,
       height: innerHeight,
       shadowOrigin: O,

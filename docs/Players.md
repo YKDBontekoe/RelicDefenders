@@ -112,10 +112,10 @@ Press a button with the game in focus. Choose **Auto**, **Xbox** or **PlayStatio
 
 ![World map showing the ten regions and the mission details for Emberfall Keep](images/world-map.jpg)
 
-**Start at Emberfall Keep.** Win a Campaign chapter on any difficulty to open the next one and make the region you just defended available in the other modes. A loss, checkpoint, early extraction or victory outside Campaign doesn't count. The victory screen offers **Next chapter** when there is another chapter to play.
+**Start the Campaign at Emberfall Keep.** Win a Campaign chapter on any difficulty to open the next one and make the region you just defended available in the other modes. A loss, checkpoint, early extraction or victory outside Campaign doesn't count. The victory screen offers **Next chapter** when there is another chapter to play.
 
 - **Check the gates on the world map.** The Campaign counter tracks your victories out of ten. A check marks a clear and a lock shows an unmet requirement. Select a locked activity for the reason, then use **Go to Campaign**. You can scout any region before unlocking it.
-- **Play together.** Everyone must be eligible for the selected chapter. In other modes, everyone must have won that map in Campaign. To help a new player, replay their next Campaign chapter with them. Both players get credit if they finish. An invite never skips a lock.
+- **Play together.** Everyone must be eligible for the selected chapter. Outdoor activities beyond Campaign require everyone to have won that map in Campaign. New parties can play all four [indoor maps](#indoor-siege) together immediately. To help a new player, replay their next Campaign chapter with them. Both players get credit if they finish. An invite never skips a lock.
 - **Choose a route.** Expedition and Raid visit three distinct regions. Your group needs at least three Campaign clears in common. Both route choices use that shared pool. With one region left, the risk and reward can differ even when the destination is the same. A Daily challenge follows its featured activity and region.
 - **Keep your progress.** Clears are shared by all your heroes in that realm. Older Campaign wins still count, even outside the last 30 matches. Previous out-of-order victories keep that chapter and its successor open. [Link your guest save](#keeping-your-save) to take the same progress to another device on that server.
 
@@ -130,6 +130,7 @@ On the world map, **Mission** shows the region's special mechanism, enemy roster
 | Activity        | Players | What to expect                                                                                                              |
 | --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Campaign        | 1–4     | Defend every Heartstone for 5–15 waves. Pickups are secure.                                                                 |
+| Indoor siege    | 1–4     | Hold a smaller room against four waves, including a boss. Pickups are secure.                                               |
 | Boss hunt       | 1–4     | Fight three waves for a shot at a particular boss's signature item. Pickups are secure.                                     |
 | Survival        | 1–4     | Endure endless waves with weapons only. No defenses or ability casts. Losing the whole team ends the run.                   |
 | Expedition      | 1–4     | Cross three regions in nine waves. Vote for a safe or dangerous route. A tie takes the safe route.                          |
@@ -138,6 +139,23 @@ On the world map, **Mission** shows the region's special mechanism, enemy roster
 | Endless Rift    | 1–4     | Build against increasingly difficult waves and decide how long to stay.                                                     |
 
 **Normal** is a good starting point. **Hard** adds elites, **Nightmare** gives elites elemental resistance, **Inferno** adds boss attacks and **Chaos** changes conditions each wave. **Apocalypse** brings simultaneous bosses. Numbered **Rift** difficulties scale enemies and loot levels further. You can also choose individual modifiers. Read them before voting, especially **Hardcore**, which disables respawns during a wave.
+
+### Indoor siege
+
+Choose **Play → Indoor siege** at camp. On a small screen, use **Choose activity** first. The roof lifts away in the preview so you can trace the gates. Change the **Indoor map** or use the arrows. Start alone or bring up to three friends. All four sites are open from your first visit. You can also search for a room by name in **Find map** or open it from its region or boss in the **Codex**.
+
+![Crown Hall in Indoor siege with three routes, the west aisle switch and the mission selector](images/crown-hall.jpg)
+
+| Map               | Floor     | Tactic                                                                                                                                 |
+| ----------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Crown Hall        | 28 × 40 m | Watch the high gate above the red carpet. The lion lever sends the west guard down the outside aisle or through your central defenses. |
+| Briar Cloister    | 34 × 34 m | Guard the two stairs up to the Heartstone. Route the northern group around the flowering tree toward your stronger side.               |
+| Tidewheel Cistern | 38 × 30 m | Cover the island from all four directions. Switch between quicker artillery fire and electric strikes on both channels.                |
+| Prism Crypt       | 32 × 42 m | Straight and flanking squads can strike the same Heartstone. Send the ore cart along the west or east track to help that side.         |
+
+**Try Crown Hall as an Engineer.** On the tactical map, put two **Bolt turrets** to the right of the red carpet and two **Mortars** to the left. Place one pair level with the Heartstone and the other about three metres ahead. Leave about three metres between the carpet’s center and each defense. This costs 350 mana and 28 DU. The turrets cover the Mortars’ blind spots. Watch the side gates when the third pack arrives.
+
+The regional boss arrives on wave four. Each room has its own best time per difficulty. The region's loot table and favorite star apply inside and outside. Only a Campaign win advances the chapter sequence.
 
 ## Keeping your loot
 
@@ -185,7 +203,7 @@ Get everyone on the same server and in the same [realm](#keeping-your-save). For
 
 **Ready** works differently from travel. A wave can start as soon as more than half of the connected defenders are ready. In a party of two, that means both players. Tell the group before you press **Enter**.
 
-Divide the gates in **Party chat**. Ping a lane or use **Draw route** on the tactical map to leave a line for five seconds. Check **Shared DU** on the map before you build.
+Divide the gates in **Party chat**. When the gate names would overlap, the tactical map shows the same numbers as the preview. A pointed badge marks a high gate. Ping a lane or use **Draw route** on the tactical map to leave a line for five seconds. Check **Shared DU** on the map before you build.
 
 **Your party shares Defense Units (DU).** Anyone can spend the remaining DU. Selling a defense or losing it in combat frees its DU for everyone. Mana stays with each player, and only the builder can manage a defense.
 
@@ -196,6 +214,10 @@ Divide the gates in **Party chat**. Ping a lane or use **Draw route** on the tac
 ## Headquarters
 
 Choose **Headquarters** at camp. Walk up to a resident and press **F**. For a shortcut, open **Residents & rooms**, select a room and choose **Visit**, or press **Tab** and pick a resident. At their station, interact and choose a service. You can also greet people passing through the courtyard.
+
+**Walk into the castle.** Cross the arrival bridge, walk beneath the floating Heartstone and head for the clock between the two towers. Follow the blue carpet through the Armory, past Sera Flint, and through the open doors to the throne. At the throne, press **F** to open Crown Hall. If your cursor is free, you can also click **Plan an indoor siege**. On a touch screen, tap it. You can scout any of the four rooms and use **Propose mission** to travel with your party. Back out to stay in the castle. Take either side staircase up to the gallery. You can step out onto the Armory roof and return the same way. To start closer, use **Residents & rooms → Armory → Visit**.
+
+![The Plan an indoor siege prompt in front of the throne](images/throne.jpg)
 
 | Room             | Resident         | What you can do                              |
 | ---------------- | ---------------- | -------------------------------------------- |

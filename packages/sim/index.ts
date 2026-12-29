@@ -1,3 +1,4 @@
+import { castle } from '../content/castle';
 import { inField } from '../content/footprint';
 import { npcs, validateContent } from '../content';
 import {
@@ -338,6 +339,7 @@ function canTalk(a: Arena, m: Member, i: number, radius: number) {
   const q = a.scene.npcs[i];
   return !!q && close(m.view, q, radius) && a.physics.clear(at(m.view, 1.35), at(q, 1.35));
 }
+const throneFront = { ...castle.throne, z: castle.throne.z - 1.1 };
 function interactions(a: Arena, m: Member, pressed: boolean) {
   const p = m.view,
     data = m.data;
@@ -385,6 +387,12 @@ function interactions(a: Arena, m: Member, pressed: boolean) {
     return;
   }
   if (a.training) {
+    // The throne opens the ordinary mission picker. Travel still requires
+    // the same validated proposal and party vote as the map at camp.
+    if (close(p, throneFront, 3.15) && a.physics.clear(at(p, 1.35), at(throneFront, 1.35))) {
+      data.prompt = castle.siegePrompt;
+      return;
+    }
     const facility = a.scene.npcs.findIndex((_, n) => canTalk(a, m, n, 3.2));
     if (facility >= 0) {
       const npc = npcs[facility];

@@ -1,10 +1,10 @@
 /**
  * Solo policy comparison. Run with node --import tsx tests/sim.balance.ts
- * [policy or *] [class number or *] [seed or *] [--rows].
+ * [policy, indoor or *] [class number or *] [seed or *] [--rows].
  * Uses fresh profiles and public commands. No injected combat or equipment state.
  */
 import assert from 'node:assert/strict';
-import { classes } from '../packages/content';
+import { classes, indoorMaps, indoorSiege } from '../packages/content';
 import { applyReward, toLoadout } from '../packages/progression';
 import { HZ, initPhysics } from '../packages/sim';
 import { revision } from '../scripts/revision';
@@ -24,6 +24,7 @@ interface Policy {
   name: string;
   style: Driver['style'];
   mode: number;
+  map?: number;
   extractAt?: number;
   sweep?: boolean;
 }
@@ -54,9 +55,14 @@ function simulate(policy: Policy, id: number, seed: number) {
     pilot.alternate = true;
   }
   const bosses = new Set<number>();
-  const { result, rewards, pockets } = play(config({ seed, mode: policy.mode }), [pilot], HZ * 1450, (s) => {
-    for (const enemy of s.enemies) if (enemy.boss >= 0) bosses.add(enemy.id);
-  });
+  const { result, rewards, pockets } = play(
+    config({ seed, mode: policy.mode, map: policy.map ?? 0 }),
+    [pilot],
+    HZ * 1450,
+    (s) => {
+      for (const enemy of s.enemies) if (enemy.boss >= 0) bosses.add(enemy.id);
+    },
+  );
   const last = rewards.at(-1),
     secured = pockets[0].secured!;
   assert.ok(last, 'expected at least one receipt');
@@ -134,8 +140,13 @@ const [task = '*', hero = '*', seed = '*'] = args.filter((x) => x !== '--rows');
 const results: ReturnType<typeof summary>[] = [];
 const rows = args.includes('--rows');
 if (!rows) console.log({ revision: revision(), node: process.version });
-for (const policy of policies) {
-  if (task !== '*' && task !== policy.name) continue;
+// Keep the original Emberfall matrix comparable. Run the same hybrid
+// plan in every compact room only when requested.
+const selected: Policy[] =
+  task === 'indoor'
+    ? indoorMaps.map((site, map) => ({ name: site.name, style: 'hybrid', mode: indoorSiege, map }))
+    : policies.filter((policy) => task === '*' || task === policy.name);
+for (const policy of selected) {
   for (const id of classes.keys()) {
     if (hero !== '*' && Number(hero) !== id) continue;
     if (policy.sweep && id !== 0 && id !== 4) continue;

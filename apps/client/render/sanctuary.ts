@@ -53,17 +53,18 @@ export function rosette(s: Sculpt, r: number, n: number, c: number, trim = brass
       }
     }
   if (!plaza) for (const i of [0.694, 0.904, 0.932]) s.ring(O, r * i, 0.009, trim, Mat.Brass, n * 2);
-  for (let k = 0; k < n; k++) {
-    const a = (k * TAU) / n;
+  const marks = plaza ? 32 : n;
+  for (let k = 0; k < marks; k++) {
+    const a = (k * TAU) / marks;
     s.group(T(0, 0.0001, 0, a), () => {
       const q = 0.798 * r,
-        w = 0.03 * r;
+        w = (plaza ? 0.021 : 0.03) * r;
       if (k % 2 === 0) {
         for (const dir of sides) {
           s.quad(
-            [0, 0, q + 0.08 * r],
+            [0, 0, q + (plaza ? 0.064 : 0.08) * r],
             [dir * w, 0, q],
-            [0, 0, q - 0.07 * r],
+            [0, 0, q - (plaza ? 0.064 : 0.07) * r],
             [dir * w * 0.42, 0, q],
             trim,
             Mat.Brass,

@@ -19,7 +19,34 @@ import {
 } from './sculpt';
 import { broadleaf } from './landscape';
 import { lantern } from './ambient';
-import { ridge } from './ridges';
+import { wood, iron, brass, bolt } from './weapons';
+import { ivy, orePocket, ridge } from './ridges';
+
+/** Hooped posts carry the timber deck across the mouth of a cut.
+ * Stay below the cap and leave the adjoining ramps clear. */
+function shoring(s: Sculpt, span: number, h: number, lamp: boolean) {
+  const height = h - 0.294;
+  const post = span * 0.352;
+  s.box([0, height, 0.036], [span * 0.951, 0.382, 0.373], wood, Mat.Wood, 0.048);
+  s.box([0, height + 0.195, 0.028], [span * 0.97, 0.09, 0.432], iron, Mat.Metal);
+  for (const sign of sides) {
+    const x = post * sign;
+    s.box([x, height / 2, 0.051], [0.423, height, 0.386], tint(wood, 0.774), Mat.Wood, 0.042);
+    s.rod([x, height - 1.429, 0.128], [x - sign * 1.39, height, 0.128], 0.198, wood, Mat.Wood, 0.203, 4);
+    s.box([x, 0.284, 0.052], [0.559, 0.584, 0.513], iron, Mat.Metal, 0.041);
+    for (const y of [0.491, height - 1.414, height]) {
+      s.box([x, y, 0.065], [0.488, 0.253, 0.466], iron, Mat.Metal);
+      if (s.detail) {
+        bolt(s, [x, y, 0.291], 0.091, brass);
+        if (y === height) bolt(s, [x - sign * 0.932, height, 0.222], 0.059, brass);
+      }
+    }
+  }
+  if (lamp) {
+    s.rod([0, height, 0.174], [0, height - 0.427, 0.373], 0.069, iron, Mat.Metal, 0.056, 5);
+    lantern(s, [0, height - 0.828, 0.369], 0xffb933, 1.624);
+  }
+}
 
 /** Keep the top course flat for towers. Each fault below it follows a
  * different profile, sharing vertices between layers and around corners. */
@@ -56,6 +83,9 @@ export function outcrop(s: Sculpt, r: Region, q: Solid, map: number) {
       }
     }
     s.group(T(depth * sin(angle), 0, depth * cos(angle), angle), () => {
+      if (map === 3 && q.landmark === 'cliff' && h > 4 && length >= 4.7) {
+        shoring(s, length, h, i % 2 === 1 || q.z > 0);
+      }
       for (let j = 0; j < n; j++) {
         const x = length * ((j + 0.5) / n - 0.5);
         if (glacier || map === 3) {
@@ -113,8 +143,13 @@ export function outcrop(s: Sculpt, r: Region, q: Solid, map: number) {
               Mat.Leaf,
             );
           }
-        } else if (j % 3 === 0) {
-          const c = map === 9 ? r.light : j % 2 === 0 ? 0xffbe5a : 0xeb7463;
+        } else if (map === 3 && j % 3 === 1) {
+          const size = min(h * 0.427, 0.475 + 0.433 * rng());
+          const y = h * (0.183 + 0.446 * rng());
+          const hue = (seed + i + j) % 2 ? 0xff9621 : 0x23b7ea;
+          s.group(T(x, y, 0.132, 0, 0, 0, size), () => orePocket(s, hue, seed + i * 23 + j));
+        } else if (map === 9 && j % 3 === 0) {
+          const c = r.light;
           for (const k of sides)
             s.group(T(x + k * 0.089, h * 0.45, 0.09, 0, 0, k * 0.46), () =>
               s.crystal(O, 0.113 + 0.067 * rng(), 0.78 + 0.61 * rng(), c, Mat.Crystal, 5),
@@ -143,6 +178,86 @@ export function outcrop(s: Sculpt, r: Region, q: Solid, map: number) {
   }
 }
 
+// A small framed crystal hangs in front of a carved recess. The two sides
+// seen from ground level are repeated to face the return route.
+function treeCharm(s: Sculpt, r: Region) {
+  for (const d of sides) {
+    const a: V = [0, 0.894, 0.013],
+      b: V = [0.492 * d, 0.097, 0.088],
+      c: V = [0, -0.846, 0.03];
+    s.tri(a, b, c, 0x263531, Mat.Wood);
+    s.line([a, b, c], 0.059, 0xd39844, Mat.Brass, 5);
+    s.line(
+      [
+        [d * 0.116, -0.654, 0.059],
+        [d * 0.563, -0.251, 0.11],
+        [d * 0.842, 0.171, 0.033],
+      ],
+      0.044,
+      0xb47c34,
+      Mat.Brass,
+      5,
+    );
+    s.tri(
+      [d * 0.272, -0.612, 0.083],
+      [d * 0.871, -0.04, 0.126],
+      [d * 0.483, -0.27, 0.12],
+      0xa8d94e,
+      Mat.Leaf,
+    );
+  }
+  s.crystal([0, 0.021, 0.149], 0.208, 0.88, r.light, Mat.Crystal);
+  s.crystal([0, -0.93, 0.041], 0.074, 0.34, 0xffcf59, Mat.Brass);
+}
+
+function woodland(s: Sculpt, r: Region, q: Solid, seed: number) {
+  const { h, w, d } = q;
+  for (let j = 0; j < 4; j++) {
+    const a = (j * PI) / 2,
+      half = (j % 2 ? d : w) * 0.5,
+      depth = (j % 2 ? w : d) * 0.5;
+    s.group(T(depth * sin(a), 0, depth * cos(a), a), () => {
+      const rng = random(seed + j * 173);
+      if (j % 2 === 0 || w >= 3.5)
+        s.group(T(0, h * 0.593, 0.018, 0, 0, 0, min(1.195, half * 0.721)), () => treeCharm(s, r));
+      for (const dir of sides) {
+        ivy(
+          s,
+          r,
+          [dir * half * 0.713, h - 0.143, 0.031],
+          0.496 + h * (0.131 + 0.198 * rng()),
+          seed + j + dir * 7,
+        );
+        if (half > 1.3)
+          ivy(s, r, [dir * half * 0.511, h - 0.153, 0.038], 0.537 + 0.657 * rng(), seed + dir * 41 + j);
+      }
+      // Shelves of russet bracket fungi and their cream undersides.
+      if (!s.detail) return;
+      const side = rng() > 0.5 ? 1 : -1;
+      for (let i = 0; i < 3; i++) {
+        const size = 0.133 + 0.121 * rng();
+        const x = half * side * (0.205 + 0.261 * rng());
+        const y = 0.38 + 0.247 * i + 0.155 * rng();
+        s.lathe(
+          [x, y, -0.089],
+          [
+            [-0.096, size * 0.52, size * 0.9],
+            [0, size * 1.116, size * 1.341],
+            [0.051, size, size * 1.121],
+            [0.134, 0.063, 0.071],
+          ],
+          0xffd294,
+          Mat.Wood,
+          7,
+          false,
+          true,
+          0xb34426,
+        );
+      }
+    });
+  }
+}
+
 /** The branches fork outside the playable top, keeping a pocket of sky
  * above the crown where a hero can stand and look out across the grove. */
 export function elder(s: Sculpt, r: Region, q: Solid, overhead: boolean) {
@@ -151,7 +266,7 @@ export function elder(s: Sculpt, r: Region, q: Solid, overhead: boolean) {
     v = d * 0.5;
   const seed = Math.floor(q.x * 93 + q.z * 413);
   const rng = random(seed);
-  const bark = 0x613c29;
+  const bark = 0x784736;
   s.lathe(
     O,
     [
@@ -197,9 +312,5 @@ export function elder(s: Sculpt, r: Region, q: Solid, overhead: boolean) {
     s.rod(bough, light, 0.03, r.tree, Mat.Wood);
     lantern(s, light, 0xffd76d, 1.47);
   }
-  if (!overhead)
-    for (const dir of sides) {
-      const p: V = [dir * 0.93, h * 0.67, -v - 0.064];
-      s.crystal(p, 0.229, 0.96, r.light, Mat.Crystal);
-    }
+  if (!overhead) woodland(s, r, q, seed);
 }

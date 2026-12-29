@@ -155,6 +155,31 @@ await scenario('Controller', async (create, step) => {
   await tap(0);
   await p.locator('.hud').waitFor();
 
+  step('walking through the castle gate and opening Indoor siege from the throne');
+  const throne = button(p, 'Plan an indoor siege');
+  await set([], [0, -1, 0, 0]);
+  try {
+    await throne.waitFor();
+  } finally {
+    await set();
+  }
+  await text(throne, '△');
+  await tap(3);
+  const room = field(p, 'Indoor map');
+  await room.waitFor();
+  assert.equal(await room.inputValue(), '0');
+  await button(p, 'Propose mission').waitFor();
+  await tap(1);
+  await throne.waitFor();
+  await p.keyboard.press('j');
+  await room.waitFor();
+  await p.keyboard.press('Escape');
+  await throne.waitFor();
+  await set([], [0, 1, 0, 0]);
+  await throne.waitFor({ state: 'hidden' });
+  await set();
+  await p.locator('.hud').waitFor();
+
   step('using the map button, pinging, building and drawing with the right stick');
   await tap(8);
   const map = p.locator('.hud.tactical');

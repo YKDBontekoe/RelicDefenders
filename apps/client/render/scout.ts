@@ -3,7 +3,8 @@ import type { Director } from './camera';
 import type { Scout } from './api';
 import type { Environment, Stage } from './pipeline';
 import { type V, type Sculpt, Mat, O, T, TAU, sin, cos, multiply, point, scale } from './sculpt';
-import { regions } from './regions';
+import { chamber } from './chamber';
+import { indoorStyles, regions } from './regions';
 import { courtyard } from './roads';
 import { boundary, structures, gateYaw } from './architecture';
 import { canals } from './crossings';
@@ -23,6 +24,49 @@ function miniature(stage: Stage, factor: number): Stage {
       stage.light(scale(p, factor), color, radius * factor, brightness);
     },
   };
+}
+
+/** The chart rotates with the miniature. Recess it far enough that a
+ * low viewing angle still shows the edge of every bridge and gate. */
+function chartTable(s: Sculpt) {
+  const rim = 0xa5794d;
+  s.lathe(
+    O,
+    [
+      [-0.427, 10.316],
+      [-0.335, 10.614],
+      [-0.181, 10.617],
+      [-0.089, 10.493],
+      [-0.047, 10.464],
+    ],
+    0x182137,
+    Mat.Metal,
+    144,
+    false,
+    false,
+    0x3e3951,
+  );
+  s.cylinder([0, -0.095, 0], 10.491, 0.079, 0x182d46, Mat.Cloth, 144);
+  s.hoop([0, -0.176, 0], 10.613, 0.042, rim, Mat.Brass, 144, 4);
+  s.hoop([0, -0.051, 0], 10.494, 0.041, rim, Mat.Brass, 144, 4);
+  // Concentric ranges cross the points of the wind rose.
+  for (const r of [2.4, 4.8, 7.2, 9.6]) s.ring([0, -0.043, 0], r, 0.024, 0x2d5366, Mat.Paint, 144);
+  for (let i = 0; i < 16; i++) {
+    s.group(T(0, 0, 0, (TAU * i) / 16), () => {
+      const cardinal = i % 4 === 0;
+      const extent = cardinal ? 9.206 : i % 2 ? 6.542 : 8.722;
+      const tip: V = [0, -0.036, extent];
+      const root: V = [0, -0.036, 0];
+      s.tri(root, [-0.56, -0.036, 3.064], tip, 0x23445b, Mat.Cloth);
+      s.tri(tip, [0.56, -0.036, 3.064], root, 0x1e394c, Mat.Cloth);
+      if (i % 2 || !i) return;
+      const length = cardinal ? 0.432 : 0.282;
+      s.group(T(0, 0, 9.677, 0, 0, 0, length), () => {
+        s.tri([0, 0, -1.192], [-0.466, 0, 0], [0, 0, 1], 0x7d6146, Mat.Brass);
+        s.tri([0, 0, 1], [0.466, 0, 0], [0, 0, -1.192], 0xe7bd87, Mat.Brass);
+      });
+    });
+  }
 }
 
 function tableCompass(s: Sculpt) {
@@ -115,11 +159,12 @@ export function scoutMap(
 ) {
   const scene = camera.layout;
   const table = miniature(stage, camera.tableScale);
-  const r = regions[map],
+  const r = scene.indoor ? indoorStyles[map] : regions[map],
     key = camera.layoutKey + '/' + r.roof;
   const chosen = scene.lanes[gate] ? gate : -1;
   const overhead = chosen >= 0 && !survival;
   const detail = e.low ? 0 : 1;
+  stage.draw('scout-table', chartTable, T(0, -0.86, 0), 0xffffff, 1, 'backdrop');
   stage.draw('scout-compass', tableCompass, T(0, -0.86, 0), 0xffffff, 0.683, 'translucent');
   table.draw(
     'court/' + key,
@@ -131,17 +176,19 @@ export function scoutMap(
     undefined,
     detail,
   );
-  table.draw(
-    'walls/' + key + '/' + overhead,
-    (s) => s.terrain(() => structures(s, scene, r, map, overhead)),
-    undefined,
-    0xffffff,
-    1,
-    'opaque',
-    undefined,
-    detail,
-  );
-  boundary(table, r, scene, map, e.low, true);
+  if (!scene.indoor)
+    table.draw(
+      'walls/' + key + '/' + overhead,
+      (s) => s.terrain(() => structures(s, scene, r, map, overhead)),
+      undefined,
+      0xffffff,
+      1,
+      'opaque',
+      undefined,
+      detail,
+    );
+  if (scene.indoor) chamber(table, camera, r, { map, state }, e, true);
+  else boundary(table, r, scene, map, e.low, true);
   canals(table, camera, r, { map, players: [], enemies: [] }, e, true);
   machines(table, camera, e, r, { map, state, tick: 0, effects: [] }, true);
   for (const [i, lane] of scene.lanes.entries()) {

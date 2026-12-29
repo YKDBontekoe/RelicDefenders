@@ -1,4 +1,4 @@
-import { daily, maps } from '../content';
+import { daily, indoorMaps, indoorSiege, maps } from '../content';
 import type { CampaignAccess, Profile } from './types';
 
 /** A Campaign best is written exclusively by victory settlement. It lasts
@@ -32,6 +32,9 @@ type Choice = { map: number; mode: number; seed?: number };
 export function campaignLock(access: CampaignAccess, choice: Choice, group = false) {
   const { mode, map } = choice;
   if (mode === 7) return;
+  // Indoor sites are stand-alone battles. Their records use mode 8 and
+  // never satisfy a Campaign prerequisite or count toward a route pool.
+  if (mode === indoorSiege) return indoorMaps[map] ? undefined : 'Choose an indoor map.';
   const { cleared, available } = access;
   const team = group ? 'Everyone must clear ' : 'Clear ';
   if (mode === 0) {

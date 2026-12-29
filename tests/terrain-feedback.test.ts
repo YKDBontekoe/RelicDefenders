@@ -7,6 +7,7 @@ import { Director } from '../apps/client/render/camera';
 import { machines } from '../apps/client/render/machinery';
 import { regionStyle } from '../apps/client/render/regions';
 import { layout } from '../packages/content/layout';
+import { indoorMaps, indoorSiege } from '../packages/content';
 import type { Player, Snapshot } from '../packages/sim/types';
 
 const snapshot = (map: number, state: number, tick = 1) =>
@@ -35,6 +36,22 @@ await test('Local lever reports respect ownership of the current run, every terr
     }
   }
   assert.equal(sounds.size, 7);
+});
+
+await test('Indoor lever sounds stay at the room switch when no floor moves', () => {
+  for (const [map] of indoorMaps.entries()) {
+    const area = layout(map, 714, 1, indoorSiege);
+    const old = snapshot(map, 0),
+      current = snapshot(map, 1, 3);
+    old.config.mode = current.config.mode = indoorSiege;
+    const listener = { ...area.switches[0], yaw: 0 } as Player;
+    const tones = switchSounds(listener, old, current, area);
+    assert.deepEqual(
+      tones.map((t) => t.pan),
+      [0, 0],
+    );
+    assert.ok(tones[1].gain > tones[0].gain);
+  }
 });
 
 await test('The cage motor starts once, pans to the right cage, then locks on the confirmed last step', () => {

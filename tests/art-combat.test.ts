@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { type Effect } from '../packages/sim/types';
 import { packImpact, type Impact } from '../packages/content/impact';
-import { maps, weapons } from '../packages/content';
+import { layout } from '../packages/content/layout';
+import { indoorMaps, indoorSiege, maps, weapons } from '../packages/content';
 import { spawn } from '../packages/sim/spawn';
 import { TriggerQueue } from '../apps/client/play/trigger';
 import { type View } from '../apps/client/render/api';
@@ -12,7 +13,7 @@ import { Discharge } from '../apps/client/render/discharge';
 import { muzzle, strikingPoint } from '../apps/client/render/weapons';
 import { confirmedContacts, surfaceDust } from '../apps/client/render/impacts';
 import { MissionScene } from '../apps/client/render/mission';
-import { regionStyle } from '../apps/client/render/regions';
+import { indoorStyles, regionStyle } from '../apps/client/render/regions';
 import { heartstones } from '../apps/client/render/shrines';
 import { traffic } from '../apps/client/render/square';
 import { type Stage, type Environment } from '../apps/client/render/pipeline';
@@ -25,7 +26,7 @@ import { shoulderFixture } from './art/shoulder';
 type Mission = Extract<View, { mode: 'mission' }>;
 const dt = 1 / 60;
 
-function fixture(weapon = 0) {
+function fixture(weapon = 0, checkRoom = false) {
   const snapshot = combatState();
   snapshot.players.length = 1;
   const player = snapshot.players[0];
@@ -85,14 +86,18 @@ function fixture(weapon = 0) {
       opacity = 1,
       layer = 'opaque',
       joints,
-      _detail,
+      detail,
       _upgrade,
       coverage = 1,
     ) {
-      if (geometry.has(key) && !shapes.has(key)) {
+      if ((geometry.has(key) || (checkRoom && /^(indoor|walls|court)\//.test(key))) && !shapes.has(key)) {
         shapes.add(key);
-        const { vertices, indices } = typeof model === 'function' ? build(model) : model;
+        const { vertices, indices } = typeof model === 'function' ? build(model, detail) : model;
         assert.ok(indices.length > 0 && indices.length % 3 === 0, key);
+        if (key.startsWith('indoor/')) {
+          const limit = env.low ? 32_000 : 64_000;
+          assert.ok(indices.length / 3 <= limit, key + ' exceeded ' + limit + ' triangles');
+        }
         assert.ok(
           vertices.every((v, i) => i % 8 === 6 || Number.isFinite(v)),
           key,
@@ -118,7 +123,7 @@ function fixture(weapon = 0) {
     env.time += dt;
     env.low = !!view.lowEffects;
     env.still = view.reducedMotion;
-    scene.draw(stage, view, env, camera, style);
+    scene.draw(stage, view, env, camera, camera.layout.indoor ? indoorStyles[snapshot.map] : style);
   }
   camera.update(view, 1280, 720, dt);
   return { snapshot, player, hero, view, camera, stage, env, scene, rows, draws, frame };
@@ -844,4 +849,98 @@ await test('An ally, tower and enemy on the lens fade with their attachments wit
   frame();
   assert.ok(draws('weapon/0/0/0').every((r) => r.coverage === 1));
   assert.ok(rows.filter((r) => r.key.startsWith('tower/')).every((r) => r.coverage === 1));
+});
+
+await test('The cloister hides a Heartstone between the camera and hero, but keeps it on the tactical map', () => {
+  const { camera, view, stage, env, rows, snapshot, player } = fixture();
+  snapshot.map = snapshot.config.map = 1;
+  snapshot.config.mode = indoorSiege;
+  const room = layout(1, snapshot.config.seed, 0, indoorSiege);
+  Object.assign(snapshot.objectives[0], room.objectives[0]);
+  Object.assign(player, room.spawn, { x: 0, z: -11.6 });
+  const show = (yaw: number, overhead = false) => {
+    rows.length = 0;
+    camera.update({ ...view, yaw, overhead }, 1280, 720, dt);
+    heartstones(stage, camera, snapshot, env);
+    return rows.some((r) => r.key.startsWith('generated/'));
+  };
+  assert.equal(show(0), false);
+  assert.ok(Math.hypot(camera.eye[0], camera.eye[2] - room.objectives[0].z) > 1.393);
+  assert.equal(show(Math.PI), true);
+  assert.equal(show(0, true), true);
+});
+
+await test('Looking up from a dry bank keeps the shoulder lens above the waterline without blocking aim', () => {
+  const { camera, view, snapshot, player } = fixture();
+  snapshot.map = snapshot.config.map = 6;
+  Object.assign(player, { x: 7, y: 0, z: 4 });
+  camera.update({ ...view, yaw: -0.81, pitch: 0.33, reducedMotion: true }, 1024, 576, dt);
+  const channel = camera.layout.water.find((q) => q.x > 12 && q.z < 2)!;
+  assert.ok(camera.eye[0] > channel.x - channel.w / 2);
+  assert.ok(camera.eye[1] > channel.y + 0.19);
+  assert.equal(camera.lineOfSight({ x: 10, y: 1, z: 2 }, { x: 10, y: 0.1, z: 2 }), true);
+});
+
+await test('Indoor tactical rays reach the visible floor while ordinary sight still hits the roof', () => {
+  const { camera, view, snapshot, player } = fixture();
+  view.overhead = true;
+  const sites = [
+    [0, 14, 2.45],
+    [-7, -11, 2.16],
+    [-7, 6.5, 0.42],
+    [0, -1.7, 0],
+    [0, 42, 0],
+  ];
+  for (const [i, [x, z, y]] of sites.entries()) {
+    const map = i === 4 ? 10 : i;
+    const mode = i === 4 ? 7 : indoorSiege;
+    snapshot.map = snapshot.config.map = map;
+    if (i < 4) {
+      snapshot.config.mode = 0;
+      camera.update(view, 1280, 720, dt);
+      assert.ok(!camera.layout.indoor);
+    }
+    snapshot.config.mode = mode;
+    Object.assign(player, layout(map, snapshot.config.seed, 0, mode).spawn);
+    for (const [w, h] of [
+      [1280, 720],
+      [390, 844],
+    ]) {
+      camera.update(view, w, h, dt);
+      assert.equal(!!camera.layout.indoor, i < 4);
+      const screen = camera.project(x, y, z);
+      assert.ok(screen.visible);
+      const p = camera.aim(screen.x, screen.y);
+      assert.ok(
+        p && p.surface === 'ground' && Math.hypot(p.x - x, p.y - y, p.z - z) < 0.001,
+        'map ' + map + ' ' + JSON.stringify(p),
+      );
+      assert.equal(camera.lineOfSight({ x, y: y + 1, z }, { x, y: 22, z }), false);
+    }
+  }
+});
+
+await test('Every interior draws nonempty geometry at eye level and with its ceiling cut away', () => {
+  for (const [map, site] of indoorMaps.entries()) {
+    for (const low of [false, true]) {
+      const { view, snapshot, player, frame, rows } = fixture(0, true);
+      view.lowEffects = low;
+      snapshot.map = snapshot.config.map = map;
+      snapshot.config.mode = indoorSiege;
+      const room = layout(map, snapshot.config.seed, 0, indoorSiege);
+      Object.assign(player, room.spawn);
+      snapshot.objectives = room.objectives.map((p) => ({ ...snapshot.objectives[0], ...p }));
+      for (const overhead of [false, true]) {
+        view.overhead = overhead;
+        frame();
+        assert.equal(rows.filter((row) => row.key === 'indoor/gate/' + map).length, site.gates);
+        for (const piece of ['shell', 'interior'])
+          assert.ok(
+            rows.some((row) => row.key === 'indoor/' + map + '/' + overhead + '/' + piece),
+            site.name + ' ' + piece,
+          );
+        assert.ok(!rows.some((row) => row.key.startsWith('walls/')));
+      }
+    }
+  }
 });

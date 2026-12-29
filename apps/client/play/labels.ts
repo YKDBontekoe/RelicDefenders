@@ -1,4 +1,5 @@
-import { enemies, facilities, maps, npcs } from '../../../packages/content';
+import { battlefield, enemies, facilities, maps, npcs } from '../../../packages/content';
+import { castle } from '../../../packages/content/castle';
 import { type Point } from '../../../packages/content/layout';
 import { mappedItem, markerFor, dropDistance, trackedLoot } from './lootMap';
 import { tiers } from '../../../packages/progression';
@@ -21,15 +22,23 @@ import {
   training,
   practicingUntil,
 } from './controls';
-import { mapReticle, pathMarkers, reachMarker, towerBadge } from './tacticalMarkers';
+import { gateBadge, mapReticle, pathMarkers, reachMarker, towerBadge } from './tacticalMarkers';
 import { fieldPaths } from './fieldDrawing';
 import { hitFeedback, contact } from './feedback';
 import { drawReticle, shotNumber } from './reticle';
 import { scene } from './prediction';
 import { allyStatus, lowHealth } from './ally';
 import { compass, type Cue } from './compass';
-import { LabelSpace, attentionOrder, combineHit, miniLayout, type FloatHit } from './labelSpace';
-import { touchMini } from './touch';
+import {
+  LabelSpace,
+  gateBadgeDiameter,
+  attentionOrder,
+  radarFrame,
+  combineHit,
+  miniLayout,
+  type FloatHit,
+} from './labelSpace';
+import { touchMapFrame, touchMini } from './touch';
 import { safeInsets, touchUI } from './touchViewport';
 
 const colors = ['#ffd499', '#fd8767', '#70dafe', '#cd9bff', '#c6ff8c'];
@@ -65,7 +74,15 @@ function text(str: string, x: number, y: number, color = cream, size = 14) {
 // Reserve the full label area before drawing. Raise an occluded name by one
 // line at a time so map controls, switches and gates never print into each other.
 const space = new LabelSpace();
-function plate(label: string, x: number, y: number, color: string, size: number, line = '') {
+function plate(
+  label: string,
+  x: number,
+  y: number,
+  color: string,
+  size: number,
+  line = '',
+  gate?: { northbound: boolean; frame?: ReturnType<typeof touchMapFrame> },
+) {
   size = Math.max(size, 12);
   const large = line.length > 0;
   ctx.save();
@@ -76,16 +93,19 @@ function plate(label: string, x: number, y: number, color: string, size: number,
   const h = size * (large ? 3.12 : 1.9);
   x = clamp(x, w / 2 + 6, innerWidth - w / 2 - 6);
   y = Math.min(y, innerHeight - h / 2 - 3);
-  const free = space.place(x, y, w, h, 4 * h);
+  const free = gate ? space.gate(x, y, w, h, gate.northbound, gate.frame) : space.place(x, y, w, h, 4 * h);
   if (free == null) {
     ctx.restore();
     return;
   }
+  const below = free > y;
   y = free;
   const bg = ctx.createLinearGradient(x - w / 2, y, x + w / 2, y);
   bg.addColorStop(0, '#06101c00');
-  bg.addColorStop(0.17, '#08101dba');
-  bg.addColorStop(0.83, '#08101dba');
+  const backing = mapView.peek() ? '#08101de8' : '#08101dba';
+  const fringe = Math.min(0.17, (size * 0.88) / w);
+  bg.addColorStop(fringe, backing);
+  bg.addColorStop(1 - fringe, backing);
   bg.addColorStop(1, '#06101c00');
   ctx.fillStyle = bg;
   ctx.fillRect(x - w / 2, y - h / 2, w, h);
@@ -98,7 +118,7 @@ function plate(label: string, x: number, y: number, color: string, size: number,
     ctx.fillStyle = cream;
     ctx.fillText(line, x, y + size * 0.7);
   }
-  ctx.translate(x, y + h / 2);
+  ctx.translate(x, y + (below ? -h : h) / 2);
   ctx.rotate(Math.PI / 4);
   ctx.fillStyle = color;
   ctx.fillRect(-2, -2, 4, 4);
@@ -184,6 +204,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
       const height = safeInsets.top + (tablet ? 155 + 48 * allies : H <= 334 ? 96 : 120);
       const width = (tablet ? 226 : 180) + (pref.minimapLeft ? safeInsets.right : safeInsets.left);
       space.reserve(pref.minimapLeft ? W - width / 2 : width / 2, height / 2, width, height);
+      space.reserve(cx, cy + radius + 25, radius * 2 + 20, 24);
       space.reserve(80, H - 86 - safeInsets.bottom, 162, 163);
       space.reserve(W - 90, H - 86 - safeInsets.bottom, 180, 163);
     } else space.reserve(statusX, side / 2, statusWidth, side);
@@ -229,7 +250,6 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
       ctx.restore();
     }
     const compact = touchUI.peek() || H < 600;
-    for (const lane of layout.lanes) pathMarkers(ctx, lane, point, compact);
     const ghost = placementPreview();
     const selected = selectTower.peek();
     const scaleAt = (q: Point, a: { x: number }) => Math.abs(r.project(q.x + 1, q.y, q.z).x - a.x);
@@ -290,13 +310,20 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
       '◆ ' +
       (s.objectives.length > 1 ? String.fromCharCode(index + 65) + ' ' : '') +
       (map ? Math.ceil((o.hp / o.maxHp) * 100) + '%' : 'Heartstone · ' + Math.round(dist) + ' m');
-    const mid = space.place(a.x, a.y - 6, (map ? 84 : 165) * unit, Math.max(24, 27 * unit), 30 * unit);
+    const mid = space.objective(a.x, a.y, unit, map);
     if (mid == null) continue;
     text(title, a.x, mid - 5, teal, 15 * unit);
     bar(a.x, mid + 6, 78 * unit, 4 * unit, o.hp / o.maxHp, teal);
   }
   if (hq) {
     const pins = map ? document.querySelectorAll<HTMLElement>('.residentPin') : null;
+    if (map) {
+      const hall = point({ x: 0, y: 0, z: (castle.balcony + castle.foot) / 2 });
+      if (hall.visible) plate('Castle', hall.x, hall.y, gold, 14, 'Indoor siege');
+    } else if (settings.peek().hints && p.z >= castle.hall && p.y < 3 && !pocket.peek()?.prompt) {
+      const crown = point(castle.throne, 3.58);
+      if (crown.visible && crown.depth > 7) plate('Indoor siege', crown.x, crown.y, gold, 14 * unit);
+    }
     for (const [i, q] of layout.npcs.entries()) {
       const a = point(q, map ? 0.6 : [1, 6].includes(i) ? 2.4 : 2.72);
       const pin = pins?.[i];
@@ -306,7 +333,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
         pin.style.top = Math.round(a.y) + 'px';
         continue;
       }
-      if (!a.visible || (!map && (a.depth > 27 || a.depth < 3.6))) continue;
+      if (!a.visible || (!map && (p.z >= castle.hall || a.depth > 27 || a.depth < 3.6))) continue;
       const size = map ? 14 : clamp(20 - a.depth * 0.28, 13, 18) * unit;
       plate(
         map ? facilities[i].name : npcs[i].name,
@@ -322,14 +349,39 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
     const a = point(q, map ? 0.4 : 2.55);
     if (!a.visible) continue;
     if (map || a.depth < 16 || s.phase === 'prep')
-      plate(maps[s.map]?.choices[((s.state >> i) & 1) ^ 1] || 'Switch', a.x, a.y, gold, 13 * unit);
+      plate(
+        battlefield(s.map, s.config.mode)?.choices[((s.state >> i) & 1) ^ 1] || 'Switch',
+        a.x,
+        a.y,
+        gold,
+        13 * unit,
+      );
   }
-  if (s.phase === 'prep' || map)
+  if (s.phase === 'prep' || map) {
+    const frame =
+      map && touchUI.peek() ? touchMapFrame(W, H, safeInsets, building.peek() || !!decor.peek()) : undefined;
+    const pins = layout.lanes.map(([gate]) => point(gate, map ? 0.5 : 4.15));
+    const size = Math.max(12, 14 * unit);
+    const diameter = map ? gateBadgeDiameter(pins, size) : 0;
     for (const [i, lane] of layout.lanes.entries()) {
-      const a = point(lane[0], map ? 0.5 : 4.15);
-      if (a.visible)
-        plate((lane[0].y > 0 ? 'High gate ' : 'Gate ') + (i + 1), a.x, a.y, '#ffb595', 14 * unit);
+      const a = pins[i];
+      if (!a.visible) continue;
+      const northbound = lane[1].z > lane[0].z;
+      if (diameter) {
+        const mid = space.gate(a.x, a.y, diameter, diameter, northbound, frame);
+        if (mid != null) gateBadge(ctx, a.x, mid, diameter / 2 - 1, i + 1, lane[0].y > 0);
+      } else
+        plate(
+          (lane[0].y > 0 ? 'High gate ' : 'Gate ') + (i + 1),
+          a.x,
+          a.y,
+          '#ffb595',
+          size,
+          '',
+          map ? { northbound, frame } : undefined,
+        );
     }
+  }
   const targets = [];
   const selected = locked.peek();
   for (const enemy of s.enemies) {
@@ -463,6 +515,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
       plate('Loot · ' + dropDistance(p, d), a.x, a.y - offset * unit, tier.color, 14 * unit);
     }
   }
+  if (map) pathMarkers(ctx, layout.lanes, point, touchUI.peek() || H < 600, space);
   if (!map && cfg.motionNumbers) {
     for (const hit of hitFeedback.strikes.slice(-10).reverse()) {
       const a = point(hit.point);
@@ -556,6 +609,39 @@ function lootDiamond(x: number, y: number, r: number, c: string, pinned: boolean
   }
   ctx.restore();
 }
+function castleRoute(radar: ReturnType<typeof radarFrame>, yaw: number, outside: boolean) {
+  const { scale, crownZ, icon } = radar;
+  const width = Math.max(3, scale * 3.2);
+  const length = (castle.foot - castle.entry) * scale;
+  ctx.save();
+  ctx.fillStyle = '#ffdb87cb';
+  ctx.fillRect(-width / 2, -castle.foot * scale, width, length);
+  ctx.fillStyle = '#2c68a7';
+  ctx.fillRect(-width * 0.29, -castle.foot * scale, width * 0.58, length);
+  if (outside) {
+    ctx.translate(0, -crownZ * scale);
+    ctx.rotate(yaw);
+    ctx.scale(icon, icon);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#050d1c';
+    ctx.lineWidth = 2.4;
+    ctx.fillStyle = gold;
+    ctx.beginPath();
+    ctx.moveTo(-6, -3.4);
+    ctx.lineTo(-2.2, -0.5);
+    ctx.lineTo(0, -4.5);
+    ctx.lineTo(2.2, -0.5);
+    ctx.lineTo(6, -3.4);
+    ctx.lineTo(4.5, 3.3);
+    ctx.lineTo(-4.5, 3.3);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    ctx.fillStyle = '#b15b2c';
+    ctx.fillRect(-4.5, 1.4, 9, 0.86);
+  }
+  ctx.restore();
+}
 function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrops) {
   const p = localPlayer(s)!,
     l = scene(s),
@@ -591,8 +677,10 @@ function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrop
   ctx.lineWidth = 1.3 * u;
   ctx.stroke();
   ctx.clip();
-  const f = radius / (l.bounds * 1.28);
+  const radar = radarFrame(radius, s.map, l, u);
+  const f = radar.scale;
   ctx.rotate(-p.yaw);
+  if (radar.centerZ) ctx.translate(0, radar.centerZ * f);
   const shore = fieldPaths(l);
   ctx.save();
   ctx.scale(f, f);
@@ -608,6 +696,7 @@ function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrop
     ctx.fillRect((q.x - q.w / 2) * f, (-q.z - q.d / 2) * f, q.w * f, q.d * f);
   }
   for (const q of l.solids) {
+    if ((q.castle && q.y >= 4.3) || (q.indoor && q.kind === 'roof')) continue;
     ctx.fillStyle = q.approach === 'crossing' ? '#ffdabca3' : q.approach ? '#c0886480' : '#b8c7d229';
     ctx.fillRect((q.x - q.w / 2) * f, (-q.z - q.d / 2) * f, q.w * f, q.d * f);
   }
@@ -617,14 +706,33 @@ function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrop
     ctx.lineWidth = 2.3 * u;
     for (const q of path) ctx.lineTo(q.x * f, -q.z * f);
     ctx.stroke();
-    dot(path[0].x * f, -path[0].z * f, 3.8 * u, red, true);
-    if (path[0].y > 0) text('▲', path[0].x * f, -path[0].z * f + 10 * u, cream, 11 * u);
+    const gate = path[0];
+    if (gate.y > 0) {
+      // As on the tactical map, a peak marks a raised gate. Keep it
+      // upright and centered on the breach at every compass heading.
+      ctx.save();
+      ctx.translate(gate.x * f, -gate.z * f);
+      ctx.rotate(p.yaw);
+      ctx.scale(radar.mark, radar.mark);
+      ctx.beginPath();
+      ctx.moveTo(0, -5.8);
+      ctx.lineTo(-5.3, 4);
+      ctx.lineTo(5.3, 4);
+      ctx.closePath();
+      ctx.strokeStyle = '#0c1123';
+      ctx.lineWidth = 1.8;
+      ctx.fillStyle = red;
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    } else dot(gate.x * f, -gate.z * f, 3.8 * radar.mark, red, true);
   }
-  for (const q of l.facilities) {
+  if (s.map === 10) castleRoute(radar, p.yaw, p.z < castle.entry);
+  for (const q of l.npcs) {
     ctx.save();
     ctx.translate(q.x * f, -q.z * f);
     ctx.rotate(Math.PI / 4);
-    dot(0, 0, 3.1 * u, '#f9d999', true);
+    dot(0, 0, 3.1 * radar.mark, '#f9d999', true);
     ctx.restore();
   }
   for (const q of l.switches) dot(q.x * f, -q.z * f, 3.6 * u, gold, true);
@@ -668,5 +776,16 @@ function drawMini(s: Snapshot, w: number, h: number, u: number, drops: RatedDrop
   ctx.fillStyle = 'white';
   ctx.fill();
   ctx.restore();
-  text('N', cx - Math.sin(p.yaw) * (radius - 9), cy - Math.cos(p.yaw) * (radius - 9), gold, 12 * u);
+  // Set north on the rim so it cannot hide a gate on a short approach.
+  const { north, badge } = radar;
+  const x = cx - Math.sin(p.yaw) * north,
+    y = cy - Math.cos(p.yaw) * north;
+  ctx.beginPath();
+  ctx.arc(x, y, badge, 0, 2 * Math.PI);
+  ctx.strokeStyle = '#d5bc8d';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#0c182b';
+  ctx.fill();
+  ctx.stroke();
+  text('N', x, y, gold, 12 * radar.mark);
 }

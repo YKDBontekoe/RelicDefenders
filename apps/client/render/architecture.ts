@@ -1,3 +1,4 @@
+import { castle } from '../../../packages/content/castle';
 import { hasVista } from './vistas';
 import { isTerrace } from './terraces';
 import { landmark } from './districts';
@@ -30,7 +31,7 @@ import {
   blend,
   atan2,
 } from './sculpt';
-import { arc, edge, ink, wood, iron, bolt, ember } from './weapons';
+import { arc, edge, ink, wood, iron, bolt, ember, brass, shield } from './weapons';
 import { lantern, halo, mote } from './ambient';
 import { turret, parapet, pine, oak, banner, boulder, rockSpire } from './landscape';
 import { fir } from './valley';
@@ -73,6 +74,97 @@ export function ogee(s: Sculpt, h: number, r: number, d: number, c: number, trim
     }
   }
 }
+/** Heraldry, lamps and ironwork hang off the fascias, below foot level.
+ * The bridge's top and the path under its centre stay continuous. */
+function bridgeFace(s: Sculpt, r: Region, map: number, long: number, h: number, span: number) {
+  const width = long / span;
+  const forge = map === 5 || map === 8;
+  const court = map === 0 || map === 7;
+  const color = map === 7 ? 0x454694 : r.cloth;
+  if (court || forge) {
+    s.box([0, h - 0.138, 0.079], [long, 0.176, 0.067], forge ? iron : r.roof, Mat.Metal);
+    s.box([0, h - 0.247, 0.113], [long, 0.049, 0.069], r.metal, Mat.Brass);
+    s.box([0, 0.034, 0.119], [long, 0.051, 0.084], r.metal, Mat.Brass);
+  }
+  for (let j = 0; j < span; j++) {
+    const x = (j + 0.5) * width - long / 2;
+    const end = min(j, span - j - 1);
+    if ((court && end === 1) || (map === 2 && end === 0)) {
+      s.rod([x, 0.073, 0.076], [x, 0.038, 0.311], 0.059, iron, Mat.Metal);
+      banner(s, [x, 0.033, 0.304], 0, color, court ? 1.692 : 1.259, 1.12, edge, !!s.detail);
+    } else if (forge) {
+      if (map === 5 && s.detail) {
+        // Copper steam main, clipped to every second crossbeam.
+        const end = x + width * 0.5;
+        s.rod([x - width / 2, -0.164, 0.048], [end, -0.164, 0.048], 0.108, 0xc47643, Mat.Brass, 0.108, 8);
+        for (const offset of [-0.133, 0.133])
+          s.rod(
+            [x + offset - 0.037, -0.164, 0.048],
+            [x + offset + 0.037, -0.164, 0.048],
+            0.15,
+            brass,
+            Mat.Brass,
+            0.15,
+            8,
+          );
+        if (j % 2 === 0) {
+          s.box([end, h * 0.252, 0.174], [0.417, h * 0.925 + 0.295, 0.166], iron, Mat.Metal, 0.044);
+          for (const g of sides) {
+            s.rod(
+              [end, -0.156, 0.191],
+              [end + g * 0.724, h * 0.881, 0.184],
+              0.084,
+              r.metal,
+              Mat.Brass,
+              0.067,
+              4,
+            );
+            bolt(s, [end, h * 0.255 + g * 0.237, 0.26], 0.098, brass);
+          }
+        }
+      }
+      for (const d of sides) {
+        s.box([x + d * width * 0.269, h * 0.48, 0.126], [width * 0.322, 0.089, 0.062], r.light, Mat.Window);
+        s.rod([x, 0.036, 0.088], [x + d * width * 0.447, -0.047, 0.087], 0.052, r.metal, Mat.Metal, 0.039, 4);
+      }
+    } else if (((court && end === 2) || (map === 3 && j % 2 === 0)) && s.detail) {
+      s.rod([x, 0.094, 0.072], [x, -0.083, 0.371], 0.043, iron, Mat.Metal);
+      lantern(s, [x, -0.473, 0.371], r.light, 1.311);
+    }
+    if (court && end < 2 && Math.abs(x) > width * 0.5 && s.detail) {
+      // Short loops of gold cord join the brackets at each abutment.
+      const step = Math.sign(x) * width;
+      const loop: V[] = [];
+      for (let k = 0; k <= 8; k++) loop.push([x - (step * k) / 8, 0.131 - 0.347 * sin((PI * k) / 8), 0.217]);
+      s.line(loop, 0.028, brass, Mat.Brass, 4);
+    }
+  }
+  if (court && long >= 10)
+    s.group(T(0, 0.027, 0.213, 0, 0, 0, 1.478), () => shield(s, r.roof, brass, r.light));
+}
+
+/** A weathered wheel painted onto the mill's starting pier. Keep the
+ * grain and narrow gaps visible through the gaps between spokes. */
+function millMark(s: Sculpt) {
+  const paint = 0xe6bb79;
+  s.ring(O, 1.871, 0.052, paint, Mat.Cloth, 56);
+  s.ring(O, 1.716, 0.108, 0x1e535a, Mat.Cloth, 56);
+  s.ring(O, 1.589, 0.043, paint, Mat.Cloth, 56);
+  s.ring(O, 0.551, 0.096, paint, Mat.Cloth, 28);
+  for (let i = 0; i < 12; i++) {
+    s.group(T(0, 0, 0, (TAU * i) / 12), () => {
+      s.quad([-0.043, 0, 0.549], [-0.077, 0, 1.508], [0.072, 0, 1.508], [0.043, 0, 0.549], paint, Mat.Cloth);
+      s.quad(
+        [-0.094, 0, 2.038],
+        [0, 0, i % 3 ? 2.206 : 2.564],
+        [0.094, 0, 2.038],
+        [0, 0, 1.896],
+        paint,
+        Mat.Cloth,
+      );
+    });
+  }
+}
 function bridge(s: Sculpt, r: Region, w: number, d: number, h: number, map: number) {
   const long = max(w, d),
     wide = min(w, d);
@@ -100,6 +192,20 @@ function bridge(s: Sculpt, r: Region, w: number, d: number, h: number, map: numb
         0.024,
       );
     }
+    // Stagger the joints, then pin each end down with a pair of dogs.
+    if (timber && wide > 3.1 && s.detail) {
+      const rng = random(n * 14);
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5) * spacing - long * 0.5;
+        const seam = wide * (Math.floor(rng() * 5) - 2) * 0.123;
+        s.box([x, h - 0.006, seam], [spacing - 0.041, 0.022, 0.035], 0x352329, Mat.Wood);
+        for (const dir of sides) {
+          const z = seam + dir * 0.125;
+          s.ring([x + dir * 0.058, h + 0.006, z], 0.04, 0.04, iron, Mat.Metal, 6);
+          s.ring([x + dir * 0.058, h + 0.011, z], 0.027, 0.027, 0xe3b980, Mat.Brass, 6);
+        }
+      }
+    }
     const span = Math.ceil(long / 3.5);
     // Alternate decking and tied crossbeams all the way through the section.
     // Keep the passage under the centre open to sight and ranged attacks.
@@ -120,6 +226,23 @@ function bridge(s: Sculpt, r: Region, w: number, d: number, h: number, map: numb
       const z = dir * (wide * 0.5 - 0.096);
       s.box([0, h - 0.151, z], [long, 0.284, 0.221], accent, timber ? Mat.Wood : Mat.Stone, 0.043);
       s.box([0, 0.126, z], [long, 0.172, 0.158], r.metal, Mat.Metal, 0.024);
+      if (long > 8) s.group(T(0, 0, z, dir < 0 ? PI : 0), () => bridgeFace(s, r, map, long, h, span));
+      if (wet) {
+        // Riveted binding straps keep the board ends distinct from water.
+        const lip = dir * (wide * 0.5 - 0.341);
+        s.box([0, h - 0.016, lip], [long, 0.047, 0.228], iron, Mat.Metal);
+        s.box([0, h + 0.007, lip - dir * 0.144], [long, 0.009, 0.044], brass, Mat.Brass);
+        if (s.detail)
+          for (let i = 0; i < n; i++)
+            s.cylinder(
+              [(i + 0.5) * spacing - long * 0.5, h + 0.017, lip],
+              0.062,
+              0.027,
+              r.metal,
+              Mat.Brass,
+              6,
+            );
+      }
       if (!timber && (map === 0 || map === 5 || map === 7)) {
         const half = long * 0.5;
         const sections = Math.round(half * 2.35);
@@ -179,7 +302,7 @@ function bridge(s: Sculpt, r: Region, w: number, d: number, h: number, map: numb
         s.group(T(x, h * 0.5, z + dir * 0.224, 0, 0, 0.785), () =>
           s.box(O, [0.128, 0.128, 0.097], wet ? arc : r.light, Mat.Crystal, 0.012),
         );
-        if ((j + 1) % 3 === 1 && dir < 0)
+        if (j % 3 === 0 && dir < 0 && ![0, 2, 5, 7].includes(map))
           banner(s, [x, 0.096, z + dir * 0.21], PI, r.cloth, 0.83, 0.562, r.metal, false);
       }
       if ([1, 4, 6, 8, 9].includes(map)) {
@@ -464,7 +587,7 @@ export function structures(s: Sculpt, scene: Layout, r: Region, map: number, ove
   for (const obj of scene.solids) {
     if (obj.kind === 'lift') continue; // Each moving cage has a separate transform.
     if (isTerrace(obj)) continue; // The courtyard draws these with the paving.
-    if (obj.alcove) continue; // Workshop walls and posts are built with their interiors.
+    if (obj.alcove || obj.castle || obj.indoor) continue; // Workshop walls and posts are built with their interiors.
     const { kind, x, y, z, w, h, d } = obj;
     if (overhead && (kind === 'roof' || (kind === 'bridge' && !obj.approach))) continue;
     s.group(T(x, y, z), () => {
@@ -474,8 +597,11 @@ export function structures(s: Sculpt, scene: Layout, r: Region, map: number, ove
       else if (obj.approach === 'steps') stairway(s, r, obj);
       else if (obj.approach === 'crossing') causeway(s, r, obj, map);
       else if (kind === 'ramp') rising(s, r, w, h, d, map);
-      else if (kind === 'bridge') bridge(s, r, w, d, h, map);
-      else if (kind === 'ice') ice(s, w, h, d);
+      else if (kind === 'bridge') {
+        bridge(s, r, w, d, h, map);
+        if (map === 2 && x === scene.spawn.x && z === scene.spawn.z)
+          s.group(T(0, h + 0.016, 0), () => millMark(s));
+      } else if (kind === 'ice') ice(s, w, h, d);
       else masonry(s, r, w, d, h, kind, map);
     });
   }
@@ -542,13 +668,13 @@ export function keepGate(s: Sculpt, r: Region, corrupt = true, mobile = false) {
 /** A clear line between playable terrain and backdrop. Sightlines to each
  * spawn socket are cut out before the four wall courses are built. */
 export function boundary(stage: Stage, r: Region, scene: Layout, map: number, low = false, overhead = false) {
-  const extent = scene.bounds;
+  const extent = map === 10 ? castle.court : scene.bounds;
   const key = 'border/' + map + '/' + r.roof + '/' + overhead;
   const gates = scene.lanes.map((route) => point(route[0]));
   stage.draw(
     key,
     (s) => {
-      if (scene.cutouts.length) return shoreline(s, r, scene, map, overhead);
+      if (map !== 10 && scene.cutouts.length) return shoreline(s, r, scene, map, overhead);
       const rng = random(33 + map);
       for (let i = 0; i < 4; i++) {
         const yaw = (PI * i) / 2;
@@ -559,6 +685,7 @@ export function boundary(stage: Stage, r: Region, scene: Layout, map: number, lo
               .filter(([, z]) => abs(z + extent) < 0.014)
               .map(([x]) => x)
               .sort((a, b) => a - b);
+            if (map === 10 && i === 2) gatesHere.push(0);
             const open = map === 3 || map === 6 || map === 9;
             const short = map === 1 || map === 5 || map === 7;
             const h = open ? 0.726 : short ? 1.833 : map === 10 ? 3.94 : 2.665;
@@ -584,7 +711,10 @@ export function boundary(stage: Stage, r: Region, scene: Layout, map: number, lo
                   }
                   if (j > 0 && (map === 0 || map === 4 || map === 10)) {
                     const tx = x + (size * j) / n;
-                    s.group(T(tx, 0, -1.944), () => turret(s, r, h + 2.93 + 2 * rng(), 1.486, true));
+                    const height = h + 2.93 + 2 * rng();
+                    // The gatehouse replaces the pair of small north towers.
+                    if (map !== 10 || i !== 2 || abs(tx) > 9)
+                      s.group(T(tx, 0, -1.944), () => turret(s, r, height, 1.486, true));
                   }
                   if (!open && w > 4.35) {
                     for (const side of sides) {
@@ -669,7 +799,10 @@ export function boundary(stage: Stage, r: Region, scene: Layout, map: number, lo
           const n = low ? 14 : 27;
           for (let i = 0; i < n; i++) {
             const x = extent * (((i + rng()) / n) * 2.15 - 1.08);
-            const z = -extent - 3.882 - rng() * 8.776;
+            // North of the courtyard the new hall occupies the former treeline.
+            const bank =
+              map === 10 && side === 2 && abs(x) < castle.halfWidth + 7 ? castle.north + 2 : extent;
+            const z = -bank - 3.882 - rng() * 8.776;
             const h = 3.63 + rng() * 7.68;
             const fern = blend(r.tree, r.leaves, 0.621 * rng());
             s.group(T(x, -1.68, z, TAU * rng()), () => {

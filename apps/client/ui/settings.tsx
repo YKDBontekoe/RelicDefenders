@@ -377,8 +377,12 @@ const tips = (touch: boolean) => [
     'Recruit up to four active heroes. Switch in preparation or every 30 seconds in combat. Each gets XP and recovers while off the field. A tower keeps the stats of the hero who built it.',
   ],
   [
+    'Try a shorter defense',
+    'Choose Indoor siege under Play. Scout the gates and try the switch before you fight. All four rooms open immediately. The regional boss arrives on wave four. Wins count toward indoor best times.',
+  ],
+  [
     'Grow your fortress',
-    'Train with any enemy in headquarters. Restore rooms to unlock discounts and space. Find gear in the world map’s Loot tab and search the Codex for its source.',
+    'In Headquarters, walk beneath the clock and through the Armory to the throne hall. Interact at the throne to plan an indoor siege. Take either staircase to the roof. Train with any enemy in the yard. Restore rooms to unlock discounts and space. Find gear in the world map’s Loot tab and search the Codex for its source.',
   ],
 ];
 const touchGuide = [

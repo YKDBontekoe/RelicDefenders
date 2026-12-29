@@ -1,5 +1,7 @@
 import { random } from './random';
 import { npcs } from './npcs';
+import { indoorSiege, indoorSites } from './indoor';
+export { indoorSiege } from './indoor';
 export { npcs, type Npc, type Topic } from './npcs';
 
 export const elements = [
@@ -625,6 +627,17 @@ export const maps = [
     ['Dawn', 'Dusk'],
   ),
 ];
+/** Interior and outdoor battles in a region share a boss and rewards.
+ * The parent map index stays stable in equipment and campaign records. */
+export const indoorMaps = indoorSites.map((site, id) => ({
+  ...maps[id],
+  ...site,
+  size: 'Small' as const,
+  waves: 4,
+}));
+export function battlefield(map: number, mode: number) {
+  return mode === indoorSiege ? indoorMaps[map] : maps[map];
+}
 function activity(name: string, description: string, duration: string, min = 1, max = 4, risk = false) {
   return { name, description, duration, min, max, risk };
 }
@@ -663,6 +676,11 @@ export const modes = [
     'Unlimited',
     1,
     8,
+  ),
+  activity(
+    'Indoor siege',
+    'Hold a compact stronghold for four waves and defeat its regional boss.',
+    '5–8 min',
   ),
 ];
 export const difficulties = [
@@ -724,8 +742,9 @@ export function validateContent() {
     npcs,
     elements,
     modifiers,
+    indoorMaps,
   ];
-  const counts = [6, 15, 24, 30, 15, 20, 10, 8, 12, 12, 5, 6];
+  const counts = [6, 15, 24, 30, 15, 20, 10, 9, 12, 12, 5, 6, 4];
   for (const [index, table] of tables.entries()) {
     if (table.length !== counts[index] || new Set(table.map((x) => x.name)).size !== table.length)
       throw Error('Invalid catalog ' + index);
@@ -746,7 +765,8 @@ export function validateContent() {
   for (const entry of [...weapons, ...defenses, ...abilities, ...pets]) {
     if (!elements[entry.element]) throw Error('Element mismatch for ' + entry.name);
   }
-  for (const m of maps) if (m.roster.some((k) => !enemies[k])) throw Error('Unknown enemy in ' + m.name);
+  for (const m of [...maps, ...indoorMaps])
+    if (m.roster.some((k) => !enemies[k])) throw Error('Unknown enemy in ' + m.name);
   for (const d of defenses)
     if (d.cost < 1 || d.du < 1 || d.range <= 0 || d.interval <= 0) throw Error('Invalid defense ' + d.name);
 }

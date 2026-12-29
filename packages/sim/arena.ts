@@ -1,6 +1,6 @@
 import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
-import { daily, defenses, enemies, featured, maps, modes } from '../content';
+import { battlefield, daily, defenses, enemies, featured, maps, modes } from '../content';
 import { layout, openingState, type Layout, type Point } from '../content/layout';
 import { random } from '../content/random';
 import { buildPrice } from './build';
@@ -294,7 +294,7 @@ export const wavesFor = (map: number, mode: number) =>
         ? 9
         : mode === 4
           ? 15
-          : maps[map].waves;
+          : battlefield(map, mode).waves;
 
 /** Mutable per-room state. Public Snapshot contains only view objects and never owner links. */
 export class Arena {
@@ -337,7 +337,7 @@ export class Arena {
     this.featured = config.map === featured(day);
     this.roll = random(config.seed);
     const state = openingState(config.map);
-    this.scene = layout(config.map, config.seed, state);
+    this.scene = layout(config.map, config.seed, state, this.mode);
     this.physics = new Geometry(this.scene);
     this.nav = new Navigation(this.scene);
     this.world = {
@@ -384,7 +384,7 @@ export class Arena {
   }
   newGeometry() {
     this.physics.free();
-    this.scene = layout(this.world.map, this.config.seed, this.world.state);
+    this.scene = layout(this.world.map, this.config.seed, this.world.state, this.mode);
     this.physics = new Geometry(this.scene);
     this.nav = new Navigation(this.scene);
   }

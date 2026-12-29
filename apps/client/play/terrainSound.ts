@@ -38,7 +38,7 @@ export function switchSounds(listener: Player, old: Snapshot, s: Snapshot, area:
   if (s.map === 8) {
     for (const q of area.solids) if (q.kind === 'lift') anchors.push({ x: q.x, y: q.y + q.h, z: q.z });
   } else {
-    const before = layout(s.map, s.config.seed, old.state);
+    const before = layout(s.map, s.config.seed, old.state, s.config.mode);
     for (const { prior, current } of displacements(before, area)) {
       const q = current ?? prior!;
       anchors.push({ x: q.x, y: floorAt(q, q.x, q.z), z: q.z });

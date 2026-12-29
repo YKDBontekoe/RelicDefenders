@@ -138,6 +138,10 @@ export function go(next: Screen, reset = false) {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   page.value = next;
 }
+export function openMap(map: number, mode = 0) {
+  destination.value = { ...destination.peek(), mode, map, modifiers: [] };
+  go('world');
+}
 export function back() {
   if (dialog.peek()) {
     dialog.value = undefined;

@@ -368,7 +368,7 @@ export function castle(s: Sculpt, r: Region, seed = 1, crystal = true) {
 /** A continuous ridgeline fills the horizon at every heading. Facets are
  * shaped by the same ridge samples at each elevation, with wind-carved
  * saddles, darker folds below and exposed snow around the highest peaks. */
-function alpineRange(s: Sculpt, r: Region, map: number, b: number) {
+export function alpineRange(s: Sculpt, r: Region, map: number, b: number) {
   const rand = random(0x71bc + map);
   const rock = blend(r.roof, 0x44496e, 0.637);
   const frost = map === 4 || map === 6;
@@ -408,7 +408,7 @@ function alpineRange(s: Sculpt, r: Region, map: number, b: number) {
           y = rows[a][next],
           z = rows[a + 1][j],
           q = rows[a + 1][next];
-        const ice = summit * (a === 3 ? 0.869 : a === 2 ? 0.172 : 0);
+        const ice = summit * (a === 3 ? 0.931 : a === 2 ? (frost ? 0.31 : 0.172) : 0);
         const c = blend(tint(base, 0.583 + 0.188 * a), tint(snow, 0.73 + f * 0.23), ice);
         s.tri(x, y, z, c, Mat.Distant);
         s.tri(y, q, z, tint(c, 0.741 + folds[next] * 0.416), Mat.Distant);
@@ -450,13 +450,15 @@ export function horizon(stage: Stage, r: Region, map: number, b: number, camp = 
     1,
     'backdrop',
   );
-  if (camp || ![3, 5, 7, 9].includes(map)) {
-    const d = camp ? 51 : b + 32;
-    const x = camp ? -2 : map === 0 ? 0 : -0.352 * d;
+  if (camp || map === 0 || map === 10) {
+    // At Emberfall the elevated north gate hides a small keep directly
+    // behind it. Offset the citadel to the east of the portal silhouette.
+    const d = camp ? 51 : b + 23;
+    const x = camp ? -2 : map === 0 ? 18.9 : -0.446 * d;
     stage.draw(
       prefix + 'castle',
       (s) => castle(s, r, map),
-      T(x, camp ? -1 : 3.74, d, 0.455, 0, 0, camp ? 0.821 : 1),
+      T(x, camp ? -1 : 5.193, d, 0.455, 0, 0, camp ? 0.821 : map === 0 ? 2.094 : 1.17),
       0xffffff,
       1,
       'backdrop',

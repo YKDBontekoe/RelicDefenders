@@ -35,6 +35,12 @@ import { gulls } from './coast';
 import { millChannels } from './mill';
 import { approachHeight, innerBounds } from '../../../packages/content/layout';
 
+/** Cogs are modelled on the Y axis. Pitch the axle into its socket
+ * before applying the spin, so the teeth stay in one plane. */
+export function gearFrame(p: V, yaw: number, turn: number) {
+  return multiply(T(...p, yaw, 0, turn), T(0, 0, 0, 0, PI / 2));
+}
+
 export function wheel(s: Sculpt, c = wood, metal = brass, detail = true) {
   for (const d of sides) {
     s.group(T(0, 0, d * 0.383, 0, PI * 0.5), () => {
@@ -180,27 +186,56 @@ export function windmill(s: Sculpt, c = 0xf5c775) {
   for (let i = 0; i < 4; i++) {
     s.group(T(0, 0, 0, 0, 0, i * PI * 0.5), () => {
       s.rod(O, [0, 3.385, 0], 0.098, wood, Mat.Wood, 0.06, 7);
-      s.quad(
-        [0.106, 0.738, 0],
-        [0.096, 3.317, 0],
-        [0.829, 3.211, 0.148],
-        [0.397, 1.014, 0.146],
-        c,
-        Mat.Cloth,
-      );
-      s.quad(
-        [0.113, 2.63, 0.133],
-        [0.141, 2.869, 0.118],
-        [0.736, 2.798, 0.179],
-        [0.702, 2.546, 0.188],
-        0x275f69,
-        Mat.Cloth,
-      );
-      s.rod([0, 3.331, 0], [0.891, 3.181, 0.194], 0.042, wood, Mat.Wood, 0.042, 6);
+      // Keep every hem, seam and compass rose on the same bowed sail.
+      const sheet = (u: number, v: number): V => [
+        0.051 + u * (0.532 + 0.657 * v),
+        0.716 + 2.598 * v + u * (0.184 - 0.315 * v),
+        u * 0.184 + 0.133 * sin(PI * u) * (0.843 + 0.142 * sin(3 * TAU * v)),
+      ];
+      const ink = 0x116c85,
+        coral = 0xe15033;
+      const band = (a: number, b: number, color: number) => {
+        s.patch(
+          s.detail ? 6 : 4,
+          Math.ceil((b - a) * 12),
+          (u, v) => sheet(u, a + (b - a) * v),
+          (u) => tint(color, 1.034 - 0.141 * u),
+          Mat.Canvas,
+        );
+      };
+      band(0, 0.1, coral);
+      band(0.1, 0.73, c);
+      band(0.73, 0.822, ink);
+      band(0.822, 0.9, c);
+      band(0.9, 1, coral);
+      const mark = (u: number, v: number, depth: number): V => sum(sheet(u, v), [0, 0, depth]);
+      const center = mark(0.52, 0.501, 0.027);
+      const star = (j: number) => {
+        const a = (PI * j) / 4,
+          reach = j % 2 ? 0.377 : 1;
+        return mark(0.52 + 0.358 * cos(a) * reach, 0.501 + 0.151 * sin(a) * reach, 0.026);
+      };
+      for (let j = 0; j < 8; j++) s.tri(center, star(j), star(j + 1), ink, Mat.Canvas);
+      for (const v of [0, 1 / 3, 2 / 3, 1]) {
+        const end = sheet(1, v);
+        s.rod([0, sheet(0, v)[1], -0.035], end, v === 1 ? 0.053 : 0.034, wood, Mat.Wood, 0.028, 5);
+        if (s.detail)
+          s.line(
+            Array.from({ length: 5 }, (_, k) => mark(k * 0.25, v, 0.018)),
+            0.016,
+            0xe5ac5c,
+            Mat.Wood,
+            4,
+          );
+      }
+      s.rod(sheet(1, 0), sheet(1, 1), 0.027, brass, Mat.Brass, 0.033, 5);
+      for (const y of [0.301, 0.663, 3.257]) s.cylinder([0, y, 0], 0.106, 0.084, brass, Mat.Brass, 7);
     });
   }
   s.rod([0, 0, -0.64], [0, 0, 0.317], 0.238, brass, Mat.Brass, 0.213, 10);
-  s.oval([0, 0, 0.319], [0.191, 0.191, 0.177], arc, Mat.Crystal, 8, 6);
+  s.rod([0, 0, 0.187], [0, 0, 0.276], 0.423, 0x27656a, Mat.Metal, 0.38, 12);
+  s.rod([0, 0, 0.26], [0, 0, 0.34], 0.372, brass, Mat.Brass, 0.298, 12);
+  s.oval([0, 0, 0.356], [0.231, 0.231, 0.177], arc, Mat.Crystal, 8, 6);
 }
 export function chain(s: Sculpt, a: V, b: V, width: number, c = steel, links = 0) {
   const n = links || Math.max(4, Math.floor(hypot(...sub(a, b)) / (width * 2.941)));
@@ -303,6 +338,24 @@ export function frostRidge(s: Sculpt, b: number) {
   }
 }
 
+// Painted steel lips distinguish the foundry channels from ordinary plate
+// seams, even after the flood has turned the molten side blue.
+function furnaceLip(s: Sculpt) {
+  s.box([0, 0.027, 0], [4.12, 0.024, 0.354], 0x29354a, Mat.Metal);
+  for (let i = 0; i < 7; i++) {
+    const x = i * 0.527 - 1.583;
+    s.quad(
+      [x - 0.238, 0.044, -0.131],
+      [x - 0.027, 0.044, 0.131],
+      [x + 0.238, 0.044, 0.131],
+      [x + 0.027, 0.044, -0.131],
+      0xffb33e,
+      Mat.Paint,
+    );
+  }
+  for (const d of sides) s.cylinder([d * 1.939, 0.043, 0], 0.066, 0.018, steel, Mat.Metal, 6);
+}
+
 /** Map-specific backdrop and animated mechanics use the simulation state bits.
  * Nothing here is an extra solid inside the build volume. */
 export function machines(
@@ -320,7 +373,8 @@ export function machines(
     t = e.time;
   const state = snap.state,
     side = state & 1 ? 1 : -1;
-  if (map === 10) return;
+  // Prism Crypt uses the regional cart tracks without the open-pit rig.
+  if (map === 10 || (layout.indoor && map !== 3)) return;
   const key = 'mechanic/' + map + '/' + state;
   const fixed = 'mechanic/' + map;
   const low = e.low ? 0 : 1;
@@ -542,7 +596,7 @@ export function machines(
     return;
   }
   if (map === 3) {
-    if (!overhead)
+    if (!overhead && !layout.indoor)
       stage.draw(
         'ore crane',
         (s) => {
@@ -581,7 +635,7 @@ export function machines(
         s.box([x, 0.074, 20.795], [2.319, 0.153, 0.351], brass, Mat.Brass, 0.066);
       }
     });
-    if (!overhead)
+    if (!overhead && !layout.indoor)
       stage.draw(
         fixed + 'quarry',
         (s) => {
@@ -622,6 +676,7 @@ export function machines(
       (f) => f.kind === 'strike' && f.to && abs(abs(f.x) - 10) < 0.11 && f.to.z === -12,
     );
     for (const d of sides) {
+      if (layout.indoor && (!event || d !== Math.sign(event.x))) continue;
       const fraction =
         event && d === Math.sign(event.x)
           ? clamp((snap.tick - event.start) / max(1, event.end - event.start))
@@ -668,13 +723,13 @@ export function machines(
       stage.draw(
         'smelter cogs',
         (s) => cog(s, O, 1.52, r.metal, 20, 0.41),
-        T(0, 6.596, 4.76, 0, PI / 2, t * 0.272),
+        gearFrame([0, 6.596, 4.76], 0, t * 0.272),
       );
       for (const k of sides) {
         stage.draw(
           'smelter valve',
           (s) => cog(s, O, 0.692, r.trim, 9, 0.339),
-          T(k * 2.01, 6.748, 4.791, 0, PI / 2, -t * 0.592),
+          gearFrame([k * 2.01, 6.748, 4.791], 0, (-t * 0.272 * 20) / 9),
         );
         halo(stage, camera, [k * 2.26, 2.64, 4.731], 3.71, 0xff6826, 0.272);
       }
@@ -686,6 +741,8 @@ export function machines(
         const heat = cooled ? Mat.Water : Mat.Lava;
         for (const z of [-8.79, 4.889]) {
           s.box([d * 18.876, 0.018, z], [28.351, 0.013, 0.969], c, heat);
+          for (const x of [6.821, 15.032, 23.243, 30.923])
+            s.group(T(d * x, 0, z + Math.sign(z) * 0.746, d > 0 ? 0 : PI), () => furnaceLip(s));
           for (const q of sides)
             s.box([d * 18.876, 0.025, z + q * 0.501], [28.431, 0.079, 0.119], iron, Mat.Metal, 0.021);
           for (let i = 0; i < 31; i++) {
@@ -694,6 +751,11 @@ export function machines(
           }
         }
         s.box([d * 5.172, 0.017, 2], [0.668, 0.011, 21.426], c, heat);
+        for (const z of [-6.171, 1.959, 9.725]) {
+          s.group(T(d * 4.653, 0, z, (d * PI) / 2), () => furnaceLip(s));
+          for (let j = 0; j < 4; j++)
+            s.box([d * 5.172, 0.043, z - 1.369 + j * 0.913], [0.786, 0.041, 0.088], iron, Mat.Metal);
+        }
         s.box([d * 31.37, 0.018, 0], [0.445, 0.019, 29.469], c, heat);
       }
     });
@@ -774,7 +836,7 @@ export function machines(
         const scale = mast.x === 0 ? 1.241 : 0.928;
         stage.draw(
           'crown sails',
-          (s) => windmill(s, 0xffe6aa),
+          (s) => windmill(s, 0xfff0cc),
           T(mast.x, mast.h - 1.15, mast.z - mast.d * 0.5 - 0.349, PI, 0, t * 0.811 + mast.x + 0.471, scale),
         );
       }

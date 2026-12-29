@@ -31,7 +31,7 @@ import { lantern, halo, mote, contact } from './ambient';
 const flora = [0xffba57, 0xff8167, 0xf5ebca, 0x9dabf7, 0xe99bda, 0xffec72];
 /** A folded leaf has a midrib and two faces. Both halves sample the same
  * wind at their shared edge. Stems and petals are part of the same mesh. */
-function leaf(s: Sculpt, p: V, to: V, lift: number, w: number, c: number, mat: Material = Mat.Leaf) {
+export function leaf(s: Sculpt, p: V, to: V, lift: number, w: number, c: number, mat: Material = Mat.Leaf) {
   const v = sub(to, p),
     length = Math.max(0.001, hypot(v[0], v[2]));
   const mid = sum(lerp(p, to, 0.54), [0, lift, 0]);
@@ -44,7 +44,7 @@ function leaf(s: Sculpt, p: V, to: V, lift: number, w: number, c: number, mat: M
   s.tri(mid, to, left, c, mat);
   s.tri(mid, right, to, tint(c, 1.176), mat);
 }
-function lily(s: Sculpt, p: V, rad: number, c: number, n = 5) {
+export function lily(s: Sculpt, p: V, rad: number, c: number, n = 5) {
   const h = rad * 0.462;
   s.oval(p, [rad * 0.35, h * 0.73, rad * 0.35], 0xffc64a, Mat.Leaf, 5, 3);
   for (let i = 0; i < n; i++) {
@@ -52,7 +52,7 @@ function lily(s: Sculpt, p: V, rad: number, c: number, n = 5) {
     leaf(s, p, sum(p, [sin(a) * rad, h * (0.78 + 0.367 * cos(i)), cos(a) * rad]), -h * 0.311, rad * 0.428, c);
   }
 }
-function peonies(s: Sculpt, seed: number) {
+export function peonies(s: Sculpt, seed: number) {
   const rng = random(seed * 7 + 125);
   const c = [0x6a9c48, 0x3f9158, 0x658842, 0x6a9c56][seed % 4],
     flower = flora[seed % flora.length];
@@ -373,7 +373,87 @@ function wistaria(stage: Stage, lens: Director, e: Environment, r: Region, x: nu
 
 /** Narrow rills ring the plaza, leaving all four crossings at path height.
  * Ground coverage remains terrain, blossoms and petals never receive stamps. */
+// Span from the wisteria boughs to the corner posts of the side halls.
+// The central sight line from the arrival bridge to the clock stays clear.
+function garland(s: Sculpt, span: number, count: number) {
+  const rope = (t: number): V => [span * t, 0.435 * t - 3.59 * t * (1 - t), 0];
+  for (let i = 0; i < count; i++) {
+    const a = rope(i / count),
+      b = rope((i + 1) / count);
+    s.rod(a, b, 0.021, 0x60352a, Mat.Wood, 0.021, 4);
+    if (i === 0 || i === count - 1) continue;
+    const p = lerp(a, b, 0.5);
+    if (i % 3 === 1) {
+      s.rod(p, sum(p, [0, -0.244, 0]), 0.019, brass, Mat.Brass, 0.023, 4);
+      s.lathe(
+        p,
+        [
+          [-0.571, 0.066],
+          [-0.508, 0.142],
+          [-0.306, 0.157],
+          [-0.224, 0.091],
+        ],
+        0xe88b26,
+        Mat.Window,
+        7,
+        false,
+        true,
+        0xffd988,
+      );
+      for (const y of [-0.559, -0.244]) s.cylinder(sum(p, [0, y, 0]), 0.122, 0.063, brass, Mat.Brass, 7);
+    } else {
+      const top = lerp(a, b, 0.108),
+        end = lerp(a, b, 0.892);
+      const tip = sum(p, [0, i % 2 ? -0.567 : -0.476, 0.078]);
+      const c = [0xbd3742, 0x236e83, 0x345692, 0xd78c37][i % 4];
+      const l = lerp(top, tip, 0.618),
+        r = lerp(end, tip, 0.618);
+      const u = lerp(top, tip, 0.707),
+        v = lerp(end, tip, 0.707);
+      s.quad(top, end, r, l, c, Mat.Cloth);
+      s.quad(l, r, v, u, 0xffdf96, Mat.Cloth);
+      s.tri(u, v, tip, c, Mat.Cloth);
+    }
+  }
+}
+
+function festivities(stage: Stage, low: boolean) {
+  for (const x of sides)
+    for (const z of sides) {
+      for (const [dx, dz, count] of [
+        [13.53, -0.62, 18],
+        [4.45, 8.48, 12],
+      ]) {
+        stage.draw(
+          'garden/garland/' + count,
+          (s) => garland(s, hypot(dx, dz), count),
+          T(4.44 * x, 3.98, 9.51 * z, -Math.atan2(z * dz, x * dx)),
+          0xffffff,
+          1,
+          'opaque',
+          undefined,
+          low ? 0 : 1,
+        );
+      }
+    }
+  for (const side of sides)
+    for (let j = 0; j < 5; j++) {
+      const seed = j % 3;
+      stage.draw(
+        'garden/border/' + seed,
+        (s) => peonies(s, seed),
+        T(side * (2.44 + j * 0.633), 0.018, 17.386 + 0.26 * sin(j * 1.754), j, 0, 0, 0.84 + 0.102 * j),
+        0xffffff,
+        1,
+        'opaque',
+        undefined,
+        0,
+      );
+    }
+}
+
 export function gardens(stage: Stage, lens: Director, e: Environment, r: Region, overhead: boolean) {
+  if (!overhead) festivities(stage, e.low);
   for (let i = 0; i < 4; i++) {
     const yaw = (i * PI) / 2;
     const root = T(0, 0, 0, yaw);

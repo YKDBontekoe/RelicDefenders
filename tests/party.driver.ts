@@ -23,7 +23,7 @@ const offsets = [
 export async function defend(party: Bot[]) {
   const count = party.length,
     s = party[0].s!,
-    scene = layout(s.map, s.config.seed, s.state);
+    scene = layout(s.map, s.config.seed, s.state, s.config.mode);
   let du = s.du;
   for (const [index, [x, z]] of offsets.entries()) {
     const i = index % count;

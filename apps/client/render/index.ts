@@ -1,7 +1,7 @@
 import type { Renderer, View } from './api';
 import { Director } from './camera';
 import { makePipeline, DAY, type Environment } from './pipeline';
-import { CAMP, NIGHT, regionStyle } from './regions';
+import { CAMP, NIGHT, indoorStyles, regionStyle } from './regions';
 import { showCamp, showWorld, showHero, showTitle } from './menus';
 import { MissionScene } from './mission';
 import { clamp } from './sculpt';
@@ -24,15 +24,16 @@ export async function createRenderer(
     time = 0,
     dead = false;
   const frame = (view: View) => {
-    if (dead) return;
+    if (dead) return false;
     const now = performance.now(),
       dt = clamp((now - last) * 0.001, 0.0001, 0.075);
     last = now;
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    if (!w || !h) return;
+    if (!w || !h) return false;
     if (!view.reducedMotion) time += dt;
     camera.update(view, w, h, dt);
+    if (stage.pending) return false;
     const low = !!view.lowEffects;
     const menu = view.mode !== 'mission';
     const portrait = menu || camera.dialogueBlend > 0.019;
@@ -46,7 +47,12 @@ export async function createRenderer(
       low,
       multisample,
     );
-    const style = view.mode === 'mission' ? regionStyle(view.snapshot.map, view.home) : undefined;
+    const style =
+      view.mode === 'mission'
+        ? camera.layout.indoor
+          ? indoorStyles[view.snapshot.map]
+          : regionStyle(view.snapshot.map, view.home)
+        : undefined;
     const mood =
       (view.mode === 'mission' && view.overhead) || (view.mode === 'world' && view.scout !== undefined)
         ? {
@@ -88,6 +94,7 @@ export async function createRenderer(
     else if (view.mode === 'world') showWorld(stage, view, env, camera);
     else showHero(stage, view, env, camera);
     stage.submit();
+    return true;
   };
   return {
     multisample,

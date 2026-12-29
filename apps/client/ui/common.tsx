@@ -4,7 +4,15 @@ import { Preview } from './preview';
 import { cancelKey } from '../settings';
 import { ChevronLeft, ChevronRight, Coins, LockKeyhole, Settings, Star, Users, X } from 'lucide-preact';
 import { currencies, CurrencyMark } from './insignia';
-import { abilities, classes, defenses, elements, pets, weapons } from '../../../packages/content';
+import {
+  abilities,
+  classes,
+  defenses,
+  elements,
+  indoorSiege,
+  pets,
+  weapons,
+} from '../../../packages/content';
 import {
   affixText,
   baseStats,
@@ -119,7 +127,11 @@ export const iconMaps = {
   abilities: [5, 6],
   defenses: [4, 6],
   lands: [2, 5],
+  interiors: [2, 2],
 };
+export function RegionArt({ map, mode, size }: { map: number; mode: number; size?: number }) {
+  return <Art sheet={mode === indoorSiege ? 'interiors' : 'lands'} n={map} size={size} />;
+}
 export function Art({
   sheet,
   n,
@@ -142,13 +154,13 @@ export function Art({
   };
   // Region cards have different aspect ratios. Crop the selected cell inside a
   // cover-sized frame so resizing a panel can never expose its neighboring cell.
-  const cover = sheet === 'lands';
+  const cover = sheet === 'lands' || sheet === 'interiors';
   return (
     <span
       role={title ? 'img' : undefined}
       aria-label={title}
       title={title}
-      class={'art ' + sheet + ' ' + cls}
+      class={'art ' + sheet + (sheet === 'interiors' ? ' lands ' : ' ') + cls}
       style={{
         width: size ? size + 'px' : undefined,
         height: size ? size + 'px' : undefined,

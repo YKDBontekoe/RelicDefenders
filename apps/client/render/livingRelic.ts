@@ -10,8 +10,9 @@ import { arc, brass, cream } from './weapons';
 export function livingRelic(stage: Stage, lens: Director, e: Environment, near: number) {
   const t = e.time;
   const tide = near * (0.5 + 0.5 * sin(t * 2.7));
-  const scale = 1.38;
-  const h = 3.97 + 0.17 * tide;
+  // Leave the north gate and its working clock visible on arrival.
+  const scale = 1.036;
+  const h = 7.242 + 0.17 * tide;
   const p: V = [0, h + scale * lift(t), 0];
   const d = hypot(...sub(lens.eye, p));
   if (d < 1.517) return;
@@ -63,7 +64,7 @@ export function livingRelic(stage: Stage, lens: Director, e: Environment, near: 
           (u, v) => {
             const r = 0.13 + 0.74 * sin(PI * u);
             const k = 3.62 * u;
-            return [r * sin(k), 2.72 * u + 0.062 * v, r * cos(k)];
+            return [r * sin(k), 6.121 * u + 0.062 * v, r * cos(k)];
           },
           arc,
           Mat.Mark,
@@ -71,7 +72,7 @@ export function livingRelic(stage: Stage, lens: Director, e: Environment, near: 
       },
       T(0, 0.071, 0, a, 0, 0, 1, 1, 1),
       arc,
-      0.24,
+      0.127,
       'add',
     );
   }

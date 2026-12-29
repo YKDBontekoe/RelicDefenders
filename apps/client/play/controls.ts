@@ -1,7 +1,8 @@
 import { signal, effect, computed } from '@preact/signals';
-import { defenses, priorities, weapons } from '../../../packages/content';
+import { castle } from '../../../packages/content/castle';
+import { defenses, indoorSiege, priorities, weapons } from '../../../packages/content';
 import { decorationIssue, type Decoration } from '../../../packages/progression';
-import { HZ, clamp, distance2 } from '../../../packages/sim/move';
+import { clamp, distance2 } from '../../../packages/sim/move';
 import {
   mountPoint,
   validatePlacement,
@@ -27,6 +28,7 @@ import {
   localPlayer,
   mapView,
   me,
+  openMap,
   orbit,
   storageFilter,
   page,
@@ -44,9 +46,10 @@ import { gateHeld, navigatePad, readPad, resetNavigation, stopPad } from './pad'
 import { resetTouch, setupTouch, touch, touchAim } from './touchControls';
 import { safeInsets, touchUI } from './touchViewport';
 import { holdAction, touchMapFrame } from './touch';
+import { desktopMapFrame } from './labelSpace';
 import './pad.css';
 import { input, send } from '../net';
-import { scene, type MotionFrame } from './prediction';
+import { advanceInputs, scene, type MotionFrame } from './prediction';
 import { aimAngles, lockable, selectTarget } from './targeting';
 import { voiceFrame } from './voice';
 import { soundInput } from './sound';
@@ -66,6 +69,11 @@ export const coverage = signal(true),
   heatmap = signal(false),
   drawing = signal(false);
 export const decor = signal<{ kind: number; variant: number; id?: string } | undefined>(undefined);
+export const interactPrompt = computed(() => {
+  const prompt = pocket.value?.prompt;
+  // Do not invite players into a new mission while they are placing a defense or furnishing.
+  return prompt === castle.siegePrompt && (building.value || decor.value) ? undefined : prompt;
+});
 export const decorSelected = signal<string | undefined>(undefined);
 export const training = signal(false);
 export const practicingUntil = signal(-1);
@@ -97,7 +105,7 @@ let localPulse: Shot | undefined;
 let ghost: Ghost | undefined, spot: Placement | undefined, decorPoint: Decoration | undefined;
 let xAxis = 0,
   zAxis = 0,
-  delay = 0;
+  inputFraction = 0;
 const padHeld = new Map<number, Binding>();
 let padLayer = '';
 const allow = () =>
@@ -370,8 +378,15 @@ function down(key: Binding) {
   if (!s || !allow()) return;
   const b = building.peek(),
     map = mapView.peek();
-  if (key === 'use' && !b && !map && !decor.peek() && s.phase === 'fortress' && !pocket.peek()?.prompt)
-    greetPasserby(s);
+  if (key === 'use' && !b && !map && !decor.peek() && s.phase === 'fortress') {
+    // Open on a new press, never on a held key carried in from another interaction.
+    const prompt = interactPrompt.peek();
+    if (prompt === castle.siegePrompt) {
+      openMap(0, indoorSiege);
+      return;
+    }
+    if (!prompt) greetPasserby(s);
+  }
   if (quick[key]) {
     go(quick[key]);
     return;
@@ -472,7 +487,9 @@ function down(key: Binding) {
   }
 }
 export function interactOnce() {
-  if (allow()) pressed.add('use');
+  if (!allow()) return;
+  pressed.add('use');
+  down('use');
 }
 export function touchAction(key: Binding) {
   if (!allow()) return;
@@ -592,7 +609,7 @@ export function setupControls() {
     locked.value = undefined;
     camera.pitch = -0.12;
     camera.yaw = 0;
-    delay = 0;
+    inputFraction = 0;
     localPulse = undefined;
     cursor.x = innerWidth * 0.5;
     cursor.y = innerHeight * 0.5;
@@ -1005,14 +1022,13 @@ function frameInput(live: boolean): Omit<Input, 'seq'> {
   if (move) frame.moveSkill = move;
   return frame;
 }
-const tickMs = 1000 / HZ;
 export function controlsFrame(s: Snapshot | undefined, dt: number): MotionFrame | undefined {
   focusEnemy = undefined;
   approachFrame(s, camera);
   gamepadFrame(dt);
   voiceFrame((holds.has('pushVoice') || touch.held('pushVoice')) && document.hasFocus());
   if (!s || s.phase === 'victory' || s.phase === 'defeat') {
-    delay = 0;
+    inputFraction = 0;
     return;
   }
   const live = allow(),
@@ -1038,8 +1054,9 @@ export function controlsFrame(s: Snapshot | undefined, dt: number): MotionFrame 
       }
     }
   }
-  delay = Math.min(delay + dt, 100);
-  while (delay >= tickMs) {
+  const due = advanceInputs(inputFraction, dt);
+  inputFraction = due.fraction;
+  for (let i = 0; i < due.count; i++) {
     const sent = input(frameInput(live));
     const event = sent && soundInput(s, p, sent);
     if (event?.kind === 'shot') {
@@ -1049,12 +1066,13 @@ export function controlsFrame(s: Snapshot | undefined, dt: number): MotionFrame 
     }
     pressed.clear();
     touch.advance();
-    delay -= tickMs;
   }
   // Sample the unsent part of this display frame without queuing a command
   // or consuming a key press. It drives both the avatar and its camera.
-  return { fraction: delay / tickMs, input: frameInput(live), focusEnemy };
+  return { fraction: inputFraction, input: frameInput(live), focusEnemy };
 }
+export const tacticalGap = signal(0);
+
 export function consumeView(frame: Snapshot) {
   const pose = localPlayer(frame) ?? camera;
   const pulse = localPulse;
@@ -1064,10 +1082,11 @@ export function consumeView(frame: Snapshot) {
     yaw: pose.yaw,
     pitch: pose.pitch,
     overhead: mapView.peek(),
-    mapFrame:
-      mapView.peek() && touchUI.peek()
+    mapFrame: !mapView.peek()
+      ? undefined
+      : touchUI.peek()
         ? touchMapFrame(innerWidth, innerHeight, safeInsets, building.peek() || !!decor.peek())
-        : undefined,
+        : desktopMapFrame(innerWidth, innerHeight, tacticalGap.peek(), settings.peek().hud),
     building: building.peek(),
     ghost,
     selectedTower: selectTower.peek(),

@@ -67,16 +67,15 @@ await test('Every corner of the walled courtyard and every cut bank of the mill 
     for (let i = 0; i < vertices.length; i += 8) {
       if (Math.abs(vertices[i + 1]) < 1e-6) corners.add(key(vertices[i], vertices[i + 2]));
     }
-    const pad = map === 10 ? 1.476 : 0;
     for (const q of floorSections(scene))
       for (const x of [-1, 1])
         for (const z of [-1, 1]) {
-          const corner = key(q.x + (q.w / 2 + pad) * x, q.z + (q.d / 2 + pad) * z);
-          if (map === 10)
+          const corner = key(q.x + (q.w / 2) * x, q.z + (q.d / 2) * z);
+          if (map === 10 && q.z === 0)
             assert.ok(
               [...corners].some((k) => {
                 const [u, v] = k.split(',').map(Number);
-                return u * x > 1000 * (scene.bounds + 0.91) && v * z > 1000 * (scene.bounds + 0.91);
+                return u * x > 1000 * (q.w / 2 + 0.91) && v * z > 1000 * (q.d / 2 + 0.91);
               }),
             );
           else assert.ok(corners.has(corner), 'Missing bank ' + corner);

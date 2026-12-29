@@ -5,7 +5,7 @@ import type { Lens, View } from '../apps/client/render/api';
 import { at, build, ID, type Geometry, type V } from '../apps/client/render/sculpt';
 import { showHero } from '../apps/client/render/menus';
 import { NIGHT } from '../apps/client/render/regions';
-import { defenses, maps } from '../packages/content';
+import { defenses, indoorMaps, indoorSiege, maps } from '../packages/content';
 import { cycleTicks } from '../apps/client/render/defense-motion';
 
 // The unobstructed rectangles include a notched phone in either orientation,
@@ -70,29 +70,40 @@ await test('Each scout gate stays over its portal and inside the available space
   const c = new Director();
   for (const [w, h, x, y, width, height] of [[1280, 720, 263, 55, 575, 575], ...windows]) {
     const preview = { x, y, width, height };
-    for (const [selected, map] of maps.entries()) {
-      for (let i = 0; i < 24; i++) {
-        const yaw = (i * Math.PI) / 12;
-        for (const pitch of [-0.55, 0, 0.47]) {
-          c.update(
-            { mode: 'world', selected, scout: { gate: 0, state: 0, survival: false }, preview, pitch, yaw },
-            w,
-            h,
-            dt,
-          );
-          const pins = c.worldPins();
-          assert.equal(pins.length, map.gates);
-          for (const [i, [p]] of c.layout.lanes.entries()) {
-            const k = c.tableScale;
-            const pos: V = [p.x * k, (p.y + 5.25) * k, p.z * k];
-            assert.deepEqual(pins[i], c.project(...pos));
-            fit(c, preview, pos);
+    for (const [activity, sites] of [
+      [0, maps],
+      [indoorSiege, indoorMaps],
+    ] as const)
+      for (const [selected, map] of sites.entries()) {
+        for (let i = 0; i < 24; i++) {
+          const yaw = (i * Math.PI) / 12;
+          for (const pitch of [-0.55, 0, 0.47]) {
+            c.update(
+              {
+                mode: 'world',
+                selected,
+                scout: { activity, gate: 0, state: 0, survival: false },
+                preview,
+                pitch,
+                yaw,
+              },
+              w,
+              h,
+              dt,
+            );
+            const pins = c.worldPins();
+            assert.equal(pins.length, map.gates);
+            for (const [i, [p]] of c.layout.lanes.entries()) {
+              const k = c.tableScale;
+              const pos: V = [p.x * k, (p.y + 5.25) * k, p.z * k];
+              assert.deepEqual(pins[i], c.project(...pos));
+              fit(c, preview, pos);
+            }
+            for (const p of c.layout.objectives)
+              fit(c, preview, [p.x * c.tableScale, p.y * c.tableScale, p.z * c.tableScale]);
           }
-          for (const p of c.layout.objectives)
-            fit(c, preview, [p.x * c.tableScale, p.y * c.tableScale, p.z * c.tableScale]);
         }
       }
-    }
   }
   c.update({ mode: 'world', selected: 0 }, 1280, 720, dt);
   assert.equal(c.worldPins().length, atlas.length);

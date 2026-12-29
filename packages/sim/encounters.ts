@@ -1,6 +1,6 @@
 import { liftStop } from '../content/lifts';
 import { inField } from '../content/footprint';
-import { maps } from '../content';
+import { battlefield, maps } from '../content';
 import {
   approachHeight,
   beneath,
@@ -84,7 +84,7 @@ export function setState(a: Arena, state: number) {
   }
 }
 export function controlText(a: Arena, index: number) {
-  const map = maps[a.world.map];
+  const map = battlefield(a.world.map, a.mode);
   return map ? map.choices[1 - ((a.world.state >> index) & 1)] : '';
 }
 export function useControl(a: Arena, m: Member, index: number, socket?: Point) {
@@ -199,7 +199,7 @@ export function tickMap(a: Arena) {
     for (const e of a.foes)
       if (
         Math.max(Math.abs(e.view.x), Math.abs(e.view.z)) <= innerBounds(2) &&
-        (Math.abs(Math.abs(e.view.x) - 7) < 3 || Math.abs(e.view.z + 2) < 2.8)
+        (Math.abs(Math.abs(e.view.x) - 7) < 3 || (!a.scene.indoor && Math.abs(e.view.z + 2) < 2.8))
       )
         e.wet = 85;
     if (w.state & 1 && a.waveTime % 65 === 0) {
@@ -276,10 +276,12 @@ export function phases(a: Arena, e: EnemyState) {
     cancelCast(a, e);
     if (v.phase === 1) {
       const adds = 2 + a.playersAtStart;
+      // Even a guest boss from a cache must use the room's ground routes.
+      const { roster } = a.scene.indoor ? battlefield(a.world.map, a.mode) : maps[b];
       for (let i = 0; i < adds; i++)
         spawn(
           a,
-          maps[b].roster[(i + 1) % maps[b].roster.length],
+          roster[(i + 1) % roster.length],
           (v.lane + i) % a.scene.lanes.length,
           -1,
           false,

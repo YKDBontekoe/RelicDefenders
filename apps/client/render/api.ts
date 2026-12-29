@@ -20,6 +20,8 @@ export interface Quality {
   steady?: boolean;
 }
 export interface Scout {
+  /** Activities with their own floor plan share the same region index. */
+  activity?: number;
   /** A negative index shows all the portals on the miniature. */
   gate: number;
   /** Preview only. Starting a mission always restores its opening state. */
@@ -92,7 +94,7 @@ export type View = Quality &
         focusEnemy?: number;
         overhead?: boolean;
         /** Uncovered portion of the tactical map, in canvas CSS coordinates. */
-        mapFrame?: { x: number; y: number; width: number; height: number };
+        mapFrame?: { x: number; y: number; width: number; height: number; labelPadding?: number };
         building?: boolean;
         ghost?: Ghost;
         selectedTower?: string | number;
@@ -124,8 +126,8 @@ export interface AimHit extends Point {
 }
 export interface Renderer {
   readonly multisample: boolean;
-  /** Render one frame from the current view. Call in requestAnimationFrame. */
-  frame(view: View): void;
+  /** Update the camera at display refresh. Return true for a submitted frame. */
+  frame(view: View): boolean;
   project(x: number, y: number, z: number): Projection;
   /** Screen positions of world map nodes in index order. */
   worldPins(): Projection[];

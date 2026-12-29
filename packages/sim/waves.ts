@@ -1,4 +1,4 @@
-import { maps, modifiers } from '../content';
+import { battlefield, indoorMaps, indoorSiege, maps, modifiers } from '../content';
 import { openingState } from '../content/layout';
 import { random } from '../content/random';
 import { type Arena, type Spawn, alive, buildOf, inPlay, playerCount } from './arena';
@@ -53,7 +53,7 @@ export function planRoutes(a: Arena) {
 export function prepare(a: Arena) {
   const w = a.world;
   if (w.phase !== 'prep') return;
-  const scene = maps[w.map],
+  const scene = battlefield(w.map, a.mode),
     size = Math.max(1, playerCount(a));
   const rand = random((a.config.seed + 583 * w.wave + 61 * w.map) >>> 0);
   a.modifier = a.config.difficulty >= 4 ? [0, 1, 2, 3, 5][Math.floor(rand() * 5)] : -1;
@@ -64,24 +64,29 @@ export function prepare(a: Arena) {
   const raid = a.mode === 4;
   const endless = a.mode === 1 || a.mode === 6;
   const expedition = a.mode === 3;
-  const duration = hunt
-    ? [72, 86, 139][w.wave - 1]
-    : raid
-      ? 112 + w.wave * 2
-      : expedition
-        ? 109 + w.wave * 3
-        : endless
-          ? Math.min(96, 44 + w.wave * 3)
-          : (scene.waves === 5 ? 98 : scene.waves === 7 ? 78 : scene.waves === 10 ? 57 : 35) +
-            w.wave * (scene.waves === 5 ? 10 : scene.waves === 7 ? 3 : scene.waves === 10 ? 2 : 1.6);
+  const formation = a.mode === indoorSiege ? indoorMaps[w.map].formation : undefined;
+  const duration = formation
+    ? 48 + w.wave * 9
+    : hunt
+      ? [72, 86, 139][w.wave - 1]
+      : raid
+        ? 112 + w.wave * 2
+        : expedition
+          ? 109 + w.wave * 3
+          : endless
+            ? Math.min(96, 44 + w.wave * 3)
+            : (scene.waves === 5 ? 98 : scene.waves === 7 ? 78 : scene.waves === 10 ? 57 : 35) +
+              w.wave * (scene.waves === 5 ? 10 : scene.waves === 7 ? 3 : scene.waves === 10 ? 2 : 1.6);
   const strength = Math.min(w.wave, 23);
-  const pace = hunt
-    ? 0.43
-    : raid
-      ? 0.74
-      : endless
-        ? 0.5 + strength * 0.052
-        : 0.41 + strength * 0.047 + w.map * 0.013;
+  const pace = formation
+    ? 0.53 + w.wave * 0.084
+    : hunt
+      ? 0.43
+      : raid
+        ? 0.74
+        : endless
+          ? 0.5 + strength * 0.052
+          : 0.41 + strength * 0.047 + w.map * 0.013;
   const amount = Math.max(8, Math.round(duration * pace * (1 + (size - 1) * 0.23)));
   const roster = scene.roster.slice(
     0,
@@ -94,9 +99,10 @@ export function prepare(a: Arena) {
   w.forecast = Array(20).fill(0);
   for (let n = 0; n < amount; n++) {
     // Release in small packs so area control and lane switching both matter.
-    const group = 2 + Math.min(4, Math.floor(w.wave / 3));
+    const group = formation ? 3 + Math.floor(w.wave / 2) : 2 + Math.min(4, Math.floor(w.wave / 3));
     const groupNo = Math.floor(n / group);
-    const lane = (groupNo + Math.floor(rand() * 2)) % scene.gates;
+    const gates = formation?.[(groupNo + 2 * (w.wave - 1)) % formation.length];
+    const lane = gates ? gates[(n % group) % gates.length] : (groupNo + Math.floor(rand() * 2)) % scene.gates;
     const kind = n < 2 && w.wave === 1 ? 0 : rand() < 0.4 ? 0 : roster[Math.floor(rand() * roster.length)];
     const chance =
       (a.has(3) ? 0.19 : 0) +

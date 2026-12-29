@@ -762,6 +762,10 @@ header .icon:first-child svg {
   background-repeat: no-repeat;
   pointer-events: none;
 }
+.art.interiors > i {
+  width: max(103cqw, 206cqh);
+  aspect-ratio: 2;
+}
 .art.heroes,
 .art.pets {
   border: 1px solid #c8a57299;

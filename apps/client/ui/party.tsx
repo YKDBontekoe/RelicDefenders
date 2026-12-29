@@ -16,7 +16,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-preact';
-import { classes, difficultyName, maps, modes } from '../../../packages/content';
+import { battlefield, classes, difficultyName, modes } from '../../../packages/content';
 import {
   affixText,
   campaignAccess,
@@ -50,7 +50,20 @@ import {
 import { key, settings } from '../settings';
 import { chat, headquarters, join, leave } from '../net';
 import { speaking, toggleVoice, voiceActive } from '../play/voice';
-import { Art, Button, Head, IconButton, ItemArt, Panel, Rule, Shell, Tabs, Tool, useScene } from './common';
+import {
+  Art,
+  Button,
+  Head,
+  IconButton,
+  ItemArt,
+  Panel,
+  RegionArt,
+  Rule,
+  Shell,
+  Tabs,
+  Tool,
+  useScene,
+} from './common';
 import { Friends } from './community';
 import './party.css';
 function GroupChat() {
@@ -114,7 +127,7 @@ function ActiveParty() {
           <div class="kicker">
             {g.visibility} · {g.size} / {g.limit}
           </div>
-          <h2>{hq ? 'Headquarters' : maps[g.choice.map].name}</h2>
+          <h2>{hq ? 'Headquarters' : battlefield(g.choice.map, g.choice.mode).name}</h2>
         </div>
         <Button accent="teal" onClick={() => void copy(link())}>
           <Link2 />
@@ -236,7 +249,7 @@ function Lobby() {
     (r) =>
       (mode === -1 || r.choice.mode === mode) &&
       (!filter ||
-        (r.host + ' ' + (maps[r.choice.map]?.name ?? 'Headquarters'))
+        (r.host + ' ' + (battlefield(r.choice.map, r.choice.mode)?.name ?? 'Headquarters'))
           .toLowerCase()
           .includes(filter.toLowerCase())),
   );
@@ -312,14 +325,16 @@ function Lobby() {
             full = r.size >= r.limit;
           return (
             <div class="row playerCard">
-              {d.mode === 7 ? <Castle class="honey" /> : <Art sheet="lands" n={d.map} size={58} />}
+              {d.mode === 7 ? <Castle class="honey" /> : <RegionArt map={d.map} mode={d.mode} size={58} />}
               <div class="grow">
                 <h3>
                   {r.host} · {r.size}/{r.limit}
                 </h3>
                 <small>
                   {modes[d.mode].name}
-                  {d.mode !== 7 ? ' · ' + maps[d.map].name + ' · ' + difficultyName(d.difficulty) : ''}
+                  {d.mode !== 7
+                    ? ' · ' + battlefield(d.map, d.mode).name + ' · ' + difficultyName(d.difficulty)
+                    : ''}
                 </small>
                 <small>
                   {r.visibility} · {r.phase}

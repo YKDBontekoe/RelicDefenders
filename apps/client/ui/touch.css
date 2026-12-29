@@ -39,6 +39,9 @@
   --button: clamp(42px, 11vmin, 54px);
   --slot: clamp(41px, 11vmin, 58px);
   --radar: clamp(64px, 18.2vmin, 128px);
+  /* Leave the whole compass rim clear, including north when facing south. */
+  --radar-height: calc(var(--radar) + 45px);
+  --below-radar: calc(var(--top) + var(--radar-height) + 2px);
   --lift: 0px;
   --flank: min(28vw, 220px);
   --tool-width: calc(4 * var(--button));
@@ -127,7 +130,8 @@
   top: calc(var(--safe-top) + 6px);
   right: calc(var(--safe-right) + 6px);
   width: calc(var(--radar) + 20px);
-  height: calc(var(--radar) + 20px);
+  height: var(--radar-height);
+  padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
@@ -137,7 +141,8 @@
   background: #061323c4;
   border-block: 1px solid #f3d9ae75;
   padding: 0.12em 0.65em;
-  font: 650 0.94em var(--cond);
+  font: 650 0.94em/1 var(--cond);
+  white-space: nowrap;
 }
 .hud.flip .touchRadar {
   right: auto;
@@ -601,7 +606,7 @@
 [data-touch-ui] .hud .pickup {
   position: absolute;
   right: var(--right);
-  top: calc(var(--top) + var(--radar) + 1.8em);
+  top: var(--below-radar);
   left: auto;
   bottom: auto;
   width: max-content;
@@ -761,11 +766,11 @@
   width: clamp(170px, 22vw, 260px);
   bottom: auto;
   right: var(--right);
-  top: calc(var(--top) + var(--radar) + 2.1em);
+  top: var(--below-radar);
   padding: 0.65em 0.8em;
   gap: 0.38em;
   font-size: 1em;
-  max-height: calc(100% - var(--top) - var(--radar) - var(--bottom) - 2.35 * var(--button) - 2em);
+  max-height: calc(100% - var(--below-radar) - var(--bottom) - 2.35 * var(--button));
   overflow: auto;
 }
 [data-touch-ui] .hud.flip > .buildInfo {
@@ -961,7 +966,7 @@
     --lift: calc(1.46 * var(--button));
   }
   [data-touch-ui] .hud .statusTop {
-    top: calc(var(--top) + max(var(--radar) + 2.2em, var(--button) + 5.85em));
+    top: max(var(--below-radar), var(--top) + var(--button) + 5.85em);
     width: min(440px, 88%);
   }
   [data-touch-ui] .hud .statusTop .waveTitle h2 {
@@ -979,7 +984,7 @@
     width: max-content;
   }
   [data-touch-ui] .hud.exploring [data-touch='build'] {
-    top: calc(var(--top) + var(--radar) + 2.33em);
+    top: var(--below-radar);
     right: var(--right);
     padding-inline: 0.75em;
   }

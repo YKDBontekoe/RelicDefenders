@@ -165,7 +165,7 @@ function arrangements(scene: Layout, view: BuildView) {
   if (!options) {
     options = [];
     for (let state = 0; state < 2 ** scene.switches.length; state++)
-      if (state !== view.state) options.push(layout(view.map, view.config.seed, state));
+      if (state !== view.state) options.push(layout(view.map, view.config.seed, state, view.config.mode));
     variants.set(scene, options);
   }
   return options;

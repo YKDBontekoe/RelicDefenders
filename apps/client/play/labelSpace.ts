@@ -1,3 +1,6 @@
+import { castle } from '../../../packages/content/castle';
+import { indoorSites } from '../../../packages/content/indoor';
+import type { Layout } from '../../../packages/content/layout';
 import type { Enemy } from '../../../packages/sim/types';
 import { clamp } from '../../../packages/sim/move';
 
@@ -17,6 +20,39 @@ export class LabelSpace {
   }
   reserve(x: number, y: number, width: number, height: number) {
     this.busy.push({ x, y, width, height });
+  }
+  /** Keep a gate name clear of the largest spawn marker. Put it behind
+   * the incoming column when possible, staying between the touch toolbars. */
+  gate(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    northbound: boolean,
+    frame?: { y: number; height: number },
+  ) {
+    const top = frame?.y ?? 0;
+    const bottom = top + (frame?.height ?? this.height);
+    const offset = (northbound ? 1 : -1) * (h / 2 + 11);
+    for (const pos of [y + offset, y - offset]) {
+      if (pos - h / 2 < top || pos + h / 2 > bottom) continue;
+      const free = this.place(x, pos, w, h);
+      if (free != null) return free;
+    }
+    return this.place(x, y, w, h, clamp(y - top - h / 2, 0, 4 * h));
+  }
+  /** The hero often spawns just above a Heartstone on the tactical map.
+   * Keep the health meter near its core when that blocks the upper label. */
+  objective(x: number, y: number, unit: number, map: boolean) {
+    const width = (map ? 84 : 165) * unit,
+      height = Math.max(24, 27 * unit);
+    if (!map) return this.place(x, y - 6, width, height, 30 * unit);
+    return (
+      this.place(x, y - 6, width, height) ??
+      this.place(x, y + 6, width, height) ??
+      this.place(x, y - 6, width, height, 30 * unit) ??
+      this.place(x, y + height + 2, width, height)
+    );
   }
   place(x: number, y: number, width: number, height: number, lift = 0) {
     if (
@@ -43,6 +79,29 @@ export class LabelSpace {
     }
   }
 }
+/** Match the numbered Scout pins when wide names would share the
+ * same row. The largest label is a high gate, about eight em wide. */
+export function gateBadgeDiameter(pins: { x: number; y: number }[], size: number) {
+  let gap = Infinity;
+  for (let i = 1; i < pins.length; i++) {
+    for (let j = 0; j < i; j++) {
+      const dx = Math.abs(pins[i].x - pins[j].x);
+      const dy = Math.abs(pins[i].y - pins[j].y);
+      if (dx < size * 8.3 + 3 && dy < size * 4 + 11) gap = Math.min(gap, Math.max(dx, dy));
+    }
+  }
+  return gap === Infinity ? 0 : clamp(Math.min(size * 1.8, gap - 3), 21, 30);
+}
+
+/** The desktop docks are symmetric. Reserve enough room on each side
+ * for a raised gate's name as the HUD scale and font size change. */
+export function desktopMapFrame(width: number, height: number, gap: number, hud: number) {
+  if (gap <= 0) return;
+  const unit = clamp(height / 880, 0.81, 1.5) * hud;
+  const labelPadding = Math.min(gap * 0.2, Math.max(54, 60 * unit));
+  return { x: (width - gap) / 2, y: 0, width: gap, height, labelPadding };
+}
+
 export function miniLayout(
   width: number,
   height: number,
@@ -55,6 +114,31 @@ export function miniLayout(
   const radius = clamp(Math.min(height * 0.104, wide * 0.071) * scale, 64, 165);
   const margin = 25 + 10 * size;
   return { cx: width / 2 + (left ? -1 : 1) * (wide / 2 - radius - margin), cy: radius + margin, radius };
+}
+/** Keep the compass scale stable as it rotates. The hall extends north of
+ * the courtyard. In an enclosed room, allow for the diagonal of the floor. */
+export function radarFrame(
+  radius: number,
+  map: number,
+  field: Pick<Layout, 'bounds' | 'indoor'>,
+  unit: number,
+) {
+  const centerZ = map === 10 ? (castle.north - castle.court) / 2 : 0;
+  let extent = (field.bounds - centerZ) * 1.28;
+  if (field.indoor) {
+    const { halfWidth, halfDepth } = indoorSites[map];
+    extent = Math.max(extent, Math.hypot(halfWidth, halfDepth) * 1.02);
+  }
+  const mark = Math.min(unit, radius / 49, 1.5);
+  return {
+    centerZ,
+    scale: radius / extent,
+    crownZ: (castle.hall + castle.foot) / 2,
+    icon: clamp(radius / 66, 0.74, 1.8),
+    mark,
+    north: radius + 3.5,
+    badge: Math.max(7, 7.1 * mark),
+  };
 }
 export function attentionOrder(e: Enemy, locked: number | undefined, centre: number, depth: number) {
   const urgency = e.id === locked ? 0 : e.tell > 0 ? 1 : e.boss >= 0 ? 2 : e.elite ? 3 : 4;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { daily, maps } from '../packages/content';
+import { daily, maps, indoorMaps, indoorSiege } from '../packages/content';
 import { applyReward, toLoadout } from '../packages/progression';
 import { initPhysics } from '../packages/sim';
 import { basicHero, config, driver, play, type Trial } from './sim.fixture';
@@ -46,6 +46,31 @@ function verifyRun(run: Trial, result: 'victory' | 'extract' | 'defeat' = 'victo
     }
   }
 }
+
+void test('Indoor siege clears four waves on each map with a fresh Engineer and awards the regional boss drop', () => {
+  for (const [map, room] of indoorMaps.entries()) {
+    const run = play(
+      config({ map, mode: indoorSiege }),
+      [{ ...driver(0, 'hybrid'), blueprint: [2, 0] }],
+      30 * 640,
+    );
+    verifyRun(run);
+    assert.equal(run.waves.length, room.waves);
+    assert.equal(run.result.objectives.length, room.objectives);
+    assert.ok(run.result.objectives.every((o) => o.hp > 0));
+    // Nearby loot has its own pickup receipt. Boss credit is banked at the wave boundary.
+    assert.deepEqual(
+      run.rewards.flatMap((r) => r.bosses),
+      [map],
+      room.name,
+    );
+    assert.deepEqual(
+      run.rewards.flatMap((r) => r.loot.filter((drop) => drop.boss >= 0).map((drop) => drop.boss)),
+      [map],
+      room.name,
+    );
+  }
+});
 
 for (const mode of [0, 2]) {
   void test(

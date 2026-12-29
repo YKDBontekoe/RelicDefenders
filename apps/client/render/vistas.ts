@@ -36,7 +36,8 @@ function cavern(s: Sculpt, b: number) {
   s.box([0, -11, 0], [4 * b, 1, 4 * b], 0x143761, Mat.Channel);
   for (let i = 0; i < 46; i++) {
     const a = (TAU * (i + rng() * 0.52)) / 46;
-    const r = b * (1.189 + 0.391 * rng());
+    // Keep the spurs behind the lifts, including at the four corners.
+    const r = (b + 17 + 7.92 * rng()) / Math.max(Math.abs(sin(a)), Math.abs(cos(a)));
     const height = 26 + 13 * rng();
     const x = r * sin(a),
       z = r * cos(a);
@@ -91,7 +92,7 @@ function cavern(s: Sculpt, b: number) {
   }
   for (let i = 0; i < 48; i++) {
     const a = (TAU * (i + rng())) / 48;
-    const radial = b * (1.18 + 0.36 * rng());
+    const radial = (b + 14 + 8.071 * rng()) / Math.max(Math.abs(sin(a)), Math.abs(cos(a)));
     const height = 7 + rng() * 14;
     const x = radial * sin(a),
       z = radial * cos(a);
@@ -278,33 +279,88 @@ function caldera(s: Sculpt, b: number) {
   s.box([0, -5.447, 0], [280, 0.51, 280], 0xff6922, Mat.Lava);
   for (let j = 0; j < 35; j++) {
     const a = (TAU * (j + 0.231)) / 35;
-    const radius = b + 23 + rng() * 18;
+    const radius = (b + 21.7 + rng() * 18) / Math.max(Math.abs(sin(a)), Math.abs(cos(a)));
     const p: V = [radius * sin(a), -7, radius * cos(a)];
-    rockSpire(s, p, 8 + rng() * 8, 14 + rng() * 26, 0x503047, false, j + 51);
+    const h = p[2] > b && p[0] < -16 && p[0] > -76 ? 14 : 26;
+    rockSpire(s, p, 8 + rng() * 8, 14 + rng() * h, 0x403046, false, j + 51);
   }
-  const h = 31;
-  s.group(T(-22, -7, b + 26), () => {
+  const h = 44;
+  s.group(T(-42, -7, b + 34), () => {
     s.lathe(
       O,
       [
         [0, 32],
-        [17, 14],
-        [h, 8.5],
-        [h + 0.28, 7.88],
+        [19, 17.4],
+        [h - 3, 10.83],
+        [h, 8.51],
       ],
-      0x4e2d38,
+      0x302434,
       Mat.Distant,
       19,
       false,
       true,
-      0x713033,
+      0x783332,
     );
-    for (let i = 0; i < 14; i++) {
-      const a = (i * TAU) / 14;
-      const x = 8.41 * sin(a),
-        z = 8.41 * cos(a);
-      s.rod([x, h - 0.13, z], [x * 1.714, 17, z * 1.72], 0.318, 0xff6826, Mat.Hot, 0.13, 5);
-      s.group(T(x, h, z, 0, rng() * 0.22), () => s.crystal(O, 0.434, 2 + rng() * 5, 0xff6327, Mat.Hot));
+    s.cylinder([0, h, 0], 8.876, 1.237, 0xff9834, Mat.Hot, 19);
+    for (let i = 0; i < 19; i++) {
+      const a = (i * TAU) / 19;
+      s.group(T(0, 0, 0, a), () => {
+        const x = (rng() - 0.5) * 5.743;
+        const w = 0.193 + rng() * 1.471;
+        const lava: V[] = [
+          [0, h, 8.561],
+          [0, h - 3, 10.899],
+          [x, 25, 15.87],
+          [-x, 18.91, 17.648],
+          [x * 2, 0, 32.184],
+        ];
+        for (let j = 1; j < lava.length; j++) {
+          if (j > 1 && i % 4 === 0) break;
+          const [a, y, z] = lava[j - 1],
+            [b, v, r] = lava[j];
+          const s1 = w * (0.94 - j * 0.147);
+          s.quad([a - w, y, z], [a + s1, y, z], [b + s1, v, r], [b - w, v, r], 0xff4723, Mat.Hot);
+          s.quad(
+            [a - w * 0.19, y, z + 0.13],
+            [a + s1 * 0.439, y, z + 0.13],
+            [b + s1 * 0.442, v, r + 0.13],
+            [b - w * 0.19, v, r + 0.13],
+            0xffb640,
+            Mat.Window,
+          );
+        }
+        // Dark solidified ribs break up the luminous lip and lower slopes.
+        const reach = 0.7 + 6.812 * rng();
+        s.lathe(
+          [1.511, 0, 0],
+          [
+            [0, 5.64, 4, 0, 27],
+            [24, 3.682, 2.117, x, 14.08],
+            [h - 3, 1.47, 1.52, 0, 10.38],
+            [h + 0.681 * reach, 0, 0, 0, 7.777],
+          ],
+          0x251d31,
+          Mat.Distant,
+          8,
+          false,
+          true,
+          0x522334,
+        );
+        s.lathe(
+          [0, h, 4.421],
+          [
+            [-0.28, 2.271],
+            [1.813, 1.525],
+            [reach, 0.041, 0.041, x, 1.862],
+          ],
+          0xffb847,
+          Mat.Fire,
+          6,
+          false,
+          true,
+          0xc33614,
+        );
+      });
     }
   });
 }
@@ -323,24 +379,25 @@ function eclipse(s: Sculpt, r: Region, b: number, rift: boolean) {
       s.quad([-size, 0, 0], [0, size, 0], [size, 0, 0], [0, -size, 0], j % 3 ? r.light : 0xffdea6, Mat.Light),
     );
   }
-  const cx = rift ? 26 : -37;
-  const cy = rift ? 16.5 : 19.2;
-  s.group(T(cx, cy, b + 46, -0.24, 0.088, 0.312), () => {
-    s.oval(
-      O,
-      [14, 14, 14],
-      rift ? 0x2e1748 : 0xb0cbff,
-      Mat.Distant,
-      28,
-      17,
-      true,
-      rift ? 0x151433 : 0x6373ae,
-    );
+  const cx = rift ? 4 : -67;
+  const cy = rift ? 41 : 36;
+  s.group(T(cx, cy, b + 46, -0.24, 0.18, rift ? -0.417 : 0.353, rift ? 1.132 : 1.22), () => {
+    s.oval(O, [14, 14, 14], rift ? 0x502e8e : 0x9ca8ff, Mat.Sky, 48, 32, true, rift ? 0x151433 : 0x6373ae);
     s.group(T(0, 0, 0, 0, PI / 2), () => {
       s.hoop(O, 14.098, 0.626, r.light, Mat.Window, 72, 5);
       s.hoop(O, 15.733, 0.112, rift ? 0xee72ff : 0x80e4ff, Mat.Light, 72, 5);
     });
-    for (const u of [18.13, 18.86, 21.32]) s.hoop(O, u, u < 19 ? 0.32 : 0.644, r.metal, Mat.Brass, 54, 6);
+    for (const u of [18.13, 18.86, 21.32, 22.439])
+      s.hoop(
+        O,
+        u,
+        u < 19 ? 0.262 : u < 22 ? 0.677 : 0.114,
+        u < 22 ? r.metal : r.light,
+        u < 22 ? Mat.Brass : Mat.Window,
+        62,
+        6,
+      );
+    s.ring(O, 20.781, 1.303, rift ? 0xc585ff : 0xf9cb72, Mat.Distant, 64);
   });
   for (let i = 0; i < 22; i++) {
     const a = ((i + 0.234) * TAU) / 22,

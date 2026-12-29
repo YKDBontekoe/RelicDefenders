@@ -23,7 +23,7 @@ import {
   sides,
 } from './sculpt';
 import { brass, steel, ink, iron, edge, arc, ember, wood, cream, flask, cog, shield } from './weapons';
-import { contact, halo, lantern, mote, fire } from './ambient';
+import { chandelier, contact, halo, lantern, mote, fire } from './ambient';
 import { drawPet } from './companions';
 
 const oak = 0x5d3525,
@@ -387,6 +387,77 @@ function expedition(s: Sculpt) {
     s.rod([d * 0.968, 0.946, -0.472], [d * 0.968, 0.946, 0.472], 0.027, wood, Mat.Wood, 0.027, 7);
   }
 }
+
+function tankard(s: Sculpt) {
+  s.cylinder([0, 0.109, 0], 0.103, 0.219, wood, Mat.Wood, 10, 0.091);
+  for (const y of [0.029, 0.197]) s.cylinder([0, y, 0], 0.107, 0.032, brass, Mat.Brass, 10);
+  s.group(T(0.103, 0.107, 0, 0, PI / 2), () => s.hoop(O, 0.061, 0.016, brass, Mat.Brass, 8, 4));
+  s.oval([0, 0.219, 0], [0.094, 0.034, 0.094], cream, Mat.Cloth, 8, 4);
+}
+
+function cask(s: Sculpt) {
+  s.lathe(
+    O,
+    [
+      [0, 0.336],
+      [0.111, 0.371],
+      [0.472, 0.417],
+      [0.871, 0.371],
+      [0.977, 0.336],
+    ],
+    oak,
+    Mat.Wood,
+    12,
+    false,
+    true,
+    wood,
+  );
+  for (const y of [0.084, 0.278, 0.699, 0.892]) {
+    const r = y < 0.2 || y > 0.8 ? 0.382 : 0.409;
+    s.cylinder([0, y, 0], r, 0.069, iron, Mat.Metal, 12);
+  }
+  s.cylinder([0, 0.981, 0], 0.304, 0.019, honey, Mat.Wood, 12);
+  if (s.detail) {
+    for (let i = 0; i < 12; i++) {
+      const a = (i * TAU) / 12;
+      s.line(
+        [
+          [0.336 * sin(a), 0, 0.336 * cos(a)],
+          [0.418 * sin(a), 0.479, 0.418 * cos(a)],
+          [0.336 * sin(a), 0.977, 0.336 * cos(a)],
+        ],
+        0.013,
+        oak,
+        Mat.Wood,
+        4,
+      );
+    }
+    tankardAt(s, -0.109, 0.991, 0.097);
+  }
+}
+
+function tankardAt(s: Sculpt, x: number, y: number, z: number) {
+  s.group(T(x, y, z), () => tankard(s));
+}
+
+function feast(s: Sculpt) {
+  // Keep the central aisle free for the Captain and her visitors.
+  for (const d of sides) {
+    s.group(T(4.363 * d, 0.052, 0.862), () => cask(s));
+    s.group(T(4.731 * d, 0.052, 0.028, 0, 0, 0, 0.771), () => cask(s));
+    for (let j = 0; j < 4; j++) {
+      const x = d * (1.381 + 0.674 * j);
+      s.box([x, 1.959, -2.962], [0.196, 3.8, 0.257], oak, Mat.Wood);
+      if (j === 3) continue;
+      const c = j % 2 ? 0x943632 : 0xbf5337;
+      s.box([x + 0.335 * d, 2.483, -2.974], [0.496, 2.214, 0.134], c, Mat.Cloth);
+      s.box([x + 0.335 * d, 1.456, -2.893], [0.509, 0.068, 0.062], brass, Mat.Brass);
+    }
+    s.box([2.431 * d, 1.239, -2.936], [2.248, 0.151, 0.283], wood, Mat.Wood);
+  }
+  s.group(T(0, 3.176, 0.872), () => chandelier(s, oak, 1.103));
+}
+
 function libraryLadder(s: Sculpt) {
   const angle = 0.271;
   for (const d of sides) {
@@ -416,11 +487,18 @@ function books(s: Sculpt, p: V, count: number) {
 function sundries(s: Sculpt, id: number, dye: number) {
   switch (id) {
     case 0:
+      feast(s);
       s.group(T(2.939, 0.052, 0.418, -0.266), () => expedition(s));
       s.group(T(-2.87, 0.052, 0.395, 0.215), () => {
         stall(s, 1.81, 0.764, dye);
-        books(s, [0.454, 0.783, 0], 4);
-        books(s, [0.211, 0.784, 0.219], 2);
+        tankardAt(s, -0.173, 0.787, 0.292);
+        tankardAt(s, 0.634, 0.787, -0.283);
+        s.oval([0.278, 0.807, 0.101], [0.326, 0.035, 0.233], honey, Mat.Wood, 10, 4);
+        s.oval([0.278, 0.86, 0.101], [0.299, 0.141, 0.144], 0xb95623, Mat.Cloth, 10, 5, false, 0xffcb6b);
+        for (let i = 0; i < 3; i++)
+          s.group(T(0.144 + 0.129 * i, 0.976, 0.103, 0.369), () =>
+            s.oval(O, [0.024, 0.021, 0.087], cream, Mat.Cloth, 6, 3),
+          );
         lantern(s, [-0.54, 1.054, 0.043], 0xffb664, 1.174);
       });
       break;
@@ -490,8 +568,8 @@ function sundries(s: Sculpt, id: number, dye: number) {
       }
       break;
     case 7:
-      for (let j = -1; j < 2; j++) {
-        const x = j * 2.563;
+      for (const j of sides) {
+        const x = j * 3.779;
         for (const d of sides) {
           s.rod([x + 0.283 * d, 4.27, -1.285], [x + 0.143 * d, 3.215, -1.285], 0.022, iron, Mat.Metal, 0.021);
           s.hoop([x + 0.143 * d, 3.215, -1.285], 0.057, 0.011, brass, Mat.Brass, 9, 4);
@@ -744,10 +822,10 @@ export function activity(
       break;
     }
     case 7: {
-      for (let j = -1; j < 2; j++) {
+      for (const j of sides) {
         const frame = multiply(
           root,
-          T(2.563 * j, 3.184, -1.285, 0.022 * sin(t * 1.702 + j), 0.111 * sin(t * 1.977 + j)),
+          T(3.779 * j, 3.184, -1.285, 0.022 * sin(t * 1.702 + j), 0.111 * sin(t * 1.977 + j)),
         );
         stage.draw(
           'armory/heraldry',

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { castle } from '../packages/content/castle';
 import { facilities, npcs } from '../packages/content';
 import { layout } from '../packages/content/layout';
 import { initPhysics, Mission, actionSchema, type Input } from '../packages/sim';
@@ -52,6 +53,56 @@ function headquarters() {
   };
   return { game, send, hero, frame };
 }
+
+void test('walk from the plaza into the castle, cross both galleries to the Armory roof and return on foot', () => {
+  const { game, hero, frame } = headquarters();
+  // Drive the real mission exclusively through walking input. No spawn
+  // overrides, jumps or fast travel, including on the descending grades.
+  const walk = (axis: 'x' | 'z', target: number, level = 0) => {
+    const sign = Math.sign(target - hero()[axis]);
+    for (let i = 0; i < 320 && (target - hero()[axis]) * sign > 0.09; i++) {
+      frame({ [axis]: sign, yaw: 0 });
+      assert.ok(hero().grounded);
+    }
+    const p = hero();
+    assert.ok(
+      Math.abs(p[axis] - target) < 0.3,
+      `Blocked at ${p.x},${p.y},${p.z} heading to ${axis}=${target}`,
+    );
+    assert.ok(Math.abs(p.y - level) < 0.01);
+  };
+  try {
+    walk('z', 45);
+    assert.equal(game.privateState('p').prompt, '');
+    walk('z', 48, 0.516);
+    assert.equal(game.privateState('p').prompt, 'Plan an indoor siege');
+    assert.equal(game.privateState('q').prompt, '');
+    frame({ interact: true });
+    assert.equal(game.talkingTo('p'), undefined);
+    assert.equal(game.snapshot().phase, 'fortress');
+    walk('z', scene.spawn.z);
+    walk('z', 44);
+    assert.equal(game.privateState('p').prompt, '');
+    for (const side of [-1, 1]) {
+      const x = side * (castle.halfWidth - castle.stairWidth / 2);
+      walk('x', side * 1.82);
+      walk('z', 49.4, 0.516);
+      walk('x', x);
+      walk('z', 35, castle.gallery);
+      walk('x', 0, castle.gallery);
+      walk('z', 20, castle.gallery);
+      walk('z', 35, castle.gallery);
+      walk('x', x, castle.gallery);
+      walk('z', 49.4);
+      walk('x', side * 1.82, 0.516);
+      walk('z', 44);
+      walk('x', 0);
+    }
+    walk('z', scene.spawn.z);
+  } finally {
+    game.dispose();
+  }
+});
 
 void test('all twelve stewards offer private conversations with facing arrivals, local prompts and walkable doorways', () => {
   const { game, send, hero, frame } = headquarters();

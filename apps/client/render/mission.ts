@@ -7,6 +7,7 @@ import { Discharge } from './discharge';
 import { weapons, enemies, defenses, maps } from '../../../packages/content';
 import { TerrainShift } from './terrain-shift';
 import { machines } from './machinery';
+import { chamber } from './chamber';
 import { fortress } from './fortress';
 import { canals } from './crossings';
 import { drawEnemy, prepareBestiary, drawFallen } from './bestiary';
@@ -14,6 +15,8 @@ import { drawTower, type TowerSockets } from './fortifications';
 import { exhibitTower } from './exhibits';
 import { structures, boundary, suspenders } from './architecture';
 import { courtyard, routeMarkers } from './roads';
+import { wayside } from './verges';
+import { skyline } from './skyline';
 import { heartstones, interactables } from './shrines';
 import { contact, embers } from './ambient';
 import { horizon } from './landscape';
@@ -110,22 +113,28 @@ export class MissionScene {
       undefined,
       e.low ? 0 : 1,
     );
-    stage.draw(
-      'walls/' + key + '/' + overhead,
-      (s) => s.terrain(() => structures(s, scene, r, snap.map, overhead)),
-      undefined,
-      0xffffff,
-      1,
-      'opaque',
-      undefined,
-      e.low ? 0 : 1,
-    );
-    if (!overhead) {
-      if (hasVista(snap.map)) vistas(stage, r, snap.map, b);
-      else horizon(stage, r, snap.map, b);
+    if (!scene.indoor)
+      stage.draw(
+        'walls/' + key + '/' + overhead,
+        (s) => s.terrain(() => structures(s, scene, r, snap.map, overhead)),
+        undefined,
+        0xffffff,
+        1,
+        'opaque',
+        undefined,
+        e.low ? 0 : 1,
+      );
+    if (scene.indoor) chamber(stage, camera, r, snap, e, overhead);
+    else {
+      if (!overhead) {
+        wayside(stage, camera, r, snap.map, e.low);
+        skyline(stage, r, snap.map, b, e);
+        if (hasVista(snap.map)) vistas(stage, r, snap.map, b);
+        else horizon(stage, r, snap.map, b);
+      }
+      boundary(stage, r, scene, snap.map, e.low, overhead);
+      if (!overhead) suspenders(stage, camera, r, snap.map, e);
     }
-    boundary(stage, r, scene, snap.map, e.low, overhead);
-    if (!overhead) suspenders(stage, camera, r, snap.map, e);
     if (overhead)
       for (const obj of scene.solids)
         if (obj.kind === 'bridge' && !obj.approach) {
@@ -192,7 +201,7 @@ export class MissionScene {
     interactables(stage, camera, snap, e);
     if (snap.phase === 'prep' || view.building || overhead)
       routeMarkers(stage, camera, scene, e, !!view.building, overhead);
-    if (!overhead) embers(stage, camera, camera.eye, t, 14, e.low ? 124 : 437, r.weather);
+    if (!overhead) embers(stage, camera, camera.eye, t, 14, e.low ? 124 : 437, r.weather, snap.map === 10);
     // The authoritative cooldown can be a few ticks behind the input.
     // Keep the muzzle and strike pose responsive while snapshots catch up.
     const anchors = new Map<string, Anchor>();

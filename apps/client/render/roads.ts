@@ -1,3 +1,4 @@
+import { castle } from '../../../packages/content/castle';
 import { floorSections, inField } from '../../../packages/content/footprint';
 import { approachHeight, beneath, floorAt, waterAt } from '../../../packages/content/layout';
 import { paving } from './paving';
@@ -38,7 +39,7 @@ function foliageFits(layout: Layout, map: number, x: number, z: number, reach: n
 }
 
 function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: number, z: number) => boolean) {
-  const b = layout.bounds;
+  const b = map === 10 ? castle.court : layout.bounds;
   const count = Math.floor(b * b * (s.detail ? 3.35 : 1.26));
   const spring = map === 1 || map === 2;
   // Each candidate gets its own sequence. A switch may pave over one
@@ -114,14 +115,14 @@ function meadow(s: Sculpt, r: Region, layout: Layout, map: number, road: (x: num
 }
 
 export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
-  const b = layout.bounds;
-  const organic = map === 1 || map === 6 || map === 10 || map === 0 || map === 2;
+  const b = map === 10 ? castle.court : layout.bounds;
+  const organic = !layout.indoor && (map === 1 || map === 6 || map === 10 || map === 0 || map === 2);
   const c = organic ? blend(r.ground, r.turf, 0.83) : r.ground;
 
   // Only the enclosed Headquarters needs an apron under its parapets.
   // Missions end at their actual shorelines, clipped like the colliders.
   const material = map === 4 ? Mat.Snow : organic ? Mat.Floor : Mat.Ground;
-  const pad = layout.cutouts.length ? 0 : 1.476;
+  const pad = map === 10 ? 1.476 : 0;
   // Evaluate across the whole region so the weathering follows the land
   // over a grade change. Shared edges sample the same pigment.
   const weathering = (_u: number, _v: number, [wx, , wz]: V) => {
@@ -137,6 +138,10 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
   };
   for (const q of floorSections(layout)) {
     const { x, z, w, d } = q;
+    if (map === 10 && z > castle.court) {
+      s.box([x, -0.5, z], [w, 1, d], r.stone, Mat.Ground);
+      continue;
+    }
     s.box([x, -0.495, z], [w + pad * 2, 0.99, d + pad * 2], c, material, pad ? 0.147 : 0);
     s.patch(
       Math.ceil((w * 26.5) / b),
@@ -144,6 +149,23 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
       (u, v) => [x + w * (u - 0.5), 0.001, z + d * (v - 0.5)],
       weathering,
       material,
+    );
+  }
+  if (map === 10) {
+    // Continue the Armory tiles across the old grass apron and into the hall.
+    const start = castle.entry - 0.2,
+      end = castle.north;
+    s.box(
+      [0, 0.007, (start + castle.hall) / 2],
+      [castle.passage * 2 + 0.16, 0.034, castle.hall - start],
+      r.stone,
+      Mat.Ground,
+    );
+    s.box(
+      [0, 0.007, (castle.hall + end) / 2],
+      [castle.halfWidth * 2, 0.034, end - castle.hall],
+      r.stone,
+      Mat.Ground,
     );
   }
   terraces(s, layout, r, map, material, weathering);
@@ -176,6 +198,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
     s.ring([p.x, 0.029, p.z], 1.028, 1.028, r.road, Mat.Stone, 18);
     s.ring([p.x, 0.03, p.z], 0.939, 0.081, r.metal, Mat.Brass, 24);
   }
+  if (layout.indoor) return;
   // Shrubs grow at the base of walls, clear of gates, usable floor and lamps.
   if (map !== 5 && map !== 9 && map !== 8) {
     for (let i = 0; i < 4; i++) {
@@ -189,6 +212,7 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
             wz = z * cos(k) - x * sin(k);
           // The second cluster can spread an extra metre along the wall.
           const reach = s.detail ? 1.83 : 0.81;
+          if (map === 10 && i === 2 && Math.abs(x) < castle.passage + reach) continue;
           if (!foliageFits(layout, map, wx, wz, reach)) continue;
           if (layout.lanes.some(([p]) => hypot(p.x - wx, p.z - wz) < 2.18 + reach)) continue;
           const surface = terraceAt(layout, wx, wz);
@@ -211,7 +235,8 @@ export function courtyard(s: Sculpt, r: Region, layout: Layout, map: number) {
     }
   }
   for (const [index, obj] of layout.solids.entries()) {
-    if (obj.approach || obj.alcove || obj.y || obj.kind === 'ice' || obj.kind === 'ramp') continue;
+    if (obj.approach || obj.castle || obj.alcove || obj.y || obj.kind === 'ice' || obj.kind === 'ramp')
+      continue;
     const { w, x, d, z } = obj;
     const count = Math.floor(w + d);
     const rng = random((index << 16) + 0x3784 + map);

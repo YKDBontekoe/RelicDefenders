@@ -2,7 +2,7 @@
 
 The [shared layout](../packages/content/layout.ts) defines playable bounds, lane knots, portal sockets, crossings, ramps, landings and water in metres. X and Z span the floor. Y is elevation. Keep collision and movement in [the simulation](../packages/sim/move.ts) and cosmetic details in [the renderer](../apps/client/render/). For the rendering pipeline, model export and hardware requirements see [Rendering](Rendering.md).
 
-## The ten battlefields
+## The ten outdoor battlefields
 
 Use **Play → Scout map** to trace any of the 55 gate routes before a run. The world view shows the starting formation. Each preview uses the same [opening switch state](../packages/content/layout.ts) as combat. Activate **Preview switches** to inspect another formation without changing the saved mission. The [handbook](Players.md#choosing-a-mission) explains Campaign access.
 
@@ -24,6 +24,25 @@ Use **Play → Scout map** to trace any of the 55 gate routes before a run. The 
 The span is the width of the bounding frame. The area comparison counts unblocked one-metre navigation cells at their centres on seed 714 in the opening state. It excludes holes and obstacles and counts a stacked position once. The previous figures describe the inner districts before the outer lanes were built. Lane length is the mean distance along the three-dimensional gate-to-stone paths, rounded to the nearest metre. These measurements do not count decorative mountains or ocean as playable area. See [the expansion tests](../tests/outskirts.test.ts).
 
 ![Frostveil Pass looking across the open saddle at the high gates](images/frostveil-saddle.jpg)
+
+## Indoor siege
+
+Each [interior](../packages/content/indoor.ts) has its own enclosure, gates, secrets, switch, approach geometry and pack formations. Open **Play → Indoor siege** for a roofless [Scout](../apps/client/render/scout.ts) view and use **Trace gate** to follow any of the fourteen routes. In the mission, the roof and the crypt gallery block normal sightlines. Overhead targeting ignores the surfaces removed by the cutaway.
+
+| Site              | Floor     | Ceiling | Gates / stones | Attack pattern                                                                                                 |
+| ----------------- | --------- | ------: | -------------: | -------------------------------------------------------------------------------------------------------------- |
+| Crown Hall        | 28 × 40 m |    14 m |          3 / 1 | Columns descend the stairs between flanking pushes. The west lane can turn into the centre early.              |
+| Briar Cloister    | 34 × 34 m |    13 m |          3 / 1 | The north gate feeds one of two stairways around the tree. The side gates can send a split pack.               |
+| Tidewheel Cistern | 38 × 30 m |    11 m |          4 / 1 | A circuit of the island precedes attacks from opposite banks. The wheel switch controls cooling and lightning. |
+| Prism Crypt       | 32 × 42 m |    15 m |          4 / 2 | Crossed lanes share targets with straight ones. The ore cart travels along one of the two outer tracks.        |
+
+[Indoor traversal tests](../tests/indoor.test.ts) exercise both travel directions and both switch states, including mid-wave rerouting and reinforcement packs. [Complete runs](../tests/sim.runs.test.ts) cover wave four, the regional boss and private rewards.
+
+## Headquarters castle
+
+The [castle](../packages/content/castle.ts) extends north from the Armory. The enlarged bounding square includes empty corners. Use `inField` and `floorSections` for the actual courtyard, passage and hall. The old rear wall opens onto an aisle. Two signed grades ascend from the throne end to the gallery, which connects to the Armory roof. Keep the floor under the balcony usable for both travel directions. [Headquarters tests](../tests/sim.fortress.test.ts) walk the full route.
+
+Approach the throne to see **Plan an indoor siege**. The simulation tests range and line of sight to the seat's front edge and sends the prompt privately. Interacting opens the usual mission picker with Crown Hall selected. Pressing Back returns to the hall. Starting a mission follows the existing party vote. The [controller test](../tests/browser.controller.ts) exercises remapped controls and the [mobile test](../tests/browser.mobile.ts) checks that the original tap cannot also submit the proposal.
 
 ## Terrain and travel
 
@@ -83,6 +102,9 @@ ART_JPEG=1 node --import tsx tests/art/capture.ts arena0outpost0still arena3vist
 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena0ground arena0stairs arena0stairsmid arena0upper arena0bridge arena0bridgemid arena0water
 ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena1bridge arena2bridge arena3bridge arena4bridge arena4bridgelow arena5bridge arena6bridge arena7bridge arena8bridge arena9bridge top5 top5alt
 ART_JPEG=1 node --import tsx tests/art/capture.ts arena0gatewayitem1still arena0devicestill arena0deviceleverflankthrow arena0devicestashstill build2millwidealtstill
+node --import tsx --test tests/indoor.test.ts tests/art-scenery.test.ts tests/sim.fortress.test.ts
+ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena10gatehousestill arena10thronestill arena10gallerystill
+ART_SIZE=1440x900 node --import tsx tests/art/capture.ts arena0indoorstill arena1indoorstill arena2indoorstill arena3indoorstill scout2indoorlane0still
 ART_SIZE=2560x1080 node --import tsx tests/art/capture.ts build0bridge build0stairs top0 top9
 ```
 

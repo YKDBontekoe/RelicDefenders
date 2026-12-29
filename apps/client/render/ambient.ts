@@ -17,7 +17,7 @@ import {
   tint,
 } from './sculpt';
 import type { Director } from './camera';
-import { brass, iron } from './weapons';
+import { brass, iron, cream } from './weapons';
 const white = 0xffffff;
 export function contact(
   stage: Stage,
@@ -170,6 +170,7 @@ export function embers(
   range: number,
   count: number,
   weather: string,
+  sheltered = false,
 ) {
   if (!weather) return;
   const snow = weather === 'snow',
@@ -202,15 +203,27 @@ export function embers(
     const y = h + (rain ? 0 : 0.094 * sin(t + i * 4.7));
     const shine = 0.64 + 0.29 * cos(t * 3.1 + i * 3.34);
     const size = rain ? 0.015 : snow ? 0.029 : petal ? 0.042 : 0.017;
-    if (
+    const depth =
       (x - lens.eye[0]) * lens.forward[0] +
-        (z - lens.eye[2]) * lens.forward[2] +
-        (y - lens.eye[1]) * lens.forward[1] <
-      1.672
+      (z - lens.eye[2]) * lens.forward[2] +
+      (y - lens.eye[1]) * lens.forward[1];
+    if (depth < 1.672) continue;
+    if (
+      sheltered &&
+      lens.layout.solids.some(
+        (q) =>
+          q.kind === 'roof' &&
+          y < q.y + q.h &&
+          Math.abs(x - q.x) < q.w * 0.5 &&
+          Math.abs(z - q.z) < q.d * 0.5,
+      )
     )
       continue;
-    if (rain) line(stage, [x, y, z], [x + 0.074, y - 0.64, z], 0.0058, c, 0.21);
-    else if (wind) line(stage, [x, y, z], [x - 0.93, y + 0.082, z], 0.009, c, 0.173);
+    // Keep streaks near the shoulder short and faint, especially when
+    // running into the wind. Their projected length grows as depth falls.
+    const fade = Math.min(1, (depth - 1.672) * 0.18);
+    if (rain) line(stage, [x, y, z], [x + 0.061, y - 0.526, z], 0.0058, c, 0.178 * fade);
+    else if (wind) line(stage, [x, y, z], [x - 0.68, y + 0.052, z], 0.007, c, 0.119 * fade);
     else {
       mote(stage, [x, y, z], size, c, 0.78 * shine, petal ? 1.57 : 1, i * 1.4 + t, petal ? 1.15 : 0);
       if (warm && i % 4 === 0) halo(stage, lens, [x, y, z], 0.113, c, 0.57 * shine);
@@ -289,6 +302,36 @@ export function hearth(s: Sculpt) {
     });
   }
 }
+/** A timber wheel carrying eight candles, suspended from four chains. */
+export function chandelier(s: Sculpt, timber: number, drop: number) {
+  s.hoop(O, 1.468, 0.084, timber, Mat.Wood, 24, 5);
+  s.hoop(O, 1.545, 0.026, brass, Mat.Brass, 24, 4);
+  s.cylinder(O, 0.186, 0.241, brass, Mat.Brass, 10);
+  for (let i = 0; i < 12; i++) {
+    const a = (TAU * i) / 12;
+    const x = 1.469 * sin(a),
+      z = 1.469 * cos(a);
+    if (i % 2 === 0) s.rod(O, [x, 0, z], 0.036, iron, Mat.Metal, 0.057, 5);
+    if (i % 3 === 0) {
+      s.rod([x, 0, z], [x * 0.47, drop, z * 0.47], 0.022, iron, Mat.Metal, 0.022, 4);
+      continue;
+    }
+    s.cylinder([x, 0.088, z], 0.12, 0.094, brass, Mat.Brass, 7, 0.148);
+    s.cylinder([x, 0.241, z], 0.064, 0.218, cream, Mat.Cloth, 7);
+    s.lathe(
+      [x, 0.332, z],
+      [
+        [0, 0.024],
+        [0.083, 0.054],
+        [0.193, 0.006, 0.006, 0.038],
+      ],
+      0xff992b,
+      Mat.Hot,
+      6,
+    );
+  }
+}
+
 export function lantern(s: Sculpt, p: V, c = 0xffb749, size = 1) {
   s.group(T(...p, 0, 0, 0, size), () => {
     s.lathe(

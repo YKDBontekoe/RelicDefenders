@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { setImmediate as turn } from 'node:timers/promises';
 import { CloseCode, type Client } from '@colyseus/core';
 import { decode } from '@msgpack/msgpack';
-import { Siege, active, rooms, requireStation } from '../apps/server/rooms';
+import { indoorMaps, indoorSiege } from '../packages/content';
+import { Siege, active, rooms, requireStation, validateChoice } from '../apps/server/rooms';
 import { metrics } from '../apps/server/metrics';
 import { SettlementQueue } from '../apps/server/settlements';
 import { initPhysics, Mission, type PrivateState, type Reward, type Snapshot } from '../packages/sim';
@@ -618,6 +619,37 @@ void test('a party leader cannot bring an uncleared player through a vote or an 
   assert.deepEqual(first.last<Party>('party').campaign?.cleared, [0]);
   assert.ok(!('campaign' in room.info()));
 });
+void test('fresh private parties may vote for any indoor map and rejoin without Campaign credit', async (t) => {
+  const challenge = { mode: indoorSiege, difficulty: 0, modifiers: [] };
+  assert.throws(() => validateChoice({ ...challenge, map: indoorMaps.length }));
+  for (const [map, site] of indoorMaps.entries()) {
+    const { room, a, b, join, send, tick } = harness(t);
+    const first = await join(a),
+      guest = await join(b);
+    const choice = { ...challenge, map };
+    assert.equal(validateChoice(choice).map, map);
+    send(guest, 'propose', choice);
+    assert.equal(first.last<Party>('party').proposal?.choice.map, map);
+    send(first, 'vote', true);
+    await turn();
+    assert.equal(room.info().choice.mode, indoorSiege);
+    assert.equal(room.info().choice.map, map);
+    tick(2);
+    const world = first.last<Snapshot>('s');
+    assert.equal(world.waves, 4);
+    assert.equal(world.objectives.length, site.objectives);
+    assert.deepEqual(guest.last<Party>('party').campaign?.cleared, []);
+    room.onLeave(guest.client, CloseCode.WITH_ERROR);
+    const back = await join(b);
+    tick(4);
+    const resumed = back.last<Snapshot>('s');
+    assert.equal(resumed.config.mode, indoorSiege);
+    assert.equal(resumed.map, map);
+    assert.equal(resumed.config.runId, world.config.runId);
+    assert.deepEqual(back.last<Party>('party').campaign?.available, [0]);
+  }
+});
+
 void test('travel rechecks every saved campaign victory after the last vote', async (t) => {
   const { room, a, b, join, send } = harness(t);
   a.bests['0-0-1'] = b.bests['0-0-0'] = 512;

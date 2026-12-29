@@ -1,3 +1,5 @@
+import { indoorSites } from '../../../packages/content/indoor';
+import { castle } from '../../../packages/content/castle';
 import { liftStop, positionLifts } from '../../../packages/content/lifts';
 import { inField } from '../../../packages/content/footprint';
 import type { View, Projection, AimHit } from './api';
@@ -97,13 +99,24 @@ export function castSolid(o: V, d: V, s: Solid, pad = 0): Hit | null {
   }
   return near >= 0 ? { time: near, surface: face } : null;
 }
-function castLevel(o: V, d: V, scene: Layout, pad = 0): Hit | null {
+function castLevel(o: V, d: V, scene: Layout, pad = 0, cutaway = false): Hit | null {
   let hit: Hit | null = null;
   if (d[1] < -EPS) {
     const t = (pad - o[1]) / d[1];
     if (t > 0 && inField(scene, o[0] + t * d[0], o[2] + t * d[2], -pad)) hit = { time: t, surface: 'ground' };
   }
+  // Water does not stop a shot or change a mount point. Do sweep a
+  // camera against it, including when its boom enters from a dry bank.
+  if (pad > 0 && d[1] < -EPS) {
+    for (const pool of scene.water) {
+      const other = castSolid(o, d, { ...pool, kind: 'wall', y: 0, h: pool.y }, pad);
+      if (other && (!hit || other.time < hit.time)) hit = other;
+    }
+  }
   for (const s of scene.solids) {
+    // The tactical view removes the vault, balcony and chamber lintels.
+    // Aim through those cutaways, but keep the underside pickable from below.
+    if (cutaway && s.kind === 'roof' && (s.indoor || scene.facilities.length)) continue;
     const other = castSolid(o, d, s, pad);
     if (other && (!hit || other.time < hit.time)) hit = other;
   }
@@ -208,6 +221,16 @@ export class Director implements CameraFrame {
   up: V = [0, 1, 0];
   right: V = [1, 0, 0];
   fov = 1;
+  private mapHeight = 0;
+  // A portrait map may need an eye higher than the normal far plane.
+  // Its nearest geometry is well below the eye, so keep the depth range
+  // tight enough to distinguish lane markings from the floor underneath.
+  get nearPlane() {
+    return this.mapHeight ? this.mapHeight * 0.25 : 0.045;
+  }
+  get farPlane() {
+    return max(480, this.mapHeight + 64);
+  }
   shadowOrigin: V = [0, 0, 0];
   shadowExtent = 20;
   layout = layout(0);
@@ -226,6 +249,17 @@ export class Director implements CameraFrame {
   private pivot: V = [0, 1.4, 0];
   private cameraDistance = 4;
   private pitchAdjust = 0;
+  /** Does a floating object actually cross the line from this shoulder
+   * camera to the player? Leave objectives ahead of the hero visible. */
+  obscuresHero(center: V, radius: number) {
+    if (this.view?.mode !== 'mission' || this.view.overhead || this.entrance) return false;
+    const reach = sub(this.pivot, this.eye);
+    const to = sub(center, this.eye);
+    const t = dot(to, reach) / max(0.001, dot(reach, reach));
+    if (t <= 0 || t >= 1) return false;
+    const gap = sub(to, scale(reach, t));
+    return dot(gap, gap) < radius * radius;
+  }
   private direction(yaw: number, pitch: number) {
     this.forward = direction(yaw, pitch);
     this.right = [cos(yaw), 0, -sin(yaw)];
@@ -282,6 +316,7 @@ export class Director implements CameraFrame {
   }
   update(view: View, w: number, h: number, dt: number) {
     this.view = view;
+    this.mapHeight = 0;
     this.width = max(w, 1);
     this.height = max(h, 1);
     const aspect = this.width / this.height;
@@ -309,10 +344,10 @@ export class Director implements CameraFrame {
     const yaw = view.yaw ?? 0;
     const center = clamp(view.center ?? (mode === 'world' ? 0.415 : 0.5), 0.05, 0.95);
     if (view.mode === 'world' && view.scout !== undefined) {
-      const mapKey = [view.selected, 0, view.scout.state].join('/');
+      const mapKey = [view.selected, view.scout.activity ?? 0, 0, view.scout.state].join('/');
       if (mapKey !== this.layoutKey) {
         this.layoutKey = mapKey;
-        this.layout = layout(view.selected, 0, view.scout.state);
+        this.layout = layout(view.selected, 0, view.scout.state, view.scout.activity);
       }
       if (view.selected === 8) positionLifts(this.layout, liftStop(view.scout.state));
       const turn = yaw - 0.215;
@@ -473,10 +508,12 @@ export class Director implements CameraFrame {
       this.shadowExtent = 6;
     } else {
       const snap = view.snapshot;
-      const layoutKey = [snap.map, snap.config.seed, snap.map === 8 ? 0 : snap.state].join('/');
+      const layoutKey = [snap.map, snap.config.mode, snap.config.seed, snap.map === 8 ? 0 : snap.state].join(
+        '/',
+      );
       if (this.layoutKey !== layoutKey) {
         this.layoutKey = layoutKey;
-        this.layout = layout(snap.map, snap.config.seed, snap.state);
+        this.layout = layout(snap.map, snap.config.seed, snap.state, snap.config.mode);
       }
       if (snap.map === 8) positionLifts(this.layout, snap.liftStep ?? liftStop(snap.state));
       const player = snap.players.find((p) => p.id === view.me) ?? snap.players[0];
@@ -492,8 +529,9 @@ export class Director implements CameraFrame {
       )
         this.travel = new Traversal();
       if (player) this.travel.sample(player, pYaw, dt, !!view.reducedMotion);
-      const b = this.layout.bounds;
       if (view.overhead || !player) {
+        const centerZ = snap.map === 10 ? (castle.north - castle.court) / 2 : 0;
+        const b = this.layout.bounds - centerZ;
         this.dialogueBlend = 0;
         this.dialogueDepth = 0;
         this.speaker = -1;
@@ -501,12 +539,25 @@ export class Director implements CameraFrame {
         if (frame) {
           // Keep the high gate and both flanks accessible outside the map
           // controls. Projection, placement and drawing share this camera.
-          const fit = max(1, min(frame.height, frame.width / 1.08));
-          const distance = (b * 3.1 * this.height) / fit;
+          const depth = b * 3.1 * this.height;
+          let distance = depth / max(1, min(frame.height, frame.width / 1.08));
+          if (frame.labelPadding != null) {
+            // The desktop docks span the full height. Keep the usual zoom
+            // until a playable edge or raised gate would meet a side panel.
+            const halfWidth =
+              snap.map === 10 ? castle.court : this.layout.indoor ? indoorSites[snap.map].halfWidth : b;
+            const usable = max(1, frame.width - 2 * frame.labelPadding);
+            const alongX = this.height / (Math.tan(0.405) * usable);
+            distance = max(depth / frame.height, halfWidth * alongX);
+            for (const [gate] of this.layout.lanes) {
+              distance = max(distance, Math.abs(gate.x) * alongX + gate.y + 0.5);
+            }
+          }
           const center = (frame.x + frame.width / 2) / this.width;
           const z = ((2 * frame.y + frame.height - this.height) / this.height) * Math.tan(0.405) * distance;
-          this.orbit([0, 0, z], 0, -PI * 0.5 + 0.0001, distance, 0.81, center);
-        } else this.orbit([0, 0, 0], 0, -PI * 0.5 + 0.0001, b * 3.1 * max(1, 1.08 / aspect), 0.81, 0.5);
+          this.orbit([0, 0, z + centerZ], 0, -PI * 0.5 + 0.0001, distance, 0.81, center);
+        } else this.orbit([0, 0, centerZ], 0, -PI * 0.5 + 0.0001, b * 3.1 * max(1, 1.08 / aspect), 0.81, 0.5);
+        this.mapHeight = this.eye[1];
         this.shadowExtent = b * 1.35;
         return;
       }
@@ -774,7 +825,13 @@ export class Director implements CameraFrame {
       x: ax,
       y: ay,
       depth,
-      visible: depth > 0.045 && ax >= 0 && ax <= this.width && ay >= 0 && ay <= this.height,
+      visible:
+        depth > this.nearPlane &&
+        depth < this.farPlane &&
+        ax >= 0 &&
+        ax <= this.width &&
+        ay >= 0 &&
+        ay <= this.height,
     };
   }
   private facing(x = this.width * 0.5, y = this.height * 0.5): V {
@@ -791,7 +848,7 @@ export class Director implements CameraFrame {
   }
   aim(x?: number, y?: number): AimHit | null {
     const d = this.facing(x, y);
-    const hit = castLevel(this.eye, d, this.layout);
+    const hit = castLevel(this.eye, d, this.layout, 0, this.view?.mode === 'mission' && this.view.overhead);
     return hit ? { ...toPoint(sum(this.eye, scale(d, hit.time))), surface: hit.surface } : null;
   }
   lineOfSight(from: Point, to: Point) {

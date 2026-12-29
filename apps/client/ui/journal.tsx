@@ -12,6 +12,7 @@ import {
   CircleHelp,
   Compass,
   Crown,
+  DoorClosed,
   Crosshair,
   Eye,
   Gem,
@@ -36,6 +37,8 @@ import {
   elements,
   enemies,
   featured,
+  indoorMaps,
+  indoorSiege,
   maps,
   pets,
   weapons,
@@ -72,6 +75,7 @@ import {
   go,
   inventoryItem,
   me,
+  openMap,
   orbit,
   refresh,
   selectedHero,
@@ -93,7 +97,6 @@ import {
   useScene,
 } from './common';
 import { NoItems, SearchFilter, useSource, visitSource } from './buildsCommon';
-import { openMap } from './world';
 import './builds.css';
 import './journal.css';
 
@@ -301,6 +304,7 @@ function EntryInfo({ entry: d, p }: { entry: Discovery; p: Profile }) {
             </>
           )}
           <p>{region.counter}</p>
+          {indoorMaps[n] && field('Indoor siege', indoorMaps[n].name)}
           {field('Local material', regions[n])}
           {field('Boss unique', uniques[n].name)}
         </>
@@ -441,6 +445,13 @@ function EntryActions({ entry: d, p }: { entry: Discovery; p: Profile }) {
         <Button accent="gold" onClick={() => openMap(d.map, boss ? 2 : 0)}>
           <MapPinned />
           {zone.name}
+          <ChevronRight />
+        </Button>
+      )}
+      {(d.category === 'Maps' || d.category === 'Bosses') && indoorMaps[d.map] && (
+        <Button onClick={() => openMap(d.map, indoorSiege)}>
+          <DoorClosed />
+          {indoorMaps[d.map].name}
           <ChevronRight />
         </Button>
       )}
@@ -621,6 +632,7 @@ export function Codex() {
             d.category,
             d.source,
             maps[d.map]?.name ?? '',
+            d.category === 'Maps' || d.category === 'Bosses' ? (indoorMaps[d.map]?.name ?? '') : '',
             regions[d.map] ?? '',
             d.category === 'Uniques' ? effects[uniqueOffset + d.kind].description : '',
           ].join(' ')

@@ -35,6 +35,15 @@ await test('WebGPU render targets remain bounded at 4K, tablet, ultrawide and ex
   }
 });
 
+await test('Opaque instance opacity stays exact across triangles in both scene passes', () => {
+  for (const masked of [false, true])
+    assert.match(sceneSource(masked), /@interpolate\(flat\)\s+tint:\s*vec4f/);
+});
+
+await test('Thin MSAA silhouettes keep vertex pigment in the UNORM range before lighting', () => {
+  for (const masked of [false, true]) assert.match(sceneSource(masked), /saturate\(f\.surface\.rgb\)/);
+});
+
 await test('The opaque shader permits early depth rejection while the masked path clips cutaways and dissolves', () => {
   const count = (masked: boolean) =>
     (

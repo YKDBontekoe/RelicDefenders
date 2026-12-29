@@ -1,6 +1,6 @@
 # Relic Defenders
 
-![An Engineer and companion exploring the headquarters courtyard](docs/images/headquarters.jpg)
+![An Engineer and companion on the arrival bridge facing the Headquarters castle](docs/images/headquarters.jpg)
 
 [**Play Relic Defenders**](https://relicdefenders.ykdbonte.dev/) · [Player handbook](docs/Players.md) · [Owner deployment](docs/Deploy.md)
 
@@ -31,6 +31,8 @@ For development run `npm run dev` after the databases start. Restart after share
 
 ## Headquarters
 
+Walk from the arrival bridge, pass under the Heartstone and follow the carpet through the clock tower. Beyond Sera's Armory, the throne hall has two staircases up to a gallery overlooking the courtyard. Press **F** at the throne or tap **Plan an indoor siege** to scout a defense with your party.
+
 The forge and marketplace are run by **Brann Copperhand** and **Mira Goldleaf**. Approach either one and press **F**. For a shortcut, open **Residents & rooms** or press **Tab** and choose a resident. Each of the twelve residents offers a service and two conversation topics. Twenty other visitors patrol, shop, perform or run errands. You can greet them as they pass.
 
 <details>
@@ -46,7 +48,9 @@ The forge and marketplace are run by **Brann Copperhand** and **Mira Goldleaf**.
 
 Start with **Play → Campaign → Emberfall Keep**. A victory on any difficulty opens the next chapter and lets you revisit that region in the other modes. In co-op, choose a map everyone has unlocked. Expedition and Raid need three shared clears. [Campaign progress](docs/Players.md#choosing-a-mission) explains guest saves, group access and Daily challenges.
 
-Select **Scout map** to orbit a region, trace a portal to its Heartstone and preview switch routes. The ten [battlefields](docs/Environment.md) span 96–160 metres, including outer roads, high approaches, bridges and shortcuts.
+For a shorter battle, **Play → Indoor siege** opens four [indoor maps](docs/Players.md#indoor-siege) immediately. Defend the castle aisle, guard the cloister stairs, hold a waterwheel island or split your team between two crypt vaults. Each takes four waves with a regional boss at the end. Campaign progress is separate.
+
+Select **Scout map** to orbit a region, trace a portal to its Heartstone and preview switch routes. The ten [outdoor battlefields](docs/Environment.md) span 96–160 metres, including outer roads, high approaches, bridges and shortcuts.
 
 ![A four-player defense in the lower courtyard of Emberfall Keep](docs/images/emberfall.png)
 

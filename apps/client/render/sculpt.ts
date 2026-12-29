@@ -182,6 +182,8 @@ export const Mat = {
   // Planks run across the path. World-space grain follows their long axis.
   DeckX: 43,
   DeckZ: 44,
+  Cascade: 45,
+  Canvas: 46,
 } as const;
 export type Material = (typeof Mat)[keyof typeof Mat];
 export interface Geometry {
@@ -292,6 +294,37 @@ export class Sculpt {
     this.indices[this.i++] = a;
     this.indices[this.i++] = b;
     this.indices[this.i++] = c;
+  }
+  /** Build a strip of clipped faces with shared corners. Keep only a
+   * fixed window of nearby vertices. A hash collision costs a cache miss,
+   * never a merged seam. Compare all eight words, including the packed
+   * material, normal and joint, before reusing the index. */
+  indexedTriangles() {
+    const slots = new Int32Array(4096).fill(-1);
+    const add = (p: V, n: V, color: number, material: Material) => {
+      const index = this.vertex(p, n, color, material);
+      const k = index * 8,
+        bits = this.bits;
+      const hash =
+        Math.imul(bits[k], 0x9e3779b1) ^
+        Math.imul(bits[k + 2], 0x85ebca77) ^
+        Math.imul(bits[k + 6], 0xc2b2ae3d);
+      const slot = hash >>> 20,
+        old = slots[slot];
+      if (old >= 0) {
+        let j = 0;
+        while (j < 8 && bits[k + j] === bits[old * 8 + j]) j++;
+        if (j === 8) {
+          this.v -= 8;
+          return old;
+        }
+      }
+      slots[slot] = index;
+      return index;
+    };
+    return (a: V, b: V, c: V, color: number, material: Material, n: V) => {
+      this.triIdx(add(a, n, color, material), add(b, n, color, material), add(c, n, color, material));
+    };
   }
   /** Wrapped columns share their seam vertices. Skinning can follow the
    * grid or the sampled position on the same continuous surface. */

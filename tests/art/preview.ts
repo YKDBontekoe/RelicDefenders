@@ -1,5 +1,6 @@
 import { createRenderer, type View, type DisplayHero } from '../../apps/client/render/index';
 import { liftHeight, liftTicks } from '../../packages/content/lifts';
+import { indoorSiege } from '../../packages/content/indoor';
 import { layout, approachHeight, gradient, openingState } from '../../packages/content/layout';
 const key = new URLSearchParams(location.search).get('scene') || 'camp';
 const canvas = document.querySelector('canvas')!;
@@ -19,7 +20,7 @@ async function scene(key: string): Promise<View> {
       runId: 'art',
       seed: 714,
       map,
-      mode: map === 10 ? 7 : 0,
+      mode: map === 10 ? 7 : key.includes('indoor') ? indoorSiege : 0,
       difficulty: 0,
       modifiers: [],
     });
@@ -39,7 +40,7 @@ async function scene(key: string): Promise<View> {
     m.dispose();
     const { exhibitEnemy, exhibitTower } = await import('../../apps/client/render/exhibits');
     snapshot.state ^= Number(key.includes('alt'));
-    const arena = layout(map, 714, snapshot.state);
+    const arena = layout(map, 714, snapshot.state, snapshot.config.mode);
     if (key.includes('stress')) {
       // Draw a consistent, intentionally crowded synthetic snapshot. These are
       // visual fixtures, independent of the per-mode caps on enemies and DU.
@@ -235,12 +236,25 @@ async function scene(key: string): Promise<View> {
       const scene = layout(10);
       const room = key.match(/hall(\d+)/)?.[1];
       if (room) {
-        const p = scene.facilities[Number(room)];
+        const p = scene.npcs[Number(room)];
         if (key.includes('talk')) housing.talkingTo = Number(room);
         look = Math.abs(p.x) > Math.abs(p.z) ? (Math.sign(p.x) * Math.PI) / 2 : p.z < 0 ? Math.PI : 0;
         me.x = p.x - Math.sin(look) * (key.includes('entry') ? -0.31 : 2.319);
         me.z = p.z - Math.cos(look) * (key.includes('entry') ? -0.31 : 2.319);
         pitch = -0.034;
+      }
+      if (key.includes('gatehouse')) {
+        me.z = 10.2;
+        pitch = 0.052;
+      }
+      if (key.includes('throne')) {
+        me.z = 38.75;
+        pitch = 0.12;
+      }
+      if (key.includes('gallery')) {
+        me.z = 35;
+        me.y = 4.85;
+        pitch = -0.15;
       }
       const theme = Number(key.match(/theme(\d)/)?.[1] ?? 0),
         light = Number(key.match(/light(\d)/)?.[1] ?? 1);
@@ -434,7 +448,7 @@ async function scene(key: string): Promise<View> {
       look = 0.438;
       pitch = 0.034;
     }
-    if (key.includes('gatehouse')) {
+    if (map !== 10 && key.includes('gatehouse')) {
       Object.assign(me, { x: -16.3, y: 0, z: -6.9 });
       look = -3.094;
       pitch = 0.104;
@@ -514,6 +528,7 @@ async function scene(key: string): Promise<View> {
       selected: id,
       yaw,
       scout: {
+        activity: key.includes('indoor') ? indoorSiege : 0,
         gate: Number(key.match(/lane(\d+)/)?.[1] ?? -1),
         state: openingState(id) ^ Number(key.includes('alt')),
         survival: key.includes('survival'),
@@ -583,7 +598,9 @@ async function preview() {
       ? (await import('./firing')).firingSequence(views[0], key)
       : undefined;
   const run =
-    views[0].mode === 'mission' && (key.includes('run') || walk) ? layout(views[0].snapshot.map, 714) : null;
+    views[0].mode === 'mission' && (key.includes('run') || walk)
+      ? layout(views[0].snapshot.map, 714, views[0].snapshot.state, views[0].snapshot.config.mode)
+      : null;
   const profile = key.includes('measure'),
     resize = key.includes('resize');
   const times: number[] = [],

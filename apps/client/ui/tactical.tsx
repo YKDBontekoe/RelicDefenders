@@ -1,7 +1,16 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Flame, Gem, Pencil, Radar, Shield } from 'lucide-preact';
-import { abilities, defenses, enemies, maps, modes, pets, priorities, npcs } from '../../../packages/content';
+import {
+  abilities,
+  defenses,
+  enemies,
+  battlefield,
+  modes,
+  pets,
+  priorities,
+  npcs,
+} from '../../../packages/content';
 import { decorations, previewLoot, rooms } from '../../../packages/progression';
 import type { Snapshot, Player, Tower } from '../../../packages/sim/types';
 import { improveCost, repairCost, sellValue } from '../../../packages/sim/build';
@@ -24,6 +33,7 @@ import {
   slot,
   slotKeys,
   snapGrid,
+  tacticalGap,
   toggleMap,
 } from '../play/controls';
 import { send } from '../net';
@@ -193,14 +203,33 @@ export function BuildCard({ s, p }: { s: Snapshot; p: Player }) {
 
 export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children: ComponentChildren }) {
   const data = pocket.value,
-    zone = maps[s.map],
+    zone = battlefield(s.map, s.config.mode),
     b = building.value,
     hq = s.phase === 'fortress';
+  const touch = touchUI.value;
+  const dock = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const right = dock.current;
+    if (touch || !right) return;
+    // Read the CSS layout only when the HUD or its docks change size.
+    // The safe width can be much smaller than the monitor.
+    const measure = () => {
+      tacticalGap.value = Math.max(0, 2 * right.getBoundingClientRect().left - innerWidth);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(right);
+    observer.observe(right.parentElement!);
+    measure();
+    return () => {
+      observer.disconnect();
+      tacticalGap.value = 0;
+    };
+  }, [touch]);
   const browsing = hq && !b && !decor.value && !drawing.value;
   const [layer, setLayer] = useState(0);
   return (
     <>
-      {touchUI.value && <TouchMap s={s} />}
+      {touch && <TouchMap s={s} />}
       {browsing && (
         <div class="residentPins">
           {npcs.map((person, i) => (
@@ -310,7 +339,7 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
           )}
         </div>
       </Panel>
-      <div class="mapDock">
+      <div ref={dock} class="mapDock">
         <Panel class="mapPanel mapRight" title={browsing ? 'Residents' : 'Party'}>
           {browsing ? (
             <div class="scroll stack quickVisits">

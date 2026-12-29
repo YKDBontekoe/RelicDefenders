@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { classes, maps, modes } from '../packages/content';
+import { classes, indoorMaps, maps, modes } from '../packages/content';
 import { base, out, browser, faults, createPage, button, shot, start } from './browser.driver';
 
 const p = await createPage('layout');
@@ -150,10 +150,42 @@ try {
       await p.getByRole('heading', { name: 'Today · Expedition' }).waitFor();
       await p.getByText('Loot at risk', { exact: true }).waitFor();
       await p.locator('.facts').getByText(modes[3].duration).waitFor();
+      await button(p, 'Indoor siege').click();
+      const rooms = p.getByLabel('Indoor map');
+      assert.equal(await rooms.locator('option').count(), indoorMaps.length);
+      for (const [id, room] of indoorMaps.entries()) {
+        await rooms.selectOption(String(id));
+        await p.getByRole('heading', { name: room.name, exact: true }).waitFor();
+        await p.getByText(room.briefing, { exact: true }).waitFor();
+        await measure(room.name);
+        await button(p, 'Start mission').waitFor();
+        assert.equal(await p.locator('.sceneCard .interiors').count(), 1);
+        assert.equal(await gate.locator('option').count(), room.gates + 1);
+        await p.locator('.scoutLine').getByText('Choose a gate to trace its route').waitFor();
+        await gate.selectOption(String(room.gates - 1));
+        await button(p, 'Preview console 1').click();
+        assert.equal(await button(p, 'Preview console 1').getAttribute('aria-pressed'), 'true');
+        await shot(p, 'indoor-' + id);
+      }
+      await button(p, 'Next map').click();
+      assert.equal(await rooms.inputValue(), '0');
+      await button(p, 'Campaign').click();
+      await button(p, 'Scout map').waitFor();
+      await button(p, 'Find map').click();
+      await p.getByPlaceholder('Map, boss, loot…').fill('castle');
+      await button(p, indoorMaps[0].name).click();
+      assert.equal(await rooms.inputValue(), '0');
+      await button(p, 'Start mission').waitFor();
     }
     await button(p, 'Back').click();
     await p.locator('.campnav').waitFor();
   }
+  await button(p, 'Codex').click();
+  await p.getByLabel('Codex category').selectOption('Maps');
+  await p.getByLabel('Search names, sources or maps').fill(indoorMaps[3].name);
+  await button(p, indoorMaps[3].name).click();
+  await p.getByRole('heading', { name: indoorMaps[3].name, exact: true }).waitFor();
+  assert.equal(await p.getByLabel('Indoor map').inputValue(), '3');
   assert.deepEqual(faults, []);
 } catch (e) {
   console.error((await p.locator('body').innerText()).slice(0, 260));

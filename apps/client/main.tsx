@@ -304,8 +304,7 @@ function draw(dt: number, time: number) {
   };
   if (!profile.peek() || screen === 'login') {
     clearLabels();
-    r.frame({ mode: 'title', ...opts });
-    return;
+    return r.frame({ mode: 'title', ...opts });
   }
   const mission =
     s &&
@@ -335,14 +334,21 @@ function draw(dt: number, time: number) {
       shoulder: opt.shoulder,
       fixed: opt.fixed,
     };
-    r.frame(missionView);
+    const submitted = r.frame(missionView);
     drawLabels(frame, drops);
+    return submitted;
   } else {
     clearLabels();
     const v = view.peek();
     if (!v) return;
-    r.frame({ ...v, ...opts, yaw: (v.yaw || 0) + orbit.yaw, pitch: (v.pitch || 0) + orbit.pitch });
+    const submitted = r.frame({
+      ...v,
+      ...opts,
+      yaw: (v.yaw || 0) + orbit.yaw,
+      pitch: (v.pitch || 0) + orbit.pitch,
+    });
     if (screen === 'world' || screen === 'camp') setPins(r, screen);
+    return submitted;
   }
 }
 function frame(time: number) {
@@ -351,7 +357,7 @@ function frame(time: number) {
   lastTime = time;
   if (document.hidden) return;
   try {
-    draw(dt, time);
+    if (draw(dt, time)) frames++;
     failed = false;
   } catch (e) {
     if (!failed) {
@@ -360,7 +366,6 @@ function frame(time: number) {
     }
     failed = true;
   }
-  frames++;
   if (time - started >= 1000) {
     liveFPS.value = Math.round((frames * 1000) / (time - started));
     if (settings.peek().showStats) stats.value = graphics.peek()?.stats();

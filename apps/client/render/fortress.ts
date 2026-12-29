@@ -52,6 +52,8 @@ import { actor } from './actors';
 import { attendant } from './people';
 import { townsfolk, squareClock } from './townsfolk';
 import { gardens } from './gardens';
+import { castle } from '../../../packages/content/castle';
+import { castleHall } from './castle-hall';
 import { frontage } from './guildhalls';
 import { activity } from './workdays';
 import { exhibitTower } from './exhibits';
@@ -174,13 +176,13 @@ function hallmark(s: Sculpt, id: number, light: number) {
 }
 /** Local +Z faces the court. The walls and posts share the exact footprint
  * of the authoritative alcove solids. The backs stay clear of all exits. */
-function shell(s: Sculpt, r: Region, w: number, overhead: boolean) {
+function shell(s: Sculpt, r: Region, w: number, overhead: boolean, gate: boolean) {
   const x = w * 0.5 - 0.39;
-  s.box([0, 2.15, -4.55], [w, 4.3, 2.9], tint(r.stone, 0.81), Mat.Masonry, 0.071);
+  if (!gate) s.box([0, 2.15, -4.55], [w, 4.3, 2.9], tint(r.stone, 0.81), Mat.Masonry, 0.071);
   s.box([0, 0.011, 0.451], [w, 0.073, 7.049], r.road, Mat.Ground, 0.026);
   s.box([0, 0.061, 3.947], [w, 0.026, 0.162], r.trim, Mat.Stone, 0.006);
   s.box([0, 0.058, 3.818], [w, 0.027, 0.049], brass, Mat.Brass, 0.01);
-  s.box([0, 0.232, -3.016], [w, 0.435, 0.229], r.trim, Mat.Stone, 0.061);
+  if (!gate) s.box([0, 0.232, -3.016], [w, 0.435, 0.229], r.trim, Mat.Stone, 0.061);
   s.box([0, 3.99, -3.051], [w, 0.326, 0.218], woods[0], Mat.Wood, 0.041);
   s.box([0, 3.813, -2.974], [w, 0.062, 0.091], electrum, Mat.Brass, 0.017);
   for (const d of sides) {
@@ -253,21 +255,22 @@ function service(s: Sculpt, i: number, w: number, level: number, overhead: boole
   s.group(T(0, 0.091, 0.524, 0, -PI / 2), () => hallmark(s, i, electrum));
   for (const side of sides) {
     if (!overhead) {
-      s.group(T(side * w * 0.214, 3.977, 4.036), () => {
-        const width = w * 0.39;
-        s.box([0, 0.012, 0], [width, 0.352, 0.071], c, Mat.Cloth, 0.019);
-        for (const d of sides) s.box([0, d * 0.157, 0.041], [width, 0.036, 0.048], levelMetal, Mat.Brass);
-        for (let n = 0; n < 9; n++) {
-          const x = width * ((n + 0.5) / 9 - 0.5);
-          s.tri(
-            [x - width / 18, -0.147, 0.01],
-            [x + width / 18, -0.147, 0.01],
-            [x, n % 2 ? -0.25 : -0.357, 0.021],
-            c,
-            Mat.Cloth,
-          );
-        }
-      });
+      if (i !== 7)
+        s.group(T(side * w * 0.214, 3.977, 4.036), () => {
+          const width = w * 0.39;
+          s.box([0, 0.012, 0], [width, 0.352, 0.071], c, Mat.Cloth, 0.019);
+          for (const d of sides) s.box([0, d * 0.157, 0.041], [width, 0.036, 0.048], levelMetal, Mat.Brass);
+          for (let n = 0; n < 9; n++) {
+            const x = width * ((n + 0.5) / 9 - 0.5);
+            s.tri(
+              [x - width / 18, -0.147, 0.01],
+              [x + width / 18, -0.147, 0.01],
+              [x, n % 2 ? -0.25 : -0.357, 0.021],
+              c,
+              Mat.Cloth,
+            );
+          }
+        });
       for (let j = 0; j < level; j++)
         s.crystal([side * (0.941 + j * 0.326), 4.445, 4.098], 0.091, 0.336, light);
     }
@@ -644,11 +647,11 @@ function trophyHall(s: Sculpt, c: number, light: number) {
   });
 }
 function armory(s: Sculpt, c: number, light: number) {
-  for (const j of [-1, 0, 1]) {
-    const x = j * 2.593;
+  for (const j of sides) {
+    const x = j * 3.779;
     s.group(T(x, 0.06, -2.22), () => rack(s, c, 4));
     s.group(T(x, 2.941, -2.849, 0, 0, -j * 0.193, 1.241), () =>
-      shield(s, j ? c : steel, brass, light, 1, j === 0),
+      shield(s, j < 0 ? c : steel, brass, light, 1, j > 0),
     );
   }
 }
@@ -1005,6 +1008,7 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
   const clock = squareClock(lens, view, e);
   const residentFrame = { ...e, time: clock.t };
   const env = overhead ? 0 : 1;
+  castleHall(stage, lens, e, r, overhead, labels[castle.armory]);
   gardens(stage, lens, e, r, overhead);
   stage.draw('vaults/' + surface, (s) => hiddenRooms(s, r));
   for (const [i, p] of lens.layout.facilities.entries()) {
@@ -1018,8 +1022,8 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
     if (!overhead && !onScreen(lens, node, 8.64) && d > 16.667) continue;
     const tier = safe(level[i] ?? 0);
     stage.draw(
-      'alcove/' + surface + '/' + w + '/' + env,
-      (s) => shell(s, r, w, overhead),
+      'alcove/' + surface + '/' + w + '/' + env + '/' + (i === castle.armory),
+      (s) => shell(s, r, w, overhead, i === castle.armory),
       root,
       0xffffff,
       1,
@@ -1045,7 +1049,8 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
     if (!overhead)
       for (const d of sides)
         halo(stage, lens, at(root, [d * (w * 0.5 - 0.39), 2.544, 4.379]), 0.781, r.light, 0.413);
-    if (lens.dialogueBlend < 0.26) band(stage, [p.x, 0.131, p.z], 1.514, lights[i], 0.53);
+    const npc = lens.layout.npcs[i];
+    if (lens.dialogueBlend < 0.26) band(stage, [npc.x, 0.131, npc.z], 1.514, lights[i], 0.53);
   }
   residents(stage, lens, e, view);
   if (!overhead) townsfolk(stage, lens, e, view, clock);

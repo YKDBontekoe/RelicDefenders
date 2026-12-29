@@ -199,7 +199,12 @@ export function heartstones(stage: Stage, lens: Director, snap: Snapshot, e: Env
     band(stage, [p.x, p.y + 0.046, p.z], 1.672, c, 0.694);
     const offset = sub([p.x, p.y + 1.768, p.z], lens.eye);
     const depth = dot(offset, lens.forward);
-    if (depth < -1.6 || (planar < 1.393 && Math.abs(offset[1]) < 1.522)) continue;
+    if (
+      depth < -1.6 ||
+      (planar < 1.393 && Math.abs(offset[1]) < 1.522) ||
+      lens.obscuresHero([p.x, p.y + 1.768, p.z], 1.29)
+    )
+      continue;
     const body = T(p.x, p.y + 1.768, p.z);
     const asset = stage.heartstone,
       pose = asset?.sample(t0);

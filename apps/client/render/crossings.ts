@@ -86,6 +86,12 @@ function bollard(s: Sculpt, r: Region, p: V, tall = false, lantern = false) {
 /** A ramp collider, surfaced as a flight of short treads. The contact height
  * agrees at every tread centre and at the upper and lower landings. */
 export function stairway(s: Sculpt, r: Region, q: Solid) {
+  // The gallery and the cloister rise toward decreasing Z. The treads
+  // and their two handrails turn together with the collision grade.
+  if (q.grade && q.grade.low > q.grade.high) s.group(T(0, 0, 0, PI), () => stairFlight(s, r, q));
+  else stairFlight(s, r, q);
+}
+function stairFlight(s: Sculpt, r: Region, q: Solid) {
   const { w, d, h } = q;
   const count = steps(h);
   const half = w * 0.5,
@@ -297,7 +303,17 @@ function shore(s: Sculpt, r: Region, water: Water, scene: Layout, idx: number, m
           0.048,
         );
         s.box([0, 0.409 * y0, 0.082], [pitch - 0.071, 0.145, 0.039], tint(r.roof, 0.861), Mat.Stone, 0.011);
-        if (clear) s.group(T(0, y, 0), () => bankDetail(s, map, r, idx * 619 + i * 97 + j));
+        if (scene.indoor) {
+          // A brass grate borders each sluice. Only the open banks get
+          // reflector lamps, keeping the bridge approaches clear.
+          s.box([0, y0, -0.071], [pitch - 0.021, 0.041, 0.217], r.roof, Mat.Metal);
+          s.box([0, y0 + 0.018, 0.025], [pitch - 0.018, 0.035, 0.038], r.metal, Mat.Brass);
+          if (clear && j % 4 === 0)
+            s.box([0, y0 + 0.029, -0.059], [pitch * 0.54, 0.044, 0.074], r.light, Mat.Window);
+          if (s.detail && clear)
+            for (const sign of sides)
+              s.cylinder([sign * pitch * 0.398, y0 + 0.018, -0.085], 0.037, 0.053, r.metal, Mat.Brass, 5);
+        } else if (clear) s.group(T(0, y, 0), () => bankDetail(s, map, r, idx * 619 + i * 97 + j));
       });
     }
   }
@@ -313,7 +329,7 @@ export function canals(
   const scene = lens.layout;
   if (!scene.water.length) return;
   stage.draw(
-    'canals/' + snap.map,
+    'canals/' + (scene.indoor ? 'indoor/' : '') + snap.map,
     (s) => s.terrain(() => scene.water.forEach((v, i) => shore(s, r, v, scene, i, snap.map))),
     undefined,
     0xffffff,

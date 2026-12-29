@@ -220,6 +220,12 @@
   padding: 0.53rem 0;
   animation: appear 0.26s var(--ease);
 }
+@media (pointer: fine) and (min-width: 900px) and (min-height: 641px) {
+  .details .missionCopy {
+    padding-bottom: 1.25rem;
+    mask-image: linear-gradient(black calc(100% - 1rem), transparent);
+  }
+}
 .missionCopy h3 {
   font: 520 1.64rem/1.16 var(--serif);
 }
@@ -471,6 +477,15 @@
   }
 }
 
+.mapControls .indoorChoice {
+  width: min(13rem, 42vw);
+  min-height: 38px;
+  color: var(--paper);
+  background-color: #111f31e8;
+  border: 1px solid #dcb87585;
+  font: 550 1rem var(--cond);
+  cursor: pointer;
+}
 .mapControls .scoutToggle {
   display: flex;
   align-items: center;

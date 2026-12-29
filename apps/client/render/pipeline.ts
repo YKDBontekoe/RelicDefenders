@@ -45,6 +45,7 @@ import {
   unregisterScene,
   updateStorageBuffer,
   updateUniformBuffer,
+  waitForGpuIdle,
   withSampledDepthTexture,
   type ComputeBindingDecl,
   type ComputeBindingResources,
@@ -131,6 +132,8 @@ export const DAY: Mood = {
   clouds: 0.95,
 };
 export interface CameraFrame {
+  readonly nearPlane: number;
+  readonly farPlane: number;
   eye: V;
   forward: V;
   up: V;
@@ -245,11 +248,16 @@ async function configure(
   if (isGpuTimingSupported(engine)) setGpuTimingEnabled(engine, true);
   const info = getEngineAdapterInfo(engine);
   const adapter = [info.vendor, info.architecture, info.device, info.description].filter(Boolean).join(' ');
+  // A fallback WebGPU adapter can still be drawing the title long after
+  // a room opens. Don't fill its queue with stale frames or stall input.
+  // Hardware adapters keep their normal pipelined submissions.
+  let pending = false;
+  const completed = () => {
+    pending = false;
+  };
   const maps = surfaces();
   const scene = createSceneContext(engine, { defaultRenderTask: false });
   const camera: FreeCamera = createFreeCamera({ x: 0, y: 2, z: -4 }, { x: 0, y: 1, z: 0 });
-  camera.nearPlane = 0.045;
-  camera.farPlane = 480;
   addToScene(scene, camera);
   const uniforms = new Float32Array(140 + 12 * MAX_FIELDS);
   const bones = new Float32Array(16 * MAX_JOINTS),
@@ -660,6 +668,8 @@ async function configure(
     camera.position.set(...lens.eye);
     camera.target.set(...sum(lens.eye, lens.forward));
     camera.fov = lens.fov;
+    camera.nearPlane = lens.nearPlane;
+    camera.farPlane = lens.farPlane;
     uniforms.set(getViewProjectionMatrix(camera, aspect), 0);
     function put(start: number, v: V, w: number) {
       uniforms.set(v, start);
@@ -704,6 +714,10 @@ async function configure(
     if (p) updateStorageBuffer(engine, jointBuffer, bones.subarray(0, p));
     orderLayers();
     renderFrame(engine, clamp(e.dt * 1000, 0.1, 80));
+    if (info.isFallbackAdapter) {
+      pending = true;
+      void waitForGpuIdle(engine).then(completed, completed);
+    }
   }
   function stats() {
     return {
@@ -739,6 +753,9 @@ async function configure(
     light,
     field,
     submit,
+    get pending() {
+      return pending;
+    },
     stats,
     dispose,
     engine,

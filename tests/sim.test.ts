@@ -34,7 +34,7 @@ void test('catalog sizes, references, lane geometry and seeded mission rotation'
   validateContent();
   assert.deepEqual(
     [classes, weapons, defenses, abilities, pets, enemies, maps, modes].map((t) => t.length),
-    [6, 15, 24, 30, 15, 20, 10, 8],
+    [6, 15, 24, 30, 15, 20, 10, 9],
   );
   const seen = new Set<number>();
   for (const [id, map] of maps.entries()) {

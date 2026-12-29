@@ -27,6 +27,7 @@ import {
   classes,
   defenses,
   difficultyName,
+  battlefield,
   maps,
   modes,
   modifiers,
@@ -77,6 +78,7 @@ import {
   Header,
   IconButton,
   ItemArt,
+  RegionArt,
   Panel,
   Purse,
   Rule,
@@ -218,12 +220,12 @@ function Celebration({ skip }: { skip: () => void }) {
 function Banner({ map, mode, difficulty }: { map: number; mode: number; difficulty: number }) {
   return (
     <div class="rdRegion">
-      <Art sheet="lands" n={map} />
+      <RegionArt map={map} mode={mode} />
       <div>
         <small>
           {modes[mode].name} · {difficultyName(difficulty)}
         </small>
-        <h2>{maps[map].name}</h2>
+        <h2>{battlefield(map, mode).name}</h2>
       </div>
     </div>
   );
@@ -775,7 +777,7 @@ function Performance({
 
 type HeatProps = { map: number; state: number; heat: number[] };
 function Field({ s, stage, pick, kind }: { s: Snapshot; stage: HeatProps; pick: string; kind?: number }) {
-  const scene = layout(stage.map, s.config.seed, stage.state);
+  const scene = layout(stage.map, s.config.seed, stage.state, s.config.mode);
   const b = scene.bounds;
   const project = (n: number) => 200 + (n * 186) / b;
   const { floor, edge } = fieldDrawing(scene);
@@ -791,7 +793,7 @@ function Field({ s, stage, pick, kind }: { s: Snapshot; stage: HeatProps; pick: 
       role="img"
       aria-label={
         'Kill density in ' +
-        maps[stage.map].name +
+        battlefield(stage.map, s.config.mode).name +
         '. ' +
         fmt(stage.heat.reduce((n, count) => n + count, 0)) +
         ' enemies defeated.'
@@ -834,21 +836,24 @@ function Field({ s, stage, pick, kind }: { s: Snapshot; stage: HeatProps; pick: 
             fill-opacity=".52"
           />
         ))}
-        {scene.solids.map((o, i) => (
-          <rect
-            key={i}
-            x={project(o.x - o.w / 2)}
-            y={project(-o.z - o.d / 2)}
-            width={(o.w * 186) / b}
-            height={(o.d * 186) / b}
-            rx="1"
-            fill={o.approach ? '#ebbf89' : '#627997'}
-            fill-opacity={o.approach ? 0.5 : 0.29}
-            stroke="#71819c"
-            stroke-opacity=".4"
-            stroke-width=".8"
-          />
-        ))}
+        {scene.solids.map(
+          (o, i) =>
+            !(o.indoor && o.kind === 'roof') && (
+              <rect
+                key={i}
+                x={project(o.x - o.w / 2)}
+                y={project(-o.z - o.d / 2)}
+                width={(o.w * 186) / b}
+                height={(o.d * 186) / b}
+                rx="1"
+                fill={o.approach ? '#ebbf89' : '#627997'}
+                fill-opacity={o.approach ? 0.5 : 0.29}
+                stroke="#71819c"
+                stroke-opacity=".4"
+                stroke-width=".8"
+              />
+            ),
+        )}
         {scene.lanes.map((lane, i) => (
           <polyline
             key={i}
@@ -999,12 +1004,12 @@ function FieldReport({ s, player, change }: { s: Snapshot; player: Player; chang
             <select aria-label="Stage" value={stage} onChange={(e) => setStage(+e.currentTarget.value)}>
               {stages.map((v, i) => (
                 <option key={i} value={i}>
-                  {maps[v.map].name}
+                  {battlefield(v.map, s.config.mode).name}
                 </option>
               ))}
             </select>
           ) : (
-            <span class="honey">{maps[s.map].name}</span>
+            <span class="honey">{battlefield(s.map, s.config.mode).name}</span>
           )}
         </div>
         <div class="rdFieldHolder grow">
@@ -1210,7 +1215,7 @@ function RecordDetails({ entry }: { entry: RecordEntry }) {
           <small>
             {modes[entry.mode].name} · {difficultyName(entry.difficulty)}
           </small>
-          <h2>{maps[entry.map].name}</h2>
+          <h2>{battlefield(entry.map, entry.mode).name}</h2>
         </div>
         <div class="rdSum">
           <h3 class={tone(entry.result)}>{resultText[entry.result] ?? entry.result}</h3>
@@ -1286,11 +1291,14 @@ export function History() {
         <div class="grid">
           <select value={mode} aria-label="Activity" onChange={(e) => setMode(+e.currentTarget.value)}>
             <option value="-1">All activities</option>
-            {modes.slice(0, 7).map((m, i) => (
-              <option key={i} value={i}>
-                {m.name}
-              </option>
-            ))}
+            {modes.map(
+              (m, i) =>
+                i !== 7 && (
+                  <option key={i} value={i}>
+                    {m.name}
+                  </option>
+                ),
+            )}
           </select>
           <select value={outcome} aria-label="Outcome" onChange={(e) => setOutcome(e.currentTarget.value)}>
             <option value="">All outcomes</option>
@@ -1310,9 +1318,9 @@ export function History() {
               aria-pressed={chosen?.runId === r.runId}
               onClick={() => pick(r.runId)}
             >
-              <Art sheet="lands" n={r.map} />
+              <RegionArt map={r.map} mode={r.mode} />
               <div class="stack tight grow">
-                <h3>{maps[r.map].name}</h3>
+                <h3>{battlefield(r.map, r.mode).name}</h3>
                 <small>
                   {modes[r.mode].name} · {difficultyName(r.difficulty)}
                 </small>

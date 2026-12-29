@@ -1,3 +1,4 @@
+import { castle } from '../../../packages/content/castle';
 import { floorAt, type Layout, type Point } from '../../../packages/content/layout';
 import { clipRoad, isTerrace, type Surface } from './terraces';
 import type { Region } from './regions';
@@ -76,11 +77,12 @@ export function roadDistance(scene: Layout, map: number) {
 }
 export function paving(s: Sculpt, scene: Layout, r: Region, map: number) {
   const distanceAt = roadDistance(scene, map);
+  const triangle = s.indexedTriangles();
   const band = 0.239;
   const shadow = tint(r.road, 0.613);
   const border = blend(r.road, r.trim, 0.71);
   const inside = 0.012;
-  const b = scene.bounds;
+  const b = map === 10 ? castle.court : scene.bounds;
   function poly(
     points: Sample[],
     c: number,
@@ -100,7 +102,7 @@ export function paving(s: Sculpt, scene: Layout, r: Region, map: number) {
       const a = at(points[i - 1]),
         v = at(points[i]);
       if (abs((a[0] - start[0]) * (v[2] - start[2]) - (v[0] - start[0]) * (a[2] - start[2])) > 1e-8)
-        s.tri(start, a, v, c, material, surface?.normal ?? UP);
+        triangle(start, a, v, c, material, surface?.normal ?? UP);
     }
   }
   function paint(a: Sample, q: Sample, c: Sample, surface?: Surface) {

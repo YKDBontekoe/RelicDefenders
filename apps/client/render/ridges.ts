@@ -54,6 +54,70 @@ function rim(q: Solid, d: number): Rib[] {
   return ribs;
 }
 
+/** Each strand follows the face below a walkable ledge. Older leaves
+ * are darker near the stem, with new growth toward the tip. */
+export function ivy(s: Sculpt, r: Region, origin: V, length: number, seed: number) {
+  const rng = random(seed);
+  const links = Math.ceil(length / 0.194);
+  const stem = (t: number): V => [
+    origin[0] + sin(5.1 * t) * 0.111,
+    origin[1] - length * t,
+    origin[2] - 0.166 * t,
+  ];
+  if (s.detail) s.line([stem(0), stem(0.28), stem(0.57), stem(0.82), stem(1)], 0.014, r.tree, Mat.Wood, 4);
+  for (let i = 0; i < links; i++) {
+    const t = i / links;
+    const a = stem(t),
+      d = i % 2 ? 1 : -1;
+    const size = 0.32 * (1.17 - 0.46 * t) * (0.81 + 0.367 * rng());
+    const b: V = [a[0] + d * size * 0.354, a[1] + 0.06, a[2] + 0.16];
+    const c: V = [a[0] + d * size * 0.742, a[1] - size * 0.778, a[2] + 0.282];
+    const e: V = [a[0] - d * size * 0.076, a[1] - size * 0.51, a[2] + 0.146];
+    const color = blend(r.tree, 0xc0df55, 0.181 + 0.326 * t + 0.225 * rng());
+    s.tri(a, b, c, color, Mat.Leaf);
+    s.tri(a, e, c, tint(color, 0.647), Mat.Leaf);
+  }
+}
+
+/** A split mineral vein with a common, buried root. Each point fans out
+ * from the same shelf, so the cluster still reads as ore from far away. */
+export function orePocket(s: Sculpt, color: number, seed: number) {
+  const rng = random(seed);
+  const c = blend(color, 0x443146, 0.717);
+  s.oval([0, -0.164, -0.077], [0.656, 0.361, 0.254], 0x342339, Mat.Stone, 7, 4, false, c);
+  const count = s.detail ? 3 + Math.floor(3 * rng()) : 3;
+  const lean = 1.074 * (rng() - 0.5);
+  for (let i = 0; i < count; i++) {
+    const k = i / (count - 1) - 0.5;
+    const h = (1.147 - 0.978 * Math.abs(k)) * (0.798 + 0.312 * rng());
+    const r = 0.144 + 0.051 * rng();
+    s.group(T(k * 0.414, -0.334, 0.034 + 0.091 * rng(), 0, 0.062, lean - k * 1.916), () => {
+      s.lathe(
+        O,
+        [
+          [0, 0.187],
+          [h * 0.664, r],
+          [h * 0.769, r * 0.853],
+          [h, 0, 0, -0.053],
+        ],
+        c,
+        Mat.Crystal,
+        5,
+        false,
+        false,
+        blend(color, 0xffe6bc, 0.047 + rng() * 0.216),
+      );
+    });
+  }
+  if (s.detail) {
+    for (const dir of sides) {
+      const p: V = [dir * 0.519, -0.257, 0.067];
+      s.rod(p, [dir * 0.773, -0.424, -0.041], 0.062, color, Mat.Crystal, 0.012, 4);
+      s.crystal(p, 0.091, 0.298, color, Mat.Crystal, 5);
+    }
+  }
+}
+
 /** Crag vertices travel from the rectangular bed to an off-centre
  * summit. The same four insets drive the camera, hero feet and Rapier.
  * Facets below the snow line break into ribs, with no lid across the sky. */
@@ -165,25 +229,27 @@ export function ridge(s: Sculpt, r: Region, q: Solid, map: number) {
       const p = point(frost + 0.063, 0.114);
       tuft(s, p, tint(r.tree, 1.16), 0.238 + rng() * 0.155, j + map);
       if (j % 3 === 2) {
-        const a = buff(foot, h * 0.95, 0.177);
-        for (let i = 0; i < 6; i++) {
-          const y = a[1] - i * 0.178;
-          s.tri(
-            [a[0], y + 0.19, a[2]],
-            [a[0] + n[2] * (i % 2 ? 0.321 : -0.321), y, a[2] - n[0] * (i % 2 ? 0.321 : -0.321)],
-            [a[0] + n[0] * 0.042, y - 0.189, a[2] + n[2] * 0.042],
-            i % 3 ? r.tree : r.leaves,
-            Mat.Leaf,
-          );
-        }
+        const a = buff(foot, h - 0.098, 0.172);
+        s.group(T(...a, Math.atan2(n[0], n[2])), () =>
+          ivy(s, r, O, min(h * 0.77, 1.43 + sin(q.x + j * 2.71) * 0.657), 181 * j + q.z),
+        );
       }
     } else if (j % 3 === 2) {
       const a = buff(foot, h * 0.41, 0.129);
-      const color = rift ? 0xe179ff : j % 2 ? 0xff9842 : 0x65cad2;
-      for (const d of sides)
-        s.group(T(...a, Math.atan2(n[0], n[2]), 0.181, d * 0.513), () =>
-          s.crystal(O, 0.125 + rng() * 0.073, 0.66 + rng() * 0.88, color, Mat.Crystal, 5),
+      if (rift) {
+        for (const d of sides)
+          s.group(T(...a, Math.atan2(n[0], n[2]), 0.181, d * 0.513), () =>
+            s.crystal(O, 0.125 + rng() * 0.073, 0.66 + rng() * 0.88, 0xe179ff, Mat.Crystal, 5),
+          );
+      } else {
+        const seed = Math.floor(31 * q.x + 113 * q.z) + 71 * j;
+        if (seed % 3 === 0) continue;
+        const size = min(h * 0.413, 0.79 + 0.327 * sin(seed));
+        const root = buff(foot, h * (0.418 + 0.245 * sin(seed * 1.569)), 0.135);
+        s.group(T(...root, Math.atan2(n[0], n[2]), 0, 0, size), () =>
+          orePocket(s, j % 2 ? 0xf28025 : 0x31bfdc, seed),
         );
+      }
     }
   }
   for (const [i, row] of rows.entries()) {

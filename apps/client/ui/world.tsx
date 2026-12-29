@@ -5,6 +5,7 @@ import {
   Axe,
   CalendarDays,
   Castle,
+  DoorClosed,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -35,6 +36,8 @@ import {
   difficultyName,
   enemies,
   featured,
+  indoorMaps,
+  indoorSiege,
   maps,
   modes,
   modifiers,
@@ -55,19 +58,27 @@ import {
 import type { RunChoice, Visibility } from '../../../packages/contracts';
 import { act, destination, go, me, orbit, party, privacy, toast } from '../store';
 import { join } from '../net';
-import { Art, Button, Head, Header, IconButton, Panel, Tabs, timer, useScene } from './common';
+import { Button, Head, Header, IconButton, Panel, RegionArt, Tabs, timer, useScene } from './common';
 import { Pins } from './camp';
 import { Preview } from './preview';
 import './world.css';
-const symbols = [Castle, Rabbit, Axe, Compass, Shield, CalendarDays, Loop];
 const levels = difficulties.map((x) => x.name);
-const modesPlay = modes.slice(0, 7);
-export function openMap(map: number, mode = 0) {
-  destination.value = { ...destination.peek(), mode, map, modifiers: [] };
-  go('world');
-}
+// Preserve activity IDs in saves and proposals while surfacing both
+// short and full-length missions at the start of the list.
+const modesPlay = [
+  [0, Castle],
+  [indoorSiege, DoorClosed],
+  [1, Rabbit],
+  [2, Axe],
+  [3, Compass],
+  [4, Shield],
+  [5, CalendarDays],
+  [6, Loop],
+] as const;
 function missionChoice(choice: RunChoice): RunChoice {
-  return choice.mode === 7 ? { ...choice, mode: 0, map: 0 } : choice;
+  if (choice.mode === 7) return { ...choice, mode: 0, map: 0 };
+  if (choice.mode === indoorSiege && !indoorMaps[choice.map]) return { ...choice, map: 0 };
+  return choice;
 }
 function patch(d: Partial<RunChoice>) {
   const current = missionChoice(destination.peek());
@@ -84,7 +95,9 @@ export function World() {
   const d = canScale ? proposed : { ...proposed, scaling: group.choice.scaling ?? 'open' };
   const dailyRun = d.mode === 5,
     map = dailyRun ? daily().map : d.map,
-    zone = maps[map],
+    indoor = d.mode === indoorSiege,
+    sites = indoor ? indoorMaps : maps,
+    zone = sites[map],
     mode = modes[d.mode];
   const [tab, setTab] = useState(0),
     [filter, setFilter] = useState(false),
@@ -95,8 +108,12 @@ export function World() {
     [gate, trace] = useState(-1),
     [switches, setSwitches] = useState(0);
   const state = openingState(map) ^ switches;
-  const field = useMemo(() => layout(map, 0, state), [map, state]);
-  const terrain = scout ? field : null;
+  const field = useMemo(() => layout(map, 0, state, d.mode), [map, state, d.mode]);
+  const dimensions = indoor
+    ? indoorMaps[map].halfWidth * 2 + ' × ' + indoorMaps[map].halfDepth * 2 + ' m'
+    : field.bounds * 2 + ' m across';
+  const scouting = indoor || scout;
+  const terrain = scouting ? field : null;
   const gates = terrain?.lanes.map(([p], i) => (p.y > 0 ? 'High gate ' : 'Gate ') + (i + 1));
   const lane = terrain?.lanes[gate];
   const selectedGate = lane ? gate : -1;
@@ -112,26 +129,31 @@ export function World() {
   const together = !!group && group.size > 1;
   const access = together && group.campaign ? group.campaign : personal;
   const locked = campaignLock(access, { mode: d.mode, map }, together);
-  const cleared = personal.cleared.includes(map);
+  const records = Object.keys(p.bests);
+  const roomWins = indoorMaps.flatMap((_, i) =>
+    records.some((key) => key.startsWith(i + '-' + indoorSiege + '-')) ? [i] : [],
+  );
+  const cleared = (indoor ? roomWins : personal.cleared).includes(map);
   const hasBossStyle = p.cosmetics.includes(map + 1);
   const chapter =
     access.available.includes(map) && !access.cleared.includes(map) ? map : nextCampaign(access);
-  const status = maps.map((_, i) =>
+  const status = sites.map((_, i) =>
     campaignLock(access, { mode: d.mode, map: i })
       ? ('locked' as const)
-      : access.cleared.includes(i)
+      : (indoor ? roomWins : access.cleared).includes(i)
         ? ('cleared' as const)
         : ('open' as const),
   );
-  const ids = maps
-    .map((_, i) => i)
-    .filter(
-      (i) =>
-        (!star || p.favorites.includes(i)) &&
-        (maps[i].name + ' ' + maps[i].boss + ' ' + uniques[i].name + ' ' + regions[i])
-          .toLowerCase()
-          .includes(search.toLowerCase()),
-    );
+  const query = search.trim().toLowerCase();
+  const matches = (i: number, inside: boolean) => {
+    const site = inside ? indoorMaps[i] : maps[i];
+    const fields = [site.name, site.boss, uniques[i].name, regions[i]];
+    if (inside) fields.push(modes[indoorSiege].name, indoorMaps[i].briefing);
+    return (!star || p.favorites.includes(i)) && fields.join(' ').toLowerCase().includes(query);
+  };
+  const ids = sites.flatMap((_, i) => (matches(i, indoor) ? [i] : []));
+  const rooms =
+    !indoor && !dailyRun && query ? indoorMaps.flatMap((_, i) => (matches(i, true) ? [i] : [])) : [];
   const playable = ids.filter((i) => status[i] !== 'locked');
   const bonus = d.modifiers.length * 10 + (map === featured() ? 15 : 0) + (dailyRun ? 20 : 0);
   const odds = dropOdds(d.difficulty, bonus);
@@ -140,7 +162,7 @@ export function World() {
     mode: 'world',
     selected: map,
     center: 0.42,
-    scout: scout ? { gate: selectedGate, state, survival: actual === 1 } : undefined,
+    scout: scouting ? { gate: selectedGate, state, survival: actual === 1, activity: actual } : undefined,
   });
   function choose(n: number) {
     if (dailyRun) {
@@ -151,6 +173,20 @@ export function World() {
     trace(-1);
     setSwitches(0);
     patch({ map: n });
+    setTab(0);
+  }
+  function selectActivity(mode: number, selected = map) {
+    browse(false);
+    trace(-1);
+    setSwitches(0);
+    if (indoor || mode === indoorSiege) {
+      setScout(false);
+      orbit.yaw = orbit.pitch = 0;
+      setFilter(false);
+      setSearch('');
+      setStar(false);
+    }
+    patch({ mode, map: selected });
     setTab(0);
   }
   function campaign() {
@@ -166,7 +202,7 @@ export function World() {
     choose(ids[(ids.indexOf(map) + i + ids.length) % ids.length]);
   }
   return (
-    <main class={'shell worldPage' + (scout ? ' scouting' : '')}>
+    <main class={'shell worldPage' + (scouting ? ' scouting' : '')}>
       <Header title="World map">
         <Button accent="bare" onClick={() => go('party')}>
           <Users />
@@ -174,7 +210,7 @@ export function World() {
         </Button>
       </Header>
       <div class="stage galleryStage" data-choosing={choosing}>
-        {!scout && <Preview />}
+        {!scouting && <Preview />}
         <nav class="worldSwitch" aria-label="Mission selector">
           {choosing ? (
             <button type="button" onClick={() => browse(false)}>
@@ -233,12 +269,12 @@ export function World() {
                   {ids.map((i) => (
                     <button
                       class="mode"
-                      aria-label={maps[i].name}
+                      aria-label={sites[i].name}
                       aria-pressed={i === map}
                       onClick={() => choose(i)}
                     >
                       <span class="mapIndex">{String(i + 1).padStart(2, '0')}</span>
-                      <span>{maps[i].name}</span>
+                      <span>{sites[i].name}</span>
                       {p.favorites.includes(i) && <Star />}
                       {status[i] === 'locked' ? (
                         <LockKeyhole aria-label="Locked" />
@@ -247,23 +283,29 @@ export function World() {
                       ) : null}
                     </button>
                   ))}
-                  {!ids.length && <p>No matching destinations.</p>}
+                  {rooms.length > 0 && <div class="kicker">{modes[indoorSiege].name}</div>}
+                  {rooms.map((i) => (
+                    <button
+                      class="mode"
+                      aria-label={indoorMaps[i].name}
+                      onClick={() => selectActivity(indoorSiege, i)}
+                    >
+                      <DoorClosed />
+                      <span>{indoorMaps[i].name}</span>
+                      {roomWins.includes(i) && <CircleCheck class="aqua" aria-label="Cleared" />}
+                    </button>
+                  ))}
+                  {!ids.length && !rooms.length && <p>No matching destinations.</p>}
                 </div>
               </>
             ) : (
               <div class="scroll stack tight">
-                {modesPlay.map((m, i) => {
-                  const Icon = symbols[i];
+                {modesPlay.map(([i, Icon]) => {
+                  const m = modes[i];
                   return (
                     <button
                       class="mode"
-                      onClick={() => {
-                        browse(false);
-                        trace(-1);
-                        setSwitches(0);
-                        patch({ mode: i });
-                        setTab(0);
-                      }}
+                      onClick={() => selectActivity(i)}
                       aria-label={m.name}
                       aria-pressed={i === d.mode}
                     >
@@ -272,6 +314,10 @@ export function World() {
                       {i === 0 ? (
                         <small class="campaignCount" title="Campaign victories">
                           {personal.cleared.length}/{maps.length}
+                        </small>
+                      ) : i === indoorSiege ? (
+                        <small class="campaignCount" title="Indoor victories">
+                          {roomWins.length}/{indoorMaps.length}
                         </small>
                       ) : campaignLock(access, { mode: i, map: i === 5 ? daily().map : map }) ? (
                         <LockKeyhole class="modeLock" aria-label="Locked" />
@@ -305,27 +351,40 @@ export function World() {
           </Button>
         </nav>
         <div class="centerTrack">
-          {scout && <Preview />}
+          {scouting && <Preview />}
           <div class="mapControls">
             <IconButton title="Previous map" onClick={() => advance(-1)}>
               <ChevronLeft />
             </IconButton>
-            <button
-              type="button"
-              class="scoutToggle"
-              title="Drag to rotate"
-              aria-label={scout ? 'All regions' : 'Scout map'}
-              aria-pressed={scout}
-              onClick={() => {
-                setScout(!scout);
-                setSwitches(0);
-                trace(-1);
-                orbit.yaw = orbit.pitch = 0;
-              }}
-            >
-              {scout ? <MapIcon /> : <Mountain />}
-              <span>{scout ? 'All regions' : 'Scout map'}</span>
-            </button>
+            {indoor ? (
+              <select
+                aria-label="Indoor map"
+                class="indoorChoice"
+                value={map}
+                onChange={(ev) => choose(Number(ev.currentTarget.value))}
+              >
+                {indoorMaps.map((site, i) => (
+                  <option value={i}>{site.name}</option>
+                ))}
+              </select>
+            ) : (
+              <button
+                type="button"
+                class="scoutToggle"
+                title="Drag to rotate"
+                aria-label={scout ? 'All regions' : 'Scout map'}
+                aria-pressed={scout}
+                onClick={() => {
+                  setScout(!scout);
+                  setSwitches(0);
+                  trace(-1);
+                  orbit.yaw = orbit.pitch = 0;
+                }}
+              >
+                {scout ? <MapIcon /> : <Mountain />}
+                <span>{scout ? 'All regions' : 'Scout map'}</span>
+              </button>
+            )}
             <IconButton title="Next map" onClick={() => advance(1)}>
               <ChevronRight />
             </IconButton>
@@ -333,16 +392,16 @@ export function World() {
         </div>
         <Panel class="details">
           <div class="sceneCard">
-            <Art sheet="lands" n={map} key={map} />
+            <RegionArt map={map} mode={d.mode} key={d.mode + '-' + map} />
             <div key={'region' + map}>
               <div class="kicker">
-                {d.mode === 0 ? 'Chapter' : 'Region'} {String(map + 1).padStart(2, '0')} ·{' '}
-                {cleared ? 'Cleared' : locked ? 'Locked' : field.bounds * 2 + ' m across'} · {zone.weather}
+                {d.mode === 0 ? 'Chapter' : indoor ? 'Interior' : 'Region'} {String(map + 1).padStart(2, '0')}{' '}
+                · {cleared ? 'Cleared' : locked ? 'Locked' : dimensions} · {zone.weather}
               </div>
               <h2>{zone.name}</h2>
             </div>
             <IconButton
-              title="Favorite map"
+              title={indoor ? 'Favorite region' : 'Favorite map'}
               aria-pressed={fav}
               onClick={() => void act({ type: 'map', map })}
             >
@@ -394,7 +453,9 @@ export function World() {
                       (zone.objectives > 1
                         ? ' ' + String.fromCharCode(65 + terrain.routes[selectedGate])
                         : '')
-                    : terrain.bounds * 2 + ' m across · Choose a gate'}
+                    : indoor && !cleared
+                      ? 'Choose a gate to trace its route'
+                      : dimensions + ' · Choose a gate'}
               </small>
             </div>
           )}
@@ -440,14 +501,14 @@ export function World() {
                         'this region in other modes.'}
                   </p>
                 ) : (
-                  <p>{activity.description}</p>
+                  <p>{indoor ? indoorMaps[map].briefing : activity.description}</p>
                 )}
                 <div class="missionMechanic">
-                  <strong>{actual === 0 ? zone.waves + ' waves' : 'Region tactic'}</strong>
+                  <strong>{actual === 0 || indoor ? zone.waves + ' waves' : 'Region tactic'}</strong>
                   <p>{zone.mechanic}</p>
                   {terrain && (
                     <div class="scoutLevers">
-                      <small>Preview switches</small>
+                      <small>{terrain.switches.length === 1 ? 'Preview switch' : 'Preview switches'}</small>
                       {terrain.switches.map((_, i) => (
                         <button
                           type="button"
@@ -667,8 +728,8 @@ export function World() {
         ) : (
           <Pins
             kind="world"
-            count={maps.length}
-            names={maps.map((m) => m.name)}
+            count={sites.length}
+            names={sites.map((m) => m.name)}
             click={choose}
             select={map}
             status={status}

@@ -1,4 +1,4 @@
-import { terrainSource } from './terrain-shader';
+import { Paving, terrainSource } from './terrain-shader';
 
 /**
  * Babylon Lite RenderDraw programs. All mesh surfaces, cloth, and silhouettes
@@ -156,7 +156,9 @@ struct Visible {
   @location(1) n:vec3f,
   @location(2) surface:vec4f,
   @location(3) original:vec3f,
-  @location(4) tint:vec4f,
+  // Instance opacity also selects the HDR depth encoding. Interpolating
+  // even a constant 1.0 can round it into the translucent range.
+  @location(4) @interpolate(flat) tint:vec4f,
   @location(5) shadow:vec3f,
   @location(6) localNormal:vec3f,
   @location(7) @interpolate(flat) coverage:f32,
@@ -176,18 +178,29 @@ struct Visible {
   }
   return Visible(u.camera*vec4f(p,1.),p,n,v.surface,v.p,tint,shadowPosition(p),v.n,coverage);
 }
-fn visibility(uvz:vec3f,d:f32) -> f32{
+fn visibility(uvz:vec3f,normal:vec3f) -> f32{
   let border=smoothstep(.87,.99,max(abs(uvz.x),abs(uvz.y)));
   if(border>=.999 || uvz.z<0. || uvz.z>1.){return 1.;}
-  let bias=(.7+2.9*(1.-d))*u.tangent.w/(u.shadow.w*1024.);
   let uv=uvz.xy*vec2f(.5,-.5)+.5;
+  // Follow the receiver plane at each filter tap. At sunset a flat road
+  // can span several depth texels per row. Only the bilinear footprint
+  // needs a bias, independent of the radius of the four-tap filter.
+  let s=1./vec2f(textureDimensions(shadows));
+  let unit=2.*s.x*u.tangent.w/u.shadow.w;
+  let light=dot(normal,u.sun.xyz);
+  let plane=vec2f(-dot(normal,u.tangent.xyz),dot(normal,u.binormal.xyz));
+  let slope=plane*sign(light)/max(abs(light),.217);
+  let bias=(.39+abs(slope.x)+abs(slope.y))*unit;
   let z=uvz.z+bias;
   if(u.binormal.w>.5){return mix(textureSampleCompareLevel(shadows,checker,uv,z),1.,border);}
-  let s=1./vec2f(textureDimensions(shadows));
-  var a=textureSampleCompareLevel(shadows,checker,uv+vec2f(-.7,-.3)*s,z);
-  a+=textureSampleCompareLevel(shadows,checker,uv+vec2f(.3,-.7)*s,z);
-  a+=textureSampleCompareLevel(shadows,checker,uv+vec2f(.7,.3)*s,z);
-  a+=textureSampleCompareLevel(shadows,checker,uv+vec2f(-.3,.7)*s,z);
+  let x=vec2f(.72,.31);
+  let y=vec2f(-.31,.72);
+  let zx=unit*dot(slope,x);
+  let zy=unit*dot(slope,y);
+  var a=textureSampleCompareLevel(shadows,checker,uv-x*s,z-zx);
+  a+=textureSampleCompareLevel(shadows,checker,uv-y*s,z-zy);
+  a+=textureSampleCompareLevel(shadows,checker,uv+x*s,z+zx);
+  a+=textureSampleCompareLevel(shadows,checker,uv+y*s,z+zy);
   return mix(a*.25,1.,border);
 }
 fn projection(p:vec3f,n:vec3f)->vec2f {
@@ -224,10 +237,13 @@ fn paint(p:vec3f,n:vec3f,dx:vec3f,dy:vec3f,rate:f32)->vec4f {
 }
 fn luminance(c:vec3f)->f32 {return dot(c,vec3f(.24,.68,.08));}
 fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
-  let amount=max(0.,d-u.sunlight.w)*u.horizon.w;
-  let factor=exp(-amount*(1.+.055*max(0.,-p.y)));
-  let color=mix(u.mist.rgb,u.horizon.rgb,smoothstep(.11,.78,-eye.y)*.65);
-  var haze=pow(max(0.,dot(-eye,u.sun.xyz)),8.)*.24*u.sun.w;
+  // Keep the near bank and the far side of the arena distinct. The
+  // denser layer sits behind the battlefield and in the ravines below.
+  let distance=max(0.,d-u.sunlight.w);
+  let density=(.36+.64*smoothstep(14.,88.,distance))*(1.-.296*smoothstep(10.,40.,p.y));
+  let factor=exp(-distance*u.horizon.w*(density+.062*max(0.,-p.y)));
+  let color=mix(u.mist.rgb,u.horizon.rgb,smoothstep(.11,.78,-eye.y)*.56);
+  let haze=pow(max(0.,dot(-eye,u.sun.xyz)),8.)*.19*u.sun.w;
   var mist=color+haze*u.sunlight.rgb;
   if(u.presentation.w>0.){
     let cone=max(0.,dot(-eye,normalize(vec3f(u.presentation.yz,1.))));
@@ -323,7 +339,11 @@ ${terrainSource}
   // A build preview keeps the original albedo. Tint the silhouette after
   // lighting so the overlapping parts of a complicated model stay legible.
   let preview=f.tint.a>1.9;
-  let base=select(f.surface.rgb*f.tint.rgb,f.surface.rgb,preview);
+  // MSAA can shade a thin triangle at a centre outside its covered area.
+  // Keep the interpolated UNORM pigment in range before squaring it for
+  // lighting, or a single extrapolated value can flood the bloom pass.
+  let pigment=saturate(f.surface.rgb);
+  let base=select(pigment*f.tint.rgb,pigment,preview);
   var albedo=base*base;
   // A defeated actor still occupies its ordinary instanced mesh. Consume
   // its silhouette in bind space so glowing fragments follow falling limbs.
@@ -388,7 +408,7 @@ ${terrainSource}
     return vec4f(albedo,f.tint.a*density*(1.-smoothstep(.17,1.,r)));
   }
   if(id==34u){
-    let light=2.86+.446*sin(1.472*t+4.11*f.p.x+2.6*f.p.y);
+    let light=2.03+.292*sin(1.472*t+4.11*f.p.x+2.6*f.p.y);
     return vec4f(fog(f.p,eye,dist,albedo*light),dep);
   }
   if(id==4u||id==5u||id==17u){
@@ -396,7 +416,21 @@ ${terrainSource}
     let value=fog(f.p,eye,dist,albedo*k+.06);
     return vec4f(value+fringe,alphaOut);
   }
-  if(id==13u || id==21u){
+  if(id==21u){
+    // Latitude and the day-night boundary belong to the sphere. They
+    // stay in place as the camera moves around its equatorial rings.
+    let rift=u32(u.fieldCount.w)==amethyst;
+    let latitude=dot(n,select(vec3f(-.338,.929,.164),vec3f(.399,.903,.161),rift));
+    let cloud=textureSampleLevel(brush,wrap,n.xz*vec2f(.293,.413)+latitude*.582,0.);
+    let band=sin(22.*latitude+.433*n.x+cloud.g*3.13);
+    let pigment=mix(albedo,albedo*1.692+vec3f(.129,.067,.121),
+      smoothstep(.237,.627,.361*band+.182*cloud.r+.519*cloud.g));
+    let light=smoothstep(-.072,.434,dot(n,normalize(vec3f(-.77,.64,.417))));
+    let atmosphere=select(vec3f(.269,.753,1.32),vec3f(.697,.256,1.36),rift);
+    let globe=pigment*(.177+1.527*light)+atmosphere*(.064+.914*rim)*(.396+1.447*light);
+    return vec4f(mix(globe,fog(f.p,eye,dist,globe),.3),dep);
+  }
+  if(id==13u){
     let tone=mix(.72,1.1,n.y*.5+.5)+max(0.,dot(n,u.sun.xyz))*.5;
     return vec4f(fog(f.p,eye,dist,albedo*tone),dep);
   }
@@ -437,7 +471,7 @@ ${terrainSource}
   var glossy=18.;
   var emit=vec3f(0.);
   var c=albedo;
-  if(id==1u||id==14u){
+  if(id==1u||id==14u||id==46u){
     let weave=mask(swapAxes(mapping),vec2f(.37,.2)*select(1.,11.,actorSurface),vec2f(0.));
     c*=1.+textureFade*((strokes.w*weave.w-.25)*.37+rough*.25);
     c*=.93+grain.r*.13;
@@ -466,7 +500,7 @@ ${terrainSource}
     metal=.52;
     spec=1.6;
     glossy=68.;
-    emit=albedo*(.75+rim*.98+sin(t*2.+f.p.y*3.)*.28);
+    emit=albedo*(.75+rim*.98+sin(t*2.+f.p.y*2.7)*.164);
     c*=1.13;
   } else if(id==7u||id==26u){
     let leaves=mask(mapping,vec2f(.44),vec2f(grain.y*.134));
@@ -503,7 +537,21 @@ ${terrainSource}
       c*=.77+.42*grain.x+.17*vein;
       c+=vec3f(.052,.026,.008)*vein*pooled;
     }
-    if(id==16u && abs(n.y)>.21 && abs(n.y)<.917){
+    if(id==16u && n.y>=.917){
+      // Low-slope walkable roofs use broader, staggered slate, laid to
+      // the level's axes so the course stays continuous across spans.
+      let k=mapping.p/vec2f(.768,.545);
+      let tile=k+vec2f(floor(k.y)*.5,0.);
+      let row=fract(tile);
+      let patina=fract(sin(dot(floor(tile),vec2f(4.451,7.341)))*316.83);
+      let edge=min(min(row.x,1.-row.x)*.768,min(row.y,1.-row.y)*.545);
+      let width=clamp(.489*extent,.002,.147);
+      let joint=1.-smoothstep(.004-width,.012+width,edge);
+      let glint=smoothstep(.935-width,.973+width,row.y);
+      c*=1.+fine*((patina-.5)*.51+glint*.321-joint*.59*min(1.,.017/width));
+      spec=.108;
+      glossy=34.;
+    }else if(id==16u && abs(n.y)>.21 && abs(n.y)<.917){
       let a=abs(n);
       let roof=select(world,f.original,terrain);
       let face=select(roof.xy,roof.zy,a.x>=a.z);
@@ -522,21 +570,24 @@ ${terrainSource}
     if(id==15u||id==30u||id==29u){
       let wall=id==30u;
       let curb=id==29u;
-      let floorStone=!wall && !curb && n.y>.92;
+      let floorStone=!wall && !curb && n.y>select(.92,.552,style==foundry);
       let tile=surfaceTile(mapping.p,style,wall,curb,grit);
       let chipped=rough*.023+(strokes.g-.5)*.021;
       let grout=tile.edge+chipped;
-      let span=clamp(.48*extent,.002,.366);
-      let joint=(1.-smoothstep(.002-span,.017+span,grout))*min(1.,.017/span);
-      let wear=smoothstep(.007,.018+span,grout)*(1.-smoothstep(.018,.056+span,grout))*min(1.,.032/span);
+      // Only the footprint across the joint blurs it. A long footprint
+      // along the road must not erase the edges running towards the eye.
+      let across=vec2f(dot(mapping.dx,tile.slope),dot(mapping.dy,tile.slope));
+      let span=clamp(.56*length(across),.005,.42);
+      let joint=(1.-smoothstep(.002-span,.019+span,grout))*min(1.,.024/span);
+      let wear=smoothstep(.006,.021+span,grout)*(1.-smoothstep(.021,.062+span,grout))*min(1.,.042/span);
       let patina=tile.pigment-.5;
-      c*=1.-select(.54,.65,wall)*joint+wear*.164;
-      c*=.988+patina*.299*fine;
+      c*=1.-select(.62,.67,wall)*joint+wear*.194;
+      c*=.973+patina*.354*(1.-smoothstep(.11,.413,extent));
       let mineral=smoothstep(.514,.692,strokes.r+rough*.13);
       c=mix(c,c*vec3f(.628,.818,.89),mineral*.73);
       c+=base*wear*vec3f(.043,.027,.009);
       // The top face and the upright masonry both take a small chamfer.
-      let slope=tile.slope*wear*.34+vec2f(strokes.g-.5,rough)*textureFade*.115;
+      let slope=tile.slope*wear*.483+vec2f(strokes.g-.5,rough)*textureFade*.129;
       let upright=select(vec3f(slope.x,slope.y,0.),vec3f(0.,slope.y,slope.x),abs(n.x)>abs(n.z));
       n=normalize(n+select(upright,vec3f(slope.x,0.,slope.y),n.y>.92));
       spec=.049+.072*wear;
@@ -550,6 +601,27 @@ ${terrainSource}
         c*=mix(vec3f(1.),vec3f(.492,.646,.71),waterline);
         spec+=waterline*.234;
         glossy=33.;
+        if(floorStone){
+          // A rain slick catches a broken strip of skylight towards
+          // grazing angles. Keep the grout and the road arrows legible.
+          let pool=smoothstep(.504,.604,grain.r+.109*grit-.053*patina);
+          let rain=pool*smoothstep(.005,.039+span,grout)*(.37+.63*fine);
+          let skyLight=mix(u.zenith.rgb,u.horizon.rgb,1.-ndv);
+          emit+=skyLight*rain*(.038+.204*rim);
+          spec+=rain*.419;
+          glossy=mix(glossy,102.,rain);
+          if(style==basalt){
+            let poolMask=smoothstep(.482,.559,grain.y+.16*rough+.081*patina);
+            let film=poolMask*smoothstep(.006,.038+span,grout)*(1.-.741*smoothstep(12.,38.,dist));
+            let ripple=rainRings(mapping.p,t,extent)*fine;
+            let reflection=mix(vec3f(.086,.181,.346),u.horizon.rgb,.196+.373*rim);
+            let glimmer=smoothstep(.443,.669,strokes.r+.142*grit);
+            c*=mix(vec3f(1.),vec3f(.333,.529,.711),film);
+            emit+=reflection*film*(.061+.355*rim+.103*glimmer);
+            emit+=vec3f(.114,.181,.235)*ripple*(film+.054);
+            spec+=film*.41;
+          }
+        }
       } else if(style==shale){
         let ore=smoothstep(.451,.605,v+grit*.293);
         let vein=(1.-smoothstep(.001,.032+span,abs(grain.x+grit*.179-.539)));
@@ -568,11 +640,23 @@ ${terrainSource}
         let stud=1.-smoothstep(.021-span,.044+span,bolt);
         let seat=1.-smoothstep(.049-span,.073+span,bolt);
         let flange=1.-smoothstep(.029-span,.049+span,grout);
-        c*=mix(vec3f(.667,.784,.928),vec3f(1.237,.729,.492),rust);
-        c+=vec3f(.207,.109,.042)*(stud+.267*flange)*fine;
-        c*=1.-(seat-stud)*.763*fine;
-        metal=.266+.282*stud*fine;
-        spec=.276;
+        // Dark blue steel with copper rims. Some plates have a row of
+        // narrow vents at the short edge with a glimpse of the heat below.
+        let margin=1.-smoothstep(.085-span,.109+span,grout);
+        let heat=smoothstep(.726,.885,tile.pigment);
+        let slot=abs(fract(tile.corner.x*7.5+.383)-.5);
+        let slotWidth=min(.39,extent*3.1);
+        let vent=(1.-smoothstep(.234-slotWidth,.247+slotWidth,slot))*
+          smoothstep(.31-span,.364+span,tile.corner.x)*
+          (1.-smoothstep(.071-span,.104+span,abs(tile.corner.y-.237)))*heat*fine;
+        c*=mix(vec3f(.294,.501,.816),vec3f(1.216,.571,.427),rust*.773);
+        c*=1.+.414*patina*fine;
+        c+=vec3f(.238,.127,.057)*(stud+.336*flange+.094*margin)*fine;
+        c*=1.-(seat-stud)*.897*fine-.774*vent;
+        let inside=smoothstep(.136,.225,tile.corner.y);
+        emit+=vec3f(1.192,.21,.036)*vent*(.136+.706*inside);
+        metal=.118+(.483*stud+.147*flange)*fine;
+        spec=.215;
         glossy=31.;
       } else if(floorStone && style==astrolabe){
         let star=abs(tile.corner.x+tile.corner.y-.192);
@@ -588,7 +672,9 @@ ${terrainSource}
         c*=mix(vec3f(.556,.665,1.),vec3f(1.163,.826,1.205),cold);
         let crystal=1.-smoothstep(.008,.08+span,abs(grout-.065));
         c+=vec3f(.093,.054,.235)*crystal*min(1.,.055/span)*(.283+.68*cold)*fine;
-        spec=.167;
+        let facet=smoothstep(.612,.698,grain.y+.104*grit);
+        emit+=vec3f(.118,.192,.584)*crystal*facet*min(1.,.037/span)*fine;
+        spec=.167+.282*facet;
         glossy=46.;
       }
     }
@@ -626,7 +712,7 @@ ${terrainSource}
     let resolved=1.-smoothstep(.029,.136,length(footprint));
     let crest=smoothstep(.694,.978,sin(wavefront))*smoothstep(.484,.678,gleam.y)*resolved;
     let sparkle=smoothstep(.553,.715,gleam.y)*smoothstep(.674,.826,wave.y)*resolved;
-    let shade=visibility(f.shadow,max(dot(n,u.sun.xyz),0.));
+    let shade=visibility(f.shadow,viewNorm);
     c=mix(albedo*(.638+.657*ripple),reflection,.094+rim*.46);
     c+=vec3f(.296,.687,.748)*(glint+.264*crest)+u.sunlight.xyz*(shine+.493*sparkle);
     c*=.517+.491*shade;
@@ -634,6 +720,19 @@ ${terrainSource}
     let marked=fields(surface,terrain,f.p,n,dist);
     let accent=smoothstep(.24,.56,length(marked-surface));
     return vec4f(mix(marked,marked*1.456+vec3f(.122,.083,.013),accent),-dep);
+  } else if(id==45u){
+    // Follow the outside of an overshot wheel. In the wheel's local
+    // frame Z is the width and X+Y decreases along the falling sheet.
+    let stream=Mapping(vec2f(f.original.z,f.original.y+f.original.x),
+      vec2f(bindX.z,bindX.y+bindX.x),vec2f(bindY.z,bindY.y+bindY.x));
+    let flow=mask(stream,vec2f(.712,.11),vec2f(0.,t*.269));
+    let fine=mask(stream,vec2f(2.26,.251),vec2f(flow.x*.052,t*.724));
+    let foam=smoothstep(.553,.728,flow.y*.572+fine.r*.428);
+    let shine=smoothstep(.683,.857,fine.g)*(.178+.74*rim);
+    c=mix(c*(.66+.715*flow.g),vec3f(.583,.898,1.),foam);
+    emit=c*.296+vec3f(.68,1.,1.)*shine;
+    spec=.382;
+    glossy=68.;
   } else if(id==10u||id==19u){
     let bands=mask(floorUV,vec2f(.05,.125),vec2f(.02,-.015)*t);
     let wave=bands.y*.4+.6*mask(swapAxes(floorUV),vec2f(.14),vec2f(.02,.012)*t).x;
@@ -659,6 +758,15 @@ ${terrainSource}
     c=mix(c,c*vec3f(.67,.688,.74),smoothstep(.53,.69,warp.g)*.42);
     spec=.051+resolve*.041*scratch;
     glossy=41.;
+    if(u32(u.fieldCount.w)==quayside && n.y>.61){
+      let wet=smoothstep(.406,.622,grain.x+.128*rough);
+      let sheen=(wet*.851+.149)*(.747+.439*warp.g);
+      let reflected=mix(u.horizon.rgb,u.zenith.rgb,ndv);
+      c*=mix(vec3f(1.),vec3f(.452,.621,.772),wet);
+      emit+=reflected*sheen*(.054+.229*rim);
+      spec+=sheen*.43;
+      glossy=67.;
+    }
   } else if(id==11u){
     c*=1.+textureFade*((strokes.w-.5)*.47+rough*.45);
     c*=.81+grain.r*.36;
@@ -676,22 +784,35 @@ ${terrainSource}
     let tangent=(.5-abs(fract(turn)-.5))*sector;
     let course=(.5-abs(fract(radial)-.5))*.914;
     let gap=min(course,tangent);
-    let span=clamp(.596*length(footprint),.005,.148);
+    let span=clamp(.56*length(footprint),.005,.148);
     let valley=1.-smoothstep(.0,span+.007,gap);
     let idstone=fract(sin(dot(vec2f(floor(turn),row),vec2f(48.812,6.177)))*516.814);
     c*=mix(1.,.876+.243*idstone,smoothstep(.047,.432,radius));
     c*=1.-.415*valley*min(1.,.013/span);
-    let ring=abs(vec3f(radius)-vec3f(.694,.904,.932)*7.573);
-    let ruled=1.-smoothstep(.0,.012+span,min(ring.x,min(ring.y,ring.z)));
-    c=mix(c,vec3f(.619,.359,.116),ruled*min(1.,.023/span));
+    // The north carpet and the plaza share an eight-point compass rose.
+    // Evaluate the lapis and brass inlay on the same stone as the joints
+    // so distant trim cannot flicker against an overlapping floor.
+    let sectorAngle=(fract(angle*8.+.5)-.5)*.785398;
+    let arm=vec2f(cos(sectorAngle),sin(sectorAngle))*radius;
+    let petal=abs(arm.y)+max(.383*(arm.x-5.017),.631*(2.08-arm.x));
+    let border=max(5.43-radius,radius-6.658);
+    let lapis=min(petal,border);
+    let enamel=1.-smoothstep(-span,span,lapis);
+    let blue=mix(vec3f(.107,.273,.454),vec3f(.143,.427,.537),smoothstep(-span,span,arm.y));
+    c=mix(c,c*blue,enamel*.887);
+    let ring=abs(vec3f(radius)-vec3f(2.218,5.272,6.821));
+    let distance=min(abs(lapis),min(ring.x,min(ring.y,ring.z)));
+    let rule=(1.-smoothstep(.013-span,.027+span,distance))*min(1.,.042/span);
+    c=mix(c,vec3f(.733,.418,.124),rule);
+    spec+=.12*rule;
   }
   let raw=dot(n,u.sun.xyz);
   let lit=max(0.,raw);
-  let diff=smoothstep(-.25,.84,raw)*.38+lit*.62;
-  let shade=visibility(f.shadow,lit);
+  let diff=smoothstep(-.19,.84,raw)*.34+lit*.66;
+  let shade=visibility(f.shadow,viewNorm);
   let direct=u.sunlight.rgb*shade*u.sun.w;
-  let bounce=mix(vec3f(.76,.44,.47),vec3f(1.,1.05,1.19),n.y*.5+.5);
-  var indirect=u.ambient.rgb*bounce*(.76+.24*max(0.,n.y));
+  let bounce=mix(vec3f(.7,.44,.41),vec3f(.94,1.,1.13),n.y*.5+.5);
+  let indirect=u.ambient.rgb*bounce*(.71+.24*max(0.,n.y));
   let reflection=reflect(-eye,n);
   let refl=mix(.1,1.,smoothstep(-.4,.61,reflection.y));
   let glint=pow(max(.00001,dot(n,normalize(u.sun.xyz+eye))),glossy)*spec;
@@ -704,6 +825,10 @@ ${terrainSource}
   if(id==9u){
     irradiance+=vec3f(.29,.125,.097)*max(.0,.72-raw);
     irradiance*=vec3f(1.044,1.,1.);
+  }
+  if(id==46u){
+    // Backlit sailcloth admits a warm diffuse glow through its thin weave.
+    irradiance+=u.sunlight.xyz*vec3f(.83,.74,.62)*(.23+.44*max(0.,-raw));
   }
   if(id==7u||id==26u){
     irradiance+=u.sunlight.xyz*shade*.36*max(0.,-raw);
@@ -720,7 +845,10 @@ ${terrainSource}
       specular+=power*pow(max(0.,dot(n,normalize(dir+eye))),glossy*.54)*spec*.86*specColor;
     }
   }
-  let rimColor=rim*(.15+.48*max(0.,n.y)+.41*max(0.,dot(-eye,u.sun.xyz)))*u.horizon.rgb;
+  // Keep a bright silhouette on heroes, hair and foliage. Diffuse paving
+  // and roofs should retain their pigment at grazing angles.
+  let stone=id==8u||id==15u||id==16u||id==20u||id==27u||id==29u||id==30u||id==43u||id==44u;
+  let rimColor=rim*select(1.,.147,stone)*(.15+.48*max(0.,n.y)+.41*max(0.,dot(-eye,u.sun.xyz)))*u.horizon.rgb;
   var result=c*(irradiance*(1.-metal*.38)+local)+specular+emit+rimColor*(.24+.56*base);
   if(preview){
     let inlay=smoothstep(.82,.98,cos(f.p.y*36.));
@@ -753,18 +881,43 @@ fn rand(p:vec2f) -> f32 {
  let uv=f.uv*2.-1.;
  let ray=normalize(u.fwd.xyz+u.right.xyz*u.right.w*uv.x-u.up.xyz*u.up.w*uv.y);
  let height=max(0.,ray.y);
- let y=pow(height,.416);
+ let y=pow(height,.321);
  let sky=mix(u.horizon.rgb,u.zenith.rgb,y);
  let sun=max(0.,dot(ray,u.sun.xyz));
  var cloudUv=ray.xz/(height+.12)*vec2f(.14,.21);
  cloudUv.x+=u.eye.w*.0016;
  let cloud=textureSampleLevel(brush,wrap,cloudUv,0.);
  let detail=textureSampleLevel(brush,wrap,cloudUv*2.62+u.eye.w*.0011,0.).x;
- let strength=.8*cloud.x+.17*detail+.13*cloud.y;
- let cover=smoothstep(.473,.583,strength)*smoothstep(.0,.12,height)*u.mist.w;
- let silver=1.-smoothstep(.505,.639,strength);
- let vapor=mix(u.horizon.rgb,u.zenith.rgb,.35)*(.89+silver*.57)+u.sunlight.rgb*(.19+silver*.42)*u.sun.w;
+ let strength=.744*cloud.x+.19*detail+.158*cloud.y;
+ let cover=smoothstep(.485,.557,strength)*smoothstep(.0,.158,height)*u.mist.w;
+ // Light the cloud bank from the sunward edge. The offset is measured
+ // on the same moving layer to keep the highlights attached as it drifts.
+ let offset=u.sun.xz*vec2f(.041,.062)-ray.xz*.029;
+ let occluder=textureSampleLevel(brush,wrap,cloudUv+offset,0.);
+ let through=1.-smoothstep(.428,.619,occluder.r*.694+occluder.g*.306);
+ let silver=1.-smoothstep(.519,.632,strength);
+ let light=.17+.83*sun*sun;
+ let shade=mix(u.horizon.rgb,u.zenith.rgb,.47)*(.582+.35*detail+.239*through);
+ let vapor=shade*(.966+silver*.233)+u.sunlight.rgb*u.sun.w*
+     (.063+.237*through+(.08+.216*through+.38*light)*silver);
  var col=mix(sky,vapor,cover);
+ let realm=u32(u.fieldCount.w);
+ let rift=realm==${Paving.amethyst}u;
+ if(realm==${Paving.astrolabe}u || rift){
+   // Folded curtains of light. Sample on the viewing sphere, so there is
+   // no texture seam crossing north or the camera's zenith.
+   let scroll=u.eye.w*.0041;
+   let fold=textureSampleLevel(brush,wrap,ray.xz*.431+scroll,0.);
+   let wave=textureSampleLevel(brush,wrap,ray.xz*1.43+fold.y*.081+scroll,0.);
+   let altitude=height-.235-.062*sin(ray.x*5.2+ray.z)+.094*cos(ray.z*11.3);
+   let ribbon=altitude+(fold.r-.5)*.51+(wave.g-.5)*.166;
+   let aurora=exp(-abs(ribbon)*13.)*.281+exp(-abs(ribbon-.093)*6.37)*.246;
+   let azure=select(vec3f(.019,.654,.81), vec3f(.053,.737,1.236),rift);
+   let rose=select(vec3f(.37,.121,.786), vec3f(1.09,.063,.831),rift);
+   let iridescence=mix(azure,rose,smoothstep(.103,.316,ribbon+.328*(wave.g-.51)));
+   let density=smoothstep(.364,.587,fold.r+.321*wave.g-.142);
+   col+=iridescence*aurora*(.211+.767*density)*smoothstep(.0,.198,height);
+ }
  let lunar=u.presentation.w;
  if(lunar>0.&&ray.z>.42){
   // The lunar disc, its ridges and cloud bands use the actual viewing ray.
@@ -927,7 +1080,15 @@ fn occlude(delta:f32,scale:f32)->f32 {
   let average=(a.rgb+b.rgb+l.rgb+r.rgb)*.25;
   let highest=max(max(a.rgb,b.rgb),max(l.rgb,r.rgb));
   let sparkle=length(max(c-highest,vec3f(0.)));
-  if(raw.a>0.){c=mix(c,average,smoothstep(.26,1.12,sparkle)*.32);}
+  if(raw.a>0.){
+   c=mix(c,average,smoothstep(.26,1.12,sparkle)*.32);
+   // Restore modest local contrast within the resolved neighbourhood.
+   // Bound each channel to avoid halos along the sky and glowing edges.
+   let lowest=min(min(a.rgb,b.rgb),min(l.rgb,r.rgb));
+   let contrast=dot(highest-lowest,vec3f(.24,.68,.08));
+   let gain=.43*(1.-smoothstep(.12,.58,contrast));
+   c=clamp(c+(c-average)*gain,min(lowest,c),max(highest,c));
+  }
   // Cavity occlusion is zero once the range fade reaches 22 m.
   // Avoid ten extra texture samples on the distant landscape and sky.
   if(depth<22.){

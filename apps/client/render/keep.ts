@@ -371,7 +371,21 @@ function burgh(s: Sculpt, r: Region, q: Solid, overhead: boolean, scene: Layout)
         s.group(T(0, band, -0.074), () =>
           timberBay(s, span, eave - band, (seed + i) % 33, (x, j, n) => {
             const apron = street(scene, q, i, x);
-            if (!apron || apron.sill > band + (eave - band) * 0.15) return true;
+            if (!apron || apron.sill > band + (eave - band) * 0.15) {
+              // A gallery or a high bank can hide the lower storey.
+              // Flush timber braces still read above it from the stairs.
+              for (const d of sides)
+                s.rod(
+                  [x + d * ((span / n) * 0.45), 0.136, 0.076],
+                  [x - d * ((span / n) * 0.45), eave - band - 0.123, 0.076],
+                  0.085,
+                  beams,
+                  Mat.Wood,
+                  0.087,
+                  4,
+                );
+              return true;
+            }
             if (
               !apron.door ||
               !inward ||

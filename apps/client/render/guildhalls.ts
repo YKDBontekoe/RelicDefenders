@@ -26,6 +26,7 @@ import {
   multiply,
 } from './sculpt';
 import { brass, edge, ink } from './weapons';
+import { dial, dialRadius, highGate, pennon, poleHeight, portico, towerX, watchtower } from './gatehouse';
 
 const timber = 0x5d3328;
 const beam = 0x462e2b;
@@ -79,7 +80,7 @@ function ringWindow(s: Sculpt, c: number, size: number, clock: boolean) {
   s.group(T(0, 0, 0.084, 0, PI / 2, 0, size), () => {
     s.cylinder(O, 1.052, 0.171, beam, Mat.Wood, 16);
     s.hoop([0, 0.126, 0], 0.991, 0.073, copper, Mat.Brass, 16, 5);
-    s.cylinder([0, 0.117, 0], 0.89, 0.087, clock ? 0x323452 : c, clock ? Mat.Metal : Mat.Window, 24);
+    s.cylinder([0, 0.117, 0], 0.89, 0.087, clock ? 0x21395e : c, clock ? Mat.Paint : Mat.Window, 24);
     s.hoop([0, 0.187, 0], 0.872, 0.029, brass, Mat.Brass, 24, 4);
     for (let i = 0; i < 12; i++) {
       const a = (i * PI) / 6;
@@ -115,7 +116,7 @@ function gable(s: Sculpt, id: number, r: Region) {
     c = brick[id],
     light = glow[id],
     roof = blend(roofs[id], r.roof, 0.243);
-  const manor = id === 0 || id === 7;
+  const manor = id === 0;
   const bay = manor ? 5 : 3;
   const pitch = (2 * w) / bay;
   s.box([0, -0.539, -1.936], [2 * w - 0.211, 2.036, 4.261], tint(r.stone, 0.729), Mat.Masonry, 0.038);
@@ -182,9 +183,8 @@ function gable(s: Sculpt, id: number, r: Region) {
   s.rod([0, h + g + 0.222, -4.76], [0, h + g + 0.222, 0.718], 0.147, roof, Mat.Tile, 0.151, 7);
   s.rod([0, h + g, 0.548], [0, h + g + 0.714, 0.548], 0.091, copper, Mat.Brass, 0.049, 6);
   s.crystal([0, h + g + 0.786, 0.548], 0.124, 0.551, brass, Mat.Brass, 6);
-  const clock = id === 7;
-  const rad = clock ? 1.046 : Math.min(0.842, g * 0.226);
-  s.group(T(0, h + g * 0.346, 0.142), () => ringWindow(s, light, rad, clock));
+  const rad = Math.min(0.842, g * 0.226);
+  s.group(T(0, h + g * 0.346, 0.142), () => ringWindow(s, light, rad, false));
   for (const d of sides) {
     if (d < 0 && id !== 1 && id !== 6) continue;
     const x = d * w * 0.769;
@@ -338,6 +338,56 @@ function stackSmoke(stage: Stage, lens: Director, e: Environment, p: V, seed: nu
     );
   }
 }
+function castleEntrance(stage: Stage, e: Environment, root: M, r: Region) {
+  const gate = multiply(root, T(0, 0, -7.174));
+  const detail = e.low ? 0 : 1;
+  stage.draw(
+    'gatehouse/' + r.roof,
+    (s) => {
+      highGate(s, r);
+      s.group(T(...dial, 0, 0, 0, dialRadius), () => ringWindow(s, glow[7], 1, true));
+    },
+    gate,
+    0xffffff,
+    1,
+    'opaque',
+    undefined,
+    detail,
+  );
+  const clock = multiply(gate, T(...dial, 0, 0, 0, dialRadius));
+  for (const d of sides) {
+    const tower = multiply(gate, T(d * towerX, 0, -1.237));
+    stage.draw(
+      'gatehouse/tower/' + r.roof,
+      (s) => watchtower(s, r),
+      tower,
+      0xffffff,
+      1,
+      'opaque',
+      undefined,
+      detail,
+    );
+    stage.draw('gatehouse/pennon', pennon, multiply(tower, T(0, poleHeight, 0, 0.28)));
+    // An accelerated clock so its keeper can see both hands move.
+    stage.draw(
+      'guildhall/hand',
+      clockHands,
+      multiply(
+        clock,
+        T(
+          0,
+          0,
+          0.356 + d * 0.041,
+          0,
+          0,
+          d < 0 ? 0.991 - e.time * 0.204 : -0.761 - e.time * 0.017,
+          d < 0 ? 1 : 0.791,
+        ),
+      ),
+    );
+  }
+}
+
 export function frontage(
   stage: Stage,
   lens: Director,
@@ -355,28 +405,8 @@ export function frontage(
   const building = multiply(root, T(0, base, z));
   const center = at(building, [0, h * 0.754, -1]);
   if (dot(sub(center, lens.eye), lens.forward) > -8) {
-    stage.draw('guildhall/upper/' + id + '/' + r.roof, (s) => gable(s, id, r), building);
-    if (id === 7) {
-      const clock = multiply(building, T(0, h + g * 0.346, 0.429));
-      // An accelerated clock so its keeper can see both hands move.
-      for (const d of sides)
-        stage.draw(
-          'guildhall/hand',
-          clockHands,
-          multiply(
-            clock,
-            T(
-              0,
-              0,
-              d * 0.041,
-              0,
-              0,
-              d < 0 ? 0.991 - e.time * 0.204 : -0.761 - e.time * 0.017,
-              d < 0 ? 1 : 0.791,
-            ),
-          ),
-        );
-    }
+    if (id === 7) castleEntrance(stage, e, root, r);
+    else stage.draw('guildhall/upper/' + id + '/' + r.roof, (s) => gable(s, id, r), building);
     if (id === 1 || id === 2 || id === 6 || id === 9)
       for (const d of sides) {
         if (d < 0 && id !== 1 && id !== 6) continue;
@@ -391,6 +421,19 @@ export function frontage(
   }
   const apron = at(root, [0, 3.471, 4]);
   if (dot(sub(apron, lens.eye), lens.forward) < -8) return;
+  if (id === 7) {
+    stage.draw(
+      'gatehouse/portico/' + r.roof,
+      (s) => portico(s, r),
+      root,
+      0xffffff,
+      1,
+      'opaque',
+      undefined,
+      e.low ? 0 : 1,
+    );
+    return;
+  }
   const shade = id === 9 || id === 5 || id === 10;
   stage.draw(
     'guildhall/drapes/' + id,

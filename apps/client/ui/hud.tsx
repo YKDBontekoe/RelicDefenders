@@ -26,6 +26,7 @@ import {
   classes,
   defenses,
   enemies,
+  battlefield,
   maps,
   modes,
   modifiers,
@@ -60,6 +61,7 @@ import {
   choices,
   decor,
   heroKeys,
+  interactPrompt,
   locked,
   pickWheel,
   ready,
@@ -120,7 +122,7 @@ export function Proposal() {
   if (!v) return null;
   return (
     <div class="vote glass">
-      <p>Travel together to {maps[v.choice.map]?.name ?? 'headquarters'}?</p>
+      <p>Travel together to {battlefield(v.choice.map, v.choice.mode)?.name ?? 'headquarters'}?</p>
       <b>
         {modes[v.choice.mode].name} · {difficultyName(v.choice.difficulty)} · {v.yes.length}/
         {party.value?.size}
@@ -158,7 +160,7 @@ function MissionStatus({ s, p }: PlayerView) {
             <Swords /> Wave {s.wave}
             {s.waves ? ' / ' + s.waves : ''}
           </span>
-          <h2>{maps[s.map].name}</h2>
+          <h2>{battlefield(s.map, s.config.mode).name}</h2>
           <span class={prep ? 'aqua' : 'honey'}>
             {prep ? (
               s.remaining < 0 ? (
@@ -331,7 +333,7 @@ function TopHud({ s, p }: PlayerView) {
               </b>
             )}
             <hr />
-            <p>{maps[s.map]?.mechanic}</p>
+            <p>{battlefield(s.map, s.config.mode)?.mechanic}</p>
           </div>
         )}
         {hq && (
@@ -629,6 +631,7 @@ export function Hud() {
     target = s.towers.find((t) => t.id === upgradeId.value);
   const miniLeft = opts.minimapLeft && !map,
     alive = p.state === 'alive',
+    prompt = interactPrompt.value,
     info = pocket.value;
   const boss = s.enemies.find((e) => e.boss >= 0);
   if (
@@ -727,10 +730,9 @@ export function Hud() {
         <Pickup p={p} info={info} difficulty={s.config.difficulty} />
       )}
       {touchUI.value && !map && <TouchControls p={p} exploring={exploring} />}
-      {!touchUI.value &&
-        !map &&
-        info?.prompt &&
-        (info.prompt !== 'Collect loot' || b || !info.drops.length) && <MeetPrompt prompt={info.prompt} />}
+      {!touchUI.value && !map && prompt && (prompt !== 'Collect loot' || b || !info?.drops.length) && (
+        <MeetPrompt prompt={prompt} />
+      )}
       {touchUI.value && chatOpen.value && (
         <button class="touchChatDismiss" aria-label="Close chat" onClick={cancel} />
       )}
@@ -784,7 +786,7 @@ export function Pause() {
     <main class="scrim pause">
       <Panel
         class="pausePanel"
-        title={maps[s?.map ?? -1]?.name ?? 'Headquarters'}
+        title={(s && battlefield(s.map, s.config.mode)?.name) ?? 'Headquarters'}
         kicker="Online · simulation continues"
       >
         <div class="scroll stack">

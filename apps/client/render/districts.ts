@@ -207,7 +207,7 @@ function flue(s: Sculpt, q: Solid) {
       [h - 0.317, u * 0.877],
       [h, u * 0.924],
     ],
-    0x4a2a27,
+    0x513744,
     Mat.Masonry,
     12,
     false,
@@ -238,6 +238,38 @@ function flue(s: Sculpt, q: Solid) {
   }
 }
 
+/** Face the pressure dial outwards on a flange. Cool enamel and red
+ * ticks separate the safe range from the hot end of the scale. */
+function pressureDial(s: Sculpt, r: Region, angle: number) {
+  cog(s, O, 1, iron, 14, 0.142);
+  s.cylinder([0, 0.081, 0], 0.813, 0.115, r.metal, Mat.Brass, 24, 0.723);
+  s.cylinder([0, 0.142, 0], 0.684, 0.037, ink, Mat.Metal, 24);
+  const mark = (a: number, dist: number, y: number): V => [sin(a) * dist, y, -cos(a) * dist];
+  const n = s.detail ? 18 : 10;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n,
+      a = (t - 0.5) * 4.476;
+    s.rod(
+      mark(a, i % 2 ? 0.524 : 0.403, 0.18),
+      mark(a, 0.627, 0.18),
+      0.038,
+      t < 0.306 ? 0xfd5021 : 0x97eaff,
+      Mat.Light,
+      0.052,
+      4,
+    );
+  }
+  s.tri(
+    mark(angle - PI / 2, 0.074, 0.227),
+    mark(angle, 0.592, 0.227),
+    mark(angle + PI / 2, 0.074, 0.227),
+    0xffc566,
+    Mat.Light,
+  );
+  s.cylinder([0, 0.235, 0], 0.099, 0.064, brass, Mat.Brass, 8);
+  s.cylinder([0, 0.27, 0], 0.052, 0.025, r.light, Mat.Hot, 6);
+}
+
 function boiler(s: Sculpt, r: Region, q: Solid) {
   const { w, d, h } = q;
   const u = w * 0.5,
@@ -253,7 +285,7 @@ function boiler(s: Sculpt, r: Region, q: Solid) {
       [h * 0.761, u * 0.886, v * 0.886],
       [h - 0.318, u, v],
     ],
-    0x4e2936,
+    0x3c3453,
     Mat.Metal,
     12,
     false,
@@ -306,7 +338,12 @@ function boiler(s: Sculpt, r: Region, q: Solid) {
           0.038,
         );
       s.box([0, h * 0.789, 0.037], [span * 0.471, h * 0.14, 0.072], ink, Mat.Metal);
-      if (i % 3 !== 0) {
+      if (i % 6 === 0) {
+        const size = min(h * 0.173, span * 0.867);
+        s.group(T(0, y, 0.192, 0, PI / 2, 0, size, 0.74, size), () =>
+          pressureDial(s, r, 1.21 * cos(q.x + q.z + i)),
+        );
+      } else if (i % 3 !== 0) {
         s.rod(
           [span * 0.561, 0.51, 0.069],
           [span * 0.561, h - 0.288, 0.069],
@@ -453,6 +490,25 @@ function district(s: Sculpt, r: Region, q: Solid, map: number, overhead: boolean
   });
 }
 
+// A recessed star chart between the Observatory's marble piers.
+function constellation(s: Sculpt, span: number, h: number, odd: boolean) {
+  const w = min(0.431, span * 0.433);
+  const mid = h * 0.498;
+  const half = min(h * 0.24, 1.738);
+  const lo = mid - half,
+    hi = mid + half;
+  const cap: V = [0, hi, 0];
+  const c = odd ? 0x3e84cc : 0x996cda;
+  s.quad([-w, lo, 0], [w, lo, 0], [w, hi - 0.423, 0], [-w, hi - 0.423, 0], 0x1b214b, Mat.Stone);
+  s.tri([-w, hi - 0.423, 0], cap, [w, hi - 0.423, 0], 0x1b214b, Mat.Stone);
+  s.box([0, lo, 0.027], [2 * w + 0.064, 0.089, 0.092], brass, Mat.Brass);
+  for (const d of sides) {
+    s.line([[d * w, lo, 0], [d * w, hi - 0.423, 0], cap], 0.032, brass, Mat.Brass, 4);
+    s.tri([0, mid + 0.117, 0.043], [w * 0.551 * d, mid - 0.296, 0.043], [0, lo + 0.14, 0.043], c, Mat.Window);
+  }
+  s.crystal([0, mid + 0.365, 0.097], 0.122, 0.327, 0xffd260, Mat.Brass);
+}
+
 function rotunda(s: Sculpt, r: Region, q: Solid, map: number) {
   const u = q.w / 2,
     v = q.d / 2,
@@ -521,11 +577,21 @@ function rotunda(s: Sculpt, r: Region, q: Solid, map: number) {
     const a = (TAU * i) / n;
     const c = sin(a) * u,
       k = cos(a) * v;
+    if (temple && (s.detail || !(i % 2))) {
+      // Place each inset between columns along the ellipse normal.
+      const t = a + PI / n;
+      const yaw = Math.atan2(sin(t) / u, cos(t) / v);
+      s.group(T(sin(t) * u * 0.923, 0, cos(t) * v * 0.923, yaw), () =>
+        constellation(s, min(u, v) * 0.562, h, !!(i % 2)),
+      );
+    }
     s.group(T(c * 0.89, 0, k * 0.89, a), () => {
       if (temple) {
         s.rod([0, 0.366, 0], [0, h - 0.472, 0], 0.18, r.trim, Mat.Stone, 0.141, 7);
         s.cylinder([0, h - 0.829, 0], 0.247, 0.228, r.metal, Mat.Brass, 8);
         s.crystal([0, h * 0.588, 0.167], 0.114, 0.647, r.light, Mat.Window);
+        for (const y of [0.646, h * 0.42, h - 1.071])
+          s.cylinder([0, y, 0], 0.206, 0.073, brass, Mat.Brass, 8);
       } else if (wind) {
         s.rod([0, 0.342, 0], [0, h - 0.557, -0.131], 0.141, wood, Mat.Wood, 0.102, 6);
         s.box([0, h * 0.612, 0.018], [0.415, 0.887, 0.129], ink, Mat.Wood);

@@ -1,4 +1,5 @@
 import { classes, defenses, pets, weapons } from '../content';
+import { inField } from '../content/footprint';
 import { beneath, floorAt, layout } from '../content/layout';
 import { random } from '../content/random';
 import type { Loot, Reward } from '../sim/types';
@@ -274,10 +275,10 @@ export function decorationIssue(p: Profile, d: Omit<Decoration, 'id'> & { id?: s
     Math.hypot(d.x - q.x, d.z - q.z, d.y - q.y) < radius;
   if (d.id && !p.home.decor.some((v) => v.id === d.id)) return 'Unknown decoration.';
   if (!d.id && p.home.decor.length >= decorationLimit(p)) return 'Upgrade the Great Hall for more space.';
-  if (Math.abs(d.x) > fortress.bounds - 1 || Math.abs(d.z) > fortress.bounds - 1)
-    return 'Choose a location inside the fortress.';
+  if (!inField(fortress, d.x, d.z, 1)) return 'Choose a location inside the fortress.';
   if (
     fortress.facilities.some((q) => near(q, 2.45)) ||
+    fortress.npcs.some((q) => near(q, 2.45)) ||
     fortress.visits.some((q) => near(q, 1.25)) ||
     [...fortress.targets, ...fortress.pads, fortress.spawn, ...fortress.secrets].some((q) => near(q, 2))
   )

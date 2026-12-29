@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ArrowUpRight, CornerDownLeft, MessageCircle, MoveRight } from 'lucide-preact';
 import { npcs } from '../../../packages/content';
+import { castle } from '../../../packages/content/castle';
 import { rooms } from '../../../packages/progression';
 import { facility, interactOnce } from '../play/controls';
 import { dismiss, visit } from '../play/visits';
@@ -63,6 +64,16 @@ export function VisitFade() {
 }
 export function MeetPrompt({ prompt }: { prompt: string }) {
   const person = npcs.find((n) => prompt.startsWith('Talk to ' + n.name + ' ·'));
+  if (prompt === castle.siegePrompt)
+    return (
+      <button class="interact meet" aria-label={prompt} onClick={interactOnce}>
+        <kbd>{key('use')}</kbd>
+        <span>
+          {prompt}
+          <small>Four maps · Four waves</small>
+        </span>
+      </button>
+    );
   if (!person)
     return (
       <div class="interact glass">

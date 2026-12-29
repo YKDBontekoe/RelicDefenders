@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { decode } from '@msgpack/msgpack';
 import { applyDelta, applyPrivateDelta, type PrivatePatch, type Patch } from '../packages/contracts/patch';
+import { indoorMaps, indoorSiege } from '../packages/content';
 import type { Party, RunChoice, Receipt } from '../packages/contracts';
 import type { Snapshot, PrivateState } from '../packages/sim/types';
 import type { Profile } from '../packages/progression';
@@ -182,4 +183,53 @@ export async function testNetwork() {
     await Promise.all([a.room?.leave(), b.room?.leave()]);
   }
 }
-if (process.argv[1]?.endsWith('/network.ts')) await testNetwork();
+
+async function testIndoorParty() {
+  const [host, friend] = await Promise.all([new Bot().create(2), new Bot().create(3)]);
+  const choice = { mode: indoorSiege, map: 3, modifiers: [], difficulty: 0 };
+  const room = indoorMaps[choice.map];
+  await host.api(
+    'admit',
+    {
+      version: version.protocol,
+      content: version.content,
+      choice: { ...choice, map: indoorMaps.length },
+    },
+    true,
+  );
+  try {
+    await host.join({ choice, visibility: 'private' });
+    await friend.join({ room: host.room!.roomId, invite: host.party!.invite });
+    await waitFor(() => host.s!.players.length === 2, 'indoor party');
+    assert.equal(friend.s!.config.mode, indoorSiege);
+    assert.equal(friend.s!.map, choice.map);
+    assert.equal(friend.s!.waves, room.waves);
+    assert.equal(friend.s!.objectives.length, room.objectives);
+    assert.deepEqual(friend.party!.campaign?.cleared, []);
+    // Cross the threshold of the track lever, then check the resulting
+    // authoritative delta on the second connection.
+    for (let i = 0; i < 8; i++) host.input({ z: 1 });
+    host.input({});
+    await waitFor(() => host.own?.prompt === room.choices[1], 'track switch prompt');
+    host.input({ interact: true });
+    await waitFor(() => friend.s!.state === 1 && host.own?.prompt === room.choices[0], 'west to east track');
+    for (const bot of [host, friend]) bot.action({ type: 'ready', wave: 1, choice: true });
+    const opening = room.formation[0];
+    await waitFor(
+      () => friend.s!.enemies.length >= opening.length,
+      'both gates of the first pack inside the crypt',
+    );
+    assert.deepEqual(
+      friend.s!.enemies.slice(0, opening.length).map((enemy) => enemy.lane),
+      opening,
+    );
+    assert.deepEqual(host.errors.concat(friend.errors), []);
+    console.log('Indoor party entered the crypt, changed tracks and began the first wave');
+  } finally {
+    await Promise.all([host.room?.leave(), friend.room?.leave()]);
+  }
+}
+if (process.argv[1]?.endsWith('/network.ts')) {
+  await testNetwork();
+  await testIndoorParty();
+}

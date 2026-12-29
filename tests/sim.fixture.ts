@@ -74,7 +74,7 @@ function construct(state: Snapshot, pilot: Driver, index: number, send: ReturnTy
   const p = state.players[index];
   if (!p || p.state === 'extracted' || !state.objectives.length) return;
   const targets = state.objectives;
-  const scene = layout(state.map, state.config.seed, state.state);
+  const scene = layout(state.map, state.config.seed, state.state, state.config.mode);
   const slots = pilot.blueprint ?? (pilot.style === 'support' ? [3, 0, 1, 2] : [0]);
   let used = 0;
   for (let i = 0; i < offsets.length; i++) {
@@ -148,7 +148,7 @@ function drive(
   const hero = p.deck[p.active];
   const colossus = s.enemies.find((e) => e.boss === 5 && e.phase === 2 && e.hp > 0);
   if (colossus && Number(colossus.x > 0) !== s.state) {
-    const lever = layout(s.map, s.config.seed, s.state).switches[0];
+    const lever = layout(s.map, s.config.seed, s.state, s.config.mode).switches[0];
     const dx = lever.x - p.x,
       dz = lever.z - p.z,
       close = dist2(lever, p) < 7;

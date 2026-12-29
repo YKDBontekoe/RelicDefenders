@@ -1,6 +1,7 @@
 import type { Appearance } from '../progression/types';
 import { z } from 'zod';
 import type { Point } from '../content/layout';
+import { indoorSiege, indoorSites } from '../content/indoor';
 
 /** Percent modifiers, except flat counts multishot through echoes. All optional. */
 export type Stat =
@@ -166,12 +167,17 @@ export const configSchema = z
     runId: key,
     seed: i.max(0xffffffff),
     map: i.max(10),
-    mode: i.max(7),
+    mode: i.max(indoorSiege),
     difficulty: i.max(10005),
     modifiers: z.array(i.max(5)).max(6),
     scaling: z.enum(['open', 'sync', 'mentor']).optional(),
   })
-  .refine((c) => (c.map === 10) === (c.mode === 7) && new Set(c.modifiers).size === c.modifiers.length);
+  .refine(
+    (c) =>
+      (c.map === 10) === (c.mode === 7) &&
+      (c.mode !== indoorSiege || c.map < indoorSites.length) &&
+      new Set(c.modifiers).size === c.modifiers.length,
+  );
 
 /** One fixed step. Out of sequence inputs are rejected. Send at 30 Hz. */
 export const inputSchema = z.strictObject({

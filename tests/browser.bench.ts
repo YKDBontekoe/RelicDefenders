@@ -257,7 +257,7 @@ async function sdkDefense(bot: Bot, index: number) {
   const s = bot.s!,
     me = bot.me!;
   const core = s.objectives[index % s.objectives.length];
-  const scene = layout(s.map, s.config.seed, s.state);
+  const scene = layout(s.map, s.config.seed, s.state, s.config.mode);
   for (let i = 0; i < 24; i++) {
     const yaw = ((i + index * 3) * Math.PI) / 8,
       r = i < 16 ? 4 : 6;

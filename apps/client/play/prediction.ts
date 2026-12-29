@@ -1,6 +1,6 @@
 import { liftHeight, liftStop, positionLifts } from '../../../packages/content/lifts';
 import { layout, beneath, type Layout } from '../../../packages/content/layout';
-import { move, clamp, distance2, dist2 } from '../../../packages/sim/move';
+import { move, clamp, distance2, dist2, HZ } from '../../../packages/sim/move';
 import type { Snapshot, Player, Input, PrivateState } from '../../../packages/sim/types';
 import { localPlayer, party, pocket, profile } from '../store';
 import { RemoteClock } from './remoteClock';
@@ -18,10 +18,10 @@ let cache: Layout,
   cacheKey = '';
 export const corrections: number[] = [];
 export function scene(s: Snapshot) {
-  const key = s.map + ':' + s.config.seed + ':' + s.state;
+  const key = [s.map, s.config.mode, s.config.seed, s.state].join(':');
   if (key !== cacheKey) {
     cacheKey = key;
-    cache = layout(s.map, s.config.seed, s.state);
+    cache = layout(s.map, s.config.seed, s.state, s.config.mode);
   }
   if (s.map === 8) positionLifts(cache, s.liftStep ?? liftStop(s.state));
   return cache;
@@ -112,6 +112,16 @@ function interpolate<T extends { id: number | string; x: number; y: number; z: n
     return c;
   });
 }
+/** Count new commands in simulation ticks. Cap the elapsed time, preserving
+ * the fraction already shown at the end of the last display frame. */
+export function advanceInputs(fraction: number, ms: number) {
+  const elapsed = (Math.max(0, ms) * HZ) / 1000;
+  if (elapsed >= 3) return { count: 3, fraction };
+  const ticks = fraction + elapsed;
+  const count = Math.floor(ticks);
+  return { count, fraction: ticks - count };
+}
+
 export type MotionFrame = { fraction: number; input: Omit<Input, 'seq'>; focusEnemy?: number };
 
 /** Advance a throwaway body through the same walls, ramps and floor checks as
@@ -164,7 +174,12 @@ export function renderState(
     break;
   }
   if (!predicted) return next;
+  // Apply this frame's time to this frame's correction. Applying the decay
+  // after sampling made a short frame inherit the entire previous hitch.
   const d = Math.exp(-dt * 0.022);
+  errorX *= d;
+  errorY *= d;
+  errorZ *= d;
   const local = localPose(predicted, s, step, yaw, pitch);
   if (next.liftStep != null && local.grounded) {
     const cage = scene(s).solids.find((q) => q.kind === 'lift' && beneath(q, local.x, local.z));
@@ -176,9 +191,6 @@ export function renderState(
     const foe = next.enemies.find((e) => e.id === step.focusEnemy && !e.hidden && e.hp > 0);
     if (foe) Object.assign(local, aimAngles(local, foe));
   }
-  errorX *= d;
-  errorY *= d;
-  errorZ *= d;
   return {
     ...next,
     players: s.players.map((m) =>
