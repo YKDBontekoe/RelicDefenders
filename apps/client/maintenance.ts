@@ -1,3 +1,4 @@
+import { isRelease } from './validate';
 import { signal } from '@preact/signals';
 import { busy, party, working } from './store';
 
@@ -84,7 +85,7 @@ export function watchRelease<T extends ReleaseState>() {
       const response = await fetch('/api/release', { cache: 'no-store', signal: AbortSignal.timeout(6000) });
       if (!response.ok) throw Error();
       const next = await response.json();
-      if (!Number.isInteger(next?.protocol) || !next.content) throw Error();
+      if (!isRelease(next)) throw Error();
       observe(next);
       failures = 0;
     } catch {

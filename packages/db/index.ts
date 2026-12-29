@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type { Pool } from 'pg';
 import type { Action, Realm, SocialAction } from '../progression/types';
@@ -16,6 +16,7 @@ import {
   ensureIdentity,
   fence,
   lockPlayers,
+  marketLock,
   openProfiles,
   readProfile,
   schemaLock,
@@ -238,9 +239,19 @@ export class GameStore {
     return this.db.transaction(async (tx) => {
       parseRealm(realm);
       parseId(id);
-      await fence(tx, true);
+      await fence(tx);
       const now = Date.now();
-      await reclaimExpired(tx, realm, now);
+      const expired = (table: typeof db.listings | typeof db.trades) =>
+        tx
+          .select({ id: table.id })
+          .from(table)
+          .where(and(eq(table.realm, realm), lte(table.expires, new Date(now))))
+          .limit(1);
+      if ((await expired(db.listings)).length || (await expired(db.trades)).length) {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(${marketLock})`);
+        // Re-read under the lock. A concurrent poll may already have settled it.
+        await reclaimExpired(tx, realm, now);
+      }
       const social = await getSocial(tx, id, realm);
       if (revision !== undefined) {
         const [latest] = await tx

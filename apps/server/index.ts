@@ -1,3 +1,5 @@
+import { publicError, pagePolicy } from './security';
+import { RuleError } from '../../packages/progression/loot';
 import Fastify, { type FastifyRequest } from 'fastify';
 import formbody from '@fastify/formbody';
 import rateLimit from '@fastify/rate-limit';
@@ -71,18 +73,16 @@ app.addHook('onRequest', async (req, res) => {
   res.header('Referrer-Policy', 'no-referrer');
   res.header('X-Content-Type-Options', 'nosniff');
   res.header('Permissions-Policy', 'camera=(),geolocation=(),microphone=(self)');
-  if (built)
-    res.header(
-      'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' " +
-        origin.replace(/^http/, 'ws') +
-        "; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; object-src 'none'",
-    );
+  if (prod) res.header('Strict-Transport-Security', 'max-age=31536000');
+  res.header('Cross-Origin-Opener-Policy', 'same-origin');
+  res.header('Cross-Origin-Resource-Policy', 'same-origin');
+  if (built) res.header('Content-Security-Policy', pagePolicy(origin));
   if (req.url.startsWith('/api/')) {
     if (validating && req.url.split('?')[0] !== '/api/release')
       return res.code(503).send({ message: 'Validating game update.' });
     res.header('cache-control', 'no-store');
-    if (!allowed(req.headers.origin)) return res.code(403).send({ message: 'Use the game origin.' });
+    if (!allowed(req.headers.origin, req.method === 'POST'))
+      return res.code(403).send({ message: 'Use the game origin.' });
     if (
       req.method !== 'GET' &&
       !req.url.startsWith('/api/auth/') &&
@@ -92,22 +92,12 @@ app.addHook('onRequest', async (req, res) => {
   }
 });
 function failure(msg: string, status = 400) {
-  return Object.assign(new Error(msg), { statusCode: status });
+  return new RuleError(msg, status, status === 401 ? 'SIGN_IN' : status === 409 ? 'REFRESH' : 'RULE');
 }
-app.setErrorHandler((err: Error & { statusCode?: number; code?: string }, req, res) => {
-  if (err instanceof z.ZodError)
-    return res.code(400).send({ message: 'Invalid request. Check the selection and try again.' });
-  if (err.statusCode) return res.code(err.statusCode).send({ message: err.message });
-  if (
-    err.code ||
-    err instanceof TypeError ||
-    err.name === 'DrizzleQueryError' ||
-    err.message?.includes('query:')
-  ) {
-    console.error(req.url.split('?')[0], err.name, err.code);
-    return res.code(500).send({ message: 'The vault could not process that request. Try again.' });
-  }
-  return res.code(400).send({ message: err.message?.slice(0, 200) || 'Request rejected.' });
+app.setErrorHandler((err, req, res) => {
+  const { status, code, message } = publicError(err);
+  if (status >= 500) console.error(JSON.stringify({ event: 'http_error', request: req.id, status, code }));
+  return res.code(status).send({ code, message });
 });
 app.get('/live', async () => ({ ok: true }));
 // Share the dependency probe across tabs during reconnect bursts.
@@ -294,6 +284,8 @@ const transport = new WebSocketTransport({
   server: app.server,
   maxPayload: 16384,
   beforeUpgrade(req) {
+    if (!/^\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(new URL(req.url, origin).pathname))
+      return new Response('Not found', { status: 404 });
     if (!allowed(req.headers.get('origin'))) return new Response('Untrusted origin', { status: 403 });
   },
 });

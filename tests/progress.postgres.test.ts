@@ -1,3 +1,4 @@
+import { marketLock } from '../packages/db/storage';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -37,6 +38,27 @@ void test(
     const a = await s.identify(one, 'Mira'),
       b = await s.identify('guest-' + randomUUID(), 'Bram'),
       c = await s.identify('guest-' + randomUUID(), 'Iris');
+    await t.test('a status poll without expiries does not wait behind market writers', async () => {
+      const writer = await pool.connect();
+      try {
+        await writer.query('BEGIN');
+        await writer.query('select pg_advisory_xact_lock($1)', [marketLock]);
+        const timer = setTimeout(() => void writer.query('ROLLBACK'), 5000);
+        try {
+          await s.status(a, 'eternal');
+          const held = await writer.query(
+            "SELECT 1 FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid() AND objid=$1",
+            [marketLock],
+          );
+          assert.equal(held.rowCount, 1);
+        } finally {
+          clearTimeout(timer);
+        }
+      } finally {
+        await writer.query('ROLLBACK');
+        writer.release();
+      }
+    });
     const act = (id: string, action: Action, realm: Realm = 'eternal') =>
       s.act(id, realm, randomUUID(), action);
     const interact = (id: string, action: SocialAction, realm: Realm = 'eternal') =>

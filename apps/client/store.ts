@@ -1,3 +1,4 @@
+import { isSession } from './validate';
 import { signal, batch, computed } from '@preact/signals';
 import {
   startChoice,
@@ -287,7 +288,8 @@ export async function updateSocial() {
   });
 }
 export async function updateSession() {
-  const result = await request<Session | null>('auth/get-session');
+  const result = await request<unknown>('auth/get-session');
+  if (!isSession(result)) throw Error('Invalid account response.');
   user.value = result?.user;
   return result?.user;
 }

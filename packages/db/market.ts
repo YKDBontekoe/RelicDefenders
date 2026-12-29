@@ -257,27 +257,22 @@ export async function exchange(
   const ownBefore = structuredClone(self);
   const peerBefore = other && structuredClone(other);
   const outbidBefore = outbid && structuredClone(outbid);
-  const relation = async (owner: string, target: string, state: string) => {
-    await tx
-      .insert(db.relations)
-      .values({ owner, target, state })
-      .onConflictDoUpdate({ target: [db.relations.owner, db.relations.target], set: { state } });
-  };
   const links = target ? await tx.select().from(db.relations).where(between(id, target)) : [];
   const friends = links.some((l) => l.state === 'accepted');
   let peerWrite = false;
   switch (a.type) {
     case 'request':
       requireRule(!links.length, 'Invitation or friendship already exists.');
-      await relation(id, target!, 'requested');
+      await limitInvites(tx, id);
+      await relation(tx, id, target!, 'requested');
       break;
     case 'accept':
       requireRule(
         links.some((l) => l.target === id && l.state === 'requested'),
         'No invitation to accept.',
       );
-      await relation(id, a.player, 'accepted');
-      await relation(a.player, id, 'accepted');
+      await relation(tx, id, a.player, 'accepted');
+      await relation(tx, a.player, id, 'accepted');
       break;
     case 'remove':
       await tx.delete(db.relations).where(between(id, a.player));
@@ -291,7 +286,7 @@ export async function exchange(
             or(eq(db.relations.state, 'accepted'), eq(db.relations.state, 'requested')),
           ),
         );
-      await relation(id, a.player, 'blocked');
+      await relation(tx, id, a.player, 'blocked');
       break;
     case 'unblock':
       await tx
@@ -306,6 +301,7 @@ export async function exchange(
       break;
     case 'message':
       requireRule(friends, 'Only friends can exchange messages.');
+      await limitMessages(tx, id, now);
       await tx.insert(db.messages).values({ id: randomUUID(), owner: id, target: a.player, body: a.body });
       break;
     case 'trade': {
@@ -482,4 +478,36 @@ export async function exchange(
     if (outbid) changes.push({ before: outbidBefore, after: outbid });
     await writeProfiles(tx, changes, operation, a.type, { target });
   } else await journal(tx, self, operation, a.type, { target });
+}
+async function limitInvites(tx: Tx, id: string) {
+  requireRule(
+    !(
+      await tx
+        .select({ owner: db.relations.owner })
+        .from(db.relations)
+        .where(and(eq(db.relations.owner, id), eq(db.relations.state, 'requested')))
+        .offset(49)
+        .limit(1)
+    ).length,
+    'Cancel a pending invitation before sending another.',
+  );
+}
+async function limitMessages(tx: Tx, id: string, now: number) {
+  requireRule(
+    !(
+      await tx
+        .select({ id: db.messages.id })
+        .from(db.messages)
+        .where(and(eq(db.messages.owner, id), gte(db.messages.created, new Date(now - 60_000))))
+        .offset(29)
+        .limit(1)
+    ).length,
+    'Too many messages. Try again in a minute.',
+  );
+}
+async function relation(tx: Tx, owner: string, target: string, state: string) {
+  await tx
+    .insert(db.relations)
+    .values({ owner, target, state })
+    .onConflictDoUpdate({ target: [db.relations.owner, db.relations.target], set: { state } });
 }

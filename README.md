@@ -12,6 +12,8 @@ Missions bring enemies through ground portals and high gates, down staircases an
 
 The server resolves hits, validates placement, settles individual rewards and saves progress in PostgreSQL. The browser renders the 3D world, predicts movement at display refresh, and mixes audio. This build requires WebGPU.
 
+See the [security review checklist](docs/Security.md) and [private reporting guidance](SECURITY.md).
+
 ## Local game
 
 Use Node.js 24 or later, npm and Docker Compose. Use a browser with WebGPU and hardware acceleration. Localhost is a secure browser context. Other hosts require HTTPS.

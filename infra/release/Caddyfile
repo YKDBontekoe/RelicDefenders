@@ -12,6 +12,7 @@ http://127.0.0.1:8081 {
 :8080 {
 	header {
 		-Server
+		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy no-referrer
@@ -22,13 +23,20 @@ http://127.0.0.1:8081 {
 		@public path / /index.html /api/* /assets/* /audio/* /art/* /voices/* /models/* /textures/* /licenses/* /sigil.svg /crest.svg /flourish.svg /release-manifest.json
 		@mutable not path /api/* /assets/*
 		header @mutable Cache-Control "no-cache"
-		@socket header Upgrade websocket
+		@socket {
+			method GET
+			path_regexp room ^/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$
+			header_regexp Upgrade (?i)^websocket$
+			header_regexp Connection (?i)(^|,)[[:space:]]*upgrade[[:space:]]*(,|$)
+		}
+		@otherUpgrade header Upgrade *
 		encode zstd gzip
 		reverse_proxy @socket game:4210 {
 			header_up X-Forwarded-Proto https
 			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
 			header_up -Forwarded
 		}
+		respond @otherUpgrade 404
 		reverse_proxy @public game:4210 {
 			header_up X-Forwarded-Proto https
 			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}

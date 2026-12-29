@@ -1,3 +1,5 @@
+import { MessageBudget } from './security';
+import { RuleError } from '../../packages/progression/loot';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { Room, matchMaker, type Client, type AuthContext, CloseCode } from '@colyseus/core';
 import { encode } from '@msgpack/msgpack';
@@ -93,10 +95,11 @@ export function registerGame(s: Service) {
 }
 function available(playerId: string, room?: string) {
   const current = active.get(playerId);
-  if (current && current.roomId !== room) throw Error('Return to camp before entering another party.');
-  if (current?.members.get(playerId)?.client) throw Error('You already have an active connection.');
+  if (current && current.roomId !== room)
+    throw new RuleError('Return to camp before entering another party.');
+  if (current?.members.get(playerId)?.client) throw new RuleError('You already have an active connection.');
   if (service.draining() && (!current || current.roomId !== room))
-    throw Object.assign(Error('Server is restarting. Try again shortly.'), { statusCode: 503 });
+    throw new RuleError('Server is restarting. Try again shortly.', 503, 'RESTART');
 }
 // Only an authenticated HTTP request can create the server-owned reservation.
 // Validate the current roster again when the socket consumes its ticket.
@@ -109,12 +112,12 @@ export async function admit(
   available(playerId, args.room);
   await service.settlements.wait(playerId, realm, !!active.get(playerId)?.members.has(playerId));
   const profile = await service.store.profile(playerId, realm);
-  if (!profile.deck.length) throw Error('Recruit a hero before leaving camp.');
+  if (!profile.deck.length) throw new RuleError('Recruit a hero before leaving camp.');
   const ticket: Ticket = { playerId, authId, realm, expires: Date.now() + 14000, invite: args.invite };
   if (args.room) {
     const room = rooms.get(args.room);
     if (!room || !room.members.size || room.host.realm !== realm)
-      throw Error('Party expired or in a different realm.');
+      throw new RuleError('Party expired or in a different realm.', 400, 'PARTY_GONE');
     if (!room.members.has(playerId)) {
       const social = await service.store.social(playerId, realm);
       room.checkEntry(ticket, social);
@@ -131,7 +134,7 @@ export async function admit(
     config: validateChoice(args.choice),
   };
   const locked = campaignLock(campaignAccess(profile), host.config);
-  if (locked) throw Error(locked);
+  if (locked) throw new RuleError(locked);
   return matchMaker.create('siege', { ...ticket, host });
 }
 
@@ -167,7 +170,7 @@ export function validateStation(
       : ['list', 'bid', 'order', 'purchase', 'withdraw'].includes(action.type);
   if (!smith && !market) return;
   if (station !== (smith ? 1 : 9))
-    throw Error(
+    throw new RuleError(
       smith
         ? 'Speak to the blacksmith at headquarters first.'
         : 'Speak to the merchant in the marketplace first.',
@@ -250,15 +253,15 @@ export class Siege extends Room {
         social.blocked.map((p) => p.id),
       )
     )
-      throw Error('This party is unavailable.');
+      throw new RuleError('This party is unavailable.');
     if (!this.members.size) {
-      if (this.host.owner !== playerId || !this.starting) throw Error('Party expired.');
+      if (this.host.owner !== playerId || !this.starting) throw new RuleError('Party expired.');
       return;
     }
     if (this.host.visibility === 'friends' && !social.friends.some((p) => p.id === this.host.owner))
-      throw Error('This party is open to friends of the leader.');
+      throw new RuleError('This party is open to friends of the leader.');
     if (this.host.visibility === 'private' && (Date.now() >= this.rotateAt || ticket.invite !== this.invite))
-      throw Error('Ask the party for a current invitation to join.');
+      throw new RuleError('Ask the party for a current invitation to join.');
   }
   private access(extra?: Profile) {
     const roster = Array.from(this.members.values(), (m) => m.profile);
@@ -269,12 +272,12 @@ export class Siege extends Room {
     const access = this.access(joiner);
     const config = this.host.config;
     const locked = campaignLock(access, config, this.members.size > 0);
-    if (locked) throw Error(locked);
+    if (locked) throw new RuleError(locked);
     // A late seat may join a different stronghold than the starting one.
     // Re-check the current region at both reservation and socket admission.
     const current = this.sim.snapshot().map;
     if (current !== config.map && !access.cleared.includes(current))
-      throw Error('Clear the party’s current region in Campaign first.');
+      throw new RuleError('Clear the party’s current region in Campaign first.');
     return access;
   }
   private rotateInvite() {
@@ -361,9 +364,19 @@ export class Siege extends Room {
     this.sim = new Mission(options.host.config);
     rooms.set(this.roomId, this);
     // Transport events queued by the old socket must never mutate its new seat.
-    const receive = (name: string, handler: (client: Client, data: unknown) => void) =>
+    const budgets = new WeakMap<Client, MessageBudget>();
+    const receive = (
+      name: Parameters<MessageBudget['allow']>[0],
+      handler: (client: Client, data: unknown) => void,
+    ) =>
       this.onMessage(name, (client, data) => {
         if (this.disposed || this.members.get(this.player(client))?.client !== client) return;
+        let budget = budgets.get(client);
+        if (!budget) budgets.set(client, (budget = new MessageBudget()));
+        if (!budget.allow(name)) {
+          metrics.rejected++;
+          return;
+        }
         handler(client, data);
       });
     receive('i', (c, data) => {
@@ -419,7 +432,9 @@ export class Siege extends Room {
         this.reject(c, 'Invalid destination.');
       }
     });
-    receive('vote', (c, data) => this.vote(c, data === true));
+    receive('vote', (c, data) => {
+      if (typeof data === 'boolean') this.vote(c, data);
+    });
     receive('chat', (c, text) => {
       const id = this.player(c),
         m = this.members.get(id);
@@ -434,6 +449,7 @@ export class Siege extends Room {
           });
     });
     receive('voice', (c, on) => {
+      if (typeof on !== 'boolean') return;
       const who = this.player(c);
       if ((on === true) === this.voice.has(who)) return;
       if (on === true) this.voice.add(who);

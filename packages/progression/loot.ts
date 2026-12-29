@@ -25,8 +25,18 @@ import {
   weaponSkins,
 } from './catalog';
 
+/** Safe player-facing rejection. Never wrap database or provider errors here. */
+export class RuleError extends Error {
+  constructor(
+    message: string,
+    readonly statusCode = 400,
+    readonly code = 'RULE',
+  ) {
+    super(message);
+  }
+}
 export function requireRule(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(message);
+  if (!condition) throw new RuleError(message);
 }
 export function findById<T extends { id: string }>(all: T[], id: string | undefined, label: string): T {
   const x = all.find((entry) => entry.id === id);

@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { authRequest, linkedOnly, needsRecent } from '../apps/server/auth-routes';
+import { acceptsOrigin, LoginDelay, MessageBudget, pagePolicy, publicError } from '../apps/server/security';
+import { isChat, isParty, isRelease, isSession } from '../apps/client/validate';
+import { RuleError } from '../packages/progression/loot';
+
+void test('production mutations and room upgrades require the canonical origin', () => {
+  const origin = 'https://game.example';
+  for (const bad of [undefined, null, '', 'null', 'https://other.example', 'http://127.0.0.1:4210'])
+    assert.equal(acceptsOrigin(bad, origin, true, 4210), false);
+  assert.equal(acceptsOrigin(origin, origin, true, 4210), true);
+  assert.equal(acceptsOrigin(null, origin, true, 4210, false), true);
+  assert.equal(acceptsOrigin(undefined, origin, false, 4210), true);
+});
+void test('only explicit rules expose player text, including when a dependency sets statusCode', () => {
+  for (const error of [
+    Error('select private'),
+    Object.assign(Error('private'), { statusCode: 500 }),
+    new TypeError('private'),
+  ]) {
+    const response = publicError(error);
+    assert.equal(response.status, 500);
+    assert.doesNotMatch(JSON.stringify(response), /private/);
+  }
+  assert.equal(publicError(new RuleError('Visit the smith')).message, 'Visit the smith');
+});
+void test('account routes reject additional keys and enforce linked and recent access', () => {
+  const valid = {
+    'sign-in/anonymous': {},
+    'sign-out': {},
+    'sign-in/social': { provider: 'google', callbackURL: 'https://game.example' },
+    'two-factor/disable': { password: 'example' },
+    'two-factor/verify-backup-code': { code: 'example' },
+    'two-factor/verify-totp': { code: '123456', trustDevice: false },
+    'passkey/verify-authentication': { response: {} },
+  };
+  for (const [path, body] of Object.entries(valid)) {
+    assert.deepEqual(authRequest(path, body, () => '').data, body);
+    assert.throws(() => authRequest(path, { ...body, extra: true }, () => ''));
+  }
+  assert.equal(linkedOnly('two-factor/disable'), true);
+  assert.equal(needsRecent('passkey/delete-passkey', new Date(0)), true);
+  assert.throws(() => authRequest('unknown', {}, () => ''));
+});
+void test('delays are case independent, bounded and clear after success or inactivity', () => {
+  const delay = new LoginDelay();
+  assert.equal(delay.begin('Tester', 0), 0);
+  assert.equal(delay.begin('tester', 1), 125);
+  for (let n = 0; n < 20; n++) assert.ok(delay.begin('TESTER', 2) <= 1000);
+  assert.equal(delay.begin('tester', 60002), 0);
+  delay.success('Tester');
+  assert.equal(delay.begin('tester', 60003), 0);
+});
+void test('relay budgets are separate, bounded and reset without starving movement', () => {
+  const quota = new MessageBudget();
+  for (const kind of ['voice', 'signal', 'propose', 'vote'] as const) {
+    assert.ok(quota.allow(kind, 0));
+    for (let i = 0; i < 60; i++) quota.allow(kind, 0);
+    assert.equal(quota.allow(kind, 999), false);
+    assert.ok(quota.allow(kind, 1000));
+  }
+  for (let i = 0; i < 60; i++) assert.ok(quota.allow('i', 1000));
+});
+void test('the built game and web image agree on page policy and restrict socket paths', () => {
+  const policy = pagePolicy('https://game.example');
+  assert.match(policy, /form-action 'self'/);
+  assert.ok(
+    readFileSync('infra/Webfile', 'utf8').replace('{http.request.host}', 'game.example').includes(policy),
+  );
+  for (const file of ['infra/Caddyfile', 'infra/release/Caddyfile']) {
+    const source = readFileSync(file, 'utf8');
+    assert.match(source, /Strict-Transport-Security/);
+    assert.match(source, /respond @otherUpgrade 404/);
+    assert.ok(source.includes('path_regexp room ^/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$'));
+  }
+});
+void test('invalid control responses cannot replace client state', () => {
+  assert.ok(isSession(null));
+  assert.ok(isSession({ user: { name: 'Mira', id: 'guest' } }));
+  assert.ok(!isSession({ user: { name: [], id: 'guest' } }));
+  assert.ok(!isRelease({ content: 'version', protocol: 1 }));
+  assert.ok(!isChat({ name: 'one', id: '1', text: 'x'.repeat(231) }));
+  const party = {
+    id: 'p',
+    host: 'a',
+    leader: '1',
+    invite: 'i',
+    size: 1,
+    limit: 4,
+    realm: 'eternal',
+    visibility: 'private',
+    phase: 'prep',
+    wave: 1,
+    voice: [],
+    choice: { mode: 0, map: 0, difficulty: 0, modifiers: [] },
+  };
+  assert.ok(isParty(party));
+  assert.ok(!isParty({ ...party, voice: [{}] }));
+});

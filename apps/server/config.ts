@@ -1,3 +1,4 @@
+import { acceptsOrigin } from './security';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { revision } from '../../scripts/revision';
@@ -13,8 +14,8 @@ export const origin = env.ORIGIN || 'http://localhost:' + port;
 if (prod && (!origin.startsWith('https://') || new URL(origin).origin !== origin))
   throw Error('Use an HTTPS ORIGIN with no path or trailing slash.');
 export const content = revision();
-export const allowed = (url: string | null | undefined) =>
-  !url || url === origin || (!prod && url === 'http://127.0.0.1:' + port);
+export const allowed = (url: string | null | undefined, required = true) =>
+  acceptsOrigin(url, origin, prod, port, required);
 export const databaseUrl = env.DATABASE_URL || 'postgres://relic:relic_local@127.0.0.1:55473/relic';
 export const redisUrl = env.REDIS_URL || 'redis://127.0.0.1:56383';
 export function secret() {

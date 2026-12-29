@@ -12,6 +12,8 @@ x-runtime: &runtime
 services:
   gateway:
     <<: *runtime
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     image: caddy:2@sha256:0c994536bddb66445885237f1a5dcc1916bccea922661c76b4e9fc24061f9b52
     read_only: true
     environment:
@@ -81,6 +83,8 @@ services:
 
   postgres:
     <<: *runtime
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     image: postgres:17-alpine@sha256:d5daad18926b71c3d663f358af0aea798670cb79fb550c106d19662a9d1627ef
     environment:
       POSTGRES_DB: relic
@@ -125,6 +129,7 @@ services:
 
   prometheus:
     <<: *runtime
+    cap_drop: [ALL]
     profiles: [observability]
     image: prom/prometheus:v3.5.1@sha256:38c3b05c3bc744ff1b0b7b4eb82196026442845e62a1e2073795565da506d7a2
     command:
@@ -141,6 +146,7 @@ services:
 
   grafana:
     <<: *runtime
+    cap_drop: [ALL]
     profiles: [observability]
     image: grafana/grafana:12.3.2@sha256:ba93c9d192e58b23e064c7f501d453426ccf4a85065bf25b705ab1e98602bfb1
     environment:

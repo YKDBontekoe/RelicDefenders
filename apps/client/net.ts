@@ -1,3 +1,4 @@
+import { isParty, isChat } from './validate';
 import { countdown } from './maintenance';
 import { CloseCode, ColyseusSDK, type Room, type SeatReservation } from '@colyseus/sdk';
 import { decode } from '@msgpack/msgpack';
@@ -6,7 +7,6 @@ import {
   protocol,
   type Admission,
   type Intent,
-  type Party,
   type Receipt,
   type RunChoice,
 } from '../../packages/contracts';
@@ -103,7 +103,8 @@ async function connect(admission: Partial<Admission>, key: number) {
     else void restore(client.roomId, key);
   });
   resetPrediction();
-  client.onMessage('party', (data: Party) => {
+  client.onMessage('party', (data: unknown) => {
+    if (!isParty(data)) return;
     if (room !== client || key !== generation) return;
     party.value = data;
     countdown(data.maintenance?.seconds);
@@ -162,7 +163,9 @@ async function connect(admission: Partial<Admission>, key: number) {
   client.onMessage('reject', (msg: string) =>
     toast(msg, true, page.peek() === 'play' && snap.peek()?.phase === 'combat'),
   );
-  client.onMessage('chat', (entry) => (messages.value = [...messages.peek().slice(-60), entry]));
+  client.onMessage('chat', (entry: unknown) => {
+    if (isChat(entry)) messages.value = [...messages.peek().slice(-60), entry];
+  });
   setVoiceRoom(client);
   clearInterval(pingTimer);
   pingTimer = window.setInterval(() => client.ping((ms) => (pingMs.value = Math.round(ms))), 2800);

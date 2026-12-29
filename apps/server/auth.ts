@@ -1,3 +1,5 @@
+import { LoginDelay } from './security';
+import { setTimeout as delay } from 'node:timers/promises';
 import { betterAuth } from 'better-auth';
 import { getMigrations } from 'better-auth/db/migration';
 import { anonymous, twoFactor, username } from 'better-auth/plugins';
@@ -5,7 +7,7 @@ import { passkey } from '@better-auth/passkey';
 import { fromNodeHeaders } from 'better-auth/node';
 import { randomInt } from 'node:crypto';
 import { isIP } from 'node:net';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
 import { origin, providers, secret, prod, port } from './config';
 import {
@@ -58,6 +60,7 @@ export async function registerAuth(
   pool: Pool,
   link: (a: string, b: string) => Promise<unknown>,
 ) {
+  const attempts = new LoginDelay();
   const auth = betterAuth({
     appName: 'Relic Defenders',
     baseURL: origin,
@@ -155,20 +158,39 @@ export async function registerAuth(
       // Only social callbacks need URL parameters. The host always comes from configuration.
       if (path.startsWith('callback/')) url.search = new URL(req.url, origin).search;
       const body = route.data === undefined ? undefined : JSON.stringify(route.data);
+      const login = path === 'sign-in/username' ? (route.data as { username: string }).username : undefined;
+      if (login) await delay(attempts.begin(login));
       const result = await auth.handler(new Request(url, { headers, method: req.method, body }));
-      result.headers.forEach((v, k) => {
-        if (!['content-length', 'set-cookie', 'content-type'].includes(k)) res.header(k, v);
-      });
-      for (const cookie of result.headers.getSetCookie()) res.header('set-cookie', cookie);
-      res.status(result.status);
-      if (result.headers.get('content-type')?.includes('application/json')) {
-        const data: unknown = await result.json();
-        if (result.ok) return res.send(authResponse(path, data, current?.user));
-        return res.send(data);
-      }
-      if (result.headers.has('content-type')) res.header('content-type', result.headers.get('content-type')!);
-      return res.send(Buffer.from(await result.arrayBuffer()));
+      if (result.ok && login) attempts.success(login);
+      return sendResult(res, result, req.id, path, current?.user);
     },
   });
   return session;
+}
+
+async function sendResult(
+  res: FastifyReply,
+  result: Response,
+  requestId: string,
+  path: string,
+  user: Parameters<typeof authResponse>[2],
+) {
+  if (result.status >= 500) {
+    console.error(JSON.stringify({ event: 'auth_error', request: requestId, status: result.status }));
+    return res
+      .code(500)
+      .send({ code: 'AUTH_ERROR', message: 'Account service unavailable. Try again shortly.' });
+  }
+  result.headers.forEach((v, k) => {
+    if (!['content-length', 'set-cookie', 'content-type'].includes(k)) res.header(k, v);
+  });
+  for (const cookie of result.headers.getSetCookie()) res.header('set-cookie', cookie);
+  res.status(result.status);
+  if (result.headers.get('content-type')?.includes('application/json')) {
+    const data: unknown = await result.json();
+    if (result.ok) return res.send(authResponse(path, data, user));
+    return res.send(data);
+  }
+  if (result.headers.has('content-type')) res.header('content-type', result.headers.get('content-type')!);
+  return res.send(Buffer.from(await result.arrayBuffer()));
 }
