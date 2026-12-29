@@ -46,6 +46,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run architecture
+      - run: npm run check:exports
       - run: npm run typecheck
       - run: npm run check:docs
       - run: npm run check:audio

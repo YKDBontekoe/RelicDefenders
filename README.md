@@ -12,7 +12,7 @@ Missions bring enemies through ground portals and high gates, down staircases an
 
 The server resolves hits, validates placement, settles individual rewards and saves progress in PostgreSQL. The browser renders the 3D world, predicts movement at display refresh, and mixes audio. This build requires WebGPU.
 
-See the [security review checklist](docs/Security.md) and [private reporting guidance](SECURITY.md).
+See the [CI guide](docs/CI.md), [golden test guide](docs/Golden.md), [security review checklist](docs/Security.md) and [private reporting guidance](SECURITY.md).
 
 ## Local game
 
@@ -94,7 +94,7 @@ These captures use the live WebGPU renderer in the mission viewer with the HUD h
 
 ## Verification
 
-- `npm run quality` checks lint, formatting, import boundaries, TypeScript types, documentation and audio files.
+- `npm run quality` checks lint, formatting, import boundaries, unused exports, TypeScript types, documentation and audio files.
 - `npm test` runs the deterministic gameplay and progression tests, including lane traversal, campaign, boss, raid and extraction scenarios. Database and browser fixtures require opt-in test settings.
 - `npm run test:integration` creates disposable local databases, runs the test suite with PostgreSQL and checks multiplayer room behavior. Start the databases and build first.
 - `npm run test:browser` uses installed Chrome with WebGPU for accounts, co-op, controller input, inventory, trading, headquarters, movement, graphics, combat, screen layouts and multitouch input on a temporary local game.
