@@ -7,6 +7,8 @@ import { defaultHud } from '../apps/client/play/hudLayout';
 import { chromeOptions } from './browser.chrome';
 import { merchantHud, raidHud } from './hud/fixture';
 import { checkTouch } from './hud/touch';
+import { fullFloor } from './hud/floor';
+import { economyScreens } from './hud/economy';
 import { checkResults } from './hud/results';
 import type {} from './hud/preview';
 
@@ -211,6 +213,26 @@ async function briefing(p: Page, render: boolean) {
   }
 }
 
+async function equipment(p: Page, mobile: boolean) {
+  if (!process.argv.includes('--gpu')) throw Error('Use --floor with --gpu');
+  if (mobile) await p.setViewportSize({ width: 390, height: 844 });
+  const device = mobile ? 'phone' : 'desktop';
+  const frames = Number(process.env.FLOOR_FRAMES ?? 60);
+  assert.ok(Number.isInteger(frames) && frames > 0);
+  const measurements = [];
+  for (const count of [0, 300, 420]) {
+    const scene = fullFloor(count);
+    await show(p, scene);
+    const row = await p.evaluate((n) => window.hudChecks.measureFloor(n, 0.5), frames);
+    assert.ok(row.fps > 0 && row.submitted === frames);
+    assert.equal(row.groups, count ? 72 : 0);
+    measurements.push({ count, ...row });
+    console.log(device, count, JSON.stringify(row));
+    await shot(p, 'floor-' + device + '-' + count);
+    await writeFile(out + '/floor-' + device + '.json', JSON.stringify(measurements, null, 2));
+  }
+}
+
 async function webgpu(p: Page) {
   const frames: unknown[] = [];
   const take = async (name: string) => {
@@ -308,7 +330,9 @@ try {
       });
     await p.goto('http://127.0.0.1:5395/');
     await p.waitForFunction(() => window.hudChecks);
-    if (process.argv.includes('--briefing')) await briefing(p, process.argv.includes('--gpu'));
+    if (process.argv.includes('--floor')) await equipment(p, mobile);
+    else if (process.argv.includes('--economy')) await economyScreens(p, out, process.argv.includes('--gpu'));
+    else if (process.argv.includes('--briefing')) await briefing(p, process.argv.includes('--gpu'));
     else if (process.argv.includes('--gpu')) await webgpu(p);
     else if (mobile) await checkTouch(p, raid, out);
     else if (process.argv.includes('--results')) await checkResults(p, raid.postmatch, out);

@@ -1,3 +1,4 @@
+import { economy } from './economy';
 import { weapons } from '../content';
 import { canonicalSlots, SlotId, tiers } from './catalog';
 import { curses, compatibleCurse } from './curses';
@@ -7,36 +8,28 @@ import type { Action, Gear, Profile } from './types';
 
 /** Stable seal types. Random gear can be any canonical slot including
  * capes, leg armor and defense relics. Targeting a slot costs more. */
-export const categories = [
-  { name: 'Any equipment', slots: canonicalSlots, price: 0.75 },
-  { name: 'Weapon', slots: [SlotId.MainHand], price: 1.15 },
-  { name: 'Helm', slots: [SlotId.Helm], price: 1 },
-  { name: 'Chest armor', slots: [SlotId.Chest], price: 1 },
-  { name: 'Gloves', slots: [SlotId.Gloves], price: 1 },
-  { name: 'Boots', slots: [SlotId.Boots], price: 1 },
-  { name: 'Accessory', slots: [SlotId.Necklace, SlotId.LeftRing, SlotId.Belt], price: 1 },
-  { name: 'Defense relic', slots: [SlotId.RelicI], price: 1.15 },
+export const categories: { name: string; slots: number[]; price: number }[] = [
+  { name: 'Any equipment', slots: canonicalSlots, price: economy.vesper.random },
+  { name: 'Weapon', slots: [SlotId.MainHand], price: economy.vesper.premium },
+  { name: 'Helm', slots: [SlotId.Helm], price: economy.vesper.standard },
+  { name: 'Chest armor', slots: [SlotId.Chest], price: economy.vesper.standard },
+  { name: 'Gloves', slots: [SlotId.Gloves], price: economy.vesper.standard },
+  { name: 'Boots', slots: [SlotId.Boots], price: economy.vesper.standard },
+  {
+    name: 'Accessory',
+    slots: [SlotId.Necklace, SlotId.LeftRing, SlotId.Belt],
+    price: economy.vesper.standard,
+  },
+  { name: 'Defense relic', slots: [SlotId.RelicI], price: economy.vesper.premium },
 ];
 
 /** Prices are in earned gold. Each band sets the range relative to the
  * highest level in the roster. The forge limit protects high Rift drops. */
-export const seals = [
-  { name: 'Wax', min: -5, max: 0, cap: 95, base: 110, perLevel: 3 },
-  { name: 'Silver', min: 1, max: 3, cap: 99, base: 175, perLevel: 5 },
-  { name: 'Obsidian', min: 4, max: 7, cap: 100, base: 275, perLevel: 8 },
-];
+export const seals = economy.vesper.seals;
 
 /** Stable outcome IDs, weights in tenths of a percent. Each row sets an
  * inclusive rarity range, affix value scale, curse count and buyback rate. */
-export const outcomes = [
-  { name: 'Ruined', weight: 150, low: 0, high: 0, scale: 0.22, curses: 0, buyback: 0.08 },
-  { name: 'Unfortunate', weight: 250, low: 0, high: 1, scale: 0.65, curses: 0, buyback: 0.14 },
-  { name: 'Ordinary', weight: 300, low: 1, high: 2, scale: 1, curses: 0, buyback: 0.22 },
-  { name: 'Fortunate', weight: 180, low: 2, high: 3, scale: 1.1, curses: 0, buyback: 0.29 },
-  { name: 'Exceptional', weight: 90, low: 3, high: 4, scale: 1.25, curses: 1, buyback: 0.38 },
-  { name: 'Forbidden', weight: 25, low: 4, high: 5, scale: 1.4, curses: 2, buyback: 0.49 },
-  { name: 'Divine', weight: 5, low: 5, high: 7, scale: 1.6, curses: 2, buyback: 0.6 },
-];
+export const outcomes = economy.vesper.outcomes;
 
 /** Verify the economy before allowing any roll. Invalid tables must not
  * leave a gap that silently awards the last tier. */
@@ -116,7 +109,7 @@ export function unseal(p: Profile, a: Extract<Action, { type: 'unseal' }>, ctx: 
   );
   requireRule(bagSpace(p) > 0, 'Bag full. Free a slot before buying a seal.');
   pay(p, { gold: request.price });
-  const rand = ctx.rand,
+  const rand = ctx.merchant,
     outcome = sealOutcome(rand()),
     spec = outcomes[outcome];
   const slot = draw(rand, categories[a.category].slots);

@@ -1,9 +1,11 @@
 import type { HeroBuild, Mobility, Stat, Stats, Report } from '../sim/types';
 
+/** Saved choice of one deck-wide treasure speciality. */
+export type Sense = 'keen' | 'seeker' | 'artisan' | 'prospector';
 /** Independent progression scopes for one account. Exchange participants must share a realm. */
 export type Realm = 'eternal' | 'seasonal';
 /** Whole spendable currency balances for one realm. Reserved gold has already been deducted. */
-export type Money = { gold: number; essence: number; crystals: number; valor: number };
+export type Money = { gold: number; essence: number; crystals: number; valor: number; shards?: number };
 /**
  * Saved visual and voice selections. Palette fields use color strings, while model and effect fields
  * use catalog IDs.
@@ -109,6 +111,8 @@ type Location = 'equipped' | 'bag' | 'vault' | 'overflow' | 'season' | 'escrow';
 export interface Gear {
   id: string;
   sourceDrop?: string;
+  /** Historical contribution of the frozen Treasure Sense, independent of subsequent forge work. */
+  discovery?: string;
   /** Server-issued seal receipt. Stored with the item and never supplied by a buyer. */
   merchant?: {
     outcome: number;
@@ -271,6 +275,25 @@ export interface CampaignAccess {
   cleared: number[];
   available: number[];
 }
+/** All enabled filters intersect. Slot IDs use the canonical equipment categories. */
+export interface LootRules {
+  tiers: number[];
+  slots?: number[];
+  minLevel?: number;
+  maxLevel?: number;
+  minQuality?: number;
+  maxQuality?: number;
+}
+/** Personal receipt for one automatic salvage. It never contains an item or seed. */
+export interface Recycled {
+  name: string;
+  level: number;
+  tier: number;
+  region: number;
+  reason: string;
+  count: number;
+}
+
 /**
  * One player's mutable realm state. Revisions order refreshes. The deck references owned heroes and
  * each gear ID has one location.
@@ -284,6 +307,13 @@ export interface Profile {
   revision: number;
   /** The latest seal result remains retrievable after a disconnect. */
   lastUnseal?: string;
+  sense?: Sense;
+  lootRules?: LootRules;
+  /** Current personal stock. The private seed is stripped at every delivery boundary. */
+  mira?: { seed?: number; stock: Gear[]; refreshed?: number };
+  display?: { item: Gear; price: Cost; pinned: boolean };
+  caseDay?: number;
+  recycled?: { run: string; items: Recycled[] };
   heroes: Hero[];
   /** Ordered, no holes. */
   deck: string[];
@@ -318,7 +348,7 @@ export interface Profile {
   stats: Record<string, number>;
   records: RecordEntry[];
   bests: Record<string, number>;
-  /** -1 disables auto-salvage, otherwise lowest tiers up to this tier inclusive. */
+  /** Legacy auto-salvage threshold, interpreted only when lootRules is absent. */
   salvage: number;
   /** Legacy threshold retained for save compatibility. All equipment pickups are now explicit. */
   pickup: number;
@@ -354,6 +384,8 @@ export type CraftAction = {
   option?: number;
   /** Imprint replacement index. */
   replace?: number;
+  /** Explicit single-item confirmation for Legendary or better salvage. */
+  confirmTier?: number;
   /** Infusion sacrifice. */
   sacrifice?: string;
 };
@@ -393,7 +425,15 @@ export type Action =
   | { type: 'map'; map: number }
   | { type: 'track'; id: string }
   | { type: 'challenge'; op: 'claim' | 'pin' | 'reroll'; id: string }
-  | { type: 'options'; salvage?: number; target?: number }
+  | { type: 'options'; salvage?: number; target?: number; sense?: Sense }
+  | { type: 'restock'; revision: number }
+  | { type: 'display'; tier: number; slot: number; weapon?: number; level: number; revision: number }
+  | { type: 'pin'; item: string; pinned: boolean }
+  | { type: 'purchase'; item: string; revision: number }
+  | { type: 'exchange'; from: number; to: number; quantity: number; revision: number }
+  | { type: 'lootRules'; rules: LootRules; confirmTier?: number }
+  | { type: 'salvage'; items: string[]; revision: number }
+  | { type: 'sell'; items: string[]; revision: number; confirmTier?: number }
   | { type: 'shop'; name: string };
 /**
  * Public social identity. The player ID, display name and friend code are independent of sign-in
@@ -482,6 +522,12 @@ export interface Listing {
   shop: string;
   expires: number;
 }
+/** Anonymous market summary, scoped to one slot, weapon family, tier and level band. */
+export interface PriceHint {
+  category: string;
+  pairs: number;
+  median: number;
+}
 /**
  * Viewer-specific friends, messages, escrow and marketplace data. Message and sale times are Unix
  * milliseconds.
@@ -494,6 +540,7 @@ export interface Social {
   messages: { from: Person; to: Person; body: string; time: number }[];
   trades: Trade[];
   listings: Listing[];
+  hints?: PriceHint[];
   history: { name: string; price: number; time: number }[];
 }
 /**

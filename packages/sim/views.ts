@@ -245,6 +245,8 @@ export interface Snapshot {
   routeVotes?: number[];
   modifier?: number;
   bossCount?: number;
+  /** Public ID of the living gilded enemy while it still carries treasure. */
+  carrier?: number;
   config: Config;
   tick: number;
   /** Current stage, may change in expeditions, raids. */
@@ -299,11 +301,12 @@ export interface PrivateState {
     gold: number;
     essence: number;
     crystals: number;
+    shards?: number;
     valor: number;
     count: number;
     lost: number;
   };
-  pending?: { xp: number; gold: number; essence: number; crystals: number; valor: number };
+  pending?: { xp: number; gold: number; essence: number; crystals: number; shards?: number; valor: number };
   stats: Stats;
   mobility: Mobility[];
   /** Additional reload percent per active hero weapon slot, excluding the hero’s own stats. */

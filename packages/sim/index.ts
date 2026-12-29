@@ -1,3 +1,4 @@
+import type { RewardInputs } from './streams';
 import { validateContent, EnemyId } from '../content';
 import { submitAction } from './actions';
 import { type Member, type StepTiming, Arena, alive, inPlay, playerCount } from './arena';
@@ -56,8 +57,8 @@ function stage(a: Arena, name: 'spawn' | 'ai' | 'towers' | 'projectiles', run: (
 export class Mission {
   private readonly a: Arena;
   private disposed = false;
-  constructor(config: Config, day?: number, readySeconds?: number) {
-    this.a = new Arena(configSchema.parse(config), day, readySeconds);
+  constructor(config: Config, day?: number, readySeconds?: number, rewards?: RewardInputs) {
+    this.a = new Arena(configSchema.parse(config), day, readySeconds, rewards);
     if (this.a.training) training(this.a, EnemyId.TrainingDummy);
     else prepare(this.a);
   }
@@ -224,7 +225,14 @@ export class Mission {
     if (!m) throw Error('Not a member of this mission.');
     const { xp, gold, essence, crystals, valor } = m.earn;
     const frame = privateView(m.data, previous);
-    frame.pending = { xp, gold, essence, crystals, valor };
+    frame.pending = {
+      xp,
+      gold,
+      essence,
+      crystals,
+      valor,
+      ...(m.earn.shards ? { shards: m.earn.shards } : {}),
+    };
     return frame;
   }
   drainRewards() {

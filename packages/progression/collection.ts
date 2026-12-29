@@ -1,3 +1,4 @@
+import { economy } from './economy';
 import { defenses, enemies, maps, pets, weapons } from '../content';
 import { random } from '../content/random';
 import { armorSkins, canonicalSlots, currencies, runeTypes, slotNames, uniques } from './catalog';
@@ -69,7 +70,7 @@ export const milestones: Criterion[] = [
 const contracts: Template[] = [
   ['Gatekeeper', 'Defeat 30 enemies', 'kills', 30],
   ['Paid in full', 'Collect 200 gold from missions', 'gold', 200],
-  ['Crack the seal', 'Open two loot drops', 'drops', 2],
+  ['Crack the seal', 'Secure ' + economy.challenges.daily + ' loot drops', 'drops', economy.challenges.daily],
   ['Under the hammer', 'Use the blacksmith twice', 'craft', 2],
   ['Staunch', 'Defeat one boss', 'bosses', 1],
   ['True aim', 'Land ten critical hits', 'crits', 10],
@@ -80,7 +81,7 @@ const weekly: Template[] = [
   ['Veteran', 'Complete 6 missions', 'wins', 6],
   ['Warden', 'Defeat 250 enemies', 'kills', 250],
   ['High bounty', 'Defeat 4 bosses', 'bosses', 4],
-  ['Hunter', 'Secure 20 loot drops', 'drops', 20],
+  ['Hunter', 'Secure ' + economy.challenges.weekly + ' loot drops', 'drops', economy.challenges.weekly],
 ];
 /** Forge operations in codex order. Saved recipe discoveries refer to these positions. */
 export const recipes: { op: CraftOperation; name: string }[] = [
@@ -193,7 +194,7 @@ function dailyContract(day: string, index: number, choice: number): Challenge {
     metric,
     goal,
     category: 'daily',
-    reward: { gold: 45, essence: 8, valor: 2 },
+    reward: { ...economy.challenges.dayReward },
     progress: 0,
     claimed: false,
     expires: day,
@@ -233,14 +234,14 @@ export function refreshChallenges(p: Profile, now: number) {
       metric,
       goal,
       category: 'weekly',
-      reward: { gold: 180, essence: 35, crystals: 2, valor: 6 },
+      reward: { ...economy.challenges.weekReward },
       progress: 0,
       claimed: false,
     });
   }
   for (const m of milestones)
     if (!p.challenges.some((c) => c.id === m.id)) {
-      p.challenges.push({ ...m, progress: 0, claimed: false, reward: { gold: 60, valor: 4, essence: 10 } });
+      p.challenges.push({ ...m, progress: 0, claimed: false, reward: { ...economy.challenges.milestone } });
     }
   p.pinned = p.pinned.filter((id) => p.challenges.some((c) => id === c.id && !c.claimed));
 }
@@ -283,7 +284,8 @@ export function challengeAction(p: Profile, a: Extract<Action, { type: 'challeng
     p.rerolls--;
   } else {
     requireRule(c.progress >= c.goal, 'Finish the challenge first.');
-    for (const key of currencies) p.money[key] += c.reward[key] ?? 0;
+    for (const key of currencies)
+      if (c.reward[key]) p.money[key] = (p.money[key] ?? 0) + (c.reward[key] ?? 0);
     c.claimed = true;
     p.pinned = p.pinned.filter((id) => id !== a.id);
   }

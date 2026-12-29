@@ -70,7 +70,7 @@ function barrage(a: Arena, attack: Attack, p: Point, count: number, radius: numb
     element: attack.element,
   });
   for (let n = 0; n < count; n++) {
-    const dest = n === 0 ? at(p) : plus(p, direction(n * 2.398), radius * (0.21 + 0.53 * a.roll()));
+    const dest = n === 0 ? at(p) : plus(p, direction(n * 2.398), radius * (0.21 + 0.53 * a.streams.combat()));
     a.after(10 + n * 4, () => {
       a.fx(
         'beam',

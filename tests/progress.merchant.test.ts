@@ -156,7 +156,7 @@ void test('curses on weapons project once into a real multiplayer mission, inclu
   const { p, h, ctx } = fixture(),
     before = buildHero(p, h);
   const { request } = sealQuote(p, 1, 0);
-  unseal(p, request, { ...ctx, rand: () => 0.9999 });
+  unseal(p, request, { ...ctx, merchant: () => 0.9999 });
   const gear = p.items.at(-1)!;
   gear.merchant!.curses = [0, 5];
   const preview = compareGear(p, { id: h.id, weapon: 0 }, gear)!;
@@ -189,7 +189,7 @@ void test('equipping a second copy, reaching a cap and removing gear recalculate
   const tagged = (category: number, ids: number[]) => {
     const { request } = sealQuote(p, category, 0);
     p.money.gold = request.price;
-    unseal(p, request, { ...ctx, rand: () => 0.99 });
+    unseal(p, request, { ...ctx, merchant: () => 0.99 });
     const item = p.items.at(-1)!;
     item.merchant!.curses = ids;
     return item;

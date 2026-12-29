@@ -63,13 +63,14 @@ export function mapItems(p: Profile, drops: readonly Drop[], difficulty: number)
 
 // Region changes move every unclaimed piece to the same arrival point.
 // Keep the full list for cycling and the tactical map, but render just one
-// silhouette per quarter-metre cell, including the floor height in the key.
+// silhouette per two-metre area. Half-metre height bands keep bridges
+// and the roads beneath them separate. The highest rarity leads each group.
 function piles(p: Profile, drops: Drop[], difficulty: number) {
   type Pile = ReturnType<typeof mapItems>;
   const cells = new Map<string, Pile>();
   for (const entry of mapItems(p, drops, difficulty)) {
     const { x, y, z } = entry.drop;
-    const key = [x, y, z].map((n) => Math.round(n * 4)).join('/');
+    const key = [Math.round(x / 2), Math.round(y * 2), Math.round(z / 2)].join('/');
     const pile = cells.get(key);
     if (pile) pile.push(entry);
     else cells.set(key, [entry]);
@@ -86,6 +87,7 @@ function rateItems(groups: Piles, selected?: string, tracked?: string) {
       group[0];
     return {
       ...drop,
+      count: group.length,
       rarity: gear.tier,
       weapon: gear.weapon,
       slot: gear.slot,

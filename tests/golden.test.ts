@@ -36,7 +36,19 @@ import protocolSevenHashes from './golden.protocol-7.hashes.json' with { type: '
 
 import protocolEightWaves from './golden.protocol-8.hashes.json' with { type: 'json' };
 
-// Only mission waves changed. Keep the two old, independent checks everywhere else.
+import protocolNineEconomy from './golden.protocol-9.hashes.json' with { type: 'json' };
+
+// Isolate the reviewed stream and progression changes. Retain all other replay checks.
+const changes: Readonly<Record<string, string>> = protocolNineEconomy;
+const revised = new Set([
+  'indoor 3',
+  'complete indoor siege',
+  'spells 2',
+  'weapon 1',
+  ...[...classes.keys()].map((id) => 'progression ' + id),
+  'trade settlement',
+  'trade refund',
+]);
 const waves: Readonly<Record<string, string>> = protocolEightWaves;
 const rebalanced = new Set([
   ...[...modes.keys()].filter((id) => id !== ModeId.Headquarters).map((id) => 'mode ' + id),
@@ -82,6 +94,10 @@ function golden(key: string, exercise: (record: RecordFrame) => void) {
       wire.update(JSON.stringify(values)).update('\n');
       hash.update(JSON.stringify(values, protocolSix)).update('\n');
     });
+    if (revised.has(key)) {
+      assert.equal(wire.digest('hex'), changes[key], key + ' on protocol 9');
+      return;
+    }
     if (rebalanced.has(key)) {
       assert.equal(wire.digest('hex'), waves[key], key + ' on protocol 8');
       return;
@@ -187,6 +203,7 @@ for (const confirm of [true, false])
   });
 
 void test('every recorded scenario runs and every ability is exercised', () => {
+  assert.deepEqual(new Set(Object.keys(changes)), revised);
   assert.deepEqual(new Set(Object.keys(waves)), rebalanced);
   assert.deepEqual(registered, new Set(Object.keys(legacy)));
   assert.deepEqual(registered, new Set(Object.keys(expected)));

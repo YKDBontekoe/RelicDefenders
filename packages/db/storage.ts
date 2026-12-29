@@ -24,6 +24,7 @@ export const connect = (pool: Pool | PoolClient) => drizzle(pool);
 export type Database = ReturnType<typeof connect>;
 /** Transaction-scoped database handle. Queries using it share locks and commit or roll back together. */
 export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+const secureRoll = () => randomInt(0x100000000) / 0x100000000;
 /**
  * Capture Unix time in milliseconds once per progression operation and provide fresh UUIDs and random
  * draws in the half-open interval [0, 1).
@@ -31,7 +32,9 @@ export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 export const context = (): Source => ({
   now: Date.now(),
   uuid: randomUUID,
-  rand: () => randomInt(0x100000000) / 0x100000000,
+  rand: secureRoll,
+  merchant: secureRoll,
+  crafting: secureRoll,
 });
 /** Project a profile to the player ID, public display name and friend code used in social responses. */
 export const person = (p: Pick<Profile, 'id' | 'name' | 'code'>) => ({
@@ -237,9 +240,12 @@ export async function readProfile(
     .select()
     .from(db.balances)
     .where(scope(db.balances, id, realm));
-  const wallet = { gold: 0, essence: 0, crystals: 0, valor: 0 };
+  const wallet: Profile['money'] = { gold: 0, essence: 0, crystals: 0, valor: 0 };
   const index = new Map(money.map((v) => [v.currency, v.amount]));
   for (const key of currencies) {
+    // Existing realms have no shard row. The first grant creates its balance and
+    // ledger entry together. Other missing balances still indicate corruption.
+    if (key === 'shards' && !index.has(key)) continue;
     requireRule(index.has(key), 'Missing account balance.');
     wallet[key] = index.get(key)!;
   }

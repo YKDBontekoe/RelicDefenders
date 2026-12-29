@@ -1,10 +1,29 @@
+import { economy } from '../progression/economy';
 import { registerActions } from '../progression/dispatch';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { marketFee } from '../progression/catalog';
 import { requireRule } from '../progression/loot';
-import { describeGoods, matchesOrder, release, reserve, saleOffer, validOrder } from '../progression/trade';
-import type { Listing, Person, Profile, Realm, Social, SocialAction, Trade } from '../progression/types';
+import {
+  describeGoods,
+  matchesOrder,
+  release,
+  reserve,
+  saleOffer,
+  validOrder,
+  priceCategory,
+  tradingUnlocked,
+} from '../progression/trade';
+import type {
+  Gear,
+  Listing,
+  Person,
+  Profile,
+  Realm,
+  Social,
+  SocialAction,
+  Trade,
+} from '../progression/types';
 import { socialOwner } from './validation';
 import * as db from './schema';
 import {
@@ -97,6 +116,7 @@ export async function getSocial(tx: Tx, id: string, realm: Realm): Promise<Socia
     .orderBy(desc(db.transfers.created))
     .limit(100);
   return {
+    hints: await priceHistory(tx, realm, season),
     friends: parties('accepted'),
     incoming: parties('requested', true),
     outgoing: parties('requested'),
@@ -153,7 +173,8 @@ export async function reclaimExpired(tx: Tx, realm: Realm, now: number, all = fa
       now,
     );
     const changes = [{ before: structuredClone(p), after: p }];
-    if (auction?.bidder && l.data.sale) {
+    const settle = auction?.bidder && l.data.sale && tradingUnlocked(p) && tradingUnlocked(winner);
+    if (settle && auction && l.data.sale) {
       changes.push({ before: structuredClone(winner), after: winner });
       release(p, saleOffer(l.data.sale), winner);
       const fee = marketFee(p, auction.bid);
@@ -170,15 +191,18 @@ export async function reclaimExpired(tx: Tx, realm: Realm, now: number, all = fa
         fee,
         details: l.data,
       });
-    } else cancelListing(p, l.data);
+    } else {
+      cancelListing(p, l.data);
+      // A pre-upgrade bid from a locked player must remain refundable.
+      if (auction?.bidder) {
+        changes.push({ before: structuredClone(winner), after: winner });
+        winner.money.gold += auction.bid;
+      }
+    }
     await tx.delete(db.listings).where(eq(db.listings.id, l.id));
-    await writeProfiles(
-      tx,
-      changes,
-      'close:' + l.id,
-      auction?.bidder ? 'auction-complete' : 'listing-refund',
-      { listing: l.id },
-    );
+    await writeProfiles(tx, changes, 'close:' + l.id, settle ? 'auction-complete' : 'listing-refund', {
+      listing: l.id,
+    });
   }
   for (const t of await tx
     .select()
@@ -536,6 +560,11 @@ export async function exchange<K extends keyof Requests>(
   const bidder = listing?.auction?.bidder;
   if (bidder && bidder.id !== id) owners.push(bidder.id);
   const [self, other, outbid] = await openProfiles(tx, owners, realm, now);
+  if (['trade', 'offer', 'confirm', 'list', 'order', 'bid', 'purchase'].includes(a.type)) {
+    requireRule(tradingUnlocked(self), 'Win one Campaign mission to trade or use the player market.');
+    if (other)
+      requireRule(tradingUnlocked(other), 'Both players must win a Campaign mission before trading.');
+  }
   const ownBefore = structuredClone(self);
   const peerBefore = other && structuredClone(other);
   const outbidBefore = outbid && structuredClone(outbid);
@@ -581,4 +610,57 @@ async function relation(tx: Tx, owner: string, target: string, state: string) {
     .insert(db.relations)
     .values({ owner, target, state })
     .onConflictDoUpdate({ target: [db.relations.owner, db.relations.target], set: { state } });
+}
+
+/** Reduce newest-first comparable sales before exposing history. Reverse trades
+ * between the same two accounts cannot add an independent price observation. */
+export function medians(
+  rows: {
+    owner: string;
+    target: string;
+    price: number;
+    gear: Pick<Gear, 'level' | 'slot' | 'weapon' | 'tier'>;
+  }[],
+) {
+  const groups = new Map<string, Map<string, number>>();
+  for (const { owner, target, price, gear } of rows) {
+    if (owner === target || !gear || price <= 0) continue;
+    const key = priceCategory(gear),
+      pair = [owner, target].sort().join('/');
+    const values = groups.get(key) ?? new Map<string, number>();
+    if (!values.has(pair)) values.set(pair, price);
+    groups.set(key, values);
+  }
+  return [...groups].flatMap(([category, values]) => {
+    const pairs = values.size;
+    if (pairs < economy.price.marketPairs) return [];
+    const sorted = [...values.values()].sort((a, b) => a - b);
+    const median = (sorted[Math.floor((pairs - 1) / 2)] + sorted[Math.floor(pairs / 2)]) / 2;
+    return [{ category, median, pairs }];
+  });
+}
+async function priceHistory(tx: Tx, realm: Realm, season: string) {
+  const t = db.transfers;
+  const gear = sql`${t.details}->'sale'->'gear'`;
+  const rows = await tx
+    .select({
+      owner: t.owner,
+      target: t.target,
+      price: t.price,
+      gear: sql<Pick<Gear, 'level' | 'slot' | 'weapon' | 'tier'>>`jsonb_build_object(
+      'level',${gear}->'level','slot',${gear}->'slot','weapon',${gear}->'weapon','tier',${gear}->'tier')`,
+    })
+    .from(t)
+    .where(
+      and(
+        eq(t.kind, 'market'),
+        eq(t.realm, realm),
+        eq(t.season, season),
+        gte(t.created, new Date(Date.now() - economy.price.marketDays * economy.mira.day)),
+        sql`${gear} IS NOT NULL`,
+      ),
+    )
+    .orderBy(desc(t.created), desc(t.id))
+    .limit(economy.price.history);
+  return medians(rows);
 }

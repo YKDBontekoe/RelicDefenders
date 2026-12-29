@@ -37,6 +37,10 @@ export function verifyRun(run: Trial, result: 'victory' | 'extract' | 'defeat' =
         inbox.reduce((n, r) => n + r[field], 0),
       );
     }
+    assert.equal(
+      secured.shards ?? 0,
+      inbox.reduce((n, r) => n + (r.shards ?? 0), 0),
+    );
     const personal = inbox.flatMap((r) => r.loot);
     assert.equal(secured.count, personal.length);
     assert.deepEqual(pockets[index].banked, personal.slice(-96));
@@ -58,12 +62,25 @@ export function regionalRuns(mode: 0 | 2) {
         // In short hunts with multiple stones, cover each with
         // direct fire first. In Campaign we can afford mortars and add
         // close-range coverage before the heavy waves arrive.
-        const battery = map === 5 ? [0, 0, 2] : mode === 2 && region.objectives > 1 ? [0, 2, 0] : [2, 0];
+        // With four objectives, start alternate gates with a cannon, then a mortar.
+        // On the eighth hunt the secondary beam reaches through the stacked approach.
+        const hunt = mode === 2;
+        const battery =
+          hunt && [7, 9].includes(map)
+            ? map === 7
+              ? [2, 0]
+              : [0, 2]
+            : map === 5
+              ? [0, 0, 2]
+              : mode === 2 && region.objectives > 1
+                ? [0, 2, 0]
+                : [2, 0];
         const run = play(config({ map, mode }), [
           {
             ...driver(0, 'hybrid', 1 + 5 * map),
             blueprint: battery,
-            guardCore: map === 5,
+            guardCore: map === 5 || (hunt ? map === 3 : map === 8),
+            alternate: hunt && map === 7,
           },
         ]);
         verifyRun(run);

@@ -1,3 +1,4 @@
+import { unlockCampaign } from './campaign.fixture';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Action, Profile, SocialAction, Social } from '../packages/progression';
@@ -36,6 +37,8 @@ try {
   const shopping = await act(purchase);
   const item = shopping.items.at(-1)!;
   assert.equal(shopping.items.length, captain.profile.items.length + 1);
+  await denied({ type: 'list', offer: { item: item.id }, price: 75 }, /Campaign/, 'social');
+  await unlockCampaign([shopping], [0]);
   const listing = await social({ type: 'list', offer: { item: item.id }, price: 75 });
   const posted = listing.social.listings.find((l) => l.owner.id === captain.profile.id);
   assert.ok(posted);
@@ -67,6 +70,7 @@ const exchange = async (bot: Bot, action: SocialAction) =>
 const status = async (bot: Bot, revision: number) =>
   bot.api('status', { revision }) as Promise<{ profile?: Profile }>;
 try {
+  await unlockCampaign([seller.profile, bidder.profile, rival.profile], [0]);
   await seller.join({ choice: { map: 10, mode: 7, difficulty: 0, modifiers: [] } });
   const invitation = { room: seller.room!.roomId, invite: seller.party!.invite };
   await Promise.all([bidder.join(invitation), rival.join(invitation)]);

@@ -80,6 +80,10 @@ export async function act(
  * Only use this projection at the delivery boundary, never for persistence.
  */
 export function wireProfile(p: Profile): Profile {
+  if (p.mira) {
+    const { seed, ...mira } = p.mira;
+    p = { ...p, mira };
+  }
   if (p.records.length < 2) return p;
   return {
     ...p,

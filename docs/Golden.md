@@ -21,6 +21,12 @@ The [protocol 8 wave baseline](../tests/golden.protocol-8.hashes.json) pins the 
 
 At `6fe5748` all 120 previous traces reproduced both baselines. With denser waves, 99 still matched both. For the other 21 the first differing frame changed only the initial count and per-kind forecast. For example, Normal Campaign changed from 49 enemies to 123. The full Indoor siege victory now samples 1,915 frames instead of 1,825, including the new opportunity to collect drops before leaving. The catalog adds the Veiled Alcove and Vesper at the end of their respective lists. It also pins the merchant categories, price bands, outcomes and curses used by saved equipment.
 
+## Protocol 9 loot and stream split
+
+The [protocol 9 differences](../tests/golden.protocol-9.hashes.json) cover twelve scenarios compared against main at `30d8f96`. The two Indoor siege fixtures first differ at sample 35 (an extra private drop) and sample 3 (fractional mission gold). Separating spawn and combat draws changes projectile spread in spells 2 at sample 212 and weapon 1's first hit from 240 to 268. The [stream regression](../tests/sim.streams.test.ts) checks every public tick of a full mission at three different equipment volumes.
+
+The six creation fixtures now include a zero Crown Shard balance and the first eight personal stock items. Allocating those item IDs changes later deterministic UUIDs in the two trade fixtures. All other traces still check the earlier baselines. The final seal outcome keeps its numeric ID and uses the name Exalted. The currency list appends Crown Shards. [Legacy loot previews](../tests/progress.economy.test.ts) separately check 512 rolls against the older build.
+
 ## Inspecting a difference
 
 The [digest list](../tests/golden.hashes.json) starts at revision `445bb96`. Each scenario streams JSON arrays followed by a newline into SHA-256. Serialize in the original order, before the next step can mutate a view. Changing field order can change a digest even if the numeric values are equal.

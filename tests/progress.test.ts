@@ -1,3 +1,4 @@
+import { canonical } from '../packages/progression/catalog';
 import { registerActions } from '../packages/progression/dispatch';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -279,8 +280,8 @@ void test('gear eligibility, party binding, favorite protection and mixed six-pi
 
 void test('ascension previews predict binding and party eligibility at the destination rarity', () => {
   const { p, ctx, h, act } = fixture();
-  p.money = { gold: 100000, essence: 10000, crystals: 1000, valor: 100 };
-  p.materials.fill(100);
+  p.money = { gold: 400000, essence: 10000, crystals: 1000, valor: 100, shards: 30 };
+  p.materials.fill(300);
   for (const tier of [3, 4, 5, 6]) {
     const item = rollItem(ctx.uuid(), ctx.rand, 0, 1, tier, 1, 0, -1, [p.id, 'friend']);
     p.items.push(item);
@@ -317,7 +318,14 @@ void test('eleven forge services preview costs, preserve locks and remove sacrif
   const sacrifice = rollItem(ctx.uuid(), ctx.rand, 0, 2, 3, 31, 0);
   p.items.push(gear, sacrifice);
   const perform = (op: CraftAction['op'], option?: number, target = gear) => {
-    const action: CraftAction = { type: 'craft', item: target.id, op, option, sacrifice: sacrifice.id };
+    const action: CraftAction = {
+      type: 'craft',
+      item: target.id,
+      op,
+      option,
+      sacrifice: sacrifice.id,
+      confirmTier: target.tier,
+    };
     const preview = previewCraft(p, action);
     assert.ok(formatCost(preview.cost).length && preview.description.length);
     const gold = p.money.gold;
@@ -424,6 +432,15 @@ void test('explicit protection overrides automatic salvage for that drop only', 
   const keep = drop(p, { seed: 7 }),
     dismantle = drop(p, { id: ctx.uuid(), seed: 7 });
   assert.equal(previewLoot(p, keep, 1).tier, 0);
+  // Neither roll is an upgrade. Empty slots have an independent keep rule.
+  for (const id of p.heroes[0].gear) if (id) p.items.find((x) => x.id === id)!.level = 100;
+  const slot = previewLoot(p, keep, 1).slot;
+  for (const [index, id] of p.heroes[0].gear.entries())
+    if (!id && canonical(index) === slot) {
+      const worn = rollItem(ctx.uuid(), ctx.rand, slot, 0, 3, 100, 0);
+      p.items.push(worn);
+      act({ type: 'equip', hero: p.deck[0], slot: index, item: worn.id });
+    }
   const initial = p.items.length;
   applyReward(p, reward(p, { result: 'checkpoint', protectedId: keep.id, loot: [keep, dismantle] }), ctx);
   assert.equal(p.items.length, initial + 1);

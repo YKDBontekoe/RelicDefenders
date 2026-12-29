@@ -80,7 +80,7 @@ test('client boundaries include type-only, require, aliases, raw imports and tem
   assert.equal(errors.filter((error) => error.includes('(type)')).length, 2);
 });
 
-test('sim and progression share only types, and prediction cannot acquire authority transitively', () => {
+test('authority and profile logic share only types, and prediction cannot acquire authority transitively', () => {
   const { errors } = inspect({
     'apps/client/main.ts': "import '../../packages/sim'; import '../../packages/sim/build'",
     'packages/sim/index.ts': "import '../progression/types'",
@@ -123,4 +123,21 @@ test('unresolved paths, unknown workspaces and computed imports fail closed', ()
   assert.equal(errors.filter((error) => error.includes('cannot resolve')).length, 2);
   assert.ok(errors.some((error) => error.includes('literal import path')));
   assert.ok(errors.some((error) => error.includes('no architecture layer')));
+});
+
+test('only reward consumers can load the isolated economy tables', () => {
+  const { errors } = inspect({
+    'packages/content/index.ts': 'export const rate=0.5',
+    'packages/progression/types.ts': 'export type Sense=string',
+    'packages/progression/profile.ts': 'export const alter=()=>1',
+    'packages/progression/economy.ts':
+      "import {rate} from '../content'; import type {Sense} from './types'; import './profile'",
+    'packages/sim/rewards.ts': "import '../progression/economy'; import '../progression/profile'",
+    'packages/sim/arena.ts': "import '../progression/economy'",
+    'packages/sim/move.ts': "import '../progression/economy'",
+    'packages/sim/physics.ts': "import '../progression/economy'",
+  });
+  assert.equal(errors.length, 4);
+  assert.equal(errors.filter((e) => e.includes('cannot import packages/progression/economy')).length, 2);
+  assert.equal(errors.filter((e) => e.includes('cannot import packages/progression/profile')).length, 2);
 });

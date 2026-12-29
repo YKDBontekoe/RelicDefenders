@@ -9,6 +9,7 @@ import {
   describeGoods,
   marketFee,
 } from '../../../../packages/progression';
+import { Suggested, PriceInfo } from '../economy/quote';
 import { products } from './stock';
 import {
   localArmors,
@@ -272,6 +273,12 @@ function ListingTerms({
         ) : current ? (
           <>
             <AssetDetail asset={current} />
+            {current.kind === 'gear' && (
+              <>
+                <Suggested item={current.gear} apply={setPrice} />
+                <PriceInfo item={current.gear} />
+              </>
+            )}
             {selected.kind === 'material' &&
               numberInput(
                 quantity,

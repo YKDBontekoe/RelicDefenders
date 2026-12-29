@@ -17,6 +17,14 @@ An edit can replace or delete a field, update a subtree, resize a list, or map n
 
 The [private snapshot builder](../packages/sim/private.ts) can share unchanged receipt arrays with the last successful delivery to the same seat. It detaches mutable arena data, including a roll's eligibility list and saved level, target and pity. A lifted or relocated drop retains its roll while sending new coordinates. Full frames start with a fresh copy. The [delivery path](../apps/server/delivery.ts) still holds secured totals and banked items at the last confirmed state while a save is pending.
 
+## Protocol 9 private equipment and carrier
+
+Rebuild both peers together. The public snapshot adds an optional `carrier` pointing to an existing enemy ID. Clearing it ends the marker. It carries no roll or party information. The server validates a nearby pickup against the requesting seat's own list and rechecks every line of sight.
+
+For two or more private receipts, the [keyframe codec](../packages/contracts/private.ts) replaces repeated party lists and frozen roll settings with indices into a per-recipient dictionary. The client expands these before storing a baseline or applying deltas. Reconnects do not depend on a previous dictionary. A bad reference triggers resynchronization. Unchanged private state still sends no packet.
+
+On Linux x64 and Node 24.22.3 the [eight-seat Raid fixture](../tests/economy.load.test.ts) measured 150,179 bytes expanded and 45,549 bytes encoded for a 300-item floor. With 420 items the same comparison was 209,977 and 63,347 bytes. One additional drop took 528 bytes in either case. These are MessagePack payloads for a single recipient before transport headers, using shared eligibility and Sense settings. Varying the party or settings adds dictionary entries.
+
 ## Protocol 8 parties and readiness
 
 The server filters `/api/status` by realm, blocks and the leader's visibility policy. A party summary includes the name, leader, original choice, current map, phase, wave, size, capacity and join availability. Invitations stay in member-only control updates. A `privacy` message from the leader changes the name or visibility in place.

@@ -167,11 +167,32 @@ The regional boss arrives on wave four. Each room has its own best time per diff
 
 ## Keeping your loot
 
-**Only you can see and pick up your drops.** Everyone gets a separate roll, whoever lands the killing blow. An enemy might drop gear for you, a teammate, both or neither. Each boss drops an item for every defender still in the run. Collecting yours leaves your teammates’ items in place.
+**Only you can see and pick up your drops.** Everyone gets a separate roll, whoever lands the killing blow. Each boss drops three Rare or better items per defender. A signature is an extra item. The fifteenth eligible roll guarantees it if you missed the previous fourteen. Daily challenges repeat the battlefield, with fresh treasure every attempt.
+
+**Check World map → Loot before launching.** It estimates your share with the current party, difficulty and Treasure Sense. From wave two, watch for one gilded carrier. Defeat it before it reaches the Heartstone for a pile of Uncommon or better gear. The carrier, ordinary enemies and wave chests give more gear at higher difficulties. Nightmare raises the minimum bonus roll to 10%, Inferno to 20% and Chaos or higher to 30%. Inferno and up also take the better of two socket rolls.
+
+**Wave chests open automatically.** Each nonfinal wave gives two items on Normal. Keep the Heartstone unharmed or stay on your feet for a third item of at least Uncommon quality. Do both to get a fourth item of at least Rare quality. Each defender's downs count separately. In Survival, stay up for Silver and take no health damage for Gold. Victory adds three Uncommon or better items.
 
 **Pick up equipment yourself.** Point at an item for a comparison against your current gear. The card shows the item's stats and the change to your build, including set bonuses. Green means a gain and red means a loss. Approach within 3.5 metres with a clear path, then press **F** or tap the interaction button. Use **]**, the wheel or **Next** to cycle overlapping items. On touch screens, **Inspect** expands the card. The highlighted item is the one you will collect.
 
-Select the diamond counter or press **Tab** to track a drop. The marker shows its direction and height. Gold and resources are automatic. Equipment stays on the ground between waves and through the victory interval. Unclaimed gear follows you to the next arrival point on multi-region runs. Collect it before extraction or finishing the mission. If your bag is full, collected equipment goes to **Inventory → Storage → Overflow & season**. Check **Loot rules → Salvage automatically** before collecting lower rarities if you want to keep them.
+Select the diamond counter or press **Tab** to track a drop. The marker shows its direction and height. Piles share a marker. **Collect nearby** takes up to 24 reachable items together. Equipment stays on the ground between waves and through the victory interval. Unclaimed gear follows you to the next arrival point on multi-region runs. Collect it before extraction or finishing the mission.
+
+The bag holds 120 items. When it fills, collected gear goes to **Inventory → Storage → Overflow & season**. Reaching 400 in overflow blocks the next mission until you get below 400. You keep earning gear in your current run and can visit headquarters to clear space.
+
+### Treasure Sense and loot rules
+
+Choose one Sense in **Inventory → Loot rules**. The highest-level hero in the active deck sets its strength. At level 100 you get the full effects below. A prestiged hero keeps full strength. Changing your deck, Sense or target affects future rolls only.
+
+| Sense              | At full strength                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| Keen Eye (default) | A quarter of drops roll rarity twice and keep the better result.                          |
+| Seeker             | Choose a target slot to raise its chance from 55% to 75%.                                 |
+| Artisan            | A quarter of drops are Pristine. Every bonus on them starts in the top half of its range. |
+| Prospector         | The chances of materials, runes and eggs increase by half.                                |
+
+**Automatic salvage** starts off. Tick each rarity you want to recycle when the server saves incoming rewards. Legendary and higher each require confirmation. Your existing gear stays put. A **Possible upgrade** can fill an empty slot on a deck hero or improve rarity or level without lowering the other. The rules always keep possible upgrades, signature gear, your protected drop, locked gear and saved builds. Check the results for what was recycled, the matching rules and the returns.
+
+### Securing risk rewards
 
 **Survival, Expedition, Raid and Endless Rift put rewards at risk.** Open **Tab → Run rewards** to see what is banked, protected and still at risk.
 
@@ -259,7 +280,7 @@ Find Vesper behind the left staircase inside the castle, or choose **Veiled Alco
 
 The purchase is saved before the seal breaks. **Skip reveal** or **Reduced motion** shows the result immediately. If you lose your connection, return to Vesper to see the last purchase still in your bag. **Keep** leaves it there. **Equip** replaces the item in the comparison slot for the selected hero. **Sell** asks for confirmation and returns part of the price. Unlock the item and remove runes and saved build references before selling. Purchases stay bound to your account.
 
-Exceptional gear carries one curse. Forbidden and Divine outcomes carry two. Read each purple entry for both the bonus and the penalty. A named curse applies once across your equipped gear. Unequip the item to remove its effects.
+Exceptional gear carries one curse. Forbidden and Exalted outcomes carry two. New seals can reach Ascendant. Existing Divine gear keeps its stats. Read each purple entry for both the bonus and the penalty. A named curse applies once across your equipped gear. Unequip the item to remove its effects.
 
 ### Make the fortress yours
 
@@ -312,7 +333,9 @@ At hero level 100, extra XP goes toward **Account mastery**. You can choose **Pr
 
 Use **Loadouts → Save current build** to keep up to eight builds per hero. Applying one can move gear from another hero. Selling or dismantling an item can remove saved loadouts that depend on it.
 
-At the Blacksmith, read the preview and cost before confirming.
+Open **Inventory → Resources** to see where to earn each currency and regional material. **Clear out gear** in Inventory or results lets you filter by rarity, review a selection and confirm up to 200 pieces at once. **Select spare** skips possible upgrades. Sell at Mira's stall for gold or salvage for Essence, regional materials and a Rift Crystal per Legendary or higher item. Those high rarities require individual confirmations. If you choose to visit Mira from results, review the party exit prompt first.
+
+Brann groups the eleven Blacksmith services under **Power**, **Bonuses**, **Appearance** and **Recycle**. Compare what you have with the cost and follow the links for anything you lack. Ascension uses materials from the gear's original region.
 
 - **Upgrade** raises level while keeping rolls. **Ascend** raises rarity. **Infuse** consumes a higher-level donor.
 - Lock individual bonuses before **Reforge** to preserve them. **Masterwork** improves one bonus and permanently binds the item.
@@ -329,13 +352,17 @@ Your first hero starts with a companion, two runes and an egg. Try these before 
 
 ## Trading and the Marketplace
 
-Trade within your realm. Gold pays for purchases and improvements, Essence helps craft runes, Rift Crystals support advanced forge work and Valor Tokens buy cosmetics. Mana and DU stay in the mission.
+Win one Campaign mission in this realm to unlock direct trade and the player market. Both players need a win. You can shop with Mira from the start. Gold pays for purchases and improvements, Essence helps craft runes, Rift Crystals support advanced forge work and Valor Tokens buy cosmetics. Mana and DU stay in the mission.
+
+**Crown Shards** come from completed boss fights. Chaos gives one, Apocalypse and Rift give two. A pair of bosses in one fight pays once. Cache echoes give none. Buying or ascending to Divine costs 30 shards in addition to the other costs. A natural Divine drop costs none. You cannot trade, sell or exchange shards.
+
+**Mira’s stock** offers eight personal items with visible stats. Check **Price breakdown** for the effects of rolls, sockets and level. A victory refreshes the stock. You also get one manual refresh per UTC day. In **Display case**, choose a slot and a rarity from Legendary to Divine. Pin the offer to results to track your savings. The item and price stay fixed until you buy or swap it. You can swap once per UTC day. Room discounts apply to stock and commissions. In **Quartermaster**, commission a Rare item with hidden rolls or buy eggs and Valor styles at fixed prices. **Swap materials** trades three of one region's material for one of another.
 
 **Check the item first.** Unequip it, unlock it and remove socketed runes. Starter gear and masterworked items are bound. Mythic and Ascendant items bind on equip. Unbound Divine gear and boss signature items can only go to eligible members of the party that earned them.
 
 **Direct trade.** Choose **Trade** on a friend or open **Trades → New trade** for a party member. Use **Edit offer → Update offer**. The game reserves the offered goods. Check both sides, including the gold amount, before choosing **Confirm**. Changing an offer resets confirmations. The exchange is final once both players confirm. Cancelling an unfinished trade releases the goods.
 
-**Marketplace.** Use Mira's **Quartermaster** for stock or **Player exchange** for other players' listings. Compare **Price history**, then use **New listing** for a sale, auction or buy order. Manage listings in **My shop**. The seller's fee starts at 5% and drops by one percentage point per Marketplace upgrade. A bid reserves gold until you're outbid or the auction settles. A seller can no longer withdraw an auction once someone bids.
+**Marketplace.** Open **Player exchange** for other players' listings. Compare **Price history**, then use **New listing** for a sale, auction or buy order. The suggested gear price uses similar sales from at least three different trading pairs. Otherwise you see Mira's appraisal. Manage listings in **My shop**. The seller's fee starts at 5% and drops by one percentage point per Marketplace upgrade. A bid reserves gold until you're outbid or the auction settles. A seller can no longer withdraw an auction once someone bids.
 
 ## Keeping your save
 
@@ -373,7 +400,7 @@ Settings and bindings are saved in this browser. Check them again when changing 
 | Lost connection                         | Let the game reconnect. If you're back at camp, open **Party & friends → Rejoin** with the same account and realm. The default reservation lasts 75 seconds. Hosts can change it. Voluntarily leaving releases the seat.                                                                                                 |
 | Can't join a friend                     | Check the server address, realm, party size and visibility. Ask for a fresh invitation. If the game reports a build mismatch, reload the page to get the host's current client.                                                                                                                                          |
 | Can't place a defense                   | Check mana and DU. Leave space around gates, Heartstones, other defenses and controls. Choose a permanent surface and check whether your defense needs a floor or ceiling.                                                                                                                                               |
-| Can't find a reward                     | Look in **Run history**, check **Inventory → Storage → Overflow & season** and review **Loot rules → Salvage automatically**. Lower rarities may have become materials. Check **Trades** and **My shop** for reserved goods.                                                                                             |
+| Can't find a reward                     | Look in **Run history**, check **Inventory → Storage → Overflow & season** and review **Loot rules → Automatic salvage**. Lower rarities may have become materials. Check **Trades** and **My shop** for reserved goods.                                                                                                 |
 | Game won't start                        | Check that the host is online. Use an up-to-date browser and device with WebGPU, hardware acceleration and HTTPS or localhost.                                                                                                                                                                                           |
 | Low frame rate                          | In **Settings → Graphics**, enable **Show performance**. Try **Reduced effects** first. **4× anti-aliasing** smooths edges. Turn it off or lower **Render resolution** if needed. The interface stays sharp. See [performance measurements](history/Performance.md) for the machines and scenarios tested.               |
 | Camera or interface feels uncomfortable | Try **Reduced motion**, **Disable recoil shake**, a centered shoulder or **Camera smoothing**. Under **Interface**, set **HUD scale** (70–150%), adjust both safe zones or choose **16:9**, **21:9** or **Native**. **Reset HUD** restores the centered defaults. Toggle sprint and aim are under **Camera & controls**. |

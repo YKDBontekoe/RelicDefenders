@@ -1,3 +1,4 @@
+import { killChance, waveGold } from '../packages/progression/economy';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decode, encode } from '@msgpack/msgpack';
@@ -184,13 +185,16 @@ void test('a larger Normal column dilutes per-kill XP, gold and mana without dil
     assert.ok(troop.attack < regular.attack);
     const mana = owner.view.mana;
     for (let i = 0; i < 250; i++) creditKill(arena, troop, attack);
-    assert.ok(Math.abs(owner.earn.gold - 100) < 1e-8);
+    const pay = waveGold(arena.mode, arena.world.map, 0, 1, arena.world.waves, arena.rewardBonus);
+    assert.ok(Math.abs(owner.earn.gold - pay.kill * 100) < 1e-8);
     assert.ok(Math.abs(owner.earn.xp - 100) < 1e-8);
     assert.equal(owner.view.mana - mana, 400);
     assert.equal(boss.credit, 1);
     creditKill(arena, boss, attack);
-    assert.equal(Math.round(owner.earn.gold), 142);
-    assert.equal(owner.data.drops.at(-1)?.loot.boss, 0);
+    assert.ok(Math.abs(owner.earn.gold - pay.kill * 100) < 1e-8, 'boss gold is paid on wave completion');
+    assert.equal(owner.earn.crystals, 1);
+    assert.equal(owner.data.drops.filter((d) => d.loot.boss === 0).length, 1);
+    assert.equal(owner.data.drops.filter((d) => d.loot.source === 'boss').length, 3);
   } finally {
     game.dispose();
   }
@@ -213,10 +217,12 @@ void test('every density rank preserves expected drops, essence and kill income 
       };
       const tuning = rank(difficulty);
       const count = Math.round(500 * tuning.count);
+      const pay = waveGold(arena.mode, arena.world.map, difficulty, 1, arena.world.waves, arena.rewardBonus);
       // Sweep equally spaced probability midpoints. Each threshold sees
       // the full uniform interval, independent of how many gear rolls fire.
       let probability = 0;
-      t.mock.method(owner, 'lootRandom', () => probability);
+      for (const stream of ['equipment', 'secondary'] as const)
+        t.mock.method(arena.streams, stream, () => Math.floor(probability * 2 ** 32));
       for (const elite of [false, true]) {
         const foe = spawn(arena, EnemyId.Grunt, 0, -1, elite, undefined, false, false, tuning);
         const { gold, essence, xp } = owner.earn;
@@ -227,14 +233,14 @@ void test('every density rank preserves expected drops, essence and kill income 
           creditKill(arena, foe, attack);
         }
         const worth = elite ? 2500 : 500;
-        assert.equal(Math.round(owner.earn.gold - gold), worth);
+        assert.ok(Math.abs(owner.earn.gold - gold - pay.kill * 500) < 1e-8);
         assert.equal(Math.round(owner.earn.xp - xp), Math.round(worth * (1 + difficulty * 0.22)));
         assert.equal(owner.earn.essence - essence, 40);
-        assert.equal(owner.data.drops.length - before, elite ? 55 : 13);
+        assert.equal(owner.data.drops.length - before, Math.round(count * killChance(difficulty, elite, 1)));
         assert.equal(owner.view.mana - mana, (elite ? 11 : 4) * 500, 'mana budget at rank ' + difficulty);
       }
       settle(arena, owner, 'checkpoint');
-      assert.equal(game.drainRewards()[0].gold, 3000 + difficulty * 300);
+      assert.equal(game.drainRewards()[0].gold, Math.round(pay.kill * 1000));
     } finally {
       game.dispose();
     }

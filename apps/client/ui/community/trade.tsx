@@ -1,5 +1,6 @@
 import {
   type Trade,
+  tradingUnlocked,
   describeGoods,
   type Offer,
   regions,
@@ -247,6 +248,7 @@ export function Trades({
   const player = people.has(candidate) ? candidate : [...people.keys()][0];
   return (
     <div class="scroll stack grow">
+      {!tradingUnlocked(me()) && <p class="warn">Both players need a Campaign win before trading.</p>}
       {people.size > 0 && (
         <div class="row">
           <select
@@ -259,7 +261,7 @@ export function Trades({
               <option value={id}>{name}</option>
             ))}
           </select>
-          <Button onClick={() => start(player)}>
+          <Button disabled={!tradingUnlocked(me())} onClick={() => start(player)}>
             <Handshake />
             New trade
           </Button>

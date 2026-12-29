@@ -1,19 +1,37 @@
+import { appraisalPrice, economy, tierChances } from './economy';
 import type { Appearance, Cost, Money, Profile, Gear, Skill } from './types';
 import type { Stat, Stats } from '../sim/types';
 
+const published = tierChances(5).map((p) => p * 100);
 /**
  * Rarity IDs in ascending order. Each row sets the base drop weight and the limits on affixes, sockets
  * and effects.
  */
 export const tiers = [
-  { name: 'Common', color: '#e4e6ed', icon: '◇', chance: 10, affixes: 1, sockets: 0, effects: 0 },
-  { name: 'Uncommon', color: '#97dc86', icon: '◈', chance: 25, affixes: 2, sockets: 0, effects: 0 },
-  { name: 'Rare', color: '#76baff', icon: '✦', chance: 35, affixes: 3, sockets: 1, effects: 0 },
-  { name: 'Epic', color: '#d89aff', icon: '✧', chance: 20, affixes: 4, sockets: 2, effects: 0 },
-  { name: 'Legendary', color: '#ffb159', icon: '✶', chance: 8, affixes: 5, sockets: 3, effects: 1 },
-  { name: 'Mythic', color: '#ff687c', icon: '✹', chance: 1.8, affixes: 6, sockets: 4, effects: 1 },
-  { name: 'Ascendant', color: '#66f6f7', icon: '❖', chance: 0.19, affixes: 7, sockets: 5, effects: 2 },
-  { name: 'Divine', color: '#ffe288', icon: '✵', chance: 0.01, affixes: 8, sockets: 6, effects: 2 },
+  { name: 'Common', color: '#e4e6ed', icon: '◇', chance: published[0], affixes: 1, sockets: 0, effects: 0 },
+  { name: 'Uncommon', color: '#97dc86', icon: '◈', chance: published[1], affixes: 2, sockets: 0, effects: 0 },
+  { name: 'Rare', color: '#76baff', icon: '✦', chance: published[2], affixes: 3, sockets: 1, effects: 0 },
+  { name: 'Epic', color: '#d89aff', icon: '✧', chance: published[3], affixes: 4, sockets: 2, effects: 0 },
+  {
+    name: 'Legendary',
+    color: '#ffb159',
+    icon: '✶',
+    chance: published[4],
+    affixes: 5,
+    sockets: 3,
+    effects: 1,
+  },
+  { name: 'Mythic', color: '#ff687c', icon: '✹', chance: published[5], affixes: 6, sockets: 4, effects: 1 },
+  {
+    name: 'Ascendant',
+    color: '#66f6f7',
+    icon: '❖',
+    chance: published[6],
+    affixes: 7,
+    sockets: 5,
+    effects: 2,
+  },
+  { name: 'Divine', color: '#ffe288', icon: '✵', chance: published[7], affixes: 8, sockets: 6, effects: 2 },
 ];
 /** Stable equipment slot identifiers. Keep numeric values when changing display names. */
 export const SlotId = {
@@ -273,7 +291,7 @@ export function styleReward(skin: number) {
 export const WeaponSkinId = { Plain: 0, Ivory: 1, Copper: 2, Verdant: 3, Obsidian: 4, Runic: 5 } as const;
 /** Weapon finishes indexed by Gear.skin for weapons. Zero is the plain finish. */
 export const weaponSkins = ['Plain', 'Ivory', 'Copper', 'Verdant', 'Obsidian', 'Runic'];
-const armorPrices = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 40, 60];
+const armorPrices = economy.mira.armorPrices;
 /** Default dye colors by class, matched to the starter portrait palette. */
 export const hues = ['#4062a8', '#325eb9', '#c27338', '#587233', '#513173', '#268a79'];
 const defaults: Omit<Appearance, 'dye' | 'armor' | 'trail' | 'aura' | 'cape'>[] = [
@@ -702,7 +720,7 @@ export const petGear: { name: string; stats: Stats }[] = [
 export const AccessoryId = { None: 0, Scarf: 1, Circlet: 2, Goggles: 3 } as const;
 /** Cosmetic companion attachments indexed by Pet.accessory. Zero removes the attachment. */
 export const petAccessories = ['None', 'Scarf', 'Circlet', 'Goggles'];
-const buyPrices = { egg: 90, weapon: 55, armor: 45 };
+
 /** Restoration descriptions aligned with the facility IDs in rooms and Home.rooms. */
 export const roomBenefits = [
   'Decoration space',
@@ -710,7 +728,7 @@ export const roomBenefits = [
   'Reforge savings',
   'Rune savings',
   'Weapon savings',
-  'Egg savings',
+  'Pet gear savings',
   'Additional display space',
   'Armor savings',
   'Travel reward gold',
@@ -719,13 +737,14 @@ export const roomBenefits = [
   'Defense relic savings',
 ];
 /** Currency keys in the order used to quote prices and apply balance changes. */
-export const currencies: (keyof Money)[] = ['gold', 'essence', 'crystals', 'valor'];
+export const currencies: (keyof Money)[] = ['gold', 'essence', 'crystals', 'valor', 'shards'];
 /** Display labels keyed by the persisted fields in Money. */
 export const currencyNames: Record<keyof Money, string> = {
   gold: 'Gold',
   essence: 'Essence',
   crystals: 'Rift Crystals',
   valor: 'Valor Tokens',
+  shards: 'Crown Shards',
 };
 /**
  * Checks balances, materials and extracted effects without spending them. The caller validates any
@@ -733,7 +752,7 @@ export const currencyNames: Record<keyof Money, string> = {
  */
 export function canPay(p: Profile, cost: Cost): boolean {
   return (
-    currencies.every((c) => p.money[c] >= (cost[c] ?? 0)) &&
+    currencies.every((c) => (p.money[c] ?? 0) >= (cost[c] ?? 0)) &&
     (cost.material === undefined || p.materials[cost.material] >= (cost.quantity ?? 1)) &&
     (cost.effect === undefined || p.effects[cost.effect] > 0)
   );
@@ -743,7 +762,9 @@ export function canPay(p: Profile, cost: Cost): boolean {
  * separately.
  */
 export function formatCost(cost: Cost): string {
-  const bits = currencies.filter((c) => cost[c]).map((c) => cost[c] + ' ' + currencyNames[c]);
+  const bits = currencies
+    .filter((c) => cost[c])
+    .map((c) => cost[c]!.toLocaleString('en-US') + ' ' + currencyNames[c]);
   if (cost.material !== undefined) bits.push((cost.quantity ?? 1) + ' ' + regions[cost.material]);
   if (cost.effect !== undefined) bits.push(effects[cost.effect].name);
   return bits.join(' · ') || 'Free';
@@ -753,7 +774,7 @@ export function formatCost(cost: Cost): string {
  * slots.
  */
 export function capacity(p: Profile): number {
-  return 80 + p.home.rooms[RoomId.Vault] * 20;
+  return economy.storage.bag + p.home.rooms[RoomId.Vault] * economy.storage.vault;
 }
 /** Maximum placed decorations after Great Hall and Trophy Hall upgrades. */
 export function decorationLimit(p: Profile): number {
@@ -761,22 +782,35 @@ export function decorationLimit(p: Profile): number {
 }
 /** Gold deducted from seller proceeds, rounded up after the seller's Marketplace discount. */
 export function marketFee(p: Profile, price: number): number {
-  return Math.ceil((price * (5 - p.home.rooms[RoomId.Marketplace])) / 100);
+  return Math.ceil(
+    (price * (economy.trade.baseFee - economy.trade.roomFee * p.home.rooms[RoomId.Marketplace])) / 100,
+  );
 }
 /**
  * Quotes a validated vendor selection using the relevant facility discount or the skin's Valor price.
  */
 export function buyCost(p: Profile, kind: 'egg' | 'weapon' | 'cosmetic' | 'armor', id: number): Cost {
   if (kind === 'cosmetic') return { valor: armorPrices[id] };
-  const room = kind === 'egg' ? 5 : kind === 'weapon' ? 4 : 7;
-  return { gold: Math.round(buyPrices[kind] * (1 - 0.1 * p.home.rooms[room])) };
+  if (kind === 'egg') return { gold: economy.mira.egg };
+  const tier = economy.mira.commission;
+  const price = appraisalPrice(tier, merchantLevel(p), 50, tiers[tier].sockets);
+  return { gold: stallPrice(p, price, kind === 'weapon') };
+}
+/** Merchant offers follow the highest-level hero in the roster. */
+export function merchantLevel(p: Profile) {
+  return Math.min(economy.gear.cap, Math.max(1, ...p.heroes.map((h) => h.level)));
+}
+/** Existing Training Grounds and Armory restorations apply to stock and commissions only. */
+export function stallPrice(p: Profile, value: number, weapon: boolean) {
+  const room = weapon ? RoomId.TrainingGrounds : RoomId.Armory;
+  return Math.max(1, Math.round(value * (1 - economy.mira.room * p.home.rooms[room])));
 }
 /** Quotes the next restoration level. The caller must reject upgrades beyond the room cap. */
 export function roomCost(p: Profile, index: number): Cost {
   const level = p.home.rooms[index] + 1;
-  return { gold: level * 80, essence: (level - 1) * 15 };
+  return { gold: level * economy.rooms.gold, essence: (level - 1) * economy.rooms.essence };
 }
 /** Essence spent to craft one rune after the Rune Laboratory discount. */
 export function runeCost(p: Profile): Cost {
-  return { essence: 20 - p.home.rooms[RoomId.RuneLaboratory] * 3 };
+  return { essence: economy.rooms.rune - p.home.rooms[RoomId.RuneLaboratory] * economy.rooms.laboratory };
 }

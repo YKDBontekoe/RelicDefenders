@@ -1,3 +1,4 @@
+import type { RewardInputs } from '../packages/sim/streams';
 import { classes, weapons } from '../packages/content';
 import { approachHeight, layout } from '../packages/content/layout';
 import {
@@ -256,8 +257,12 @@ export function play(
   drivers: Driver[],
   limit = 30 * 2200,
   observe?: (s: Snapshot, session: Pick<Mission, 'privateState'>) => void,
+  options: Pick<RewardInputs, 'copies' | 'onKill'> & {
+    ignoreFloor?: boolean;
+    onTick?: (s: Snapshot) => void;
+  } = {},
 ): Trial {
-  const m = new Mission(config, 20800),
+  const m = new Mission(config, 20800, undefined, { copies: options.copies, onKill: options.onKill }),
     send = commands(m);
   drivers.forEach((p) => m.join(p.id, p.id, p.deck));
   const start = performance.now();
@@ -271,7 +276,7 @@ export function play(
     if (s.phase === 'postmatch' || (s.phase === 'prep' && drivers.some((d) => d.extractAt === s.wave)))
       route ??= new LootRoute(s);
     else route = undefined;
-    const collecting = route && collect(s, m, send, route, drivers);
+    const collecting = !options.ignoreFloor && route && collect(s, m, send, route, drivers);
     if (s.phase === 'prep' && !collecting) {
       waves.push(s.tick);
       trace.push(
@@ -289,8 +294,9 @@ export function play(
           p = s.players[index];
         if (!p || p.state === 'extracted') return;
         const info = m.privateState(id);
-        for (const drop of info.drops)
-          if (dist2(p, drop) <= 3.5 ** 2) send(id, { type: 'claim', id: drop.loot.id });
+        if (!options.ignoreFloor)
+          for (const drop of info.drops)
+            if (dist2(p, drop) <= 3.5 ** 2) send(id, { type: 'claim', id: drop.loot.id });
         if (pilot.extractAt === s.wave) {
           send(id, { type: 'extract' });
           return;
@@ -309,7 +315,10 @@ export function play(
         if (frame) m.input(pilot.id, frame);
       });
     }
-    for (let sub = 0; sub < 4; sub++) m.step();
+    for (let sub = 0; sub < 4; sub++) {
+      m.step();
+      options.onTick?.(m.snapshot());
+    }
     const previous = s.tick;
     s = m.snapshot();
     observe?.(s, m);

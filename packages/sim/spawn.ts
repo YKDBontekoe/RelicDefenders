@@ -90,11 +90,12 @@ export function spawn(
     flying,
     hidden,
     frozen: false,
-    element: elite && a.config.difficulty >= 2 ? 1 + Math.floor(a.roll() * 4) : 0,
+    element: elite && a.config.difficulty >= 2 ? 1 + Math.floor(a.streams.spawning() * 4) : 0,
     tell: 0,
     hit: 0,
   };
   const foe: EnemyState = {
+    serial: a.enemySerial(),
     ...enemyTimers(),
     view,
     speed: (isBoss ? 1.37 : base.speed) * (elite ? 1.15 : 1) * (a.has(ModifierId.Haste) ? 1.25 : 1),
@@ -110,7 +111,7 @@ export function spawn(
     chill: 0,
     element: 0,
     until: 0,
-    ability: a.tick + (isBoss ? 144 : 65 + Math.floor(a.roll() * 65)),
+    ability: a.tick + (isBoss ? 144 : 65 + Math.floor(a.streams.spawning() * 65)),
     casts: 0,
     phaseStart: a.tick,
     aid: 0,

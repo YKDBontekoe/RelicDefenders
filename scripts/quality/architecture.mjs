@@ -86,6 +86,14 @@ function localAllowed(from, to, typeOnly) {
   if (target === 'unassigned') return false;
   if (owner === 'tools' || owner === 'tests') return true;
   const destination = withoutExtension(to);
+  // Only the two reward consumers may load the pure economy configuration.
+  // Keep the module itself independent of profile code and simulation authority.
+  if (withoutExtension(from) === 'packages/progression/economy' && !typeOnly) return target === 'content';
+  if (
+    /^packages\/sim\/(arena|rewards)$/.test(withoutExtension(from)) &&
+    destination === 'packages/progression/economy'
+  )
+    return true;
   if (owner === 'client' && target === 'sim' && /^packages\/sim\/(build|move)$/.test(destination))
     return true;
   // A new helper imported by the predictor must not pull the server into the client transitively.

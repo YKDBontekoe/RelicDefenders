@@ -22,6 +22,7 @@ import {
 import { FacilityId, facilities, maps, weapons, npcs } from '../../../packages/content';
 import {
   canPay,
+  economy,
   decorationLimit,
   decorations,
   formatCost,
@@ -56,17 +57,17 @@ const icons = [
 ];
 const gains = [
   '12 more decoration slots',
-  '6% discount',
-  '6% discount',
+  economy.forge.room * 100 + '% discount',
+  economy.forge.room * 100 + '% discount',
   '3 less essence per rune',
-  '10% discount',
-  '10% discount',
+  economy.mira.room * 100 + '% discount',
+  economy.mira.room * 100 + '% discount',
   '4 more decoration slots',
-  '10% discount',
-  '3% more gold',
-  '1% lower fee',
-  '20 more bag slots',
-  '4% discount',
+  economy.mira.room * 100 + '% discount',
+  economy.mission.portal * 100 + '% more gold',
+  economy.trade.roomFee + '% lower fee',
+  economy.storage.vault + ' more bag slots',
+  economy.forge.relicRoom * 100 + '% discount',
 ];
 const styles = ['Amber', 'Azure', 'Jade', 'Amethyst'];
 const tracks = ['Hearthside', ...maps.map((m) => m.name)];

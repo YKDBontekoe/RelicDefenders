@@ -471,7 +471,12 @@ const projectilesByWeapon: CatalogTable<typeof WeaponId, ProjectileHandler | nul
     else
       for (let j = 0; j < 8; j++) {
         const pellet =
-          j === 0 ? d : direction(p.yaw + (a.roll() - 0.5) * 0.23, p.pitch + (a.roll() - 0.5) * 0.18);
+          j === 0
+            ? d
+            : direction(
+                p.yaw + (a.streams.combat() - 0.5) * 0.23,
+                p.pitch + (a.streams.combat() - 0.5) * 0.18,
+              );
         shoot(a, attack, pellet, range, damage);
       }
   },

@@ -66,11 +66,13 @@ Local imports stay inside their layer or point to the dependencies below. Contra
 | Content     | None                                                                         | None                             |
 | Contracts   | None                                                                         | Progression and simulation types |
 | Progression | Content                                                                      | Simulation types                 |
-| Simulation  | Content                                                                      | Progression types                |
+| Simulation  | Content and isolated economy rules for arena and rewards                     | Progression types                |
 | Database    | Content and progression                                                      | Simulation types                 |
 | Server      | All game packages and the revision helper                                    | None                             |
 | Browser     | Content, contracts, progression, renderer, simulation movement and placement | Simulation types                 |
 | Renderer    | Content and progression                                                      | Simulation types                 |
+
+The simulation imports only the pure [economy rules](../packages/progression/economy.ts) at runtime from progression. The boundary test limits that module to content and types and prevents importing profile actions.
 
 Use `import type` or `export type` for the extra edges in the table. Each points to the corresponding package's `types.ts`. Mixed imports containing a value count as runtime edges. Type-only imports still obey layer boundaries. Shared movement and placement code cannot bring in authoritative physics or simulation code through another import. The rendering layer receives display state through its API and stays independent of browser UI and network modules.
 

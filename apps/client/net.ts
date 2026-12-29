@@ -1,3 +1,4 @@
+import { unpackPrivate, type PrivateFrame } from '../../packages/contracts/private';
 import { telemetry } from './telemetry';
 import { ServiceError } from './serviceError';
 import { ModeId, RegionId } from '../../packages/content/ids';
@@ -156,7 +157,7 @@ function subscribeFrames(client: Room, current: () => boolean) {
       } else if (kind === 'q') {
         const prev = pocket.peek();
         decoded = prev && applyPrivateDelta(prev, value as PrivatePatch);
-      } else decoded = value as Snapshot | PrivateState;
+      } else decoded = kind === 'p' ? unpackPrivate(value as PrivateFrame) : (value as Snapshot);
     } catch {
       // A missing subtree or undecodable payload also invalidates the baseline.
       decoded = undefined;

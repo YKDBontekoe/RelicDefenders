@@ -135,9 +135,11 @@ void test('a boss roll retains its preview after a level, target and pity change
     spawn(a, EnemyId.Grunt, 0, 0, false, at(m.view));
     const foe = a.foes[0];
     creditKill(a, foe, originAttack(m, 'weapon', { id: 0 }, 0, m.view));
-    assert.ok(m.earn.gold > 0 && m.earn.crystals > 0 && m.view.mana > 0);
+    assert.ok(m.earn.essence > 0 && m.earn.crystals > 0 && m.view.mana > 0);
     const ground = m.data.drops;
-    assert.equal(ground.length, 1);
+    assert.equal(ground.length, 4);
+    assert.equal(ground.filter((d) => d.loot.boss === 0).length, 1);
+    assert.ok(ground.slice(1).every((d) => previewLoot(p, d.loot, 0).tier >= 2));
     const d = ground[0],
       preview = pickupPreview(p, { id: h.id, weapon: 0 }, d, 0)!;
     assert.equal(preview.gear.unique, 0);
@@ -180,7 +182,7 @@ void test('a held boss drop cannot reuse a guaranteed signature after reconnect'
     const kill = (boss: number) => {
       spawn(a, EnemyId.Grunt, 0, boss, false, at(m.view));
       creditKill(a, a.foes.at(-1)!, originAttack(m, 'weapon', { id: 0 }, 0, m.view));
-      return m.data.drops.at(-1)!.loot;
+      return m.data.drops.findLast((d) => d.loot.boss === boss)!.loot;
     };
     const first = kill(0);
     assert.equal(previewLoot(p, first, 0).unique, 0);
@@ -189,7 +191,8 @@ void test('a held boss drop cannot reuse a guaranteed signature after reconnect'
     assert.equal(kill(0).roll?.pity, 0);
     assert.equal(kill(1).roll?.pity, 14);
     assert.equal(p.pity[0], 14);
-    assert.equal(m.data.drops.length, 3);
+    assert.equal(m.data.drops.filter((d) => d.loot.boss >= 0).length, 3);
+    assert.equal(m.data.drops.filter((d) => previewLoot(p, d.loot, 0).unique < 0).length, 9);
     assert.equal(previewLoot(p, first, 0).unique, 0);
   } finally {
     game.dispose();

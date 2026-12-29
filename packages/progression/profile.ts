@@ -1,3 +1,6 @@
+import { autoSalvage, salvageBatch, saveLootRules } from './recycle';
+import { display, exchange, pin, purchaseMira, restock, sell, stockMira } from './mira';
+import { economy, senses } from './economy';
 import { unseal, vend } from './merchant';
 import { registerActions } from './dispatch';
 import { DecorationId } from '../content/props';
@@ -25,6 +28,7 @@ import {
 import {
   availableAppearance,
   buyCost,
+  merchantLevel,
   canonicalSlots,
   currencies,
   decorationLimit,
@@ -52,9 +56,9 @@ import {
   bagSpace,
   craft,
   findById,
-  gainSalvage,
   pay,
   previewLoot,
+  secondaryRewards,
   receive,
   requireRule,
   rollItem,
@@ -71,6 +75,8 @@ export interface Source {
   now: number;
   uuid: () => string;
   rand: () => number;
+  merchant: () => number;
+  crafting: () => number;
 }
 const zeros = (count: number): number[] => Array(count).fill(0);
 /** Companion kind granted to the first hero in a realm, indexed by that hero's class. */
@@ -102,7 +108,7 @@ export function freshProfile(
     eggs: zeros(pets.length),
     materials: zeros(regions.length),
     effects: zeros(effects.length),
-    money: { gold: 400, essence: 60, crystals: 2, valor: 8 },
+    money: { ...economy.start.money },
     home: { theme: 0, light: 1, weather: 0, music: 0, decor: [], rooms: zeros(rooms.length), secrets: [] },
     mastery: 0,
     masteryXp: 0,
@@ -183,7 +189,8 @@ function addHero(p: Profile, a: Extract<Action, { type: 'create' }>, ctx: Source
     hero.pet = pet.id;
     p.runes.push(newRune(ctx.uuid(), c % 4), newRune(ctx.uuid(), 5));
     p.eggs[(pet.kind + 1) % pets.length]++;
-    p.materials[0] += 3;
+    p.materials[0] += economy.start.material;
+    stockMira(p, ctx);
   }
 }
 function checkAppearance(p: Profile, appearance: Appearance) {
@@ -274,22 +281,21 @@ function purchase(p: Profile, a: Extract<Action, { type: 'buy' }>, ctx: Source) 
       id >= ArmorSkinId.Sunfire && id <= ArmorSkinId.CrownGuard && !p.cosmetics.includes(id),
       'That appearance is unavailable.',
     );
+  if (kind === 'weapon' || kind === 'armor') requireRule(p.heroes.length, 'Recruit a hero before shopping.');
   pay(p, buyCost(p, kind, id));
   if (kind === 'egg') p.eggs[id]++;
   else if (kind === 'cosmetic') unlockSkin(p, id);
   else {
-    const level = Math.min(100, Math.max(1, ...p.heroes.map((h) => h.level)));
+    const level = merchantLevel(p);
     const item = rollItem(
       ctx.uuid(),
-      ctx.rand,
+      ctx.merchant,
       kind === 'weapon' ? 0 : id,
       kind === 'weapon' ? id : -1,
-      2,
+      economy.mira.commission,
       level,
-      id % 10,
+      0,
     );
-    // Vendors cannot convert unlimited gold to rare crafting materials.
-    item.region = 0;
     receive(p, item);
   }
 }
@@ -423,7 +429,7 @@ const inventory: Pick<
     i.affixes[a.affix].locked = !i.affixes[a.affix].locked;
   }),
   craft: on(self, (p, a, _p, ctx) => {
-    craft(p, a, ctx.rand);
+    craft(p, a, ctx.crafting);
     advance(p, 'craft');
     advance(p, 'craft-' + a.op);
     discover(
@@ -464,7 +470,7 @@ const companions: Pick<Handlers, 'hatch' | 'pet' | 'petSkill' | 'petGear'> = {
   }),
   petGear: on(companion, (pet, a, p) => {
     if (a.gear !== undefined && a.gear !== pet.gear) {
-      if (a.gear) pay(p, petGearCost);
+      if (a.gear) pay(p, petGearCost(p));
       pet.gear = a.gear;
     }
     if (a.accessory !== undefined && a.accessory !== pet.accessory) {
@@ -483,7 +489,7 @@ const fortressActions: Pick<Handlers, 'buy' | 'home' | 'room' | 'decorate' | 're
       if (a[field] !== undefined) p.home[field] = a[field];
   }),
   room: on(self, (p, a) => {
-    requireRule(p.home.rooms[a.room] < 3, 'Already fully restored.');
+    requireRule(p.home.rooms[a.room] < economy.forge.roomCap, 'Already fully restored.');
     pay(p, roomCost(p, a.room));
     p.home.rooms[a.room]++;
   }),
@@ -518,11 +524,37 @@ const journal: Pick<Handlers, 'map' | 'track' | 'challenge' | 'options'> = {
     challengeAction(p, a, ctx.now);
   }),
   options: on(self, (p, a) => {
-    for (const field of ['salvage', 'target'] as const) if (a[field] !== undefined) p[field] = a[field];
+    if (a.target !== undefined) p.target = a.target;
+    if (a.salvage !== undefined) {
+      p.salvage = a.salvage;
+      delete p.lootRules;
+    }
+    if (a.sense !== undefined) {
+      const choice = senses[a.sense];
+      requireRule(choice && (!choice.unlock || choice.unlock(p)), 'This Sense is unavailable.');
+      p.sense = a.sense;
+    }
   }),
 };
 
 const handlers: Handlers = {
+  display,
+  restock,
+  pin,
+  purchase: purchaseMira,
+  exchange,
+  sell,
+  lootRules: saveLootRules,
+  salvage: on(self, (p, a) => {
+    salvageBatch(p, a);
+    advance(p, 'craft', a.items.length);
+    advance(p, 'craft-salvage', a.items.length);
+    discover(
+      p,
+      'Recipes',
+      recipes.findIndex((r) => r.op === 'salvage'),
+    );
+  }),
   unseal,
   vend,
   ...roster,
@@ -568,41 +600,37 @@ function progressDeck(p: Profile, r: Reward) {
   p.mastery += Math.floor(p.masteryXp / masteryRequired);
   p.masteryXp %= masteryRequired;
 }
-function grantLoot(p: Profile, loot: Loot, difficulty: number, ctx: Source, protectedId?: string) {
+function grantLoot(
+  p: Profile,
+  loot: Loot,
+  difficulty: number,
+  ctx: Source,
+  run: string,
+  protectedId?: string,
+) {
   const gear = previewLoot(p, loot, difficulty);
-  const rand = random(loot.seed ^ 0xda9);
   gear.id = ctx.uuid();
   gear.sourceDrop = loot.id;
   if (loot.boss >= 0) p.pity[loot.boss] = gear.unique >= 0 ? 0 : p.pity[loot.boss] + 1;
   if (gear.weapon >= 0) discover(p, 'Weapons', gear.weapon);
   else discover(p, 'Armor', gear.slot);
-  if (loot.id !== protectedId && gear.tier <= p.salvage && gear.unique === -1 && gear.tier < 4)
-    gainSalvage(p, gear);
-  else receive(p, gear);
-  p.materials[loot.map] += loot.boss >= 0 ? 3 : 1;
-  const index = (n: number) => (rand() < 0.5 ? loot.map % n : Math.floor(rand() * n));
-  if (loot.boss >= 0 || rand() < 0.17) p.runes.push(newRune(ctx.uuid(), index(runeTypes.length)));
-  if (rand() < (loot.boss >= 0 ? 0.4 : 0.06)) p.eggs[index(pets.length)]++;
+  if (!autoSalvage(p, gear, run, protectedId)) receive(p, gear);
+  if (loot.source) {
+    const side = secondaryRewards(loot, difficulty, gear.unique >= 0);
+    p.materials[loot.map] += side.materials;
+    if (side.rune >= 0) p.runes.push(newRune(ctx.uuid(), side.rune));
+    if (side.egg >= 0) p.eggs[side.egg]++;
+  } else {
+    const rand = random(loot.secondarySeed ?? loot.seed ^ 0xda9);
+    const { gear: g, sides, legacy } = economy;
+    p.materials[loot.map] += loot.boss >= 0 ? sides.signatureMaterials : legacy.material;
+    const index = (n: number) => (rand() < g.localWeapon ? loot.map % n : Math.floor(rand() * n));
+    if (loot.boss >= 0 || rand() < legacy.rune) p.runes.push(newRune(ctx.uuid(), index(runeTypes.length)));
+    if (rand() < (loot.boss >= 0 ? sides.signatureEgg : legacy.egg)) p.eggs[index(pets.length)]++;
+  }
   advance(p, 'drops');
 }
-/**
- * Applies one authoritative grant to its owner. Settlement must deduplicate checkpoints and drops
- * before calling. Only terminal outcomes enter recent history.
- */
-export function applyReward(p: Profile, r: Reward & { contentRevision?: string }, ctx: Source) {
-  refreshChallenges(p, ctx.now);
-  requireRule(r.playerId === p.id, 'Wrong reward owner.');
-  if (r.config.map === RegionId.Headquarters || r.config.mode === ModeId.Headquarters) {
-    for (const index of r.secrets) if (!p.home.secrets.includes(index)) p.home.secrets.push(index);
-    updateCollection(p);
-    return;
-  }
-  discover(p, 'Maps', r.config.map);
-  for (const key of currencies) p.money[key] += r[key];
-  p.money.gold += Math.floor(r.gold * p.home.rooms[RoomId.PortalChamber] * 0.03);
-  advance(p, 'gold', r.gold);
-  for (const loot of r.loot) grantLoot(p, loot, r.config.difficulty, ctx, r.protectedId);
-  if (r.xp > 0) progressDeck(p, r);
+function recordCombat(p: Profile, r: Reward) {
   for (const field of ['weapons', 'defenses'] as const) {
     for (const [index, value] of Object.entries(r[field])) {
       const id = Number(index);
@@ -624,6 +652,26 @@ export function applyReward(p: Profile, r: Reward & { contentRevision?: string }
   }
   for (const region of r.secrets) advance(p, 'secrets-' + region);
   advance(p, 'secrets', r.secrets.length);
+}
+/**
+ * Applies one authoritative grant to its owner. Settlement must deduplicate checkpoints and drops
+ * before calling. Only terminal outcomes enter recent history.
+ */
+export function applyReward(p: Profile, r: Reward & { contentRevision?: string }, ctx: Source) {
+  refreshChallenges(p, ctx.now);
+  requireRule(r.playerId === p.id, 'Wrong reward owner.');
+  if (r.config.map === RegionId.Headquarters || r.config.mode === ModeId.Headquarters) {
+    for (const index of r.secrets) if (!p.home.secrets.includes(index)) p.home.secrets.push(index);
+    updateCollection(p);
+    return;
+  }
+  discover(p, 'Maps', r.config.map);
+  for (const key of currencies) if (r[key]) p.money[key] = (p.money[key] ?? 0) + (r[key] ?? 0);
+  p.money.gold += Math.floor(r.gold * p.home.rooms[RoomId.PortalChamber] * economy.mission.portal);
+  advance(p, 'gold', r.gold);
+  for (const loot of r.loot) grantLoot(p, loot, r.config.difficulty, ctx, r.config.runId, r.protectedId);
+  if (r.xp > 0) progressDeck(p, r);
+  recordCombat(p, r);
   if (['extract', 'victory', 'defeat', 'leave'].includes(r.result)) {
     const { map, mode, difficulty, runId, modifiers } = r.config;
     const key = [map, mode, difficulty].join('-');
@@ -649,6 +697,7 @@ export function applyReward(p: Profile, r: Reward & { contentRevision?: string }
       p.stats.endless = Math.max(p.stats.endless ?? 0, r.wave);
     }
     if (r.result === 'victory') {
+      stockMira(p, ctx);
       p.bests[key] = Math.min(p.bests[key] ?? Infinity, r.seconds);
       advance(p, 'wins');
       if (r.partySize > 1) advance(p, 'partyWins');

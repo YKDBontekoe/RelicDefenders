@@ -1,3 +1,4 @@
+import { overflowLock } from '../../packages/progression/recycle';
 import { ModeId } from '../../packages/content/ids';
 import { randomInt, randomUUID } from 'node:crypto';
 import { matchMaker } from '@colyseus/core';
@@ -85,7 +86,8 @@ export async function admit(
     name: args.name || undefined,
     config: validateChoice(args.choice),
   };
-  const locked = campaignLock(campaignAccess(profile), host.config);
+  const locked =
+    campaignLock(campaignAccess(profile), host.config) || overflowLock(profile, host.config.mode);
   if (locked) throw new RuleError(locked);
   return matchMaker.create('siege', { ...ticket, host });
 }

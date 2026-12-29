@@ -1,3 +1,4 @@
+import { packPrivate } from '../../packages/contracts/private';
 import { wireProfile } from '../../packages/db/profiles';
 import type { Client } from '@colyseus/core';
 import { encode } from '@msgpack/msgpack';
@@ -110,7 +111,7 @@ export class Delivery {
     } else {
       m.confirmed = { banked: state.banked, secured: state.secured };
     }
-    const change = m.previous ? privateDelta(m.previous, state) : state;
+    const change = m.previous ? privateDelta(m.previous, state) : packPrivate(state);
     if (change && !this.sendFrame(c, m.previous ? 'q' : 'p', encode(change))) return;
     m.previous = state;
   }

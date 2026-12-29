@@ -8,11 +8,13 @@ import {
   formatCost,
   bagSpace,
   codex,
+  merchantLevel,
+  type Discovery,
 } from '../../../../packages/progression';
 import { Art, ItemArt, Panel, Head, Tabs, Button, Rule, CostLine } from '../common';
 import { Crown, Check, ChevronRight, ShoppingBag } from 'lucide-preact';
 import { me, ask, act, inventoryItem, working, go } from '../../store';
-import { useSource, visitSource } from '../buildsCommon';
+import { visitSource } from '../buildsCommon';
 import { useState } from 'preact/hooks';
 
 type Product = 'weapon' | 'armor' | 'egg' | 'cosmetic';
@@ -58,9 +60,8 @@ function StockPrice({ kind, id }: { kind: Product; id: number }) {
     </strong>
   );
 }
-function useStock() {
-  const p = me(),
-    entry = useSource();
+function useStock(entry?: Discovery) {
+  const p = me();
   const [tab, setTab] = useState(
       entry?.category === 'Armor'
         ? 1
@@ -78,7 +79,7 @@ function useStock() {
   const owns = (id: number) => kind === 'cosmetic' && p.cosmetics.includes(id);
   const gear = kind === 'weapon' || kind === 'armor';
   const cost = n !== undefined ? buyCost(p, kind, n) : {};
-  const level = Math.min(100, Math.max(1, ...p.heroes.map((h) => h.level)));
+  const level = merchantLevel(p);
   const w = kind === 'weapon' ? weapons[n] : undefined;
   const pet = kind === 'egg' ? pets[n] : undefined;
   const buy = () => {
@@ -113,7 +114,10 @@ function StockList({
 }: ReturnType<typeof useStock>) {
   return (
     <Panel class="marketStock">
-      <Head extra={<small>{ids.length} available</small>}>Quartermaster</Head>
+      <Head extra={<small>{ids.length} available</small>}>Commissions & extras</Head>
+      <small>
+        Order hidden Rare rolls at the average price for your level. Eggs and styles have fixed prices.
+      </small>
       <Tabs
         value={tab}
         tabs={shopLabels}
@@ -248,8 +252,8 @@ function StockDetails({ p, kind, n, owns, gear, cost, level, w, pet, buy }: Retu
     </Panel>
   );
 }
-export function Outfitter() {
-  const model = useStock();
+export function Outfitter({ entry }: { entry?: Discovery }) {
+  const model = useStock(entry);
   return (
     <>
       <StockList {...model} />

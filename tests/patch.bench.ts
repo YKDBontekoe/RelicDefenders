@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { cpus, platform, arch } from 'node:os';
 import { decode, encode } from '@msgpack/msgpack';
+import { packPrivate, unpackPrivate, type PrivateFrame } from '../packages/contracts/private';
 import {
   applyDelta,
   applyPrivateDelta,
@@ -57,7 +58,7 @@ function bench(players: number, foes: number, receipts: number) {
     for (const [id, value] of pockets) {
       const before = keyframe ? undefined : previous?.pockets.get(id);
       const pub = before && common ? common : (baseline ??= encode(world));
-      const change = before ? privateDelta(before, value) : value;
+      const change = before ? privateDelta(before, value) : packPrivate(value);
       const priv = change ? encode(change) : undefined;
       if (first === id) {
         publicPacket = pub;
@@ -83,7 +84,9 @@ function bench(players: number, foes: number, receipts: number) {
     }
     if (privatePacket) {
       const value = decode(privatePacket);
-      pocket = keyframe ? (value as PrivateState) : applyPrivateDelta(pocket!, value as PrivatePatch);
+      pocket = keyframe
+        ? unpackPrivate(value as PrivateFrame)
+        : applyPrivateDelta(pocket!, value as PrivatePatch);
     }
     const read = performance.now();
     if (measured) {
@@ -92,7 +95,7 @@ function bench(players: number, foes: number, receipts: number) {
       // Transmit one full public and one full private state to each connected
       // player on each sample for the comparison, using the exact same combat.
       fullBytes += encode(world).byteLength * pockets.size;
-      for (const state of pockets.values()) fullBytes += encode(state).byteLength;
+      for (const state of pockets.values()) fullBytes += encode(packPrivate(state)).byteLength;
     }
     if (world.tick % HZ === 0) {
       assert.deepEqual(client, decode(encode(world)));

@@ -41,9 +41,6 @@ export const assault = {
   eliteHealth: 1.85,
   eliteDamage: 1.4,
   reward: 1,
-  essenceChance: 0.08,
-  equipmentChance: 0.026,
-  eliteEquipmentChance: 0.11,
 } as const;
 
 /** Higher numbered Rifts grow in strength without inflating the active enemy budget. */

@@ -275,7 +275,7 @@ const regionalHazards: CatalogTable<typeof RegionId, RegionalHazard | null> = {
       a.waveTime % 270 === 0 &&
       (w.toSpawn > 0 || a.foes.some((e) => !e.bonusSpawn && e.view.hp > 0))
     ) {
-      const lane = Math.floor(a.roll() * a.scene.lanes.length);
+      const lane = Math.floor(a.streams.spawning() * a.scene.lanes.length);
       const p = innerGate(w.map, a.scene.lanes[lane]);
       a.fx('portal', p, 2.1, 55, { hostile: true, text: 'Unstable route', cueKind: 'unstableRoute' });
       a.after(50, () => {

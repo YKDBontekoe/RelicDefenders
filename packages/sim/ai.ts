@@ -18,6 +18,7 @@ import {
 import { ageEnemy, hostileArea, hurtTower } from './damage';
 import { bossImpact, bossTell, hazard, phases } from './encounters';
 import { hurt } from './party';
+import { checkCarrier } from './rewards';
 import { normalize } from './weapons';
 import { dist2, distance2, HZ } from './move';
 
@@ -316,7 +317,7 @@ function special(a: Arena, e: EnemyState, hero?: Member) {
     if (target) bossTell(a, e, target);
     return;
   }
-  e.ability = a.tick + 85 + Math.floor(a.roll() * 55);
+  e.ability = a.tick + 85 + Math.floor(a.streams.combat() * 55);
   tactics[v.kind].special?.(a, e, v, hero);
 }
 /** An unopposed column runs along the new outer roads. Ease back to the
@@ -536,6 +537,7 @@ export function runEnemies(a: Arena) {
   for (let n = a.foes.length, i = 0; i < n; i++) {
     const e = a.foes[i];
     if (e.view.hp <= 0) continue;
+    if (a.world.carrier === e.view.id) checkCarrier(a, e);
     ageEnemy(a, e);
     if (e.view.hp <= 0) continue;
     if (!a.training) think(a, e, heroes, blockers);

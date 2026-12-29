@@ -1,7 +1,10 @@
+import { campaignAccess } from './campaign';
+import { economy } from './economy';
+import { appraise } from './mira';
 import { weapons } from '../content';
 import { canonicalSlots, regions, runeTypes, slotNames, tiers } from './catalog';
 import { canTrade, findById, forgetLoadouts, loose, receive, requireRule, socketOf } from './loot';
-import type { Offer, Order, Profile, Tradable } from './types';
+import type { Offer, Order, Profile, Tradable, Gear, PriceHint } from './types';
 
 /** Formats a trade preview with item quality and level or the quantity of regional material. */
 export function describeGoods(asset: Tradable): string {
@@ -145,4 +148,29 @@ export function release(p: Profile, offer: Offer, recipient?: Profile) {
 /** Lowest acceptable whole-gold bid, respecting the reserve and strictly exceeding the current bid. */
 export function auctionMinimum(auction: { reserve: number; bid: number }): number {
   return Math.max(auction.reserve, auction.bid + 1);
+}
+
+/** Read the permanent Campaign victory record in this realm, including old and out-of-order clears. */
+export function tradingUnlocked(p: Pick<Profile, 'bests'>) {
+  return campaignAccess(p).cleared.length >= economy.trade.winCount;
+}
+
+/** Comparable sales share a tier, a slot, a weapon family and a ten-level band. */
+export function priceCategory(i: Pick<Gear, 'tier' | 'slot' | 'weapon' | 'level'>) {
+  return [i.slot, i.weapon, i.tier, Math.floor((i.level - 1) / economy.price.similarLevels)].join('/');
+}
+
+/** A thin market shows the appraisal. A median is guidance only and never modifies a payment. */
+export function priceHint(i: Gear, hints: PriceHint[] = []) {
+  const price = appraise(i),
+    category = priceCategory(i);
+  const recent = hints.find((h) => h.category === category && h.pairs >= economy.price.marketPairs);
+  if (!recent) return { gold: price, pairs: 0 };
+  return {
+    gold: Math.max(
+      Math.ceil(price * economy.price.marketMin),
+      Math.min(Math.floor(price * economy.price.marketMax), Math.round(recent.median)),
+    ),
+    pairs: recent.pairs,
+  };
 }

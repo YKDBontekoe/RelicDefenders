@@ -112,7 +112,7 @@ void test('crowded loot keeps the target, clips distant clutter and caps lights 
   );
 });
 
-void test('the preview is sealed until reveal, with a different aura for Forbidden and Divine', () => {
+void test('the preview is sealed until reveal, with a different aura for Forbidden and Exalted', () => {
   const { camera, env, calls, stage } = scene();
   const draw = (phase: 'closed' | 'opening' | 'cracked' | 'revealed', outcome: number) => {
     calls.length = 0;

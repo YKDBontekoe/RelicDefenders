@@ -3,7 +3,7 @@ import { missionChoice, scoutRoute, matchingSites } from './destinations';
 import { destination, me, party, toast, orbit } from '../../store';
 import { ModeId } from '../../../../packages/content/ids';
 import { daily, indoorMaps, maps, indoorSiege, modes, featured } from '../../../../packages/content';
-import { campaignAccess, campaignLock, nextCampaign, dropOdds } from '../../../../packages/progression';
+import { campaignAccess, campaignLock, nextCampaign, rewardBonus } from '../../../../packages/progression';
 import { useState, useMemo } from 'preact/hooks';
 import { openingState, layout } from '../../../../packages/content/layout';
 import { useScene } from '../common';
@@ -150,8 +150,7 @@ export function useWorldSetup() {
   const progress = progression(p, group, indoor, d, map, sites);
   const { ids, rooms } = matchingSites(p.favorites, indoor, dailyRun, search, star);
   const playable = ids.filter((i) => progress.status[i] !== 'locked');
-  const bonus = d.modifiers.length * 10 + (map === featured() ? 15 : 0) + (dailyRun ? 20 : 0);
-  const odds = dropOdds(d.difficulty, bonus);
+  const bonus = rewardBonus(d.mode, d.modifiers.length, map === featured());
   const limit = party.value?.size || 1;
   useScene({
     mode: 'world',
@@ -188,7 +187,6 @@ export function useWorldSetup() {
     rooms,
     playable,
     bonus,
-    odds,
     limit,
     ...travel(controls, dailyRun, map, indoor, progress.chapter, ids),
   };

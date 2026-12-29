@@ -297,7 +297,7 @@ export class MissionScene {
         def.height,
         mob.id === view.focusEnemy ? 'target' : 'foe',
       );
-      drawEnemy(cutaway(stage, visible), mob, e, camera);
+      drawEnemy(cutaway(stage, visible), mob, e, camera, { gilded: mob.id === snap.carrier });
     }
     drawFallen(stage, snap, e, camera);
   }

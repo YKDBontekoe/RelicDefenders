@@ -5,6 +5,8 @@ import {
   tiers,
   capacity,
   bagSpace,
+  canonicalSlots,
+  possibleUpgrade,
 } from '../../../../packages/progression';
 import { IconButton, Button, ItemArt } from '../common';
 import { working, act, storageFilter } from '../../store';
@@ -88,7 +90,7 @@ export function GearBrowser({
         <div class="grid">
           <select aria-label="Filter by slot" value={type} onChange={(e) => setType(+e.currentTarget.value)}>
             <option value="-1">All slots</option>
-            {[0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12].map((i) => (
+            {canonicalSlots.map((i) => (
               <option value={i}>{slotNames[i]}</option>
             ))}
           </select>
@@ -147,6 +149,11 @@ export function GearBrowser({
             >
               <ItemArt gear={g} />
               <span class="gearLevel">{g.level}</span>
+              {g.location !== 'equipped' && possibleUpgrade(p, g) && (
+                <span class="upgradeMark" title="Possible upgrade">
+                  ↑
+                </span>
+              )}
               {g.favorite ? (
                 <LockKeyhole />
               ) : g.location === 'equipped' ? (
@@ -162,7 +169,7 @@ export function GearBrowser({
       )}
       <small>
         {values.length} {values.length === 1 ? 'item' : 'items'} ·{' '}
-        {forge ? 'Stars show protected gear.' : 'Check marks show equipped gear.'}
+        {forge ? 'Stars show protected gear.' : '↑ Possible upgrade · ✓ Equipped'}
       </small>
     </>
   );

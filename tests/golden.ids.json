@@ -217,7 +217,7 @@
     "Defense relic"
   ],
   "seals": ["Wax", "Silver", "Obsidian"],
-  "outcomes": ["Ruined", "Unfortunate", "Ordinary", "Fortunate", "Exceptional", "Forbidden", "Divine"],
+  "outcomes": ["Ruined", "Unfortunate", "Ordinary", "Fortunate", "Exceptional", "Forbidden", "Exalted"],
   "rooms": [
     "Great Hall",
     "Blacksmith",
@@ -374,7 +374,7 @@
   "petSkills": ["Bond", "Vigil", "Pack leader", "Second wind", "Sentinel", "Apex predator", "Thrill"],
   "petGear": ["Plain collar", "Steel collar", "Silk harness", "Spirit bell"],
   "petAccessories": ["None", "Scarf", "Circlet", "Goggles"],
-  "currencies": ["gold", "essence", "crystals", "valor"],
+  "currencies": ["gold", "essence", "crystals", "valor", "shards"],
   "recipes": [
     "upgrade",
     "reforge",

@@ -1,3 +1,4 @@
+import { unpackPrivate, type PrivateFrame } from '../packages/contracts/private';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { decode } from '@msgpack/msgpack';
@@ -90,7 +91,7 @@ export class Bot {
     });
     room.onMessage('p', (data) => {
       this.bytes += data.byteLength;
-      this.own = decode(data) as PrivateState;
+      this.own = unpackPrivate(decode(data) as PrivateFrame);
     });
     room.onMessage('q', (data) => {
       this.bytes += data.byteLength;
