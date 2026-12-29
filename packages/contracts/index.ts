@@ -56,11 +56,6 @@ export interface SocialPresence {
   online: string[];
   rooms: RoomInfo[];
 }
-export type VoiceSignal = {
-  to: string;
-  description?: RTCSessionDescriptionInit;
-  candidate?: RTCIceCandidateInit;
-};
 export interface Receipt {
   key: string;
   result: string;

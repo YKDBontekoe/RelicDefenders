@@ -2,5 +2,9 @@
   "name": "@relic/contracts",
   "version": "0.1.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "@relic/progression": "0.1.0",
+    "@relic/sim": "0.1.0"
+  }
 }

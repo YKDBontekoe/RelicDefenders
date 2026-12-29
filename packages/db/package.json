@@ -2,5 +2,18 @@
   "name": "@relic/db",
   "version": "0.1.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@relic/content": "0.1.0",
+    "@relic/progression": "0.1.0",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@relic/sim": "0.1.0",
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11"
+  }
 }

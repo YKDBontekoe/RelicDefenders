@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": { "qrcode": ["./scripts/quality/qrcode.browser.d.ts"] },
+    "types": ["@webgpu/types", "vite/client"]
+  },
+  "include": ["apps/client/**/*.ts", "apps/client/**/*.tsx"],
+  "exclude": ["apps/client/vite.config.ts", "apps/client/dist"]
+}

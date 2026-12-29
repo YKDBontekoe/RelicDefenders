@@ -1,0 +1,447 @@
+{
+  "apps/client/main.tsx": {
+    "complexity: Function 'Stats'": [31]
+  },
+  "apps/client/play/combatMix.ts": {
+    "complexity: Function 'contactMix'": [68]
+  },
+  "apps/client/play/compass.ts": {
+    "complexity: Function 'compass'": [27]
+  },
+  "apps/client/play/controls.ts": {
+    "complexity: Function 'down'": [60],
+    "max-lines-per-function: Function 'setupControls'": [214],
+    "max-lines-per-function: Function 'gamepadFrame'": [129],
+    "complexity: Function 'gamepadFrame'": [61],
+    "complexity: Function 'preview'": [31]
+  },
+  "apps/client/play/feedback.ts": {
+    "complexity: Method 'ingest'": [32]
+  },
+  "apps/client/play/labels.ts": {
+    "max-lines-per-function: Function 'drawLabels'": [425],
+    "complexity: Function 'drawLabels'": [243],
+    "max-lines-per-function: Function 'drawMini'": [144],
+    "complexity: Function 'drawMini'": [34]
+  },
+  "apps/client/play/pad.ts": {
+    "complexity: Function 'navigatePad'": [35]
+  },
+  "apps/client/play/reticle.ts": {
+    "complexity: Function 'drawReticle'": [36]
+  },
+  "apps/client/play/sound.ts": {
+    "max-lines-per-function: Method 'update'": [165],
+    "complexity: Method 'update'": [108]
+  },
+  "apps/client/play/terrainSound.ts": {
+    "complexity: Function 'switchSounds'": [26]
+  },
+  "apps/client/play/trigger.ts": {
+    "complexity: Function 'advance'": [37]
+  },
+  "apps/client/render/actors.ts": {
+    "complexity: Function 'hold'": [57],
+    "max-lines-per-function: Function 'actor'": [430],
+    "complexity: Function 'actor'": [242]
+  },
+  "apps/client/render/ambient.ts": {
+    "complexity: Function 'embers'": [31]
+  },
+  "apps/client/render/architecture.ts": {
+    "complexity: Function 'bridgeFace'": [32],
+    "max-lines-per-function: Function 'bridge'": [163],
+    "max-lines-per-function: Arrow function": [155],
+    "complexity: Arrow function": [31, 51],
+    "max-lines-per-function: Function 'boundary'": [164]
+  },
+  "apps/client/render/arms.ts": {
+    "complexity: Function 'weaponCue'": [75]
+  },
+  "apps/client/render/atlas.ts": {
+    "max-lines-per-function: Function 'landmark'": [154]
+  },
+  "apps/client/render/bestiary-ancients.ts": {
+    "max-lines-per-function: Function 'thornRegent'": [277]
+  },
+  "apps/client/render/bestiary-giants.ts": {
+    "max-lines-per-function: Function 'colossus'": [189]
+  },
+  "apps/client/render/bestiary-hounds.ts": {
+    "max-lines-per-function: Function 'legs'": [125],
+    "max-lines-per-function: Function 'body'": [157],
+    "max-lines-per-function: Function 'muzzle'": [196],
+    "max-lines-per-function: Arrow function": [162]
+  },
+  "apps/client/render/bestiary-knights.ts": {
+    "max-lines-per-function: Function 'helm'": [228],
+    "max-lines-per-function: Arrow function": [221, 222],
+    "max-lines-per-function: Function 'armorArms'": [124]
+  },
+  "apps/client/render/bestiary-occult.ts": {
+    "max-lines-per-function: Function 'drape'": [125],
+    "max-lines-per-function: Function 'sleeve'": [137],
+    "max-lines-per-function: Function 'hood'": [171]
+  },
+  "apps/client/render/bestiary-oddities.ts": {
+    "max-lines-per-function: Function 'burrower'": [193],
+    "max-lines-per-function: Function 'leech'": [144]
+  },
+  "apps/client/render/bestiary-raiders.ts": {
+    "max-lines-per-function: Function 'crest'": [136],
+    "max-lines-per-function: Function 'face'": [152],
+    "max-lines-per-function: Arrow function": [144, 145, 163, 164],
+    "max-lines-per-function: Function 'marchLegs'": [123],
+    "max-lines-per-function: Function 'torso'": [171],
+    "max-lines-per-function: Function 'arms'": [152]
+  },
+  "apps/client/render/bestiary-reactions.ts": {
+    "complexity: Function 'drawFallen'": [39]
+  },
+  "apps/client/render/bestiary-wings.ts": {
+    "max-lines-per-function: Function 'dragonHead'": [138]
+  },
+  "apps/client/render/bestiary.ts": {
+    "complexity: Function 'track'": [38],
+    "max-lines-per-function: Function 'animate'": [261],
+    "complexity: Function 'animate'": [166],
+    "max-lines-per-function: Function 'drawEnemy'": [148],
+    "complexity: Function 'drawEnemy'": [88]
+  },
+  "apps/client/render/camera.ts": {
+    "max-lines-per-function: Method 'update'": [427],
+    "complexity: Method 'update'": [207]
+  },
+  "apps/client/render/cloister.ts": {
+    "max-lines-per-function: Function 'orchard'": [138]
+  },
+  "apps/client/render/companion-beasts.ts": {
+    "max-lines-per-function: Function 'crown'": [239],
+    "complexity: Function 'crown'": [29],
+    "max-lines-per-function: Function 'face'": [203],
+    "max-lines-per-function: Arrow function": [187, 199],
+    "complexity: Arrow function": [65],
+    "max-lines-per-function: Function 'body'": [162],
+    "complexity: Function 'body'": [48],
+    "complexity: Function 'tail'": [39]
+  },
+  "apps/client/render/companion-constructs.ts": {
+    "max-lines-per-function: Function 'golem'": [175]
+  },
+  "apps/client/render/companion-fliers.ts": {
+    "max-lines-per-function: Function 'wings'": [275],
+    "max-lines-per-function: Arrow function": [135, 136, 265, 271],
+    "complexity: Arrow function": [33, 53],
+    "max-lines-per-function: Function 'bird'": [280],
+    "max-lines-per-function: Function 'spirit'": [173]
+  },
+  "apps/client/render/companion-kit.ts": {
+    "complexity: Function 'accessory'": [27]
+  },
+  "apps/client/render/companions.ts": {
+    "max-lines-per-function: Function 'drawPet'": [217],
+    "complexity: Function 'drawPet'": [101]
+  },
+  "apps/client/render/costumes.ts": {
+    "max-lines-per-function: Function 'fingers'": [141],
+    "max-lines-per-function: Function 'arms'": [153],
+    "complexity: Function 'pauldron'": [46],
+    "max-lines-per-function: Function 'coat'": [243],
+    "complexity: Function 'coat'": [47],
+    "max-lines-per-function: Function 'kit'": [151]
+  },
+  "apps/client/render/crossings.ts": {
+    "complexity: Arrow function": [27]
+  },
+  "apps/client/render/decorations.ts": {
+    "max-lines-per-function: Function 'decorModel'": [138],
+    "complexity: Function 'decorModel'": [32],
+    "complexity: Function 'decorate'": [27]
+  },
+  "apps/client/render/defense-motion.ts": {
+    "max-lines-per-function: Function 'animateTower'": [273],
+    "complexity: Function 'animateTower'": [69]
+  },
+  "apps/client/render/discharge.ts": {
+    "complexity: Method 'sample'": [90]
+  },
+  "apps/client/render/effects.ts": {
+    "max-lines-per-function: Function 'effects'": [429],
+    "complexity: Function 'effects'": [229]
+  },
+  "apps/client/render/escarpment.ts": {
+    "max-lines-per-function: Function 'cliff'": [135],
+    "complexity: Function 'cliff'": [43],
+    "complexity: Function 'retainingWall'": [30]
+  },
+  "apps/client/render/faces.ts": {
+    "max-lines-per-function: Function 'portrait'": [383],
+    "complexity: Function 'portrait'": [60],
+    "max-lines-per-function: Function 'hairstyle'": [310],
+    "complexity: Function 'hairstyle'": [73],
+    "max-lines-per-function: Function 'serviceCut'": [195],
+    "complexity: Function 'serviceCut'": [39],
+    "complexity: Function 'head'": [34]
+  },
+  "apps/client/render/fortifications.ts": {
+    "max-lines-per-function: Function 'drawTower'": [131],
+    "complexity: Function 'drawTower'": [61]
+  },
+  "apps/client/render/fortress.ts": {
+    "max-lines-per-function: Function 'serviceMotion'": [126],
+    "complexity: Function 'serviceMotion'": [30],
+    "complexity: Function 'fortress'": [34]
+  },
+  "apps/client/render/geology.ts": {
+    "max-lines-per-function: Function 'outcrop'": [125],
+    "complexity: Function 'outcrop'": [26]
+  },
+  "apps/client/render/impacts.ts": {
+    "complexity: Function 'hitBurst'": [42],
+    "complexity: Function 'confirmedContacts'": [36]
+  },
+  "apps/client/render/index.ts": {
+    "complexity: Arrow function": [29]
+  },
+  "apps/client/render/keep.ts": {
+    "max-lines-per-function: Function 'burgh'": [225],
+    "max-lines-per-function: Function 'shrine'": [121]
+  },
+  "apps/client/render/locomotion.ts": {
+    "complexity: Function 'walkSurface'": [41]
+  },
+  "apps/client/render/machinery.ts": {
+    "max-lines-per-function: Function 'machines'": [711],
+    "complexity: Function 'machines'": [79]
+  },
+  "apps/client/render/melee-motion.ts": {
+    "max-lines-per-function: Function 'meleePose'": [136],
+    "complexity: Function 'meleePose'": [68]
+  },
+  "apps/client/render/menus.ts": {
+    "max-lines-per-function: Function 'showHero'": [122],
+    "complexity: Function 'showHero'": [56]
+  },
+  "apps/client/render/mission.ts": {
+    "max-lines-per-function: Method 'draw'": [336],
+    "complexity: Method 'draw'": [160]
+  },
+  "apps/client/render/people.ts": {
+    "max-lines-per-function: Function 'routine'": [229],
+    "max-lines-per-function: Function 'staffPose'": [142],
+    "complexity: Function 'staffPose'": [42],
+    "complexity: Function 'attendant'": [32]
+  },
+  "apps/client/render/pipeline.ts": {
+    "max-lines-per-function: Async function 'configure'": [512]
+  },
+  "apps/client/render/ridges.ts": {
+    "max-lines-per-function: Function 'ridge'": [153],
+    "complexity: Function 'ridge'": [42]
+  },
+  "apps/client/render/rim.ts": {
+    "complexity: Arrow function": [26]
+  },
+  "apps/client/render/roads.ts": {
+    "max-lines-per-function: Function 'courtyard'": [158],
+    "complexity: Function 'courtyard'": [64]
+  },
+  "apps/client/render/shaders.ts": {
+    "max-lines-per-function: Arrow function": [768]
+  },
+  "apps/client/render/skyline.ts": {
+    "complexity: Function 'skyline'": [28]
+  },
+  "apps/client/render/turret-forge.ts": {
+    "max-lines-per-function: Function 'bore'": [123],
+    "complexity: Function 'bore'": [28]
+  },
+  "apps/client/render/uniforms.ts": {
+    "max-lines-per-function: Function 'coat'": [355],
+    "complexity: Function 'coat'": [80],
+    "complexity: Function 'tails'": [26],
+    "max-lines-per-function: Function 'arms'": [309],
+    "max-lines-per-function: Arrow function": [125, 151],
+    "complexity: Arrow function": [31]
+  },
+  "apps/client/render/weapons.ts": {
+    "max-lines-per-function: Function 'gun'": [123],
+    "complexity: Function 'gun'": [39],
+    "max-lines-per-function: Function 'blade'": [121],
+    "complexity: Function 'blade'": [28]
+  },
+  "apps/client/render/workdays.ts": {
+    "max-lines-per-function: Function 'sundries'": [142],
+    "max-lines-per-function: Function 'activity'": [192],
+    "complexity: Function 'activity'": [36]
+  },
+  "apps/client/settings.ts": {
+    "complexity: Function 'read'": [29]
+  },
+  "apps/client/ui/account.tsx": {
+    "max-lines-per-function: Function 'Account'": [192],
+    "complexity: Function 'Account'": [32]
+  },
+  "apps/client/ui/builds.tsx": {
+    "max-lines-per-function: Function 'GearBrowser'": [163],
+    "max-lines-per-function: Function 'Inventory'": [182],
+    "max-lines-per-function: Function 'ForgeAction'": [163],
+    "complexity: Function 'ForgeAction'": [35]
+  },
+  "apps/client/ui/buildsCompanions.tsx": {
+    "max-lines-per-function: Function 'Runes'": [150],
+    "max-lines-per-function: Function 'Pets'": [159],
+    "complexity: Function 'Pets'": [28]
+  },
+  "apps/client/ui/buildsSkills.tsx": {
+    "max-lines-per-function: Function 'SkillEditor'": [295],
+    "complexity: Function 'SkillEditor'": [45]
+  },
+  "apps/client/ui/camp.tsx": {
+    "max-lines-per-function: Function 'CreateHero'": [278],
+    "max-lines-per-function: Function 'Camp'": [187]
+  },
+  "apps/client/ui/community.tsx": {
+    "max-lines-per-function: Function 'Outfitter'": [176],
+    "complexity: Function 'Outfitter'": [32],
+    "max-lines-per-function: Function 'ListingDetails'": [143],
+    "complexity: Function 'ListingDetails'": [38],
+    "max-lines-per-function: Function 'Exchange'": [137],
+    "max-lines-per-function: Function 'Publish'": [181],
+    "complexity: Function 'Publish'": [37],
+    "max-lines-per-function: Function 'Friends'": [128]
+  },
+  "apps/client/ui/fortress.tsx": {
+    "max-lines-per-function: Function 'Fortress'": [124]
+  },
+  "apps/client/ui/hud.tsx": {
+    "max-lines-per-function: Function 'Hud'": [170],
+    "complexity: Function 'Hud'": [73]
+  },
+  "apps/client/ui/journal.tsx": {
+    "max-lines-per-function: Function 'EntryInfo'": [169],
+    "max-lines-per-function: Function 'CodexPreview'": [136],
+    "complexity: Function 'CodexPreview'": [26],
+    "max-lines-per-function: Function 'Codex'": [122],
+    "max-lines-per-function: Function 'Challenges'": [135]
+  },
+  "apps/client/ui/login.tsx": {
+    "max-lines-per-function: Function 'Login'": [280],
+    "complexity: Function 'Login'": [56]
+  },
+  "apps/client/ui/party.tsx": {
+    "max-lines-per-function: Function 'ActiveParty'": [132]
+  },
+  "apps/client/ui/results.tsx": {
+    "max-lines-per-function: Function 'Debrief'": [129],
+    "complexity: Function 'Debrief'": [29],
+    "max-lines-per-function: Function 'Field'": [166],
+    "max-lines-per-function: Function 'RunResults'": [131],
+    "complexity: Function 'RunResults'": [35]
+  },
+  "apps/client/ui/settings.tsx": {
+    "max-lines-per-function: Function 'Settings'": [237]
+  },
+  "apps/client/ui/skillCamera.ts": {
+    "max-lines-per-function: Function 'useSkillCamera'": [125]
+  },
+  "apps/client/ui/skillMap.tsx": {
+    "max-lines-per-function: Function 'SkillTree'": [173]
+  },
+  "apps/client/ui/tactical.tsx": {
+    "max-lines-per-function: Function 'Tactical'": [234],
+    "complexity: Function 'Tactical'": [60]
+  },
+  "apps/client/ui/world.tsx": {
+    "max-lines-per-function: Function 'World'": [652],
+    "complexity: Function 'World'": [94]
+  },
+  "apps/server/auth.ts": {
+    "complexity: Async method 'handler'": [33]
+  },
+  "apps/server/rooms.ts": {
+    "complexity: Method 'runTick'": [29],
+    "complexity: Method 'patch'": [36]
+  },
+  "packages/content/layout.ts": {
+    "complexity: Function 'layout'": [40]
+  },
+  "packages/content/strongholds.ts": {
+    "complexity: Function 'nexus'": [36]
+  },
+  "packages/content/terrain.ts": {
+    "max-lines-per-function: Function 'terrain'": [258]
+  },
+  "packages/db/market.ts": {
+    "max-lines-per-function: Async function 'exchange'": [308],
+    "complexity: Async function 'exchange'": [73]
+  },
+  "packages/progression/loot.ts": {
+    "max-lines-per-function: Function 'previewCraft'": [147],
+    "complexity: Function 'previewCraft'": [28]
+  },
+  "packages/progression/profile.ts": {
+    "max-lines-per-function: Function 'applyAction'": [183],
+    "complexity: Function 'applyAction'": [56],
+    "complexity: Function 'applyReward'": [32]
+  },
+  "packages/sim/abilities.ts": {
+    "complexity: Function 'pet'": [39],
+    "max-lines-per-function: Function 'cast'": [226],
+    "complexity: Function 'cast'": [85]
+  },
+  "packages/sim/ai.ts": {
+    "complexity: Function 'resolve'": [42],
+    "complexity: Function 'conditions'": [26],
+    "complexity: Function 'think'": [47]
+  },
+  "packages/sim/build.ts": {
+    "complexity: Function 'validatePlacement'": [43],
+    "complexity: Function 'validateAnchor'": [28]
+  },
+  "packages/sim/damage.ts": {
+    "complexity: Function 'record'": [31],
+    "complexity: Function 'status'": [40],
+    "max-lines-per-function: Function 'hit'": [146],
+    "complexity: Function 'hit'": [107]
+  },
+  "packages/sim/defenses.ts": {
+    "complexity: Function 'build'": [47],
+    "complexity: Function 'pulse'": [31],
+    "max-lines-per-function: Function 'runDefenses'": [215],
+    "complexity: Function 'runDefenses'": [92]
+  },
+  "packages/sim/encounters.ts": {
+    "complexity: Function 'setState'": [27],
+    "complexity: Function 'useControl'": [30],
+    "complexity: Function 'tickMap'": [51],
+    "complexity: Function 'phases'": [28]
+  },
+  "packages/sim/index.ts": {
+    "complexity: Function 'act'": [52],
+    "complexity: Function 'interactions'": [27]
+  },
+  "packages/sim/move.ts": {
+    "complexity: Function 'translate'": [32],
+    "complexity: Function 'move'": [59]
+  },
+  "packages/sim/navigation.ts": {
+    "complexity: Method 'steer'": [31]
+  },
+  "packages/sim/party.ts": {
+    "complexity: Function 'normalize'": [29],
+    "complexity: Function 'clockMember'": [37]
+  },
+  "packages/sim/spawn.ts": {
+    "complexity: Function 'spawn'": [45]
+  },
+  "packages/sim/waves.ts": {
+    "complexity: Function 'prepare'": [37]
+  },
+  "packages/sim/weapons.ts": {
+    "complexity: Function 'projectiles'": [34],
+    "complexity: Function 'melee'": [31],
+    "max-lines-per-function: Function 'fire'": [145],
+    "complexity: Function 'fire'": [93]
+  }
+}

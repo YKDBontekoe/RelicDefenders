@@ -356,7 +356,7 @@ export class Siege extends Room {
   private notice(message: string) {
     for (const { client } of this.members.values()) if (client) this.sendMessage(client, 'reject', message);
   }
-  onCreate(options: { host: Host }) {
+  override onCreate(options: { host: Host }) {
     this.host = options.host;
     this.maxClients = 8;
     this.maxMessagesPerSecond = 100;
@@ -478,7 +478,7 @@ export class Siege extends Room {
       },
     );
   }
-  async onAuth(_c: Client, options: Ticket, ctx: AuthContext) {
+  override async onAuth(_c: Client, options: Ticket, ctx: AuthContext) {
     if (
       !allowed(ctx.headers.get('origin')) ||
       !Number.isFinite(options.expires) ||
@@ -490,7 +490,7 @@ export class Siege extends Room {
     if (!user || user.authId !== options.authId || user.playerId !== options.playerId) return false;
     return { player: options.playerId };
   }
-  async onJoin(c: Client, options: Ticket) {
+  override async onJoin(c: Client, options: Ticket) {
     const id = options.playerId,
       realm = this.host.realm;
     if (this.occupied.has(id) || this.members.get(id)?.client || (active.has(id) && active.get(id) !== this))
@@ -562,7 +562,7 @@ export class Siege extends Room {
   }
   // A fresh seat repeats authentication on reconnect. Keep the simulation slot
   // and towers during the grace period independently of the transport.
-  onLeave(c: Client, code?: number) {
+  override onLeave(c: Client, code?: number) {
     const id = this.player(c),
       m = this.members.get(id);
     if (!m || m.client !== c) return;
@@ -878,7 +878,7 @@ export class Siege extends Room {
     if (this.proposal && !canTravel(current)) this.proposal = undefined;
     if (prev?.phase !== current.phase || current.wave !== prev?.wave) this.party();
   }
-  async onDispose() {
+  override async onDispose() {
     this.disposed = true;
     this.stopSteps?.();
     this.stopSteps = undefined;

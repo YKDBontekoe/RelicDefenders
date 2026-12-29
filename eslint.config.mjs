@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import js from '@eslint/js';
 import globals from 'globals';
 import hooks from 'eslint-plugin-react-hooks';
+import { limits, processor } from './scripts/quality/budgets.mjs';
 import typed from './scripts/quality/lint.mjs';
 
 export default defineConfig(
@@ -26,6 +27,11 @@ export default defineConfig(
   {
     files: ['**/*.{ts,tsx,mts,cts}'],
     extends: [js.configs.recommended, typed],
+  },
+  {
+    files: ['{apps,packages}/**/*.{ts,tsx}'],
+    processor,
+    rules: limits,
   },
   {
     files: ['apps/client/**/*.{ts,tsx}'],
