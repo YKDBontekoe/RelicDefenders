@@ -40,6 +40,10 @@ The [weapon recipes](../apps/client/render/actors/weapons.ts) share their grips,
 
 The [icon exporter](../scripts/equipment.ts) samples the actual triangles, depth, normals and materials at four times the tile resolution, then shades and downsamples them into five WebP sheets. Sharp processes the sheets during export only. The client uses the [same cell lookup](../apps/client/ui/equipmentArt.ts) for all five. The bag, gear rack and pickup cards use the same illustrations. See the [art record](../assets/illustrations.json) for the source and the archived early concept.
 
+### Ability icons
+
+The ability icons are [vector drawings](../scripts/abilityArt.ts) baked by the [ability exporter](../scripts/abilities.ts). Each shows one object in three flat tones with a dark outline, lit from the upper left. The backdrop takes the color of the hero who starts with the ability, and Ultimates stand in front of a sunburst. Rows and columns follow the `icon` field in the [ability catalog](../packages/content/abilities.ts). After changing a drawing run `npm run assets:abilities`, then look at every hotbar with `npm run test:hud -- --abilities`, adding `--touch` for the phone layout.
+
 ## Regeneration
 
 From the repository root, after installing the locked dependencies, run the following.
@@ -73,6 +77,8 @@ The [hero motion controller](../apps/client/render/actors/hero-motion.ts) layers
 The hands are a separate mesh from the costume, keyed by grip, because they are the only part that changes shape with a weapon. Keep other weapon-dependent geometry out of the costume so a swap stays cheap.
 
 Each hero has a separate movement pose. Vertical velocity drives the knee tuck in the air and the compression on landing. During a slide the [shoulder camera](../apps/client/render/core/camera.ts) and local hero share one crouch animation. The coat panels fold independently of the belt. The [movement tests](../tests/art-motion.test.ts) exercise these transitions at several refresh rates and check cloth clearance across all six classes.
+
+The [speed lens](../apps/client/render/core/speedLens.ts) widens the view above a sprint, sinks it on a landing and rolls it around the sightline. It never turns the aim ray. Camera shake scales it, and steady, fixed and reduced motion views switch it off. The [wake](../apps/client/render/core/wake.ts) leaves dust behind a slide and streaks beside a hero faster than a sprint. Both read only the drawn motion. The [speed tests](../tests/art-speed.test.ts) check them.
 
 [Enemy strides](../apps/client/render/bestiary/bestiary-motion.ts) use distance and model scale. Fast runners shorten the contact phase so their feet can travel farther between steps. The knee solver samples the heel and toe on road grades and stair treads. Wingbeats drive the rise and fall of flying beasts. The outer wing trails the inner section around a shared wrist pivot. A frozen enemy holds its pose until it thaws. Attack recovery starts on the end of a server warning and lasts longer for heavy enemies. The [rig tests](../tests/sim.render.test.ts) check boots, paws, freeze transitions and attack timing.
 

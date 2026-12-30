@@ -1,0 +1,5 @@
+# Movement you can hear, see and carry downhill
+
+The [momentum change](2026-12-30-movement-momentum-c592305b.md) fixed how speed fades, but moving still gave little feedback. The player's own steps and landings waited for a server snapshot, a jump had no sound at takeoff and a slide had no sound or dust. The camera zoom switched on at one speed. [Movement sounds](../../apps/client/play/movementSound.ts) now read the predicted hero, with steps timed to the drawn legs. The [speed lens](../../apps/client/render/core/speedLens.ts) widens, dips and leans without touching the aim ray. It obeys the existing comfort settings.
+
+[Shared movement](../../packages/sim/move.ts) adds two rules. A slide down a ramp covers about 31 m in two seconds against 20 before, and a flat slide is unchanged. A jump keeps its 2.08 m height but falls faster, which takes one tick off a 25 tick jump and 0.3 m off a sprint jump. We left out shorter jumps from a quick tap because touch players only tap. Over 12 seeds the scripted runs clear the Apocalypse and ten hunts about as often as before. The runs that were already unreliable use a [seed they can finish](../../tests/sim.runs.ts).

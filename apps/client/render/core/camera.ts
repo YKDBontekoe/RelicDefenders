@@ -12,7 +12,8 @@ import { bodyScale } from '../actors/costumes';
 import { eyeHeight } from '../actors/portraits';
 import { Discharge } from '../defenses/discharge';
 import { Traversal, travelResetDistance } from '../actors/locomotion';
-import { ImpactRoll } from './combat-feedback';
+import { ImpactRoll, steady } from './combat-feedback';
+import { SpeedLens } from './speedLens';
 import { Showcase } from './showcase';
 import {
   type V,
@@ -258,6 +259,7 @@ export class Director implements CameraFrame {
   release = new Discharge();
   private readonly impactRoll = new ImpactRoll();
   travel = new Traversal();
+  private speedLens = new SpeedLens();
   private follow = 3.35;
   private lens = 0;
   private offset = 0.86;
@@ -636,8 +638,10 @@ export class Director implements CameraFrame {
     if (
       switched ||
       (!instant && !overhead && hypot(at[0] - this.pivot[0], at[2] - this.pivot[2]) > travelResetDistance)
-    )
+    ) {
       this.travel = new Traversal();
+      this.speedLens = new SpeedLens();
+    }
     if (player) this.travel.sample(player, pYaw, dt, !!view.reducedMotion, snap.tick);
     if (view.overhead || !player) {
       return this.frameMap(view, aspect);
@@ -751,7 +755,7 @@ export class Director implements CameraFrame {
       this.frameBoss(boss, snap, dt, aspect);
     }
     this.frameDialogue(view, dt, instant, aspect);
-    const roll = this.impactRoll.sample(view, player, this.right, dt);
+    const roll = this.impactRoll.sample(view, player, this.right, dt) + this.speedLens.lean;
     if (roll) this.impactRoll.bank(roll, this.right, this.up);
   }
   private approachWeight(view: Mission, at: V, pYaw: number, motion: boolean, build: boolean) {
@@ -827,8 +831,9 @@ export class Director implements CameraFrame {
       (view.shoulder ?? 1) *
       ((view.fixed ? 0.88 : build ? 0.56 : aim ? 0.787 : melee ? 0.12 : 0.87) + proximity * 0.481);
     const fov = (clamp(view.fov ?? 64, 60, 120) * PI) / 180;
-    const run = hypot(player.vx, player.vz) > 7.1;
-    const lens = fov * (!motion ? 1 : aim ? 0.81 : run ? 1.045 : 1);
+    // Ease in between a jog and a sprint instead of switching at one speed.
+    const run = clamp((hypot(player.vx, player.vz) - 6.8) / 2);
+    const lens = fov * (!motion ? 1 : aim ? 0.81 : 1 + 0.045 * run);
     const visitDistance = min(dist, 3.456);
     const visitOffset = min(1.919, 0.665 * visitDistance * Math.tan(lens / 2) * aspect);
     // When zoomed, retain a usable view of an approaching locked boss.
@@ -866,7 +871,8 @@ export class Director implements CameraFrame {
   ) {
     const kick =
       motion && !view.steady && !build ? this.release.cameraKick * clamp(view.cameraShake ?? 1) : 0;
-    this.fov = this.lens + kick * (aim ? 0.0039 : 0.0092);
+    const rush = this.feelSpeed(view, player, pYaw, aim || !!lock, motion, instant ? 0 : dt);
+    this.fov = this.lens * (1 + rush.zoom) + kick * (aim ? 0.0039 : 0.0092);
     const posePitch = lock ? clamp(pPitch, -0.74, 0.083) * (1 - proximity * 0.863) : pPitch;
     this.direction(pYaw, clamp(posePitch + this.pitchAdjust, -1.54, 1.54));
     // Follow the same crouch as the local rig. A binary height switch
@@ -898,10 +904,35 @@ export class Director implements CameraFrame {
       );
       this.eye = sum(this.eye, scale(back, clamp(clearance, 0, kick * (aim ? 0.031 : 0.072))));
     }
+    this.sink(rush.dip);
     if (lock) {
       const delta = sub([lock.x, lock.y + height * 0.55, lock.z], this.eye);
       this.direction(atan2(delta[0], delta[2]), atan2(delta[1], hypot(delta[0], delta[2])));
     }
+  }
+  private feelSpeed(
+    view: Mission,
+    player: MissionPlayer,
+    yaw: number,
+    precise: boolean,
+    motion: boolean,
+    dt: number,
+  ) {
+    // Aiming and locking on need a calm frame for a precise shot.
+    const calm = precise || steady(view, player);
+    const gain = motion && !view.steady ? clamp(view.cameraShake ?? 1) : 0;
+    this.speedLens.sample(player, this.travel, direction(yaw + PI / 2, 0), gain, calm, dt);
+    return this.speedLens;
+  }
+  /** Sink with the knees on a landing. Move the whole view, never the aim angle. */
+  private sink(amount: number) {
+    if (amount <= 0) return;
+    const down: V = [0, -1, 0];
+    const room = min(
+      (castLevel(this.eye, down, this.layout, 0.2)?.time ?? Infinity) - 0.05,
+      cameraReach(this.eye, down, this.layout, -0.15),
+    );
+    this.eye = sum(this.eye, scale(down, clamp(room, 0, amount)));
   }
   private frameBoss(boss: MissionEnemy, snap: Mission['snapshot'], dt: number, aspect: number) {
     const { height, radius } = maps[boss.boss];

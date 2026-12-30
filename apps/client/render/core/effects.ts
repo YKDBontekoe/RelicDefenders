@@ -1,4 +1,5 @@
 import { landing, travel } from './traversal';
+import { wake } from './wake';
 import { commandEffect } from './companion-commands';
 import { pets } from '../../../../packages/content/pets';
 import { shellLoft } from '../../../../packages/content/defenses';
@@ -602,9 +603,11 @@ export class EffectPass {
     this.time = time;
     this.low = low;
     travel(pass, view, anchors, true);
+    wake(pass, view, true);
     this.drawPrioritized(pass, tick);
     drawTrails(pass.source(0.5));
     travel(pass, view, anchors, false);
+    wake(pass, view, false);
     sustained(pass, view);
     for (const s of snap.projectiles)
       projectile(

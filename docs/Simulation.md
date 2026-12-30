@@ -117,6 +117,8 @@ The `handling` values in [move.ts](../packages/sim/move.ts) set how a hero speed
 - Steering up to normal speed is quick. Releasing the stick coasts for about a third of a second. Aiming on foot stops firmly.
 - Speed above the normal pace fades after a dodge, slide or air dash. Only speed along the stick counts and the slide speed caps it, so chained moves cannot build speed without limit.
 - A slide turns up to 0.07 radians per tick and never gains speed from turning.
+- A slide gains speed downhill, up to 16.5 m/s, and lasts to the bottom while the stick is held. It loses speed uphill. Running and jumping ignore slopes.
+- A hero falls with 30 m/s² and rises with 24. Jump height depends only on the rise.
 - A jump, dodge or slide pressed too soon waits up to five ticks in `early`. Only the latest press waits. The press that catches a ledge is spent there.
 
 The [movement tests](../tests/sim.movement.test.ts) cover each rule.

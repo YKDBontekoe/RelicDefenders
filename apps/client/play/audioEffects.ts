@@ -39,6 +39,11 @@ export type Cue =
   | 'burst'
   | 'treasure'
   | 'wind'
+  | 'leap'
+  | 'flip'
+  | 'land'
+  | 'slide'
+  | 'dash'
   | 'restore'
   | 'signal'
   | 'telegraph';
@@ -257,6 +262,31 @@ const shapes: Record<Cue, Part[]> = {
     ['noise', 6210, 1350, 0.23, 0.057],
   ],
   wind: [['noise', 2630, 373, 0.31, 0.22]],
+  // A push off the ground, then cloth moving through the air.
+  leap: [
+    ['noise', 760, 190, 0.09, 0.26],
+    ['sine', 118, 204, 0.11, 0.12],
+    ['noise', 640, 2380, 0.21, 0.13, 0.024],
+  ],
+  flip: [
+    ['noise', 520, 3150, 0.16, 0.19],
+    ['noise', 2900, 610, 0.2, 0.15, 0.115],
+    ['sine', 236, 388, 0.13, 0.045],
+  ],
+  land: [
+    ['sine', 112, 41, 0.17, 0.36],
+    ['noise', 940, 118, 0.15, 0.34],
+    ['noise', 2700, 620, 0.12, 0.09, 0.028],
+  ],
+  slide: [
+    ['noise', 1480, 520, 0.42, 0.24, 0, 0.21],
+    ['noise', 3900, 1700, 0.34, 0.075, 0.012, 0.16],
+  ],
+  dash: [
+    ['noise', 480, 3600, 0.1, 0.24],
+    ['noise', 3300, 380, 0.24, 0.23, 0.07],
+    ['sine', 152, 74, 0.15, 0.13],
+  ],
   restore: [
     ['triangle', 346, 1075, 0.64, 0.15],
     ['sine', 1703, 2187, 0.72, 0.066],
@@ -322,8 +352,9 @@ const events: Partial<Record<Effect['kind'], Cue>> = {
   soak: 'water',
   shield: 'metal',
   portal: 'wind',
-  jump: 'wind',
-  dash: 'wind',
+  // The room reports a jump when the hero lands.
+  jump: 'land',
+  dash: 'dash',
   revive: 'restore',
 };
 // Construction and ordinary hero swaps use the ambient summon effect instead.
@@ -332,7 +363,11 @@ export function spellCast(fx: Effect) {
     fx.kind === 'bolt' || (fx.kind === 'summon' && (fx.cueKind === 'ability' || fx.cueKind === 'companion'))
   );
 }
-export function soundFor(fx: Effect) {
+/** Choose the sound of an effect. The listener's own jumps, landings and dodges already sounded
+ * from the predicted body, so name the listener to leave those out. */
+export function soundFor(fx: Effect, listener?: string) {
+  const travel = (fx.kind === 'jump' || fx.kind === 'dash') && fx.weapon == null && fx.ability == null;
+  if (travel && fx.owner === listener) return;
   // Player trails can include pellets, chain beams or delayed volleys. The
   // actual discharge is keyed to the input sequence in the weapons mixer.
   const discharge = fx.weapon != null && fx.kind !== 'shield' && fx.kind !== 'dash';

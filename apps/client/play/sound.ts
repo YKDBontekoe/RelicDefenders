@@ -11,6 +11,7 @@ import { heroLines, recorded } from './lines';
 import { Ensemble, soundtrack, transition } from './soundtrack';
 import { Foley, footfall, soundFor, spatial, type Cue } from './audioEffects';
 import { contactMix, shotMix, triggerMix } from './combatMix';
+import { MovementSound } from './movementSound';
 import { switchSounds } from './terrainSound';
 import { reloadCue } from './weaponTimbres';
 import { RealmAmbience } from './realmAudio';
@@ -170,6 +171,20 @@ export function soundInput(s: Snapshot, p: Player, cmd: Input) {
   }
   return result;
 }
+const body = new MovementSound();
+let bodyRun = '';
+/** Play the player's own movement from the frame that is about to be drawn. Takes milliseconds. */
+export function movementSounds(s: Snapshot, dt: number) {
+  const run = s.config.runId + '/' + s.map;
+  if (run !== bodyRun) body.reset();
+  bodyRun = run;
+  const index = s.players.findIndex((p) => p.id === profile.peek()?.id);
+  if (index < 0) return body.reset();
+  const foley = activeFoley();
+  body.sample(s.players[index], index, scene(s), dt / 1000, (cue, volume, pan, rate) =>
+    foley?.play(cue, volume, pan, rate),
+  );
+}
 function speak(id: string) {
   void player?.speech(id).catch(() => {});
 }
@@ -305,7 +320,7 @@ class Listener {
       s.towers.some((t, i) => t.owner === listener.id && t.tier > (old.towers[i]?.tier ?? 0))
     )
       play('build', 0.8);
-    // Step cadence follows distance, so changing a movement-speed stat also changes the gait.
+    // Teammates step by distance. The player's own steps follow the drawn legs in movementSounds.
     for (const p of s.players) {
       const loc = spatial(listener, p);
       if (
@@ -319,11 +334,7 @@ class Listener {
         const h = p.deck[p.active];
         for (const layer of shotMix(p.lastShot, h.elements[h.weapon], loc)) weapons.emit(layer);
       }
-      if (!p.connected || p.state !== 'alive' || loc.volume < 0.085 || !p.grounded) continue;
-      const metres =
-        (this.footsteps.get(p.id) ?? 0) + (Math.hypot(p.vx, p.vz) * Math.min(3, s.tick - old.tick)) / 30;
-      this.footsteps.set(p.id, metres % 1.78);
-      if (metres >= 1.78) play(footfall(p, scene(s)), loc.volume * (p === listener ? 0.61 : 0.38), loc.pan);
+      if (p !== listener) this.steps(p, loc, s, s.tick - old.tick, play);
     }
     if (
       sound &&
@@ -347,7 +358,7 @@ class Listener {
       if (fx.id <= priorId) continue;
       this.highest = Math.max(this.highest, fx.id);
       if (s.tick - fx.start > 6) continue;
-      const cue = soundFor(fx);
+      const cue = soundFor(fx, listener.id);
       if (!cue) continue;
       const urgent = cue === 'telegraph' || fx.kind === 'revive';
       if (budget <= 0 && !urgent) continue;
@@ -365,6 +376,18 @@ class Listener {
       play(cue, gain, loc.pan, 1 + fx.element * 0.035, urgent);
       budget--;
     }
+  }
+  private steps(
+    p: Player,
+    loc: ReturnType<typeof spatial>,
+    s: Snapshot,
+    ticks: number,
+    play: (cue: Cue, volume: number, pan: number) => void,
+  ) {
+    if (!p.connected || p.state !== 'alive' || loc.volume < 0.085 || !p.grounded) return;
+    const metres = (this.footsteps.get(p.id) ?? 0) + (Math.hypot(p.vx, p.vz) * Math.min(3, ticks)) / 30;
+    this.footsteps.set(p.id, metres % 1.78);
+    if (metres >= 1.78) play(footfall(p, scene(s)), loc.volume * 0.38, loc.pan);
   }
   loot(drops: Drop[]) {
     const p = profile.peek(),

@@ -13,6 +13,7 @@ import { checkRoomUpgrades } from './hud/roomUpgrades';
 import { checkRankings } from './hud/rankings';
 import { checkPlaytime } from './hud/playtime';
 import { checkBoons } from './hud/boons';
+import { checkAbilities } from './hud/abilities';
 import { hudControls } from './hud/controls';
 import { checkEquipment } from './hud/equipment';
 import { chromeOptions, configureDebugGraphics } from './browser.chrome';
@@ -358,6 +359,7 @@ try {
       '--rankings': checkRankings,
       '--playtime': checkPlaytime,
       '--boons': checkBoons,
+      '--abilities': checkAbilities,
     }).filter(([flag]) => process.argv.includes(flag));
     if (checks.length) {
       const controls = await hudControls(p, out, mobile);

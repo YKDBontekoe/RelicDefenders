@@ -61,7 +61,8 @@ export class ImpactRoll {
   }
 }
 
-function steady(view: Mission, player: Player) {
+/** Views and moments where nothing but the player's own input may move the camera. */
+export function steady(view: Mission, player: Player) {
   return !!(
     view.reducedMotion ||
     view.fixed ||

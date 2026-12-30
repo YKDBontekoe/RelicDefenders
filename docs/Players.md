@@ -51,9 +51,11 @@ To try things without a wave timer, enter **Headquarters** and visit Kael or Tam
 
 These are the defaults. When you play alone, opening a full menu or switching to another tab pauses the wave until you return. The tactical map and radial menu keep it running. The wave also continues in a party and in the Daily challenge, where everyone races the same clock.
 
-Speed carries over between moves. Steer a slide with the movement keys, jump out of it to leap further, or run on from a dodge. A jump, dodge or slide pressed slightly early happens as soon as it can. Hold aim to stop sharply.
+Speed carries over between moves. Steer a slide with the movement keys, jump out of it to leap further, or run on from a dodge. Slide down a ramp to pick up speed all the way to the bottom. A jump, dodge or slide pressed slightly early happens as soon as it can. Hold aim to stop sharply.
 
 On the second jump, your hero flips in the direction you are moving. A diagonal uses the stronger input. A stationary jump turns forward. You can keep steering, aiming, shooting and casting through the turn. **Reduced motion** keeps the hero upright.
+
+The view widens in a fast slide or dodge, dips when you land and leans a little as you move sideways. Lower **Camera shake** to soften this, or turn on **Disable recoil shake** or **Reduced motion** to stop it. Aiming always keeps the view level.
 
 Unlocked movement skills have their own cues. Air dash leaves two feather trails, wall run puts golden footholds under your boots and glide unfolds a pair of sails. A grapple line anchors to the ledge you caught. Teleport marks where you left and where you arrived. Slam throws up fragments when you land.
 

@@ -64,6 +64,63 @@ void test('a slide turns towards the stick without gaining speed', () => {
   assert.ok(b.vx > 5 && b.vz > 0);
 });
 
+/** Slide along a long 1 in 4 slope that ends on flat ground, and record each tick. */
+function slope(direction: 1 | -1, stick = true) {
+  const hill = {
+    ...{ x: 0, z: 0, y: 0, w: 20, d: 60, h: 15, kind: 'ramp' as const, approach: 'slope' as const },
+    grade:
+      direction > 0 ? { axis: 'z' as const, low: 15, high: 0 } : { axis: 'z' as const, low: 0, high: 15 },
+  };
+  const scene = { ...field, solids: [hill] };
+  const b = bodyAt({ x: 0, y: direction > 0 ? 14 : 1, z: -26 });
+  const input = { x: 0, z: 1, yaw: 0, pitch: 0, sprint: true };
+  for (let seq = 1; seq < 10; seq++) move(b, { ...input, seq }, scene);
+  const rows: { speed: number; sliding: boolean; y: number }[] = [];
+  for (let seq = 10; seq < 150; seq++) {
+    const held = stick || seq < 12 ? input : { ...input, z: 0 };
+    move(b, { ...held, seq, slide: seq === 10 }, scene);
+    rows.push({ speed: Math.hypot(b.vx, b.vz), sliding: b.slideTicks > 0, y: b.y });
+  }
+  return rows;
+}
+
+void test('a slide builds speed downhill, lasts to the bottom and fades uphill', () => {
+  const down = slope(1);
+  const top = Math.max(...down.map((r) => r.speed));
+  assert.ok(top > 15 && top <= handling.slopeFast, `reached ${top} m/s`);
+  const bottom = down.findIndex((r) => r.y === 0);
+  assert.ok(bottom > handling.slideTicks * 2);
+  assert.ok(down.slice(0, bottom).every((r) => r.sliding));
+  assert.ok(down.slice(bottom + handling.slopeTicks).every((r) => !r.sliding && r.speed < 14));
+
+  const flat = handling.slideSpeed * handling.slideKeep ** handling.slideTicks;
+  const up = slope(-1);
+  const end = up.findIndex((r) => !r.sliding);
+  assert.equal(end, handling.slideTicks);
+  assert.ok(up[end - 1].speed < flat && up[end - 1].speed > 5);
+  assert.ok(up.at(-1)!.speed > 9.5, 'a sprint uphill is not slowed');
+
+  const released = slope(1, false).findIndex((r) => !r.sliding);
+  assert.ok(released <= handling.slideTicks + 1, 'letting go of the stick ends the slide');
+});
+
+void test('a jump keeps its height and falls faster than it rises', () => {
+  const { b, step } = hero();
+  step({ jump: true });
+  let top = 0,
+    peak = 0,
+    ticks = 1;
+  for (; !b.grounded; ticks++) {
+    if (b.y > top) {
+      top = b.y;
+      peak = ticks;
+    }
+    step();
+  }
+  assert.ok(Math.abs(top - 2.08) < 0.01, `rose ${top} m`);
+  assert.ok(ticks - peak < peak + 1, `${peak} up, ${ticks - peak} down`);
+});
+
 void test('a slide jump outruns a sprint jump, and chaining moves cannot build speed without limit', () => {
   const leap = (slide: boolean) => {
     const { b, step } = hero();
