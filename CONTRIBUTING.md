@@ -39,18 +39,11 @@ Reproduce the problem locally. Add a focused regression test that fails for the 
 
 ## Verify the result
 
-For source, dependency or tooling changes, run both commands from the root.
+Follow the [local testing rule](AGENTS.md#verify-the-affected-behavior). Test the changed behavior and its direct dependencies. Reserve the full local suite for changes with substantial impact across the game. CI still runs the [configured checks](docs/CI.md) on pull requests.
 
-```sh
-npm run check
-npm run build
-```
-
-The first runs static checks and the default tests. Some tests skip without services. After the build, use `npm start` to try the built client on a free local port. Stop your development server first if it occupies that port.
-
-- For server, database or network changes, install desktop Chrome and run `npm run test:integration` with local services running. The runner creates temporary PostgreSQL databases. See [service configuration](docs/CodeQuality.md) before overriding its defaults.
-- For UI and controls, run `npm run test:browser` with Chrome and WebGPU. For account flows, use `npm run test:browser:accounts`. Review the screenshots and verify the affected input methods. Label software adapters and emulated devices in your results.
-- For dependency changes, inspect the lockfile diff and run `npm audit`. For documentation, check relative links and commands, then run `npm run check:docs` and `npm run format:check`.
+- For server, database or network changes, choose a focused test with [isolated local services](docs/CodeQuality.md). Build the game first when the scenario uses the production client.
+- For UI and controls, run the affected browser scenario. Review the screenshots and verify the affected input methods. Label software adapters and emulated devices in your results.
+- For dependency changes, inspect the lockfile diff and run `npm audit`. For documentation, check relative links and commands, run `npm run check:docs` and check formatting on the edited files.
 
 ## Open a pull request
 

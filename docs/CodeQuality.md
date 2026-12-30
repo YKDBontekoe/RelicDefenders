@@ -2,10 +2,7 @@
 
 Run these commands from the repository root with Node.js 24 or newer. The lockfile covers the game, its private workspaces and the developer tools.
 
-```sh
-npm ci --include=dev --ignore-scripts
-npm run check
-```
+Install dependencies with `npm ci --include=dev --ignore-scripts`. Follow the [local testing rule](../AGENTS.md#verify-the-affected-behavior) to choose checks for the affected behavior. Run `npm run check` only for changes with substantial impact across the game.
 
 `check` runs the static checks followed by the default test suite. PostgreSQL, account and Chrome fixtures report skips unless their test environments are configured. The integration command below enables all three and exercises a live two-player room.
 
@@ -112,7 +109,7 @@ With the same local services, a current client build and WebGPU-enabled Chrome, 
 
 Rebuild after a shared content change. The client and server compare revisions before accepting a new session. These browser journeys require WebGPU and run separately from the standard CI checks. Use physical devices for release measurements.
 
-Run `npm run test:browser` for ten scenarios covering accounts, parties, controllers, collections, headquarters, movement, graphics, combat, screen layouts and touch input. The collection scenario uses two new accounts to buy, sell, trade, restore a room and check the Seasonal switch. A synthetic late-game checkpoint supplies high-tier materials for the crafting and equipment tests. The browser scenario does not need a developer account or changes to a saved player.
+The full browser suite (`npm run test:browser`) runs ten scenarios covering accounts, parties, controllers, collections, headquarters, movement, graphics, combat, screen layouts and touch input. The collection scenario uses two new accounts to buy, sell, trade, restore a room and check the Seasonal switch. A synthetic late-game checkpoint supplies high-tier materials for the crafting and equipment tests. The browser scenario does not need a developer account or changes to a saved player.
 
 - `npm run test:graphics` observes the real WebGPU color targets and samplers. It checks four samples, one sample and four again in the same room, all nine brush levels and anisotropic filtering.
 - `npm run test:mobile` uses native Chrome touch events with phone and tablet viewports. It replays a Codex defense, rotates the viewport with a held stick, exercises remote construction and a tier-five move, combines movement with firing and casting, then returns to mouse and touch. Physical-device checks remain separate. See [the player guide](Players.md#touch-controls) for the expected controls.
