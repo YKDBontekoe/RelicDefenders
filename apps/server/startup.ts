@@ -28,6 +28,7 @@ import { Availability } from './availability';
 import { log } from './log';
 import { SettlementQueue } from './settlements';
 import { Outbox } from './outbox';
+import { PlaytimeLog } from './playtime';
 
 /** Compose the game's single process. Register cleanup before connecting so a failed migration can release its pool. */
 export async function start(onClose: (cleanup: () => Promise<void>) => void, signal: AbortSignal) {
@@ -60,6 +61,7 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
   const settlements = new SettlementQueue(store);
   settlements.onRecovered = ({ reward }, profile) =>
     active.get(reward.playerId)?.recoverReward(reward, profile);
+  const playtime = new PlaytimeLog(store);
   const redis = createClient({
     url: redisUrl,
     socket: { reconnectStrategy: (retries) => Math.min(200 * 2 ** retries, 5000) },
@@ -93,6 +95,7 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
       },
       () => app.close(),
       () => settlements.close(),
+      () => playtime.close(),
       async () => {
         if (redis.isOpen) await redis.close();
       },
@@ -120,6 +123,7 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
   const game: Service = {
     store,
     settlements,
+    playtime,
     draining: () => state.draining || state.validating,
     writing: () => state.writes > 0,
     authenticate: async (headers) => {
@@ -130,7 +134,7 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
   };
   registerGame(game);
   registerTelemetry(app, session);
-  registerGameRoutes(app, { store, session, state, redis, game });
+  registerGameRoutes(app, { store, session, state, redis, game, playtime });
   await matchMaker.accept();
   accepting = true;
   signal.throwIfAborted();
@@ -139,6 +143,7 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
   await app.listen({ port, host: prod ? '0.0.0.0' : '127.0.0.1' });
   signal.throwIfAborted();
   outbox.start();
+  playtime.start();
 
   state.ready = true;
   log('ready');

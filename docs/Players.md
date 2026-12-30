@@ -457,6 +457,12 @@ Open **Account → Add passkey**. Give the key a recognizable name, select **Cre
 
 Keep your password in a safe place. **Change password** requires the current password and signs out other sessions. There is no email reset. If you have lost a device, keep another working sign-in method before removing its key.
 
+### See your playtime
+
+Open **Account → View playtime**. **Your playtime** covers every hero in both realms. **Everyone’s playtime** adds up all players without listing anyone's own time. Point at, tap or select a bar to read one of the last 14 days. Days change at 00:00 UTC.
+
+Time counts while you are connected to a mission or Headquarters. It stops during a solo pause, on the results screen and after five minutes without input. Camp menus don't count. The totals are about a minute behind. Missions from before this feature count their combat time only.
+
 ### Protect your account
 
 - **Set up an authenticator.** Choose **Set up authenticator**, scan the QR code, store the single-use recovery codes somewhere private and verify a six-digit code. When signing in by password, select **Use a recovery code** if you cannot access your authenticator. These codes replace the second step only. Passkey sign-in uses your device's verification prompt.

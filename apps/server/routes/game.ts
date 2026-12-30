@@ -13,6 +13,7 @@ import type { Availability } from '../availability';
 import { requireStation } from '../stations';
 import { admit, partySettings } from '../admission';
 import { active, rooms, type Service } from '../registry';
+import type { PlaytimeLog } from '../playtime';
 
 type Dependencies = {
   store: GameStore;
@@ -25,6 +26,7 @@ type Dependencies = {
   };
   state: Availability;
   game: Service;
+  playtime?: Pick<PlaytimeLog, 'report'>;
 };
 function failure(msg: string, status = 400) {
   return new RuleError(msg, status, status === 401 ? 'SIGN_IN' : status === 409 ? 'REFRESH' : 'RULE');
@@ -113,10 +115,10 @@ async function presence(
   return { rooms: available, online: friends.filter((f, i) => online[i] || active.has(f)) };
 }
 
-/** Rankings are readable away from Orin. The query never accepts a player ID. */
-function registerRankings(
+/** Rankings and playtime are readable anywhere. Neither query accepts a player ID. */
+function registerBoards(
   api: FastifyInstance,
-  store: GameStore,
+  { store, playtime }: Dependencies,
   identity: (req: FastifyRequest) => Promise<{ id: string }>,
 ) {
   api.get('/daily', async (req) => {
@@ -124,13 +126,16 @@ function registerRankings(
     const { realm, ...query } = board.parse(req.query);
     return store.dailyRankings(id, realm, query);
   });
+  api.get('/playtime', async (req) => {
+    const { id } = await identity(req);
+    if (!playtime) throw failure('Playtime unavailable.', 503);
+    return playtime.report(id);
+  });
 }
 
 /** Resolve identity from the cookie on every protected request. Share room and settlement dependencies with socket admission. */
-export function registerGameRoutes(
-  app: FastifyInstance,
-  { store, session, redis, state, game }: Dependencies,
-) {
+export function registerGameRoutes(app: FastifyInstance, dependencies: Dependencies) {
+  const { store, session, redis, state, game } = dependencies;
   const { settlements } = game;
   async function signedIn(req: FastifyRequest) {
     const who = await session(fromNodeHeaders(req.headers));
@@ -158,7 +163,7 @@ export function registerGameRoutes(
         const { realm, run } = report.parse(req.query);
         return store.report(id, realm, run);
       });
-      registerRankings(api, store, identity);
+      registerBoards(api, dependencies, identity);
       api.post('/session', async (req) => {
         const { id } = await identity(req);
         const { realm } = common.parse(req.body);

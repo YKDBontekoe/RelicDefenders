@@ -74,6 +74,12 @@ Transient failures retry. A permanent application error pauses that player's que
 
 `player_identities.linked` keeps guests out of the public board. [Linking](../packages/db/accounts.ts) sets it, and a registered login from before the [migration](../packages/db/migrations/0003_daily_scores.sql) gains it on its next request. Until then it is treated as a guest. Maintenance removes results older than 30 days. Check these rules with [the rankings suite](../tests/rankings.postgres.test.ts).
 
+### Count playtime
+
+[Rooms](../apps/server/rooms.ts) credit each connected, active seat about once a second. The [playtime log](../apps/server/playtime.ts) keeps those milliseconds in memory and adds whole seconds to `playtime` in one statement per minute, and again at shutdown. Each player has one row per UTC day across both realms. Lifetime totals are sums, so maintenance keeps every row. Playtime sits outside the reward transaction and has no receipt. A crash can lose the last minute, and a commit whose reply was lost can count a minute twice. Never use it to grant anything.
+
+`GET /api/playtime` takes no parameters. It returns the session player's own totals with [community sums](../packages/db/playtime.ts), cached for a minute, and exposes no names or IDs. The [migration](../packages/db/migrations/0004_playtime.sql) credits each earlier run with the combat time in its last checkpoint. Preparation and Headquarters time was never recorded before it. Check these rules with [the database suite](../tests/playtime.postgres.test.ts).
+
 ## Deliver the change
 
 The [outbox worker](../apps/server/outbox.ts) checks `game_outbox` every half second. It joins each event to its receipt, groups by owner and realm, and uses the highest revision in the group. When an online seat is behind, the worker reloads that owner's current profile and hands it to the private delivery queue. A published event records this handoff or that a refresh was unnecessary. It cannot prove the browser received the update. A replay is safe because the room ignores old revisions. Camp clients reconcile through status polls and offline players reload on sign-in.

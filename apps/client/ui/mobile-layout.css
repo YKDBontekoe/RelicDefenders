@@ -188,7 +188,7 @@
     background: linear-gradient(transparent, #ffdc8c26);
     box-shadow: inset 0 2px #efc682af;
   }
-  .shell .paneStage > :is(.buildColumns, .marketLayout, .rankingColumns) {
+  .shell .paneStage > :is(.buildColumns, .marketLayout, .rankingColumns, .playtimeColumns) {
     display: contents;
   }
   .shell .paneStage:not(.galleryStage) .panel:not(.modal) {

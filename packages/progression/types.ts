@@ -590,3 +590,16 @@ export interface DailyRankings {
   friends: DailyStandings;
   everyone: DailyStandings;
 }
+/** Seconds spent in play, with one total per UTC day from oldest to today. */
+export interface Playtime {
+  missions: number;
+  headquarters: number;
+  days: number[];
+}
+/** One player's time across both realms beside the anonymous total for every player. */
+export interface PlaytimeReport {
+  /** UTC day of the last entry in each `days` list. */
+  today: number;
+  mine: Playtime;
+  everyone: Playtime & { players: number };
+}

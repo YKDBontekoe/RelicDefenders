@@ -6,6 +6,7 @@ import * as accounts from './accounts';
 import * as profiles from './profiles';
 import * as settlement from './settlement';
 import * as rankings from './rankings';
+import * as playtime from './playtime';
 import * as social from './social';
 import * as events from './events';
 import * as db from './schema';
@@ -14,6 +15,7 @@ import { merchantTotals, type EconomyObserver } from './economy';
 import { rollSeason } from './season';
 
 export type { QueuedReward } from './settlement';
+export type { PlayedTime } from './playtime';
 import type { QueuedReward } from './settlement';
 
 /**
@@ -70,6 +72,15 @@ export class GameStore {
   /** Read one Daily board as this player sees it. */
   async dailyRankings(id: string, realm: Realm, query: rankings.BoardQuery) {
     return rankings.dailyRankings(this.db, id, realm, query);
+  }
+  async addPlaytime(batch: playtime.PlayedTime[]) {
+    return playtime.addPlaytime(this.db, batch);
+  }
+  async ownPlaytime(id: string, today: number) {
+    return playtime.ownPlaytime(this.db, id, today);
+  }
+  async sharedPlaytime(today: number) {
+    return playtime.sharedPlaytime(this.db, today);
   }
   async inspect(id: string, realm: Realm, targetId: string) {
     return profiles.inspect(this.db, id, realm, targetId);

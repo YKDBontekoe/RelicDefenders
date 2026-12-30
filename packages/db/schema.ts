@@ -454,3 +454,23 @@ export const dailyScores = pgTable(
     check('daily_seconds', sql`${t.seconds} > 0`),
   ],
 );
+/**
+ * Seconds a player spent in rooms, per UTC day and across both realms. Lifetime totals are sums, so
+ * keep every row.
+ */
+export const playtime = pgTable(
+  'playtime',
+  {
+    owner: uuid('owner')
+      .notNull()
+      .references(() => players.id),
+    day: integer('day').notNull(),
+    missions: integer('missions').default(0).notNull(),
+    headquarters: integer('headquarters').default(0).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.day] }),
+    index('playtime_day').on(t.day),
+    check('playtime_nonnegative', sql`${t.missions} >= 0 and ${t.headquarters} >= 0`),
+  ],
+);

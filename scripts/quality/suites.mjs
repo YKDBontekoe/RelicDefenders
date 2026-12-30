@@ -10,6 +10,7 @@ const services = new Set([
   'tests/progress.community.test.ts',
   'tests/progress.postgres.test.ts',
   'tests/progress.recovery.test.ts',
+  'tests/playtime.postgres.test.ts',
   'tests/rankings.postgres.test.ts',
 ]);
 

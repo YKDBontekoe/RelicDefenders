@@ -30,9 +30,10 @@ import {
 } from '../../packages/progression';
 import type { Mission } from '../../packages/sim';
 import { liveMission } from './mission';
-import { inputSchema, actionSchema, type Reward, type Snapshot } from '../../packages/sim/types';
+import { inputSchema, actionSchema, type Input, type Reward, type Snapshot } from '../../packages/sim/types';
 import { metrics } from './metrics';
 import { startFixedSteps } from './timestep';
+import { stirs, idleAfterMs } from './playtime';
 import { allowed, content, readySeconds, reconnectGraceMs } from './config';
 
 export { active, rooms } from './registry';
@@ -70,6 +71,7 @@ export class Siege extends Room {
   private previousStep = 0;
   private stopSteps?: () => void;
   private phaseEnded = false;
+  private timedAt = Date.now();
   private disposed = false;
   private starting = Date.now();
   private closeAt?: number;
@@ -265,12 +267,14 @@ export class Siege extends Room {
     receive('i', (c, data) => {
       const r = inputSchema.safeParse(data);
       if (!r.success || this.transitioning || !this.sim.input(this.player(c), r.data)) metrics.rejected++;
+      else this.stir(this.player(c), r.data);
     });
     receive('a', (c, data) => {
       const r = actionSchema.safeParse(data);
       if (!r.success || this.transitioning) return this.reject(c, 'Invalid command.');
       if (this.game.draining() && this.sim.beforeFirstWave && r.data.type === 'ready')
         return this.reject(c, 'Update pending. Return to headquarters or camp.');
+      this.stir(this.player(c));
       const error = this.sim.action(this.player(c), r.data);
       if (error) return this.reject(c, error);
       this.settle();
@@ -419,6 +423,7 @@ export class Siege extends Room {
         pending: 0,
         dirty: true,
         receipts: [],
+        stirred: 0,
       };
       member.client = c;
       member.expires = Infinity;
@@ -427,6 +432,7 @@ export class Siege extends Room {
       member.dirty = true;
       member.previous = undefined;
       member.lastResync = undefined;
+      member.stirred = Date.now();
       c.userData = id;
       this.members.set(id, member);
       this.diagnostics.join(c, options.authId, !!old);
@@ -680,6 +686,26 @@ export class Siege extends Room {
       count: reward.loot.length,
     });
   }
+  private stir(id: string, input?: Input) {
+    const m = this.members.get(id);
+    if (!m) return;
+    if (input) {
+      const look = input.yaw + '/' + input.pitch;
+      if (look === m.look && !stirs(input)) return;
+      m.look = look;
+    }
+    m.stirred = Date.now();
+  }
+  /** Credit connected, active seats about once a second. Results, a solo pause and idling do not count. */
+  private countPlaytime(now: number) {
+    const elapsed = now - this.timedAt;
+    if (elapsed >= 0 && elapsed < 1000) return;
+    this.timedAt = now;
+    if (this.phaseEnded || this.transitioning || this.last?.paused) return;
+    const place = this.host.config.mode === ModeId.Headquarters ? 'headquarters' : 'missions';
+    for (const [id, m] of this.members)
+      if (m.client && now - m.stirred < idleAfterMs) this.game.playtime?.add(id, place, elapsed, now);
+  }
   updateMaintenance(now = Date.now()) {
     if (this.disposed) return;
     const draining = this.game.draining();
@@ -715,6 +741,7 @@ export class Siege extends Room {
   private runTick(tick: number) {
     const now = Date.now();
     if (this.disposed) return;
+    this.countPlaytime(now);
     this.updateMaintenance(now);
     if (this.canClose(now)) {
       this.disposed = true;

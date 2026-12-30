@@ -27,6 +27,7 @@ const levels = {
   journal_deferred: 'ERROR',
   apply_deferred: 'ERROR',
   delivery_error: 'ERROR',
+  playtime_error: 'ERROR',
   startup_error: 'FATAL',
   shutdown_error: 'FATAL',
   shutdown_timeout: 'FATAL',

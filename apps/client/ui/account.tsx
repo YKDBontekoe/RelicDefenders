@@ -1,7 +1,7 @@
 import { Dialog } from './common/dialog';
 import { batch } from '@preact/signals';
 import { useState } from 'preact/hooks';
-import { Clock, Copy, Globe2, LogOut, ShieldCheck, Trophy, Link2, KeyRound } from 'lucide-preact';
+import { Clock, Copy, Globe2, Hourglass, LogOut, ShieldCheck, Trophy, Link2, KeyRound } from 'lucide-preact';
 import { startChoice } from '../../../packages/contracts';
 import type { Realm } from '../../../packages/progression';
 import {
@@ -163,6 +163,26 @@ function signOut() {
       }),
   );
 }
+function ProfileLinks({ code }: { code: string }) {
+  return (
+    <>
+      <div class="row between">
+        <span>Friend code</span>
+        <Button onClick={() => void copy(code)}>
+          <Copy />
+          {code}
+        </Button>
+      </div>
+      <div class="row between">
+        <span>Playtime</span>
+        <Button onClick={() => go('playtime')}>
+          <Hourglass />
+          View playtime
+        </Button>
+      </div>
+    </>
+  );
+}
 export function Account() {
   const u = user.value,
     p = profile.value;
@@ -230,13 +250,7 @@ export function Account() {
                   Save name
                 </Button>
               </form>
-              <div class="row between">
-                <span>Friend code</span>
-                <Button onClick={() => void copy(p.code)}>
-                  <Copy />
-                  {p.code}
-                </Button>
-              </div>
+              <ProfileLinks code={p.code} />
               <Rule />
             </>
           )}
