@@ -6,6 +6,16 @@ import { ClassId, ElementId } from './ids';
 export type Surface = 'ground' | 'wall' | 'ceiling';
 /** Horizontal clearance required for a mortar shot, in world metres. */
 export const mortarDeadZone = 3.8;
+/** Downward acceleration of a lobbed shell in metres per second squared, matching a falling hero. */
+const shellGravity = 24;
+/** Seconds a mortar shell stays in the air. Longer shots climb higher and hang longer. */
+export function mortarFlight(metres: number) {
+  return Math.sqrt((8 * (1.5 + 0.12 * metres)) / shellGravity);
+}
+/** Peak height in metres above the straight line for a shell that flies for this many seconds. */
+export function shellLoft(seconds: number) {
+  return (shellGravity * seconds * seconds) / 8;
+}
 /**
  * Base stats indexed by defense kind. Cost is mana, interval is ticks, range and radius are metres,
  * and the targeting arc is in degrees.

@@ -104,6 +104,12 @@ Fix the run ID, seed, day, roster order and input schedule to replay a scenario.
 
 Use the [ready tests](../tests/sim.ready.test.ts) for vote changes, countdowns and post-match transitions. The [cooperative defense tests](../tests/sim.coop.test.ts) cover payer and builder permissions, stale upgrades and disconnections. Use the [state tests](../tests/sim.state.test.ts) to check compaction, Daily resolution and weapon timing. Use the [combat tests](../tests/sim.combat.test.ts) to isolate a hit, and the [encounter tests](../tests/sim.encounters.test.ts) to exercise warnings and boss phases. Compare [golden traces](Golden.md) before and after a refactor. Use `npm test` for full mission outcomes. For changes to delivery or rewards, build the client and run `npm run test:integration` with the [local services](CodeQuality.md).
 
+## Defense shots
+
+[Flight rules](../packages/sim/flight.ts) set how fast a defense's shot travels: 18 m/s for the Siege cannon, 40 m/s for the Ballista and 50 m/s for the Bolt turret. A Mortar shell hangs for 0.8 to 1.2 seconds across its base range and climbs higher on longer shots. Damage is dealt on arrival. Each shot aims where a walking foe will be, following its lane around bends and stopping at the Heartstone. A Mortar aims up to 3.5 metres behind that point so the blast still catches its target and covers the pack behind.
+
+The cannonball is a server projectile. It flies level and bursts on the first foe, hazard or wall in its way. Bolts and mortar shells are timed effects, so a battery of turrets adds no projectile traffic. A bolt whose target dies first strikes a foe within 2 metres of its landing point or is lost. Beams, lightning, drones, flame and the short drop of the Ceiling volley still land at once.
+
 ## Movement handling
 
 The `handling` values in [move.ts](../packages/sim/move.ts) set how a hero speeds up, coasts and carries momentum. The server and local prediction share them, so change them in one place and rebuild both.

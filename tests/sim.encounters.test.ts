@@ -491,6 +491,8 @@ void test('grid snapping follows inclined floors and wall-mounted turrets fire o
     a.world.phase = 'combat';
     a.world.tick = 10;
     runDefenses(a);
+    assert.equal(e.view.hp, e.view.maxHp, 'the bolt is still in the air');
+    tick(a, 4, false);
     assert.ok(e.view.hp < e.view.maxHp);
     const ramp = a.scene.solids.find((s) => s.approach === 'steps')!;
     const z = Math.floor(ramp.z) + 0.23;

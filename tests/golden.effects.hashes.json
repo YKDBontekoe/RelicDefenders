@@ -4,8 +4,8 @@
     "wire": "57070f41a055ceb4e3a8833fdbfcaa701c370ab4f63629427c8d11be89ee252b"
   },
   "complete indoor siege": {
-    "gameplay": "410d4fbd900701d009da0bea1168150c81d7a81f68ac92ffd8cb91dc67821f0f",
-    "wire": "1181f8bee52e632d2b80f7685e7072cbc89a7f793d0f0255f80e89f49cf2c935"
+    "gameplay": "0d58a535e2217a68da69c3efa84319176c15d0fac4b9c0b0764aef0c7464635d",
+    "wire": "f284fa575e8b05b057fce7c5b75836c80ac8b618f458814f7c209c83e8dceeed"
   },
   "spells 0": {
     "gameplay": "4d5d1e28e243548cec54eeaa6fe7fc39b736cde17bbcff8a4cdf0c95728f63cb",
@@ -92,12 +92,12 @@
     "wire": "7eb747d898fd49dfb5c2e144d294f1e2f945a4950f6495270e3c5545ef64a363"
   },
   "defense 2": {
-    "gameplay": "29a9fb7d288e7db1497cd5e73667457bb3d92f3a437f32dc9227ac7c032b1bc0",
-    "wire": "9d1c29d87276e2a7c11d2316b30c61cc3f4c3c76a92f9e41353000d7379bdc23"
+    "gameplay": "6083e6d37d618681ec820988685d5a901205ba206dcfe557be99f277b7d5e822",
+    "wire": "534199c54b40dceed9adf59ef17b2400f2bc262dbbf99860fdcd339e2574810c"
   },
   "defense 10": {
-    "gameplay": "64a27260832de111fcb5846c53c3a509774c7f0dd953c0b301e6c9656cd76fda",
-    "wire": "7523c92aba8d8063f30d8836823c6fcf793f4f1bc08820115c3380f819beb9ac"
+    "gameplay": "3c7e908a6d61f67a7fa51d0e6f2a5dfdd4a4589cc97c0b1ad855a455c20b1500",
+    "wire": "48cf70f9f024d2f425a42997707eae97fdf61e779fe9c89d2226b0532de35e54"
   },
   "weapon 1": {
     "gameplay": "d02059ce2da3b925733e504d46d34394fcb0aaa4a6c0661545f7c0a6987d576b",
@@ -134,5 +134,13 @@
   "weapon 14": {
     "gameplay": "d774bf9b24b2031762463516bcdf07d357b6f6089523f0abb093039c8afcc332",
     "wire": "a3d75ea4083bdf2945ecc4badab4d32a2ad3e3623ed08740917c714a8c214d1e"
+  },
+  "defense 8": {
+    "gameplay": "ab8cb6959134846a9340148a1e8689fc87c28be9ea1a1d015b9947f70ca209d3",
+    "wire": "2a474fd7cfd0c255a0767869ec822cd2e0ccc6c79bf5b0195fa36d7359bbea9b"
+  },
+  "defense 12": {
+    "gameplay": "5180a32669a3650b539acee57055693d069f62a1a087c99303aac66017a8124a",
+    "wire": "0eacf16fd659a1747e31adbcf99ff845323cd54eb74b12c0a82dc8501786c666"
   }
 }

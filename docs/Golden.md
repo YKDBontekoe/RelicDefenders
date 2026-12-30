@@ -31,6 +31,10 @@ The six creation fixtures now include a zero Crown Shard balance and the first e
 
 Heroes now [carry speed](Simulation.md#movement-handling) out of stops, slides and dodges. Compared with `67e19ae`, only the complete Indoor siege changed. Its first difference is sample 608, where the hero released the stick and coasted instead of stopping. The aim and hit positions follow from that. The scripted siege still ends in victory. Both of its digests in the [effects list](../tests/golden.effects.hashes.json) were recorded again. Every other trace is unchanged.
 
+## Defense shots in flight
+
+Siege cannon, Ballista, Bolt turret and Mortar shots now [take time to arrive](Simulation.md#defense-shots). Compared with `1a80abc`, defenses 2, 8, 10 and 12 and the complete Indoor siege changed. Their damage lands later and the cannon adds a projectile. The scripted siege still ends in victory. The [effects list](../tests/golden.effects.hashes.json) records new digests for these five. Every other trace is unchanged.
+
 ## Inspecting a difference
 
 The [digest list](../tests/golden.hashes.json) starts at revision `445bb96`. Each scenario streams JSON arrays followed by a newline into SHA-256. Serialize in the original order, before the next step can mutate a view. Changing field order can change a digest even if the numeric values are equal.

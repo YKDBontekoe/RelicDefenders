@@ -540,8 +540,11 @@ export function runEnemies(a: Arena) {
     if (a.world.carrier === e.view.id) checkCarrier(a, e);
     ageEnemy(a, e);
     if (e.view.hp <= 0) continue;
-    if (!a.training) think(a, e, heroes, blockers);
-    else {
+    if (!a.training) {
+      const { x, z } = e.view;
+      think(a, e, heroes, blockers);
+      e.step = { x: e.view.x - x, z: e.view.z - z };
+    } else {
       e.view.hidden = false;
       if (a.tick % 180 === 0) e.view.hp = e.view.maxHp;
     }
