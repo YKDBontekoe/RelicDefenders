@@ -748,7 +748,7 @@ class HeroRig {
         lean + 0.43 * this.equipment.casting + (a.celebration === 2 ? 0.35 * cheer : 0),
         fall
           ? 0.271
-          : -0.11 * bank -
+          : -0.16 * bank -
               0.31 * across * dash +
               0.204 * across * slide +
               this.steps.bearing.roll -

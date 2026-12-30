@@ -1,1 +1,1 @@
-Movement now carries momentum. Steer your slides, jump out of them to leap further and run on from a dodge. Early jump and dodge presses count too.
+Moving feels livelier. Slides speed up downhill, landings have weight, the camera reacts to speed, and your jumps, slides and dodges have their own sounds.

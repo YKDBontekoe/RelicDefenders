@@ -43,7 +43,7 @@
   "sources": [
     {
       "path": "apps/client/render/actors/actors.ts",
-      "sha256": "2b95b89e5007f8ff3f8e4a76102f4bb102c2bcbf8d6ddaf923f036a860f6702f"
+      "sha256": "9ad0ed042e521935d0705a92f00734f21590f17bc40e4ab5dc948339c42867ac"
     },
     {
       "path": "apps/client/render/actors/arms.ts",
@@ -207,7 +207,7 @@
     },
     {
       "path": "apps/client/render/core/camera.ts",
-      "sha256": "8c9ae680a254aeb00dabff6de31b8f480c232876ec01c1a077609055a7f688ce"
+      "sha256": "94fdb8cdfb75a24241eeda8dc14865bf4f5669b3d26d9f91d3ee4ecfa931d900"
     },
     {
       "path": "apps/client/render/core/combat-budget.ts",
@@ -215,7 +215,7 @@
     },
     {
       "path": "apps/client/render/core/combat-feedback.ts",
-      "sha256": "efa274f82d79a3c4dba29ba252cfaf3dec9d7a2f668604b54cea93275b016231"
+      "sha256": "ff8023e787e2eb4eeaeeb635c7ca3d979e03d18dbcf9d606e370c99a33e46ea1"
     },
     {
       "path": "apps/client/render/core/combat-motion.ts",
@@ -251,7 +251,7 @@
     },
     {
       "path": "apps/client/render/core/effects.ts",
-      "sha256": "e12757e0eb96e5402140a471cd6d8e9cfc03665c24efbebce5ce77ad013452f9"
+      "sha256": "7fb0cbd7e550fb341db07125bfd5f4a9a60e6cd09098029ab063da55f993ac7c"
     },
     {
       "path": "apps/client/render/core/elemental.ts",
@@ -346,6 +346,10 @@
       "sha256": "8ae245d38a7b4352cc17f3f49ef66eb4719bcc353bf4f53716e285fa8df4db92"
     },
     {
+      "path": "apps/client/render/core/speedLens.ts",
+      "sha256": "2594c93df9ca078fe17b59a0b84935c625ff1be711bc8e0d3e8e0783c0dc616d"
+    },
+    {
       "path": "apps/client/render/core/spell-forms.ts",
       "sha256": "27da8e766e3b893d92a9bc9ba44927c83bd01a6350a50ce73790e9049675f773"
     },
@@ -355,7 +359,7 @@
     },
     {
       "path": "apps/client/render/core/surface-response.ts",
-      "sha256": "4d560965af9f4cd56ea49079df90c9c8ab6cc5871c0e6da224bb3ec77484c3f1"
+      "sha256": "425dd1234e18f32809a3176daa2c550941c5b2d5cdd24677f88588cf66283a0e"
     },
     {
       "path": "apps/client/render/core/terrain-shader.ts",
@@ -376,6 +380,10 @@
     {
       "path": "apps/client/render/core/vanguard.ts",
       "sha256": "782f63240a9edba827d4e22c404392f6c6b26de6e9f80fed9075013745fb9bf6"
+    },
+    {
+      "path": "apps/client/render/core/wake.ts",
+      "sha256": "d679feb4203ca5f02eebf876cd8f79abe15851a4a5ce3929beebaf2404dc380e"
     },
     {
       "path": "apps/client/render/core/weapon-impact.ts",
