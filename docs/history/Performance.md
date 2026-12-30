@@ -21,6 +21,22 @@ Menus and room connection libraries now [load after the title screen](../Client.
 
 The entry script fell from 390 to 221 KB gzip. The menus (114 KB) and connection libraries (59 KB) still download, in the background. Creating the renderer on a software adapter dominates the playable time, so a physical GPU should show different totals. No phone was measured.
 
+## Mission ground, 30 December 2026
+
+Entering a map, or changing a switch that reroutes a lane, builds the ground mesh synchronously on the main thread. The baseline is `2ef4374`. Both versions ran as minified esbuild bundles of `courtyard` in Node.js 24.24.0 on Linux x64, an Intel Xeon at 2.60 GHz with four cores available. Each value is the median of 22 builds across Campaign and Rift layouts, two seeds and four switch states. Two runs per version are shown. SHA-256 digests of every vertex, index and 2,000 sampled distances per layout matched on all maps, both detail levels and the four indoor arenas.
+
+| Ground, full detail | Before ms    | After ms     | Ratio |
+| ------------------- | ------------ | ------------ | ----: |
+| Emberfall Keep      | 82.5, 80.4   | 53.6, 54.0   |  1.5× |
+| Lantern Quarry      | 68.9, 68.9   | 38.8, 39.0   |  1.8× |
+| Galehook Isles      | 284.5, 302.3 | 140.9, 145.0 |  2.1× |
+| Hollow Observatory  | 291.1, 298.9 | 119.4, 122.6 |  2.4× |
+| Crown of Chains     | 393.9, 386.4 | 123.3, 129.3 |  3.1× |
+| Rift Nexus          | 433.8, 454.3 | 156.9, 165.2 |  2.8× |
+| Headquarters        | 27.0, 26.9   | 24.0, 25.1   |  1.1× |
+
+The [scene benchmark](../../tests/client.scene-bench.ts) adds every other model needed for a first frame. An eight-seat Rift Nexus Raid went from 845, 814 and 793 ms to 458, 447 and 473 ms with 25, 100 and 200 enemies, running the TypeScript sources through tsx. Steady frame medians moved by less than the variation between runs. These are single runs on a server CPU without a browser, GPU upload or HUD. They show relative cost, not loading time on a player's device.
+
 ## Software WebGPU comparison, 29 December 2026
 
 The [browser workload](../../tests/browser.bench.ts) ran on the same Linux x64 host with four CPU cores available, an Intel Xeon Platinum 8370C at 2.80 GHz, Node.js 24.22.3 and Chrome 159.0.8154.112. There was no hardware graphics adapter. Both builds used Google SwiftShader, the same low effects and single-sample settings, a 1280 × 720 viewport and 640 × 360 backing resolution. The baseline was `6fe5748`, content `112ae58afc6ea4f83a24` with protocol 7. The development build used `ceaa4707d9ef543041e6` with protocol 8. This trial used Normal before the higher difficulty adjustments. Normal retained the same 2.5× troop count.
