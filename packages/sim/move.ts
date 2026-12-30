@@ -44,15 +44,38 @@ export function bodyAt(p: Point): Body {
 /** Copy only the movement state of a body, detached from the player it came from. */
 export function bodyOf(b: Body): Body {
   const { x, y, z, yaw, pitch, vx, vy, vz, grounded, jumps } = b;
-  const { dodges, dodgeTicks, slideTicks, skillTicks, recharge, held, flip } = b;
+  const { dodges, dodgeTicks, slideTicks, skillTicks, recharge, held, flip, early } = b;
   return {
     ...{ x, y, z, yaw, pitch, vx, vy, vz, grounded, jumps },
     ...{ dodges, dodgeTicks, slideTicks, skillTicks, recharge, held },
     ...(flip ? { flip: { ...flip } } : {}),
+    ...(early ? { early: { ...early } } : {}),
   };
 }
 const radius = 0.41;
 const height = 1.77;
+
+/**
+ * Handling, tuned by feel. Speeds are metres per second. The remaining values are fractions applied
+ * each tick, except for the slide turn in radians and the early press window in ticks.
+ */
+export const handling = {
+  /** Steering towards the stick, up to normal speed. */
+  ground: 0.68,
+  air: 0.27,
+  /** Slowing down with the stick released. Aiming keeps the firm ground response. */
+  coastGround: 0.45,
+  coastAir: 0.1,
+  /** Extra speed kept after a dodge, slide or air dash. It never exceeds the slide speed. */
+  carryGround: 0.8,
+  carryAir: 0.95,
+  slideSpeed: 14,
+  slideKeep: 0.965,
+  slideTurn: 0.07,
+  slideTicks: 17,
+  /** How long a jump, dodge or slide pressed too soon waits for its chance. */
+  early: 5,
+};
 
 interface MovementObjects {
   world: Pick<Snapshot, 'towers' | 'objectives' | 'enemies'> & Partial<Pick<Snapshot, 'tick'>>;
@@ -133,6 +156,8 @@ function translate(
       b.vy = 0;
       b.grounded = true;
       b.jumps = 0;
+      // The press that caught the ledge must not also hop off it.
+      delete b.early;
       continue;
     }
     if (s.kind === 'ramp' && rise < 0.6 && b.grounded) continue;
@@ -248,6 +273,42 @@ export function heldButtons(frame: Input, active: Mobility | undefined) {
   );
 }
 
+/** Remember the latest jump, dodge or slide that arrived a moment too soon. */
+function rememberPress(b: Body, pressed: number) {
+  const press = pressed & 7;
+  if (press) b.early = { press, ticks: handling.early };
+  else if (b.early && --b.early.ticks <= 0) delete b.early;
+  return b.early?.press ?? 0;
+}
+
+/** Turn a slide towards the stick without changing its speed. */
+function steerSlide(b: Body, dx: number, dz: number) {
+  b.vx *= handling.slideKeep;
+  b.vz *= handling.slideKeep;
+  if (!dx && !dz) return;
+  const gap = Math.atan2(dx * b.vz - dz * b.vx, dx * b.vx + dz * b.vz);
+  const turn = clamp(gap, -handling.slideTurn, handling.slideTurn);
+  const { vx, vz } = b;
+  b.vx = vx * Math.cos(turn) + vz * Math.sin(turn);
+  b.vz = vz * Math.cos(turn) - vx * Math.sin(turn);
+}
+
+/** Steer on foot or in the air. Speed above the normal pace fades instead of vanishing. */
+function steer(b: Body, dx: number, dz: number, speed: number, aim: boolean) {
+  const moving = dx !== 0 || dz !== 0;
+  const firm = aim && b.grounded;
+  let response = b.grounded ? handling.ground : handling.air;
+  if (!moving && !firm) response = b.grounded ? handling.coastGround : handling.coastAir;
+  if (moving && !firm) {
+    // Count only speed along the stick, so a reversal never feels slippery.
+    const along = Math.min(b.vx * dx + b.vz * dz, handling.slideSpeed);
+    const keep = b.grounded ? handling.carryGround : handling.carryAir;
+    if (along > speed) speed += (along - speed) * keep;
+  }
+  b.vx += (dx * speed - b.vx) * response;
+  b.vz += (dz * speed - b.vz) * response;
+}
+
 /**
  * Shared fixed step, exactly 1/30 second. World time stamps visual events only.
  * The server computes identical motion and checks weapons against the Rapier proxies.
@@ -277,13 +338,18 @@ export function move(
     b.dodges++;
     b.recharge = b.dodges === 2 ? 0 : Math.ceil(82 / clamp(1 + (stats.dodge || 0) / 100, 0.45, 3));
   }
-  if (pressed & 1 && (b.grounded || b.jumps < 2)) takeOff(b, frame, stats, objects);
+  const wanted = rememberPress(b, pressed);
+  if (wanted & 1 && (b.grounded || b.jumps < 2)) {
+    takeOff(b, frame, stats, objects);
+    delete b.early;
+  }
   const wading = b.grounded && b.y < 0.23 && waterAt(scene, b.x, b.z);
   const speed =
     (wading ? 0.62 : 1) *
     (frame.sprint ? 9.8 : frame.aim ? 4.6 : 6.7) *
     clamp(1 + (stats.move || 0) / 100, 0.2, 2.4);
-  if (pressed & 2 && b.dodges > 0 && b.dodgeTicks === 0) {
+  if (wanted & 2 && b.dodges > 0 && b.dodgeTicks === 0) {
+    delete b.early;
     b.dodges--;
     if (!b.recharge) b.recharge = Math.ceil(82 / clamp(1 + (stats.dodge || 0) / 100, 0.45, 3));
     b.dodgeTicks = 8;
@@ -291,19 +357,16 @@ export function move(
     b.vx = (dx || dz ? dx : forward.x) * 18.5;
     b.vz = (dx || dz ? dz : forward.z) * 18.5;
     if (!b.grounded) b.vy = Math.max(0, b.vy);
-  } else if (pressed & 4 && b.grounded && !b.dodgeTicks && !b.slideTicks) {
-    b.slideTicks = 17;
-    b.vx = (dx || dz ? dx : forward.x) * 14;
-    b.vz = (dx || dz ? dz : forward.z) * 14;
+  } else if (wanted & 4 && b.grounded && !b.dodgeTicks && !b.slideTicks) {
+    delete b.early;
+    b.slideTicks = handling.slideTicks;
+    // A hero already faster than a slide must not brake to start one.
+    const pace = Math.max(handling.slideSpeed, speed);
+    b.vx = (dx || dz ? dx : forward.x) * pace;
+    b.vz = (dx || dz ? dz : forward.z) * pace;
   }
-  if (!b.dodgeTicks && b.slideTicks) {
-    b.vx *= 0.956;
-    b.vz *= 0.956;
-  } else if (!b.dodgeTicks) {
-    const response = b.grounded ? 0.68 : 0.27;
-    b.vx += (dx * speed - b.vx) * response;
-    b.vz += (dz * speed - b.vz) * response;
-  }
+  if (!b.dodgeTicks && b.slideTicks) steerSlide(b, dx, dz);
+  else if (!b.dodgeTicks) steer(b, dx, dz, speed, !!frame.aim);
 
   // Expose the result of the existing sweep without adding another raycast.
   let used: Mobility | { skill: 'grapple'; anchor: Point } | undefined;

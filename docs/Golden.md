@@ -27,6 +27,10 @@ The [protocol 9 differences](../tests/golden.protocol-9.hashes.json) cover twelv
 
 The six creation fixtures now include a zero Crown Shard balance and the first eight personal stock items. Allocating those item IDs changes later deterministic UUIDs in the two trade fixtures. All other traces still check the earlier baselines. The final seal outcome keeps its numeric ID and uses the name Exalted. The currency list appends Crown Shards. [Legacy loot previews](../tests/progress.economy.test.ts) separately check 512 rolls against the older build.
 
+## Softer movement
+
+Heroes now [carry speed](Simulation.md#movement-handling) out of stops, slides and dodges. Compared with `67e19ae`, only the complete Indoor siege changed. Its first difference is sample 608, where the hero released the stick and coasted instead of stopping. The aim and hit positions follow from that. The scripted siege still ends in victory. Both of its digests in the [effects list](../tests/golden.effects.hashes.json) were recorded again. Every other trace is unchanged.
+
 ## Inspecting a difference
 
 The [digest list](../tests/golden.hashes.json) starts at revision `445bb96`. Each scenario streams JSON arrays followed by a newline into SHA-256. Serialize in the original order, before the next step can mutate a view. Changing field order can change a digest even if the numeric values are equal.
