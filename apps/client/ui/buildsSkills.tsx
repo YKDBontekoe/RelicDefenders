@@ -1,16 +1,29 @@
 import { useMemo, useState } from 'preact/hooks';
-import { ChevronLeft, ChevronRight, ChevronsUpDown, Minus, Plus, RotateCcw, Search, X } from 'lucide-preact';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
+  Minus,
+  Plus,
+  RotateCcw,
+  Search,
+  Waypoints,
+  X,
+} from 'lucide-preact';
 import { weapons, abilities, defenses } from '../../../packages/content';
 import {
   buildHero,
   masteryRequired,
   proficiency,
   resetUnavailable,
+  pointRules,
+  pointSources,
+  skillBudget,
   skillCost,
   skillDelta,
-  skillPoints,
   skillPreview,
   skillTree,
+  treeCost,
   unlocked,
   type Hero,
   type Skill,
@@ -24,8 +37,10 @@ import {
   findSkills,
   layoutSkills,
   pathBonuses,
+  planPath,
   planSkill,
   type Branch,
+  type PathPlan,
   type Star,
 } from './skillPaths';
 import { SkillEffect, SkillPrice, points } from './skillDetails';
@@ -77,6 +92,77 @@ function Assign({ h, b }: { h: Hero; b: Branch }) {
     </div>
   );
 }
+function PointTotal({ cost, total, full }: { cost: number; total: number; full: number }) {
+  return (
+    <>
+      <h3>
+        {total - cost} / {total} points left
+      </h3>
+      <Bar val={total - cost} max={total} color="gold" />
+      <small>
+        Tree {(Math.floor((cost / full) * 1000) / 10).toFixed(1)}% complete · {cost} /{' '}
+        {full.toLocaleString('en-US')} points
+      </small>
+    </>
+  );
+}
+function LearnPath({ path, learn }: { path: PathPlan; learn: (skills: number[]) => void }) {
+  if (path.count < 2) return null;
+  return (
+    <Button onClick={() => learn(path.next)}>
+      <Waypoints />
+      Learn path · {points(path.price)}
+    </Button>
+  );
+}
+function Sources({ h }: { h: Hero }) {
+  const p = me();
+  const { level, milestones, prestige, mastery, veteran } = pointSources(p, h);
+  const next = (Math.floor(h.level / pointRules.milestoneLevels) + 1) * pointRules.milestoneLevels;
+  const rows: [string, number, string][] = [
+    ['Hero level', level, h.level < 100 ? '1 point per level' : 'Complete'],
+    ['Milestones', milestones, h.level < 100 ? pointRules.milestone + ' more at level ' + next : 'Complete'],
+    ['Prestige', prestige, pointRules.prestige + ' points per rank, kept for good'],
+    [
+      'Account mastery',
+      mastery,
+      veteran ? pointRules.mastery + ' points per rank' : 'Counts from level 100 onward',
+    ],
+  ];
+  return (
+    <details class="pointSources">
+      <summary tabIndex={0}>How to earn points</summary>
+      <div class="stack tight">
+        {rows.map(([name, amount, hint]) => (
+          <div class="row">
+            <span class="grow">
+              <b>{name}</b>
+              <small>{hint}</small>
+            </span>
+            <b class="honey">{amount}</b>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+function Mastery() {
+  const p = me();
+  return (
+    <details>
+      <summary tabIndex={0}>Account mastery · {p.mastery}</summary>
+      <div class="stack tight">
+        <small>
+          {p.masteryXp} / {masteryRequired} XP
+        </small>
+        <Bar val={p.masteryXp} max={masteryRequired} />
+        <small>
+          +{Math.min(10, p.mastery * 0.25)}% health, weapon and defense damage. Bonus caps at mastery 40.
+        </small>
+      </div>
+    </details>
+  );
+}
 function SkillEditor({ hero: h }: { hero: Hero }) {
   const p = me(),
     entry = useSource();
@@ -104,11 +190,11 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
   };
   const step = (by: number) =>
     jump(matches[((current < 0 && by < 0 ? 0 : current) + by + matches.length) % matches.length]);
-  const plan = planSkill(h, draft, n);
+  const total = skillBudget(p, h);
+  const plan = planSkill(h, draft, n, total);
   const { active, next, delta, price, shortfall, extra } = plan;
-  const validation = skillPreview(h, next);
-  const cost = skillCost(draft),
-    total = skillPoints(h);
+  const validation = skillPreview(h, next, total);
+  const cost = skillCost(draft);
   const revision = skillDelta(h.skills, draft);
   const changed = revision.gain.length + revision.loss.length > 0;
   const preview = { ...h, skills: draft, abilities: [...h.abilities], defenses: [...h.defenses] };
@@ -216,6 +302,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
           hero={h}
           map={map}
           draft={draft}
+          points={total}
           selected={selected}
           select={pick}
           focus={focus}
@@ -229,10 +316,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
       <Panel class="skillInspector">
         <div class="pointHeader">
           <div class="grow">
-            <h3>
-              {total - cost} / {total} points left
-            </h3>
-            <Bar val={total - cost} max={total} color="gold" />
+            <PointTotal cost={cost} total={total} full={treeCost(h.classId)} />
           </div>
           <IconButton title="Discard pending changes" disabled={!changed} onClick={() => setDraft(h.skills)}>
             <RotateCcw />
@@ -294,6 +378,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
               </small>
             )}
             {learn('fullAction')}
+            <LearnPath path={planPath(h, draft, b, total)} learn={setDraft} />
           </div>
           {b.tree === 'shared' || b.tree === 'class' ? null : (
             <div class="stack tight">
@@ -342,19 +427,8 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
             </details>
           )}
           {!!draft.length && refund('compactAction')}
-          <details>
-            <summary tabIndex={0}>Account mastery · {p.mastery}</summary>
-            <div class="stack tight">
-              <small>
-                {p.masteryXp} / {masteryRequired} XP
-              </small>
-              <Bar val={p.masteryXp} max={masteryRequired} />
-              <small>
-                +{Math.min(10, p.mastery * 0.25)}% health, weapon and defense damage. Bonus caps at mastery
-                40.
-              </small>
-            </div>
-          </details>
+          <Sources h={h} />
+          <Mastery />
         </div>
         <div class="row">
           {learn('compactAction')}
@@ -362,7 +436,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
           <Button
             class="grow"
             accent="gold"
-            disabled={working.value || !changed || !!skillPreview(h, draft)}
+            disabled={working.value || !changed || !!skillPreview(h, draft, total)}
             onClick={commit}
           >
             Apply skills

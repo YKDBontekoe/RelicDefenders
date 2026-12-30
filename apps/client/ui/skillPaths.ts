@@ -6,7 +6,6 @@ import {
   refundSkill,
   skillCost,
   skillDelta,
-  skillPoints,
   skillRoute,
   skillWeb,
   statNames,
@@ -178,17 +177,30 @@ export function findSkills(map: SkillMap, text: string) {
 
 // The tooltip and the Learn button quote the same draft, including points
 // already planned and any credit for replacing an exclusive keystone.
-export function planSkill(hero: Hero, draft: number[], node: Skill) {
+export function planSkill(hero: Hero, draft: number[], node: Skill, points: number) {
   const active = draft.includes(node.id);
   const next = active ? refundSkill(hero, draft, node) : skillRoute(hero, draft, node);
   const delta = skillDelta(draft, next);
   const extra = (active ? delta.loss : delta.gain).filter((v) => v.id !== node.id);
   const cost = skillCost(next);
   const price = cost - skillCost(draft);
-  const shortfall = Math.max(0, cost - skillPoints(hero));
+  const shortfall = Math.max(0, cost - points);
   return { active, next, delta, extra, price, shortfall };
 }
 export type SkillPlan = ReturnType<typeof planSkill>;
+
+// Fill in a path as far as the points allow. Keystones exclude each other, so
+// that choice stays with the player.
+export function planPath(hero: Hero, draft: number[], { nodes }: Branch, points: number) {
+  let next = draft;
+  for (const node of nodes) {
+    if (node.excludes?.length || next.includes(node.id)) continue;
+    const route = skillRoute(hero, next, node);
+    if (skillCost(route) <= points) next = route;
+  }
+  return { next, count: next.length - draft.length, price: skillCost(next) - skillCost(draft) };
+}
+export type PathPlan = ReturnType<typeof planPath>;
 
 export function pathBonuses(nodes: Skill[]) {
   const total = addStats({}, ...nodes.map((n) => n.stats));

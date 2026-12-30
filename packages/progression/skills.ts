@@ -1,7 +1,7 @@
 import { WeaponId, ElementId, AbilityId } from '../content/ids';
 import { ultimateFor, nativeTools, abilities, classes, defenses, elements, weapons } from '../content';
 import type { Mobility, Stat, Stats } from '../sim/types';
-import type { Hero, Skill } from './types';
+import type { Hero, Profile, Skill } from './types';
 import { addStats, formatStats, statNames } from './catalog';
 
 /**
@@ -9,6 +9,7 @@ import { addStats, formatStats, statNames } from './catalog';
  * inserted into an existing partition. A branch splits after the root, rejoins,
  * then ends with mutually exclusive keystones. Values are additive percentages
  * except the explicitly counted utility procs. A tree can be respecced for free.
+ * A keystone is worth about four ordinary skills and costs as much.
  */
 const shared = {
   vigor: [
@@ -426,6 +427,7 @@ const points: Partial<Record<Stat, number>> = {
 function amount(stat: Stat, scale = 1): Stats {
   return { [stat]: Math.max(1, Math.round((points[stat] ?? 4) * scale)) };
 }
+const keystoneCost = 4;
 const branchParents = [[], [0], [0], [1], [2], [3, 4], [5], [5], [6], [7]];
 const studyParents = [[], [0], [0], [1], [2], [3, 4], [5], [5], [6], [7], [8], [9]];
 /**
@@ -518,7 +520,7 @@ function addBranch(
       branch,
       weapon,
       name: node.name ?? statNames[base] + (terminal ? ' mastery' : ''),
-      cost: terminal ? 2 : 1,
+      cost: terminal ? keystoneCost : 1,
       description: detail,
       parents: parents[i].map((p) => offset + p),
       excludes: terminal ? [offset + (i === n - 1 ? n - 2 : n - 1)] : [],
@@ -770,16 +772,48 @@ export function refundSkill(hero: Hero, from: number[], target: Skill) {
   return [...keep];
 }
 
-/** Total spendable skill points for the current hero level before subtracting selected nodes. */
-export const skillPoints = (hero: Hero) => 6 + Math.min(hero.level, 100) - 1;
+const treeCosts = webs.map(({ rings }) =>
+  rings.flat(2).reduce((sum, n) => sum + (n.excludes?.length ? n.cost / 2 : n.cost), 0),
+);
+/** Points for a full tree, which holds every skill except one keystone of each pair. */
+export const treeCost = (classId: number) => treeCosts[classId];
+/** Skill point awards. Every source is derived from saved progress, so no balance is stored. */
+export const pointRules = { start: 6, milestoneLevels: 10, milestone: 2, prestige: 10, mastery: 2 } as const;
+type Account = Pick<Profile, 'mastery'>;
+/**
+ * Splits a hero's points by source. Mastery points belong to heroes that have reached level 100.
+ * Prestige keeps them, so starting over never costs the long-term progress.
+ */
+export function pointSources(account: Account, hero: Hero) {
+  const level = Math.min(hero.level, 100);
+  const veteran = level === 100 || hero.prestige > 0;
+  return {
+    level: pointRules.start + level - 1,
+    milestones: Math.floor(level / pointRules.milestoneLevels) * pointRules.milestone,
+    prestige: hero.prestige * pointRules.prestige,
+    mastery: veteran ? account.mastery * pointRules.mastery : 0,
+    veteran,
+  };
+}
+/** Total skill points earned before subtracting selected nodes, up to the cost of a full tree. */
+export function skillPoints(account: Account, hero: Hero) {
+  const { level, milestones, prestige, mastery } = pointSources(account, hero);
+  return Math.min(treeCost(hero.classId), level + milestones + prestige + mastery);
+}
+/**
+ * Limit for editing the active build. A build learned under older prices stays whole and can be
+ * rearranged up to its present cost, but never grows until the hero has earned enough points.
+ */
+export const skillBudget = (account: Account, hero: Hero) =>
+  Math.max(skillPoints(account, hero), skillCost(hero.skills));
 /** Sums point costs, counting each supplied ID. An unknown node makes the cost infinite. */
 export const skillCost = (ids: number[]) =>
   ids.reduce((sum, id) => sum + (skillTree[id]?.cost ?? Infinity), 0);
 /**
- * Checks duplicates, class access, connectivity, exclusions and point budget. Returns the first
- * rejection or an empty string.
+ * Checks duplicates, class access, connectivity, exclusions and the supplied point budget. Returns
+ * the first rejection or an empty string.
  */
-export function skillPreview(hero: Hero, ids: number[]): string {
+export function skillPreview(hero: Hero, ids: number[], points: number): string {
   const { parents } = skillWeb(hero);
   const selected = new Set(ids);
   if (selected.size !== ids.length) return 'A skill may only be selected once.';
@@ -794,7 +828,7 @@ export function skillPreview(hero: Hero, ids: number[]): string {
     if (node.excludes?.some((p) => selected.has(p)))
       return 'Choose only one keystone in ' + node.branch + '.';
   }
-  if (skillCost(ids) > skillPoints(hero)) return 'Insufficient skill points.';
+  if (skillCost(ids) > points) return 'Insufficient skill points.';
   return '';
 }
 /**
@@ -835,4 +869,4 @@ export function skillDelta(previous: number[], next: number[]) {
 }
 /** Confirmation text enumerating what resets, what survives and what prestige awards. */
 export const prestigePreview =
-  'Reset this level 100 hero to level 1 and zero XP, refund all skills and restore native tools. Saved loadouts remain, but require enough points to apply. Keep equipped items, names, appearance, pets, mastery, proficiencies and all other progress. Gain one prestige rank and unlock the Sunfire skin.';
+  'Reset this level 100 hero to level 1 and zero XP, refund all skills and restore native tools. Saved loadouts remain, but require enough points to apply. Keep equipped items, names, appearance, pets, mastery and its skill points, proficiencies and all other progress. Gain one prestige rank, 10 permanent skill points for this hero and the Sunfire skin.';

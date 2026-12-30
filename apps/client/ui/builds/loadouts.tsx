@@ -1,4 +1,4 @@
-import { type Hero, skillPreview, skillCost } from '../../../../packages/progression';
+import { type Hero, skillPoints, skillPreview, skillCost } from '../../../../packages/progression';
 import { useState } from 'preact/hooks';
 import { me, act, working, ask } from '../../store';
 import { Button, Head, IconButton, Art } from '../common';
@@ -7,11 +7,8 @@ import { defenses } from '../../../../packages/content';
 
 export function Loadouts({ hero: h }: { hero: Hero }) {
   const [name, edit] = useState('');
-  const reserved = new Set(
-    me()
-      .items.filter((g) => g.location === 'escrow')
-      .map((g) => g.id),
-  );
+  const p = me();
+  const reserved = new Set(p.items.filter((g) => g.location === 'escrow').map((g) => g.id));
   const save = (i: number) =>
     void act(
       { type: 'loadout', op: 'save', hero: h.id, index: i, name: name.trim() || undefined },
@@ -44,7 +41,7 @@ export function Loadouts({ hero: h }: { hero: Hero }) {
       {h.loadouts.map((l, i) => {
         const issue = l.gear.some((id) => id && reserved.has(id))
           ? 'An item in this loadout is reserved for a listing or a trade.'
-          : skillPreview({ ...h, skills: l.skills }, l.skills);
+          : skillPreview({ ...h, skills: l.skills }, l.skills, skillPoints(p, h));
         return (
           <div class="buildBand stack" key={i}>
             <Head

@@ -4,7 +4,7 @@ import { classes } from '../content';
 import type { HeroBuild, Mobility, Stats, Tool } from '../sim/types';
 import { addStats, availableAppearance, fits, gearFinish, petGear, petSkills, sets, RoomId } from './catalog';
 import { bagSpace, bindEquipped, findById, itemStats, requireRule, resolvedElement } from './loot';
-import { skillPreview, skillTree, unlocked } from './skills';
+import { skillPoints, skillPreview, skillTree, unlocked } from './skills';
 import type { Hero, Inspection, Loadout, Pet, Profile } from './types';
 
 /** Hero XP spent to leave the current level. At level 100, settlement sends overflow to mastery. */
@@ -205,7 +205,7 @@ export function saveLoadout(h: Hero, index: number, name?: string) {
  * failure because earlier changes may already be applied.
  */
 export function restoreLoadout(p: Profile, h: Hero, loadout: Loadout) {
-  const problem = skillPreview({ ...h, skills: loadout.skills }, loadout.skills);
+  const problem = skillPreview({ ...h, skills: loadout.skills }, loadout.skills, skillPoints(p, h));
   requireRule(!problem, problem);
   h.skills = [...loadout.skills];
   h.defenses = [...loadout.defenses];

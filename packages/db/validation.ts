@@ -27,6 +27,7 @@ import {
 } from '../progression/catalog';
 import { classes, maps, weapons, pets, abilities, defenses } from '../content';
 import { categories, seals } from '../progression/merchant';
+import { skillTree } from '../progression/skills';
 import { z } from 'zod';
 import type { Action, SocialAction, Sense } from '../progression/types';
 const integer = (max: number, min = 0) => z.int().min(min).max(max);
@@ -179,7 +180,11 @@ const actions = {
   },
   skills: {
     station: 'portable',
-    schema: z.strictObject({ ...kind('skills'), hero: id, skills: z.array(integer(9999)).max(105) }),
+    schema: z.strictObject({
+      ...kind('skills'),
+      hero: id,
+      skills: z.array(integer(9999)).max(skillTree.length),
+    }),
   },
   tool: {
     station: 'portable',
