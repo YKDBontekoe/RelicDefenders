@@ -173,6 +173,18 @@ Choose **Play → Indoor siege** at camp. On a small screen, use **Choose activi
 
 The regional boss arrives on wave four. Each room has its own best time per difficulty. The region's loot table and favorite star apply inside and outside. Only a Campaign win advances the chapter sequence.
 
+### Daily rankings
+
+**Everyone faces the same Daily battlefield, so you can compare times.** Visit Orin Bell in the Trophy Hall and choose **Daily rankings**. You can also open it from **Challenges** at camp or from the Daily briefing on the world map.
+
+- **Pick a board.** Choose **Today** or **Yesterday**, a difficulty and a party size. Eternal and Seasonal have separate boards. Rift ranks appear once you have a time there or open the board from that rank.
+- **Set a time.** Win the Daily. Only combat counts, so take as long as you like to prepare. Try as often as you want. Each board keeps your fastest victory, and equal times share a place.
+- **Check your place.** **Friends** compares you with your friends. **Everyone** shows the fastest 50 and your own place below them. After a Daily victory, the mission report shows your best time and rank.
+
+The largest group during combat sets the party size, even if someone leaves early. A run that ends after 00:00 UTC counts for the day it started. Rankings award no gold or gear.
+
+Guests appear only to their friends. [Link your save](#keeping-your-save) to show your times under **Everyone**. Blocked players don't see each other's times.
+
 ## Keeping your loot
 
 **Only you can see and pick up your drops.** Everyone gets a separate roll, whoever lands the killing blow. Each boss drops three Rare or better items per defender. A signature is an extra item. The fifteenth eligible roll guarantees it if you missed the previous fourteen. Daily challenges repeat the battlefield, with fresh treasure every attempt.
@@ -294,7 +306,7 @@ Choose **Headquarters** at camp. If you disconnected from Headquarters, this but
 | Rune Laboratory  | Nox              | Craft, socket and fuse runes.                |
 | Training Grounds | Kael             | Practice against a chosen enemy.             |
 | Pet Sanctuary    | Pippa Moss       | Hatch eggs and assign companions.            |
-| Trophy Hall      | Orin Bell        | Pin challenges and claim rewards.            |
+| Trophy Hall      | Orin Bell        | Claim challenges and view Daily rankings.    |
 | Armory           | Sera Flint       | Compare equipment and manage builds.         |
 | Portal Chamber   | Vaelor           | Choose a destination.                        |
 | Marketplace      | Mira Goldleaf    | Buy supplies, list gear and bid on auctions. |

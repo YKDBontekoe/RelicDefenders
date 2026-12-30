@@ -36,6 +36,7 @@ export type Screen =
   | 'skills'
   | 'pets'
   | 'challenges'
+  | 'rankings'
   | 'fortress'
   | 'codex'
   | 'party'
@@ -58,6 +59,10 @@ export const inventoryItem = signal('');
 // Explicit shortcuts, including "All equipment" (0), temporarily override saved filters.
 export const storageFilter = signal<number | undefined>(undefined);
 export const codexTarget = signal('');
+/** Board to open on the next visit to Daily rankings. */
+export const rankingBoard = signal<{ day?: number; difficulty: number; party: number } | undefined>(
+  undefined,
+);
 export const previousRoom = signal<RoomInfo | undefined>(undefined);
 export const destination = signal<RunChoice>(startChoice());
 export const privacy = signal<Visibility>('private');

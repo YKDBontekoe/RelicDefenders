@@ -47,6 +47,8 @@ export const identities = pgTable(
       .notNull()
       .references(() => players.id),
     convertedTo: text('converted_to'),
+    /** Set once a registered login is confirmed. Guests stay off public rankings. */
+    linked: boolean('linked').default(false).notNull(),
     created: created(),
   },
   (t) => [
@@ -423,5 +425,32 @@ export const outbox = pgTable(
   (t) => [
     uniqueIndex('one_event').on(t.owner, t.realm, t.operation),
     index('pending_events').on(t.published),
+  ],
+);
+/**
+ * Each player's fastest Daily clear per UTC day, difficulty and party size. Written with the reward
+ * settlement, so a replayed checkpoint cannot add or change a result.
+ */
+export const dailyScores = pgTable(
+  'daily_scores',
+  {
+    ...scope(),
+    season: text('season').notNull(),
+    day: integer('day').notNull(),
+    difficulty: integer('difficulty').notNull(),
+    party: integer('party').notNull(),
+    seconds: integer('seconds').notNull(),
+    run: uuid('run_id')
+      .notNull()
+      .references(() => runs.id),
+    created: created(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.realm, t.season, t.day, t.difficulty, t.party] }),
+    index('daily_board').on(t.realm, t.season, t.day, t.difficulty, t.party, t.seconds),
+    index('daily_expiry').on(t.day),
+    check('daily_realm', sql`${t.realm} in ('eternal','seasonal')`),
+    check('daily_party', sql`${t.party} between 1 and 4`),
+    check('daily_seconds', sql`${t.seconds} > 0`),
   ],
 );

@@ -22,6 +22,7 @@ import {
 import type { Snapshot } from '../../../../packages/sim/types';
 import { Bar, RegionArt, fmt, timer } from '../common';
 import { CurrencyMark } from '../insignia';
+import { ReportRank } from '../rankings/standing';
 import { goal, resultText, tone } from './summary';
 import type { RunRewards } from './rewards';
 
@@ -114,6 +115,7 @@ export function Milestones({ rewards, s }: { rewards: RunRewards; s: Snapshot })
           Personal best <strong>{goal(entry)}</strong>
         </span>
       )}
+      <ReportRank entry={entry} />
       {!!lost && (
         <span class="warn">
           {fmt(lost)} unprotected {lost === 1 ? 'drop' : 'drops'} lost

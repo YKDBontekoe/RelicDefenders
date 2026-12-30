@@ -4,17 +4,24 @@ import * as db from './schema';
 import { authLock, ensureIdentity, type Database } from './storage';
 import { parseId } from './validation';
 
-/** Resolve an active login under the identity lock. Converted guests must sign in again. */
-export async function identify(database: Database, authId: string, name?: string) {
+async function markLinked(database: Database, authId: string) {
+  await database.update(db.identities).set({ linked: true }).where(eq(db.identities.authId, authId));
+}
+/** Resolve an active login under the identity lock. Converted guests must sign in again.
+ * Registered logins from before the linked flag gain it on their next visit. */
+export async function identify(database: Database, authId: string, name?: string, registered = false) {
   const [existing] = await database.select().from(db.identities).where(eq(db.identities.authId, authId));
   if (existing) {
     requireRule(!existing.convertedTo, 'Guest upgraded. Sign in with the linked account.');
+    if (registered && !existing.linked) await markLinked(database, authId);
     return existing.player;
   }
-  return database.transaction(async (tx) => {
+  const player = await database.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${authLock})`);
     return ensureIdentity(tx, authId, name);
   });
+  if (registered) await markLinked(database, authId);
+  return player;
 }
 /** Lock the active mapping and player together. Only the first tab to claim
  * a release receives a lower sequence, even across a guest conversion. */
@@ -59,7 +66,7 @@ export async function link(database: Database, guestAuth: string, newAuth: strin
     );
     const player = old?.player ?? (await ensureIdentity(tx, guestAuth));
     await tx.update(db.identities).set({ convertedTo: newAuth }).where(eq(db.identities.authId, guestAuth));
-    await tx.insert(db.identities).values({ authId: newAuth, player });
+    await tx.insert(db.identities).values({ authId: newAuth, player, linked: true });
     return player;
   });
 }

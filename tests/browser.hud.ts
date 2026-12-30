@@ -10,6 +10,7 @@ import { checkCodex } from './hud/codex';
 import { checkReconnect } from './hud/reconnect';
 import { checkDefenseUpgrades } from './hud/defenseUpgrades';
 import { checkRoomUpgrades } from './hud/roomUpgrades';
+import { checkRankings } from './hud/rankings';
 import { hudControls } from './hud/controls';
 import { checkEquipment } from './hud/equipment';
 import { chromeOptions, configureDebugGraphics } from './browser.chrome';
@@ -347,6 +348,7 @@ try {
       '--reconnect': checkReconnect,
       '--upgrades': checkDefenseUpgrades,
       '--rooms': checkRoomUpgrades,
+      '--rankings': checkRankings,
     }).filter(([flag]) => process.argv.includes(flag));
     if (checks.length) {
       const controls = await hudControls(p, out, mobile);

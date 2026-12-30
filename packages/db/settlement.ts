@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Profile, Realm } from '../progression/types';
 import { applyReward } from '../progression/profile';
 import { requireRule } from '../progression/loot';
+import { recordDaily } from './rankings';
 import * as db from './schema';
 import { context, fence, openProfiles, seen, writeProfiles, type Database } from './storage';
 import { parseId, parseRealm } from './validation';
@@ -116,6 +117,7 @@ export async function settle(
     const reward = { ...r, loot };
     await tx.insert(db.checkpoints).values({ owner: id, realm, run, checkpoint: r.key, reward });
     applyReward(p, reward, ctx);
+    await recordDaily(tx, p, reward, ctx.now);
     await writeProfiles(tx, [{ before, after: p }], operation, r.result, {
       run,
       key: r.key,

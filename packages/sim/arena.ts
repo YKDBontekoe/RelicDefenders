@@ -432,6 +432,8 @@ export class Arena {
   battleTime = 0;
   modifier = -1;
   playersAtStart = 1;
+  /** Largest group in combat at any point in the run. Departures never lower it. */
+  peakParty = 1;
   coreDamaged = false;
   danger = 0;
   stage = 0;

@@ -187,6 +187,7 @@ function showResults(a: Arena) {
 export function spawnWave(a: Arena) {
   a.waveTime++;
   a.battleTime++;
+  a.peakParty = Math.max(a.peakParty, playerCount(a));
   const w = a.world;
   if (w.bossIntro > 0) w.bossIntro--;
   while (

@@ -29,7 +29,7 @@ export async function published(database: Database, ids: string[]) {
     .where(and(inArray(db.outbox.id, ids), isNull(db.outbox.published)));
 }
 /** Keep spent receipts and ledgers. Remove only delivered notices and
- * expired messages, and settle idle auctions even without a status request. */
+ * expired messages and Daily results, and settle idle auctions even without a status request. */
 export async function maintenance(database: Database, now = Date.now()) {
   const day = 86400000;
   await database.transaction(async (tx) => {
@@ -37,6 +37,7 @@ export async function maintenance(database: Database, now = Date.now()) {
     await reclaimExpired(tx, 'eternal', now);
     await reclaimExpired(tx, 'seasonal', now);
     await tx.delete(db.messages).where(lt(db.messages.created, new Date(now - 30 * day)));
+    await tx.delete(db.dailyScores).where(lt(db.dailyScores.day, Math.floor(now / day) - 30));
     await tx.delete(db.outbox).where(lt(db.outbox.published, new Date(now - 7 * day)));
   });
 }

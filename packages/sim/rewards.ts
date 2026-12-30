@@ -162,6 +162,7 @@ function bank(a: Arena, m: Member, result: Reward['result'], loot: Loot[]) {
   secured.count += loot.length;
   if (awards.shards) secured.shards = (secured.shards ?? 0) + awards.shards;
   for (const key of ['xp', 'gold', 'essence', 'crystals', 'valor'] as const) secured[key] += awards[key];
+  const partySize = Math.max(a.playersAtStart, playerCount(a));
   a.rewards.push({
     key,
     playerId: m.view.id,
@@ -176,7 +177,8 @@ function bank(a: Arena, m: Member, result: Reward['result'], loot: Loot[]) {
     heroes: m.build.map((h) => h.id),
     stats: structuredClone(m.data.report),
     seconds: Math.ceil(a.battleTime / HZ),
-    partySize: Math.max(a.playersAtStart, playerCount(a)),
+    partySize,
+    ...(a.peakParty > partySize ? { peakParty: a.peakParty } : {}),
   });
   m.data.banked.push(...loot);
   // Older receipts are in durable inventory and no longer needed in room patches.

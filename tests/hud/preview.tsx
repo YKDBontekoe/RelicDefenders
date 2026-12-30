@@ -7,6 +7,7 @@ import { Camp } from '../../apps/client/ui/camp';
 import { Hud, Proposal } from '../../apps/client/ui/hud';
 import { World } from '../../apps/client/ui/world';
 import { Codex } from '../../apps/client/ui/journal';
+import { Rankings } from '../../apps/client/ui/rankings';
 import { initializeCollection } from '../../apps/client/preferences';
 import { Inventory } from '../../apps/client/ui/builds';
 import { Fortress } from '../../apps/client/ui/fortress';
@@ -62,6 +63,7 @@ function App() {
       </>
     );
   if (page.value === 'codex') return <Codex />;
+  if (page.value === 'rankings') return <Rankings />;
   if (page.value === 'world') return <World />;
   if (page.value === 'inventory') return <Inventory />;
   if (page.value === 'fortress')
@@ -117,6 +119,7 @@ function hudBox() {
 }
 type Panel =
   | 'codex'
+  | 'rankings'
   | 'play'
   | 'build'
   | 'settings'
@@ -182,6 +185,16 @@ async function showBriefing(fixture: Fixture, raid: boolean) {
       modifiers: [],
     };
   });
+  await show('world', fixture);
+}
+
+async function showDaily(fixture: Fixture, mode: number) {
+  batch(() => {
+    connected.value = false;
+    party.value = undefined;
+    destination.value = { mode, map: RegionId.EmberfallKeep, difficulty: 0, modifiers: [] };
+  });
+  fixture.owner.bests = Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((map) => [map + '-0-0', 600]));
   await show('world', fixture);
 }
 
@@ -409,6 +422,7 @@ const checks = {
   },
   show,
   showBriefing,
+  showDaily,
   showResults,
   showBrowser,
   adjust,
