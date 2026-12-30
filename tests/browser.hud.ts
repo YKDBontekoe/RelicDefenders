@@ -215,12 +215,12 @@ async function briefing(p: Page, render: boolean) {
         [844, 390],
       ]) {
     await p.setViewportSize({ width, height });
-    await showWave(false, 0, '123', '1,200');
-    await showWave(false, 6, '343', '540');
-    await showWave(false, 5, '294', '600');
+    await showWave(false, 0, '147', '1,200');
+    await showWave(false, 6, '368', '540');
+    await showWave(false, 5, '319', '600');
     if (render) await p.evaluate(() => window.hudChecks.paint(0.65, false));
     await shot(p, 'briefing-' + (render ? 'gpu-' : '') + width);
-    await showWave(true, 5, '1,320', '1,450');
+    await showWave(true, 5, '1,430', '1,450');
     if (render) await p.evaluate(() => window.hudChecks.paint(0.65, false));
     await shot(p, 'briefing-raid-' + (render ? 'gpu-' : '') + width);
     console.log('Verified troop and Heartstone forecasts at', width, height);

@@ -44,7 +44,7 @@ export const coreRules = {
   /** Drop chances. Clearing a wave without a core adds its chance until one falls. */
   boss: 0.7,
   carrier: 0.5,
-  eliteDrop: 0.06,
+  eliteDrop: 0.05,
   clear: 0.6,
   pickup: 3,
   /** Troops per grade that arrive as elites, and how far any elite notices the core, in metres. */

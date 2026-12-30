@@ -112,6 +112,26 @@ The active Engineer used mortars and bolt turrets, repaired and upgraded between
 
 Run `node --import tsx tests/sim.difficulty.ts` from the checkout root to reproduce the 49 trials. Copy that script to the same location in the baseline checkout for the earlier run. For the equipped and unattended checks use `node --import tsx tests/sim.difficulty.ts --geared`. See [wave scaling](Simulation.md#wave-density) for the shared forecast and [the performance guide](Performance.md#five-wave-density-benchmark) for the timed eight-seat trial.
 
+## Bigger waves
+
+Every rank sends more troops, and packs start at five instead of four, so more of them are on the field at once. Troop health and damage are unchanged. Rewards are divided by the same factor, so a won battle pays the same. Both builds played one script with level-scaled heroes and no gear on Emberfall Keep, ignoring cores, with 16 seeds per rank and 24 on Apocalypse. Heartstone health and peak counts are means over all runs.
+
+| Difficulty | Hero level | More troops | Wins before | Wins now | Heartstone before | Heartstone now | Peak before | Peak now | XP before | XP now |
+| ---------- | ---------: | ----------: | ----------: | -------: | ----------------: | -------------: | ----------: | -------: | --------: | -----: |
+| Normal     |          1 |         20% |       16/16 |    16/16 |              100% |           100% |          32 |       38 |       569 |    569 |
+| Hard       |         20 |         18% |       16/16 |    16/16 |              100% |           100% |          39 |       47 |       753 |    751 |
+| Nightmare  |         40 |         18% |       16/16 |    16/16 |              100% |           100% |          49 |       60 |       978 |    976 |
+| Inferno    |         55 |         17% |       16/16 |    16/16 |               99% |            99% |          59 |       67 |     1,227 |  1,224 |
+| Chaos      |         70 |         15% |       16/16 |    16/16 |               96% |            90% |          67 |       81 |     1,700 |  1,694 |
+| Chaos      |         30 |         15% |       16/16 |     9/16 |               77% |            39% |          69 |       76 |     1,700 |  1,128 |
+| Apocalypse |         85 |          8% |       15/24 |    11/24 |               27% |            20% |          78 |       79 |     1,615 |  1,116 |
+
+XP only drops where battles are lost. The Apocalypse baseline in this table already uses the smaller pack bonus. Its first trial kept the larger packs and won 4 of 16, so Apocalypse and Rifts add one troop less per pack than before.
+
+Fresh heroes with starting gear won 16 of 18 Guard runs on Normal, down from 18. The regional script won 59 of 60 Campaign runs, down from 60. Over 28 seeds it won the eighth hunt 3 times instead of 6 and the last hunt 6 times in both builds. With cores, holding for Nova on the larger waves broke 4, 3 and 1 of the defenses on Nightmare, Inferno and Chaos, and reached Nova 2, 4 and 7 times.
+
+A solo server tick stays far below its 33 ms budget. An eight-seat raid peaked at 94 enemies on Normal instead of 79. Its 99th percentile tick took 1.9 to 2.0 ms against 1.7 to 1.9 ms, and each player received 65 KiB per second instead of 58. On Apocalypse the raid already reached the limit of 220 regular troops, which has not moved. No phone or real GPU was measured.
+
 ## Skill point pacing
 
 Before this change a hero earned 105 points by level 100 and then stopped. A full tree cost 1,068, so nobody could complete it, and a keystone worth about four ordinary skills cost only two points. Keystones now cost four and a full tree costs 1,248. Points come from these sources.

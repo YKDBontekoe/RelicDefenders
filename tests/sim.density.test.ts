@@ -47,7 +47,7 @@ void test('opening packs rotate across every outdoor gate and preserve seeded fo
 });
 
 void test('difficulty and party growth scale troop counts while preserving the original number of bosses', () => {
-  for (const [difficulty, factor] of [2.5, 3, 3.55, 4.2, 5, 6, 7].entries()) {
+  for (const [difficulty, factor] of [3, 3.55, 4.2, 4.9, 5.75, 6.5, 7.5].entries()) {
     for (const size of [1, 4, 8]) {
       const { arena, game } = battle(0, difficulty, size);
       try {
@@ -68,7 +68,7 @@ void test('difficulty and party growth scale troop counts while preserving the o
       }
     }
   }
-  assert.equal(rank(36).count, 7);
+  assert.equal(rank(36).count, 7.5);
 });
 
 void test('higher ranks increase numbers, strength and multi-gate pressure in actual opening packs', () => {
@@ -184,7 +184,7 @@ void test('a larger Normal column dilutes per-kill XP, gold and mana without dil
     assert.ok(troop.view.hp < regular.view.hp);
     assert.ok(troop.attack < regular.attack);
     const mana = owner.view.mana;
-    for (let i = 0; i < 250; i++) creditKill(arena, troop, attack);
+    for (let i = 0; i < 300; i++) creditKill(arena, troop, attack);
     const pay = waveGold(arena.mode, arena.world.map, 0, 1, arena.world.waves, arena.rewardBonus);
     assert.ok(Math.abs(owner.earn.gold - pay.kill * 100) < 1e-8);
     assert.ok(Math.abs(owner.earn.xp - 100) < 1e-8);

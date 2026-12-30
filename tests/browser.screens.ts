@@ -122,14 +122,14 @@ try {
       const health = (n: string) => p.getByText('Heartstone · ' + n + ' HP', { exact: true }).waitFor();
       const opening = (n: number) => p.getByText('Wave 1 · ' + n + ' troops', { exact: true }).waitFor();
       await health('1,200');
-      await opening(123);
+      await opening(147);
       await challenge.selectOption('5');
       await health('600');
-      await opening(294);
+      await opening(319);
       await shot(p, 'heartstone-apocalypse');
       await challenge.selectOption('6');
       await health('540');
-      await opening(343);
+      await opening(368);
       await challenge.selectOption('0');
       await health('1,200');
       await button(p, 'Scout map').click();

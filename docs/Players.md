@@ -155,7 +155,7 @@ On the world map, **Mission** shows the region's special mechanism, enemy roster
 | Daily challenge | 1–4     | Play the day's chosen activity with two modifiers. Check that activity's loot rules.                                        |
 | Endless Rift    | 1–4     | Draft a boon after each boss, build against increasingly difficult waves and decide how long to stay.                       |
 
-Check **Wave 1** in the mission briefing for the opening troop count at the displayed party size. A solo player at Emberfall Keep faces 123 troops on Normal, 147 on Hard and 294 on Apocalypse. On Nightmare and above, watch for simultaneous attacks from three gates. Cover the side paths and save area attacks for the rush.
+Check **Wave 1** in the mission briefing for the opening troop count at the displayed party size. A solo player at Emberfall Keep faces 147 troops on Normal, 174 on Hard and 319 on Apocalypse. On Nightmare and above, watch for simultaneous attacks from three gates. Cover the side paths and save area attacks for the rush.
 
 The briefing also shows the starting HP of each Heartstone. On **Hard** each stone has 90% of its Normal health. **Nightmare** has 80%, **Inferno** 70%, **Chaos** 60% and **Apocalypse** 50%. All **Rift** ranks have 45%. Enemy damage continues to rise in higher Rifts. More players bring more enemies without increasing Heartstone HP.
 

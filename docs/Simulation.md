@@ -21,15 +21,15 @@ The [shared wave plan](../packages/content/assault.ts) powers the mission briefi
 
 | Difficulty     | Count | Troop HP | Troop damage | Extra troops per pack | Heartstone HP |
 | -------------- | ----: | -------: | -----------: | --------------------: | ------------: |
-| Normal         |  2.5× |    0.43× |        0.42× |                     0 |          100% |
-| Hard           |    3× |    0.56× |        0.51× |                     1 |           90% |
-| Nightmare      | 3.55× |    0.71× |        0.61× |                     2 |           80% |
-| Inferno        |  4.2× |    0.90× |        0.72× |                     3 |           70% |
-| Chaos          |    5× |    1.14× |        0.83× |                     4 |           60% |
-| Apocalypse     |    6× |    1.40× |        0.94× |                     5 |           50% |
-| Numbered Rifts |    7× |    1.70× |        1.05× |                     6 |           45% |
+| Normal         |    3× |    0.43× |        0.42× |                     0 |          100% |
+| Hard           | 3.55× |    0.56× |        0.51× |                     1 |           90% |
+| Nightmare      |  4.2× |    0.71× |        0.61× |                     2 |           80% |
+| Inferno        |  4.9× |    0.90× |        0.72× |                     3 |           70% |
+| Chaos          | 5.75× |    1.14× |        0.83× |                     4 |           60% |
+| Apocalypse     |  6.5× |    1.40× |        0.94× |                     4 |           50% |
+| Numbered Rifts |  7.5× |    1.70× |        1.05× |                     5 |           45% |
 
-Troop factors apply to [base enemy stats](../packages/content/enemies.ts) before party, elite, region, wave and numbered Rift adjustments. [Stage pressure](../packages/sim/density.ts) keeps increasing in numbered Rifts while count stays bounded. Boss health, boss count and guaranteed drops follow the existing encounter rules. A solo Emberfall Keep opener ranges from 123 troops on Normal to 294 on Apocalypse and 343 in Rifts.
+Troop factors apply to [base enemy stats](../packages/content/enemies.ts) before party, elite, region, wave and numbered Rift adjustments. [Stage pressure](../packages/sim/density.ts) keeps increasing in numbered Rifts while count stays bounded. Boss health, boss count and guaranteed drops follow the existing encounter rules. A solo Emberfall Keep opener ranges from 147 troops on Normal to 319 on Apocalypse and 368 in Rifts. Packs start at five before the extra troops of each rank.
 
 [Preparation](../packages/sim/waves.ts) regenerates a deterministic forecast when the roster changes. Outdoor columns rotate among gates and split across opposite lanes. Starting on Nightmare, one in five packs can attack three gates at once. Grunts, armored leaders, runners and ranged support alternate according to the available roster. The first pack starts eight ticks into combat. Every sixth interval brings the next group forward. Indoor maps retain their authored lane formations. The regular queue waits at 220 live enemies so encounter reinforcements can use the remaining slots up to 240. Due enemies remain queued until space opens. A siege beast shortens its firing range after each volley once the column ends, preventing a repair station and distant mortar from keeping a wave alive indefinitely.
 
