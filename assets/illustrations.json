@@ -10,9 +10,9 @@
     "export": "WebP quality 93"
   },
   "apps/client/public/art/abilities.webp": {
-    "generator": "OpenAI built-in Imagegen",
-    "prompt": "One exact 5-column by 6-row sprite sheet of square high-end stylized fantasy game icons. STRICT grid evenly sized, aspect ratio 5:6, perfectly aligned. No captions, text, borders, numbers or UI frames. Square tiles with very dark midnight blue background and a little magical backlight glow, adjacent with no gutters. Iconic hand-painted richly colored 3D objects, chunky with bold silhouettes, gold rim highlights and jewel accents. One isolated object per square, entirely visible and centered with margin on all sides. Crisp legibility at tiny scale, gleaming polished craft. Thirty magical combat ability icons, high contrast vivid fantasy effects, luminous arcane powers. Each row strongly color themed. Left to right. Row one red and gold: rushing shield, iron fist, war horn, earthquake fissure, gold citadel. Row two blue and purple: frost shard, forked lightning, sun prism ray, black hole, blazing meteor. Row three orange gold: dynamite explosion, wrench with green medical cross, sparking cogs, fire bombs falling, lightning orbital strike. Row four green teal: fan of arrows, thorny vines, marked eye, leaping boot spraying ice, falling arrows. Row five purple: blood droplet, purple shadow wings, chilling skull, scythe slash, ghosts. Row six rainbow: poison vial, brilliant flames, thunderstorm in a bottle, red healing potion, alchemy circle. NO writing, characters, or branding. No overlapping edges.",
-    "export": "WebP quality 93"
+    "generator": "Relic Defenders project with Claude Code, scripts/abilities.ts",
+    "source": "Original vector drawings in scripts/abilityArt.ts",
+    "export": "npm run assets:abilities, 5 × 6 cells at 192 px, WebP quality 90"
   },
   "apps/client/public/art/defenses.webp": {
     "generator": "OpenAI built-in Imagegen",

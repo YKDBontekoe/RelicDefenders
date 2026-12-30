@@ -22,6 +22,7 @@
     "seed": "tsx packages/db/seed.ts",
     "assets": "node --import tsx scripts/assets.ts",
     "assets:equipment": "node --import tsx scripts/equipment.ts",
+    "assets:abilities": "node --import tsx scripts/abilities.ts",
     "check:docs": "node scripts/quality/docs.mjs",
     "check:audio": "node --import tsx scripts/score.ts && node --import tsx scripts/voices.ts",
     "smoke": "tsx tests/browser.ts",
