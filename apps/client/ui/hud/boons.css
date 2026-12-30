@@ -1,36 +1,332 @@
-.boon {
+@keyframes dealBoon {
+  from {
+    opacity: 0;
+    transform: perspective(60rem) translateY(3.5rem) rotateY(-55deg) scale(0.86);
+  }
+}
+@keyframes claimBoon {
+  35% {
+    transform: scale(1.07);
+    filter: brightness(1.7);
+  }
+  to {
+    transform: scale(1.12);
+    filter: brightness(2.2);
+    opacity: 0;
+  }
+}
+@keyframes yieldBoon {
+  to {
+    transform: translateY(1.8rem) scale(0.93);
+    filter: saturate(0.2);
+    opacity: 0;
+  }
+}
+
+.boonEmblem {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+.boonEmblem .gemLight {
+  stop-color: color-mix(in srgb, var(--tint, var(--arc)) 30%, #fff);
+}
+.boonEmblem .gemTint {
+  stop-color: var(--tint, var(--arc));
+}
+.boonEmblem .gemDeep {
+  stop-color: color-mix(in srgb, var(--tint, var(--arc)) 45%, #101a35);
+}
+
+.scrim:has(.boonDraft) {
+  background:
+    radial-gradient(ellipse 65% 60% at 50% 46%, #5a35a052, transparent),
+    radial-gradient(ellipse 90% 70% at 50% 110%, #1d8c8f3d, transparent), #060817cc;
+}
+.modal.boonDraft::before,
+.modal.boonDraft::after {
+  content: none;
+}
+/* Keep arriving messages off the cards. */
+:root body:has(.hud .scrim .modal.boonDraft) .notices {
+  top: calc(var(--safe-top) + 0.6rem);
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  translate: -50%;
+  transform: none;
+}
+.modal.boonDraft {
+  width: min(95vw, 66rem);
+  align-items: center;
+  gap: 1.4rem;
+  padding: 1rem;
+  overflow: visible;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.boonTitle {
+  text-align: center;
+  text-shadow: 0 2px 16px var(--night);
+}
+.boonDraft h2 {
+  margin: 0;
+  color: var(--gold);
+  font: 500 2.7rem/1.1 var(--serif);
+}
+.boonTitle img {
+  display: block;
+  width: 21rem;
+  max-width: 70vw;
+  margin: 0.35rem auto 0.2rem;
+}
+.boonTitle p {
+  margin: 0;
+  color: var(--soft);
+}
+.boonCards {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 19rem);
+  justify-content: center;
+  gap: 1.5rem;
+  width: 100%;
+}
+
+/* A chamfered plate: the button is the lit rim and ::before is the face. */
+.boonCard {
+  --cut: polygon(
+    1.4rem 0,
+    calc(100% - 1.4rem) 0,
+    100% 1.4rem,
+    100% calc(100% - 1.4rem),
+    calc(100% - 1.4rem) 100%,
+    1.4rem 100%,
+    0 calc(100% - 1.4rem),
+    0 1.4rem
+  );
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.9rem;
+  min-height: 27rem;
+  padding: 1.4rem 1.5rem 1.3rem;
+  color: var(--paper);
+  text-align: center;
+  background: linear-gradient(
+    160deg,
+    #fff1c4,
+    #a9773c 28%,
+    color-mix(in srgb, var(--tint) 55%, #7d5a30) 62%,
+    #f3cd87
+  );
+  clip-path: var(--cut);
+  animation: dealBoon 0.55s var(--ease) calc(var(--order) * 0.11s) backwards;
+  transition:
+    transform 0.22s var(--ease),
+    filter 0.22s;
+}
+.boonCard::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: -2;
+  clip-path: var(--cut);
+  background:
+    radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--tint) 46%, transparent), transparent 58%),
+    linear-gradient(#141b33, #0a1022 55%, color-mix(in srgb, var(--tint) 16%, #0a1022));
+}
+.boonCard::after {
+  content: '';
+  position: absolute;
+  inset: 0.6rem;
+  z-index: -1;
+  border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent);
+  opacity: 0.55;
+}
+.boonRelic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1.12;
+}
+/* Slow rays behind the relic. */
+.boonRelic::before {
+  content: '';
+  position: absolute;
+  width: 118%;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(
+    color-mix(in srgb, var(--tint) 26%, transparent) 0 4deg,
+    transparent 9deg 18deg
+  );
+  mask: radial-gradient(circle, #000 18%, transparent 66%);
+  animation: rotate 70s linear infinite;
+}
+.boonCard .boonRelic .boonEmblem {
+  position: relative;
+  height: auto;
+  width: 68%;
+  filter: drop-shadow(0 0.5rem 0.7rem #000a)
+    drop-shadow(0 0 1.1rem color-mix(in srgb, var(--tint) 60%, transparent));
+  transition: transform 0.3s var(--ease);
+}
+.boonText {
+  flex: 1;
+}
+.boonText b {
+  display: block;
+  margin-bottom: 0.45rem;
+  color: color-mix(in srgb, var(--tint) 35%, #fff3d3);
+  font: 550 1.72rem/1.1 var(--serif);
+}
+.boonText small {
+  display: block;
+  color: #e6ebf3;
+  font-size: var(--text-body);
+  line-height: 1.42;
+  font-weight: 480;
+  text-wrap: pretty;
+}
+.boonCard:is(:hover, :focus-visible) {
+  transform: translateY(-0.6rem) scale(1.025);
+  filter: brightness(1.16) saturate(1.1);
+}
+.boonCard:is(:hover, :focus-visible)::after {
+  opacity: 1;
+}
+.boonCard:is(:hover, :focus-visible) .boonEmblem {
+  transform: scale(1.09);
+}
+.boonCard[data-picked] {
+  pointer-events: none;
+}
+.boonCard[data-picked='true'] {
+  animation: claimBoon 0.75s var(--ease) forwards;
+}
+.boonCard[data-picked='false'] {
+  animation: yieldBoon 0.35s ease-in forwards;
+}
+
+.draftBoon {
+  color: #f3e9ff;
+  border-color: #c3a0ff9c;
+  background: linear-gradient(100deg, #38246bd9, #174a5cd9);
+  box-shadow: 0 0 1.6rem #9b6cff4d;
+}
+.readyGroup .draftBoon .boonEmblem {
+  width: 1.9em;
+  height: 1.9em;
+  margin-block: -0.4em;
+}
+.heldBoon {
   display: flex;
   align-items: center;
   gap: 0.8em;
-  flex: 1;
-  min-width: 0;
   text-align: left;
-  white-space: normal;
 }
-.boon b,
-.boon small {
+.hud .heldBoon .boonEmblem {
+  width: 3.1em;
+  height: 3.1em;
+}
+.heldBoon :is(b, small) {
   display: block;
 }
-.boonMark {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 2.5em;
-  aspect-ratio: 1;
-  color: var(--gold);
-  border: 1px solid var(--line);
-  border-radius: 50%;
+
+@media (max-height: 640px) and (min-aspect-ratio: 1) {
+  /* The title sits at the very top here, so messages move to the corner. */
+  :root body:has(.hud .scrim .modal.boonDraft) .notices {
+    left: calc(var(--safe-left) + 0.6rem);
+    translate: none;
+    max-width: 34%;
+  }
+  .modal.boonDraft {
+    gap: 0.6rem;
+    padding: 0.4rem;
+  }
+  .boonDraft h2 {
+    font-size: 1.7rem;
+  }
+  .boonTitle :is(img, p) {
+    display: none;
+  }
+  .boonCards {
+    gap: 0.7rem;
+  }
+  .boonCard {
+    min-height: 0;
+    padding: 0.8rem 1rem;
+    gap: 0.3rem;
+  }
+  .boonRelic {
+    aspect-ratio: auto;
+    height: 27vh;
+  }
+  .boonCard .boonRelic .boonEmblem {
+    width: 25vh;
+  }
+  .boonText b {
+    margin-bottom: 0.2rem;
+    font-size: 1.3rem;
+  }
+  .boonText small {
+    font-size: var(--text-small);
+    line-height: 1.3;
+  }
 }
-.boonMark svg {
-  width: 1.3em;
-  height: 1.3em;
+@media (max-aspect-ratio: 1) {
+  .modal.boonDraft {
+    gap: 0.9rem;
+    padding: 0.3rem;
+  }
+  .boonDraft h2 {
+    font-size: 2.1rem;
+  }
+  .boonCards {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 34rem);
+    gap: 0.6rem;
+  }
+  .boonCard {
+    flex-direction: row;
+    align-items: center;
+    min-height: 0;
+    gap: 0.8rem;
+    padding: 0.8rem 1.1rem 0.8rem 0.9rem;
+    text-align: left;
+  }
+  .boonCard::before {
+    background:
+      radial-gradient(circle at 18% 50%, color-mix(in srgb, var(--tint) 46%, transparent), transparent 48%),
+      linear-gradient(#141b33, #0a1022);
+  }
+  .boonRelic {
+    width: 5.8rem;
+    aspect-ratio: 1;
+  }
+  .boonCard .boonRelic .boonEmblem {
+    width: 88%;
+  }
+  .boonText b {
+    margin-bottom: 0.2rem;
+    font-size: 1.4rem;
+  }
+  .boonText small {
+    font-size: var(--text-small);
+    line-height: 1.35;
+  }
 }
-.modal .boonChoice {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.8em;
-  padding: 0.65em 0.8em;
+@media (max-aspect-ratio: 1) {
+  [data-touch-ui] body:has(.hud:not(.exploring) .draftBoon) .notices {
+    top: calc(var(--safe-top) + 285px);
+  }
 }
-[data-touch-ui] .boonChoice > kbd {
+[data-touch-ui] .boonCard > kbd {
   display: none;
 }

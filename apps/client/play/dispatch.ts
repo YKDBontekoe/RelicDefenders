@@ -1,4 +1,5 @@
 import { FacilityId } from '../../../packages/content/facilities';
+import { sealSound } from './sound';
 import { indoorSiege } from '../../../packages/content';
 import { type Player, type Snapshot } from '../../../packages/sim/types';
 import {
@@ -34,6 +35,7 @@ import {
   moveTower,
   upgradeId,
   draftOpen,
+  draftPick,
   drawing,
   decor,
   interactPrompt,
@@ -72,13 +74,17 @@ export function resetDraft() {
 export function openDraft() {
   if (snap.peek()?.phase !== 'prep' || !pocket.peek()?.boonOffer?.length) return;
   release();
+  draftPick.value = undefined;
+  sealSound('seal');
   draftOpen.value = true;
 }
 export function pickBoon(i: number) {
   const boon = pocket.peek()?.boonOffer?.[i];
-  if (boon === undefined) return;
+  if (boon === undefined || draftPick.peek() !== undefined) return;
   send({ type: 'boon', boon });
-  draftOpen.value = false;
+  sealSound('reveal', 2);
+  if (settings.peek().reducedMotion) draftOpen.value = false;
+  else draftPick.value = boon;
 }
 export function ready() {
   const s = snap.peek(),

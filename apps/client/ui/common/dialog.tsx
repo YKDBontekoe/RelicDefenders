@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 
 interface DialogProps {
   title: string;
+  class?: string;
   header?: ComponentChildren;
   children: ComponentChildren;
   dismiss?: () => void;
@@ -10,7 +11,7 @@ interface DialogProps {
 
 /** Preserve the trigger for keyboard users. Existing form fields and the controller
  * navigation scope keep their normal order. Only an explicit backdrop action closes a dialog. */
-export function Dialog({ title, header, children, dismiss }: DialogProps) {
+export function Dialog({ title, class: cls = '', header, children, dismiss }: DialogProps) {
   const panel = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const trigger = document.activeElement;
@@ -30,7 +31,7 @@ export function Dialog({ title, header, children, dismiss }: DialogProps) {
     >
       <section
         role="dialog"
-        class="panel modal"
+        class={'panel modal ' + cls}
         tabIndex={-1}
         aria-modal="true"
         aria-label={title}

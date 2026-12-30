@@ -1,3 +1,4 @@
+import { Emblem } from './boonArt';
 import { Reconnecting } from '../reconnecting';
 import type { Snapshot, Player } from '../../../../packages/sim/types';
 import { pocket, party, go } from '../../store';
@@ -17,7 +18,6 @@ import {
   Map as MapIcon,
   Crown,
   ChevronRight,
-  Sparkles,
 } from 'lucide-preact';
 import { timer, Bar, fmt, Button, Art, IconButton } from '../common';
 import { ready, openDraft, toggleMap, building } from '../../play/controls';
@@ -136,7 +136,7 @@ function ReadyControls({ s, p }: PlayerView) {
       </button>
       {prep && !!info?.boonOffer?.length && (
         <Button class="draftBoon" onClick={openDraft}>
-          <Sparkles /> Choose a boon
+          <Emblem id={info.boonOffer[0]} /> Choose a boon
         </Button>
       )}
       {gatheringRaid && (

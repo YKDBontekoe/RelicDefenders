@@ -28,6 +28,8 @@ export const moveTower = signal<number | undefined>(undefined);
 export const upgradeId = signal<{ id: number; tier: number } | undefined>(undefined);
 /** The boon draft is on screen. The offer itself lives in the private snapshot. */
 export const draftOpen = signal(false);
+/** Boon ID just picked, held while its card plays out. */
+export const draftPick = signal<number | undefined>(undefined);
 export const reason = signal('');
 export const coverage = signal(true),
   heatmap = signal(false),

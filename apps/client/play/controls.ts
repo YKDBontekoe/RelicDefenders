@@ -194,6 +194,7 @@ export {
   moveTower,
   upgradeId,
   draftOpen,
+  draftPick,
   reason,
   coverage,
   heatmap,

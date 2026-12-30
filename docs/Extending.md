@@ -65,7 +65,7 @@ Run a focused file from the root with a command such as `node --import tsx --tes
 
 ## Boon
 
-1. Append to `BoonId` and [`boons`](../packages/content/boons.ts). Put any number used in the description in `boonRules`. The [draft panel](../apps/client/ui/hud/boons.tsx) reports a missing icon at type check.
+1. Append to `BoonId` and [`boons`](../packages/content/boons.ts). Put any number used in the description in `boonRules`. The [draft panel](../apps/client/ui/hud/boons.tsx) and its [emblems](../apps/client/ui/hud/boonArt.tsx) report a missing color or drawing at type check. Use the shared gold and gem gradients so a new relic matches the set.
 2. Use `stats` for a bonus read at the time of an attack. Maximum health, capacity and range are computed earlier and would need a recalculation. For other effects check `hasBoon` where the event resolves on the server.
 3. Keep teammates safe from any drawback and set a limit on repeated triggers.
 
