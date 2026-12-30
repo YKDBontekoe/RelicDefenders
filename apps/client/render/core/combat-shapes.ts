@@ -259,30 +259,6 @@ export const foam = form(
   },
   0.053,
 );
-// Asymmetric rolling lobes with a warm underside. The pose controls rise,
-// spin and expansion. Silhouette noise is baked once for every instance.
-export const plume = form(
-  'plume',
-  (s) => {
-    const seed = random(964);
-    s.patch(
-      9,
-      7,
-      (u, v) => {
-        const a = TAU * u,
-          b = (v - 0.5) * PI;
-        const bulge = 0.82 + 0.12 * cos(3 * a + 5 * b) + 0.13 * seed();
-        const r = cos(b) * bulge;
-        return [sin(a) * r + 0.12 * v, sin(b) * 0.81, cos(a) * r];
-      },
-      white,
-      Mat.BlastSmoke,
-      true,
-    );
-  },
-  0.55,
-  'translucent',
-);
 export const flame = form(
   'flame',
   (s) => {
@@ -487,34 +463,11 @@ export const fissure = form(
   },
   0.12,
 );
-export const scar = form(
-  'scorch',
-  (s) => {
-    const roll = random(197);
-    for (let i = 0; i < 17; i++) {
-      const a = (TAU * i) / 17,
-        w = 0.13 + roll() * 0.39,
-        d = 0.49 + roll() * 0.51;
-      s.tri(
-        [0, 0, 0],
-        [sin(a) * 0.48, 0, cos(a) * 0.48],
-        [sin(a + w) * 0.48, 0, cos(a + w) * 0.48],
-        0x281d1f,
-        Mat.Mark,
-      );
-      s.tri(
-        [sin(a - 0.31) * 0.35, 0, cos(a - 0.31) * 0.35],
-        [sin(a) * d, 0, cos(a) * d],
-        [sin(a + 0.21) * 0.27, 0, cos(a + 0.21) * 0.27],
-        0x413039,
-        Mat.Mark,
-      );
-    }
-  },
-  0.36,
-  'translucent',
-  'mark',
-);
+// The next three forms are flat cards. Their colour packs an age, a seed and
+// a tone rather than a pigment, see blazeTint in fireball.ts.
+export const scar = form('scorch', (s) => s.ring(O, 1, 1, white, Mat.Scorch, 12), 0.5, 'translucent', 'mark');
+export const blaze = form('blaze', (s) => s.ring(O, 1, 1, white, Mat.Blaze, 10), 0.55, 'translucent');
+export const blastwave = form('blastwave', (s) => s.ring(O, 1, 0.6, white, Mat.Blastwave, 28), 0.3, 'add');
 export const dash = form(
   'boundary',
   (s) => {

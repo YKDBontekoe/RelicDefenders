@@ -4,6 +4,7 @@ import { pets } from '../../../../packages/content/pets';
 import { heroSpell, sustained } from './hero-spells';
 import { arcanist, arcanistSkill } from './arcanist';
 import { CombatBudget, intensity } from './combat-budget';
+import { collapse, drawTrails } from './fireball';
 import { detonate, gasCloud, towerPulse, weaponAction } from './detonation';
 import { drawResidue } from './surface-response';
 import { lightning } from './elemental';
@@ -467,16 +468,22 @@ function blastCue(f: Effect) {
   // Each Transmutation pulse uses the Alchemist’s elemental runes.
   return (
     (f.kind === 'explosion' && f.ultimate !== AbilityId.Transmutation) ||
-    (f.kind === 'shock' && f.cueKind != null)
+    (f.kind === 'shock' && f.cueKind != null) ||
+    (f.kind === 'freeze' && f.hostile)
   );
+}
+// Defeated enemies always carry a packed contact. A broken defense has none.
+function broken(f: Effect) {
+  return f.kind === 'death' && f.impact == null;
 }
 function confirmedHit(f: Effect) {
   return (f.kind === 'spark' || f.kind === 'death') && f.impact != null;
 }
 function directed(f: Effect) {
-  if (f.hostile) return false;
+  if (f.hostile) return blastCue(f);
   return (
     f.kind === 'explosion' ||
+    broken(f) ||
     f.kind === 'gas' ||
     (f.kind === 'shock' && f.mobility === 'slam') ||
     f.kind === 'jump' ||
@@ -573,6 +580,7 @@ export class EffectPass {
     this.low = low;
     travel(pass, view, anchors, true);
     this.drawPrioritized(pass, tick);
+    drawTrails(pass.source(0.5));
     travel(pass, view, anchors, false);
     sustained(pass, view);
     for (const s of snap.projectiles)
@@ -626,6 +634,8 @@ export class EffectPass {
         heroSpell(pass.source(0.5), f, k, view, anchor);
       } else if (blastCue(f)) {
         detonate(pass.source(0.5), f, k);
+      } else if (broken(f)) {
+        collapse(pass.source(0.5), f, k);
       } else if (f.ultimate != null && abilities[f.ultimate]?.ultimate) {
         heroSpell(pass.source(0.5), f, k, view, anchor);
         this.accents(pass, f, k, tick);
@@ -790,9 +800,7 @@ export class EffectPass {
     ) {
       return this.slam(f, k, b, f.weapon);
     }
-    if (f.kind === 'explosion' || f.kind === 'death' || f.kind === 'shock') {
-      return this.blast(f, k);
-    }
+    if (f.kind === 'shock') return this.discharge(f, k);
     if (f.kind === 'spark') {
       const hit = f.crit ? 0xffbe47 : f.element || f.hostile ? c : 0xffdba4;
       if (!low || inspect) halo(stage, lens, a, f.crit ? 0.772 : 0.473, hit, fade * 0.714);
@@ -1004,26 +1012,14 @@ export class EffectPass {
       stage.light(p, tone, 2.71, 1.45 * (1 - u));
     }
   }
-  private blast(f: Effect, k: number) {
+  /** Discharges without a weapon, spell or reaction of their own. */
+  private discharge(f: Effect, k: number) {
     const { stage, lens, e, a, c, r, detail, fade, time, inspect, low } = this;
     const core = sum(a, [0, 0.293, 0]);
-    const radius = min(f.kind === 'death' ? 1.644 : 3.774, r);
+    const radius = min(3.774, r);
     wave(stage, this.floor(f), r, c, k, 0.972);
     const size = radius * (0.285 + 0.625 * sin(PI * k));
-    if (f.kind === 'explosion') {
-      const bright = blend(c, 0xffcc79, 0.549);
-      stage.draw(
-        'burst',
-        (s) => s.oval(O, [0.71, 0.62, 0.71], white, Mat.Mark, 9, 6, false),
-        T(...core, time, 0, 0, size),
-        bright,
-        0.137 * fade,
-        'add',
-      );
-      halo(stage, lens, core, size * 1.425, c, 0.668 * fade);
-      if (detail) stage.light(core, c, r + 1.141, fade * 2.73);
-    }
-    if (f.kind === 'shock' && detail) {
+    if (detail) {
       for (let j = 0; j < 5; j++) {
         const a = (TAU * j) / 5 + k;
         const v: V = sum(core, [sin(a) * size, 0.413, cos(a) * size]);

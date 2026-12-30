@@ -80,6 +80,7 @@ function breakTower(a: Arena, t: Structure) {
       element: v.element,
       budget: { left: 32 },
     };
+    a.fx('explosion', v, 5, 16, { element: v.element || 1, owner: v.owner, tower: v.id });
     area(a, attack, v, 5, defenses[15].damage * (1 + 0.45 * v.tier) * bonus(t.stats, 'towerDamage'));
   }
 }

@@ -10,7 +10,6 @@ import {
   eddy,
   flame,
   gleam,
-  plume,
   prism,
   ray,
   rubble,
@@ -21,9 +20,11 @@ import {
   spark,
   vapour,
 } from './combat-shapes';
+import { fireball, groundBurst, linger } from './fireball';
 import { element, flare, infuse, lightning, palette, type Motif } from './elemental';
+import { warning } from './indicators';
 import { boundary, contactAt, cracks, displace, residue, surfaceHeight } from './surface-response';
-import { type V, PI, TAU, sin, cos, blend, atan2, min, max } from './sculpt';
+import { type V, PI, TAU, sin, cos, atan2, min, max } from './sculpt';
 
 function motif(f: Effect): Motif {
   if (f.cueKind === 'gas' || f.cueKind === 'corrosion' || f.cueKind === 'viral') return 'poison';
@@ -134,57 +135,25 @@ function blastFragment(
   );
 }
 
-function flameCount(pass: CombatBudget, full: boolean, star: boolean, grenade: boolean) {
-  if (!full || pass.level === 0) return 3;
-  if (pass.level === 1) return 5;
-  return star ? 10 : grenade ? 6 : 7;
-}
-
-function fireball(pass: CombatBudget, f: Effect, p: V, k: number, r: number, alpha: number, full: boolean) {
-  const star = f.ultimate === AbilityId.FallingStar;
-  const grenade = f.weapon === WeaponId.GrenadeLauncher;
+/** Torn flame tongues lick out from under the rolling cloud. */
+function tongues(pass: CombatBudget, f: Effect, p: V, k: number, r: number, alpha: number, full: boolean) {
+  const n = !full || !pass.level ? 3 : pass.level === 2 ? 7 : 5;
   const impact = out((k + 0.026) * 4.8);
-  const heat = ease((0.79 - k) * 2);
-  const n = flameCount(pass, full, star, grenade);
-  const rotate = noise(f.id, 0) * TAU;
-  const radius = r * (star ? 1 : grenade ? 0.68 : 0.79);
+  const heat = ease((0.71 - k) * 2.2);
+  if (heat <= 0) return;
   for (let i = 0; i < n; i++) {
-    const angle = i * 2.399 + rotate;
-    const high = i % 4 === 0;
-    const size = radius * (0.68 + noise(f.id, i + 4) * 0.32);
-    const d = (high ? 0.105 : 0.34) * size * impact;
-    const pos = polar(pass, p, angle, d, (0.32 * k * k + 0.066 * sin(angle * 2.23 + k * 6) * k) * size);
-    const h = size * (high ? 0.91 : 0.72) * impact * (0.26 + 0.74 * heat) * (1 - 0.43 * k);
-    const w = size * (high ? 0.188 : 0.139) * impact * (0.63 + 0.37 * heat);
-    const pitch = (high ? 0.36 : 1.19) * (1 - 0.64 * k);
-    if (heat > 0)
-      pass.put(
-        flame,
-        pass.pose(...pos, angle + sin(angle + k * 7) * 0.29, pitch, 0, w, h, w),
-        i % 3 === 1 ? 0xffbe88 : 0xfff3e5,
-        alpha * heat * (i ? 0.68 : 0.83),
-      );
-    if (i === 0 || (full && pass.level && i % 2 === 1)) {
-      const wind = angle + 0.51;
-      const smoke = polar(pass, p, wind, (d + size * 0.13) * impact, (0.13 + 0.71 * k) * size);
-      const volume = size * (0.21 + 0.21 * k) * impact;
-      pass.put(
-        plume,
-        pass.pose(...smoke, wind + k * 2.1, 0.12, k - 0.3, volume, volume * (0.86 + 0.36 * k), volume),
-        blend(0xffce97, 0x776a78, ease((k - 0.33) * 2.87)),
-        alpha * ease((1 - k) * 1.58) * 0.84,
-      );
-      if (full && pass.level && k > 0.16)
-        puff(
-          pass,
-          smoke,
-          volume * 1.82,
-          i % 4 ? 0x52414a : 0x897068,
-          alpha * ease(k * 5) * ease((1 - k) * 2) * 0.74,
-        );
-    }
+    const angle = i * 2.399 + noise(f.id, 0) * TAU;
+    const size = r * (0.62 + noise(f.id, i + 4) * 0.32);
+    const pos = polar(pass, p, angle, i ? 0.3 * size * impact : 0, 0.05 * size);
+    const h = size * 0.66 * impact * (0.3 + 0.7 * heat);
+    const w = size * 0.17 * impact * (0.6 + 0.4 * heat);
+    pass.put(
+      flame,
+      pass.pose(...pos, angle + sin(angle + k * 7) * 0.29, (i ? 1.02 : 0.2) * (1 - 0.5 * k), 0, w, h, w),
+      i % 3 === 1 ? 0xffbe88 : 0xfff3e5,
+      alpha * heat * 0.86,
+    );
   }
-  if (full && pass.level > 0) glow(pass, p, r * (0.26 + 0.23 * impact), 0xff6214, alpha * heat * 0.52);
 }
 
 // Viscous jets tear into suspended bubbles. The lower vapour follows
@@ -269,7 +238,9 @@ function simpleBlast(
     glow(pass, p, 0.44 + 0.29 * r, color, alpha * ease((1 - age) * 2) * 0.41);
     return true;
   }
-  if (!secondary && f.radius > 1.3) boundary(pass, p, f.radius, color, alpha * 0.28);
+  // An enemy blast marks the ground it reached in the warning colour.
+  if (!secondary && f.radius > 1.3)
+    boundary(pass, p, f.radius, f.hostile ? warning : color, alpha * (f.hostile ? 0.62 : 0.28));
   if (
     secondary &&
     (pass.crowded || pass.density > 1 || pass.level === 0 || pass.stats.screen > pass.limit.screen * 0.62)
@@ -317,7 +288,8 @@ function blastBody(
 ) {
   const star = f.ultimate === AbilityId.FallingStar;
   if (magic) magicBurst(pass, f, p, age, r, alpha, full);
-  if (type === 'fire' && !magic) fireball(pass, f, p, age, r, alpha, full);
+  fireball(pass, f, p, type, age, magic ? r * 0.72 : r, magic ? alpha * 0.7 : alpha, full);
+  if (type === 'fire' && !magic) tongues(pass, f, p, age, r, alpha, full);
   else if (type === 'poison' && f.weapon === WeaponId.GrenadeLauncher)
     chemicalBurst(pass, f, p, age, r, alpha, full);
   else infuse(pass, type, p, f.id, age, r, alpha, full ? 8 : 3);
@@ -346,7 +318,9 @@ function blastSurface(
   if (!pass.quiet && !magic) eject(pass, f, p, age, r, heading, full, alpha);
   // A midair explosion may reach a nearby floor. The body stays on the
   // replicated impact point. Only the displacement is projected below it.
-  const hit = contactAt(pass, f.x, f.y - ground < min(1.7, r * 0.47) ? ground : f.y, f.z);
+  const low = f.y - ground < min(1.7, r * 0.47);
+  if (full && low) groundBurst(pass, f, type, ground, age, r, alpha);
+  const hit = contactAt(pass, f.x, low ? ground : f.y, f.z);
   if (!hit.supported) return;
   if (type === 'fire') residue(pass, hit, f, r);
   if (full || pass.density === 0) displace(pass, hit, f.id, age, r, heading);
@@ -489,6 +463,7 @@ export function detonate(pass: CombatBudget, f: Effect, k: number) {
     if (f.cueKind === 'plasma') infuse(pass, 'fire', p, f.id, age, r, alpha, 2);
     return;
   }
+  if (full && !magic) linger(pass, f, p, type, r);
   blastSurface(pass, f, p, type, ground, age, r, alpha, full, magic);
 }
 

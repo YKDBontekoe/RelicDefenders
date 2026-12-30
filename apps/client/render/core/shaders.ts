@@ -227,13 +227,91 @@ const coverageMask = /* wgsl */ `
     if(hidden){discard;}
   }
 `;
+// Flat cards shaded as rolling volumes. Red holds the age, green a seed and
+// blue the tone, so one mesh and one batch serve every explosion.
+const blazeTones = /* wgsl */ `
+struct Tone { hot:vec3f, mid:vec3f, deep:vec3f, lit:vec3f, shade:vec3f }
+fn blazeTone(id:u32)->Tone {
+  switch(id){
+    case 1u: {return Tone(vec3f(2.3,3.3,4.),vec3f(.51,1.62,2.9),vec3f(.13,.52,1.12),vec3f(.7,.9,1.08),vec3f(.19,.34,.56));}
+    case 2u: {return Tone(vec3f(3.7,3.1,4.9),vec3f(1.48,.72,3.4),vec3f(.31,.11,.92),vec3f(.36,.31,.53),vec3f(.066,.045,.14));}
+    case 3u: {return Tone(vec3f(3.1,3.9,.94),vec3f(1.06,2.05,.14),vec3f(.19,.53,.05),vec3f(.41,.6,.2),vec3f(.066,.14,.043));}
+    case 4u: {return Tone(vec3f(2.7,3.9,4.8),vec3f(.31,1.68,3.),vec3f(.055,.36,.92),vec3f(.31,.43,.62),vec3f(.045,.075,.17));}
+    case 5u: {return Tone(vec3f(.6),vec3f(.5),vec3f(.4),vec3f(.61,.49,.37),vec3f(.21,.155,.12));}
+    case 6u: {return Tone(vec3f(1.),vec3f(.9),vec3f(.8),vec3f(.93,1.,1.09),vec3f(.41,.5,.65));}
+    default: {return Tone(vec3f(5.,3.3,1.15),vec3f(3.1,.83,.055),vec3f(.8,.07,.014),vec3f(.235,.19,.18),vec3f(.031,.024,.031));}
+  }
+}
+`;
 // Emit no discard instructions in the ordinary opaque program. Even a discard
 // guarded by a constant can prevent early depth rejection on Metal.
+const explosionCards = /* wgsl */ `
+  if(id==${Mat.Blaze}u){
+    let age=f.tint.r;
+    let seed=f.tint.g;
+    let kind=u32(round(f.tint.b*255.));
+    let tone=blazeTone(kind);
+    let uv=Mapping(f.original.xz,bindX.xz,bindY.xz);
+    let r=length(uv.p);
+    // Every sample drifts outward and up. Folding the noise about its mean
+    // creases the fire. The soot keeps the plain noise, lit from the sun's side.
+    let spread=.36-.08*age;
+    let drift=vec2f(seed*7.13,seed*3.71)-vec2f(0.,.21)*age;
+    let large=mask(uv,vec2f(spread),drift);
+    let curl=(large.rg-vec2f(.48,.5))*.16;
+    let rate=vec2f(spread*select(.27,.17,kind>=5u));
+    let fold=mask(uv,rate,drift.yx+curl).g;
+    let lobes=smoothstep(0.,.2,abs(fold-.5));
+    let sunward=vec2f(dot(u.sun.xyz,u.right.xyz),dot(u.sun.xyz,u.up.xyz));
+    let relief=fold-mask(uv,rate,drift.yx+curl+sunward*.021).g;
+    let bulk=clamp((large.r-.48)*3.1,-.5,.5);
+    // Holes open from the rim inward as the cloud thins.
+    let body=1.-r-.3*(.5-bulk)-.11*(1.-lobes)-.72*smoothstep(.46,1.,age)*(.62-bulk*.7);
+    let density=smoothstep(.0,.09+.24*age,body);
+    let globe=dot(uv.p,sunward);
+    let light=clamp(.47+globe*.44+relief*1.9+bulk*.21,0.,1.);
+    let soot=mix(tone.shade,tone.lit,light);
+    let heat=1.2-age*2.05-r*.62+bulk*.62+(lobes-.5)*.42;
+    var flame=mix(tone.deep,tone.mid,smoothstep(.16,.52,heat));
+    flame=mix(flame,tone.hot,smoothstep(.61,1.13,heat));
+    let burning=select(smoothstep(.02,.31,heat),0.,kind>=5u);
+    // The fire lights the creases of the soot that has already closed over it.
+    let bounce=tone.mid*(.17*(1.-lobes)*(1.-smoothstep(.2,.72,age)))*select(1.,0.,kind>=5u);
+    let sight=.34+.66*smoothstep(.002,.047,(1.+dot(eye,u.fwd.xyz))/(u.up.w*u.up.w));
+    return vec4f(mix(soot+bounce,flame,burning),
+      min(.985,f.tint.a*density)*min(sight,clarity(eye,dep))*smoothstep(.4,1.9,dep));
+  }
+  if(id==${Mat.Scorch}u){
+    let uv=Mapping(f.original.xz,bindX.xz,bindY.xz);
+    let shift=vec2f(f.tint.g*5.3,f.tint.g*2.9);
+    let tone=blazeTone(u32(round(f.tint.b*255.)));
+    let large=mask(uv,vec2f(.39),shift);
+    let small=mask(uv,vec2f(.23),shift.yx);
+    // Streaks thrown outward break the round edge of the stain.
+    let a=atan2(uv.p.y,uv.p.x);
+    let streak=.5+.5*sin(a*9.+f.tint.g*40.+(large.r-.5)*8.);
+    let r=length(uv.p)+(large.r-.48)*.47+(small.g-.5)*.23-.12*streak;
+    let soot=(1.-smoothstep(.24,.79,r))*(.68+.32*small.g);
+    let vein=1.-smoothstep(.0,.052,abs(small.g-.5+.27*(large.g-.5)));
+    let ember=vein*f.tint.r*(1.-smoothstep(.2,.66,r));
+    let char=tone.shade*.32;
+    return vec4f(char+tone.mid*ember*1.25,f.tint.a*max(soot,ember));
+  }
+  if(id==${Mat.Blastwave}u){
+    let uv=Mapping(f.original.xz,bindX.xz,bindY.xz);
+    let r=length(uv.p);
+    let tone=blazeTone(u32(round(f.tint.b*255.)));
+    let torn=mask(uv,vec2f(.31),vec2f(f.tint.g*6.7,f.tint.g*2.3)).g;
+    let front=smoothstep(.9,.965,r)*(1.-smoothstep(.975,1.,r));
+    let wake=smoothstep(.42,.95,r)*(1.-smoothstep(.95,1.,r))*smoothstep(.36,.68,torn);
+    return vec4f(mix(tone.mid,tone.hot,front),f.tint.a*(.36*front+.62*wake));
+  }
+`;
 const combatMaterials = /* wgsl */ `
   // Fade layered combat fire and smoke in a narrow cone about the reticle.
   // Keep the flame tips and outer silhouette, including on an aiming zoom.
   var aimClearance=1.;
-  if(id==${Mat.BlastSmoke}u || id==${Mat.BlastFire}u){
+  if(id==${Mat.BlastFire}u){
     let sight=.28+.72*smoothstep(.002,.047,(1.+dot(eye,u.fwd.xyz))/(u.up.w*u.up.w));
     aimClearance=min(sight,clarity(eye,dep));
   }
@@ -252,16 +330,6 @@ const combatMaterials = /* wgsl */ `
       bindX.xz*.281+dx.xz*.413,bindY.xz*.281+dy.xz*.413);
     let density=smoothstep(.329,.682,.563*mist.x+.437*mist.y);
     return vec4f(albedo,f.tint.a*density*(1.-smoothstep(.17,1.,r)));
-  }
-  if(id==${Mat.BlastSmoke}u){
-    let uv=f.original.xy+f.original.z*vec2f(.36,.26);
-    let swirls=textureSampleGrad(brush,wrap,uv*.47-vec2f(.041,.183)*t,
-      (bindX.xy+bindX.z*vec2f(.36,.26))*.47,(bindY.xy+bindY.z*vec2f(.36,.26))*.47);
-    let soot=clamp(.42+f.original.y*.51+(swirls.g-.51)*1.13+(swirls.r-.48)*.49,.0,1.);
-    let heat=mix(vec3f(2.98,1.29,.116),vec3f(1.59,.174,.017),smoothstep(.0,.54,soot));
-    let ash=vec3f(.041,.032,.048)+vec3f(.094,.082,.118)*max(0.,n.y)+rim*.041;
-    return vec4f(mix(heat,ash,smoothstep(.35,.76,soot))*albedo,
-      f.tint.a*smoothstep(.0,.42,ndv)*(.73+.27*swirls.a)*aimClearance);
   }
   if(id==${Mat.Glass}u){
     // Rim-lit facets, independent of the region's ambient colour.
@@ -286,7 +354,9 @@ const combatMaterials = /* wgsl */ `
   }
 `;
 
-export const sceneSource = (masked: boolean) =>
+/** Only the blended layers carry the explosion cards. Terrain and actors would
+ * otherwise pay for the longer program on every pixel. */
+export const sceneSource = (masked: boolean, blended = false) =>
   globals +
   mesh +
   /* wgsl */ `
@@ -467,6 +537,7 @@ fn clarity(eye:vec3f,depth:f32)->f32{
   }
   return a;
 }
+${blended ? blazeTones : ''}
 @fragment fn fragmentMain(f:Visible) -> @location(0) vec4f {
   let packed=u32(round(f.surface.a*255.));
   let material=packed & 127u;
@@ -543,6 +614,7 @@ fn clarity(eye:vec3f,depth:f32)->f32{
   }
   // Unlit surfaces still share the surrounding air. The atlas has zero fog.
   if(id==18u){return vec4f(fog(f.p,eye,dist,albedo),dep);}
+  ${blended ? explosionCards : ''}
   ${combatMaterials}
   if(id==${Mat.Stream}u){
     // Two scales of advected brush noise pull fine filaments away from

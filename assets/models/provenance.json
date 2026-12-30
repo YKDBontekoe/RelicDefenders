@@ -211,7 +211,7 @@
     },
     {
       "path": "apps/client/render/core/combat-budget.ts",
-      "sha256": "fb787ba9227d6f7ca669cb7b9f7b1e974b5c16067d0a5cfdc38288b2cda1bf95"
+      "sha256": "ac36605368fc28daf4fd63028726fffca842d5c0aa5268b3624afe64f67c9ba3"
     },
     {
       "path": "apps/client/render/core/combat-feedback.ts",
@@ -219,11 +219,11 @@
     },
     {
       "path": "apps/client/render/core/combat-motion.ts",
-      "sha256": "4474ccc74ac1ee5ed233ceb64cad02e32f54b1b0753fa95c52a3de2287983824"
+      "sha256": "e9be8e20f3f285b9f1e191b47f61d36d4f8e62aba35f0315b9799d3dad3197b6"
     },
     {
       "path": "apps/client/render/core/combat-shapes.ts",
-      "sha256": "7e538a55618b0cd9d46534a1e2c2e9ef38669b8b13d7361f0ddcd8ee314789a2"
+      "sha256": "b3198ba6369d6fcf797d620070bbdb7944064948ff631837dae53915901fc64e"
     },
     {
       "path": "apps/client/render/core/companion-commands.ts",
@@ -243,7 +243,7 @@
     },
     {
       "path": "apps/client/render/core/detonation.ts",
-      "sha256": "996a8acf8b3dc0f828674b0944cb5643f9e1e90f5c2b8a2afe3bb45b7e123d5f"
+      "sha256": "97fad9f0860a0091b70310824dfd04255239931742f408d951bd83a09ad063a9"
     },
     {
       "path": "apps/client/render/core/drops.ts",
@@ -251,7 +251,7 @@
     },
     {
       "path": "apps/client/render/core/effects.ts",
-      "sha256": "89a3748c8490b282e562a22057fedc2d5232d376173847a18f71d1e85f4d0035"
+      "sha256": "e12757e0eb96e5402140a471cd6d8e9cfc03665c24efbebce5ce77ad013452f9"
     },
     {
       "path": "apps/client/render/core/elemental.ts",
@@ -260,6 +260,10 @@
     {
       "path": "apps/client/render/core/engineer.ts",
       "sha256": "59758ddac714e9f060eac833a7761eb8643138f4986595791f0b63af3446efbc"
+    },
+    {
+      "path": "apps/client/render/core/fireball.ts",
+      "sha256": "e5f3eeaab1cb9b36896ee394fc74a846f63f8869e0d372bd63002c0e308a96f6"
     },
     {
       "path": "apps/client/render/core/footing.ts",
@@ -303,7 +307,7 @@
     },
     {
       "path": "apps/client/render/core/pipeline.ts",
-      "sha256": "91db6a660a6c86039d89b14a70b0b83af53bba9446e5d208d403bf605b0b6f60"
+      "sha256": "1eb50e5acec732b73a4a01f8a24dcde64450ffc2a117b9156bcf24315923e6be"
     },
     {
       "path": "apps/client/render/core/realms.ts",
@@ -327,7 +331,7 @@
     },
     {
       "path": "apps/client/render/core/sculpt.ts",
-      "sha256": "d489a4ee3bee4b89a20c9982c6e635f3323581e21a9726331fa3dcb5235d77f0"
+      "sha256": "e6423bd9a5f5eded986db042a0385eff64f2513bab393ffaa57f9f1e9a43db6d"
     },
     {
       "path": "apps/client/render/core/seals.ts",
@@ -335,7 +339,7 @@
     },
     {
       "path": "apps/client/render/core/shaders.ts",
-      "sha256": "ea6db8b722ba1a02b339c22c3644b62b6b3491ad9de37bdf03b2cc707cb17048"
+      "sha256": "76bb321614d9f63268426def2067205c6178a02fbcaf4c73a21ceaadaec24df3"
     },
     {
       "path": "apps/client/render/core/showcase.ts",
@@ -351,7 +355,7 @@
     },
     {
       "path": "apps/client/render/core/surface-response.ts",
-      "sha256": "48d19f576d7ed5ac32f6721356ed94391df4546bd31971954b6246e8f54cda96"
+      "sha256": "4d560965af9f4cd56ea49079df90c9c8ab6cc5871c0e6da224bb3ec77484c3f1"
     },
     {
       "path": "apps/client/render/core/terrain-shader.ts",
