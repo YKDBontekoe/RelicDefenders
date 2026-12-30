@@ -1,10 +1,11 @@
 import type { RewardInputs } from '../packages/sim/streams';
-import { classes, weapons } from '../packages/content';
+import { classes, coreGrade, weapons } from '../packages/content';
 import { approachHeight, layout } from '../packages/content/layout';
 import {
   type Config,
   type HeroBuild,
   type Input,
+  type PrivateState,
   type Snapshot,
   type Reward,
   Mission,
@@ -54,6 +55,8 @@ export interface Driver {
   guardCore?: boolean;
   kite?: boolean;
   alternate?: boolean;
+  /** Charge found cores and seal each once it reaches this grade. */
+  greed?: number;
 }
 export function driver(index: number, style: Driver['style'] = 'hybrid', level = 1): Driver {
   return { id: 'player-' + index, deck: [basicHero(2, 'hero-' + index, level)], style };
@@ -113,6 +116,20 @@ export function construct(state: Snapshot, pilot: Driver, index: number, send: R
       if (err) break;
     }
   }
+}
+/** Slot a found core into the best matching defense and seal it once it reaches the wanted grade. */
+function tendCore(
+  s: Snapshot,
+  id: string,
+  { core }: PrivateState,
+  greed: number,
+  send: ReturnType<typeof commands>,
+) {
+  const mine = s.towers.filter((t) => t.owner === id && !t.temporary);
+  const working = mine.find((t) => t.core !== undefined);
+  if (working && coreGrade(working.core!) >= greed) send(id, { type: 'sealCore' });
+  const best = mine.filter((t) => t.kind === core?.kind).sort((a, b) => b.kills - a.kills)[0];
+  if (core && !core.at && best) send(id, { type: 'slotCore', id: best.id });
 }
 const focus = new WeakMap<Driver, { id: number; hp: number; since: number }>();
 /** Strafe around the initial courtyard. Move through a telegraphed hit with a
@@ -305,6 +322,7 @@ export function play(
         }
         if (info.boonOffer && !pilot.noBoons) send(id, { type: 'boon', boon: info.boonOffer[0] });
         construct(s, pilot, index, send);
+        if (pilot.greed) tendCore(m.snapshot(), id, info, pilot.greed, send);
         if (s.routeOptions?.length) send(id, { type: 'route', risk: !!pilot.risk });
         send(id, { type: 'ready', wave: s.wave, choice: true });
       });

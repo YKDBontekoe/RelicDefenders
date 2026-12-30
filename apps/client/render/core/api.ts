@@ -149,6 +149,8 @@ export type View = Quality &
           element?: number;
           targeted?: boolean;
         })[];
+        /** This player's dropped core, while it lies on the ground. */
+        coreDrop?: Point;
         home?: Home;
         decorPreview?: Decoration & { valid?: boolean };
         residents?: DisplayHero[];

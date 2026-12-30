@@ -167,3 +167,37 @@ function visibleDistance(lens: Director, drop: Drops[number], valuable: boolean)
     return;
   return distance;
 }
+
+const coreLight = 0xffb45c;
+/** A sealed core: a caged stone under a tall pillar of light that reads from across the map. */
+export function drawCoreDrop(
+  stage: Stage,
+  lens: Director,
+  e: Environment,
+  at: { x: number; y: number; z: number },
+) {
+  const t = e.still ? 0 : e.time;
+  const p = ground(lens.layout, at);
+  const q: V = [p[0], p[1] + 0.95 + 0.07 * sin(t * 2.1), p[2]];
+  decal(stage, p, 0.6, 0x0b1021, 0.4);
+  stage.draw(
+    'core/sealed',
+    (s) => {
+      s.crystal([0, -0.42, 0], 0.27, 0.84, 0xffd49a, Mat.Light, 6);
+      for (const tilt of [0.5, -0.5])
+        s.group(T(0, 0, 0, 0, tilt), () => s.ring(O, 0.46, 0.035, 0xd8a24a, Mat.Brass, 24));
+      s.ring(O, 0.52, 0.045, 0x5a4a6a, Mat.Metal, 24);
+    },
+    T(...q, t * 0.8),
+  );
+  halo(stage, lens, q, 1.5 + 0.12 * sin(t * 3.4), coreLight, 0.5);
+  band(stage, p, 0.95, coreLight, 0.85, true, true);
+  band(stage, p, 0.95 + ((t * 0.5) % 1) * 1.1, coreLight, 0.6 * (1 - ((t * 0.5) % 1)), true);
+  line(stage, q, [q[0], q[1] + 15, q[2]], 0.11, coreLight, 0.5);
+  line(stage, q, [q[0], q[1] + 15, q[2]], 0.035, white, 0.8);
+  for (let i = 0; i < 6; i++) {
+    const k = (t * 0.3 + i / 6) % 1;
+    const a = (TAU * i) / 6 + t;
+    mote(stage, [q[0] + sin(a) * 0.55, p[1] + k * 3.4, q[2] + cos(a) * 0.55], 0.06, coreLight, 1 - k, 1.6, a);
+  }
+}

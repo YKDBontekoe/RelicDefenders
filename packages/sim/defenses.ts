@@ -1,5 +1,5 @@
 import { type CatalogTable, ClassId, DefenseId, RegionId } from '../content/ids';
-import { BoonId, boonRules, defenses, mortarDeadZone } from '../content';
+import { BoonId, TwistId, boonRules, defenses, mortarDeadZone, twistRules, twistScale } from '../content';
 import type { Point } from '../content/layout';
 import type { Action, Stats, Tower, UpgradePreview } from './types';
 import {
@@ -26,7 +26,7 @@ import {
   within,
 } from './arena';
 import { area, areaRadius, chain, damageZone, hit } from './damage';
-import { accelerate, empower, fortify, haste, heal, mend } from './party';
+import { accelerate, creditService, empower, fortify, haste, heal, mend } from './party';
 import { flightTicks, intercept, shotSpeed } from './flight';
 import { direction, dist2, HZ, plus } from './move';
 import {
@@ -39,6 +39,8 @@ import {
   validatePlacement,
 } from './build';
 import { attract, provoke } from './abilities';
+import { reclaimCore } from './cores';
+import { type DefenseHandler, idleTwist, netted, withTwist } from './twists';
 import { normalize } from './weapons';
 
 type BuildAction = Extract<Action, { type: 'place' | 'sell' | 'move' | 'upgrade' | 'repair' | 'target' }>;
@@ -55,8 +57,8 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       def = defenses[tool.id];
     const cost = m.data.costs[c.slot];
     const stats = combine(buildOf(m).stats, tool.stats);
-    const hp = Math.round(def.hp * bonus(stats, 'towerHealth'));
-    const profile = defenseProfile(tool.id, stats, tool.element);
+    const hp = Math.round(def.hp * bonus(stats, 'towerHealth') * twistScale(tool.twist, 'health'));
+    const profile = defenseProfile(tool.id, stats, tool.element, tool.twist);
     const { element } = profile;
     if (
       element &&
@@ -86,9 +88,19 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       spent: cost,
       temporary: false,
       repair: stats.repair,
+      ...(tool.twist && { twist: tool.twist.id }),
+      ...(tool.twist?.perfect && { perfect: true as const }),
     };
     if (!a.training) v.mana -= cost;
-    a.addTower({ view: t, owner: m, stats, due: a.tick + 8, boost: 0, expires: 0 });
+    a.addTower({
+      view: t,
+      owner: m,
+      stats,
+      due: a.tick + 8,
+      boost: 0,
+      expires: 0,
+      ...(tool.twist && { twist: { ...tool.twist } }),
+    });
     a.fx('summon', t, 1, 16, { element: t.element, owner: v.id });
     return null;
   }
@@ -114,6 +126,7 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
           if (ally) ally.view.mana += refund(paid);
         }
       }
+      if (m.core?.tower === tower) reclaimCore(m);
       t.hp = 0;
       a.sweep();
       break;
@@ -229,7 +242,9 @@ function targets(a: Arena, structure: Structure) {
   }
   const list = a.foes.filter((e) => {
     const v = e.view;
-    if (v.hp <= 0 || (v.hidden && !spec.seesHidden) || !close(v, t, t.range)) return false;
+    if (v.hp <= 0 || (v.hidden && !spec.seesHidden)) return false;
+    if (netted(structure, e)) return true;
+    if (!close(v, t, t.range)) return false;
     if (t.kind === DefenseId.Mortar && within(t, v, mortarDeadZone)) return false;
     if (v.flying && spec.groundOnly) return false;
     if (spec.arc < 360 && Math.abs(deltaAngle(t.yaw, toward(t, v))) > arc) return false;
@@ -300,6 +315,24 @@ function volley(a: Arena, attack: Attack, t: Tower, targets: EnemyState[], damag
     skewer(a, attack, t, target, targets, amount, pierce);
   }
 }
+/** Narrow a crew's work to the one hero or defense with the least health left. */
+function neediest(friends: Member[], towers: Structure[]): [Member[], Structure[]] {
+  let least = 1;
+  let result: [Member[], Structure[]] = [[], []];
+  for (const m of friends) {
+    const h = active(m);
+    if (alive(m) && h.hp / h.maxHp < least) {
+      least = h.hp / h.maxHp;
+      result = [[m], []];
+    }
+  }
+  for (const s of towers)
+    if (s.view.hp > 0 && s.view.hp / s.view.maxHp < least) {
+      least = s.view.hp / s.view.maxHp;
+      result = [[], [s]];
+    }
+  return result;
+}
 function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, crit: boolean) {
   const t = structure.view;
   const power =
@@ -308,14 +341,17 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
   let healing = 0,
     repairs = 0;
   if (t.kind === DefenseId.RepairStation) {
-    for (const friend of a.members.values())
-      if (close(friend.view, t, t.range)) {
-        healing += heal(a, structure.owner, friend, power * 0.66 * bonus(attack.stats, 'healing'));
-      }
-    for (const tower of a.structures)
-      if (close(tower.view, t, t.range)) {
-        repairs += mend(a, structure.owner, tower, power * bonus(attack.stats, 'repair'));
-      }
+    let friends = [...a.members.values()].filter((m) => close(m.view, t, t.range));
+    let towers = a.structures.filter((s) => close(s.view, t, t.range));
+    let effort = power;
+    if (structure.twist?.id === TwistId.EmergencyCrew) {
+      [friends, towers] = neediest(friends, towers);
+      effort *= twistRules.crewPower;
+    }
+    for (const friend of friends)
+      healing += heal(a, structure.owner, friend, effort * 0.66 * bonus(attack.stats, 'healing'));
+    for (const tower of towers)
+      repairs += mend(a, structure.owner, tower, effort * bonus(attack.stats, 'repair'));
   } else if (t.kind === DefenseId.RallyStandard) {
     for (const friend of a.members.values())
       if (alive(friend) && close(friend.view, t, t.range)) {
@@ -335,11 +371,7 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
     area(a, attack, t, t.range, power * 0.58);
   }
   if (healing + repairs) {
-    const row = defenseReport(structure);
-    row.healing += healing;
-    row.repairs += repairs;
-    const xp = structure.owner.earn.defenses;
-    xp[t.kind] = (xp[t.kind] ?? 0) + (healing + repairs) / 20;
+    creditService(structure, healing, repairs);
     used = true;
   }
   if (used || t.evolution === 2 || t.evolution === 3 || t.element) t.activated = a.tick;
@@ -382,26 +414,33 @@ export function runDefenses(a: Arena) {
           close(z.effect, t, t.range),
       );
     if (!all.length && !support && !hazard) {
+      idleTwist(a, structure, 4);
       structure.due = a.tick + 4;
       continue;
     }
     const attack = beginAttack(a, structure);
     const damage = attackPower(a, structure, attack);
-    if (support) service(a, structure, attack, damage, all);
+    if (support) withTwist(service)(a, structure, attack, damage, all);
     else engage(a, structure, attack, damage, all, hazard, handler);
   }
 }
-type Ratings = Pick<Structure, 'view' | 'stats'>;
-function attackInterval({ view: t, stats }: Ratings, cooled: boolean) {
+type Ratings = Pick<Structure, 'view' | 'stats' | 'twist'>;
+function attackInterval({ view: t, stats, twist }: Ratings, cooled: boolean) {
   const speed =
     bonus(stats, 'towerSpeed') *
     (cooled ? 1.35 : 1) *
     (t.tier >= 4 ? 1.21 : 1) *
-    (t.evolution === 1 ? 1.65 : 1);
+    (t.evolution === 1 ? 1.65 : 1) *
+    twistScale(twist, 'rate');
   return defenses[t.kind].interval / speed;
 }
-function basePower({ view: t, stats }: Ratings) {
-  return defenses[t.kind].damage * bonus(stats, 'towerDamage') * [0, 1, 1.42, 1.69, 2.1, 2.55][t.tier];
+function basePower({ view: t, stats, twist }: Ratings) {
+  return (
+    defenses[t.kind].damage *
+    bonus(stats, 'towerDamage') *
+    [0, 1, 1.42, 1.69, 2.1, 2.55][t.tier] *
+    twistScale(twist, 'power')
+  );
 }
 function impactFactor(stats: Structure['stats']) {
   return 1 + 0.12 * Math.min(4, stats.pierce ?? 0) + 0.17 * Math.min(4, stats.multishot ?? 0);
@@ -423,21 +462,21 @@ function ratings(tower: Ratings) {
 
 // Permanent stats are fixed at placement and change only on upgrade. Reuse
 // immutable public values across frames without exposing the builder's gear.
-const previews = new WeakMap<Structure, UpgradePreview>();
+const previews = new WeakMap<Structure, { twist: Structure['twist']; quote: UpgradePreview }>();
 /** Quote each next tier without changing the tower. Temporary and max-tier defenses have no quote. */
 export function upgradePreview(tower: Structure) {
   const { tier, temporary } = tower.view;
   if (temporary || tier >= 5) return;
   const prior = previews.get(tower);
-  if (prior?.tier === tier) return prior;
+  if (prior?.quote.tier === tier && prior.twist === tower.twist) return prior.quote;
   const count = tier === 2 ? 2 : tier === 4 ? 4 : 1;
   const choices = Array.from({ length: count }, (_, branch) => {
-    const next = { view: { ...tower.view }, stats: { ...tower.stats } };
+    const next = { view: { ...tower.view }, stats: { ...tower.stats }, twist: tower.twist };
     evolve(next, branch);
     return ratings(next);
   });
   const result = Object.freeze({ tier, current: ratings(tower), choices: Object.freeze(choices) });
-  previews.set(tower, result);
+  previews.set(tower, { twist: tower.twist, quote: result });
   return result;
 }
 
@@ -524,25 +563,19 @@ function engage(
   t.aim = toward(t, target.view);
   if (handler !== shootVolley) damage *= impactFactor(stats);
   if (!shotSpeed[t.kind]) discharge(a, attack, t, target, damage);
-  handler(a, structure, attack, damage, all);
+  const act = withTwist(handler);
+  act(a, structure, attack, damage, all);
   if (defenses[t.kind].trap && hasBoon(structure.owner, BoonId.DoubleTrigger)) {
     // A second strike has its own hit budget and finds whoever is still inside.
     const repeat = { ...attack, budget: { left: 42 }, haste: undefined };
     a.after(boonRules.trapDelay * HZ, () => {
       if (t.hp <= 0 || t.disabled > 0) return;
       const again = targets(a, structure);
-      if (again.length) handler(a, structure, repeat, damage * boonRules.trapRepeat, again);
+      if (again.length) act(a, structure, repeat, damage * boonRules.trapRepeat, again);
     });
   }
 }
 
-type DefenseHandler = (
-  a: Arena,
-  structure: Structure,
-  attack: Attack,
-  damage: number,
-  all: EnemyState[],
-) => void;
 const service: DefenseHandler = (a, structure, attack, damage) => {
   pulse(a, structure, attack, damage, a.streams.combat() < 0.05 + (attack.stats.crit ?? 0) / 100);
 };
@@ -558,8 +591,8 @@ const strike: DefenseHandler = (a, structure, attack, damage, all) => {
 const trap: DefenseHandler = (a, structure, attack, damage, all) => {
   const t = structure.view;
   const target = all[0];
-  if (t.kind === DefenseId.Snare) attack.root = 48;
-  if (t.kind === DefenseId.FrostAura || t.kind === DefenseId.AcidBath) attack.slow = 55;
+  if (t.kind === DefenseId.Snare) attack.root ??= 48;
+  if (t.kind === DefenseId.FrostAura || t.kind === DefenseId.AcidBath) attack.slow ??= 55;
   if (t.kind === DefenseId.AcidBath) attack.strip ??= 125;
   for (const foe of all) hit(a, attack, foe, damage);
   a.fx(
@@ -611,14 +644,20 @@ const cannonade: DefenseHandler = (a, structure, attack, damage, all) => {
       element: t.element,
     },
     attack,
-    target: stats.homing ? target : undefined,
+    target: stats.homing && !attack.rolls ? target : undefined,
     damage,
     radius,
+    ...(attack.rolls && { rolls: true }),
     age: 0,
-    duration: flightTicks(t.kind, Math.sqrt(dist2(start, to))),
+    // A rolling ball keeps going to the end of the cannon's reach.
+    duration: flightTicks(t.kind, attack.rolls ? t.range : Math.sqrt(dist2(start, to))),
     bounces: 0,
     remote: false,
     land: (p) => {
+      if (attack.rolls) {
+        a.fx('shock', p, 0.8, 9, { element: t.element, owner: t.owner, tower: t.id });
+        return;
+      }
       a.fx('explosion', p, areaRadius(attack, radius), 16, {
         element: t.element || 1,
         owner: t.owner,
@@ -626,6 +665,7 @@ const cannonade: DefenseHandler = (a, structure, attack, damage, all) => {
       });
       if (target.view.hp > 0) discharge(a, attack, t, target, damage);
       area(a, attack, p, radius, damage);
+      attack.aftermath?.(p);
     },
   });
 };
@@ -649,6 +689,7 @@ const bombard: DefenseHandler = (a, structure, attack, damage, all) => {
       tower: t.id,
     });
     area(a, attack, dest, radius, damage);
+    attack.aftermath?.(at(dest));
   });
 };
 const lightning: DefenseHandler = (a, structure, attack, damage, all) => {

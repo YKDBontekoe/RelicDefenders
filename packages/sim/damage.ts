@@ -10,7 +10,17 @@ import {
   ModifierId,
   ElementId,
 } from '../content/ids';
-import { BoonId, boonRules, reactions, defenses, enemyById } from '../content';
+import {
+  BoonId,
+  boonRules,
+  reactions,
+  defenses,
+  enemyById,
+  TwistId,
+  rulesFor,
+  twistRules,
+  twistScale,
+} from '../content';
 import { packImpact } from '../content/impact';
 import type { Point } from '../content/layout';
 import {
@@ -37,6 +47,7 @@ import {
   within,
 } from './arena';
 import { assist, charge, grantResource, heal, hurt, mend, revive } from './party';
+import { coreFury, towerLost } from './cores';
 import { creditKill } from './rewards';
 import { clamp, dist2, HZ } from './move';
 import type { Tool } from './types';
@@ -63,10 +74,26 @@ export function originAttack(
     budget: { left: 54 },
   };
 }
+/** Last stand holds once per wave. Return whether the defense survives this blow. */
+function stands(a: Arena, t: Structure) {
+  const v = t.view;
+  if (t.twist?.id !== TwistId.LastStand || t.stoodWave === a.world.wave) return false;
+  t.stoodWave = a.world.wave;
+  v.hp = Math.max(1, Math.ceil(v.maxHp * twistRules.standHealth));
+  a.fx('shield', at(v, 0.8), 1.7, 26, { owner: v.owner, element: ElementId.Fire });
+  return true;
+}
+/** Share of the ordinary decoy blast after its twist. */
+function blastShare(t: Structure) {
+  if (t.twist?.id === TwistId.FlashPowder) return twistRules.flashShare;
+  if (t.twist?.id !== TwistId.Grudge) return 1;
+  return Math.min(twistRules.grudgeMax, (twistRules.grudgeShare * (t.tally ?? 0)) / t.view.maxHp);
+}
 function breakTower(a: Arena, t: Structure) {
   const v = t.view;
-  if (v.hp <= 0) return;
+  if (v.hp <= 0 || stands(a, t)) return;
   v.hp = 0;
+  towerLost(a, t);
   a.fx('death', v, 1.3, 18, { owner: v.owner });
   if (v.kind === DefenseId.Decoy) {
     const attack: Attack = {
@@ -80,8 +107,10 @@ function breakTower(a: Arena, t: Structure) {
       element: v.element,
       budget: { left: 32 },
     };
+    const share = blastShare(t);
+    if (t.twist?.id === TwistId.FlashPowder) attack.jolt = rulesFor(t.twist).flash * HZ;
     a.fx('explosion', v, 5, 16, { element: v.element || 1, owner: v.owner, tower: v.id });
-    area(a, attack, v, 5, defenses[15].damage * (1 + 0.45 * v.tier) * bonus(t.stats, 'towerDamage'));
+    area(a, attack, v, 5, defenses[15].damage * (1 + 0.45 * v.tier) * bonus(t.stats, 'towerDamage') * share);
   }
 }
 /**
@@ -104,11 +133,12 @@ export function hurtTower(a: Arena, t: Structure, damage: number, attacker?: Ene
       element: v.element,
       budget: { left: 12 },
     };
-    hit(a, attack, attacker, damage * 0.4 * bonus(t.stats, 'towerDamage'));
+    hit(a, attack, attacker, damage * 0.4 * bonus(t.stats, 'towerDamage') * twistScale(t.twist, 'power'));
   }
   // Use the rounded loss for both branches. A sliver rounded away still
   // breaks the defense and must return its DU and trigger a decoy blast.
-  const loss = Math.ceil(damage);
+  const loss = Math.ceil(damage * coreFury(t, attacker));
+  if (t.twist?.id === TwistId.Grudge) t.tally = (t.tally ?? 0) + loss;
   if (v.hp <= loss) breakTower(a, t);
   else v.hp -= loss;
 }
@@ -272,6 +302,19 @@ function knock(a: Arena, e: EnemyState, p: Point, amount: number) {
     } else a.nav.displace(v, x, z);
   }
 }
+/** Twists that answer a nearby death. */
+function mourn(a: Arena, e: EnemyState) {
+  const v = e.view;
+  for (const t of a.structures)
+    if (t.twist?.id === TwistId.GraveFeast && t.view.hp > 0 && close(t.view, v, twistRules.feastRange))
+      defenseReport(t).repairs += mend(a, t.owner, t, t.view.maxHp * rulesFor(t.twist).feast);
+  const source = e.poisoned;
+  if (source?.tower?.twist?.id !== TwistId.Contagion) return;
+  e.poisoned = undefined;
+  const { contagionRadius } = rulesFor(source.tower.twist);
+  a.fx('gas', v, contagionRadius, 20, { element: ElementId.Poison, owner: source.owner.view.id });
+  area(a, { ...source, budget: { left: 12 } }, v, contagionRadius, twistRules.contagion, 1);
+}
 function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boolean) {
   const m = attack.owner,
     v = e.view;
@@ -305,6 +348,7 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
     const fx = a.fx('mark', a.nav.nearest(v), 1.2, 95, { hostile: true, text: 'Corpse', cueKind: 'corpse' });
     a.zones.push({ kind: 'corpse', effect: fx, hp: 24, due: a.tick + 90, lane: v.lane });
   }
+  mourn(a, e);
   creditKill(a, e, attack);
   if (!inPlay(m)) return;
   if (m.view.state === 'down') revive(a, m, m);
@@ -371,10 +415,60 @@ function record(a: Arena, attack: Attack, e: EnemyState, amount: number, crit: b
   if (steal > 0) heal(a, m, m, Math.min(20, amount * steal * 0.01));
 }
 
+/** Push a ground foe back along the route it walked. Return whether it moved. */
+export function shoveBack(a: Arena, e: EnemyState, metres: number) {
+  const v = e.view,
+    lane = a.scene.lanes[v.lane];
+  if (!lane || v.boss >= 0 || v.flying || v.kind === EnemyId.TrainingDummy || e.resist > 0) return false;
+  let left = v.elite ? metres / 2 : metres;
+  let next = Math.min(e.waypoint, lane.length - 1);
+  while (left > 0.05 && next > 0) {
+    const back = lane[next - 1];
+    const x = v.x,
+      z = v.z;
+    const gap = Math.hypot(back.x - x, back.z - z);
+    const part = Math.min(1, left / Math.max(0.001, gap));
+    a.nav.displace(v, x + (back.x - x) * part, z + (back.z - z) * part);
+    const moved = Math.hypot(v.x - x, v.z - z);
+    left -= gap * part;
+    // Stop at a wall. A foe that reached the corner keeps going up the road.
+    if (part < 1 || moved < gap * 0.9 || next === 1) break;
+    next--;
+  }
+  e.waypoint = Math.max(1, next);
+  e.resist = twistRules.resist * HZ;
+  return true;
+}
+/** Every twist that moves or stuns shares one resistance, so no group of defenses can hold a foe. */
+function unsettle(a: Arena, attack: Attack, e: EnemyState) {
+  if (attack.spot) e.spotted = Math.max(e.spotted, attack.spot);
+  if (e.resist > 0) return;
+  if (attack.jolt) {
+    control(a, attack, e, Math.ceil(attack.jolt * bonus(attack.stats, 'duration')));
+    e.resist = twistRules.resist * HZ;
+  }
+  if (attack.shove) {
+    const from = at(e.view, 0.7);
+    if (shoveBack(a, e, attack.shove))
+      a.fx('pull', from, 0.9, 10, { to: at(e.view, 0.7), owner: attack.owner.view.id });
+  }
+}
+/** Start damage over time for the attack's element. */
+function afflict(attack: Attack, e: EnemyState, ticks: number) {
+  if (attack.element === ElementId.Fire) {
+    e.burn = Math.ceil(90 * ticks);
+    e.burning = attack;
+  }
+  if (attack.element === ElementId.Poison) {
+    e.poison = Math.ceil(130 * ticks);
+    e.poisoned = attack;
+  }
+}
 function status(a: Arena, attack: Attack, e: EnemyState, depth: number, amount: number) {
   const k = attack.element;
   const ticks = bonus(attack.stats, 'duration');
   if (attack.mark) e.marked = Math.max(e.marked, Math.ceil(attack.mark * ticks));
+  if (depth === 0) unsettle(a, attack, e);
   if (attack.strip) e.corrosion = Math.max(e.corrosion, Math.ceil(attack.strip * ticks));
   if (attack.stun) control(a, attack, e, Math.ceil(attack.stun * ticks));
   const chills = attack.freeze || k === ElementId.Ice;
@@ -394,14 +488,7 @@ function status(a: Arena, attack: Attack, e: EnemyState, depth: number, amount: 
     if (chills) e.slow = Math.max(e.slow, Math.round(65 * ticks));
     creditControl(a, attack.tower ?? attack.owner, e, previous);
   }
-  if (k === ElementId.Fire) {
-    e.burn = Math.ceil(90 * ticks);
-    e.burning = attack;
-  }
-  if (k === ElementId.Poison) {
-    e.poison = Math.ceil(130 * ticks);
-    e.poisoned = attack;
-  }
+  afflict(attack, e, ticks);
   if (attack.knockback) knock(a, e, attack.origin, attack.knockback * bonus(attack.stats, 'knockback'));
   else if (depth === 0 && attack.source === 'weapon' && attack.stats.knockback)
     knock(a, e, attack.origin, clamp(attack.stats.knockback * 0.012, 0, 1.2));
@@ -554,6 +641,7 @@ function scaleDamage(a: Arena, attack: Attack, e: EnemyState, amount: number, cr
   if (v.boss >= 0) amount *= bonus(stats, 'bossDamage');
   if (attack.element && v.element === attack.element) amount *= 0.55;
   if (e.marked > 0) amount *= 1.28;
+  else if (e.spotted > 0 && !attack.tower) amount *= 1 + twistRules.spotted / 100;
   if (e.viral > 0) amount *= 1.34;
   if (e.exposed > 0) amount *= 1.34;
   if (v.frozen && attack.heavy) {

@@ -1,7 +1,20 @@
 import { telemetry } from './telemetry';
 import { streetScene } from './play/street';
 import { signal } from '@preact/signals';
-import { displayBuild, fail, graphics, liveFPS, me, orbit, page, party, profile, snap, view } from './store';
+import {
+  displayBuild,
+  fail,
+  graphics,
+  liveFPS,
+  me,
+  orbit,
+  page,
+  party,
+  pocket,
+  profile,
+  snap,
+  view,
+} from './store';
 import { camera, controlsFrame, consumeView } from './play/controls';
 import { clearLabels, drawLabels, ratedDrops } from './play/labels';
 import { renderState } from './play/prediction';
@@ -74,6 +87,7 @@ function draw(dt: number, time: number) {
       ...opts,
       scale: opt.scale,
       drops,
+      coreDrop: pocket.peek()?.core?.at,
       home: info?.home,
       residents: info?.display.map(displayBuild),
       encounter: streetScene(s),

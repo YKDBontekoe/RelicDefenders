@@ -10,6 +10,7 @@ import {
   party,
   snap,
   orbit,
+  coreFocus,
   toast,
 } from './state';
 export const dialog = signal<
@@ -41,6 +42,11 @@ export function openInventory(item?: string) {
     storageFilter.value = 0;
   }
   go('inventory');
+}
+/** Open the cores screen on one defense. */
+export function openCores(defense?: number) {
+  coreFocus.value = defense;
+  go('cores');
 }
 export function openMap(map: number, mode = 0) {
   destination.value = { ...destination.peek(), mode, map, modifiers: [] };

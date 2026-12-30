@@ -4,11 +4,12 @@ import { type Arena, type Member, active, alive, inPlay, playerCount, still } fr
 import { cast } from './abilities';
 import { chooseBoon } from './boons';
 import { dropLate } from './catchup';
+import { slotCore } from './cores';
 import { build, repairAll } from './defenses';
 import { interactions } from './interactions';
 import { HZ, bodyAt } from './move';
 import { changeHero } from './party';
-import { claim, protect, settle } from './rewards';
+import { claim, protect, sealCore, settle } from './rewards';
 import { training } from './spawn';
 import { actionSchema, type Action } from './schemas';
 import { finish, prepare, syncCountdown, voteRoutes, voters } from './waves';
@@ -82,10 +83,18 @@ function pause(a: Arena, m: Member, hold: boolean) {
   return null;
 }
 type Command<K extends Action['type']> = Extract<Action, { type: K }>;
-function waveCommand(a: Arena, m: Member, c: Command<'ready' | 'route' | 'extract' | 'skip'>): string | null {
+function waveCommand(
+  a: Arena,
+  m: Member,
+  c: Command<'ready' | 'route' | 'extract' | 'skip' | 'slotCore' | 'sealCore'>,
+): string | null {
   const w = a.world,
     p = m.view;
   switch (c.type) {
+    case 'slotCore':
+      return slotCore(a, m, c.id);
+    case 'sealCore':
+      return sealCore(a, m);
     case 'ready':
       if (w.phase !== (c.phase ?? 'prep') || w.wave !== c.wave) return 'Vote expired.';
       if (c.choice && w.phase === 'prep' && w.wave === 1 && voters(a).length < a.activity.min)

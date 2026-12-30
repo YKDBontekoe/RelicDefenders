@@ -14,7 +14,7 @@ import {
   addStats,
 } from '../../../../packages/progression';
 import { Head, Rule, Button } from '../common';
-import { weapons, defenses, classes } from '../../../../packages/content';
+import { weapons, defenses, classes, twists } from '../../../../packages/content';
 import { working, ask, act } from '../../store';
 import { SlotId } from '../../../../packages/progression/catalog';
 
@@ -55,6 +55,7 @@ export function HeroStats({ h, p }: { h: Hero; p: Profile }) {
         <details open>
           <summary>
             {defenses[d.id].name} · Proficiency {proficiency(p.defenses[d.id])}
+            {d.twist && ' · ' + twists[d.twist.id].name}
           </summary>
           <StatsRows stats={d.stats ?? {}} />
         </details>

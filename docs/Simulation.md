@@ -110,6 +110,16 @@ Use the [ready tests](../tests/sim.ready.test.ts) for vote changes, countdowns a
 
 The cannonball is a server projectile. It flies level and bursts on the first foe, hazard or wall in its way. Bolts and mortar shells are timed effects, so a battery of turrets adds no projectile traffic. A bolt whose target dies first strikes a foe within 2 metres of its landing point or is lost. Beams, lightning, drones, flame and the short drop of the Ceiling volley still land at once.
 
+## Defense cores
+
+[cores.ts](../packages/sim/cores.ts) owns a player's core for the run. It is on the ground, in hand or inside one tower. The ground and hand states live in the owner's `PrivateState.core`, and the power stays hidden until the core has worked once. A working core is public as `Tower.core`, because everyone has to defend it. Pickup adds no shared effect, so a private find cannot shift entity IDs in an otherwise identical battle.
+
+Drops and rifts draw from their own `core` [random stream](../packages/sim/streams.ts). Each death reports its killer to `feedCores`. Charge is measured against the weight of the wave, so a dense wave does not fill a core faster than a sparse one. A grade change refits the tower and keeps its share of health.
+
+Elites look for a core within reach after a taunt and before ordinary targets. One that makes no contact for ten seconds returns to its lane. Rift hunters count as bonus spawns and carry no loot or charge.
+
+Sealing uses the pickup receipt path and banks at once, even in a risky run. Defeat and leaving mid-battle turn the core into its shatter grade in the next settlement. A victory or extraction keeps it. Run [the core tests](../tests/sim.cores.test.ts) after changing any of these states.
+
 ## Movement handling
 
 The `handling` values in [move.ts](../packages/sim/move.ts) set how a hero speeds up, coasts and carries momentum. The server and local prediction share them, so change them in one place and rebuild both.

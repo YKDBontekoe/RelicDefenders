@@ -10,6 +10,7 @@ export * from './recycle';
 export * from './build';
 export * from './collection';
 export * from './profile';
+export * from './cores';
 export * from './campaign';
 export * from './trade';
 export * from './verify';

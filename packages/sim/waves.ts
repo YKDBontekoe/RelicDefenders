@@ -4,6 +4,7 @@ import { openingState } from '../content/layout';
 import { type Arena, type Spawn, alive, at, buildOf, inPlay, playerCount } from './arena';
 import { awardBoons } from './boons';
 import { clearPrompt } from './cues';
+import { openRifts, reclaimCore, stirHunters } from './cores';
 import { initialMana, resetHeroes, spawnPlayer } from './party';
 import { bodyAt, HZ } from './move';
 import { closeWave, markCarrier, settle } from './rewards';
@@ -156,6 +157,7 @@ function start(a: Arena) {
   a.waveTime = 0;
   a.coreDamaged = false;
   markCarrier(a);
+  stirHunters(a);
   a.playersAtStart = Math.max(1, playerCount(a));
   a.bonusSummoned = false;
   for (const m of a.members.values()) m.view.ready = false;
@@ -230,6 +232,7 @@ export function spawnWave(a: Arena) {
       a.announce('Treasure carrier spotted! Look for the gilded enemy.');
     }
   }
+  openRifts(a);
   w.toSpawn = a.queue.length;
   for (const o of w.objectives) if (o.hit > 0) o.hit--;
 }
@@ -280,6 +283,7 @@ function advanceRegion(a: Arena) {
   w.state = openingState(w.map);
   delete w.liftStep;
   w.heat.fill(0);
+  for (const m of a.members.values()) reclaimCore(m);
   a.clearTowers();
   a.newGeometry();
   a.setCores();

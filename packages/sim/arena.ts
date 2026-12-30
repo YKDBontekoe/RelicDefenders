@@ -4,8 +4,20 @@ import { BoonId, boonRules } from '../content/boons';
 import { DefenseId, ModeId } from '../content/ids';
 import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
-import { battlefield, daily, defenses, enemyShape, featured, heartstoneHp, maps, modes } from '../content';
+import {
+  battlefield,
+  daily,
+  defenses,
+  enemyShape,
+  featured,
+  heartstoneHp,
+  maps,
+  modes,
+  twistScale,
+  type FittedTwist,
+} from '../content';
 import { layout, openingState, type Layout, type Point } from '../content/layout';
+import type { CoreState } from './cores';
 import { missionStreams, type RewardInputs } from './streams';
 import { buildPrice } from './build';
 import { clamp, dist2, distance2, HZ } from './move';
@@ -81,6 +93,8 @@ type Earnings = Pick<
   | 'kills'
   | 'bosses'
   | 'secrets'
+  | 'cores'
+  | 'shattered'
 >;
 /** Start a fresh set of incremental awards, leaving the previous grant’s arrays and counters intact. */
 export const earnings = (): Earnings => ({
@@ -140,6 +154,13 @@ export interface Member extends ReturnType<typeof memberTimers> {
   pendingCaches: number;
   /** Boon choices earned and not yet taken, including the open offer. */
   boonsOwed: number;
+  /** The one core this player can have in a run at a time. */
+  core?: CoreState;
+  /** Wave of the last core drop, and cleared waves since then without one. */
+  coreWave?: number;
+  coreMisses: number;
+  /** Ticks the owner has held interact to seal a working core. */
+  sealing: number;
   /** First tick at which Live Wire can fire again. */
   wireAt: number;
   /** Second Wind already spent this wave. */
@@ -164,13 +185,18 @@ export const movementStats = (m: Member) =>
  * Resolve effective range in metres and full arc in radians for a valid defense kind. Guidance can
  * widen directional arcs up to one complete turn.
  */
-export function defenseProfile(kind: number, stats: Stats, element: number = defenses[kind].element) {
+export function defenseProfile(
+  kind: number,
+  stats: Stats,
+  element: number = defenses[kind].element,
+  twist?: FittedTwist,
+) {
   const spec = defenses[kind];
   const arc =
     spec.arc === 360
       ? 2 * Math.PI
       : Math.min(2 * Math.PI, (spec.arc * Math.PI) / 180 + Math.min(4, stats.homing ?? 0) * 0.3);
-  return { kind, range: spec.range * bonus(stats, 'towerRange'), arc, element };
+  return { kind, range: spec.range * bonus(stats, 'towerRange') * twistScale(twist, 'reach'), arc, element };
 }
 /** Refresh private placement, movement and per-slot reload bonuses after the active build changes. */
 export function refreshPrivate(m: Member) {
@@ -185,7 +211,7 @@ export function refreshPrivate(m: Member) {
     ),
   );
   m.data.placement = build.defenses.map((t) =>
-    defenseProfile(t.id, combine(build.stats, t.stats), t.element),
+    defenseProfile(t.id, combine(build.stats, t.stats), t.element, t.twist),
   );
   m.data.mobility = build.mobility ?? [];
   m.data.stats = movementStats(m);
@@ -205,6 +231,19 @@ export interface Structure {
   boostFrom?: Supporter;
   cadence?: Cadence;
   expires: number;
+  twist?: FittedTwist;
+  /** Twist the defense was built with, kept while a slotted core replaces it. */
+  fitted?: FittedTwist;
+  /** Progress a twist keeps between attacks: volleys, stored bolts, healing or damage taken. */
+  tally?: number;
+  /** Foe a focused beam is holding. */
+  focus?: number;
+  /** Pulses each foe has spent in the acid. Forgotten when the foe leaves the arena. */
+  soaked?: WeakMap<EnemyState, number>;
+  /** Wave in which Last stand was spent. */
+  stoodWave?: number;
+  /** First tick at which another mine may set this one off early. */
+  sparkAt?: number;
 }
 /** An assist can credit a player directly or a permanent defense and its owner. */
 export type Supporter = Member | Structure;
@@ -234,7 +273,10 @@ export function rallyAt(a: Arena, point: Point, base: number) {
     )
       continue;
     const strength = bonus(standard.stats, 'towerDamage') * bonus(standard.stats, 'elemental');
-    const power = clamp(0.65 + 0.35 * strength + 0.07 * (t.tier - 1), 0.6, 2.5) * base;
+    const power =
+      clamp(0.65 + 0.35 * strength + 0.07 * (t.tier - 1), 0.6, 2.5) *
+      base *
+      twistScale(standard.twist, 'power');
     if (!best || power > best.bonus) best = { standard, bonus: power };
   }
   return best;
@@ -276,6 +318,8 @@ export interface EnemyState extends ReturnType<typeof enemyTimers> {
   air: number;
   chill: number;
   lure?: Member | Structure;
+  /** Ticks spent walking to a core without landing a blow. */
+  chase?: number;
   burning?: Attack;
   poisoned?: Attack;
   /** Last element and expiration tick for reactions. */
@@ -319,6 +363,14 @@ export interface Attack {
   slow?: number;
   strip?: number;
   stun?: number;
+  /** Twist effects on a direct hit. Shove is in metres up the lane, the others are ticks. */
+  shove?: number;
+  jolt?: number;
+  spot?: number;
+  /** The ball rolls through foes instead of bursting. */
+  rolls?: boolean;
+  /** Extra effect where a cannon or mortar shell lands. */
+  aftermath?: (p: Point) => void;
 }
 /**
  * Server projectile state. Age and duration use ticks, splash radius uses metres and pierced tracks
@@ -336,6 +388,8 @@ export interface Shell {
   duration: number;
   bounces: number;
   remote: boolean;
+  /** A solid ball keeps going after each hit and never bursts. */
+  rolls?: boolean;
   /** Resolve a defense's shell where it stops. Weapons and enemies use the shared blast. */
   land?: (p: Point) => void;
 }
@@ -455,6 +509,10 @@ export class Arena {
   /** Largest group in combat at any point in the run. Departures never lower it. */
   peakParty = 1;
   coreDamaged = false;
+  /** Combined weight of this wave's troops, the measure for charging a core. */
+  waveWeight = 0;
+  /** Rifts that will open beside a working core, in ticks of the wave clock. */
+  rifts: { at: number; owner: Member }[] = [];
   danger = 0;
   stage = 0;
   /** Server-selected destinations shared by everyone in a multi-region run. */
@@ -634,7 +692,8 @@ export class Arena {
       const v = enemy.view;
       if (v.hidden || v.hp <= 0) continue;
       if (enemy.rooted > 0) (frame.rootedUntil ??= {})[v.id] = this.tick + enemy.rooted;
-      if (enemy.marked > 0) (frame.markedUntil ??= {})[v.id] = this.tick + enemy.marked;
+      const marked = Math.max(enemy.marked, enemy.spotted);
+      if (marked > 0) (frame.markedUntil ??= {})[v.id] = this.tick + marked;
     }
   }
   clearTrainingTargets() {

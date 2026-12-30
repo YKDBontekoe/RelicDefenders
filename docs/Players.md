@@ -337,7 +337,7 @@ Choose **Headquarters** at camp. If you disconnected from Headquarters, this but
 | Portal Chamber   | Vaelor           | Choose a destination.                        |
 | Marketplace      | Mira Goldleaf    | Buy supplies, list gear and bid on auctions. |
 | Vault            | Ledger           | Manage stored items.                         |
-| Defense Workshop | Tamsin Bolt      | Test defenses.                               |
+| Defense Workshop | Tamsin Bolt      | Test defenses, open and reroll cores.        |
 | Veiled Alcove    | Vesper           | Purchase sealed gear and sell it back.       |
 
 Brann and Mira handle forge work and market transactions in person. If a shortcut takes you to the workshop or stall, press **F** and select **Work the forge** or **Browse the market**.
@@ -417,6 +417,22 @@ Brann groups the eleven Blacksmith services under **Power**, **Bonuses**, **Appe
 - Lock individual bonuses before **Reforge** to preserve them. **Masterwork** improves one bonus and permanently binds the item.
 - **Enchant** changes an item's element. **Unlock socket** makes room for a rune. **Transmog** changes appearance.
 - **Extract** dismantles gear for an effect that **Imprint** can put on compatible equipment. **Salvage** breaks equipment into resources.
+
+### Defense cores
+
+A defense core changes how one kind of defense behaves. A Mortar core can leave burning ground, for example. Each of the 24 defenses has two core powers. Each power has a drawback, and no core adds direct damage.
+
+**Find one.** Bosses, treasure carriers, some elites and cleared waves drop sealed cores. The core belongs to you and fits a defense in your deck, most often one you have built. Walk to the pillar of light to pick it up. It flies to you when the next wave starts. You can hold or charge one core at a time, and at most one drops per wave. Survival has no cores.
+
+**Charge it.** Stand near one of your own matching defenses and press **F** to slot the core in, or use the button on the defense in the tactical map. The defense gains the power at once, but weakly. Every foe it defeats feeds the core. Foes that fall within its reach count for half. Defenses that hold, slow or support, such as Iron wall and Frost aura, feed on every foe that falls near them. Outlasting a wave adds a little more.
+
+**Protect it.** Elites that sense the core leave their path and attack that defense, and they hit harder as the core grows. A Decoy can draw them off. From Ember on, rifts open nearby twice per wave and release hunters.
+
+**Seal it or push on.** Between waves, choose **Seal** or hold **F** at the defense to keep the core as it is. A sealed core is yours for good. Leave it in to reach the next grade: Spark, Ember, Flame, Blaze and Nova. Normal stops at Flame and Hard at Blaze. Nightmare and above can reach Nova. If the defense is destroyed or the battle is lost, the core shatters into a few core shards. Winning or extracting brings it home at its current grade. Selling the defense or moving to the next region returns the core to your hand.
+
+**Use it.** Open **Defense cores** from the build screen or visit Tamsin Bolt at the Defense Workshop. Opening a sealed core there rolls one to three bonuses, such as a weaker drawback, a stronger effect or a cheaper defense. Spend core shards to reroll a bonus. You always keep the better result. Break down spare cores for more shards. Equip one core per kind of defense, and every one you build from then on has that power and look, on all your heroes. Swapping is free. A Nova core with three nearly flawless bonuses is perfect and glows differently for everyone.
+
+You can keep 120 cores. When the shelf is full, the weakest spare is broken down for shards.
 
 ### Runes, companions and collections
 

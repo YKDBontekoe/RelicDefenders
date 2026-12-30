@@ -1,3 +1,4 @@
+import { CoreStatus } from './core';
 import { Emblem } from './boonArt';
 import { Reconnecting } from '../reconnecting';
 import type { Snapshot, Player } from '../../../../packages/sim/types';
@@ -92,6 +93,7 @@ export function MissionStatus({ s, p }: PlayerView) {
           <small>Wave modifier · {modifiers[s.modifier].name}</small>
         )}
       </div>
+      <CoreStatus s={s} p={p} />
       {s.bossIntro > 0 && (
         <Button class="skip" onClick={ready}>
           Skip entrance <kbd>{key('ready')}</kbd>

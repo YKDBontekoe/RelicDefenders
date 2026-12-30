@@ -1,10 +1,12 @@
 import { clearPrompt, type PromptKind } from './cues';
 import { castle } from '../content/castle';
-import { npcs } from '../content';
+import { coreGrades, defenses, npcs } from '../content';
+import { coreStation, slotCore } from './cores';
+import { HZ } from './move';
 import { type Arena, type Member, active, at, close } from './arena';
 import { controlText, useControl } from './encounters';
 import { cageAt } from './lifts';
-import { claim, foundSecret, reachableDrop } from './rewards';
+import { claim, foundSecret, reachableDrop, sealCore } from './rewards';
 import { spawn } from './spawn';
 import { echoBoss, prepare } from './waves';
 
@@ -47,6 +49,8 @@ export function interactions(a: Arena, m: Member, pressed: boolean) {
     if (pressed) useControl(a, m, i);
     return;
   }
+  // Levers win a crowded spot. A battle can depend on them, and a core can wait.
+  if (offerCore(a, m, pressed)) return;
   // Keep lifts and bridges usable for collecting gear. Sealed caches summon new enemies.
   if (a.world.phase === 'postmatch') return;
   const index = a.scene.secrets.findIndex((q) => close(p, q, 1.9));
@@ -87,6 +91,26 @@ function headquarters(a: Arena, m: Member, pressed: boolean) {
   }
 }
 
+/** Slot a held core with one press. Sealing is final, so it takes a held button. */
+function offerCore(a: Arena, m: Member, pressed: boolean) {
+  const tower = coreStation(a, m);
+  const { core } = m;
+  if (!tower || !core) {
+    m.sealing = 0;
+    return false;
+  }
+  if (!core.tower) {
+    offer(m.data, 'core', 'Slot the core into this ' + defenses[core.kind].name);
+    if (pressed) slotCore(a, m, tower.view.id);
+    return true;
+  }
+  offer(m.data, 'core', 'Hold to seal the ' + coreGrades[core.grade - 1] + ' core');
+  m.sealing = m.frame.interact ? m.sealing + 1 : 0;
+  if (m.sealing < HZ) return true;
+  m.sealing = 0;
+  sealCore(a, m);
+  return true;
+}
 function offerLoot(a: Arena, m: Member, pressed: boolean) {
   const { data, view: p } = m;
   if (!data.drops.length) return pressed && !!m.frame.pickupId;

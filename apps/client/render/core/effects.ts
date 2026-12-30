@@ -22,7 +22,7 @@ import type { Effect, Projectile } from '../../../../packages/sim/types';
 import { ultimateEffect } from './ultimates';
 import { confirmedContacts, surfaceDust } from './impacts';
 import { type Anchor, shotTone, haze } from '../actors/arms';
-import { drawEquipment } from './drops';
+import { drawCoreDrop, drawEquipment } from './drops';
 import { type Point } from '../../../../packages/content/layout';
 import {
   type V,
@@ -635,6 +635,7 @@ export class EffectPass {
     }
     pass.finish();
     if (view.drops?.length) drawEquipment(stage, lens, e, view.drops, low);
+    if (view.coreDrop) drawCoreDrop(stage, lens, e, view.coreDrop);
   }
   private drawPrioritized(pass: CombatBudget, tick: number) {
     const { view, anchors } = this;
