@@ -1,6 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { chromeOptions } from '../../tests/browser.chrome.ts';
 import { localService, selection } from './integration.mjs';
+
+test('nightly browser checks select the software WebGPU preset', (t) => {
+  const workflow = readFileSync('.github/workflows/nightly.yml', 'utf8');
+  const step = workflow.split(/^\s*- name:/m).find((s) => s.includes('run: npm run test:browser'));
+  assert.ok(step);
+  const debug = step.match(/^\s*DEBUG_WEBGPU: ['"]?(\w+)['"]?\s*$/m)?.[1];
+  t.mock.property(process, 'env', { ...process.env, DEBUG_WEBGPU: debug });
+  const { args } = chromeOptions();
+  assert.ok(args.includes('--use-vulkan=swiftshader'));
+  assert.ok(args.includes('--disable-gpu-compositing'));
+  assert.match(step, /^\s*BENCH_LOW: ['"]1['"]\s*$/m);
+});
 
 test('integration databases can only use explicit local service endpoints', () => {
   const postgres = ['postgres:', 'postgresql:'];

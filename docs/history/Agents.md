@@ -4,6 +4,10 @@ Use this record to understand why a change was made and where to verify it. Add 
 
 ## 30 December 2026
 
+### Nightly browser startup
+
+The [nightly job](../../.github/workflows/nightly.yml) allowed a software adapter but left the guest click on the 15.5-second hardware wait. The [SwiftShader preset](../../tests/browser.chrome.ts) gives shader compilation time and reduces rendering work. Disabling Chrome GPU compositing let the local Chrome 159 run enter camp, dismiss the patch notes and save a public name. The graphics scenario keeps its native targets and gameplay timing checks are unchanged. The [account check](../../tests/browser.account.ts) toggles reduced effects from either starting value and verifies it after reload. [Runner tests](../../scripts/quality/integration.test.mjs) guard the preset. [Failure reports](../../tests/browser.session.ts) include helper line numbers without printing browser input.
+
 ### Terrain built away from the display loop
 
 Arriving on a map used to freeze the page while its paving, buildings and shoreline were tessellated. Pulling a switch did the same in the middle of a fight. [Groundwork](../../apps/client/render/world/groundwork.ts) sends the exact layout and palette to a worker and uploads the finished meshes together. A switch keeps drawing the old road until the new one is ready, because a stale road for a moment is better than a stalled fight. Collision and enemy routes change at once as before. A new map has nothing to show, so the last picture is held behind a loading message. A failed or missing worker, or one silent for eight seconds, falls back to building in the frame. Heroes, enemies and gate machinery are still built on demand. [Ground tests](../../tests/art-ground.test.ts) compare the worker's meshes with the direct build and cover late, failed and repeated requests. See the [browser measurements](Performance.md#terrain-worker-30-december-2026).
