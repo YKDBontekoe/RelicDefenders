@@ -1,6 +1,10 @@
 # Agent changelog
 
-Add a short entry at the top under the current date and a feature heading. Explain the decision, why it matters, any trade-offs and how you verified it. Link the relevant code or tests. For parallel work, the coordinator combines each agent’s decision summary into one entry.
+Browse [dated entries](./) for recent changes and the archive below for earlier decisions. Keep this guide and archive unchanged when recording new work. The directory listing serves as the index.
+
+Create one Markdown file per change directly in `docs/history/`. Use the UTC date, a short lowercase topic and a fresh eight-character ID, as in `2026-12-30-camp-loading-a12bc345.md`. Generate the ID with `node -p "crypto.randomUUID().slice(0, 8)"`. Each agent generates its own ID even when working on the same feature. If the filename exists, generate another ID.
+
+Start with a feature heading. Briefly explain the decision, why it matters, any trade-offs and how you verified it. Link the relevant code or tests. If an older branch added an entry to this archive, move only that branch’s new entry into its own file when syncing with main.
 
 Everyone with repository access can read this file. Keep secrets, player data, raw prompts and transcripts out of Git. Follow the [contributor instructions](../../AGENTS.md#write-patch-notes-as-you-work) for separate [player notes](../../patch-notes).
 
