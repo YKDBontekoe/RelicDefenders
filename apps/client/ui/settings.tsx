@@ -279,6 +279,14 @@ export function Settings() {
                 factor={100}
               />
               <Range name="Vertical sensitivity" id="vertical" from={0.05} to={3} step={0.05} factor={100} />
+              <Range
+                name="Precision aim sensitivity"
+                id="aimSensitivity"
+                from={0.1}
+                to={1.5}
+                step={0.01}
+                factor={100}
+              />
               <Toggle name="Invert vertical axis" id="invert" />
               <Toggle name="Fixed camera" id="fixed" />
               <Toggle name="Auto-lock melee attacks" id="autoLock" />

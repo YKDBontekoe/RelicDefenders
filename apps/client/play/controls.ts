@@ -8,8 +8,9 @@ import { touch } from './touchControls';
 import { safeInsets, touchUI } from './touchViewport';
 import { touchMapFrame } from './touch';
 import { desktopMapFrame } from './labelSpace';
-import { input } from '../net';
+import { input, send } from '../net';
 import { selectedLoot } from './lootMap';
+import { CollectHold } from './collectHold';
 import { advanceInputs, type MotionFrame } from './prediction';
 import { aimAngles, lockable, selectTarget } from './targeting';
 import { voiceFrame } from './voice';
@@ -43,6 +44,7 @@ import './pad.css';
 let focusEnemy: number | undefined;
 let localPulse: Shot | undefined;
 let inputFraction = 0;
+const collecting = new CollectHold();
 export function resetRun() {
   release();
   setBuild(false);
@@ -86,12 +88,20 @@ function frameInput(live: boolean): Omit<Input, 'seq'> {
   if (move) frame.moveSkill = move;
   return frame;
 }
+function collectPile(live: boolean, dt: number) {
+  const reach = pocket.peek();
+  const pile = reach?.promptKind === 'loot' ? selectedLoot(reach) : undefined;
+  if (collecting.step(live && holds.has('use'), !!pile, dt) && pile)
+    send({ type: 'claim', id: pile, nearby: true });
+}
+/** The room ignores movement after a run and while a solo wave is held. Predicting it would drift. */
+const standing = (s: Snapshot) => !!s.paused || s.phase === 'victory' || s.phase === 'defeat';
 export function controlsFrame(s: Snapshot | undefined, dt: number): MotionFrame | undefined {
   focusEnemy = undefined;
   approachFrame(s, camera);
   gamepadFrame(dt);
   voiceFrame((holds.has('pushVoice') || touch.held('pushVoice')) && document.hasFocus());
-  if (!s || s.phase === 'victory' || s.phase === 'defeat') {
+  if (!s || standing(s)) {
     inputFraction = 0;
     return;
   }
@@ -118,6 +128,7 @@ export function controlsFrame(s: Snapshot | undefined, dt: number): MotionFrame 
       }
     }
   }
+  collectPile(live, dt);
   const due = advanceInputs(inputFraction, dt);
   inputFraction = due.fraction;
   for (let i = 0; i < due.count; i++) {
@@ -185,7 +196,17 @@ export {
   interactOnce,
   touchAction,
 } from './dispatch';
-export { setBuild, toggleMap, slot, operation, placeDecoration, branch, placementPreview } from './building';
+export {
+  setBuild,
+  toggleMap,
+  slot,
+  operation,
+  repairAll,
+  repairQuote,
+  placeDecoration,
+  branch,
+  placementPreview,
+} from './building';
 export {
   building,
   buildSlot,

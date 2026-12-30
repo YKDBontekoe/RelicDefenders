@@ -1,9 +1,10 @@
 import { inField } from '../content/footprint';
+import { canPause } from './build';
 import { type Arena, type Member, active, alive, inPlay, playerCount, still } from './arena';
 import { cast } from './abilities';
 import { chooseBoon } from './boons';
 import { dropLate } from './catchup';
-import { build } from './defenses';
+import { build, repairAll } from './defenses';
 import { interactions } from './interactions';
 import { HZ, bodyAt } from './move';
 import { changeHero } from './party';
@@ -28,6 +29,9 @@ export function submitAction(a: Arena, id: string, command: Action): string | nu
 function act(a: Arena, m: Member, c: Action): string | null {
   const w = a.world;
   if (!inPlay(m) || w.phase === 'defeat' || w.phase === 'victory') return 'This run has ended.';
+  if (c.type === 'pause') return pause(a, m, c.paused);
+  // Acting is as clear a signal as closing the menu.
+  delete w.paused;
   switch (c.type) {
     case 'switch':
       return changeHero(a, m, c.slot);
@@ -43,6 +47,8 @@ function act(a: Arena, m: Member, c: Action): string | null {
     case 'target':
     case 'repair':
       return build(a, m, c);
+    case 'repairAll':
+      return repairAll(a, m);
     case 'claim':
       if (!alive(m)) return 'Recover before collecting loot.';
       return claim(a, m, c.id, c.nearby);
@@ -60,6 +66,20 @@ function act(a: Arena, m: Member, c: Action): string | null {
     default:
       return waveCommand(a, m, c);
   }
+}
+function pause(a: Arena, m: Member, hold: boolean) {
+  if (!hold) {
+    delete a.world.paused;
+    return null;
+  }
+  if (!canPause(a.world)) return 'Only a solo wave can be paused.';
+  a.world.paused = true;
+  // Input still in flight belongs to the moment before the menu opened.
+  m.queue.length = 0;
+  m.view.ack = m.seq;
+  m.frame = still(m.view);
+  dropLate(m);
+  return null;
 }
 type Command<K extends Action['type']> = Extract<Action, { type: K }>;
 function waveCommand(a: Arena, m: Member, c: Command<'ready' | 'route' | 'extract' | 'skip'>): string | null {

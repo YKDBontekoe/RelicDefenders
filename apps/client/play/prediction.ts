@@ -68,6 +68,11 @@ export function receive(s: Snapshot, t = performance.now()) {
     predicted = undefined;
     errorX = errorY = errorZ = 0;
   }
+  if (last?.paused && !s.paused) {
+    // The room's clock stood still. Older arrivals would make playback race ahead.
+    clock.reset();
+    samples = [];
+  }
   const me = localPlayer(s);
   if (me) {
     seq = Math.max(seq, me.ack);

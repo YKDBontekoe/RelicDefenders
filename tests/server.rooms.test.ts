@@ -19,7 +19,7 @@ import { finish } from '../packages/sim/waves';
 import type { Party } from '../packages/contracts';
 import { isWeaponHits } from '../apps/client/validate';
 import { HitFeedback } from '../apps/client/play/feedback';
-import { applyPrivateDelta, type PrivatePatch } from '../packages/contracts/patch';
+import { applyPrivateDelta, type Patch, type PrivatePatch } from '../packages/contracts/patch';
 import { applyReward, economy, type Profile, type Social } from '../packages/progression';
 import { fixture, reward, source } from './progress.fixture';
 
@@ -1300,4 +1300,26 @@ void test('later waves continue through maintenance and victory loot commits onc
   assert.equal(grants[0].result, 'victory');
   const drop = grants[0].loot[0].id;
   assert.equal(a.items.filter((item) => item.sourceDrop === drop).length, 1);
+});
+
+void test('a held wave keeps its connection live without repeating the last hits', async (t) => {
+  const { a, b, join, action, tick } = harness(t, 0);
+  const solo = await join(a);
+  action(solo, { type: 'ready', wave: 1, choice: true });
+  for (let n = 1; n <= 6; n++) tick(n);
+  assert.equal(solo.last<Snapshot>('s').phase, 'combat');
+  action(solo, { type: 'pause', paused: true });
+  tick(7);
+  tick(8);
+  assert.equal(solo.last<Patch>('d').fields.set?.paused, true);
+  solo.reset();
+  for (let n = 9; n <= 60; n++) tick(n);
+  assert.equal(solo.all('hits').length, 0);
+  const frames = solo.all('d').map((packet) => packet.body as Patch);
+  assert.ok(frames.length > 20);
+  assert.equal(new Set(frames.map((frame) => frame.from)).size, 1);
+  await join(b);
+  tick(61);
+  tick(62);
+  assert.ok(solo.last<Patch>('d').fields.drop?.includes('paused'));
 });

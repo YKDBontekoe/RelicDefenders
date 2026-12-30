@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CollectHold, collectHoldMs } from '../apps/client/play/collectHold';
 import { cancelTarget, commandFor } from '../apps/client/play/inputPriority';
 
 void test('Cancel unwinds one layer at a time, then returns to navigation', () => {
@@ -48,4 +49,20 @@ void test('Only a fresh use in unobstructed headquarters triggers the prompt han
   assert.equal(commandFor('use', true, false, false, true), undefined);
   assert.equal(commandFor('use', false, true, false, true), undefined);
   assert.equal(commandFor('use', false, false, true, true), undefined);
+});
+
+void test('Holding Interact sweeps a pile once per press and never follows a revive', () => {
+  const hold = new CollectHold();
+  const frame = 1000 / 60;
+  const run = (holding: boolean, loot: boolean, ms: number) => {
+    let sweeps = 0;
+    for (let at = 0; at < ms; at += frame) sweeps += +hold.step(holding, loot, frame);
+    return sweeps;
+  };
+  assert.equal(run(true, true, collectHoldMs * 0.8), 0);
+  assert.equal(run(false, true, frame), 0);
+  assert.equal(run(true, true, 3000), 1);
+  run(false, true, frame);
+  assert.equal(run(true, false, 4000), 0);
+  assert.equal(run(true, true, 3000), 0);
 });

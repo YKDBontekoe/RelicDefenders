@@ -1,4 +1,4 @@
-import { ClassId } from '../content/ids';
+import { ClassId, ModeId } from '../content/ids';
 import { inField } from '../content/footprint';
 import { decorBoxes, defenseBox, mapProps } from '../content/props';
 import type { Decoration } from '../progression/types';
@@ -75,6 +75,17 @@ export const buildPrice = (kind: number, discount = 0) =>
 export function improveCost(tower: Tower) {
   return Math.ceil(defenses[tower.kind].cost * (0.42 + 0.18 * tower.tier));
 }
+/**
+ * A wave can only be held for a lone defender. Daily times are compared between players, so nobody
+ * may stop that clock to plan.
+ */
+export function canPause(view: Pick<Snapshot, 'phase' | 'config' | 'players'>) {
+  return (
+    view.phase === 'combat' &&
+    view.config.mode !== ModeId.DailyChallenge &&
+    view.players.filter((p) => p.connected && p.state !== 'extracted').length === 1
+  );
+}
 /** Quote mana for missing health using the active class and tower repair bonus. Full HP costs zero. */
 export function repairCost(tower: Tower, player: Player) {
   return Math.ceil(
@@ -83,6 +94,16 @@ export function repairCost(tower: Tower, player: Player) {
       (player.deck[player.active]?.classId === ClassId.Engineer ? 0.28 : 0.4)) /
       clamp(1 + (tower.repair ?? 0) / 100, 0.4, 4),
   );
+}
+/**
+ * List the damaged defenses this player may repair right now, worst condition first. Combat reach
+ * applies to each one, so a wave limits the list to those nearby.
+ */
+export function repairQueue(view: BuildView, p: Player) {
+  const health = (t: Tower) => t.hp / t.maxHp;
+  return view.towers
+    .filter((t) => t.hp < t.maxHp && validateOperation(view, p, t) === null)
+    .sort((a, b) => health(a) - health(b) || a.id - b.id);
 }
 /** Round the 80 percent refund down separately for each contributor. */
 export const refund = (paid: number) => Math.floor(paid * 0.8);

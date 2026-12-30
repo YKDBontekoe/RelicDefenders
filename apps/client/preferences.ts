@@ -1,3 +1,6 @@
+import type { RunChoice } from '../../packages/contracts';
+import { indoorMaps, indoorSiege, maps, modes, modifiers } from '../../packages/content';
+import { ModeId } from '../../packages/content/ids';
 import { codex, type Profile } from '../../packages/progression';
 
 // Browser preferences are optional. A blocked or full storage area must never
@@ -21,6 +24,27 @@ export function writePreference(key: string, value: unknown) {
     if (pending.size >= 12 && !pending.has(key)) pending.delete(pending.keys().next().value!);
     pending.set(key, serialized);
   }
+}
+
+/** The mission schema's limit, Rift 10000. */
+const highestDifficulty = 10005;
+const missionKey = (p: Profile) => 'rd.mission.last.1.' + p.realm + '.' + p.id;
+const index = (value: unknown, count: number): value is number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) < count;
+/** Keep the setup of the last mission launched here, separately for each player and realm. */
+export function rememberMission(p: Profile, { mode, map, difficulty, modifiers }: RunChoice) {
+  writePreference(missionKey(p), { mode, map, difficulty, modifiers });
+}
+/** Read the saved setup, or nothing if a later version no longer offers it. */
+export function lastMission(p: Profile): Omit<RunChoice, 'scaling'> | undefined {
+  const saved = readPreference(missionKey(p)) as Partial<RunChoice> | null;
+  if (!saved || typeof saved !== 'object') return;
+  const { mode, map, difficulty, modifiers: rules } = saved;
+  if (!index(mode, modes.length) || mode === ModeId.Headquarters) return;
+  if (!index(map, mode === indoorSiege ? indoorMaps.length : maps.length)) return;
+  if (!index(difficulty, highestDifficulty + 1)) return;
+  if (!Array.isArray(rules) || !rules.every((id) => index(id, modifiers.length))) return;
+  return { mode, map, difficulty, modifiers: [...new Set(rules)] };
 }
 
 const collectionKey = (p: Profile) => 'rd.codex.seen.1.' + p.id;

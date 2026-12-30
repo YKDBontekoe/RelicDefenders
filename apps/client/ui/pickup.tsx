@@ -67,6 +67,15 @@ export function Pickup({ p, info, difficulty }: { p: Player; info: PrivateState;
           <small>{dropDistance(p, drop)} · Approach to collect</small>
         )}
         {ready && ids.length > 1 && (
+          <button
+            data-touch="collectAll"
+            aria-label={'Collect all ' + Math.min(ids.length, economy.storage.pickup) + ' nearby items'}
+            onClick={() => send({ type: 'claim', id: choice, nearby: true })}
+          >
+            {!mobile && <kbd>Hold {key('use')}</kbd>} All {Math.min(ids.length, economy.storage.pickup)}
+          </button>
+        )}
+        {ready && ids.length > 1 && (
           <button data-touch="cycleLoot" aria-label="Next drop" onClick={() => cycleLoot(info)}>
             {!padActive.value && !mobile && <kbd>{key('cycleLoot')}</kbd>}Next {ids.indexOf(choice) + 1}/
             {ids.length}
