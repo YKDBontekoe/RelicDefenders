@@ -137,7 +137,7 @@ function Everyone({ report: { mine, everyone } }: { report: PlaytimeReport }) {
   return (
     <Banner
       place={battlegrounds(everyone)[0]}
-      kicker="The shared watch · All defenders"
+      kicker="All defenders · Updated every 3 hours"
       seconds={everyone.seconds}
       title={plural(beacon.lit, 'beacon') + ' lit'}
       progress={beacon.progress}

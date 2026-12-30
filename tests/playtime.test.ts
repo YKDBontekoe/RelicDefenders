@@ -13,18 +13,28 @@ function harness() {
   const batches: PlayedTime[][] = [];
   const hooks: { save?: () => Promise<void> } = {};
   let scans = 0;
-  const playtime = new PlaytimeLog({
+  const saved = new Map<string, string>();
+  const own = { seconds: 0 };
+  const store: ConstructorParameters<typeof PlaytimeLog>[0] = {
     addPlaytime: async (batch) => {
       await hooks.save?.();
       batches.push(batch);
     },
-    ownPlaytime: async () => none,
+    ownPlaytime: async () => ({ ...none, ...own }),
     sharedPlaytime: async () => {
       scans++;
-      return { ...none, players: 1, activeThisWeek: 1 };
+      return { ...none, seconds: 100 * scans, players: 1, activeThisWeek: 1 };
     },
-  });
-  return { playtime, batches, hooks, scans: () => scans };
+  };
+  const cache = {
+    get: async (key: string) => saved.get(key) ?? null,
+    set: async (key: string, value: string, { EX }: { EX: number }) => {
+      assert.equal(EX, 3 * 3600);
+      saved.set(key, value);
+    },
+  };
+  const create = () => new PlaytimeLog(store, cache);
+  return { playtime: create(), create, cache, saved, own, batches, hooks, scans: () => scans };
 }
 
 void test('playtime writes whole seconds and carries the remainder', async () => {
@@ -74,12 +84,32 @@ void test('a stalled server credits only a few seconds and midnight starts a new
   assert.equal(batches[0][1].day - batches[0][0].day, 1);
 });
 
-void test('many readers share one community scan per minute', async () => {
-  const { playtime, scans } = harness();
+void test('the community scan is stored for every reader and server', async () => {
+  const { playtime, create, saved, own, scans } = harness();
   const now = 1_800_000_000_000;
-  await Promise.all([playtime.report('a', now), playtime.report('b', now + 100)]);
+  const [first] = await Promise.all([playtime.report('a', now), playtime.report('b', now)]);
+  assert.equal(first.everyone.seconds, 100);
+  assert.deepEqual((await create().report('a', now + 60_000)).everyone, first.everyone);
   assert.equal(scans(), 1);
-  await playtime.report('a', now + 60_000);
+  // One player above the stored total proves it is old.
+  own.seconds = 101;
+  assert.equal((await playtime.report('a', now)).everyone.seconds, 200);
+  await playtime.report('a', now);
+  assert.equal(scans(), 2);
+  await playtime.report('a', now + 86400000);
+  assert.equal(scans(), 3);
+  saved.clear();
+  await playtime.report('a', now + 86400000);
+  assert.equal(scans(), 4);
+});
+
+void test('the community total survives a Redis failure', async () => {
+  const { playtime, cache, scans } = harness();
+  cache.get = cache.set = async () => {
+    throw Error('offline');
+  };
+  assert.equal((await playtime.report('a')).everyone.seconds, 100);
+  await playtime.report('a');
   assert.equal(scans(), 2);
 });
 

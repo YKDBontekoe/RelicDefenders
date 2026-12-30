@@ -61,13 +61,13 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
   const settlements = new SettlementQueue(store);
   settlements.onRecovered = ({ reward }, profile) =>
     active.get(reward.playerId)?.recoverReward(reward, profile);
-  const playtime = new PlaytimeLog(store);
   const redis = createClient({
     url: redisUrl,
     socket: { reconnectStrategy: (retries) => Math.min(200 * 2 ** retries, 5000) },
   });
 
   redis.on('error', (error) => log('redis_error', { error }));
+  const playtime = new PlaytimeLog(store, redis);
   pool.on('error', (error) => {
     measure.dbFailure.record(1, { stage: 'idle' });
     log('database_error', { error });

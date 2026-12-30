@@ -13,6 +13,13 @@ export const stirs = (input: Input) =>
 
 type Place = Pick<PlayedTime, 'mode' | 'map' | 'hero'>;
 type Store = Pick<GameStore, 'addPlaytime' | 'ownPlaytime' | 'sharedPlaytime'>;
+type Cache = {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string, options: { EX: number }): Promise<unknown>;
+};
+/** Change the number whenever the stored shape changes. */
+const sharedKey = 'playtime:everyone:1';
+const sharedHours = 3;
 
 /**
  * Collects time from every room and writes whole seconds once a minute in a single
@@ -24,8 +31,11 @@ export class PlaytimeLog {
   private entries = new Map<string, PlayedTime>();
   private worker?: Promise<void>;
   private timer?: NodeJS.Timeout;
-  private shared?: { at: number; day: number; value: Promise<PlaytimeReport['everyone']> };
-  constructor(private store: Store) {}
+  private scanning?: Promise<PlaytimeReport['everyone']>;
+  constructor(
+    private store: Store,
+    private cache: Cache,
+  ) {}
   start() {
     this.timer ??= setInterval(() => void this.flush(), minute).unref();
   }
@@ -75,18 +85,33 @@ export class PlaytimeLog {
       else if (!saved || entry.day === today) this.entries.set(key, { ...entry, seconds });
     }
   }
-  /** The shared scan runs at most once a minute, however many players open the screen. */
+  /**
+   * The shared scan reads every row, so its result lives in Redis for hours. It runs early on a new
+   * UTC day, and when one player has more time than the stored total, which proves the total is old.
+   */
   async report(id: string, now = Date.now()): Promise<PlaytimeReport> {
     const today = Math.floor(now / dayMs);
-    if (!this.shared || this.shared.day !== today || now - this.shared.at >= minute) {
-      const value = this.store.sharedPlaytime(today);
-      const entry = { at: now, day: today, value };
-      this.shared = entry;
-      value.catch(() => {
-        if (this.shared === entry) this.shared = undefined;
+    const [mine, stored] = await Promise.all([this.store.ownPlaytime(id, today), this.stored()]);
+    const usable = stored?.today === today && stored.everyone.seconds >= mine.seconds;
+    return { today, mine, everyone: usable ? stored.everyone : await this.scan(today) };
+  }
+  /** Redis problems are logged by its client. The scan still answers. */
+  private async stored() {
+    const text = await this.cache.get(sharedKey).catch(() => null);
+    return text ? (JSON.parse(text) as Pick<PlaytimeReport, 'today' | 'everyone'>) : undefined;
+  }
+  /** Readers who arrive during a scan wait for the same one. */
+  private scan(today: number) {
+    this.scanning ??= this.store
+      .sharedPlaytime(today)
+      .then(async (everyone) => {
+        const text = JSON.stringify({ today, everyone });
+        await this.cache.set(sharedKey, text, { EX: sharedHours * 3600 }).catch(() => {});
+        return everyone;
+      })
+      .finally(() => {
+        this.scanning = undefined;
       });
-    }
-    const [mine, everyone] = await Promise.all([this.store.ownPlaytime(id, today), this.shared.value]);
-    return { today, mine, everyone };
+    return this.scanning;
   }
 }

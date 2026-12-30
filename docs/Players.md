@@ -464,11 +464,11 @@ Keep your password in a safe place. **Change password** requires the current pas
 Choose **Playtime** at the bottom of camp or open **Account → View playtime**.
 
 - **You** shows your total across both realms, your streak and longest day, and the battlegrounds, heroes and activities you spend the most time on. Longer play earns an honorary title, from Recruit to Legend. Titles give no reward.
-- **Everyone** adds up all players. The whole community lights beacons together at set totals. Individual times are never listed.
+- **Everyone** adds up all players. The whole community lights beacons together at set totals. Individual times are never listed. These totals refresh about every three hours.
 
 Point at or tap a day in **Last 12 weeks** to read it. Days change at 00:00 UTC.
 
-Time counts while you are connected to a mission or Headquarters. It stops during a solo pause, on the results screen and after five minutes without input. Camp menus don't count. The totals are about a minute behind. Missions from before this feature count their combat time only, without a hero.
+Time counts while you are connected to a mission or Headquarters. It stops during a solo pause, on the results screen and after five minutes without input. Camp menus don't count. Your own total is about a minute behind. Missions from before this feature count their combat time only, without a hero.
 
 ### Protect your account
 
