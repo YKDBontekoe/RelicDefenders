@@ -33,6 +33,8 @@ import {
   moveTower,
   operation,
   reason,
+  repairAll,
+  repairQuote,
   selectTower,
   setBuild,
   slot,
@@ -224,6 +226,22 @@ function TowerActions({ t, p, s }: { t: Tower; p: Player; s: Snapshot }) {
     </div>
   );
 }
+function RepairAll({ s, p }: { s: Snapshot; p: Player }) {
+  const { damaged, count, cost } = repairQuote(s, p);
+  if (!damaged) return null;
+  const name = s.phase === 'combat' ? 'Repair nearby' : 'Repair all';
+  return (
+    <Button
+      disabled={!count}
+      title={count ? undefined : 'Not enough mana'}
+      aria-label={name + ' · ' + damaged + ' damaged · ' + cost + ' mana'}
+      onClick={() => repairAll(s, p)}
+    >
+      {building.value && <kbd>{key('reload')}</kbd>}
+      {name} ({count < damaged ? count + '/' + damaged : damaged}){cost > 0 && ' ' + cost}
+    </Button>
+  );
+}
 export function BuildCard({ s, p }: { s: Snapshot; p: Player }) {
   const t = s.towers.find((x) => x.id === selectTower.value);
   if (t) return <TowerActions s={s} p={p} t={t} />;
@@ -252,11 +270,12 @@ export function BuildCard({ s, p }: { s: Snapshot; p: Player }) {
         )}
       </div>
       <span class={reason.value ? 'warn' : 'aqua'}>{reason.value || 'Valid placement'}</span>
+      {!d && !m && <RepairAll s={s} p={p} />}
     </div>
   );
 }
 
-function MapTools({ s, browsing }: { s: Snapshot; browsing: boolean }) {
+function MapTools({ s, p, browsing }: { s: Snapshot; p: Player; browsing: boolean }) {
   const b = building.value,
     hq = s.phase === 'fortress';
   return (
@@ -277,6 +296,7 @@ function MapTools({ s, browsing }: { s: Snapshot; browsing: boolean }) {
           <kbd>{padActive.value ? padKey(2) : key('build')}</kbd>Remote build
         </Button>
       )}
+      {!b && (hq || s.phase === 'prep') && <RepairAll s={s} p={p} />}
       <div class="grid">
         <Button aria-pressed={coverage.value} onClick={() => (coverage.value = !coverage.value)}>
           <Radar />
@@ -506,7 +526,7 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
       <Panel class="mapPanel mapLeft" title="Tactical map" kicker={zone?.name || 'Headquarters'}>
         {!hq && children}
         <div class="scroll stack">
-          <MapTools s={s} browsing={browsing} />
+          <MapTools s={s} p={p} browsing={browsing} />
           <MapIntel s={s} />
         </div>
       </Panel>

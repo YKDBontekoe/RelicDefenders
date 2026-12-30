@@ -27,7 +27,15 @@ import {
 import { area, areaRadius, chain, damageZone, hit } from './damage';
 import { accelerate, empower, fortify, haste, heal, mend } from './party';
 import { direction, dist2, HZ, plus } from './move';
-import { improveCost, repairCost, refund, sellValue, validateOperation, validatePlacement } from './build';
+import {
+  improveCost,
+  repairCost,
+  repairQueue,
+  refund,
+  sellValue,
+  validateOperation,
+  validatePlacement,
+} from './build';
 import { attract, provoke } from './abilities';
 
 type BuildAction = Extract<Action, { type: 'place' | 'sell' | 'move' | 'upgrade' | 'repair' | 'target' }>;
@@ -122,6 +130,23 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       break;
   }
   return null;
+}
+
+/** Restore the weakest defenses first and stop charging when the mana runs out. */
+export function repairAll(a: Arena, m: Member): string | null {
+  const queue = repairQueue(a.world, m.view);
+  if (!queue.length)
+    return a.inBattle ? 'No damaged defenses within 10 m.' : 'Every defense is at full health.';
+  let repaired = false;
+  for (const t of queue) {
+    const tower = a.structures.find((s) => s.view === t);
+    const price = a.training ? 0 : repairCost(t, m.view);
+    if (!tower || m.view.mana < price) continue;
+    m.view.mana -= price;
+    mend(a, m, tower, t.maxHp);
+    repaired = true;
+  }
+  return repaired ? null : 'Not enough mana.';
 }
 
 function upgrade(a: Arena, m: Member, tower: Structure, c: Extract<BuildAction, { type: 'upgrade' }>) {

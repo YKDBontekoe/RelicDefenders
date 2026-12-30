@@ -118,7 +118,13 @@ export function Pause() {
       <Panel
         class="pausePanel"
         title={(s && battlefield(s.map, s.config.mode)?.name) ?? 'Headquarters'}
-        kicker="Online · simulation continues"
+        kicker={
+          s?.paused
+            ? 'Mission paused'
+            : s?.phase === 'combat'
+              ? 'The wave continues'
+              : 'Online · simulation continues'
+        }
       >
         <div class="scroll stack">
           <Button

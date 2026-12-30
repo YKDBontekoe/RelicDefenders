@@ -224,3 +224,32 @@ void test('the locked shoulder view orbits the interpolated target, preserving t
   assert.notEqual(hero.yaw, shot.yaw);
   assert.equal(game.predict(input, s).yaw, shot.yaw);
 });
+
+void test('playback resumes at the held moment instead of racing through the pause', () => {
+  const s = combatState();
+  const foe = target({ z: 30 });
+  s.enemies = [foe];
+  game.resetPrediction();
+  game.profile.value = { ...fixture().p, id: s.players[0].id };
+  let now = 0;
+  const arrive = (tick: number, paused?: true) => {
+    const next = structuredClone(s);
+    next.tick = tick;
+    next.enemies[0].z = 30 - tick * 0.1;
+    if (paused) next.paused = paused;
+    game.receive(next, now);
+    return next;
+  };
+  for (let tick = 0; tick <= 20; tick += 2, now += 2000 / HZ) arrive(tick);
+  for (let i = 0; i < 300; i++, now += 2000 / HZ) arrive(20, true);
+  let last = -Infinity;
+  for (let tick = 20; tick <= 60; tick += 2) {
+    const latest = arrive(tick);
+    for (let f = 0; f < 4; f++, now += 500 / HZ) {
+      const shown = game.renderState(latest, 500 / HZ, 0, 0, undefined, now).remoteTick ?? tick;
+      assert.ok(shown >= last - 1e-6 && shown <= tick);
+      if (tick > 40) assert.ok(tick - shown >= 1 && tick - shown < 8, `tick ${tick} shown at ${shown}`);
+      last = shown;
+    }
+  }
+});

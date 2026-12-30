@@ -30,6 +30,10 @@ export function enqueue(a: Arena, id: string, frame: Input): boolean {
   const incoming = inputSchema.safeParse(frame);
   if (!incoming.success || incoming.data.seq <= m.seq) return false;
   m.seq = frame.seq;
+  if (a.world.paused) {
+    m.view.ack = m.seq;
+    return true;
+  }
   // Leave room for the input that will replace guessed steps.
   if (m.queue.length >= 6 + (m.late?.ticks ?? 0) + m.owed) {
     const repeat = m.queue.findIndex((_, i) => redundant(m, i));

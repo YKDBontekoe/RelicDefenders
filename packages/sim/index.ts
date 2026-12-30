@@ -2,6 +2,7 @@ import type { RewardInputs } from './streams';
 import { impactOf } from '../content/impact';
 import { validateContent, EnemyId } from '../content';
 import { submitAction } from './actions';
+import { canPause } from './build';
 import { type Member, type StepTiming, Arena, alive, inPlay, playerCount } from './arena';
 import { runEnemies } from './ai';
 import { runDefenses, upgradePreview } from './defenses';
@@ -167,6 +168,11 @@ export class Mission {
     if (this.disposed || w.phase === 'victory' || w.phase === 'defeat' || !a.members.size) return;
     const online = voters(a);
     if (!online.length) return;
+    if (w.paused) {
+      if (canPause(w)) return;
+      // Someone joined, so the battle belongs to more than one player.
+      delete w.paused;
+    }
     w.tick++;
     advanceLifts(a);
     if (a.lastNotice <= a.tick) {
@@ -198,7 +204,9 @@ export class Mission {
   }
   /** Detach only this tick's confirmed weapon contacts, grouped by the firing seat. */
   weaponHits() {
-    const { effects, config, map, tick } = this.a.world;
+    const { effects, config, map, tick, paused } = this.a.world;
+    // This tick's contacts were already delivered before the wave was held.
+    if (paused) return;
     let batches: Map<string, WeaponHits> | undefined;
     for (const f of effects) {
       if (

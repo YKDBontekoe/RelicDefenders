@@ -4,6 +4,7 @@ import { type WorldSetup, patch } from './setup';
 import { LockKeyhole, Castle, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-preact';
 import { Button, IconButton } from '../common';
 import { join } from '../../net';
+import { rememberMission } from '../../preferences';
 import { overflowLock } from '../../../../packages/progression';
 import { go, party, storageFilter } from '../../store';
 import { ModeId } from '../../../../packages/content/ids';
@@ -91,7 +92,10 @@ export function Launch({ model }: { model: WorldSetup }) {
             class="cta"
             accent="gold"
             disabled={limit > mode.max}
-            onClick={() => void join(undefined, undefined, { ...d, map })}
+            onClick={() => {
+              rememberMission(model.p, { ...d, map });
+              void join(undefined, undefined, { ...d, map });
+            }}
           >
             {party.value ? 'Propose mission' : d.mode === ModeId.Raid ? 'Open raid lobby' : 'Start mission'}
             <ArrowRight />

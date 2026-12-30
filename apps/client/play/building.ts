@@ -9,6 +9,7 @@ import {
   validateOperation,
   improveCost,
   repairCost,
+  repairQueue,
   sellValue,
 } from '../../../packages/sim/build';
 import { type Player, type Snapshot, type Tower } from '../../../packages/sim/types';
@@ -95,7 +96,43 @@ export function slot(n: number) {
   }
   if (n < 2) send({ type: 'weapon', slot: n });
 }
+/** Quote what the player can afford, in the order the room will repair. */
+export function repairQuote(s: Snapshot, p: Player) {
+  const free = s.phase === 'fortress';
+  const queue = repairQueue(s, p);
+  let cost = 0,
+    count = 0;
+  for (const t of queue) {
+    const price = free ? 0 : repairCost(t, p);
+    if (cost + price > p.mana) continue;
+    cost += price;
+    count++;
+  }
+  return { damaged: queue.length, count, cost };
+}
+export function repairAll(s: Snapshot, p: Player) {
+  const { damaged, count } = repairQuote(s, p);
+  if (!damaged)
+    return toast(
+      s.phase === 'combat' ? 'No damaged defenses within 10 m.' : 'Every defense is at full health.',
+    );
+  if (!count) return toast('Not enough mana.', true);
+  send({ type: 'repairAll' });
+  toast(
+    count < damaged
+      ? 'Repairing ' + count + ' of ' + damaged + ' defenses. Not enough mana for the rest.'
+      : 'Repairing ' + count + (count === 1 ? ' defense' : ' defenses'),
+  );
+}
+/** Run a build command. Repair without a target covers every defense in reach. */
 export function operation(key: Binding) {
+  const s = snap.peek(),
+    p = localPlayer(s);
+  const aimed = selectTower.peek() != null || moveTower.peek() != null;
+  if (key === 'reload' && !aimed && s && p) repairAll(s, p);
+  else manageSelected(key);
+}
+function manageSelected(key: Binding) {
   const s = snap.peek(),
     p = localPlayer(s);
   const t = s?.towers.find((t) => t.id === selectTower.peek());

@@ -86,6 +86,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('move'), requestId, id: i, ...build }),
   z.strictObject({ type: z.literal('sell'), requestId, id: i }),
   z.strictObject({ type: z.literal('repair'), requestId, id: i }),
+  z.strictObject({ type: z.literal('repairAll'), requestId }),
   z.strictObject({ type: z.literal('upgrade'), requestId, id: i, tier: i.max(4), branch: slot.optional() }),
   z.strictObject({ type: z.literal('target'), requestId, id: i, priority: i.max(priorities.length - 1) }),
   z.strictObject({
@@ -104,6 +105,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ping'), requestId, ...pos }),
   z.strictObject({ type: z.literal('draw'), requestId, points: z.array(z.strictObject(pos)).min(2).max(32) }),
   z.strictObject({ type: z.literal('skip'), requestId }),
+  z.strictObject({ type: z.literal('pause'), requestId, paused: z.boolean() }),
   z.strictObject({
     type: z.literal('train'),
     requestId,

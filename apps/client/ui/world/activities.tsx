@@ -16,10 +16,21 @@ import {
   Star,
   LockKeyhole,
   CircleCheck,
+  History,
 } from 'lucide-preact';
-import { indoorSiege, featured, modes, indoorMaps, maps, daily } from '../../../../packages/content';
+import {
+  battlefield,
+  difficultyName,
+  indoorSiege,
+  featured,
+  modes,
+  indoorMaps,
+  maps,
+  daily,
+} from '../../../../packages/content';
 import { type WorldSetup, patch } from './setup';
 import { Panel, IconButton, Button } from '../common';
+import { lastMission } from '../../preferences';
 import { campaignLock } from '../../../../packages/progression';
 
 // Preserve activity IDs in saves and proposals while surfacing both
@@ -73,7 +84,20 @@ export function MissionSelector({ model }: { model: WorldSetup }) {
   );
 }
 export function ActivityRail({ model }: { model: WorldSetup }) {
-  const { filter, setFilter, browse, trace, setSwitches, setTab, choose, playable, dailyRun } = model;
+  const {
+    filter,
+    setFilter,
+    browse,
+    trace,
+    setSwitches,
+    setTab,
+    choose,
+    playable,
+    dailyRun,
+    selectActivity,
+    p,
+  } = model;
+  const last = lastMission(p);
   return (
     <nav aria-label="Activity" class="stack worldRail">
       <Panel class="modes">
@@ -86,6 +110,22 @@ export function ActivityRail({ model }: { model: WorldSetup }) {
         </div>
         {filter ? <SearchResults model={model} /> : <Activities model={model} />}
       </Panel>
+      {last && (
+        <Button
+          accent="bare"
+          title={
+            (last.mode === ModeId.DailyChallenge ? '' : battlefield(last.map, last.mode).name + ' · ') +
+            difficultyName(last.difficulty)
+          }
+          onClick={() => {
+            selectActivity(last.mode, last.map);
+            patch(last);
+          }}
+        >
+          <History />
+          Last mission · {modes[last.mode].name}
+        </Button>
+      )}
       <Button
         accent="bare"
         onClick={() => {

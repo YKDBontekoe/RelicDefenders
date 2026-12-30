@@ -298,6 +298,8 @@ export interface Snapshot {
   toSpawn: number;
   forecast: number[]; // next enemy count by kind
   bossIntro: number; // ticks left
+  /** A lone defender is holding the wave. The tick does not advance until they resume. */
+  paused?: true;
   objectives: Objective[];
   players: Player[];
   /** Defense Units available to all builders in this region. */

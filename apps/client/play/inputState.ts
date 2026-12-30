@@ -109,7 +109,7 @@ export async function capture() {
 }
 export function look(x: number, y: number) {
   const opts = settings.peek(),
-    factor = aiming() ? 0.62 : 1;
+    factor = aiming() ? opts.aimSensitivity : 1;
   camera.yaw += x * opts.sensitivity * factor;
   camera.pitch = clamp(camera.pitch - y * opts.vertical * (opts.invert ? -1 : 1) * factor, -1.5, 1.5);
   locked.value = undefined;
