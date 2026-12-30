@@ -1,8 +1,22 @@
-# Agent history
+# Agent changelog
 
-Use this record to understand why a change was made and where to verify it. Add new entries at the top, grouped by date and feature. Keep each entry short and link the code or tests that matter. Everyone with repository access can read this file. Follow the [contributor instructions](../../AGENTS.md#write-patch-notes-as-you-work) for the separate [player notes](../../patch-notes).
+Browse [dated entries](./) for recent changes and the archive below for earlier decisions. Keep this guide and archive unchanged when recording new work. The directory listing serves as the index.
+
+Create one Markdown file per change directly in `docs/history/`. Use the UTC date, a short lowercase topic and a fresh eight-character ID, as in `2026-12-30-camp-loading-a12bc345.md`. Generate the ID with `node -p "crypto.randomUUID().slice(0, 8)"`. Each agent generates its own ID even when working on the same feature. If the filename exists, generate another ID.
+
+Start with a feature heading. Briefly explain the decision, why it matters, any trade-offs and how you verified it. Link the relevant code or tests. If an older branch added an entry to this archive, move only that branch’s new entry into its own file when syncing with main.
+
+Everyone with repository access can read this file. Keep secrets, player data, raw prompts and transcripts out of Git. Follow the [contributor instructions](../../AGENTS.md#write-patch-notes-as-you-work) for separate [player notes](../../patch-notes).
 
 ## 30 December 2026
+
+### Agent changelog
+
+The [contributor instructions](../../AGENTS.md) now point to this file for entry guidelines and history. The distinct filename makes it easier to tell the two files apart. The [release tests](../../scripts/quality/release.test.mjs) check that internal entries stay out of player notes.
+
+### Menus and connection code after the title
+
+The title screen used to wait for every menu and the room connection libraries. [Deferred loading](../../apps/client/deferred.ts) fetches them once the title is usable, which cuts the entry script from 390 to 221 KB gzip. All [screens](../../apps/client/screens.ts) share one download so moving between menus never pauses. Splitting each screen would save little more and add a wait to every first visit. [Stylesheets](../../apps/client/styles.ts) still load at startup because their order decides the phone and touch overrides. The built stylesheet is byte-identical. The connection loads before a seat is reserved so a slow download cannot let the reservation expire. The [deferral test](../../tests/client.deferred.test.ts) guards the split, the [browser check](../../tests/browser.startup.ts) covers a lost download and the [measurements](Performance.md#startup-download-30-december-2026) list the limits.
 
 ### Nightly browser startup
 

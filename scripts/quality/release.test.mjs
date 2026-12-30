@@ -54,13 +54,13 @@ test('first-parent versions are stable across retries and notes only advance wit
   assert.match(releaseInfo(cwd, first.build, true).version, /^1\.4\.0-pr\+3\.[0-9a-f]{7}$/);
   assert.throws(() => releaseInfo(cwd, 'f'.repeat(40)), /checkout/);
   git('checkout', '-qb', 'topic');
-  writeFileSync(join(cwd, 'docs/history/Agents.md'), 'Design decision for contributors only.');
-  git('add', 'docs/history/Agents.md');
+  writeFileSync(join(cwd, 'docs/history/AgentChangelog.md'), 'Design decision for contributors only.');
+  git('add', 'docs/history/AgentChangelog.md');
   save('apps/client/index.ts', 'changes', 'fix: unmerged draft');
   save('apps/client/index.ts', 'more', 'temporary');
   git('checkout', '-q', 'main');
   git('merge', '--no-ff', 'topic', '-m', 'Internal migration rationale (#5)');
-  save('docs/history/Agents.md', 'Another internal decision.', 'Internal docs (#6)');
+  save('docs/history/AgentChangelog.md', 'Another internal decision.', 'Internal docs (#6)');
   const next = releaseInfo(cwd);
   assert.equal(next.version, '1.4.0+5');
   assert.equal(next.patch, first.patch);
@@ -130,7 +130,8 @@ test('release history and development previews stay bounded as the repository gr
   assert.equal(notes.length, 12);
   assert.deepEqual(notes[0], { sequence: 15, items: ['Gear update 14'] });
   assert.deepEqual(notes.at(-1), { sequence: 4, items: ['Gear update 3'] });
-  for (let i = 1; i <= 65; i++) save('docs/history/Agents.md', 'Internal decision ' + i, 'Agent history');
+  for (let i = 1; i <= 65; i++)
+    save('docs/history/AgentChangelog.md', 'Internal decision ' + i, 'Agent changelog');
   const later = releaseInfo(cwd);
   assert.equal(later.version, '1.4.0+80');
   assert.equal(later.patch, 15);
@@ -140,11 +141,11 @@ test('release history and development previews stay bounded as the repository gr
   assert.throws(() => previewNotes(cwd), /at most 24/);
 });
 
-test('local builds, previews and releases reject a link to the agent history', (t) => {
+test('local builds, previews and releases reject a link to the agent changelog', (t) => {
   const { cwd, git, save } = fixture(t);
-  save('docs/history/Agents.md', 'Only for contributors.', 'Decision');
+  save('docs/history/AgentChangelog.md', 'Only for contributors.', 'Decision');
   const file = 'patch-notes/gear.md';
-  symlinkSync('../docs/history/Agents.md', join(cwd, file));
+  symlinkSync('../docs/history/AgentChangelog.md', join(cwd, file));
   assert.throws(() => localNotes(cwd), /regular file/);
   assert.throws(() => previewNotes(cwd), /regular file/);
   git('add', file);
