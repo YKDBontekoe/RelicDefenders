@@ -156,7 +156,7 @@ async function starterForge(p: Page, step: Step) {
   const weapon = preset.heroes[0].gear[0]!;
   assert.equal(preset.heroes[0].loadouts[0].gear[0], weapon);
   await click(p, 'Equipment');
-  await save(p, () => click(p, 'Unequip'));
+  await save(p, () => p.locator('.rackSlot').first().dragTo(p.locator('.bagGrid')));
   await save(p, () => click(p, 'Store'));
   await field(p, 'Storage').selectOption('3');
   assert.equal(await p.locator('.bagSlot').count(), 1);
@@ -237,8 +237,8 @@ async function exchange(a: Page, b: Page, bought: Profile, step: Step) {
   const rifle = bought.items.find((g) => g.weapon === 2)!;
   step('saving a build with the weapon and restoring the original build');
   await click(a, 'Open inventory');
-  await field(a, 'Equip to slot').selectOption('1');
-  await save(a, () => click(a, 'Equip'));
+  const weapon = a.locator('.bagSlot[aria-pressed=true]');
+  await save(a, () => weapon.dragTo(a.locator('.rackSlot').nth(1)));
   await click(a, 'Loadouts');
   await field(a, 'Loadout name').fill('Sharpshooter');
   await save(a, () => click(a, 'Save current build'));
@@ -522,8 +522,12 @@ async function endgame(p: Page, step: Step) {
   await field(p, 'Storage').selectOption('0');
   for (const [i, item] of items.slice(0, 14).entries()) {
     await click(p, item.name + ' · Lv. ' + item.level);
-    if ([8, 12].includes(item.slot)) await field(p, 'Equip to slot').selectOption(String(i + 2));
-    const dressed = await save(p, () => click(p, 'Equip'));
+    const dressed = await save(p, () =>
+      p
+        .locator('.rackSlot')
+        .nth(i + 2)
+        .click(),
+    );
     assert.equal(dressed.heroes[0].gear[i + 2], item.id);
   }
   assert.equal(await p.locator('.rackSlot .itemart').count(), 16);

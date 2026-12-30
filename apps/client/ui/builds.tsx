@@ -13,7 +13,7 @@ import {
 } from './builds/filter';
 import { readPreference, writePreference } from '../preferences';
 import { GearBrowser, Favourite } from './builds/browser';
-import { slots, fits, sets, setCounts, formatStats } from '../../../packages/progression';
+import { type Gear, slots, fits, sets, setCounts, formatStats } from '../../../packages/progression';
 import { visitService } from '../play/visits';
 import { Training, NoItems } from './buildsCommon';
 import { ShoppingBag, Vault, Hammer, Gem } from 'lucide-preact';
@@ -23,6 +23,7 @@ import { Resources } from './resources';
 import { LootOptions } from './builds/rules';
 import { Loadouts } from './builds/loadouts';
 import { battlefield, classes, defenses } from '../../../packages/content';
+import { DragPreview, useGearDrag } from './builds/gearDrag';
 import { Equipped } from './builds/equipment';
 import { HeroStats, Comparison } from './builds/stats';
 import './builds.css';
@@ -55,28 +56,36 @@ function useInventory() {
     if (right !== 2) setRight(0);
     slotSelect(slot);
   };
+  const [picked, select] = useState<{ item?: Gear; hero: string }>();
+  const choose = (id: string, slot?: number) => {
+    select({ item: p.items.find((item) => item.id === id), hero: h.id });
+    pick(id, slot);
+  };
   const service = (screen: 'forge' | 'runes') => {
     if (g) inventoryItem.value = g.id;
     if (screen === 'forge') visitService('forge');
     else go(screen);
   };
-  function equip() {
-    if (!g) return;
-    const remove = held === h;
+  function equip(g: Gear, slot: number, remove: boolean) {
+    select(undefined);
+    if (g.location === 'escrow' || working.peek()) return;
+    pick(g.id, slot);
+    const held = gearHero(p, g);
+    const transfer = held && held !== h;
     const action = () =>
       void act(
         { type: 'equip', hero: h.id, slot, item: remove ? null : g.id },
         remove ? 'Item moved to storage' : 'Item equipped',
       );
     const bind = !g.bound && [5, 6].includes(g.tier);
-    if (!remove && (held || bind))
+    if (!remove && (transfer || bind))
       ask(
         'Equip ' + g.name + '?',
         [
-          held ? 'Remove this item from ' + held.name + '.' : '',
+          transfer ? 'Remove this item from ' + held.name + '.' : '',
           bind ? 'This item will permanently bind to you.' : '',
         ].join(' '),
-        'Equip',
+        'Confirm',
         action,
       );
     else action();
@@ -86,8 +95,13 @@ function useInventory() {
     h,
     g,
     highlight,
-    setLeft,
+    setLeft: (next: number) => {
+      select(undefined);
+      setLeft(next);
+    },
     left,
+    choose,
+    selected: picked?.hero === h.id && picked.item === g ? g : undefined,
     pick,
     right,
     setRight,
@@ -109,7 +123,6 @@ function Inspector({
   slot,
   slotSelect,
   choices,
-  equip,
   service,
 }: ReturnType<typeof useInventory>) {
   return (
@@ -155,7 +168,7 @@ function Inspector({
             <>
               {choices.length > 1 && held !== h && (
                 <select
-                  aria-label="Equip to slot"
+                  aria-label="Compare slot"
                   value={slot}
                   onChange={(e) => slotSelect(+e.currentTarget.value)}
                 >
@@ -169,25 +182,25 @@ function Inspector({
                   ))}
                 </select>
               )}
-              <div class="row">
-                <Button class="grow" accent="gold" disabled={working.value} onClick={equip}>
-                  {held === h ? 'Unequip' : 'Equip'}
+              <small>
+                {held === h
+                  ? 'Drag to storage or select the worn slot twice to remove.'
+                  : 'Drag to a matching slot or select the item, then the slot.'}
+              </small>
+              {!held && (
+                <Button
+                  disabled={working.value}
+                  onClick={() =>
+                    void act(
+                      { type: 'store', item: g.id, location: g.location === 'bag' ? 'vault' : 'bag' },
+                      'Storage updated',
+                    )
+                  }
+                >
+                  <Vault />
+                  {g.location === 'bag' ? 'Store' : 'To bag'}
                 </Button>
-                {!held && (
-                  <Button
-                    disabled={working.value}
-                    onClick={() =>
-                      void act(
-                        { type: 'store', item: g.id, location: g.location === 'bag' ? 'vault' : 'bag' },
-                        'Storage updated',
-                      )
-                    }
-                  >
-                    <Vault />
-                    {g.location === 'bag' ? 'Store' : 'To bag'}
-                  </Button>
-                )}
-              </div>
+              )}
               <div class="grid">
                 <Button onClick={() => service('forge')}>
                   <Hammer />
@@ -214,6 +227,8 @@ export function Inventory() {
   const { p, h, g, setLeft, left, pick } = model;
   const last = p.records[0];
   const [clearing, setClearing] = useState(false);
+  const browsing = !clearing && left <= 1;
+  const drag = useGearDrag(p, h, browsing, model.equip);
   const sourceKey = inventoryKey(p, 'source');
   const [scope, setScope] = useState<RecentScope>(() =>
     last && readPreference(sourceKey) === 'mission' ? 'mission' : 'latest',
@@ -243,7 +258,7 @@ export function Inventory() {
         </>
       }
     >
-      <Panel class="buildRail">
+      <Panel class={browsing ? 'buildRail gearStorage' : 'buildRail'}>
         {!clearing && (
           <div class="inventoryTabs">
             <Tabs
@@ -279,7 +294,14 @@ export function Inventory() {
                 </option>
               </select>
             )}
-            <GearBrowser key={inventoryKey(p, recent)} recent={recent} p={p} selected={g} change={pick} />
+            <GearBrowser
+              key={inventoryKey(p, recent)}
+              recent={recent}
+              drag={drag}
+              p={p}
+              selected={g}
+              change={model.choose}
+            />
             <div class="row inventoryTools">
               <Button class="grow" onClick={() => setClearing(true)}>
                 Clear out gear
@@ -305,10 +327,18 @@ export function Inventory() {
             {classes[h.classId].name} · Lv. {h.level}
           </small>
         </div>
-        <Equipped h={h} p={p} pick={pick} />
+        <Equipped
+          drag={drag}
+          h={h}
+          p={p}
+          pick={model.choose}
+          selected={browsing ? model.selected : undefined}
+          equip={model.equip}
+        />
         <small class="rotateBuild">Drag to rotate</small>
       </div>
       <Inspector {...model} />
+      <DragPreview drag={drag} />
     </Shell>
   );
 }

@@ -15,6 +15,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { SearchFilter, NoItems, GearRow } from '../buildsCommon';
 import { visitService } from '../../play/visits';
 
+import type { GearDrag } from './gearDrag';
 import { readPreference, writePreference } from '../../preferences';
 import { inventoryKey, inventoryFilters, visibleGear, type RecentScope } from './filter';
 export function Favourite({ item }: { item: Gear }) {
@@ -78,6 +79,7 @@ function BagSlot({
     <button
       type="button"
       class="bagSlot"
+      data-gear={g.location === 'escrow' ? undefined : g.id}
       data-open-pane="1"
       aria-label={g.name + ' · Lv. ' + g.level}
       aria-description={description}
@@ -144,12 +146,14 @@ export function GearBrowser({
   selected,
   change,
   forge = false,
+  drag,
   recent,
 }: {
   p: Profile;
   selected?: Gear;
   change: (id: string) => void;
   forge?: boolean;
+  drag?: GearDrag;
   recent?: RecentScope;
 }) {
   const shortcut = forge || recent ? undefined : storageFilter.peek();
@@ -232,7 +236,7 @@ export function GearBrowser({
           ))}
         </div>
       ) : (
-        <div ref={grid} class="bagGrid scroll grow">
+        <div ref={grid} class="bagGrid scroll grow" {...drag?.handlers}>
           {values.map((g) => (
             <BagSlot
               key={g.id}

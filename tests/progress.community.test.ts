@@ -398,8 +398,13 @@ void test('community panels in two browsers against PostgreSQL', options, async 
     await press(p, 'Advanced stats');
     await screenshot(p, 'stats');
     await press(p, 'Item');
-    await press(p, 'Unequip');
-    await press(p, 'Equip');
+    await press(p, 'Equipment');
+    const mainHand = p.locator('.rackSlot').first();
+    const bag = p.locator('.bagGrid');
+    await mainHand.dragTo(bag);
+    await settle(p);
+    await mainHand.locator('.itemart').waitFor({ state: 'detached' });
+    await bag.locator('.bagSlot[aria-pressed=true]').dragTo(mainHand);
     await settle(p);
     await p.evaluate('globalThis.meetResident(1)');
     await press(p, 'Forge');
