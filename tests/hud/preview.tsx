@@ -28,6 +28,7 @@ import {
   connected,
   destination,
   graphics,
+  mapView,
   me,
   notices,
   page,
@@ -319,6 +320,7 @@ function frameInput(scale: number, lowEffects: boolean, reducedMotion: boolean) 
         distance: 5.2,
         fov: 66,
         smoothing: 0,
+        overhead: mapView.peek(),
       }
     : view.peek()!;
   return {
@@ -438,6 +440,12 @@ const checks = {
     };
   },
   show,
+  /** Put the labels over the real scene, without passing notices. */
+  async showLabels(fixture: Fixture, map: boolean) {
+    mapView.value = map;
+    await show('play', fixture);
+    notices.value = [];
+  },
   showBriefing,
   showDaily,
   showResults,

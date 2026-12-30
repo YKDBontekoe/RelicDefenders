@@ -6,6 +6,7 @@ import type { Enemy } from '../../../packages/sim/types';
 import { clamp } from '../../../packages/sim/move';
 
 type Area = { x: number; y: number; width: number; height: number };
+type Size = { width: number; height: number };
 type FloatHit = { x: number; y: number; amount: number; crit: boolean; color: string; age: number };
 
 /** All coordinates are CSS pixels. An anchor can rise only a small distance
@@ -44,10 +45,21 @@ export class LabelSpace {
   }
   /** The hero often spawns just above a Heartstone on the tactical map.
    * Keep the health meter near its core when that blocks the upper label. */
-  objective(x: number, y: number, unit: number, map: boolean) {
-    const width = (map ? 84 : 165) * unit,
-      height = Math.max(24, 27 * unit);
-    if (!map) return this.place(x, y - 6, width, height, 30 * unit);
+  objective(
+    x: number,
+    y: number,
+    unit: number,
+    map: boolean,
+    { width, height }: Size = { width: 84 * unit, height: Math.max(24, 27 * unit) },
+  ) {
+    // The core is tall on a phone and can sit just under the wave panel. Slide
+    // the name down over the crystal there instead of losing it.
+    if (!map)
+      return (
+        this.place(x, y - 6, width, height, 30 * unit) ??
+        this.place(x, y + height * 0.5, width, height) ??
+        this.place(x, y + height * 1.1, width, height)
+      );
     return (
       this.place(x, y - 6, width, height) ??
       this.place(x, y + 6, width, height) ??
@@ -57,14 +69,16 @@ export class LabelSpace {
   }
   /** A high-tier roll can still show its rarity glyph in the gap between a
    * hero and a nearby beam. Never cover the crosshair or the pickup marker. */
-  loot(x: number, y: number, unit: number, rarity: number, count: number) {
-    const height = Math.max(14, 17 * unit);
-    const width = rarity < 3 ? 55 : count > 1 ? 132 : 108;
-    const full = this.place(x, y, width * unit, height, 18 * unit);
-    if (full !== undefined) return { y: full, compact: false };
-    if (rarity < 4) return;
-    const mark = this.place(x, y, count > 1 ? 55 * unit : height, height, 18 * unit);
-    if (mark !== undefined) return { y: mark, compact: true };
+  loot(x: number, y: number, unit: number, full: Size, mark?: Size) {
+    // Hang both forms from the same lower edge, just above the piece.
+    const rise = (size: Size) => y - size.height / 2 + 8 * unit;
+    const wide = this.place(x, rise(full), full.width, full.height, 18 * unit);
+    if (wide !== undefined) return { y: wide, compact: false };
+    if (!mark) return;
+    const small =
+      this.place(x, rise(mark), mark.width, mark.height, 18 * unit) ??
+      this.place(x, y + 4 * unit, mark.width, mark.height);
+    if (small !== undefined) return { y: small, compact: true };
   }
   place(x: number, y: number, width: number, height: number, lift = 0) {
     if (

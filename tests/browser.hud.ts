@@ -18,6 +18,7 @@ import { checkEquipment } from './hud/equipment';
 import { chromeOptions, configureDebugGraphics } from './browser.chrome';
 import { merchantHud, raidHud } from './hud/fixture';
 import { checkTouch } from './hud/touch';
+import { captureLabels } from './hud/labels';
 import { fullFloor } from './hud/floor';
 import { economyScreens } from './hud/economy';
 import { checkResults } from './hud/results';
@@ -316,7 +317,11 @@ const server = await createServer({
 });
 try {
   await server.listen();
-  const browser = await chromium.launch(chromeOptions());
+  const options = chromeOptions();
+  // Software compositing leaves the 3D canvas out of screenshots.
+  if (process.argv.includes('--labels'))
+    options.args = options.args?.filter((arg) => arg !== '--disable-gpu-compositing');
+  const browser = await chromium.launch(options);
   try {
     const mobile = process.argv.includes('--touch');
     const p = await browser.newPage({
@@ -358,6 +363,7 @@ try {
       const controls = await hudControls(p, out, mobile);
       for (const [, check] of checks) await check(controls);
     } else if (process.argv.includes('--patches')) await checkPatchNotes(p, out, mobile);
+    else if (process.argv.includes('--labels')) await captureLabels(p, out, mobile);
     else if (process.argv.includes('--floor')) await equipment(p, mobile);
     else if (process.argv.includes('--economy')) await economyScreens(p, out, process.argv.includes('--gpu'));
     else if (process.argv.includes('--equipment'))
