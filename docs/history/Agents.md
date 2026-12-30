@@ -4,6 +4,10 @@ Use this record to understand why a change was made and where to verify it. Add 
 
 ## 30 December 2026
 
+### Local floor lookups
+
+Every foot, contact shadow, marker and impact scanned each solid on the map to find its floor, several times per actor per frame. [Footing](../../apps/client/render/core/footing.ts) keeps three-metre tiles holding only the solids and pools that can contain a point. The shared floor functions still do the arithmetic, so there is one definition of height. Tiles depend on footprints alone and share the solid objects, which keeps moving lifts live. Simulation code and the content revision are unchanged. [Footing tests](../../tests/art-footing.test.ts) compare every map and arena with a full scan. See the [measurements](Performance.md#floor-lookups-30-december-2026).
+
 ### Weapon swap freezes
 
 A hero's hand shape was part of the costume mesh, so the first swap to a different grip rebuilt the whole figure during combat. The [hands](../../apps/client/render/actors/costumes.ts) are now a small mesh of their own that follows the same two joints. The trade-off is one more draw per visible hero in each geometry pass. In Node on a Xeon container the median rebuild across the six classes fell from 39 ms to 1.5 ms over 12 swaps. No GPU or phone was measured. The [hand tests](../../tests/art-hands.test.ts) check that one costume serves every weapon and that both parts add up to the complete figure.

@@ -6,6 +6,7 @@ import { WeaponId } from '../../../../packages/content/ids';
 import { enemyById, maps } from '../../../../packages/content';
 import { impactOf, type ImpactSurface } from '../../../../packages/content/impact';
 import { groundAt } from '../../../../packages/content/layout';
+import { nearby } from './footing';
 import type { Effect } from '../../../../packages/sim/types';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
@@ -298,7 +299,7 @@ function breakApart(stage: Stage, lens: Director, contact: Contact, full: boolea
   }
   const d = scale(outward(info), -1);
   const shards = full ? (boss ? 15 : 7) : 2;
-  const floor = groundAt(lens.layout, f.x, f.z, f.y + 0.05) + 0.063;
+  const floor = groundAt(nearby(lens.layout, f.x, f.z), f.x, f.z, f.y + 0.05) + 0.063;
   for (let i = 0; i < shards; i++) {
     const rand = random(Math.imul(f.id, 7919) ^ Math.imul(i + 1, 0x4165bdb9));
     const a = i * 2.399 + rand() * 0.582;
