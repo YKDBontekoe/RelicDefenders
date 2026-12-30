@@ -1,5 +1,6 @@
 import { type CatalogTable, ClassId, DefenseId, RegionId } from '../content/ids';
 import { BoonId, boonRules, defenses, mortarDeadZone } from '../content';
+import type { Point } from '../content/layout';
 import type { Action, Stats, Tower, UpgradePreview } from './types';
 import {
   type Zone,
@@ -26,6 +27,7 @@ import {
 } from './arena';
 import { area, areaRadius, chain, damageZone, hit } from './damage';
 import { accelerate, empower, fortify, haste, heal, mend } from './party';
+import { flightTicks, intercept, shotSpeed } from './flight';
 import { direction, dist2, HZ, plus } from './move';
 import {
   improveCost,
@@ -37,6 +39,7 @@ import {
   validatePlacement,
 } from './build';
 import { attract, provoke } from './abilities';
+import { normalize } from './weapons';
 
 type BuildAction = Extract<Action, { type: 'place' | 'sell' | 'move' | 'upgrade' | 'repair' | 'target' }>;
 /**
@@ -235,6 +238,31 @@ function targets(a: Arena, structure: Structure) {
   });
   return list.sort((x, y) => score(a, t, x) - score(a, t, y));
 }
+/** A bolt strikes its target on arrival. If that foe fell on the way, it hits whoever stands there. */
+function strikeAt(a: Arena, target: EnemyState, to: Point) {
+  if (target.view.hp > 0) return target;
+  return a.foes.find((e) => e.view.hp > 0 && !e.view.hidden && close(centerOf(e.view), to, 2));
+}
+/** Passing foes in line with the first target take a reduced hit. */
+function skewer(
+  a: Arena,
+  attack: Attack,
+  t: Tower,
+  target: EnemyState,
+  targets: EnemyState[],
+  power: number,
+  pierce: number,
+) {
+  const to = centerOf(target.view);
+  const line = toward(t, target.view);
+  let left = pierce;
+  for (const other of targets)
+    if (other !== target && left > 0 && Math.abs(deltaAngle(line, toward(t, other.view))) < 0.17) {
+      hit(a, attack, other, power * 0.78, 1);
+      a.fx('beam', to, 0.07, 6, { to: centerOf(other.view), owner: t.owner, element: t.element });
+      left--;
+    }
+}
 function volley(a: Arena, attack: Attack, t: Tower, targets: EnemyState[], damage: number) {
   const origin = attack.origin;
   const beam = t.kind === DefenseId.PrismBeam;
@@ -244,6 +272,18 @@ function volley(a: Arena, attack: Attack, t: Tower, targets: EnemyState[], damag
     const target = targets[n % targets.length];
     if (target.view.hp <= 0) continue;
     const amount = n ? damage * 0.67 : damage;
+    if (shotSpeed[t.kind]) {
+      const { to, ticks } = intercept(a, t.kind, origin, target);
+      a.fx('shot', origin, 0.08, ticks, { to, tower: t.id, owner: t.owner, element: t.element });
+      a.after(ticks, () => {
+        const struck = strikeAt(a, target, to);
+        if (!struck) return;
+        if (!n) discharge(a, attack, t, struck, damage);
+        hit(a, attack, struck, amount);
+        skewer(a, attack, t, struck, targets, amount, pierce);
+      });
+      continue;
+    }
     const to = centerOf(target.view);
     if (t.kind === DefenseId.DroneNest) {
       const perch = plus(at(origin, 1.36), direction(a.tick * 0.05 + n * 2.85), 1.85);
@@ -257,16 +297,7 @@ function volley(a: Arena, attack: Attack, t: Tower, targets: EnemyState[], damag
       });
     }
     hit(a, attack, target, amount);
-    if (pierce) {
-      const line = toward(t, target.view);
-      let left = pierce;
-      for (const other of targets)
-        if (other !== target && left > 0 && Math.abs(deltaAngle(line, toward(t, other.view))) < 0.17) {
-          hit(a, attack, other, amount * 0.78, 1);
-          a.fx('beam', to, 0.07, 6, { to: centerOf(other.view), owner: t.owner, element: t.element });
-          left--;
-        }
-    }
+    skewer(a, attack, t, target, targets, amount, pierce);
   }
 }
 function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, crit: boolean) {
@@ -456,6 +487,10 @@ function attackPower(a: Arena, structure: Structure, attack: Attack) {
   if (attack.rally) damage *= 1 + attack.rally.bonus;
   return damage;
 }
+/** The Lightning evolution arcs onward from whatever the attack reached. */
+function discharge(a: Arena, attack: Attack, t: Tower, target: EnemyState, damage: number) {
+  if (t.evolution === 2) chain(a, attack, target, damage * 0.74, 3, 7, 1);
+}
 function engage(
   a: Arena,
   structure: Structure,
@@ -472,14 +507,23 @@ function engage(
     hazard &&
     (!all.length || hazard.kind === 'anchor' || hazard.kind === 'tether' || hazard.kind === 'roots')
   ) {
-    a.fx('shot', origin, 0.07, 6, { to: hazard.effect, owner: t.owner, tower: t.id, element: t.element });
-    damageZone(a, attack, hazard, damage);
+    const to = at(hazard.effect);
+    const travels = !!shotSpeed[t.kind];
+    const ticks = travels ? flightTicks(t.kind, Math.sqrt(dist2(origin, to))) : 6;
+    a.fx('shot', origin, t.kind === DefenseId.SiegeCannon ? 0.18 : 0.07, ticks, {
+      to,
+      owner: t.owner,
+      tower: t.id,
+      element: t.element,
+    });
+    if (travels) a.after(ticks, () => damageZone(a, attack, hazard, damage));
+    else damageZone(a, attack, hazard, damage);
     if (!all.length || t.kind !== DefenseId.SpikeTrench) return;
   }
   const target = all[0];
   t.aim = toward(t, target.view);
   if (handler !== shootVolley) damage *= impactFactor(stats);
-  if (t.evolution === 2) chain(a, attack, target, damage * 0.74, 3, 7, 1);
+  if (!shotSpeed[t.kind]) discharge(a, attack, t, target, damage);
   handler(a, structure, attack, damage, all);
   if (defenses[t.kind].trap && hasBoon(structure.owner, BoonId.DoubleTrigger)) {
     // A second strike has its own hit budget and finds whoever is still inside.
@@ -539,26 +583,62 @@ const trap: DefenseHandler = (a, structure, attack, damage, all) => {
     for (const e of all.slice(0, 6))
       a.fx('shot', t, 0.08, 6, { to: e.view, owner: t.owner, tower: t.id, element: t.element });
 };
-const artillery: DefenseHandler = (a, structure, attack, damage, all) => {
+/** The ball flies level and bursts on the first foe or wall in its way, or where the target should be. */
+const cannonade: DefenseHandler = (a, structure, attack, damage, all) => {
   const t = structure.view;
-  const origin = attack.origin;
-  const stats = attack.stats;
+  const { origin, stats } = attack;
   const target = all[0];
-  const dest = at(target.view);
-  const delay = t.kind === DefenseId.SiegeCannon ? 5 : 21;
-  const radius = t.kind === DefenseId.SiegeCannon ? 3.9 : 5.2;
-  if (t.kind === DefenseId.SiegeCannon) {
-    attack.stun = 12;
-    attack.heavy = true;
-  }
-  a.fx('shot', origin, 0.18, delay, {
-    tower: t.id,
-    to: at(dest),
-    element: t.element,
-    owner: t.owner,
+  const radius = 3.9;
+  attack.stun = 12;
+  attack.heavy = true;
+  const { to } = intercept(a, t.kind, origin, target);
+  const d = normalize(origin, to);
+  const distance = Math.sqrt(dist2(origin, to));
+  // Leave from the mouth of the barrel unless a foe is already pressed against it.
+  const start = plus(origin, d, Math.min(1, distance * 0.4));
+  const speed = shotSpeed[t.kind]!;
+  a.fx('shot', origin, 0.18, 9, { tower: t.id, owner: t.owner, element: t.element });
+  a.addShot({
+    view: {
+      id: a.uid(),
+      kind: 'shell',
+      ...start,
+      owner: t.owner,
+      vx: d.x * speed,
+      vy: d.y * speed,
+      vz: d.z * speed,
+      hostile: false,
+      element: t.element,
+    },
+    attack,
+    target: stats.homing ? target : undefined,
+    damage,
+    radius,
+    age: 0,
+    duration: flightTicks(t.kind, Math.sqrt(dist2(start, to))),
+    bounces: 0,
+    remote: false,
+    land: (p) => {
+      a.fx('explosion', p, areaRadius(attack, radius), 16, {
+        element: t.element || 1,
+        owner: t.owner,
+        tower: t.id,
+      });
+      if (target.view.hp > 0) discharge(a, attack, t, target, damage);
+      area(a, attack, p, radius, damage);
+    },
   });
-  a.fx('mark', dest, radius, delay, { owner: t.owner, element: t.element });
-  a.after(delay, () => {
+};
+/** A lobbed shell clears walls and falls on the marked floor. */
+const bombard: DefenseHandler = (a, structure, attack, damage, all) => {
+  const t = structure.view;
+  const { origin, stats } = attack;
+  const target = all[0];
+  const { to: dest, ticks } = intercept(a, t.kind, origin, target);
+  const radius = 5.2;
+  a.fx('shot', origin, 0.18, ticks, { tower: t.id, to: dest, element: t.element, owner: t.owner });
+  a.fx('mark', dest, radius, ticks, { owner: t.owner, element: t.element });
+  a.after(ticks, () => {
     // Guidance follows a moving target partway toward its new position.
     const guidance = Math.min(1, (stats.homing ?? 0) * 0.5);
     if (guidance && target.view.hp > 0)
@@ -651,8 +731,8 @@ const activations: CatalogTable<typeof DefenseId, DefenseHandler> = {
   [DefenseId.FlameJet]: trap,
   [DefenseId.AcidBath]: trap,
   [DefenseId.VolatileMine]: trap,
-  [DefenseId.SiegeCannon]: artillery,
-  [DefenseId.Mortar]: artillery,
+  [DefenseId.SiegeCannon]: cannonade,
+  [DefenseId.Mortar]: bombard,
   [DefenseId.LightningSpire]: lightning,
   [DefenseId.PrismBeam]: shootVolley,
   [DefenseId.BoltTurret]: shootVolley,

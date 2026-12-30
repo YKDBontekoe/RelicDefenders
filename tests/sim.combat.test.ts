@@ -569,7 +569,7 @@ void test('all 192 defense upgrade paths pay for five tiers and resolve a full a
               label + ' source',
             );
             if (id === 3) pull(a, m);
-            advance(a, 28);
+            advance(a, id === 10 ? 36 : 28);
             const report = m.data.report.deployments?.[0];
             assert.ok(report && report.kind === id && report.placed === 1);
             if (id === 3) {
@@ -699,10 +699,12 @@ void test('Overclock only earns support when the next weapon or tower attack lan
     pull(a, ally);
     assert.equal(m.data.report.support, first);
     runDefenses(a);
+    advance(a, 3);
     assert.ok(t.view.damage > 0);
     assert.equal(m.data.report.support, first);
     advance(a, t.due - a.tick);
     runDefenses(a);
+    advance(a, 3);
     assert.ok(m.data.report.support > first);
   });
 });

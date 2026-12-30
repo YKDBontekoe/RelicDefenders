@@ -2,6 +2,7 @@ import { landing, travel } from './traversal';
 import { wake } from './wake';
 import { commandEffect } from './companion-commands';
 import { pets } from '../../../../packages/content/pets';
+import { shellLoft } from '../../../../packages/content/defenses';
 import { heroSpell, sustained } from './hero-spells';
 import { arcanist, arcanistSkill } from './arcanist';
 import { CombatBudget, intensity } from './combat-budget';
@@ -210,9 +211,31 @@ function arrow(s: Sculpt) {
   for (const side of sides)
     s.tri([0, 0, -0.494], [side * 0.068, 0, -0.735], [0, 0, -0.657], cream, Mat.Cloth);
 }
+/** Iron ball for the Siege cannon and Mortar, still glowing where the charge heated it. */
+function cannonball(s: Sculpt) {
+  s.oval(O, [0.27, 0.27, 0.27], iron, Mat.Metal, 12, 9);
+  s.cylinder([0, -0.03, 0], 0.276, 0.06, ember, Mat.Light, 12);
+}
+/** A tumbling ball leaves a line of smoke that thins behind it. */
+function heavyShot(stage: Stage, lens: Director, p: V, dir: V, c: number, t: number, plain: boolean) {
+  if (dot(sub(p, lens.eye), lens.forward) <= 0.169) return;
+  stage.draw('cannonball', cannonball, T(...p, atan2(dir[0], dir[2]), t * 5.3, 0));
+  halo(stage, lens, p, 0.62, c, 0.42);
+  if (plain) return;
+  for (let i = 0; i < 5; i++) {
+    const k = (i * 0.2 + t * 1.9) % 1;
+    const q = sum(p, scale(dir, -0.3 - 2.3 * k));
+    q[1] += k * 0.24;
+    haze(stage, lens, q, 0.2 + 0.36 * k, 0x8d7a6e, 0.85 * (1 - k));
+  }
+}
 function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low: boolean) {
   const p = point(s),
     dir = unit([s.vx, s.vy, s.vz]);
+  if (s.kind === 'shell' && !s.hostile) {
+    heavyShot(stage, lens, p, dir, elements[s.element] || ember, t, low || !near(lens, p, 38));
+    return;
+  }
   const c = s.hostile ? warning : elements[s.element] || arc;
   const yaw = atan2(dir[0], dir[2]),
     pitch = -atan2(dir[1], hypot(dir[0], dir[2]));
@@ -852,7 +875,10 @@ export class EffectPass {
   private ray(f: Effect, k: number) {
     const { stage, lens, view, anchors, a, b, c, time, pulse, detail, fade, mount } = this;
     const snap = view.snapshot;
-    if (!b) return;
+    if (!b) {
+      if (f.kind === 'shot') this.muzzle(k);
+      return;
+    }
     const player = f.weapon != null && f.owner ? snap.players.find((p) => p.id === f.owner) : undefined;
     const actor =
       player &&
@@ -885,6 +911,47 @@ export class EffectPass {
       band(stage, ground(lens.layout, f.to!), 0.766, tone, pulse, true);
     }
   }
+  /** Flash and smoke at the mouth of a cannon. The ball itself is a server projectile. */
+  private muzzle(k: number) {
+    const { stage, lens, mount, detail, fade } = this;
+    for (const tip of mount?.exits ?? []) {
+      halo(stage, lens, tip, 0.5 + 0.7 * k, 0xffb35c, 0.9 * clamp(1 - k * 2.2));
+      if (!detail) continue;
+      for (let i = 0; i < 3; i++)
+        haze(
+          stage,
+          lens,
+          sum(tip, [0.16 * sin(i * 2.1), 0.12 + 0.5 * k, 0.16 * cos(i * 2.1)]),
+          0.2 + 0.45 * k,
+          0x80675c,
+          0.55 * fade,
+        );
+    }
+  }
+  /** A bolt from a defense crosses the field over the whole event and lands as it ends. */
+  private bolt(k: number, p: V, v: V, tone: number, bow: boolean, radius: number) {
+    const { stage, lens, e } = this;
+    const dir = unit(sub(v, p));
+    const dest = lerp(p, v, k);
+    const length = min(bow ? 2.2 : 1.6, hypot(...sub(dest, p)));
+    if (bow)
+      stage.draw(
+        'arrow-flight',
+        arrow,
+        T(...dest, atan2(dir[0], dir[2]), -atan2(dir[1], hypot(dir[0], dir[2])), 0, 1.9),
+      );
+    tracer(
+      stage,
+      lens,
+      sum(dest, scale(dir, -length)),
+      dest,
+      (bow ? 0.5 : 0.75) * radius,
+      tone,
+      (bow ? 0.8 : 1) * (e.still ? 0.7 : 1),
+      true,
+    );
+    if (!bow) halo(stage, lens, dest, 0.32, tone, 0.8);
+  }
   private volleyStrength(f: Effect) {
     const { low, volleys } = this;
     let strength = 1;
@@ -900,8 +967,15 @@ export class EffectPass {
   }
   private shot(f: Effect, k: number, p: V, v: V) {
     const { stage, lens, e, view, mount, detail, fade, c } = this;
-    const shell = f.radius > 0.141;
     const bow = usesArrow(f, mount);
+    if (f.tower != null && mount?.kind !== DefenseId.CeilingVolley) {
+      if (f.radius <= 0.141) return this.bolt(k, p, v, shotTone(0, f.element), bow, f.radius);
+      const loft = mount?.kind === DefenseId.SiegeCannon ? 0 : shellLoft((f.end - f.start) / 30);
+      const dest = shellPosition(p, v, k, loft);
+      const heading = unit(sub(shellPosition(p, v, k + 0.02, loft), dest));
+      heavyShot(stage, lens, dest, heading, elements[f.element] || ember, this.time, !detail || !!e.still);
+      return;
+    }
     const wand = f.weapon === WeaponId.Wand;
     const strength = this.volleyStrength(f);
     if (!strength) return;
@@ -909,10 +983,9 @@ export class EffectPass {
     // Hitscan impacts still appear immediately. Limit the visible trail
     // to the last few metres of its flight, including for crossfire.
     const head = min(1, (bow ? 0.181 : 0.294) + (bow ? 1.39 : 2.527) * k);
-    const loft = mount?.kind === DefenseId.Mortar ? 10 : 2.58;
-    const dest = shell ? shellPosition(p, v, k, loft) : lerp(p, v, head);
+    const dest = lerp(p, v, head);
     const tail = max(k * 0.872, head - 6.718 / max(0.01, distanceToHit));
-    const source = shell ? shellPosition(p, v, max(0, k - 0.083), loft) : lerp(p, v, tail);
+    const source = lerp(p, v, tail);
     const tone = f.hostile ? c : shotTone(f.weapon ?? 0, f.element);
     this.trail(tone, p, v, head, dest, bow, wand, strength);
     tracer(
@@ -923,11 +996,9 @@ export class EffectPass {
       min(0.092, (f.weapon === WeaponId.SniperRifle ? 0.717 : bow ? 0.357 : 0.522) * f.radius),
       tone,
       clamp(fade * 1.9) * 0.918 * strength * (e.still ? 0.53 : 1),
-      f.hostile || shell,
+      f.hostile,
     );
-    if (shell)
-      stage.draw('round', (s) => s.oval(O, [0.175, 0.175, 0.175], white, Mat.Hot, 8, 6), T(...dest), tone);
-    if (detail && !shell && f.owner === view.me && f.weapon != null && this.dust < 4 && head >= 1) {
+    if (detail && f.owner === view.me && f.weapon != null && this.dust < 4 && head >= 1) {
       surfaceDust(stage, lens, v, k, f.id);
       this.dust++;
     }

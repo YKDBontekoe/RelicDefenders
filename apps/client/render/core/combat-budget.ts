@@ -56,9 +56,10 @@ export const budgets = {
 
 export function intensity(f: Effect, me: string) {
   if (f.hostile) return 1;
-  // A bombardment is the point of the defense that fired it. Everything else
+  // A bombardment is the point of the defense that fired it, and a shot in
+  // flight must be easy to follow. Everything else
   // a defense does stays quiet beside the heroes.
-  if (f.tower != null) return f.kind === 'explosion' ? 0.45 : 0.15;
+  if (f.tower != null) return f.kind === 'explosion' ? 0.45 : f.kind === 'shot' ? 0.36 : 0.15;
   if (f.kind === 'death' && f.impact == null) return 0.6;
   if (f.pet != null) return 0.35;
   const local = f.owner === me;

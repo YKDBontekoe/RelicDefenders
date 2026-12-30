@@ -65,8 +65,8 @@ export function regionalRuns(mode: 0 | 2) {
         // With four objectives, start alternate gates with a cannon, then a mortar.
         // On the eighth hunt the secondary beam reaches through the stacked approach,
         // over a battery of mortars.
-        // This solo script is weaker than a player and wins the last three hunts on a
-        // quarter to half of seeds, so those use a seed it can finish. The run proves the
+        // This solo script is weaker than a player and wins the eighth and last hunts on
+        // an eighth to a third of seeds, so those use seeds it can finish. The run proves the
         // rules allow a clear, not that every seed is easy.
         const hunt = mode === 2;
         const battery =
@@ -79,7 +79,7 @@ export function regionalRuns(mode: 0 | 2) {
               : mode === 2 && region.objectives > 1
                 ? [0, 2, 0]
                 : [2, 0];
-        const seed = (hunt ? { 7: 6, 8: 1, 9: 2 }[map] : undefined) ?? 256;
+        const seed = (hunt ? { 7: 7, 9: 3 }[map] : undefined) ?? 256;
         const run = play(config({ map, mode, seed }), [
           {
             ...driver(0, 'hybrid', 1 + 5 * map),

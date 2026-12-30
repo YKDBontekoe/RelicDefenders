@@ -208,11 +208,41 @@ function launch(
   });
 }
 function detonate(a: Arena, s: Shell) {
-  if (s.attack && s.radius > 0) {
+  if (s.land) s.land(at(s.view));
+  else if (s.attack && s.radius > 0) {
     weaponBlast(a, s.attack, s.view, s.radius, 16, s.view.vx, s.view.vz);
     area(a, s.attack, s.view, s.radius, s.damage);
   } else if (s.view.hostile) hostileArea(a, s.view, s.radius, s.damage);
   s.age = s.duration;
+}
+/** Resolve the foes and hazards one step sweeps through, nearest first. */
+function collide(a: Arena, s: Shell, attack: Attack, d: Point, length: number) {
+  const v = s.view;
+  for (const contact of contacts(a, v, d, length, s.land ? 0.25 : 0.12)) {
+    if (s.land && contact.foe?.view.hidden) continue;
+    // A piercing round deals a direct hit as it passes through. Its
+    // final detonation still owns the splash and any nearby hazards.
+    if (contact.foe && attack.stats.pierce && !s.land) {
+      const id = contact.foe.view.id;
+      if (s.pierced?.includes(id)) continue;
+      if ((s.pierced?.length ?? 0) < Math.min(6, attack.stats.pierce)) {
+        (s.pierced ??= []).push(id);
+        hit(a, attack, contact.foe, s.damage, 0, contact.weak, {
+          point: plus(v, d, contact.t),
+          direction: d,
+        });
+        if (s.target === contact.foe) s.target = undefined;
+        s.damage *= 0.87;
+        continue;
+      }
+    }
+    Object.assign(v, plus(v, d, contact.t));
+    if (s.radius <= 0 && contact.foe)
+      hit(a, attack, contact.foe, s.damage, 0, contact.weak, { point: v, direction: d });
+    if (s.radius <= 0 && contact.zone) damageZone(a, attack, contact.zone, s.damage);
+    detonate(a, s);
+    break;
+  }
 }
 /** Continuous collision sweeps prevent fast bolts crossing a target between ticks. */
 export function projectiles(a: Arena) {
@@ -232,31 +262,7 @@ export function projectiles(a: Arena) {
     const terrain = a.physics.trace(v, d, distance);
     const length = terrain?.t ?? distance;
     if (s.attack) {
-      const attack = s.attack;
-      for (const contact of contacts(a, v, d, length, 0.12)) {
-        // A piercing round deals a direct hit as it passes through. Its
-        // final detonation still owns the splash and any nearby hazards.
-        if (contact.foe && attack.stats.pierce) {
-          const id = contact.foe.view.id;
-          if (s.pierced?.includes(id)) continue;
-          if ((s.pierced?.length ?? 0) < Math.min(6, attack.stats.pierce)) {
-            (s.pierced ??= []).push(id);
-            hit(a, attack, contact.foe, s.damage, 0, contact.weak, {
-              point: plus(v, d, contact.t),
-              direction: d,
-            });
-            if (s.target === contact.foe) s.target = undefined;
-            s.damage *= 0.87;
-            continue;
-          }
-        }
-        Object.assign(v, plus(v, d, contact.t));
-        if (s.radius <= 0 && contact.foe)
-          hit(a, attack, contact.foe, s.damage, 0, contact.weak, { point: v, direction: d });
-        if (s.radius <= 0 && contact.zone) damageZone(a, attack, contact.zone, s.damage);
-        detonate(a, s);
-        break;
-      }
+      collide(a, s, s.attack, d, length);
       if (s.age >= s.duration) continue;
     } else {
       const ward = [...a.members.values()].find((m) => alive(m) && m.ward > 0 && close(v, m.view, 5));

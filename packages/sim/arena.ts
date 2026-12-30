@@ -262,6 +262,8 @@ export interface EnemyState extends ReturnType<typeof enemyTimers> {
   /** Fraction of baseline kill earnings after changing scheduled troop density. */
   credit: number;
   waypoint: number;
+  /** Ground covered by the last step in metres, used to aim shots that take time to arrive. */
+  step?: { x: number; z: number };
   /** Target locations are recorded at windup so players can evade. */
   target: Point;
   /** Private link to this cast's area or tether. Other hazards may outlive the caster. */
@@ -334,6 +336,8 @@ export interface Shell {
   duration: number;
   bounces: number;
   remote: boolean;
+  /** Resolve a defense's shell where it stops. Weapons and enemies use the shared blast. */
+  land?: (p: Point) => void;
 }
 /** Server hazard linked to a timed public effect. Its owner may disappear before the effect ends. */
 export interface Zone {

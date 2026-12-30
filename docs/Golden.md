@@ -35,6 +35,10 @@ Heroes now [carry speed](Simulation.md#movement-handling) out of stops, slides a
 
 Heroes now [fall faster than they rise](Simulation.md#movement-handling) and slides follow slopes. Compared with `1a80abc`, five Campaign openings (1, 2, 3, 4 and 6), Indoor siege opening 1 and the complete Indoor siege changed. In each one the first difference is the height and vertical speed of a hero walking off a ledge. Their digests in the protocol 8 and [effects](../tests/golden.effects.hashes.json) lists were recorded again. Every other trace is unchanged.
 
+## Defense shots in flight
+
+Siege cannon, Ballista, Bolt turret and Mortar shots now [take time to arrive](Simulation.md#defense-shots). Compared with `8241961`, defenses 2, 8, 10 and 12 and the complete Indoor siege changed. Their damage lands later and the cannon adds a projectile. The scripted siege still ends in victory. The [effects list](../tests/golden.effects.hashes.json) records new digests for these five. Every other trace is unchanged.
+
 ## Inspecting a difference
 
 The [digest list](../tests/golden.hashes.json) starts at revision `445bb96`. Each scenario streams JSON arrays followed by a newline into SHA-256. Serialize in the original order, before the next step can mutate a view. Changing field order can change a digest even if the numeric values are equal.
