@@ -66,7 +66,18 @@ export async function decodeTexture(data: ArrayBuffer, size: number) {
   if (pixels.byteLength !== size * size * 4) throw new Error('Incomplete texture');
   return pixels;
 }
-export async function surfaces() {
+let early: ReturnType<typeof loadSurfaces> | undefined;
+export function prefetchSurfaces() {
+  early ??= loadSurfaces();
+}
+/** Hand over a prefetched result once, so its pixels are not kept in memory
+ * and a restored device fetches current files. */
+export function surfaces() {
+  const maps = early ?? loadSurfaces();
+  early = undefined;
+  return maps;
+}
+async function loadSurfaces() {
   let catalog: ModelCatalog | undefined;
   try {
     catalog = await readCatalog();

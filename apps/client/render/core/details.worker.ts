@@ -2,7 +2,7 @@ import { build } from './sculpt';
 import { staff } from '../actors/portraits';
 import { staffModel } from '../actors/uniforms';
 import { visitorModel } from '../world/trades';
-import { heroModel } from '../actors/costumes';
+import { heroBody } from '../actors/costumes';
 import type { DetailJob, DetailResult } from './details';
 
 // Only the mesh crosses the thread boundary. Skinning, poses, visibility,
@@ -16,7 +16,7 @@ port.onmessage = ({ data: { key, recipe } }: MessageEvent<DetailJob>) => {
       case 'steward':
         return staffModel(s, staff[recipe.id]);
       case 'hero':
-        return heroModel(s, recipe.appearance, recipe.id, recipe.hand);
+        return heroBody(s, recipe.appearance, recipe.id);
     }
   });
   port.postMessage({ key, mesh } satisfies DetailResult, [mesh.vertices.buffer, mesh.indices.buffer]);

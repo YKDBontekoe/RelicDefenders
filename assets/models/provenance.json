@@ -43,7 +43,7 @@
   "sources": [
     {
       "path": "apps/client/render/actors/actors.ts",
-      "sha256": "13ab8e3917c640c30fc9075c4e75fe04239dd48b4e675549c21f007a52be473d"
+      "sha256": "2b95b89e5007f8ff3f8e4a76102f4bb102c2bcbf8d6ddaf923f036a860f6702f"
     },
     {
       "path": "apps/client/render/actors/arms.ts",
@@ -51,7 +51,7 @@
     },
     {
       "path": "apps/client/render/actors/costumes.ts",
-      "sha256": "bbf14ea21d9c96d67e177f4e8366edc8c8b620bdaeeb9a5bc2c289d1bd1c7512"
+      "sha256": "59e6cd2061cd0830a621537543fc8d5fffe75ac4a5129922ed737351fd99c86e"
     },
     {
       "path": "apps/client/render/actors/equipment.ts",
@@ -235,11 +235,11 @@
     },
     {
       "path": "apps/client/render/core/details.ts",
-      "sha256": "d7e2a71ccbd5d70dda66f065181f9f8aec383d22be93fa38d0eacf8fb44a3976"
+      "sha256": "b88984f5e7de8246b09fe855cdad42971f806a8991e9aaf0be9e14ba6e483a57"
     },
     {
       "path": "apps/client/render/core/details.worker.ts",
-      "sha256": "172dbe08a5482e57cd1de2285a89046bd6f63606679569497158401b42ba7196"
+      "sha256": "186ad7182c3130fd94d92871dfa5cc430926c7633d18988e66c20d0d3151cd98"
     },
     {
       "path": "apps/client/render/core/detonation.ts",
@@ -279,7 +279,7 @@
     },
     {
       "path": "apps/client/render/core/index.ts",
-      "sha256": "953a5129cfaa385575c62d59b2ec80acb31611878196ca6217f88ac77c6de2bf"
+      "sha256": "faa0a1912a1100ca22cb5ba8120d8b2756932588b378d34293ba192c5fc4db56"
     },
     {
       "path": "apps/client/render/core/indicators.ts",
@@ -299,7 +299,7 @@
     },
     {
       "path": "apps/client/render/core/model-bank.ts",
-      "sha256": "91572ea3774b3a14ed2bca075102eb47e2a79a8b016be45aca22629aa91942b0"
+      "sha256": "f49f63c81b67405c6621a192efde0c6c2dcdd3dec545d672dbdfc8953a4f4269"
     },
     {
       "path": "apps/client/render/core/pipeline.ts",

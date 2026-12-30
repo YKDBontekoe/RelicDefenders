@@ -1,11 +1,10 @@
 import type { Appearance } from '../../../../packages/progression/types';
-import type { HandPose } from '../actors/costumes';
 import type { Geometry } from './sculpt';
 
 export type DetailRecipe =
   | { kind: 'visitor'; id: number }
   | { kind: 'steward'; id: number }
-  | { kind: 'hero'; id: number; hand: HandPose; appearance: Appearance };
+  | { kind: 'hero'; id: number; appearance: Appearance };
 export type DetailJob = { key: string; recipe: DetailRecipe };
 export type DetailResult = { key: string; mesh: Geometry };
 
