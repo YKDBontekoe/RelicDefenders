@@ -8,6 +8,32 @@ Each default run sampled one rendered Chrome client at 1920 × 1080 and 3840 × 
 
 The default windows ran for six seconds, extended to fourteen in combat. Frame intervals came from consecutive animation callbacks. FPS divides the interval count by its duration. Browser frame percentiles use nearest ranks. Draw and GPU counters update about once per second. Room step percentiles summarize a rolling window of up to 3,600 steps, which can include earlier phases. Browser traffic counts WebSocket message payloads for one seat. Room traffic counts encoded payloads for all seats. Both exclude transport headers. Heap and resident memory were sampled at the end of each phase.
 
+## Startup download, 30 December 2026
+
+Menus and room connection libraries now [load after the title screen](../Client.md#code-that-loads-after-the-title). Both builds ran on the same four-core Linux x64 host with headless Chrome and SwiftShader, at 1280 × 720 with low effects. The baseline was `2ef4374`. A local proxy added gzip and Chrome throttled the connection. Times are medians of five fresh profiles. **Drawn** is when the title markup appears and **playable** is when **Play as guest** appears.
+
+| Connection               | Build  | JavaScript before playable, KB | Drawn, ms | Playable, ms |
+| ------------------------ | ------ | -----------------------------: | --------: | -----------: |
+| 1.6 Mbit/s, 150 ms delay | Before |                            759 |      2604 |         8887 |
+| 1.6 Mbit/s, 150 ms delay | After  |                            592 |      1762 |         7965 |
+| 9 Mbit/s, 60 ms delay    | Before |                            780 |       598 |         3949 |
+| 9 Mbit/s, 60 ms delay    | After  |                            613 |       433 |         3779 |
+
+The entry script fell from 390 to 221 KB gzip. The menus (114 KB) and connection libraries (59 KB) still download, in the background. Creating the renderer on a software adapter dominates the playable time, so a physical GPU should show different totals. No phone was measured.
+
+## Floor lookups, 30 December 2026
+
+The [scene benchmark](../../tests/client.scene-bench.ts) ran three times per version, alternating, in Node.js 24.24.0 on Linux x64, an Intel Xeon at 2.60 GHz with four cores available. The baseline is `0d5d009`. Values are the median CPU time to pose and pack one steady frame.
+
+| Steady frame, median ms   | Before           | After            |
+| ------------------------- | ---------------- | ---------------- |
+| Headquarters, eight seats | 1.97, 1.88, 2.27 | 1.61, 1.28, 1.23 |
+| Raid with 25 enemies      | 2.90, 2.41, 2.36 | 2.33, 1.85, 1.71 |
+| Raid with 100 enemies     | 3.87, 3.85, 3.36 | 3.24, 3.04, 2.75 |
+| Raid with 200 enemies     | 5.14, 4.87, 4.59 | 4.50, 4.23, 3.84 |
+
+The machine was noisy. An earlier set of three runs showed the same Raid savings and no change in Headquarters, so treat that row as inconclusive. The adaptive effects budget follows frame cost. In two of the three runs with 200 enemies, the faster version earned more effects, 1,961 draw calls against 1,746, which hides part of its saving. With a fixed clock and random source, SHA-256 digests of every packed pose matched in Headquarters and the 25 and 200 enemy Raids. This covers scene CPU work only. It excludes the GPU, HUD and browser, so it cannot establish a frame rate.
+
 ## Terrain worker, 30 December 2026
 
 A production bundle of the real renderer opened a solo mission, flipped its lane switch and then opened the tactical view. It ran in headless Chrome with SwiftShader on Linux x64, an Intel Xeon at 2.60 GHz with four cores available, at 640 × 360 and a quarter render scale. The baseline is `0d5d009`, which already includes the faster mission ground below. A repeating message task measured the longest time the page could not respond. Two fresh pages per map and version are shown.

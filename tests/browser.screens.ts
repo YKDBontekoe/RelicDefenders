@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { classes, indoorMaps, maps, modes } from '../packages/content';
 import { base, out, browser, faults, createPage, button, shot, start } from './browser.driver';
 import { desktopRealms } from './browser.realms';
+import { deferredLoading } from './browser.startup';
 
 const p = await createPage('layout');
 async function measure(label: string) {
@@ -48,6 +49,7 @@ async function measure(label: string) {
   }
 }
 try {
+  await deferredLoading();
   await start(p, base, 'Vale');
   await desktopRealms(p);
   await button(p, 'Add hero').click();

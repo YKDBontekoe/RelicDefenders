@@ -1,12 +1,38 @@
-# Agent history
+# Agent changelog
 
-Use this record to understand why a change was made and where to verify it. Add new entries at the top, grouped by date and feature. Keep each entry short and link the code or tests that matter. Everyone with repository access can read this file. Follow the [contributor instructions](../../AGENTS.md#write-patch-notes-as-you-work) for the separate [player notes](../../patch-notes).
+Browse [dated entries](./) for recent changes and the archive below for earlier decisions. Keep this guide and archive unchanged when recording new work. The directory listing serves as the index.
+
+Create one Markdown file per change directly in `docs/history/`. Use the UTC date, a short lowercase topic and a fresh eight-character ID, as in `2026-12-30-camp-loading-a12bc345.md`. Generate the ID with `node -p "crypto.randomUUID().slice(0, 8)"`. Each agent generates its own ID even when working on the same feature. If the filename exists, generate another ID.
+
+Start with a feature heading. Briefly explain the decision, why it matters, any trade-offs and how you verified it. Link the relevant code or tests. If an older branch added an entry to this archive, move only that branch’s new entry into its own file when syncing with main.
+
+Everyone with repository access can read this file. Keep secrets, player data, raw prompts and transcripts out of Git. Follow the [contributor instructions](../../AGENTS.md#write-patch-notes-as-you-work) for separate [player notes](../../patch-notes).
 
 ## 30 December 2026
 
-### Movement that keeps its momentum
+### Agent changelog
 
-Speed used to vanish within two ticks of a stop, slide or dodge, which made movement feel stiff. [Shared movement](../../packages/sim/move.ts) now lets it fade and keeps starts, reversals and aimed stops as quick as before. The values sit in one `handling` table because the feel will need tuning by play. Chaining slides and jumps on flat ground averages 11.9 m/s against 10.3 before. With dodges as well it is 12.9 against 11.4. Dodge invulnerability and recharge are unchanged. An early press travels as an optional body field, so the content revision separates peers and the protocol number stays. The solo script for the last hunt wins 3 of 10 seeds with either version, so its [fixture](../../tests/sim.runs.ts) uses a seed it can finish and the eighth hunt uses mortars. The [loot route](../../tests/loot.driver.ts) learned to double jump out of terrain that already trapped it. [Movement tests](../../tests/sim.movement.test.ts) cover the rules.
+The [contributor instructions](../../AGENTS.md) now point to this file for entry guidelines and history. The distinct filename makes it easier to tell the two files apart. The [release tests](../../scripts/quality/release.test.mjs) check that internal entries stay out of player notes.
+
+### Menus and connection code after the title
+
+The title screen used to wait for every menu and the room connection libraries. [Deferred loading](../../apps/client/deferred.ts) fetches them once the title is usable, which cuts the entry script from 390 to 221 KB gzip. All [screens](../../apps/client/screens.ts) share one download so moving between menus never pauses. Splitting each screen would save little more and add a wait to every first visit. [Stylesheets](../../apps/client/styles.ts) still load at startup because their order decides the phone and touch overrides. The built stylesheet is byte-identical. The connection loads before a seat is reserved so a slow download cannot let the reservation expire. The [deferral test](../../tests/client.deferred.test.ts) guards the split, the [browser check](../../tests/browser.startup.ts) covers a lost download and the [measurements](Performance.md#startup-download-30-december-2026) list the limits.
+
+### Nightly browser startup
+
+The [nightly job](../../.github/workflows/nightly.yml) allowed a software adapter but left the guest click on the 15.5-second hardware wait. The [SwiftShader preset](../../tests/browser.chrome.ts) gives shader compilation time and reduces rendering work. Disabling Chrome GPU compositing let the local Chrome 159 run enter camp, dismiss the patch notes and save a public name. The graphics scenario keeps its native targets and gameplay timing checks are unchanged. The [account check](../../tests/browser.account.ts) toggles reduced effects from either starting value and verifies it after reload. [Runner tests](../../scripts/quality/integration.test.mjs) guard the preset. [Failure reports](../../tests/browser.session.ts) include helper line numbers without printing browser input.
+
+### Local floor lookups
+
+Every foot, contact shadow, marker and impact scanned each solid on the map to find its floor, several times per actor per frame. [Footing](../../apps/client/render/core/footing.ts) keeps three-metre tiles holding only the solids and pools that can contain a point. The shared floor functions still do the arithmetic, so there is one definition of height. Tiles depend on footprints alone and share the solid objects, which keeps moving lifts live. Simulation code and the content revision are unchanged. [Footing tests](../../tests/art-footing.test.ts) compare every map and arena with a full scan. See the [measurements](Performance.md#floor-lookups-30-december-2026).
+
+### Weapon swap freezes
+
+A hero's hand shape was part of the costume mesh, so the first swap to a different grip rebuilt the whole figure during combat. The [hands](../../apps/client/render/actors/costumes.ts) are now a small mesh of their own that follows the same two joints. The trade-off is one more draw per visible hero in each geometry pass. In Node on a Xeon container the median rebuild across the six classes fell from 39 ms to 1.5 ms over 12 swaps. No GPU or phone was measured. The [hand tests](../../tests/art-hands.test.ts) check that one costume serves every weapon and that both parts add up to the complete figure.
+
+### Overlapping startup requests
+
+Startup waited for a test graphics device before it asked who was signed in or fetched the renderer, and the renderer waited for its own device before fetching textures. [Boot](../../apps/client/boot.ts) now starts these together and still checks the results in the original order, so a version mismatch or missing WebGPU shows the same message. If the server refuses the early account lookup while it validates an update, boot repeats it afterwards. The trade-off is that a browser whose adapter check fails downloads the renderer for nothing. In Chrome with GPU work stubbed out and the network throttled to 10 Mbps and 80 ms, the median time to a usable title screen fell from 3.0–3.1 s to about 2.55 s over two sets of seven loads. With software rendering included, the difference was within noise. The [startup tests](../../tests/client.startup.test.ts) cover reuse and a failed prefetch.
 
 ### Terrain built away from the display loop
 

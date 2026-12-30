@@ -4,8 +4,8 @@ import { ServiceError } from './serviceError';
 import { ModeId, RegionId } from '../../packages/content/ids';
 import { isParty, isChat, isWeaponHits } from './validate';
 import { countdown } from './maintenance';
-import { CloseCode, ColyseusSDK, type Room, type SeatReservation } from '@colyseus/sdk';
-import { decode } from '@msgpack/msgpack';
+import type { Room, SeatReservation } from '@colyseus/sdk';
+import { retryable } from './retryable';
 import { batch } from '@preact/signals';
 import {
   protocol,
@@ -57,6 +57,8 @@ import { hitFeedback, staleCast } from './play/feedback';
 import { setVoiceRoom, stopVoice, syncVoice } from './play/voice';
 
 declare const __CONTENT__: string;
+export const loadTransport = retryable(() => import('./transport'));
+type Decode = Awaited<ReturnType<typeof loadTransport>>['decode'];
 let room: Room | undefined,
   switching: Room | undefined,
   reconnecting = false,
@@ -138,7 +140,7 @@ function receiveParty(data: Party) {
   syncVoice(data.voice);
   if (!destination.peek() || page.peek() !== 'world') destination.value = data.choice;
 }
-function subscribeFrames(client: Room, current: () => boolean) {
+function subscribeFrames(client: Room, current: () => boolean, decode: Decode) {
   // Frames are ordered, but a client without a valid baseline must wait for a
   // keyframe. Never apply subsequent index patches against the wrong array.
   let publicGap = false,
@@ -191,6 +193,9 @@ function subscribeFrames(client: Room, current: () => boolean) {
     client.onMessage(kind, (data: Uint8Array) => frame(kind, data));
 }
 async function connect(admission: Partial<Admission>, key: number) {
+  // Load the client before asking for a seat, so a slow download cannot let the reservation expire.
+  const { CloseCode, ColyseusSDK, decode } = await loadTransport();
+  if (key !== generation) return;
   const ticket = await request<SeatReservation>('admit', {
     ...admission,
     realm: realm.peek(),
@@ -250,7 +255,7 @@ async function connect(admission: Partial<Admission>, key: number) {
     apply(p);
     captureResults(snap.peek());
   });
-  subscribeFrames(client, current);
+  subscribeFrames(client, current, decode);
   client.onMessage('receipt', (r: Receipt) => {
     if (!current() || receipts.peek().some((entry) => entry.key === r.key)) return;
     receipts.value = [...receipts.peek(), r];

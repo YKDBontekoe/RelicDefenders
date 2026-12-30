@@ -1,8 +1,8 @@
 import { watchRelease } from './maintenance';
 import { batch } from '@preact/signals';
-import { editId } from './ui/camp';
 import {
   destination,
+  editId,
   go,
   gpu,
   gpuMessage,
@@ -15,9 +15,10 @@ import {
   selected,
   updateSession,
 } from './store';
-import { join } from './net';
+import { join, loadTransport } from './net';
+import { loadScreens } from './deferred';
 import { protocol, startChoice } from '../../packages/contracts';
-import { surface } from './graphics';
+import { preload, surface } from './graphics';
 import { pollSocial } from './polling';
 declare const __CONTENT__: string;
 async function check() {
@@ -35,7 +36,16 @@ async function check() {
   const test = await adapter.requestDevice();
   test.destroy();
 }
+const signedIn = () =>
+  updateSession().then(
+    () => true,
+    () => false,
+  );
 export async function boot() {
+  // Creating a test device takes a while, and neither the renderer download nor
+  // the sign-in lookup depends on it. Overlap them, then use the results in order.
+  const early = isSecureContext && navigator.gpu ? signedIn() : undefined;
+  if (early) preload();
   try {
     await check();
   } catch (e) {
@@ -45,12 +55,17 @@ export async function boot() {
   }
   try {
     const service = await watchRelease();
-    await updateSession();
+    // The server refuses accounts while it validates an update. Ask again once
+    // the release says it is ready.
+    if (!(await early)) await updateSession();
     if (service.content !== __CONTENT__ || service.protocol !== protocol)
       throw Error('A different game version is running. Refresh after the server finishes updating.');
     await surface();
     release.value = service;
     gpu.value = 'ready';
+    // The title is usable now. Fetch the rest while the player reads it. A failure here
+    // is retried by whichever action needs the code.
+    void Promise.allSettled([loadScreens(), loadTransport()]);
   } catch (e) {
     gpuMessage.value = e instanceof Error ? e.message : 'Could not connect to the game server.';
   }
@@ -60,7 +75,7 @@ export async function enter() {
   if (!player) throw Error('Sign in before starting your adventure.');
   const r = invite().get('realm') ?? localStorage.getItem('rd.realm');
   realm.value = r === 'seasonal' ? 'seasonal' : 'eternal';
-  const [p] = await Promise.all([refresh(), graphics.peek() ? Promise.resolve() : surface()]);
+  const [p] = await Promise.all([refresh(), graphics.peek() ? Promise.resolve() : surface(), loadScreens()]);
   batch(() => {
     selected.value = p.deck[0] ?? '';
     editId.value = '';
