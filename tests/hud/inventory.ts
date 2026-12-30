@@ -3,10 +3,13 @@ import type { HudControls } from './controls';
 import type {} from './preview';
 import { applyReward, dropId, capacity } from '../../packages/progression';
 import { fixture, reward, drop } from '../progress.fixture';
+import { checkGearDrag } from './gearDrag';
 import { raidHud } from './fixture';
 import { victoryFixture } from './resultFixture';
 
-export async function checkInventory({ page, width, mobile, shot, press, button }: HudControls) {
+export async function checkInventory(controls: HudControls) {
+  await checkGearDrag(controls);
+  const { page, width, mobile, shot, press, button } = controls;
   const { p: owner, ctx, act } = fixture();
   act({ type: 'create', name: 'Pine', classId: 1 });
   const data = raidHud().prep;

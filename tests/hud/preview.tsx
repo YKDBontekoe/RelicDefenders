@@ -66,7 +66,13 @@ function App() {
   if (page.value === 'codex') return <Codex />;
   if (page.value === 'rankings') return <Rankings />;
   if (page.value === 'world') return <World />;
-  if (page.value === 'inventory') return <Inventory />;
+  if (page.value === 'inventory')
+    return (
+      <>
+        <Inventory />
+        <Overlay />
+      </>
+    );
   if (page.value === 'fortress')
     return (
       <>

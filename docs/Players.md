@@ -195,6 +195,8 @@ Guests appear only to their friends. [Link your save](#keeping-your-save) to sho
 
 **Read the inventory grid.** Each tile shows the item above its rarity symbol and level. The mark at the bottom right identifies a locked, equipped, vaulted or listed item. A green arrow at the top left means the item could be an upgrade.
 
+**Drag gear to equip it.** In **Inventory → Equipment** or **Recent**, drag an item onto a highlighted slot beside your hero. On a touchscreen, hold the item until the slots light up, then drag. Swipe right away to scroll. Drag worn gear back to storage to remove it. To play without dragging, select an item and then its slot. Select a worn slot twice to remove its item.
+
 **Preview a finish.** In **Codex → Weapons** or **Armor**, use **Model variant** to compare the standard finish with Legendary, Mythic, Ascendant and Divine. Drag the model to see both faces. Your teammates see the finish on your equipped weapon.
 
 ![A Legendary sword and shield, Divine daggers, an Ascendant staff and a Mythic bow equipped on four heroes](images/equipped-weapons.jpg)

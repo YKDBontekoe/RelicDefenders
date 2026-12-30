@@ -1,4 +1,5 @@
-import { type Hero, type Profile, slots, fits } from '../../../../packages/progression';
+import type { GearDrag } from './gearDrag';
+import { type Gear, type Hero, type Profile, slots, fits } from '../../../../packages/progression';
 import { SlotId } from '../../../../packages/progression/catalog';
 import { equipmentIcon } from '../equipmentArt';
 import { defenses, classes } from '../../../../packages/content';
@@ -12,14 +13,34 @@ const compactSlot: Record<string, string> = {
   'Left ring': 'Ring L',
   'Right ring': 'Ring R',
 };
-export function Equipped({ h, p, pick }: { h: Hero; p: Profile; pick: (id: string, slot?: number) => void }) {
+export function Equipped({
+  h,
+  p,
+  pick,
+  drag,
+  selected,
+  equip,
+}: {
+  selected?: Gear;
+  equip: (gear: Gear, slot: number, remove: boolean) => void;
+  drag: GearDrag;
+  h: Hero;
+  p: Profile;
+  pick: (id: string, slot?: number) => void;
+}) {
+  const current = drag.active.value;
   return (
-    <div class="gearRack">
+    <div
+      class="gearRack"
+      {...drag.handlers}
+      data-return={current?.worn ? (current.over === 'storage' ? 'target' : 'available') : undefined}
+    >
       {[0, 8].map((start) => (
         <div class="rackColumn">
           {slots.slice(start, start + 8).map((name, i) => {
             const slot = start + i,
               g = p.items.find((item) => item.id === h.gear[slot]);
+            const accepts = current && fits(current.gear, slot) && current.gear !== g;
             const label = slot >= SlotId.RelicI ? defenses[h.defenses[slot - 12]].name : name;
             return (
               <button
@@ -27,10 +48,20 @@ export function Equipped({ h, p, pick }: { h: Hero; p: Profile; pick: (id: strin
                 aria-label={label + (g ? ' · ' + g.name : ' · Empty')}
                 title={label + (g ? ' · ' + g.name : ' · Find gear')}
                 class="rackSlot"
+                data-gear={g?.id}
+                data-gear-slot={slot}
+                data-drop={accepts ? (current.over === slot ? 'target' : 'available') : undefined}
                 data-open-pane="1"
                 aria-pressed={!!g && inventoryItem.value === g.id}
                 onClick={(event) => {
-                  if (g) pick(g.id);
+                  if (
+                    selected &&
+                    selected.location !== 'escrow' &&
+                    fits(selected, slot) &&
+                    (selected === g || !h.gear.includes(selected.id))
+                  ) {
+                    equip(selected, slot, selected === g);
+                  } else if (g) pick(g.id);
                   else {
                     const candidate = p.items.find(
                       (i) => fits(i, slot) && i.location !== 'escrow' && i.location !== 'equipped',

@@ -175,3 +175,50 @@
 .deckComparison select {
   max-width: 100%;
 }
+
+.bagSlot[data-gear],
+.gearStorage + .heroFit .rackSlot[data-gear] {
+  cursor: grab;
+  -webkit-touch-callout: none;
+}
+.bagSlot[data-gear]:active {
+  cursor: grabbing;
+}
+.gearDrag {
+  position: fixed;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  z-index: 8;
+}
+.gearDrag .itemart {
+  transform: translate(-50%, -112%);
+  box-shadow: 0 3px 12px #020617bb;
+}
+.rackSlot[data-drop] {
+  outline: 2px solid var(--arc);
+  outline-offset: -2px;
+  background: #82eddd24;
+}
+.rackSlot[data-drop='target'] {
+  outline-color: var(--gold);
+  background: #ffc56555;
+  box-shadow: 0 0 14px #ffc56588;
+}
+.gearRack[data-return] .rackSlot[data-gear]:active {
+  cursor: grabbing;
+}
+.stage:has(.gearRack[data-return]) .gearStorage {
+  outline: 2px solid var(--arc);
+}
+.stage:has(.gearRack[data-return='target']) .gearStorage {
+  outline-color: var(--gold);
+  box-shadow: inset 0 0 2rem #ffc56555;
+}
+@media (pointer: coarse), (max-width: 899px), (max-height: 640px) {
+  .buildScreen .stage[data-pane='1']:has(.gearRack[data-return]) .gearStorage {
+    display: flex;
+  }
+  .buildScreen .stage[data-pane='1']:has(.gearRack[data-return]) .buildSide {
+    display: none;
+  }
+}
