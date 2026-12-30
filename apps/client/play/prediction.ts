@@ -55,7 +55,7 @@ export function predict(frame: Omit<Input, 'seq'>, s: Snapshot): Input {
 function replay(me: Player, s: Snapshot) {
   // While input is late the room guesses ahead for everyone else. Replay from
   // the body it confirmed, because the real input will replace those guesses.
-  const next = me.confirmed ? { ...me, flip: undefined, ...me.confirmed } : { ...me };
+  const next = me.confirmed ? { ...me, flip: undefined, early: undefined, ...me.confirmed } : { ...me };
   for (const f of pending) integrate(next, f, s, pocket.peek());
   return next;
 }

@@ -474,6 +474,7 @@ export function hurt(a: Arena, m: Member, damage: number, origin: Point) {
     h.draw = 0;
     p.dodgeTicks = 0;
     p.slideTicks = 0;
+    delete p.early;
     m.data.report.deaths++;
     m.deaths++;
     a.announce(p.name + ' is down. Hold interact nearby to revive.');

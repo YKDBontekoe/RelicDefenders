@@ -4,6 +4,10 @@ Use this record to understand why a change was made and where to verify it. Add 
 
 ## 30 December 2026
 
+### Movement that keeps its momentum
+
+Speed used to vanish within two ticks of a stop, slide or dodge, which made movement feel stiff. [Shared movement](../../packages/sim/move.ts) now lets it fade and keeps starts, reversals and aimed stops as quick as before. The values sit in one `handling` table because the feel will need tuning by play. Chaining slides and jumps on flat ground averages 11.9 m/s against 10.3 before. With dodges as well it is 12.9 against 11.4. Dodge invulnerability and recharge are unchanged. An early press travels as an optional body field, so the content revision separates peers and the protocol number stays. The solo script for the last hunt wins 3 of 10 seeds with either version, so its [fixture](../../tests/sim.runs.ts) uses a seed it can finish and the eighth hunt uses mortars. The [loot route](../../tests/loot.driver.ts) learned to double jump out of terrain that already trapped it. [Movement tests](../../tests/sim.movement.test.ts) cover the rules.
+
 ### Terrain built away from the display loop
 
 Arriving on a map used to freeze the page while its paving, buildings and shoreline were tessellated. Pulling a switch did the same in the middle of a fight. [Groundwork](../../apps/client/render/world/groundwork.ts) sends the exact layout and palette to a worker and uploads the finished meshes together. A switch keeps drawing the old road until the new one is ready, because a stale road for a moment is better than a stalled fight. Collision and enemy routes change at once as before. A new map has nothing to show, so the last picture is held behind a loading message. A failed or missing worker, or one silent for eight seconds, falls back to building in the frame. Heroes, enemies and gate machinery are still built on demand. [Ground tests](../../tests/art-ground.test.ts) compare the worker's meshes with the direct build and cover late, failed and repeated requests. See the [browser measurements](Performance.md#terrain-worker-30-december-2026).

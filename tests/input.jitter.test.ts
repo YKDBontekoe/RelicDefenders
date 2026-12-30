@@ -3,6 +3,7 @@ import test from 'node:test';
 import { decode, encode } from '@msgpack/msgpack';
 import { applyDelta, delta, type Patch } from '../packages/contracts/patch';
 import { initPhysics, Mission, type Input } from '../packages/sim';
+import { handling } from '../packages/sim/move';
 import { basicHero, config } from './sim.fixture';
 import { fixture } from './progress.fixture';
 import { loadPrediction } from './client.prediction';
@@ -52,7 +53,8 @@ void test('late movement cannot leave a permanent backlog ahead of a stop or a s
   send(6, { x: 0, fire: true });
   const stop = step();
   assert.equal(stop.ack, 6);
-  assert.ok(stop.vx < 3);
+  // The release takes effect at once, before the hero has finished coasting.
+  assert.ok(Math.abs(stop.vx - 6.7 * (1 - handling.coastGround)) < 0.05);
   send(7, { x: 0 });
   assert.equal(step().ack, 7);
 });

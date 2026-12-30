@@ -30,6 +30,8 @@ export interface Body extends Point {
   skillTicks: number;
   /** Edge flags retained for held buttons. */
   held: number;
+  /** A jump, dodge or slide pressed too soon, as its held flag and the ticks it can still wait. */
+  early?: { press: number; ticks: number };
 }
 /**
  * Public deck entry. The weapon index selects matching ammo and capacity slots. Reload, fire and

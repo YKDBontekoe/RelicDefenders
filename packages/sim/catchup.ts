@@ -64,6 +64,7 @@ export function forgive(a: Arena, m: Member) {
 function restore(p: Player, body: Body) {
   Object.assign(p, body);
   if (!body.flip) delete p.flip;
+  if (!body.early) delete p.early;
 }
 /** The confirmed body for the owner's replay, omitted when nothing was guessed. */
 export function confirmedBody(m: Member): Body | undefined {

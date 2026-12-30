@@ -104,6 +104,17 @@ Fix the run ID, seed, day, roster order and input schedule to replay a scenario.
 
 Use the [ready tests](../tests/sim.ready.test.ts) for vote changes, countdowns and post-match transitions. The [cooperative defense tests](../tests/sim.coop.test.ts) cover payer and builder permissions, stale upgrades and disconnections. Use the [state tests](../tests/sim.state.test.ts) to check compaction, Daily resolution and weapon timing. Use the [combat tests](../tests/sim.combat.test.ts) to isolate a hit, and the [encounter tests](../tests/sim.encounters.test.ts) to exercise warnings and boss phases. Compare [golden traces](Golden.md) before and after a refactor. Use `npm test` for full mission outcomes. For changes to delivery or rewards, build the client and run `npm run test:integration` with the [local services](CodeQuality.md).
 
+## Movement handling
+
+The `handling` values in [move.ts](../packages/sim/move.ts) set how a hero speeds up, coasts and carries momentum. The server and local prediction share them, so change them in one place and rebuild both.
+
+- Steering up to normal speed is quick. Releasing the stick coasts for about a third of a second. Aiming on foot stops firmly.
+- Speed above the normal pace fades after a dodge, slide or air dash. Only speed along the stick counts and the slide speed caps it, so chained moves cannot build speed without limit.
+- A slide turns up to 0.07 radians per tick and never gains speed from turning.
+- A jump, dodge or slide pressed too soon waits up to five ticks in `early`. Only the latest press waits. The press that catches a ledge is spent there.
+
+The [movement tests](../tests/sim.movement.test.ts) cover each rule.
+
 ## Late input
 
 When no input arrives, the room repeats the last one for up to six ticks and then stops the hero. Those steps are a guess. [Catch-up](../packages/sim/catchup.ts) keeps the body from before the first guess. If the missing input arrives within 20 ticks, the room restores that body and replays the real steering, so the result matches what the player already saw.

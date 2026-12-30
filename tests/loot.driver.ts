@@ -26,6 +26,10 @@ export class LootRoute {
     const detour = interval && elapsed % 120 < 24 ? (interval % 2 ? Math.PI / 2 : -Math.PI / 2) : 0;
     const step = detour ? target : this.nav.steer({ view: p, disengage: 1 }, target);
     const yaw = Math.atan2(step.x - p.x, step.z - p.z);
-    return { x: 0, z: 1, yaw: yaw + detour, pitch: 0, sprint: true, jump: elapsed % 36 < 8 };
+    // Some ledges behind a terrace are too high for one jump. After a while use the
+    // second at the top of the first and hold it to climb the edge, as a player would.
+    const climb = p.grounded ? !(p.held & 1) : p.jumps === 2 || p.vy < 2;
+    const jump = interval > 0 ? climb : elapsed % 36 < 8;
+    return { x: 0, z: 1, yaw: yaw + detour, pitch: 0, sprint: true, jump };
   }
 }

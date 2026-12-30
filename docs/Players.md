@@ -51,6 +51,8 @@ To try things without a wave timer, enter **Headquarters** and visit Kael or Tam
 
 These are the defaults. The game continues while you're reading menus, including the pause menu.
 
+Speed carries over between moves. Steer a slide with the movement keys, jump out of it to leap further, or run on from a dodge. A jump, dodge or slide pressed slightly early happens as soon as it can. Hold aim to stop sharply.
+
 On the second jump, your hero flips in the direction you are moving. A diagonal uses the stronger input. A stationary jump turns forward. You can keep steering, aiming, shooting and casting through the turn. **Reduced motion** keeps the hero upright.
 
 Unlocked movement skills have their own cues. Air dash leaves two feather trails, wall run puts golden footholds under your boots and glide unfolds a pair of sails. A grapple line anchors to the ledge you caught. Teleport marks where you left and where you arrived. Slam throws up fragments when you land.
