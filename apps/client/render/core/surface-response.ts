@@ -4,7 +4,7 @@ import { type Layout, type Solid, floorAt, beneath, waterAt } from '../../../../
 import { nearby } from './footing';
 import type { Effect } from '../../../../packages/sim/types';
 import type { CombatBudget } from './combat-budget';
-import { ease, noise, plane, polar, puff } from './combat-motion';
+import { blazeTint, ease, noise, plane, polar, puff } from './combat-motion';
 import { dash, droplet, fissure, foam, leaf, rubble, scar, sliver, spark } from './combat-shapes';
 import { walkSurface } from '../actors/locomotion';
 import { type V, type M, ID, T, TAU, sin, cos, clamp, abs, min, max } from './sculpt';
@@ -371,11 +371,11 @@ export function residue(pass: CombatBudget, hit: Contact, f: Effect, r: number) 
   }
   const p = hit.point,
     n = hit.normal;
-  let size = min(1.63, r * 0.49);
+  let size = min(2.6, r * 0.66);
   for (let i = 0; i < 8; i++) {
     const a = (i * TAU) / 8;
     if (!supported(pass, p, n, p[0] + sin(a) * size, p[2] + cos(a) * size)) {
-      size *= 0.5;
+      size *= 0.7;
       if (size < 0.19) return;
       i = -1;
     }
@@ -401,9 +401,10 @@ export function drawResidue(pass: CombatBudget) {
     s.p[1] = s.y + (s.platform?.y ?? 0);
     pass.put(
       scar,
-      plane(pass, s.p, s.n, s.id * 1.6, s.radius, 0.001, s.radius),
-      0xffffff,
-      0.52 * ease(age / 7) * ease((117 - age) / 48),
+      plane(pass, pass.point(s.p[0], s.p[1] + 0.03, s.p[2]), s.n, s.id * 1.6, s.radius, 0.001, s.radius),
+      // Glowing seams cool within a second or so of the impact.
+      blazeTint(ease(1 - age / 38), noise(s.id, 150), 0),
+      0.86 * ease(age / 4) * ease((117 - age) / 48),
     );
   }
 }

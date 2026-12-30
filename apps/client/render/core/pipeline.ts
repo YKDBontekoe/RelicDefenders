@@ -526,8 +526,8 @@ async function compilePasses(engine: EngineContext, multisample: boolean, resour
   const lit = (target: RenderDrawTask, additive?: boolean, masked = true) =>
     program(
       target,
-      masked ? 'Masked enamel' : 'Enamel',
-      sceneSource(masked),
+      additive !== undefined ? 'Blended enamel' : masked ? 'Masked enamel' : 'Enamel',
+      sceneSource(masked, additive !== undefined),
       [
         ...bindings,
         sample('shadows', 3, true),

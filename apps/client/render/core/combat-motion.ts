@@ -57,3 +57,8 @@ export function plane(pass: CombatBudget, p: V, n: V, yaw: number, w: number, h:
   m[11] = p[2];
   return m;
 }
+
+/** The cloud shader reads an age, a seed and a tone from the three colour bytes. */
+export function blazeTint(age: number, seed: number, tone: number) {
+  return (Math.round(clamp(age) * 255) << 16) | (Math.round(clamp(seed) * 255) << 8) | tone;
+}
