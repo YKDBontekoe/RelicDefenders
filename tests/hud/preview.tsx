@@ -2,9 +2,14 @@
 import '../../apps/client/style.css';
 import { render } from 'preact';
 import { batch } from '@preact/signals';
+import { Login } from '../../apps/client/ui/login';
+import { Camp } from '../../apps/client/ui/camp';
 import { Hud, Proposal } from '../../apps/client/ui/hud';
 import { World } from '../../apps/client/ui/world';
+import { Codex } from '../../apps/client/ui/journal';
+import { initializeCollection } from '../../apps/client/preferences';
 import { Inventory } from '../../apps/client/ui/builds';
+import { Fortress } from '../../apps/client/ui/fortress';
 import { Forge } from '../../apps/client/ui/builds/forge';
 import { History, Results } from '../../apps/client/ui/results';
 import { PartyBrowser } from '../../apps/client/ui/party/browser';
@@ -27,6 +32,9 @@ import {
   pocket,
   presence,
   profile,
+  previousRoom,
+  gpu,
+  release,
   snap,
   statusMs,
   started,
@@ -34,20 +42,35 @@ import {
   view,
 } from '../../apps/client/store';
 import { setupViewport } from '../../apps/client/play/touchViewport';
-import { building } from '../../apps/client/play/inputState';
+import { building, selectTower } from '../../apps/client/play/inputState';
 import { chosenLoot } from '../../apps/client/play/lootMap';
 import { clearLabels, drawLabels, ratedDrops } from '../../apps/client/play/labels';
 import { miniLayout } from '../../apps/client/play/labelSpace';
 import type { View } from '../../apps/client/render/core/api';
-import type { Profile } from '../../packages/progression';
+import { inspection, type Profile } from '../../packages/progression';
 import type { Snapshot, PrivateState } from '../../packages/sim/types';
 import '../../apps/client/ui/mobile-menus.css';
 import '../../apps/client/ui/touch.css';
 
 setupViewport(() => {});
 function App() {
+  if (page.value === 'login' || page.value === 'camp')
+    return (
+      <>
+        {page.value === 'login' ? <Login enter={async () => {}} /> : <Camp />}
+        <Overlay />
+      </>
+    );
+  if (page.value === 'codex') return <Codex />;
   if (page.value === 'world') return <World />;
   if (page.value === 'inventory') return <Inventory />;
+  if (page.value === 'fortress')
+    return (
+      <>
+        <Fortress />
+        <Overlay />
+      </>
+    );
   if (page.value === 'forge') return <Forge />;
   if (page.value === 'history') return <History />;
   if (page.value === 'results')
@@ -92,11 +115,23 @@ function hudBox() {
   const r = radius + 10 * unit;
   return { ...bounds, mini: { left: cx - r, right: cx + r, top: cy - r, bottom: cy + r } };
 }
-type Panel = 'play' | 'build' | 'settings' | 'cursed' | 'results' | 'party' | 'world' | 'inventory' | 'forge';
+type Panel =
+  | 'codex'
+  | 'play'
+  | 'build'
+  | 'settings'
+  | 'cursed'
+  | 'results'
+  | 'party'
+  | 'world'
+  | 'inventory'
+  | 'forge'
+  | 'fortress';
 type Fixture = { state: Snapshot; info: PrivateState; owner: Profile; prior?: Profile };
 const nextPaint = () => new Promise((resolve) => requestAnimationFrame(resolve));
 async function show(panel: Panel, { state, info, owner, prior }: Fixture) {
   batch(() => {
+    if (panel === 'codex') initializeCollection(prior ?? owner);
     profile.value = owner;
     started.value = prior ?? null;
     finished.value = panel === 'results' ? owner : null;
@@ -323,6 +358,55 @@ async function paint(scale: number, lowEffects: boolean, multisample = false) {
 }
 
 const checks = {
+  async showRooms(fixture: Fixture, host = fixture.owner) {
+    party.value = {
+      ...groupFor(fixture, fixture.state.players[0]),
+      leader: host.id,
+      home: inspection(host),
+    };
+    await show('fortress', fixture);
+  },
+  async showUpdate(panel: 'login' | 'camp' | 'settings' | 'rejoin', owner: Profile) {
+    batch(() => {
+      page.value = panel === 'rejoin' ? 'camp' : panel;
+      previousRoom.value =
+        panel === 'rejoin'
+          ? {
+              id: 'return',
+              name: 'Return',
+              leader: 'a',
+              host: 'Ash',
+              realm: owner.realm,
+              choice: { mode: ModeId.Campaign, map: 0, modifiers: [], difficulty: 0 },
+              size: 1,
+              limit: 4,
+              phase: 'prep',
+              wave: 1,
+              visibility: 'friends',
+              joinable: true,
+            }
+          : undefined;
+      profile.value = panel === 'login' ? null : owner;
+      gpu.value = 'ready';
+      release.value = { providers: [], username: true, passkey: false, ice: '' };
+      connected.value = false;
+      snap.value = undefined;
+    });
+    render(<App />, document.querySelector('#app')!);
+    await nextPaint();
+    await document.fonts.ready;
+    await nextPaint();
+  },
+  inspectTower(id: number) {
+    selectTower.value = id;
+  },
+  reserve(fixture: Fixture, id: string) {
+    party.value = {
+      ...groupFor(fixture, fixture.state.players[0]),
+      receivedAt: performance.now(),
+      reconnecting: [{ id, remainingMs: 75000 }],
+    };
+  },
   show,
   showBriefing,
   showResults,

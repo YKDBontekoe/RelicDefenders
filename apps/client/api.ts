@@ -1,3 +1,4 @@
+import { initializeCollection } from './preferences';
 import { telemetry } from './telemetry';
 import { ServiceError } from './serviceError';
 import { isSession } from './validate';
@@ -57,6 +58,7 @@ export function apply(p: Profile) {
   if (!changed && prior.revision > p.revision) return;
   batch(() => {
     if (changed) {
+      initializeCollection(p);
       // A stale browser list may include parties visible only to the previous account's friends.
       presence.value = { rooms: [], online: [] };
       statusMs.value = 0;

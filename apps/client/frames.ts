@@ -51,6 +51,9 @@ function draw(dt: number, time: number) {
     s &&
     (screen === 'play' ||
       screen === 'pause' ||
+      // Changing effects during play should preview the active mission, even
+      // when the world map is still the last saved menu scene.
+      screen === 'settings' ||
       (screen === 'fortress' && !document.querySelector('.exhibitDecor')) ||
       (!view.peek() && screen !== 'results'));
   if (s && mission) {

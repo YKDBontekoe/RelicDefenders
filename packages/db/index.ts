@@ -51,6 +51,10 @@ export class GameStore {
   async identify(authId: string, name?: string) {
     return accounts.identify(this.db, authId, name);
   }
+  /** Advance the player's account-wide patch sequence and return its previous value. */
+  async claimPatch(authId: string, player: string, sequence: number) {
+    return accounts.claimPatch(this.db, authId, player, sequence);
+  }
   /** Move the identity reference, not the inventory. Duplicate callbacks succeed.
    * Neither account can silently overwrite another player's existing progress. */
   async link(guestAuth: string, newAuth: string) {

@@ -98,6 +98,7 @@ await scenario('WebGPU edges', async (create, step) => {
         stats.mipLevels === 9 &&
         stats.phase === 'prep' &&
         stats.players === 1 &&
+        !!stats.combat &&
         stats.draws > 0
       );
     }, count);

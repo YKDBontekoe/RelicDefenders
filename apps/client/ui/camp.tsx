@@ -1,3 +1,4 @@
+import { usePatchNotes } from './patchNotes';
 import { useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import {
@@ -504,6 +505,7 @@ export function Camp() {
   // A hero inspected in storage need not be equipped in the party.
   const hero = deck.find((h) => h.id === selected.value) ?? deck[0];
   const event = featured();
+  usePatchNotes(p.id);
   const other = previousRoom.value;
   const q = invitation();
   const challenges = campChallenges(p);

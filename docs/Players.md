@@ -12,6 +12,8 @@ Open [the public game](https://relicdefenders.ykdbonte.dev) or your host's HTTPS
 
 Start immediately as a guest or choose **Create account**. You can [keep your guest progress](#keeping-your-save) if you decide to register later. Keep the original browser profile and site data until your save is linked.
 
+**What’s new** opens once at camp when an update has new patch notes. Your account remembers the update across devices and realms. To open the notes again, select the version on the title screen or **Settings → Patch notes**. Choose **Copy version** to include the build number and short commit ID in a bug report.
+
 1. Choose **Play as guest** or sign in if offered. Compare the six starting classes. Use **Portrait** and **Full body** to check your hero's appearance, then select **Enter camp**. The Engineer starts with an assault rifle, a shotgun and a turret that can hit flying enemies. On a guest-only server, keep using the same browser profile. If the host offers account linking, [link your save](#keeping-your-save) before signing out or clearing browser data.
 2. Select **Play** and choose **Campaign**. Use **Find map** to pick **Emberfall Keep**. Set the difficulty to **Normal**, leave **Modifiers** empty and choose **Start mission**. The first preparation has no time limit.
 3. Press **Tab**. Follow the dotted routes from all three gates to the Heartstone. Select **Remote build**. As the Engineer, choose **1** for a **Bolt turret**. Place one beside a bend, then check **Range** to see how much of the approach it covers. Cover each route before doubling up.
@@ -25,6 +27,8 @@ Check the mission summary before travelling. **Loot at risk** warns you when los
 
 **Mana** pays for construction, upgrades and repairs. **Defense Units (DU)** limit how much you can have deployed. Select any teammate's defense in Build mode to see the builder, change its target priority, relocate it, repair it or buy the next tier with your mana. During preparation you can manage defenses remotely. During combat, get within 10 metres of the defense and its new location. Choose a final evolution when upgrading to tier five. Only the builder can sell. Each contributor still in the party gets back 80% of their own construction and upgrade costs, rounded down.
 
+**Preview an upgrade.** Select a defense in Build mode to see its next tier. The card shows base damage or power, range, attacks or pulses per second and maximum health. Green values show increases. When you need to choose a specialization or evolution, open **Upgrade** to compare the paths before committing. The values include the builder’s permanent bonuses. Temporary boosts, map effects, enemy defenses and additional hits can change the outcome. Every upgrade also repairs the defense.
+
 **When the boss arrives, keep an eye on the Heartstone.** If you play Huntress, leave traps on the ground route and use your bow against flying enemies. Chasing a straggler far up the road can leave the stone exposed.
 
 **Read the placement markers.** The number shows the tier. A circle marks a ground defense, a square marks a wall mount and a downward point marks a ceiling mount. Follow the small chevrons from each gate to see where enemies are heading. Rotate a directional weapon so its wedge covers the road. Metal braces keep a tower level on stairs. On bridges, leave enough room for the entire base.
@@ -33,7 +37,9 @@ The card includes bonuses from equipped gear. A mortar cannot fire within 3.8 me
 
 ### Watch a defense in action
 
-Open **Codex**, filter by **Defenses** and choose a defense. If you haven't discovered it yet, select **Preview model**. Drag to rotate and use the selector below the model to try any of its 14 upgrade variants. A preview costs no mana and leaves your collection unchanged.
+Open **Codex** to see a **NEW** badge beside discoveries made since you first played on this browser. Select an entry to clear its badge. Both realms share this list.
+
+To inspect a tower, filter by **Defenses** and choose a defense. If you haven't discovered it yet, select **Preview model**. Drag to rotate and use the selector below the model to try any of its 14 upgrade variants. A preview costs no mana and leaves your collection unchanged.
 
 The ballista draws and releases, trench spikes rise a row at a time and the ceiling rack fires its centre arrows first. Select **Replay** (the play triangle on a phone) to watch the movement again. During a wave the same motion follows actual attacks, repairs or blocks. **Reduced motion** holds the mechanism still and hides Replay.
 
@@ -181,11 +187,17 @@ The regional boss arrives on wave four. Each room has its own best time per diff
 
 ![A Legendary sword and shield, Divine daggers, an Ascendant staff and a Mythic bow equipped on four heroes](images/equipped-weapons.jpg)
 
+**Find recent gear.** Open **Inventory → Recent** for your latest 20 pieces of gear, including purchases and trades. Starter kits are excluded. Switch to **Last mission** to see everything you kept from that run, including items you equipped or moved into storage. **Clear out gear** stays within the selected group.
+
+**Keep your filters.** This browser remembers your chosen Recent view for each player and realm. **Equipment**, **Latest 20** and **Last mission** each remember their own search, storage location, slot, rarity and sorting. Use **Filter and sort → Reset** to clear the current view. Item links from the Codex and mission results temporarily clear filters to reveal that piece of gear. The forge and resident shortcuts also leave your saved preferences alone.
+
+**Compare deck** shows the attribute changes for each hero in your deck. Select it from the inventory inspector, a floor drop’s details or a kept item on the report. For weapons, rings and relics, the comparison favors an empty slot and then the lowest-level item. Use **Compare slot** to choose a specific position. Previewing a change leaves your gear in place.
+
 **Pick up equipment yourself.** Point at an item for a comparison against your current gear. The card shows the item's stats and the change to your build, including set bonuses. Green means a gain and red means a loss. Approach within 3.5 metres with a clear path, then press **F** or tap the interaction button. Use **]**, the wheel or **Next** to cycle overlapping items. On touch screens, **Inspect** expands the card. The highlighted item is the one you will collect.
 
 Select the diamond counter or press **Tab** to track a drop. The marker shows its direction and height. Piles share a marker. **Collect nearby** takes up to 24 reachable items together. Equipment stays on the ground between waves and through the victory interval. Unclaimed gear follows you to the next arrival point on multi-region runs. Collect it before extraction or finishing the mission.
 
-The bag holds 120 items. When it fills, collected gear goes to **Inventory → Storage → Overflow & season**. Reaching 400 in overflow blocks the next mission until you get below 400. You keep earning gear in your current run and can visit headquarters to clear space.
+Inventory and the mission briefing warn you when the bag or overflow reaches 90% capacity. Season mail does not count toward the overflow limit. The bag starts with 120 spaces. When it fills, collected gear goes to **Inventory → Storage → Overflow & season**. Reaching 400 in overflow blocks the next mission until you get below 400. You keep earning gear in your current run and can visit headquarters to clear space.
 
 ### Treasure Sense and loot rules
 
@@ -241,6 +253,8 @@ Get everyone on the same server and in the same [realm](#keeping-your-save). Ope
 4. **Travel together.** Choose a destination and select **Propose mission**. Everyone must **Accept** to travel. The leader controls **Hero scaling**. **Unrestricted** uses full builds, **Synchronized** scales core stats to the encounter while keeping unique effects, and **Mentor** scales higher-level heroes down.
 
 Select **Join** or **Switch** in the party browser. You can switch directly from headquarters, before the first wave or from results. A failed transfer keeps your seat. If you leave an active mission, wait until the party starts its next run to rejoin. When the leader leaves, another member takes over. An empty party disappears.
+
+**Lost a teammate?** The party roster and tactical map show how long the server is holding their seat. The smaller **Away** countdown appears beside their name during play. The timer is approximate and disappears when they reconnect or the server releases their seat.
 
 **Ready up** with **Enter** when you want to begin. The first ready player starts a shared timer, normally 45 seconds. **Cancel Ready** withdraws your vote. When the last vote is withdrawn the timer resets. If everyone is ready, including when you play solo, the wave starts immediately. Otherwise it starts when the timer expires. The first raid wave still needs four connected defenders. Open the party or tactical map to see who's ready. Disconnected and extracted players don't count, and reconnecting players return unready.
 
@@ -300,7 +314,7 @@ Exceptional gear carries one curse. Forbidden and Exalted outcomes carry two. Ne
 
 ### Make the fortress yours
 
-In your own headquarters, use **Restore** to improve each room up to three times. Each Great Hall level adds 12 decoration slots. Each Vault level adds 20 bag slots. **Atmosphere** changes architecture, time of day, weather and music for everyone visiting.
+In your own headquarters, open **Residents & rooms → Restore** to compare the current benefit with the next level and check the cost. You can restore each room up to three times. The Great Hall and Trophy Hall both increase the same decoration limit. Each Vault level adds 20 bag slots. **Atmosphere** changes architecture, time of day, weather and music for everyone visiting.
 
 Open **Decorate**, select an object and a variant, then choose **Place**. Point at a clear floor on the map, rotate with the mouse wheel and left-click. Leave space near residents and entrances. Use **Placed objects** to move or remove a piece. Defeat a boss to display its trophy, collect a weapon to display it on a stand and complete half the Codex to unlock the Rune circle.
 
@@ -355,7 +369,7 @@ At hero level 100, extra XP goes toward **Account mastery**. You can choose **Pr
 
 Use **Loadouts → Save current build** to keep up to eight builds per hero. Applying one can move gear from another hero. Selling or dismantling an item can remove saved loadouts that depend on it.
 
-Open **Inventory → Resources** to see where to earn each currency and regional material. **Clear out gear** in Inventory or results lets you filter by rarity, review a selection and confirm up to 200 pieces at once. **Select spare** skips possible upgrades. Sell at Mira's stall for gold or salvage for Essence, regional materials and a Rift Crystal per Legendary or higher item. Those high rarities require individual confirmations. If you choose to visit Mira from results, review the party exit prompt first.
+Open **Inventory → Resources** to see where to earn each currency and regional material. **Clear out gear** in Inventory or results lets you filter by rarity, review a selection and confirm up to 200 pieces at once. **Select spare** skips possible upgrades. Check the salvage preview for the gain and your balance before and after each return. At the forge, the preview also counts socketed runes that will return to your library. Sell at Mira's stall for gold or salvage for Essence, regional materials and a Rift Crystal per Legendary or higher item. Those high rarities require individual confirmations. If you choose to visit Mira from results, review the party exit prompt first.
 
 Brann groups the eleven Blacksmith services under **Power**, **Bonuses**, **Appearance** and **Recycle**. Compare what you have with the cost and follow the links for anything you lack. Ascension uses materials from the gear's original region.
 

@@ -40,7 +40,10 @@ export class Bot {
     const res = await fetch(origin + '/api/' + path, {
       method: 'POST',
       headers: { origin, cookie: this.cookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...(path.startsWith('auth/') ? {} : { realm: 'eternal' }), ...body }),
+      body: JSON.stringify({
+        ...(path.startsWith('auth/') || path === 'patch-notes' ? {} : { realm: 'eternal' }),
+        ...body,
+      }),
     });
     const cookies = res.headers.getSetCookie();
     if (cookies.length) this.cookie = cookies.map((x) => x.split(';')[0]).join('; ');
@@ -123,6 +126,25 @@ export async function testNetwork() {
   assert.equal((await post('/api/session', origin, JSON.stringify('x'.repeat(132000)))).status, 413);
   const [a, b] = await Promise.all([new Bot().create(0), new Bot().create(1)]);
   assert.notEqual(a.profile.id, b.profile.id);
+  if (process.env.RELIC_VERSION) {
+    const manifest = await (await fetch(origin + '/release-manifest.json')).json();
+    assert.equal(version.version, process.env.RELIC_VERSION);
+    assert.equal(version.build, process.env.RELIC_BUILD);
+    assert.equal(manifest.version, version.version);
+    assert.equal(manifest.build, version.build);
+    const patch = Number(process.env.RELIC_PATCH);
+    if (patch > 0) {
+      const read = (bot: Bot) => bot.api('patch-notes', { player: bot.profile.id, build: version.build });
+      const claims = await Promise.all([read(a), read(a)]);
+      assert.deepEqual(
+        claims.map(({ seen }) => seen).sort((x, y) => x - y),
+        [0, patch],
+      );
+      assert.deepEqual(await read(a), { seen: patch });
+      assert.deepEqual(await read(b), { seen: 0 });
+      console.log('Verified the release manifest and one automatic patch prompt per player.');
+    }
+  }
   await a.api('admit', { version: 0, content: 'old' }, true);
   // A stale client must get a useful response even with an otherwise matching catalog.
   const stale = await a.api('admit', { version: version.protocol - 1, content: version.content }, true);

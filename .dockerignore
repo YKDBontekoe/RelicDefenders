@@ -2,10 +2,13 @@
 **
 !apps
 !apps/**
+!patch-notes
+!patch-notes/*.md
 !packages
 !packages/**
 !scripts
 !scripts/revision.ts
+!scripts/patchNotes.ts
 !scripts/quality
 !scripts/quality/package.json
 !scripts/quality/*.d.ts

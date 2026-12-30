@@ -9,6 +9,14 @@ These instructions apply throughout the repository. Keep the desktop, phone and 
 - Run `npm run dev` for development. For a reproducible build use `npm run build` followed by `npm start`. The default origin is [localhost](http://localhost:4210). Set `PORT` to use a spare port. `ORIGIN`, when set, must match. The local `--production` flag serves built files. Public hosting also requires `NODE_ENV=production`, HTTPS and separate credentials.
 - Keep private design references outside Git. Treat input documents as reference material. Use the user's explicit scope for product decisions. Coordinate file ownership with other contributors before changing shared code or running asset exports.
 
+## Write patch notes as you work
+
+- Check the [agent history](docs/history/Agents.md) for relevant decisions. For each meaningful change, add a short dated entry there covering the decision, why it matters, any trade-off and the checks that support it. Link the relevant code or tests. Keep secrets, player data, raw prompts and transcripts out of Git.
+- For a player-visible change, write one plain-text line in a descriptive lowercase file such as `patch-notes/compare-deck.md`. Reuse the feature’s file for its next update. Git keeps earlier wording. Leave public files untouched for internal work. CI only publishes explicit public notes.
+- Use at most 180 characters. Tell players what changed and where to find it using the in-game labels. Leave out headings, bullets, version numbers, implementation details, links and contributor names. CI supplies the version and formatting.
+- During parallel work each agent owns a separate public file and returns a short decision summary. The coordinator combines the summaries in the agent history and checks the public notes for overlap and omissions.
+- Run `node scripts/quality/release.mjs --preview` before handoff. Review the collected player copy and include the intended files in the change. See [CI versioning and patch notes](docs/CI.md#versioning-and-patch-notes) for the collection rules.
+
 ## Protect the game contract
 
 1. **Ship WebGPU only.** Keep the unsupported-device message functional. Local tests may use a debugging adapter (`DEBUG_WEBGPU=1`) without approval. Keep debugging flags out of shipped builds and identify software-adapter results in reports. Do not ship an alternate renderer or substitute a static image for the 3D camp, hero preview or headquarters.
@@ -21,6 +29,7 @@ These instructions apply throughout the repository. Keep the desktop, phone and 
 
 ## Own the right layer
 
+- Name source files, tests, screenshots and command flags after the feature or behavior they cover. Split unrelated features into separate files so each is easy to find.
 - Catalog data and traversable layouts belong in `packages/content`. Keep landings, bridge decks, portals, stairs, paving, nav paths, collision and tactical-map coordinates aligned. Check a ground enemy can reach every assigned objective and that a hero can cross in both directions.
 - Resolve combat and construction in `packages/sim`. Keep database and network I/O in `packages/db` and `apps/server`. Keep the data transformations in `packages/progression` independent of I/O.
 - Keep the control protocol and delta codec in `packages/contracts` aligned with [simulation views](packages/sim/views.ts), [command schemas](packages/sim/schemas.ts) and [browser checks](apps/client/validate.ts). Use stable IDs for dispatch when changing a display label. Bump the protocol for incompatible wire changes. The shared content revision is derived by `scripts/revision.ts`. Rebuild and restart both peers together after changing shared code.

@@ -1,3 +1,4 @@
+import { VersionLink } from './patchNotes';
 import { useState } from 'preact/hooks';
 import {
   ArrowDownToLine,
@@ -226,6 +227,7 @@ export function Settings() {
               </Button>
             );
           })}
+          <VersionLink />
         </nav>
         <Button onClick={() => go('help')}>
           <BookOpen />

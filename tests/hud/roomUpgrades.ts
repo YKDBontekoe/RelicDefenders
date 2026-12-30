@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { RoomId } from '../../packages/progression';
+import { merchantHud } from './fixture';
+import type { HudControls } from './controls';
+import type {} from './preview';
+
+export async function checkRoomUpgrades({ page, width, button, press, shot }: HudControls) {
+  const scene = merchantHud().approach;
+  const rooms = scene.owner.home.rooms;
+  rooms[RoomId.TrophyHall] = 2;
+  const show = () => page.evaluate((data) => window.hudChecks.showRooms(data), scene);
+  const preview = page.locator('.roomUpgrade');
+  const values = () => preview.locator('b').allTextContents();
+  await show();
+  await press(page.locator('.roomsList .listrow').nth(RoomId.GreatHall));
+  await preview.waitFor();
+  assert.deepEqual(await values(), ['32 slots', '44 slots']);
+  await preview.scrollIntoViewIfNeeded();
+  assert.ok(await preview.evaluate((node) => node.scrollWidth <= node.clientWidth));
+  await shot('room-upgrade');
+  await press(button('Restore room'));
+  const dialog = page.getByRole('dialog', { name: 'Restore Great Hall?' });
+  assert.match(await dialog.innerText(), /32 slots → 44 slots/);
+  await press(dialog.locator('[data-pad-dismiss]'));
+  rooms[RoomId.GreatHall] = 1;
+  scene.owner.money.gold = 0;
+  await show();
+  assert.deepEqual(await values(), ['44 slots', '56 slots']);
+  assert.ok(await button('Restore room').isDisabled());
+  rooms[RoomId.GreatHall] = 3;
+  await show();
+  assert.deepEqual(await values(), ['68 slots']);
+  assert.equal(await button('Restore room').count(), 0);
+  await page.getByText('Fully restored', { exact: true }).waitFor();
+  const host = structuredClone(scene.owner);
+  host.id = 'host';
+  host.home.rooms.fill(0);
+  await page.evaluate(([data, host]) => window.hudChecks.showRooms(data, host), [scene, host] as const);
+  assert.deepEqual(await values(), ['24 slots']);
+  assert.equal(await button('Restore room').count(), 0);
+  console.log('Verified room benefits, confirmation, cost, cap and visiting a different fortress at', width);
+}

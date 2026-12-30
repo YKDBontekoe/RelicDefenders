@@ -3,6 +3,7 @@ import { type ComponentChildren, type JSX } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { openResources } from './economy/links';
 import { CurseDetails } from './curseDetails';
+import { PatchNotes } from './patchNotes';
 import { Dialog } from './common/dialog';
 import { TabButtons } from './common/tabs';
 export { Rule } from './common/list';
@@ -524,35 +525,39 @@ export function Overlay() {
           <h3>{busy.value}</h3>
         </div>
       )}
-      {d && (
-        <Dialog
-          title={d.title}
-          dismiss={back}
-          header={
-            <div class="row between">
-              <h2>{d.title}</h2>
-              <IconButton title="Cancel" onClick={back}>
-                <X />
-              </IconButton>
+      {d && 'notesSince' in d ? (
+        <PatchNotes since={d.notesSince} />
+      ) : (
+        d && (
+          <Dialog
+            title={d.title}
+            dismiss={back}
+            header={
+              <div class="row between">
+                <h2>{d.title}</h2>
+                <IconButton title="Cancel" onClick={back}>
+                  <X />
+                </IconButton>
+              </div>
+            }
+          >
+            <p class="multiline">{d.message}</p>
+            <div class="row end">
+              <Button data-pad-dismiss="" onClick={back}>
+                Cancel
+              </Button>
+              <Button
+                accent="gold"
+                onClick={() => {
+                  dialog.value = undefined;
+                  d.confirm();
+                }}
+              >
+                {d.label}
+              </Button>
             </div>
-          }
-        >
-          <p class="multiline">{d.message}</p>
-          <div class="row end">
-            <Button data-pad-dismiss="" onClick={back}>
-              Cancel
-            </Button>
-            <Button
-              accent="gold"
-              onClick={() => {
-                dialog.value = undefined;
-                d.confirm();
-              }}
-            >
-              {d.label}
-            </Button>
-          </div>
-        </Dialog>
+          </Dialog>
+        )
       )}
       <div class="notices" role="status">
         {notices.value.map((n) => (

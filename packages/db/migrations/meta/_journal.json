@@ -15,6 +15,13 @@
       "when": 1798391457831,
       "tag": "0001_pending_rewards",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798588386032,
+      "tag": "0002_player_patch",
+      "breakpoints": true
     }
   ]
 }

@@ -7,7 +7,7 @@ import {
 } from '../../../../packages/progression';
 import { maps, indoorMaps, indoorSiege } from '../../../../packages/content';
 import { Button, Head } from '../common';
-import { working, act, inventoryItem, go, openMap } from '../../store';
+import { working, act, openInventory, openMap } from '../../store';
 import {
   Crosshair,
   ArrowRight,
@@ -48,16 +48,7 @@ export function EntryActions({ entry: d, p }: { entry: Discovery; p: Profile }) 
           {p.target === target ? 'Clear loot target' : 'Target ' + slotNames[target] + ' drops'}
         </Button>
       )}
-      {!!gear && (
-        <Button
-          onClick={() => {
-            inventoryItem.value = gear.id;
-            go('inventory');
-          }}
-        >
-          View owned gear
-        </Button>
-      )}
+      {!!gear && <Button onClick={() => openInventory(gear.id)}>View owned gear</Button>}
       {direct && (d.category !== 'Cosmetics' || d.map === -1) && (
         <Button onClick={() => visitSource('market', d)}>
           Find in Marketplace

@@ -10,6 +10,12 @@ try {
   );
   const p = await createPage('public');
   p.setDefaultTimeout(25000);
+  // A standalone smoke run can target a numbered release without the
+  // publishing workflow's environment. Close its first-visit prompt.
+  if (!Number(process.env.RELIC_PATCH))
+    await p.addLocatorHandler(p.getByRole('dialog', { name: 'Patch notes' }), async (panel) => {
+      await panel.getByRole('button', { name: 'Close', exact: true }).click();
+    });
   const routes = new Set<string>();
   const errors = new Set<string>();
   let received = 0,

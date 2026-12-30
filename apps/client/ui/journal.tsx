@@ -1,7 +1,8 @@
+import { seenDiscoveries, markDiscovery } from '../preferences';
 import { me, codexTarget, orbit, go } from '../store';
 import { useState } from 'preact/hooks';
 import { type Category, groups, JournalIcon } from './journal/entries';
-import { matchingEntries, isKnown, secret } from './journal/filter';
+import { matchingEntries, secret } from './journal/filter';
 import { codex, collectionPercent, type Discovery } from '../../../packages/progression';
 import { Shell, Button, Panel, Head, Bar, Tabs } from './common';
 import { Trophy, Bookmark, Check, ChevronRight } from 'lucide-preact';
@@ -14,13 +15,17 @@ import './journal.css';
 export { Challenges } from './journal/challenges';
 export function Codex() {
   const p = me();
+  const [seen, setSeen] = useState(() => seenDiscoveries(p));
   const [term, search] = useState(''),
     [category, choose] = useState<Category | ''>(''),
     [tab, show] = useState(0);
   const options = matchingEntries(p, term, category, tab);
   const d = options.find((v) => v.id === codexTarget.value) ?? options[0];
   const score = collectionPercent(p);
+  const known = new Set(p.collection ?? p.discovered);
+  const unread = codex.filter((entry) => known.has(entry.id) && !seen.has(entry.id)).length;
   const pick = (entry: Discovery) => {
+    if (known.has(entry.id) && !seen.has(entry.id)) setSeen(markDiscovery(p, entry.id));
     codexTarget.value = entry.id;
     orbit.yaw = orbit.pitch = 0;
   };
@@ -42,7 +47,8 @@ export function Codex() {
         <Head
           extra={
             <small>
-              {(p.collection ?? p.discovered).length} / {codex.length}
+              {unread > 0 && <span class="honey">{unread} new · </span>}
+              {known.size} / {codex.length}
             </small>
           }
         >
@@ -74,14 +80,17 @@ export function Codex() {
                 data-open-pane="1"
                 onClick={() => pick(entry)}
               >
-                <JournalIcon entry={entry} hidden={!isKnown(p, entry)} />
+                <JournalIcon entry={entry} hidden={!known.has(entry.id)} />
                 <div class="grow">
                   <b>{secret(p, entry) ? 'Hidden achievement' : entry.name}</b>
-                  <small>{entry.category}</small>
+                  <small>
+                    {entry.category}{' '}
+                    {known.has(entry.id) && !seen.has(entry.id) && <strong class="newDiscovery">NEW</strong>}
+                  </small>
                 </div>
                 {p.tracked.includes(entry.id) ? (
                   <Bookmark class="honey" fill="currentColor" />
-                ) : isKnown(p, entry) ? (
+                ) : known.has(entry.id) ? (
                   <Check class="leaf" />
                 ) : (
                   <ChevronRight />

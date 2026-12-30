@@ -28,7 +28,6 @@ import {
   formatCost,
   lighting,
   roomBenefits,
-  roomCost,
   rooms,
   themes,
   weather,
@@ -38,6 +37,7 @@ import { placeDecoration } from '../play/controls';
 import { approachResident, directoryRoom } from '../play/visits';
 import { key, padActive, padKey } from '../settings';
 import { Art, Bar, Button, CostLine, Head, IconButton, Panel, Rule, Shell, Tabs, useScene } from './common';
+import { roomUpgrade } from './roomUpgrade';
 import './fortress.css';
 const icons = [
   Users,
@@ -55,20 +55,7 @@ const icons = [
   Wrench,
   Flame,
 ];
-const gains = [
-  '12 more decoration slots',
-  economy.forge.room * 100 + '% discount',
-  economy.forge.room * 100 + '% discount',
-  '3 less essence per rune',
-  economy.mira.room * 100 + '% discount',
-  economy.mira.room * 100 + '% discount',
-  '4 more decoration slots',
-  economy.mira.room * 100 + '% discount',
-  economy.mission.portal * 100 + '% more gold',
-  economy.trade.roomFee + '% lower fee',
-  economy.storage.vault + ' more bag slots',
-  economy.forge.relicRoom * 100 + '% discount',
-];
+const roomCap = economy.forge.roomCap;
 const styles = ['Amber', 'Azure', 'Jade', 'Amethyst'];
 const tracks = ['Hearthside', ...maps.map((m) => m.name)];
 function Personalize() {
@@ -228,52 +215,68 @@ function Decorate() {
     </div>
   );
 }
-function RoomDetails({ room, level: n, own }: { room: number; level: number; own: boolean }) {
+function RoomDetails({ room, levels, own }: { room: number; levels: number[]; own: boolean }) {
   const p = me();
-  const merchant = room === FacilityId.CursedMerchant;
-  const cost = merchant ? {} : roomCost(p, room);
+  if (room === FacilityId.CursedMerchant)
+    return (
+      <p>
+        Look beyond the left stairs in the castle. Vesper sells sealed gear for gold and buys back unprotected
+        items from your bag.
+      </p>
+    );
+  const { level, before, after, cost } = roomUpgrade(p, room, levels);
   return (
     <>
-      {' '}
-      {merchant ? (
+      <Head
+        extra={
+          <span>
+            Level {level} / {roomCap}
+          </span>
+        }
+      >
+        {roomBenefits[room]}
+      </Head>
+      <Bar val={level} max={roomCap} color="gold" />
+      <div class="roomUpgrade">
+        <div>
+          <small>{own ? 'Current' : 'Host’s room'}</small>
+          <b>{before}</b>
+        </div>
+        {own && after && (
+          <>
+            <ChevronRight aria-hidden="true" />
+            <div>
+              <small>Level {level + 1}</small>
+              <b class="leaf">{after}</b>
+            </div>
+          </>
+        )}
+      </div>
+      {!own ? (
         <p>
-          Look beyond the left stairs in the castle. Vesper sells sealed gear for gold and buys back
-          unprotected items from your bag.
+          Only the host can restore rooms and decorate. You can use every service with your own heroes and
+          gear.
         </p>
-      ) : (
+      ) : cost ? (
         <>
-          <Head extra={<span>Level {n} / 3</span>}>{roomBenefits[room]}</Head>
-          <Bar val={n} max={3} color="gold" />
-          <p>Each level grants {gains[room]}.</p>
-          {own ? (
-            n === 3 ? (
-              <b class="leaf">Fully restored</b>
-            ) : (
-              <>
-                <CostLine cost={cost} />
-                <Button
-                  disabled={working.value || !canPay(p, cost)}
-                  onClick={() =>
-                    ask(
-                      'Restore ' + rooms[room] + '?',
-                      gains[room] + ' at the next level.\n\nSpend ' + formatCost(cost) + '.',
-                      'Restore',
-                      () => void act({ type: 'room', room }, 'Room restored'),
-                    )
-                  }
-                >
-                  <Hammer />
-                  Restore room
-                </Button>
-              </>
-            )
-          ) : (
-            <p>
-              Only the host can restore rooms and decorate. You can use every service with your own heroes and
-              gear.
-            </p>
-          )}
+          <CostLine cost={cost} />
+          <Button
+            disabled={working.value || !canPay(p, cost)}
+            onClick={() =>
+              ask(
+                'Restore ' + rooms[room] + '?',
+                roomBenefits[room] + ' · ' + before + ' → ' + after + '.\n\nSpend ' + formatCost(cost) + '.',
+                'Restore',
+                () => void act({ type: 'room', room }, 'Room restored'),
+              )
+            }
+          >
+            <Hammer />
+            Restore room
+          </Button>
         </>
+      ) : (
+        <b class="leaf">Fully restored</b>
       )}
     </>
   );
@@ -284,7 +287,7 @@ export function Fortress() {
   const p = me(),
     g = party.value,
     own = p.id === g?.leader;
-  const levels = g?.home?.home.rooms ?? p.home.rooms;
+  const levels = own ? p.home.rooms : (g?.home?.home.rooms ?? p.home.rooms);
   const Icon = icons[room];
   return (
     <Shell
@@ -327,7 +330,7 @@ export function Fortress() {
                   ) : (
                     <>
                       {'◆'.repeat(levels[i])}
-                      {'◇'.repeat(3 - levels[i])}
+                      {'◇'.repeat(roomCap - levels[i])}
                     </>
                   )}
                 </span>
@@ -364,11 +367,11 @@ export function Fortress() {
               <ChevronRight />
             </Button>
             <Rule />
-            <RoomDetails room={room} level={levels[room]} own={own} />
+            <RoomDetails room={room} levels={levels} own={own} />
             <Head>Fortress restoration</Head>
-            <Bar val={levels.reduce((a, b) => a + b, 0)} max={levels.length * 3} />
+            <Bar val={levels.reduce((a, b) => a + b, 0)} max={levels.length * roomCap} />
             <small>
-              {levels.reduce((a, b) => a + b, 0)} of {levels.length * 3} improvements
+              {levels.reduce((a, b) => a + b, 0)} of {levels.length * roomCap} improvements
             </small>
             <Button onClick={() => go('roster')}>Manage hero displays</Button>
             <small>

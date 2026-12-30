@@ -195,10 +195,6 @@
   color: #e3ddcf;
   text-shadow: 0 2px 4px var(--black);
 }
-.login footer span {
-  margin-left: auto;
-  align-self: center;
-}
 .login footer button {
   gap: 0.64rem;
   min-height: 2.2rem;

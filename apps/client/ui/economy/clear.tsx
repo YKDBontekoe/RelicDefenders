@@ -1,3 +1,4 @@
+import { SalvagePreview } from './salvage';
 import { useState } from 'preact/hooks';
 import { Check, ChevronLeft, Coins, Hammer } from 'lucide-preact';
 import {
@@ -217,7 +218,12 @@ export function ClearOut(props: Props) {
         <small>
           {high ? 'High rarity · confirm separately' : items.length + ' / ' + batch + ' selected'}
         </small>
-        {!!items.length && <strong class="honey">{returns(items, selling)}</strong>}
+        {!!items.length &&
+          (selling ? (
+            <strong class="honey">{returns(items, selling)}</strong>
+          ) : (
+            <SalvagePreview p={me()} items={items} />
+          ))}
       </div>
       <Button disabled={!items.length || working.value} accent={high ? 'red' : 'gold'} onClick={submit}>
         {selling ? (atStall ? 'Review sale' : 'Take selection to Mira') : 'Review salvage'}

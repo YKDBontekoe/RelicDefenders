@@ -71,12 +71,17 @@ void test('a contested upgrade charges only its successful payer once and never 
     const initial = (ally.mana = 600);
     let contribution = 0;
     for (let tier = 1; tier <= 4; tier++) {
+      const quote = game.roomSnapshot().upgrades![id];
+      const expected = quote.choices[tier === 2 || tier === 4 ? 1 : 0];
       contribution += improveCost(tower);
       const upgrade = { type: 'upgrade', id, tier, branch: 1, requestId: 'upgrade-' + tier } as const;
       assert.equal(game.action('ally', upgrade), null);
       assert.equal(game.action('ally', upgrade), null);
       assert.match(send('builder', { type: 'upgrade', id, tier, branch: 0 })!, /tier changed/);
       assert.equal(tower.tier, tier + 1);
+      assert.equal(tower.maxHp, expected.maxHp);
+      assert.equal(tower.range, expected.range);
+      if (tier < 4) assert.deepEqual(game.roomSnapshot().upgrades![id].current, expected);
       assert.equal(tower.spent, spent + contribution);
       assert.equal(ally.mana, initial - contribution);
       assert.equal(builder.mana, before);

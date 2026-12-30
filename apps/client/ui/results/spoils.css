@@ -213,6 +213,13 @@
     overflow-x: auto;
   }
 }
+@media (max-width: 899px) and (max-height: 640px) {
+  /* Keep the first stat on screen alongside the slot selector and all navigation. */
+  .rdBanner:has(~ .rdEarnings[data-pane='1'] .compareDrop[aria-expanded='true']),
+  .rdLoot:has(.compareDrop[aria-expanded='true']) .rdLootTitle {
+    display: none;
+  }
+}
 @media (max-height: 480px) {
   .rdLootTitle {
     display: none;

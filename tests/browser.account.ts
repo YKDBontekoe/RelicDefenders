@@ -1,3 +1,4 @@
+import { firstPatch } from './browser.chrome';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { base32 } from '@better-auth/utils/base32';
@@ -252,6 +253,7 @@ await scenario('Accounts', async (create, step) => {
   await click(phone, 'Class');
   await click(phone, 'Enter camp');
   await phone.locator('.campnav').waitFor();
+  await firstPatch(phone);
   const separate = await save(phone);
   assert.ok(separate.id !== progress.id && !separate.name.toLowerCase().includes(other.toLowerCase()));
   await phone.close();
@@ -276,6 +278,7 @@ await scenario('Accounts', async (create, step) => {
   await click(visitor, 'Return');
   await click(visitor, 'Play as guest');
   await hero(visitor, 'Daystar');
+  await firstPatch(visitor);
   assert.equal(await visitor.evaluate(() => document.getAnimations().length), 0);
   assert.equal(await button(visitor, 'Link guest account').count(), 0);
   await click(visitor, 'Guest save');

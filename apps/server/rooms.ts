@@ -211,10 +211,15 @@ export class Siege extends Room {
   private party(target?: Client) {
     const info = this.info();
     const campaign = this.access();
+    const now = Date.now();
+    const reconnecting = [...this.members].flatMap(([id, member]) =>
+      member.client ? [] : [{ id, remainingMs: Math.max(0, member.expires - now) }],
+    );
     for (const [id, { client }] of this.members) {
       if (!client || (target && client !== target)) continue;
       const data: Party = {
         ...info,
+        ...(reconnecting.length ? { reconnecting } : {}),
         maintenance: this.maintenance
           ? {
               seconds:
@@ -470,6 +475,7 @@ export class Siege extends Room {
     else {
       m.expires = Date.now() + reconnectGraceMs;
       this.sim.disconnect(id);
+      this.refreshResultRoster();
     }
     this.party();
   }
@@ -485,6 +491,11 @@ export class Siege extends Room {
       this.updateHome();
     }
     if (!this.members.size) this.starting = 0;
+    this.refreshResultRoster();
+  }
+  private refreshResultRoster() {
+    // Results stop normal snapshots. Refresh the connected flags and departed
+    // seats on the next delivery tick, without advancing the simulation.
     if (this.phaseEnded)
       for (const { client } of this.members.values()) if (client) this.delivery.keyframe(client);
   }
@@ -751,7 +762,7 @@ export class Siege extends Room {
     metrics.measure(duration);
   }
   private patch(tick: number) {
-    const current = this.sim.snapshot(),
+    const current = this.sim.roomSnapshot(),
       prev = this.last;
     const end = current.phase === 'defeat' || current.phase === 'victory';
     if (end && this.commits.size) return;

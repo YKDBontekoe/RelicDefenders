@@ -132,7 +132,7 @@ function receiveParty(data: Party) {
               : 'Private'),
       );
   }
-  party.value = data;
+  party.value = { ...data, receivedAt: performance.now() };
   countdown(data.maintenance?.seconds);
   syncVoice(data.voice);
   if (!destination.peek() || page.peek() !== 'world') destination.value = data.choice;

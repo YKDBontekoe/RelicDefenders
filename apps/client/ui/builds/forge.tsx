@@ -1,3 +1,4 @@
+import { SalvagePreview } from '../economy/salvage';
 import {
   type Profile,
   type Gear,
@@ -111,7 +112,7 @@ function useCraft({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) {
         ? 'Consumes ' + p.items.find((i) => i.id === preview.cost.consume)?.name + '.'
         : '',
       loadoutWarning(preview.cost.consume),
-      'Cost · ' + formatCost(preview.cost),
+      op === 'salvage' ? '' : 'Cost · ' + formatCost(preview.cost),
     ]
       .filter(Boolean)
       .join('\n');
@@ -153,6 +154,7 @@ function ForgeAction({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) 
     setTarget,
     offer,
   } = useCraft({ p, g, op });
+  const warning = op === 'salvage' && preview ? loadoutWarning(g.id) : '';
   return (
     <div class="stack forgeAction">
       <Head>{name}</Head>
@@ -216,7 +218,15 @@ function ForgeAction({ p, g, op }: { p: Profile; g: Gear; op: CraftOperation }) 
       )}
       {preview ? (
         <>
-          <p>{preview.description}</p>
+          {op === 'salvage' ? (
+            <>
+              <b class="honey">Salvage preview</b>
+              <SalvagePreview p={p} items={[g]} />
+              {warning && <small class="warn">{warning}</small>}
+            </>
+          ) : (
+            <p>{preview.description}</p>
+          )}
           <CostLine cost={preview.cost} />
         </>
       ) : (

@@ -1,4 +1,4 @@
-import { chromeOptions, configureDebugGraphics } from './browser.chrome';
+import { chromeOptions, configureDebugGraphics, firstPatch } from './browser.chrome';
 import { chromium, type Page } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 const base = process.env.GAME_URL || 'http://localhost:4210';
@@ -55,6 +55,7 @@ async function start(p: Page, url: string, name: string) {
   await button(p, 'Enter camp').click();
   if (!url.includes('party=')) {
     await p.locator('.campnav').waitFor();
+    await firstPatch(p);
     await shot(p, 'camp', 560);
   }
 }

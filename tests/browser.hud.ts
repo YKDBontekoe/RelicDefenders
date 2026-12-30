@@ -4,6 +4,13 @@ import { resolve } from 'node:path';
 import { createServer } from 'vite';
 import { chromium, type Page } from 'playwright-core';
 import { defaultHud } from '../apps/client/play/hudLayout';
+import { checkPatchNotes, patchDefines } from './hud/patchNotes';
+import { checkInventory } from './hud/inventory';
+import { checkCodex } from './hud/codex';
+import { checkReconnect } from './hud/reconnect';
+import { checkDefenseUpgrades } from './hud/defenseUpgrades';
+import { checkRoomUpgrades } from './hud/roomUpgrades';
+import { hudControls } from './hud/controls';
 import { checkEquipment } from './hud/equipment';
 import { chromeOptions, configureDebugGraphics } from './browser.chrome';
 import { merchantHud, raidHud } from './hud/fixture';
@@ -273,6 +280,7 @@ async function webgpu(p: Page) {
 const server = await createServer({
   root: resolve('tests/hud'),
   configFile: false,
+  define: process.argv.includes('--patches') ? patchDefines : undefined,
   publicDir: resolve('apps/client/public'),
   esbuild: { jsx: 'automatic', jsxImportSource: 'preact' },
   cacheDir: resolve('node_modules/.vite-hud'),
@@ -283,6 +291,7 @@ const server = await createServer({
       'preact/jsx-runtime',
       'preact/jsx-dev-runtime',
       '@preact/signals',
+      '@simplewebauthn/browser',
       'lucide-preact',
       '@colyseus/sdk',
       '@msgpack/msgpack',
@@ -332,7 +341,18 @@ try {
       });
     await p.goto('http://127.0.0.1:5395/');
     await p.waitForFunction(() => window.hudChecks);
-    if (process.argv.includes('--floor')) await equipment(p, mobile);
+    const checks = Object.entries({
+      '--inventory': checkInventory,
+      '--codex': checkCodex,
+      '--reconnect': checkReconnect,
+      '--upgrades': checkDefenseUpgrades,
+      '--rooms': checkRoomUpgrades,
+    }).filter(([flag]) => process.argv.includes(flag));
+    if (checks.length) {
+      const controls = await hudControls(p, out, mobile);
+      for (const [, check] of checks) await check(controls);
+    } else if (process.argv.includes('--patches')) await checkPatchNotes(p, out, mobile);
+    else if (process.argv.includes('--floor')) await equipment(p, mobile);
     else if (process.argv.includes('--economy')) await economyScreens(p, out, process.argv.includes('--gpu'));
     else if (process.argv.includes('--equipment'))
       await checkEquipment(p, raid.prep, out, mobile, process.argv.includes('--gpu'));

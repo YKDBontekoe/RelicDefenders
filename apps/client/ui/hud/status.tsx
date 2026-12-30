@@ -1,3 +1,4 @@
+import { Reconnecting } from '../reconnecting';
 import type { Snapshot, Player } from '../../../../packages/sim/types';
 import { pocket, party, go } from '../../store';
 import { ModeId } from '../../../../packages/content/ids';
@@ -168,7 +169,7 @@ function Ally({ player, prep }: { player: Player; prep: boolean }) {
         <div class="allyHealth">
           {down && <Bar val={player.revive} max={120} color="gold" />}
           {status ? (
-            <span>{status}</span>
+            <span>{player.connected ? status : <Reconnecting id={player.id} compact />}</span>
           ) : (
             <>
               <Bar val={hero.hp} max={hero.maxHp} color={urgent ? 'hp' : ''} />

@@ -58,6 +58,13 @@ void test('live room updates accept post-match status and permit switching only 
     joinable: false,
   };
   assert.ok(isParty(after));
+  assert.ok(isParty({ ...after, reconnecting: [{ id: 'one', remainingMs: 5000 }] }));
+  assert.ok(!isParty({ ...after, reconnecting: [{ id: 'one', remainingMs: -1 }] }));
+  const reservation = { id: 'one', remainingMs: 5000 };
+  assert.ok(!isParty({ ...after, reconnecting: Array(9).fill(reservation) }));
+  assert.ok(!isParty({ ...after, size: 3, reconnecting: [reservation, reservation] }));
+  assert.ok(!isParty({ ...after, size: 1, reconnecting: [reservation] }));
+  assert.ok(!isParty({ ...after, reconnecting: [{ ...reservation, id: '' }] }));
   assert.ok(!isParty({ ...after, joinable: 1 }));
   assert.ok(!isParty({ ...after, visibility: 'any' }));
   assert.ok(!canTravel(after));

@@ -6,6 +6,7 @@ import { setImmediate as turn } from 'node:timers/promises';
 import { CloseCode, type Client } from '@colyseus/core';
 import { decode } from '@msgpack/msgpack';
 import { indoorMaps, indoorSiege } from '../packages/content';
+import { reconnectGraceMs } from '../apps/server/config';
 import { Siege, active, rooms, requireStation, validateChoice } from '../apps/server/rooms';
 import { metrics } from '../apps/server/metrics';
 import { SettlementQueue } from '../apps/server/settlements';
@@ -246,9 +247,10 @@ void test('two transfers competing for the last seat leave the unsuccessful play
 
 void test('leaving a mission closes its listing to that player without granting another starting budget', async (t) => {
   const { room, join, a, b, ticket } = harness(t, 0);
-  await join(a);
+  const leader = await join(a);
   const guest = await join(b);
   room.onLeave(guest.client, CloseCode.CONSENTED);
+  assert.equal(leader.last<Party>('party').reconnecting, undefined);
   assert.equal(room.info(b.id).joinable, false);
   assert.equal(room.info(randomUUID()).joinable, true);
   assert.throws(() => room.checkEntry(ticket(b), { friends: [], blocked: [] }), /left this mission/);
@@ -305,7 +307,15 @@ void test('re-entry binds the same authenticated player and repairs only the rec
   assert.equal(second.all('p').length, 0);
   room.onLeave(first.client, CloseCode.WITH_ERROR);
   assert.equal(active.get(a.id), room);
+  const held = second.last<Party>('party').reconnecting!;
+  assert.deepEqual(
+    held.map((r) => r.id),
+    [a.id],
+  );
+  assert.ok(held[0].remainingMs > 0 && held[0].remainingMs <= reconnectGraceMs);
+  assert.ok(!('reconnecting' in room.info()));
   const restored = await join(a);
+  assert.equal(second.last<Party>('party').reconnecting, undefined);
   room.onLeave(first.client, CloseCode.CONSENTED);
   send(first, 'chat', 'delayed packet');
   send(first, 'voice', true);
@@ -1119,6 +1129,68 @@ for (const result of ['victory', 'defeat'] as const) {
     assert.equal(new Set(saved.map((g) => g.playerId)).size, 2);
   });
 }
+
+void test('each reservation keeps its own deadline across roster changes', async (t) => {
+  const { room, a, b, join, players, tick } = harness(t);
+  const c = defender('Lark');
+  players.set(c.id, c);
+  const leader = await join(a);
+  const second = await join(b);
+  const third = await join(c);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  room.onLeave(second.client, CloseCode.WITH_ERROR);
+  now += 500;
+  room.onLeave(third.client, CloseCode.WITH_ERROR);
+  assert.deepEqual(leader.last<Party>('party').reconnecting, [
+    { id: b.id, remainingMs: reconnectGraceMs - 500 },
+    { id: c.id, remainingMs: reconnectGraceMs },
+  ]);
+  now += reconnectGraceMs - 500;
+  tick(2);
+  assert.deepEqual(leader.last<Party>('party').reconnecting, [{ id: c.id, remainingMs: 500 }]);
+  await join(c);
+  assert.equal(leader.last<Party>('party').reconnecting, undefined);
+});
+
+void test('the results roster shows a held seat until reconnection or expiry without advancing combat', async (t) => {
+  const { room, a, b, join, tick, send } = harness(t, 0);
+  const leader = await join(a);
+  const visitor = await join(b);
+  const arena = (room as unknown as { sim: { a: Arena } }).sim.a;
+  arena.world.phase = 'combat';
+  arena.world.objectives[0].hp = 0;
+  tick(2);
+  await turn();
+  tick(4);
+  const final = leader.last<Snapshot>('s');
+  assert.equal(final.phase, 'defeat');
+  leader.reset();
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  room.onLeave(visitor.client, CloseCode.WITH_ERROR);
+  tick(6);
+  assert.deepEqual(leader.last<Party>('party').reconnecting, [{ id: b.id, remainingMs: reconnectGraceMs }]);
+  assert.equal(leader.last<Snapshot>('s')?.players.find((m) => m.id === b.id)?.connected, false);
+  assert.equal(arena.tick, final.tick);
+  now += 500;
+  send(leader, 'privacy', { visibility: 'friends' });
+  assert.equal(leader.last<Party>('party').reconnecting?.[0].remainingMs, reconnectGraceMs - 500);
+  const restored = await join(b);
+  tick(8);
+  assert.equal(leader.last<Party>('party').reconnecting, undefined);
+  assert.equal(restored.last<Snapshot>('s').players.find((m) => m.id === b.id)?.connected, true);
+  room.onLeave(restored.client, CloseCode.WITH_ERROR);
+  now += reconnectGraceMs;
+  tick(10);
+  assert.equal(leader.last<Party>('party').reconnecting, undefined);
+  assert.deepEqual(
+    leader.last<Snapshot>('s').players.map((m) => m.id),
+    [a.id],
+  );
+  assert.equal(leader.all('receipt').length, 0);
+  assert.equal(arena.tick, final.tick);
+});
 
 void test('later waves continue through maintenance and victory loot commits once before grace', async (t) => {
   let release!: () => void;

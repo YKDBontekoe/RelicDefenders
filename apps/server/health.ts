@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { statfs } from 'node:fs/promises';
 import { protocol } from '../../packages/contracts';
+import { gameVersion } from '../../scripts/revision';
 import { content, providers } from './config';
 import { passkeysEnabled } from './auth';
 import { inventory } from './observability/economy';
@@ -12,6 +13,7 @@ import { metrics } from './metrics';
 import { rooms, active } from './registry';
 import type { Availability } from './availability';
 
+const version = gameVersion();
 async function diskSpace() {
   // The working directory and PostgreSQL may have different backing devices.
   try {
@@ -99,6 +101,7 @@ export function registerHealth(
       state.ready && redis.isReady && !state.validating && (await dependenciesReady()) && !state.draining,
     maintenance: state.validating ? 'validating' : state.draining ? 'draining' : 'open',
     build: process.env.RELIC_BUILD || undefined,
+    version,
     content,
     protocol,
     providers: Object.keys(providers),

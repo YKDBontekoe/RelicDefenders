@@ -5,7 +5,7 @@ const fields = (data: unknown): data is Fields =>
   typeof data === 'object' && data !== null && !Array.isArray(data);
 const text = (value: unknown): value is string => typeof value === 'string' && value.length <= 512;
 const names = (value: unknown) => Array.isArray(value) && value.length <= 8 && value.every(text);
-const number = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
+const number = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const numbers = (value: unknown) => Array.isArray(value) && value.every(number);
 const oneOf = (value: unknown, ...values: string[]) => text(value) && values.includes(value);
 
@@ -57,6 +57,19 @@ function choice(data: unknown): data is RunChoice {
     (data.scaling === undefined || oneOf(data.scaling, 'open', 'sync', 'mentor'))
   );
 }
+function validReservations(value: unknown, size: number) {
+  if (value === undefined) return true;
+  // At least the receiving player must have a live seat.
+  if (!Array.isArray(value) || value.length > 8 || value.length >= size) return false;
+  const seen = new Set<string>();
+  for (const seat of value) {
+    if (!fields(seat) || !text(seat.id) || !seat.id || seen.has(seat.id) || !number(seat.remainingMs))
+      return false;
+    seen.add(seat.id);
+  }
+  return true;
+}
+
 function partyDetails(data: Fields) {
   const { proposal, maintenance, campaign, home } = data;
   return (
@@ -94,6 +107,7 @@ export function isParty(data: unknown): data is Party {
     number(data.limit) &&
     number(data.wave) &&
     names(data.voice) &&
+    validReservations(data.reconnecting, data.size) &&
     oneOf(data.realm, 'eternal', 'seasonal') &&
     oneOf(data.visibility, 'public', 'private', 'friends') &&
     oneOf(data.phase, 'prep', 'combat', 'postmatch', 'victory', 'defeat', 'fortress') &&

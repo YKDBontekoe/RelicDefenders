@@ -1,3 +1,4 @@
+import { VersionLink } from './patchNotes';
 import { type LoginProps, useLogin } from './login/session';
 import { QuickSettings, Start } from './login/welcome';
 import { Preview } from './preview';
@@ -51,7 +52,7 @@ export function Login(props: LoginProps) {
             <BookOpen /> Field guide
           </button>
         )}
-        <span>V0.1</span>
+        <VersionLink compact />
       </footer>
     </main>
   );

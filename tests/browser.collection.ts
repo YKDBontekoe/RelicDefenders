@@ -30,7 +30,13 @@ async function save(p: Page, press: () => Promise<unknown>, social = false) {
   return (social ? body.profile : body) as Profile;
 }
 const accept = (p: Page, social = false) => save(p, () => p.locator('.modal .btn.gold').click(), social);
-const gold = (p: Page, amount: number) => text(p.locator('header .money'), String(amount));
+// The header includes its hover label in the same element as the balance.
+const gold = (p: Page, amount: number) =>
+  p
+    .locator('header .money')
+    .getByRole('group', { name: 'Gold', exact: true })
+    .filter({ hasText: new RegExp('^Gold\\s*' + amount.toLocaleString('en-US') + '$') })
+    .waitFor();
 const refresh = async (p: Page) => {
   await p.reload();
   await click(p, 'Continue');
@@ -369,10 +375,17 @@ async function home(p: Page, step: Step) {
   step('restoring the Great Hall and customizing the shared atmosphere');
   await click(p, 'Residents & rooms');
   await p.locator('.roomsList .listrow').first().click();
+  const benefits = p.locator('.roomUpgrade b');
+  assert.deepEqual(await benefits.allTextContents(), ['24 slots', '36 slots']);
   await click(p, 'Restore room');
+  assert.match(
+    await p.getByRole('dialog', { name: 'Restore Great Hall?' }).innerText(),
+    /24 slots → 36 slots/,
+  );
   const restored = await accept(p);
   assert.equal(restored.home.rooms[0], 1);
   await text(p, 'Level 1 / 3');
+  assert.deepEqual(await benefits.allTextContents(), ['36 slots', '48 slots']);
   await click(p, 'Atmosphere');
   const fields = [
     ['Architecture', '2'],
@@ -457,6 +470,7 @@ async function realms(p: Page, before: Profile, step: Step) {
   await click(p, /Tracked 1/);
   await click(p, 'View owned gear');
   await p.locator('.bagSlot[aria-pressed=true][aria-label*="Sniper rifle"]').waitFor();
+  assert.equal(await field(p, 'Storage').inputValue(), '0');
 }
 
 // A separate synthetic mission settlement makes rare recipes reproducible.
@@ -503,6 +517,9 @@ async function endgame(p: Page, step: Step) {
   const items = await lateRewards(p);
   await refresh(p);
   await click(p, 'Inventory');
+  // The earlier Vault filter survives both the realm switch and the Codex shortcut.
+  assert.equal(await field(p, 'Storage').inputValue(), '3');
+  await field(p, 'Storage').selectOption('0');
   for (const [i, item] of items.slice(0, 14).entries()) {
     await click(p, item.name + ' · Lv. ' + item.level);
     if ([8, 12].includes(item.slot)) await field(p, 'Equip to slot').selectOption(String(i + 2));

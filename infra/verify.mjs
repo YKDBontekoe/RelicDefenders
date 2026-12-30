@@ -12,6 +12,7 @@ const manifest = await (await request('web', '/release-manifest.json')).json();
 const release = await (await request('game', '/api/release')).json();
 const bundled = JSON.parse(readFileSync('apps/client/dist/release-manifest.json', 'utf8'));
 assert.deepEqual(manifest, bundled, 'Client and game images do not belong to the same build.');
+assert.equal(release.version, manifest.version, 'Version mismatch');
 assert.equal(release.protocol, manifest.protocol, 'Protocol mismatch');
 assert.equal(release.content, manifest.content, 'Content mismatch');
 for (const { file, sha256, size } of manifest.assets) {
