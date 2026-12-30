@@ -171,6 +171,8 @@ export interface AimHit extends Point {
 }
 export interface Renderer {
   readonly multisample: boolean;
+  /** The last mission frame was held back while its terrain is built. */
+  readonly loading: boolean;
   /** Update the camera at display refresh. Return true for a submitted frame. */
   frame(view: View): boolean;
   project(x: number, y: number, z: number): Projection;

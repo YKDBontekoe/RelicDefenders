@@ -323,26 +323,29 @@ function shore(s: Sculpt, r: Region, water: Water, scene: Layout, idx: number, m
     }
   }
 }
-export function canals(
-  stage: Stage,
-  lens: Director,
-  r: Region,
-  snap: Pick<Snapshot, 'map' | 'players' | 'enemies'>,
-  e: Environment,
-  overhead: boolean,
-) {
-  const scene = lens.layout;
+export function banks(stage: Stage, scene: Layout, r: Region, map: number, low: boolean) {
   if (!scene.water.length) return;
   stage.draw(
-    'canals/' + (scene.indoor ? 'indoor/' : '') + snap.map,
-    (s) => s.terrain(() => scene.water.forEach((v, i) => shore(s, r, v, scene, i, snap.map))),
+    'canals/' + (scene.indoor ? 'indoor/' : '') + map,
+    (s) => s.terrain(() => scene.water.forEach((v, i) => shore(s, r, v, scene, i, map))),
     undefined,
     0xffffff,
     1,
     'opaque',
     undefined,
-    e.low ? 0 : 1,
+    low ? 0 : 1,
   );
+}
+/** Ripples around anyone wading. The banks belong to the static ground. */
+export function canals(
+  stage: Stage,
+  lens: Director,
+  snap: Pick<Snapshot, 'players' | 'enemies'>,
+  e: Environment,
+  overhead: boolean,
+) {
+  const scene = lens.layout;
+  if (!scene.water.length) return;
   if (overhead) return;
   let index = 0;
   for (const p of [...snap.players, ...snap.enemies]) {

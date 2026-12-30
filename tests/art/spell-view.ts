@@ -1,5 +1,7 @@
 import { Scenery } from '../../apps/client/render/world/realms/scenery';
 import { getRenderTaskGpuTimings, setRenderTaskGpuTimingEnabled, waitForGpuIdle } from '@babylonjs/lite';
+import { Groundwork } from '../../apps/client/render/world/groundwork';
+import { MissionScene } from '../../apps/client/render/core/mission';
 import { bindRenderer } from '../../apps/client/render/core/index';
 import { makePipeline } from '../../apps/client/render/core/pipeline';
 import { initPhysics } from '../../packages/sim';
@@ -19,7 +21,18 @@ await initPhysics();
 let frames: CombatView[] = [];
 let time = 0;
 let previousTick = -9;
-const renderer = bindRenderer(canvas, stage, multisample, new Scenery(), () => time);
+// Captures step a virtual clock, so terrain has to be ready on the first frame.
+const ground = new Groundwork(() => {
+  throw Error('Build terrain in the frame');
+});
+const renderer = bindRenderer(
+  canvas,
+  stage,
+  multisample,
+  new Scenery(),
+  () => time,
+  new MissionScene(ground),
+);
 const profile = params.has('profile');
 if (profile) await setRenderTaskGpuTimingEnabled(stage.engine, true);
 // Optional production labels, using only the disposable local fixture.

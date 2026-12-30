@@ -25,7 +25,7 @@ import { setupAudio, caption } from './play/sound';
 import { ScreenBoundary } from './recovery';
 import { toast, go } from './store';
 import { leave, onMissionChange } from './net';
-import { stats, frame } from './frames';
+import { stats, frame, preparing } from './frames';
 import { boot, enter } from './boot';
 import { pollSocial } from './polling';
 import './ui/mobile-menus.css';
@@ -86,9 +86,9 @@ function Screen() {
           {updateMessage.value}
         </div>
       )}
-      {status.value && (
+      {(status.value || preparing.value) && (
         <div class="scrim busy">
-          <h3>{status.value}</h3>
+          <h3>{status.value || 'Preparing the battlefield…'}</h3>
         </div>
       )}
       {settings.value.showStats && <Stats />}
