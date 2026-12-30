@@ -64,7 +64,7 @@ import {
   rollItem,
   socketOf,
 } from './loot';
-import { resetUnavailable, skillPreview, unlocked } from './skills';
+import { resetUnavailable, skillBudget, skillPreview, unlocked } from './skills';
 import type { Action, Appearance, Decoration, Hero, Pet, Profile, Realm, Rune } from './types';
 
 /**
@@ -198,8 +198,8 @@ function checkAppearance(p: Profile, appearance: Appearance) {
   requireRule(styleUnlocked(p, 'aura', appearance.aura), 'That aura is locked.');
   requireRule(styleUnlocked(p, 'trail', appearance.trail), 'That trail is locked.');
 }
-function changeSkills(h: Hero, skills: number[]) {
-  const issue = skillPreview(h, skills);
+function changeSkills(p: Profile, h: Hero, skills: number[]) {
+  const issue = skillPreview(h, skills, skillBudget(p, h));
   requireRule(!issue, issue);
   h.skills = [...skills];
   resetUnavailable(h);
@@ -389,8 +389,8 @@ const roster: Pick<
       else restoreLoadout(p, h, selected);
     }
   }),
-  skills: on(hero, (h, a) => {
-    changeSkills(h, a.skills);
+  skills: on(hero, (h, a, p) => {
+    changeSkills(p, h, a.skills);
   }),
   tool: on(hero, (h, a, p) => {
     wearTool(p, h, a);
@@ -403,7 +403,7 @@ const roster: Pick<
     h.abilities = nativeTools('ability', h.classId);
     h.defenses = nativeTools('defense', h.classId);
     h.ultimate = ultimateFor(h.classId);
-    changeSkills(h, []);
+    changeSkills(p, h, []);
     unlockSkin(p, 12);
   }),
 };

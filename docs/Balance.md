@@ -112,6 +112,29 @@ The active Engineer used mortars and bolt turrets, repaired and upgraded between
 
 Run `node --import tsx tests/sim.difficulty.ts` from the checkout root to reproduce the 49 trials. Copy that script to the same location in the baseline checkout for the earlier run. For the equipped and unattended checks use `node --import tsx tests/sim.difficulty.ts --geared`. See [wave scaling](Simulation.md#wave-density) for the shared forecast and [the performance guide](Performance.md#five-wave-density-benchmark) for the timed eight-seat trial.
 
+## Skill point pacing
+
+Before this change a hero earned 105 points by level 100 and then stopped. A full tree cost 1,068, so nobody could complete it, and a keystone worth about four ordinary skills cost only two points. Keystones now cost four and a full tree costs 1,248. Points come from these sources.
+
+| Source          | Points                                                                   |
+| --------------- | ------------------------------------------------------------------------ |
+| Hero level      | 6 at level 1, then 1 per level                                           |
+| Milestones      | 2 at every tenth level, for 125 in total at level 100                    |
+| Prestige        | 10 per rank for that hero                                                |
+| Account mastery | 2 per rank (2,500 XP) for heroes that have reached level 100 or prestige |
+
+The hours below are estimates. On 30 December 2026 the [pacing driver](../tests/skills.pacing.ts) measured XP and combat time in three solo Engineer wins per rank on Emberfall Keep (seeds 256, 42 and 1789 at levels 85, 50 and 55) on Linux x64 and Node 24.24.0. It adds an assumed 60 seconds between runs and extrapolates the rate to a single hero without prestige. All three Apocalypse runs were lost, so that rank has no estimate. Hero paths are the 21 paths that always affect the hero, without weapon, ability and defense paths.
+
+| Difficulty | XP per hour | Level 100 | Hero paths | Full tree |
+| ---------- | ----------: | --------: | ---------: | --------: |
+| Normal     |       2,810 |    38.1 h |     97.2 h |   537.7 h |
+| Hard       |       3,775 |    28.3 h |     72.4 h |   400.1 h |
+| Nightmare  |       4,845 |    22.1 h |     56.4 h |   311.8 h |
+| Inferno    |       6,090 |    17.6 h |     44.9 h |   248.1 h |
+| Chaos      |       7,886 |    13.6 h |     34.6 h |   191.6 h |
+
+The time to level 100 is unchanged. Extra points past level 100 mostly help in high Rifts. A one-off check gave a level 100 Engineer with starter gear 125 points, all hero paths or a full tree on the same three seeds. All three builds won every run from Chaos through Rift 10. At Rift 15 and Rift 20 the 125-point build won two of three, while the larger builds won all of them with the Heartstone undamaged. Other classes, party play and geared heroes were not measured. Reproduce the pacing table with `node --import tsx tests/skills.pacing.ts`.
+
 ## Denser waves on Normal
 
 **Guard the Heartstone and spread damage across the approaching pack.** In Emberfall Keep, 17 of 18 fresh level-one heroes won with the original Guard plan. The Reaper lost the fourth wave on seed 256. Placing Spectral blades between Grave gate and Soul lantern in the build order gave the Reaper three wins with 57–73% Heartstone health. No character stats or equipment changed for that follow-up.

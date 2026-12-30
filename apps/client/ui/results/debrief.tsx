@@ -39,10 +39,18 @@ const stages = ['Hatchling', 'Young', 'Mature'];
 const gauge = ({ xp, goal }: ReturnType<Progress['at']>) =>
   goal ? fmt(xp) + ' / ' + fmt(goal) + ' XP' : 'Max';
 
-function HeroProgress({ hero, before, fraction }: { hero: Hero; before?: Hero; fraction: number }) {
+interface HeroProps {
+  p: Profile;
+  prior?: Profile;
+  hero: Hero;
+  fraction: number;
+}
+
+function HeroProgress({ p, prior, hero, fraction }: HeroProps) {
+  const before = prior?.heroes.find((h) => h.id === hero.id);
   const track = useMemo(() => levels(before ?? hero, hero), [before, hero]);
   const state = track.at(fraction);
-  const points = before ? skillPoints(hero) - skillPoints(before) : 0;
+  const points = prior && before ? skillPoints(p, hero) - skillPoints(prior, before) : 0;
   return (
     <div class="row rdXpHero">
       <Art sheet="heroes" n={hero.classId} />
@@ -176,16 +184,7 @@ export function Progression({ s, p, prior, xp, animate }: ProgressProps) {
       </div>
       {deck.map(({ id }) => {
         const hero = p.heroes.find((h) => h.id === id);
-        return (
-          hero && (
-            <HeroProgress
-              key={id}
-              hero={hero}
-              before={prior?.heroes.find((h) => h.id === id)}
-              fraction={fraction}
-            />
-          )
-        );
+        return hero && <HeroProgress key={id} p={p} prior={prior} hero={hero} fraction={fraction} />;
       })}
       {(mastery.earned > 0 || p.mastery > 0 || deck.some((h) => h.level === 100)) && (
         <Track kind="mastery" name="Mastery" progress={mastery} fraction={fraction}>

@@ -42,6 +42,7 @@ import {
   hairStyles,
   markings,
   masteryRequired,
+  pointRules,
   poses,
   species,
   starterPets,
@@ -803,7 +804,10 @@ export function Roster() {
           </p>
           <h3>Account mastery {p.mastery}</h3>
           <Bar val={p.masteryXp} max={masteryRequired} color="gold" />
-          <p>Max-level experience builds mastery. Permanent combat bonuses have a cap.</p>
+          <p>
+            Max-level experience builds mastery. Each rank gives {pointRules.mastery} skill points to every
+            hero who has reached level 100. Permanent combat bonuses have a cap.
+          </p>
         </div>
         <div class="grid">
           <Button onClick={() => go('inventory')}>Inventory</Button>

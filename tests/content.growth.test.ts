@@ -23,6 +23,7 @@ const {
   RuleError,
   previewCraft,
   rollItem,
+  skillPoints,
   skillPreview,
   skillRoute,
   skillTree,
@@ -59,7 +60,7 @@ void test('every class can reach and display the added weapon and ordinary abili
   assert.deepEqual(spell[1].stats, original[1].stats);
   assert.ok(spell[1].stats.resource);
   for (const classId of classes.keys()) {
-    const { h } = fixture(classId);
+    const { h, p } = fixture(classId);
     h.level = 100;
     const { stars } = layoutSkills(classId);
     for (const node of added) {
@@ -68,7 +69,7 @@ void test('every class can reach and display the added weapon and ordinary abili
       assert.equal(star.branch.focus, node.tree === 'ability' ? 'Ability' : 'Weapon');
       const path = skillRoute(h, [], node);
       assert.ok(path.length > 1, 'New branches need a connection to the existing web');
-      assert.equal(skillPreview(h, path), '');
+      assert.equal(skillPreview(h, path, skillPoints(p, h)), '');
     }
   }
 });
@@ -78,7 +79,7 @@ void test('a learned ordinary ability and purchased weapon survive a loadout cha
   h.level = 100;
   const root = skillTree.find((n) => n.tree === 'ability' && n.subject === ability && n.unlock);
   assert.ok(root);
-  assert.ok(skillPreview(h, [root.id]));
+  assert.ok(skillPreview(h, [root.id], skillPoints(p, h)));
   assert.equal(unlocked(h, 'ability', ability), false);
   act({ type: 'skills', hero: h.id, skills: skillRoute(h, [], root) });
   act(parseAction({ type: 'tool', kind: 'ability', id: ability, hero: h.id, slot: 0 }));
