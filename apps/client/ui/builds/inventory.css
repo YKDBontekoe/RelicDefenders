@@ -161,3 +161,17 @@
   max-width: 100%;
   white-space: nowrap;
 }
+
+.deckDelta {
+  padding: 0.55em 0.65em;
+  border-left: 2px solid #78c7bd;
+  background: #0c152c99;
+  font-size: 0.95em;
+}
+.deckDelta small {
+  display: block;
+  margin: 0.25em 0;
+}
+.deckComparison select {
+  max-width: 100%;
+}

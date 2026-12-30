@@ -30,6 +30,16 @@ function failure(msg: string, status = 400) {
 const realm = z.enum(['eternal', 'seasonal']);
 const common = z.object({ realm });
 const report = z.strictObject({ realm, run: z.uuid() });
+const buildId = z.string().regex(/^[0-9a-f]{40}$/);
+const patchNotes = z.strictObject({ player: z.uuid(), build: buildId });
+const patchRelease = z.object({
+  RELIC_BUILD: buildId,
+  RELIC_PATCH: z
+    .string()
+    .regex(/^[1-9]\d{0,9}$/)
+    .transform(Number)
+    .pipe(z.int32().positive()),
+});
 const action = common.extend({
   request: z.uuid(),
   action: z.looseObject({ type: z.string().min(1).max(28) }),
@@ -57,6 +67,14 @@ const admission = common.extend({
   invite: z.string().max(80).optional(),
 });
 
+function patchClaim(body: unknown) {
+  const { player, build } = patchNotes.parse(body);
+  const release = patchRelease.safeParse(process.env);
+  if (!release.success) throw failure('Patch notes unavailable.', 503);
+  if (build !== release.data.RELIC_BUILD) throw failure('The game has changed. Refresh this page.', 409);
+  return { player, sequence: release.data.RELIC_PATCH };
+}
+
 async function presence(
   redis: Dependencies['redis'],
   id: string,
@@ -83,11 +101,14 @@ export function registerGameRoutes(
   { store, session, redis, state, game }: Dependencies,
 ) {
   const { settlements } = game;
-  async function identity(req: FastifyRequest) {
+  async function signedIn(req: FastifyRequest) {
     const who = await session(fromNodeHeaders(req.headers));
     if (!who) throw failure('Sign in to continue.', 401);
-    const { id: authId, name } = who.user;
-    identifyRequest(authId);
+    identifyRequest(who.user.id);
+    return who.user;
+  }
+  async function identity(req: FastifyRequest) {
+    const { id: authId, name } = await signedIn(req);
     const id = await store.identify(authId, name);
     return { id, authId };
   }
@@ -95,6 +116,12 @@ export function registerGameRoutes(
   app.register(
     async (api) => {
       api.addHook('onRequest', app.rateLimit());
+      api.post('/patch-notes', async (req) => {
+        const { id: authId } = await signedIn(req);
+        const { player, sequence } = patchClaim(req.body);
+        const seen = await state.mutate(() => store.claimPatch(authId, player, sequence));
+        return { seen };
+      });
       api.get('/report', async (req) => {
         const { id } = await identity(req);
         const { realm, run } = report.parse(req.query);

@@ -1,3 +1,5 @@
+import { UpgradeStats, upgradeEffect } from './hud/upgrade';
+import { Reconnecting } from './reconnecting';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Flame, Gem, Pencil, Radar, Shield } from 'lucide-preact';
@@ -13,7 +15,7 @@ import {
   npcs,
 } from '../../../packages/content';
 import { decorations, previewLoot } from '../../../packages/progression';
-import type { Snapshot, Player, Tower } from '../../../packages/sim/types';
+import type { Snapshot, Player, Tower, UpgradePreview } from '../../../packages/sim/types';
 import { improveCost, repairCost, sellValue } from '../../../packages/sim/build';
 import { ask, me, pocket } from '../store';
 import { key, padActive, padKey, placementButtons } from '../settings';
@@ -41,7 +43,7 @@ import { send } from '../net';
 import { FloorLoot } from './pickup';
 import { approachResident, openDirectory } from '../play/visits';
 import { Art, Bar, Button, Head, ItemArt, Panel, Purse, fmt } from './common';
-import { placementProfile, reachText } from '../play/defensePlacement';
+import { placementProfile, reachText, upgrades } from '../play/defensePlacement';
 import { touchUI } from '../play/touchViewport';
 import { TouchMap } from './touch';
 
@@ -129,6 +131,37 @@ export function AbilityTray({ player: p }: { player: Player }) {
   );
 }
 
+function NextTier({ t, quote, blocked }: { t: Tower; quote?: UpgradePreview; blocked: boolean }) {
+  if (!quote || quote.tier !== t.tier) return null;
+  return (
+    <div class="nextTier">
+      <small class="honey">
+        Tier {t.tier + 1} ·{' '}
+        {t.tier === 2
+          ? 'Choose a specialization'
+          : t.tier === 4
+            ? 'Choose an evolution'
+            : 'Full repair included'}
+      </small>
+      {t.tier === 1 || t.tier === 3 ? (
+        <UpgradeStats tower={t} quote={quote} />
+      ) : (
+        blocked && (
+          <details key={t.id + '-' + t.tier}>
+            <summary>Compare paths</summary>
+            {upgrades(t).map((name, i) => (
+              <div class="pathPreview">
+                <b>{name}</b> · {upgradeEffect(t, i)}
+                <UpgradeStats tower={t} quote={quote} branch={i} />
+              </div>
+            ))}
+          </details>
+        )
+      )}
+    </div>
+  );
+}
+
 function TowerActions({ t, p, s }: { t: Tower; p: Player; s: Snapshot }) {
   const owner = s.players.find((player) => player.id === t.owner)?.name ?? t.ownerName;
   const upgrade = improveCost(t),
@@ -151,6 +184,7 @@ function TowerActions({ t, p, s }: { t: Tower; p: Player; s: Snapshot }) {
           <Bar val={t.hp} max={t.maxHp} />
         </div>
       </div>
+      <NextTier t={t} quote={s.upgrades?.[t.id]} blocked={blocked || low(upgrade)} />
       {!t.temporary && (
         <div class="row wrap tight">
           {t.tier < 5 && (
@@ -402,7 +436,7 @@ function MapParty({ s, p }: { s: Snapshot; p: Player }) {
             </b>
             <small>
               {!m.connected ? (
-                'Reconnecting'
+                <Reconnecting id={m.id} />
               ) : m.state === 'extracted' ? (
                 'Extracted'
               ) : (

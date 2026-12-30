@@ -257,6 +257,14 @@ export interface Signal {
   points: { x: number; z: number }[];
   end: number;
 }
+/** Permanent values at the builder's stats, before temporary buffs and target mitigation. */
+export type DefenseValues = Readonly<{ power: number; ticks: number; range: number; maxHp: number }>;
+/** Next-tier choices follow the branch indices accepted by the upgrade command. */
+export type UpgradePreview = Readonly<{
+  tier: number;
+  current: DefenseValues;
+  choices: readonly DefenseValues[];
+}>;
 /**
  * Public baseline for one mission tick. `map` follows region changes and `activity`
  * resolves Daily rules. Keep private drops and account data out. Apply patches
@@ -291,6 +299,7 @@ export interface Snapshot {
   /** Defense Units available to all builders in this region. */
   readonly du: number;
   towers: Tower[];
+  upgrades?: Record<number, UpgradePreview>;
   enemies: Enemy[];
   /** Visual status expiry in simulation ticks, keyed by visible foe ID. */
   rootedUntil?: Record<number, number>;

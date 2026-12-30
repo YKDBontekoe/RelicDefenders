@@ -1,3 +1,4 @@
+import { Reconnecting } from './reconnecting';
 import { ModeId } from '../../../packages/content/ids';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
@@ -108,13 +109,15 @@ function PartyRoster() {
               {g.voice.includes(m.id) && <Mic class={speaking.value.includes(m.id) ? 'aqua' : 'muted'} />}
             </div>
             <small>
-              {m.connected
-                ? m.deck[m.active].name +
-                  ' · ' +
-                  classes[m.deck[m.active].classId].name +
-                  ' · Lv. ' +
-                  m.deck[m.active].level
-                : 'Reconnecting'}
+              {m.connected ? (
+                m.deck[m.active].name +
+                ' · ' +
+                classes[m.deck[m.active].classId].name +
+                ' · Lv. ' +
+                m.deck[m.active].level
+              ) : (
+                <Reconnecting id={m.id} />
+              )}
               {m.connected &&
                 (s.phase === 'prep' || s.phase === 'postmatch') &&
                 (m.state === 'extracted' ? ' · Extracted' : m.ready ? ' · Ready' : ' · Waiting')}

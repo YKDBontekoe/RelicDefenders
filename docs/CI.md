@@ -13,13 +13,30 @@ Configure branch protection on `main` to require **Quality gate**. It waits for 
 | Simulation | Same as unit                                                                                           | Combat, complete runs, snapshot patches and golden tests                                          |
 | Database   | Same as unit                                                                                           | PostgreSQL, authentication, recovery and Chrome community panels                                  |
 | Network    | Same as unit                                                                                           | Build, game server, Redis, multiplayer, reconnects and services                                   |
-| Image      | Every push to `main` and pull requests changing root Docker inputs or any package manifest or lockfile | Build game and web targets locally on the runner                                                  |
+| Image      | Every push to `main` and pull requests changing root Docker inputs or any package manifest or lockfile | Build game and web targets, verify the game image version and check every bundled asset offline   |
 
 Only the documentation paths in [the filter](../scripts/quality/gate.mjs) can skip tests. It checks the pull request merge commit against the base, including deletions and both sides of renames. Image inputs are the root `Dockerfile` and `.dockerignore`, plus `package.json` and `package-lock.json` at any depth. A failed diff fails the filter. An empty diff runs everything.
 
 [CodeQL](../.github/workflows/codeql.yml) and [nightly checks](#longer-checks) run separately from the gate. CodeQL scans JavaScript, TypeScript and Python on pull requests and on Tuesdays. Its workflow requests permission to upload security results.
 
 Only the owner's first attempt at a manual deployment on `main` qualifies for [deployment verification](../.github/workflows/deploy.yml). It runs the full test suite and skips the local image job. Only the subsequent production job gets package write and identity token permissions. It checks the current `main` revision, publishes the game image and requests deployment by digest.
+
+## Versioning and patch notes
+
+The [release script](../scripts/quality/release.mjs) numbers builds from a full checkout. The root package supplies the base version. The count of first-parent commits supplies the build number, so the same main commit produces the same version in quality, nightly and deployment jobs. For example, build 47 of 0.1.0 appears as **v0.1.0+47**. Pull request previews include a prerelease label and short commit ID. An unstamped local build displays **-dev** and allows manual preview of the notes.
+
+The [agent history](history/Agents.md) records implementation decisions, trade-offs and verification for contributors. Anyone with repository access can read it. The Docker context excludes this document. The release script reads game copy exclusively from regular files under [patch-notes](../patch-notes). Commit messages, branch names and agent records never supply game text.
+
+Follow the [agent instructions](../AGENTS.md#write-patch-notes-as-you-work). Add a file such as `patch-notes/compare-deck.md` for a new feature or update its existing line when the behavior changes. Each contributor can work on a separate file. Write one plain-text line of up to 180 characters. Review the public copy before merging. The preview includes added and edited notes since the branch split from `origin/main`, including local edits, staged files and untracked files. A shallow checkout or a checkout without `origin/main` uses `HEAD` as its baseline.
+
+```sh
+node scripts/quality/release.mjs --preview
+node --test scripts/quality/release.test.mjs
+```
+
+Each first-parent change collects up to 24 added or edited public files in filename order, combining identical lines. A merge brings all of its agents’ notes together. Git retains prior wording for previous builds. Deleting a file or changing only surrounding whitespace leaves the prompt alone. A local build without CI metadata previews the first 24 files in filename order.
+
+The built client contains up to 12 sets of notes from the last 64 first-parent changes to `patch-notes/`. Unrelated commits never push an update out of the list. The final images contain the compiled game copy. The source Markdown files stay out of both images. The image job rejects a game image containing contributor instructions, agent history, raw patch notes or a Git checkout. Only a new set of public notes can advance the [account-wide acknowledgment](Persistence.md#claim-patch-notes), so a rebuild, rollback or internal change does not replay a prompt. The [player handbook](Players.md#your-first-defense) covers reopening the notes. Client assets, the release manifest, the server and the container label share the display version. The full commit ID still controls deployment and reload checks.
 
 ## Reproduce a job
 

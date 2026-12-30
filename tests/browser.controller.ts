@@ -1,3 +1,4 @@
+import { firstPatch } from './browser.chrome';
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
 import { npcs } from '../packages/content';
@@ -79,6 +80,7 @@ await scenario('Controller', async (create, step) => {
   await seek(button(p, 'Enter camp'), 4);
   await tap(0);
   await p.locator('.campnav').waitFor();
+  await firstPatch(p, () => tap(1));
   await tap(1);
   const nav = p.locator('.settingsNav');
   await nav.waitFor();

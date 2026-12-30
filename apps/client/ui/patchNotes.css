@@ -1,0 +1,71 @@
+.login footer .versionLink {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.modal:has(.patchHeading) {
+  width: min(94vw, 35rem);
+  max-height: min(
+    90dvh,
+    42rem,
+    calc(var(--viewport-height, 100dvh) - var(--safe-top) - var(--safe-bottom) - 16px)
+  );
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.55rem, 2vh, 1.15rem);
+  text-align: left;
+}
+.patchHeading {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.patchHeading > svg {
+  color: var(--gold);
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+}
+.patchHeading .kicker {
+  color: var(--gold);
+  overflow-wrap: anywhere;
+}
+.patchHeading h2 {
+  margin-top: 0.18em;
+}
+.modal > .patchBody {
+  flex: 0 1 auto;
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--line);
+  padding: 0.85rem 0.6rem 0.85rem 0.25rem;
+  color: var(--soft);
+  line-height: 1.52;
+  overflow-wrap: anywhere;
+}
+.patchBody section + section {
+  margin-top: 1rem;
+}
+.patchBody h3 {
+  color: var(--gold);
+  margin-bottom: 0.5rem;
+}
+.patchBody ul {
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+.patchBody li::marker {
+  color: var(--gold);
+}
+.patchBody li + li {
+  margin-top: 0.7rem;
+}
+.patchActions {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.patchActions .btn {
+  min-height: 40px;
+  padding-inline: 0.8rem;
+}

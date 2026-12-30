@@ -16,12 +16,16 @@ FROM manifests AS builder
 RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY tsconfig*.json ./
 COPY apps ./apps
+COPY patch-notes ./patch-notes
 COPY packages ./packages
 COPY scripts ./scripts
 COPY tests ./tests
 COPY infra/manifest.ts ./infra/
 ARG RELIC_BUILD
-RUN RELIC_BUILD=${RELIC_BUILD} npm run build
+ARG RELIC_VERSION
+ARG RELIC_PATCH
+ARG RELIC_NOTES
+RUN npm run build
 
 FROM manifests AS production-deps
 RUN npm ci --workspace @relic/server --omit=dev --ignore-scripts --no-audit --no-fund
@@ -38,7 +42,9 @@ CMD ["caddy","run","--config","/etc/caddy/Caddyfile","--adapter","caddyfile"]
 FROM ${NODE_IMAGE} AS game
 WORKDIR /app
 ARG RELIC_BUILD
-ENV NODE_ENV=production RELIC_BUILD=${RELIC_BUILD}
+ARG RELIC_VERSION
+ARG RELIC_PATCH
+ENV NODE_ENV=production RELIC_BUILD=${RELIC_BUILD} RELIC_VERSION=${RELIC_VERSION} RELIC_PATCH=${RELIC_PATCH}
 COPY --from=production-deps /app/node_modules ./node_modules
 COPY --from=builder /app/package.json /app/tsconfig.json ./
 COPY --from=builder /app/apps/server ./apps/server

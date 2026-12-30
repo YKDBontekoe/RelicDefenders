@@ -151,6 +151,13 @@
 .lootStats > * {
   flex-shrink: 0;
 }
+.lootStats .compareDrop[aria-expanded='true'] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #192b40;
+  color: var(--gold);
+}
 .lootCompared {
   font-size: 0.94em;
 }

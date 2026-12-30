@@ -1,0 +1,27 @@
+# Agent history
+
+Use this record to understand why a change was made and where to verify it. Add new entries at the top, grouped by date and feature. Keep each entry short and link the code or tests that matter. Everyone with repository access can read this file. Follow the [contributor instructions](../../AGENTS.md#write-patch-notes-as-you-work) for the separate [player notes](../../patch-notes).
+
+## 30 December 2026
+
+### Release history and player prompts
+
+The [release script](../../scripts/quality/release.mjs) numbers builds by first-parent depth so retries agree across CI jobs. Only explicit player notes can open a new prompt. Scanning the public directory’s Git history keeps internal commits from pushing updates out of the game. Reusing the same feature file keeps the checkout small while Git preserves what each build said. The [release tests](../../scripts/quality/release.test.mjs) cover merges, history limits, internal changes and links that could expose this record. The [CI guide](../CI.md#versioning-and-patch-notes) lists the limits.
+
+A [transactional claim](../Persistence.md#claim-patch-notes) stores one sequence per player so two devices cannot both claim the same update. A disconnect after the claim can interrupt the automatic prompt. The title screen and Settings always let the player reopen it. The [browser checks](../../tests/hud/patchNotes.ts) exercise rejoining, switching accounts and reopening the dialog.
+
+### Defense and room upgrades
+
+The simulation [projects each upgrade](../../packages/sim/defenses.ts) on a copy and caches the public result per tower tier. This avoids repeating calculations every frame and keeps builder gear private. Base ratings omit temporary combat effects. The [defense tests](../../tests/sim.upgradePreview.test.ts) compare projected and applied upgrades. [Room previews](../../apps/client/ui/roomUpgrade.ts) reuse progression rules so both halls contribute to the same decoration limit. See the [room tests](../../tests/client.roomUpgrade.test.ts).
+
+### Inventory, salvage and discoveries
+
+[Inventory views](../../apps/client/ui/builds/filter.ts) keep separate filters by player, realm and view. Opening an item from a shortcut temporarily reveals it without overwriting those filters. The [Codex baseline](../../apps/client/preferences.ts) follows the shared collection across realms so existing discoveries do not all appear new. See the [inventory](../../tests/client.inventory.test.ts) and [Codex](../../tests/client.codex.test.ts) checks.
+
+[Compare deck](../../apps/client/ui/deckComparison.tsx) and [salvage previews](../../apps/client/ui/economy/salvage.tsx) show consequences before the player commits. The 90% capacity warnings use the same bag and overflow limits as progression, excluding season mail. [Inventory checks](../../tests/hud/inventory.ts) cover these actions on desktop and phone.
+
+### Party reservations and graphics settings
+
+The [room](../../apps/server/rooms.ts) sends the remaining reservation time only to party members. The [countdown](../../apps/client/ui/reconnecting.tsx) uses elapsed time since receipt so clocks need not agree. The room still owns expiry. See the [reconnect checks](../../tests/hud/reconnect.ts).
+
+[Frame selection](../../apps/client/frames.ts) keeps the active battlefield visible while Settings is open. This lets players judge graphics changes in the current scene. The [graphics scenario](../../tests/browser.graphics.ts) exercises the mission view.

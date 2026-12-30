@@ -615,3 +615,21 @@ export function signatureChance(misses: number, bonus: number) {
         Math.round((b.base + b.increment * misses) * (100 + Math.min(b.bonusCap, Math.max(0, bonus)))) / 100,
       );
 }
+
+/** Derive a deterministic drop receipt from the mission ID and reward serial. */
+export function dropId(run: string, n: number) {
+  // Rotate a unique run UUID suffix. A deterministic fixture can replay the
+  // same run with no access to wall-clock time or a platform UUID generator.
+  const text = run.replaceAll('-', '');
+  if (!/^[a-f0-9]{32}$/i.test(text)) return run + '-' + n.toString(36);
+  const suffix = ((parseInt(text.slice(24), 16) + n) >>> 0).toString(16).padStart(8, '0');
+  return run.slice(0, -8) + suffix;
+}
+
+/** Match the stable run portion of an existing drop receipt, including checkpoint deliveries. */
+export function dropFromRun(run: string, id?: string) {
+  if (!id || !run) return false;
+  if (!/^[a-f0-9]{32}$/i.test(run.replaceAll('-', '')))
+    return id.startsWith(run + '-') && /^[a-z0-9]+$/.test(id.slice(run.length + 1));
+  return id.length === run.length && id.startsWith(run.slice(0, -8)) && /^[a-f0-9]{8}$/i.test(id.slice(-8));
+}

@@ -384,3 +384,42 @@
 .hud.placement:has(> .training) .training > * {
   flex-shrink: 0;
 }
+
+.upgradeStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
+  gap: 0.16em 1em;
+  font: 500 0.9em/1.26 var(--cond);
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+.upgradeStats > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.3em;
+  flex-wrap: wrap;
+  color: var(--soft);
+}
+.upgradeStats > span > :last-child {
+  color: var(--paper);
+  white-space: nowrap;
+}
+.nextTier .pathPreview {
+  padding: 0.5em 0;
+  border-top: 1px solid var(--line);
+}
+.nextTier {
+  padding-block: 0.35em;
+  border-block: 1px solid var(--line);
+}
+.nextTier > small {
+  display: block;
+  margin-bottom: 0.2em;
+}
+.modal .upgradeChoice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: left;
+  gap: 0.32em;
+  padding: 0.5em 0.75em;
+}

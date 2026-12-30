@@ -11,11 +11,12 @@ import {
 import { IconButton, Button, ItemArt } from '../common';
 import { working, act, storageFilter } from '../../store';
 import { LockKeyhole, UnlockKeyhole, Filter, Check, Vault, ShoppingBag } from 'lucide-preact';
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { SearchFilter, NoItems, GearRow } from '../buildsCommon';
 import { visitService } from '../../play/visits';
 
-import { visibleGear } from './filter';
+import { readPreference, writePreference } from '../../preferences';
+import { inventoryKey, inventoryFilters, visibleGear, type RecentScope } from './filter';
 export function Favourite({ item }: { item: Gear }) {
   return (
     <IconButton
@@ -104,29 +105,79 @@ function BagSlot({
   );
 }
 
+function EmptyGear({
+  recent,
+  filtered,
+  reset,
+}: {
+  recent?: RecentScope;
+  filtered: boolean;
+  reset: () => void;
+}) {
+  if (filtered)
+    return (
+      <NoItems title="No matching gear">
+        <Button onClick={reset}>Clear filters</Button>
+      </NoItems>
+    );
+  if (recent === 'mission')
+    return (
+      <NoItems title="No gear kept from the last mission">
+        <p>Collect equipment before finishing a mission to see it here.</p>
+      </NoItems>
+    );
+  if (recent)
+    return (
+      <NoItems title="No recent equipment">
+        <p>Find, buy or trade for new gear to see it here.</p>
+      </NoItems>
+    );
+  return (
+    <NoItems title="No matching gear">
+      <Button onClick={() => visitService('market')}>Marketplace</Button>
+    </NoItems>
+  );
+}
+
 export function GearBrowser({
   p,
   selected,
   change,
   forge = false,
+  recent,
 }: {
   p: Profile;
   selected?: Gear;
   change: (id: string) => void;
   forge?: boolean;
+  recent?: RecentScope;
 }) {
-  const [query, filter] = useState(''),
-    [type, setType] = useState(-1),
-    [tier, setTier] = useState(-1),
-    [sort, order] = useState(0);
-  const [location, locate] = useState(forge ? 0 : storageFilter.peek()),
-    [filterOpen, expand] = useState(false);
-  const values = visibleGear(p, { forge, query, type, tier, sort, location });
-  const active = type !== -1 || tier !== -1 || sort > 0;
+  const shortcut = forge || recent ? undefined : storageFilter.peek();
+  const key = !forge && shortcut === undefined ? inventoryKey(p, recent) : undefined;
+  const grid = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (shortcut === 0)
+      grid.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
+  }, [shortcut]);
+  const [filters, setFilters] = useState(() => {
+    const initial = inventoryFilters(key ? readPreference(key) : null);
+    if (shortcut !== undefined) initial.location = shortcut;
+    return initial;
+  });
+  const update = (patch: Partial<typeof filters>) => {
+    const next = inventoryFilters({ ...filters, ...patch });
+    setFilters(next);
+    if (key) writePreference(key, next);
+  };
+  const { query, type, tier, sort, location } = filters;
+  const [filterOpen, expand] = useState(false);
+  const values = visibleGear(p, { forge, recent, ...filters });
+  const active = type !== -1 || tier !== -1 || sort > 0 || (!!recent && location > 0);
+  const reset = () => update(inventoryFilters(null));
   return (
     <>
       <div class="row">
-        <SearchFilter value={query} change={filter} label="Search gear or stat" />
+        <SearchFilter value={query} change={(query) => update({ query })} label="Search gear or stat" />
         <IconButton
           title="Filter and sort"
           aria-pressed={filterOpen || active}
@@ -137,7 +188,11 @@ export function GearBrowser({
       </div>
       {filterOpen && (
         <div class="grid">
-          <select aria-label="Filter by slot" value={type} onChange={(e) => setType(+e.currentTarget.value)}>
+          <select
+            aria-label="Filter by slot"
+            value={type}
+            onChange={(e) => update({ type: +e.currentTarget.value })}
+          >
             <option value="-1">All slots</option>
             {canonicalSlots.map((i) => (
               <option value={i}>{slotNames[i]}</option>
@@ -146,37 +201,30 @@ export function GearBrowser({
           <select
             aria-label="Filter by rarity"
             value={tier}
-            onChange={(e) => setTier(+e.currentTarget.value)}
+            onChange={(e) => update({ tier: +e.currentTarget.value })}
           >
             <option value="-1">Any rarity</option>
             {tiers.map((t, i) => (
               <option value={i}>{t.name}</option>
             ))}
           </select>
-          <select aria-label="Sort gear" value={sort} onChange={(e) => order(+e.currentTarget.value)}>
+          <select
+            aria-label="Sort gear"
+            value={sort}
+            onChange={(e) => update({ sort: +e.currentTarget.value })}
+          >
             {['Newest first', 'Rarity', 'Level', 'Roll quality', 'Name'].map((s, i) => (
               <option value={i}>{s}</option>
             ))}
           </select>
-          <Button
-            onClick={() => {
-              setType(-1);
-              setTier(-1);
-              order(0);
-              filter('');
-              locate(0);
-            }}
-          >
-            Reset
-          </Button>
+          <Button onClick={reset}>Reset</Button>
         </div>
       )}
-      <StorageSelect p={p} location={location} locate={locate} />
+      {(!recent || filterOpen || location > 0) && (
+        <StorageSelect p={p} location={location} locate={(location) => update({ location })} />
+      )}
       {!values.length ? (
-        <NoItems title="No matching gear">
-          <p>Change your filters or look for equipment on the market.</p>
-          <Button onClick={() => visitService('market')}>Marketplace</Button>
-        </NoItems>
+        <EmptyGear recent={recent} filtered={active || !!query || !!location} reset={reset} />
       ) : forge ? (
         <div class="scroll stack tight grow" data-open-pane="1">
           {values.map((g) => (
@@ -184,7 +232,7 @@ export function GearBrowser({
           ))}
         </div>
       ) : (
-        <div class="bagGrid scroll grow">
+        <div ref={grid} class="bagGrid scroll grow">
           {values.map((g) => (
             <BagSlot
               key={g.id}

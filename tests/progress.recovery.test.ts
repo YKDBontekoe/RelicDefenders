@@ -54,8 +54,13 @@ void test(
     } finally {
       await rm(original, { recursive: true, force: true });
     }
+    // Populate the historical column set before today's player schema is available.
     const auth = randomUUID(),
-      id = await store.identify(auth, 'Scout');
+      id = randomUUID();
+    await pool.query("insert into players(id,code,name,cosmetics) values ($1,'ABCD012345','Scout','[0]')", [
+      id,
+    ]);
+    await pool.query('insert into player_identities(auth_id,player_id) values ($1,$2)', [auth, id]);
     const before = await store.act(id, 'eternal', randomUUID(), {
       type: 'create',
       classId: 1,
@@ -65,6 +70,7 @@ void test(
     await Promise.all([store.migrate(), store.migrate()]);
     await pool.query(await readFile(join(source, '0001_pending_rewards.sql'), 'utf8'));
     assert.equal(await store.identify(auth), id);
+    assert.equal(await store.claimPatch(auth, id, 1), 0);
     assert.deepEqual((await store.profile(id, 'eternal')).items, before.items);
     const contentRevision = '81ef109b70cfd13e1c65';
     await store.act(id, 'eternal', randomUUID(), { type: 'options', salvage: 3 });
@@ -96,6 +102,7 @@ void test(
     pool = connect();
     store = new GameStore(pool);
     await store.migrate();
+    assert.equal(await store.claimPatch(auth, id, 1), 1);
     const counters = new Metrics();
     const queue = new SettlementQueue(store, counters);
     await queue.recover();

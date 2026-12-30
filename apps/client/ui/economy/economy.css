@@ -48,16 +48,17 @@
 }
 .inventoryTabs .tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(5, auto);
   width: 100%;
 }
-@container (min-width: 18rem) {
+.shell .inventoryTabs .tabs button {
+  min-width: 0;
+  padding-inline: 0.12em;
+  font-size: clamp(0.85rem, 4cqi, 0.95rem);
+}
+@container (max-width: 17rem) {
   .inventoryTabs .tabs {
-    grid-template-columns: repeat(4, auto);
-  }
-  .shell .inventoryTabs .tabs button {
-    padding-inline: 0.18rem;
-    font-size: clamp(0.85rem, 4.2cqi, 0.95rem);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 .inventoryTools,
@@ -168,7 +169,7 @@
 .clearList.scroll {
   min-height: 7rem;
 }
-.shell .panel > .clearTotal.stack {
+.shell :is(.panel, .rdClear) > .clearTotal.stack {
   max-height: 5.5rem;
   overflow: auto;
   min-height: 1.4rem;
@@ -277,7 +278,7 @@
   .buildRail:has(.clearList) {
     overflow-y: auto;
   }
-  .shell .panel > .clearTotal.stack {
+  .shell :is(.panel, .rdClear) > .clearTotal.stack {
     max-height: 4rem;
   }
 }
@@ -290,7 +291,8 @@
   (max-width: 899px) and (max-aspect-ratio: 11/10),
   (pointer: coarse) and (orientation: portrait) {
   .shell .stage.galleryStage[data-pane='0']:has(.buildRail .clearList) {
-    grid-template-rows: minmax(0, min(29%, 65vw)) auto minmax(0, 1fr);
+    /* Allow space for the preview and review button on compact phones. */
+    grid-template-rows: minmax(0, min(29%, 65vw, max(14%, 100% - 33rem))) auto minmax(0, 1fr);
   }
   .shell .stage.galleryStage[data-pane='0']:has(.buildRail .clearList) .rackColumn {
     display: none;
@@ -300,4 +302,24 @@
   .shell .paneStage .panel:has(.clearList) {
     gap: 0.45rem;
   }
+}
+.salvagePreview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  gap: 0.22em 0.65em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.salvagePreview > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.salvagePreview > small {
+  grid-column: 1 / -1;
+}
+.salvagePreview > div > :last-child {
+  text-align: right;
+  color: var(--soft);
 }

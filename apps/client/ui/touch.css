@@ -640,6 +640,10 @@
   background: #28474d;
   color: #a0fff0;
 }
+[data-touch-ui] .hud .pickup.expanded .compareDrop {
+  display: block;
+  min-height: 38px;
+}
 [data-touch-ui] .hud .pickup.expanded {
   z-index: 20;
   top: 50%;
@@ -652,7 +656,7 @@
   padding: 0.9em;
   background: #0c192cf7;
 }
-[data-touch-ui] body:has(.pickup.expanded) .notices {
+[data-touch-ui] body:has(.hud .pickup.expanded) .notices {
   top: var(--safe-top);
   bottom: auto;
 }
@@ -1209,5 +1213,23 @@
   }
   [data-touch-ui] .statusLeft > :not(.ally) {
     display: none;
+  }
+}
+
+/* A portrait placement card must clear the reticle. Put the quote first
+   and keep the ownership and action rows reachable by scrolling. */
+@media (orientation: portrait) {
+  [data-touch-ui] .towerActions > .nextTier {
+    order: -1;
+    flex: none;
+    padding: 0;
+    border-top: 0;
+  }
+  [data-touch-ui] .towerActions:has(.nextTier) > .row {
+    flex-shrink: 0;
+  }
+  [data-touch-ui] .hud .towerActions:has(.nextTier) {
+    padding-block: 0.4em;
+    touch-action: pan-y;
   }
 }

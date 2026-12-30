@@ -1,4 +1,4 @@
-import { chromeOptions, configureDebugGraphics } from './browser.chrome';
+import { chromeOptions, configureDebugGraphics, firstPatch } from './browser.chrome';
 import assert from 'node:assert/strict';
 import { chromium, type BrowserContextOptions, type Locator, type Page } from 'playwright-core';
 
@@ -117,6 +117,7 @@ export async function guest(p: Page, name: string) {
   });
   await click(p, 'Play as guest');
   await hero(p, name);
+  await firstPatch(p);
 }
 export async function account(p: Page) {
   await p.locator('.accountBadge').click();

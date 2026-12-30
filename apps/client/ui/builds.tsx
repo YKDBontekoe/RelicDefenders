@@ -1,9 +1,19 @@
+import { DeckComparison } from './deckComparison';
 import { me, selectedHero, display, inventoryItem, go, act, ask, working } from '../store';
 import { useScene, Shell, HeroChoice, Panel, Tabs, Button, GearDetails } from './common';
 import { useState } from 'preact/hooks';
-import { gearHero } from './builds/filter';
+import {
+  gearHero,
+  inventoryFilters,
+  inventoryKey,
+  recentGear,
+  storageWarning,
+  visibleGear,
+  type RecentScope,
+} from './builds/filter';
+import { readPreference, writePreference } from '../preferences';
 import { GearBrowser, Favourite } from './builds/browser';
-import { slots, fits, sets, setCounts, formatStats, overflowLock } from '../../../packages/progression';
+import { slots, fits, sets, setCounts, formatStats } from '../../../packages/progression';
 import { visitService } from '../play/visits';
 import { Training, NoItems } from './buildsCommon';
 import { ShoppingBag, Vault, Hammer, Gem } from 'lucide-preact';
@@ -12,7 +22,7 @@ import { takeResource } from './economy/links';
 import { Resources } from './resources';
 import { LootOptions } from './builds/rules';
 import { Loadouts } from './builds/loadouts';
-import { classes, defenses } from '../../../packages/content';
+import { battlefield, classes, defenses } from '../../../packages/content';
 import { Equipped } from './builds/equipment';
 import { HeroStats, Comparison } from './builds/stats';
 import './builds.css';
@@ -25,7 +35,7 @@ function useInventory() {
     h = selectedHero(p);
   useScene({ mode: 'hero', hero: { ...display(p, h), pet: undefined } });
   const [highlight] = useState(takeResource);
-  const [left, setLeft] = useState(highlight ? 3 : 0),
+  const [left, setLeft] = useState(highlight ? 4 : 0),
     [right, setRight] = useState(0),
     [chooseSlot, slotSelect] = useState(-1);
   const g =
@@ -42,7 +52,7 @@ function useInventory() {
         : (choices.find((i) => !h.gear[i]) ?? choices[0]);
   const pick = (id: string, slot = -1) => {
     inventoryItem.value = id;
-    setRight(0);
+    if (right !== 2) setRight(0);
     slotSelect(slot);
   };
   const service = (screen: 'forge' | 'runes') => {
@@ -104,8 +114,12 @@ function Inspector({
 }: ReturnType<typeof useInventory>) {
   return (
     <Panel class="buildSide">
-      <Tabs value={right} onChange={setRight} tabs={['Item', 'Advanced stats']} />
-      {right === 1 ? (
+      <Tabs value={right} onChange={setRight} tabs={['Item', 'Advanced stats', 'Compare deck']} />
+      {right === 2 && g ? (
+        <div class="scroll grow" key={g.id}>
+          <DeckComparison p={p} gear={g} />
+        </div>
+      ) : right === 1 ? (
         <div class="scroll stack grow">
           <HeroStats h={h} p={p} />
         </div>
@@ -198,6 +212,24 @@ function Inspector({
 export function Inventory() {
   const model = useInventory();
   const { p, h, g, setLeft, left, pick } = model;
+  const last = p.records[0];
+  const [clearing, setClearing] = useState(false);
+  const sourceKey = inventoryKey(p, 'source');
+  const [scope, setScope] = useState<RecentScope>(() =>
+    last && readPreference(sourceKey) === 'mission' ? 'mission' : 'latest',
+  );
+  const recent = left === 1 ? scope : undefined;
+  const openTab = (next: number, source = scope) => {
+    if (next === 1) {
+      const filters = inventoryFilters(readPreference(inventoryKey(p, source)));
+      const items = visibleGear(p, { ...filters, forge: false, recent: source });
+      if (items.length && !items.includes(g)) pick(items[0].id);
+      if (scope !== source) writePreference(sourceKey, source);
+      setScope(source);
+    }
+    setLeft(next);
+  };
+  const warning = storageWarning(p);
   return (
     <Shell
       title="Inventory"
@@ -212,21 +244,44 @@ export function Inventory() {
       }
     >
       <Panel class="buildRail">
-        {left !== 4 && (
+        {!clearing && (
           <div class="inventoryTabs">
             <Tabs
               value={left}
-              onChange={setLeft}
-              tabs={['Equipment', 'Loadouts', 'Loot rules', 'Resources']}
+              onChange={openTab}
+              tabs={['Equipment', 'Recent', 'Loadouts', 'Loot rules', 'Resources']}
             />
           </div>
         )}
-        {left === 0 ? (
+        {clearing ? (
+          <ClearOut
+            gear={recent ? recentGear(p, recent) : undefined}
+            close={() => setClearing(false)}
+            inspect={(item) => pick(item.id)}
+          />
+        ) : left <= 1 ? (
           <>
-            {overflowLock(p) && <small class="warn">{overflowLock(p)}</small>}
-            <GearBrowser p={p} selected={g} change={pick} />
+            {warning && (
+              <small role="status" class="warn">
+                {warning}
+              </small>
+            )}
+            {recent && (
+              <select
+                aria-label="Recently acquired"
+                value={scope}
+                onChange={(e) => openTab(1, e.currentTarget.value === 'mission' ? 'mission' : 'latest')}
+              >
+                <option value="latest">Latest 20 · All sources</option>
+                <option value="mission" disabled={!last}>
+                  Last mission ·{' '}
+                  {last ? (battlefield(last.map, last.mode)?.name ?? 'Gear') : 'No missions yet'}
+                </option>
+              </select>
+            )}
+            <GearBrowser key={inventoryKey(p, recent)} recent={recent} p={p} selected={g} change={pick} />
             <div class="row inventoryTools">
-              <Button class="grow" onClick={() => setLeft(4)}>
+              <Button class="grow" onClick={() => setClearing(true)}>
                 Clear out gear
               </Button>
               <Button onClick={() => visitService('market')}>
@@ -235,14 +290,12 @@ export function Inventory() {
               </Button>
             </div>
           </>
-        ) : left === 1 ? (
-          <Loadouts key={h.id} hero={h} />
         ) : left === 2 ? (
-          <LootOptions />
+          <Loadouts key={h.id} hero={h} />
         ) : left === 3 ? (
-          <Resources highlight={model.highlight} />
+          <LootOptions />
         ) : (
-          <ClearOut close={() => setLeft(0)} inspect={(g) => pick(g.id)} />
+          <Resources highlight={model.highlight} />
         )}
       </Panel>
       <div class="heroFit grow">

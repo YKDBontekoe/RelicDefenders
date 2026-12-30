@@ -23,13 +23,18 @@ const created = () => timestamp('created_at', { withTimezone: true }).defaultNow
  * Account-wide player identity shared by both realms. The unique friend code and public name are
  * independent of sign-in credentials.
  */
-export const players = pgTable('players', {
-  id: uuid('id').primaryKey(),
-  code: text('code').notNull().unique(),
-  name: text('name').notNull(),
-  cosmetics: jsonb('cosmetics').$type<number[]>().notNull(),
-  created: created(),
-});
+export const players = pgTable(
+  'players',
+  {
+    id: uuid('id').primaryKey(),
+    code: text('code').notNull().unique(),
+    name: text('name').notNull(),
+    cosmetics: jsonb('cosmetics').$type<number[]>().notNull(),
+    created: created(),
+    lastPatch: integer('last_patch').default(0).notNull(),
+  },
+  (t) => [check('player_last_patch_nonnegative', sql`${t.lastPatch} >= 0`)],
+);
 /**
  * Maps authentication IDs to persistent players. Converted guests retain a link record while a
  * partial unique index permits only one active identity per player.

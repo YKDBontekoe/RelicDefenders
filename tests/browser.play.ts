@@ -88,7 +88,10 @@ try {
       .waitFor();
     await press('u');
     if (tier === 2 || tier === 4) {
-      await p.getByText(/Choose an evolution/).waitFor();
+      const dialog = p.getByRole('dialog', { name: new RegExp('^Level ' + (tier + 1) + ' · ') });
+      await dialog.getByText(tier === 2 ? /^Choose a specialization ·/ : /^Choose an evolution ·/).waitFor();
+      assert.equal(await dialog.locator('.upgradeChoice .upgradeStats').count(), tier === 2 ? 2 : 4);
+      await shot(p, tier === 2 ? 'defense-specialization' : 'defense-evolution');
       await press('1');
     }
   }

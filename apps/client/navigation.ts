@@ -1,8 +1,21 @@
 import { signal } from '@preact/signals';
 import { listening } from './settings';
-import { type Screen, page, profile, storageFilter, destination, party, snap, orbit, toast } from './state';
+import {
+  type Screen,
+  page,
+  profile,
+  inventoryItem,
+  storageFilter,
+  destination,
+  party,
+  snap,
+  orbit,
+  toast,
+} from './state';
 export const dialog = signal<
-  { title: string; message: string; label: string; confirm: () => void } | undefined
+  | { title: string; message: string; label: string; confirm: () => void }
+  | { notesSince: number | undefined }
+  | undefined
 >(undefined);
 export function ask(title: string, message: string, label: string, confirm: () => void) {
   document.exitPointerLock?.();
@@ -12,13 +25,22 @@ const historyStack: Screen[] = [];
 export function go(next: Screen, reset = false) {
   if (next !== 'play') document.exitPointerLock?.();
   const prev = page.peek();
-  if (prev === 'inventory' && next !== 'inventory') storageFilter.value = 0;
+  const open = dialog.peek();
+  if (open && 'notesSince' in open && next !== prev) dialog.value = undefined;
+  if (prev === 'inventory' && next !== 'inventory') storageFilter.value = undefined;
   if (reset) historyStack.length = 0;
   else if (next !== prev) historyStack.push(prev);
   listening.value = undefined;
   orbit.yaw = orbit.pitch = 0;
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   page.value = next;
+}
+export function openInventory(item?: string) {
+  if (item) {
+    inventoryItem.value = item;
+    storageFilter.value = 0;
+  }
+  go('inventory');
 }
 export function openMap(map: number, mode = 0) {
   destination.value = { ...destination.peek(), mode, map, modifiers: [] };
@@ -71,11 +93,11 @@ export function link() {
   url.searchParams.set('realm', p.realm);
   return url.href;
 }
-export async function copy(text: string) {
+export async function copy(text: string, label = 'Copy this link') {
   try {
     await navigator.clipboard.writeText(text);
     toast('Copied to clipboard');
   } catch {
-    window.prompt('Copy this link', text);
+    window.prompt(label, text);
   }
 }

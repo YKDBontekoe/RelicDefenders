@@ -133,11 +133,12 @@ export function overflowLock(p: Profile, mode: number = ModeId.Campaign) {
 }
 
 /** Sum the exact returns of the selection for review. */
-export function salvageTotal(items: Pick<Gear, 'tier' | 'region'>[]) {
+export function salvageTotal(items: Pick<Gear, 'tier' | 'region' | 'starter'>[]) {
   let crystals = 0,
     essence = 0;
   const materials: Record<number, number> = {};
   for (const item of items) {
+    if (item.starter) continue;
     const amount = salvageAmounts(item.tier);
     crystals += amount.crystals;
     essence += amount.essence;

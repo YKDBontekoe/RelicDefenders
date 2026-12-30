@@ -1,3 +1,4 @@
+import { Reconnecting } from '../reconnecting';
 import type { Snapshot, Player } from '../../../../packages/sim/types';
 import { useState } from 'preact/hooks';
 import { EnemyId } from '../../../../packages/content/ids';
@@ -65,7 +66,11 @@ export function Courtyard({ s, p }: PlayerView) {
                 <Art sheet="heroes" n={m.deck[m.active].classId} />
                 <span class="truncate">{m.name}</span>
                 {speaking.value.includes(m.id) && <Mic />}
-                {!m.connected && <small>Away</small>}
+                {!m.connected && (
+                  <small>
+                    <Reconnecting id={m.id} compact />
+                  </small>
+                )}
               </button>
             ))}
           </div>

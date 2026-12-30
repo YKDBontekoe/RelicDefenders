@@ -30,6 +30,11 @@ async function check() {
   const release = await (await get('/api/release')).json();
   if (release.build !== expected) throw Error('Waiting for build ' + expected);
   const files = await (await get('/release-manifest.json?build=' + expected)).json();
+  if (
+    process.env.RELIC_VERSION &&
+    (files.version !== process.env.RELIC_VERSION || release.version !== files.version)
+  )
+    throw Error('The public client and server must report the expected game version.');
   if (files.build !== expected || files.protocol !== release.protocol || files.content !== release.content)
     throw Error('The server and client do not match.');
   const html = await (await get('/')).text();

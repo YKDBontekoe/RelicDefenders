@@ -79,8 +79,9 @@ export async function fence(tx: Tx, market = false) {
  */
 export async function lockPlayers(tx: Tx, ids: string[]) {
   const keys = [...new Set(ids.map(parseId))];
+  const { id, code, name, cosmetics } = db.players;
   const rows = await tx
-    .select()
+    .select({ id, code, name, cosmetics })
     .from(db.players)
     .where(inArray(db.players.id, keys))
     .orderBy(asc(db.players.id))
@@ -138,7 +139,7 @@ export async function journal(
   await tx.insert(db.receipts).values({ ...common, revision: p.revision, details });
   await tx.insert(db.outbox).values({ ...common, id: randomUUID() });
 }
-type Player = typeof db.players.$inferSelect;
+type Player = Awaited<ReturnType<typeof lockPlayers>>[number];
 type Indexed = { id: string };
 const byOrder = <T extends Indexed>(values: T[], ids: string[]) => {
   const lookup = new Map(values.map((v) => [v.id, v]));

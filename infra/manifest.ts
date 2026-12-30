@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { protocol } from '../packages/contracts';
-import { revision } from '../scripts/revision';
+import { gameVersion, revision } from '../scripts/revision';
 
 // This release manifest lives next to the files it describes. Changing a static
 // asset can change the manifest independently of the gameplay revision.
@@ -19,6 +19,11 @@ const assets = readdirSync(path, { recursive: true, withFileTypes: true })
 if (!assets.some((asset) => asset.file === 'index.html')) throw Error('Missing built game.');
 writeFileSync(
   join(path, name),
-  JSON.stringify({ build: process.env.RELIC_BUILD || undefined, protocol, content: revision(), assets }) +
-    '\n',
+  JSON.stringify({
+    build: process.env.RELIC_BUILD || undefined,
+    version: gameVersion(),
+    protocol,
+    content: revision(),
+    assets,
+  }) + '\n',
 );

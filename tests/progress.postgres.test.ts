@@ -623,6 +623,37 @@ void test(
     await t.test('private shop, automatic salvage, bulk actions and reward storage', () =>
       exerciseEconomy(s, pool),
     );
+    await t.test('patch notes are claimed once across tabs, realms and a guest upgrade', async () => {
+      const guest = randomUUID(),
+        linked = randomUUID(),
+        second = randomUUID();
+      const player = await s.identify(guest),
+        other = await s.identify(second);
+      const bothRealms = () => Promise.all([self(player), self(player, 'seasonal')]);
+      const before = await bothRealms();
+      const events = await s.pendingEvents(1000);
+      for (const sequence of [0, -1, 1.5, 2_147_483_648])
+        await assert.rejects(s.claimPatch(guest, player, sequence), /Invalid patch/);
+      const claims = await Promise.all(Array.from({ length: 8 }, () => s.claimPatch(guest, player, 7)));
+      assert.deepEqual(
+        claims.sort((x, y) => x - y),
+        [0, 7, 7, 7, 7, 7, 7, 7],
+      );
+      assert.equal(await s.claimPatch(guest, player, 3), 7);
+      await assert.rejects(s.claimPatch(guest, other, 9), /account has changed/);
+      assert.equal(await s.claimPatch(second, other, 7), 0);
+      assert.equal(await s.link(guest, linked), player);
+      await assert.rejects(s.claimPatch(guest, player, 9), /account has changed/);
+      assert.equal(await s.claimPatch(linked, player, 7), 7);
+      assert.equal(await s.claimPatch(linked, player, 9), 7);
+      assert.equal(await s.claimPatch(linked, player, 8), 9);
+      assert.deepEqual(await bothRealms(), before);
+      assert.deepEqual(await s.pendingEvents(1000), events);
+      await assert.rejects(
+        pool.query('update players set last_patch = -1 where id = $1', [player]),
+        /player_last_patch_nonnegative/,
+      );
+    });
     await t.test(
       'the outbox publishes revision hints and cleans expired hints without removing receipts',
       async () => {

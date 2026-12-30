@@ -12,7 +12,7 @@ Add a member to the [action union](../packages/progression/types.ts), then regis
 
 The [schema](../packages/db/schema.ts) splits each profile across several tables. Follow [readProfile and writeProfiles](../packages/db/storage.ts) together when changing a field.
 
-- **Identity.** Better Auth manages login credentials and sessions. `player_identities` maps an authentication ID to a stable `players.id`. A partial unique index allows one active identity per player. The player row holds the public name, friend code and shared cosmetics.
+- **Identity.** Better Auth manages login credentials and sessions. `player_identities` maps an authentication ID to a stable `players.id`. A partial unique index allows one active identity per player. The player row holds the public name, friend code, shared cosmetics and last claimed patch sequence.
 - **Realm.** `realm_memberships` holds one revision and JSON state per owner and realm. The state contains the season, progression, home, recent records and ordered lists of instance IDs. Reads also combine discoveries across realms. Inventory, currencies and deck membership stay scoped to the selected realm.
 - **Instances.** `heroes` carries deck slots. `item_instances` holds gear and runes. An equipped item points to its hero and a socketed rune points to its gear. `companions` records the active hero, if any. Writes validate ownership, slot compatibility and unique attachment before replacing changed rows. A transfer removes conflicting locations on both sides before inserting either side, preserving instance IDs.
 - **Balances.** `balances` stores the four wallet currencies and indexed counts for eggs, materials and extracted effects. Reads cross-check those counts against the save. Writes require nonnegative safe integers and add each changed amount and resulting balance to `ledger_entries`. Keep the old profile intact until the writer calculates the differences.
@@ -22,6 +22,14 @@ The [schema](../packages/db/schema.ts) splits each profile across several tables
 [Account routes](../apps/server/auth-routes.ts) accept a username independently of the public player name. [The authentication handler](../apps/server/auth.ts) compares the form's guest-link intent with the current session. A missing guest cookie during an intended upgrade must stop registration. Signing in to an existing account from a guest through username or passkey also requires resolving the guest save first.
 
 The provider's linking callback calls `GameStore.link`. The game transaction takes the identity advisory lock, checks both mappings, marks the guest mapping converted and points the new login at the original player. The same completed link can be replayed. A conflicting mapping cannot replace a guest's progress. The callback deletes the old guest sessions after the mapping transaction. Even before deletion, `identify` rejects a converted mapping. Test the transition with [existing guest inventory](../tests/auth.test.ts) and a second browser profile.
+
+### Claim patch notes
+
+The [game route](../apps/server/routes/game.ts) accepts `POST /api/patch-notes` with the current player UUID and build ID in `{ player, build }`. The build must match the server's 40-character lowercase hexadecimal `RELIC_BUILD`. The server reads the sequence exclusively from `RELIC_PATCH`, a decimal integer from 1 through 2,147,483,647. Missing or invalid settings, stale builds and mismatched logins cannot advance the sequence.
+
+[GameStore.claimPatch](../packages/db/accounts.ts) locks the active login mapping and player together. It advances `players.last_patch` only for a newer release. The route returns the previous value in `{ seen }`. The [migration](../packages/db/migrations/0002_player_patch.sql) starts every player at zero. Both realms, all devices and an upgraded guest share this value. Claims leave profile revisions, receipts and the outbox unchanged.
+
+Only the first concurrent request receives a value below the current sequence. If its response is lost, the claim remains committed and a retry skips the automatic display. The [database tests](../tests/progress.postgres.test.ts) exercise competing requests, account changes and rollbacks to older releases.
 
 ## Write in a consistent order
 

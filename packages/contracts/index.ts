@@ -73,6 +73,8 @@ export interface Proposal {
  * publish the invitation in room listings.
  */
 export interface Party extends RoomInfo {
+  /** Remaining seat reservations at send time. Never included in public listings. */
+  reconnecting?: { id: string; remainingMs: number }[];
   /** Absent in normal play. Active missions have no close deadline. */
   maintenance?: { seconds?: number };
   /** Shared access only. Personal completion records stay in private profiles. */

@@ -1,3 +1,4 @@
+import { firstPatch } from './browser.chrome';
 /** Native Chrome touch events and layout emulation. This exercises the real
  * WebGPU client and server, but cannot characterize a phone's GPU or thermals. */
 import assert from 'node:assert/strict';
@@ -140,6 +141,7 @@ await scenario('Mobile', async (create, step) => {
   await tap('Class');
   await tap('Enter camp');
   await p.locator('.campnav').waitFor();
+  await firstPatch(p, () => tap('Close'));
   await shot('camp');
   await compactCamp(p);
   step('replaying a tier-five defense in the portrait Codex');

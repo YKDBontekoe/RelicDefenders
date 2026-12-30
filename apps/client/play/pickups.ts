@@ -65,20 +65,25 @@ export function pickupPreview(
 ) {
   return compareGear(profile, hero, mappedItem(profile, drop, difficulty));
 }
-export function compareGear(profile: Profile, hero: Pick<Hero, 'id' | 'weapon'>, gear: Gear) {
+export function compareGear(
+  profile: Profile,
+  hero: Pick<Hero, 'id' | 'weapon'>,
+  gear: Gear,
+  compareSlot = gear.slot === SlotId.MainHand ? hero.weapon : -1,
+) {
   const owned = profile.heroes.find((h) => h.id === hero.id);
   if (!owned) return;
   const slots = owned.gear.flatMap((id, slot) =>
     fits(gear, slot) ? [{ slot, worn: id ? profile.items.find((it) => it.id === id) : undefined }] : [],
   );
   const target =
-    gear.slot === SlotId.MainHand
-      ? slots.find((s) => s.slot === hero.weapon)
+    compareSlot >= 0
+      ? slots.find((s) => s.slot === compareSlot)
       : slots.sort((a, b) => (a.worn?.level ?? 0) - (b.worn?.level ?? 0))[0];
   if (!target) return;
   // Project the whole build so a replaced set piece, proficiency or socket
   // is reflected without copying unrelated account history or changing gear.
-  const projected = { ...owned, gear: owned.gear.slice() };
+  const projected = { ...owned, gear: owned.gear.map((id) => (id === gear.id ? null : id)) };
   projected.gear[target.slot] = gear.id;
   const before = buildHero(profile, owned);
   const items = profile.items.includes(gear) ? profile.items : [...profile.items, gear];

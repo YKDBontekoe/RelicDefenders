@@ -11,6 +11,8 @@ The production game is served from [relicdefenders.ykdbonte.dev](https://relicde
 
 For a new attempt dispatch the workflow again from the current `main`. A GitHub rerun is deliberately ineligible. A pushed change after dispatch makes a queued older commit ineligible at the head checks. Cancelling a job after the server has accepted it can leave an installation running. Check server status before starting another run.
 
+The deployment job generates the [display version and patch notes](CI.md#versioning-and-patch-notes) from the reviewed checkout. Public verification compares the version in the client manifest with the server and the expected CI version. The release gate continues to use the full commit ID and image digest. The additive player acknowledgment column is created during the usual database migration.
+
 ## Who can deploy
 
 - [deploy.yml](../.github/workflows/deploy.yml) uses manual `workflow_dispatch`. Pushes to `main` and pull requests run [quality.yml](../.github/workflows/quality.yml) with read-only repository access. The dispatch checks the repository ID, owner ID, actor ID, login, initiating and triggering actors, main branch and first attempt. The [GitHub context reference](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts) describes the two actors.

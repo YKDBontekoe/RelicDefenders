@@ -33,3 +33,13 @@ export function chromeOptions(): LaunchOptions {
     ],
   };
 }
+
+/** A fresh player on a numbered release sees its notes before navigating camp. */
+export async function firstPatch(page: Page, dismiss?: () => Promise<void>) {
+  if (!Number(process.env.RELIC_PATCH)) return;
+  const panel = page.getByRole('dialog', { name: 'Patch notes' });
+  await panel.getByRole('heading', { name: 'What’s new' }).waitFor();
+  if (dismiss) await dismiss();
+  else await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await panel.waitFor({ state: 'hidden' });
+}

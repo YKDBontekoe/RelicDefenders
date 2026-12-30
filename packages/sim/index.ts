@@ -3,7 +3,7 @@ import { validateContent, EnemyId } from '../content';
 import { submitAction } from './actions';
 import { type Member, type StepTiming, Arena, alive, inPlay, playerCount } from './arena';
 import { runEnemies } from './ai';
-import { runDefenses } from './defenses';
+import { runDefenses, upgradePreview } from './defenses';
 import { tickMap, tickZones } from './encounters';
 import { enqueue, readInput } from './input';
 import { canTalk } from './interactions';
@@ -211,6 +211,15 @@ export class Mission {
       if (row.to) row.to = detached(row.to);
       return row;
     });
+    return frame;
+  }
+  /** Attach build-menu projections only to frames sent to players. */
+  roomSnapshot(): Snapshot {
+    const frame = this.snapshot();
+    for (const structure of this.a.structures) {
+      const quote = upgradePreview(structure);
+      if (quote) (frame.upgrades ??= {})[structure.view.id] = quote;
+    }
     return frame;
   }
   /** Revalidate a live conversation immediately before a steward service runs. */

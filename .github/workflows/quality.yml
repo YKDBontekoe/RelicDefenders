@@ -60,7 +60,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: ./.github/actions/setup
+      - name: Generate the game version and patch notes
+        run: node scripts/quality/release.mjs
       - run: npm run build
       - run: node scripts/quality/suites.mjs unit
 
@@ -121,7 +124,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: ./.github/actions/setup
+      - name: Generate the game version and patch notes
+        run: node scripts/quality/release.mjs
       - run: npm run build
       - name: Run network integration tests
         env:
@@ -138,8 +144,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build --target game .
-      - run: docker build --target web .
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Generate the game version and patch notes
+        run: node scripts/quality/release.mjs
+      - name: Build and verify the numbered game image
+        run: |
+          docker build --target game --tag relic-ci:game --build-arg RELIC_BUILD --build-arg RELIC_VERSION --build-arg RELIC_PATCH --build-arg RELIC_NOTES .
+          docker run --rm --network none -i relic-ci:game node --input-type=module - --offline < infra/release/check.mjs
+          docker run --rm --network none relic-ci:game sh -ec '
+            for path in AGENTS.md docs/history patch-notes .git; do
+              if [ -e "$path" ]; then echo "Unexpected source in game image: $path"; exit 1; fi
+            done'
+      - run: docker build --target web --build-arg RELIC_BUILD --build-arg RELIC_VERSION --build-arg RELIC_PATCH --build-arg RELIC_NOTES .
 
   gate:
     name: Quality gate

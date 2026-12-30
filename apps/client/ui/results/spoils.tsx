@@ -16,7 +16,7 @@ import { ClearOut } from '../economy/clear';
 import { Goal } from '../economy/quote';
 import { SalvageReport } from './salvage';
 import type { RunRewards } from './rewards';
-import { localPlayer, inventoryItem, go } from '../../store';
+import { localPlayer, openInventory } from '../../store';
 import './spoils.css';
 
 function Materials({ rewards }: { rewards: RunRewards }) {
@@ -178,12 +178,7 @@ export function Spoils({ p, hero, rewards }: SpoilsProps) {
                 Clear out gear
               </Button>
             )}
-            <Button
-              onClick={() => {
-                if (item) inventoryItem.value = item.id;
-                go('inventory');
-              }}
-            >
+            <Button onClick={() => openInventory(item?.id)}>
               <Package />
               View inventory
               <ChevronRight />

@@ -1,3 +1,4 @@
+import { CompareDrop } from './deckComparison';
 import {
   countStats,
   possibleUpgrade,
@@ -80,6 +81,7 @@ export function EquipmentSummary({
         </div>
       </div>
       <div class="lootStats">
+        <CompareDrop p={profile} gear={gear} />
         {!report && (
           <div class="lootCompared">
             <b>{slots[slot]}</b> · All classes · Lv. 1+

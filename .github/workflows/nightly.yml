@@ -56,7 +56,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: ./.github/actions/setup
+      - name: Generate the game version and patch notes
+        run: node scripts/quality/release.mjs
       - run: npm run build
       - name: Exercise an eight-player raid
         env:
@@ -72,7 +75,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: ./.github/actions/setup
+      - name: Generate the game version and patch notes
+        run: node scripts/quality/release.mjs
       - run: npm run build
       - name: Trial the WebGPU browser scenarios with a software adapter
         env:

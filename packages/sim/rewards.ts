@@ -5,6 +5,7 @@ import {
   chestGrade,
   crownShards,
   economy,
+  dropId,
   killChance,
   roundedDropCount,
   senseEffects,
@@ -30,14 +31,6 @@ import { groundAt, type Point } from '../content/layout';
 import { clamp, dist2, HZ } from './move';
 import type { Drop, Loot, Reward } from './types';
 
-function rollId(a: Arena, n: number) {
-  // Rotate a unique run UUID suffix. A deterministic fixture can replay the
-  // same run with no access to wall-clock time or a platform UUID generator.
-  const text = a.config.runId.replaceAll('-', '');
-  if (!/^[a-f0-9]{32}$/i.test(text)) return a.config.runId + '-' + n.toString(36);
-  const suffix = ((parseInt(text.slice(24), 16) + n) >>> 0).toString(16).padStart(8, '0');
-  return a.config.runId.slice(0, -8) + suffix;
-}
 /**
  * Derive the samples for one recipient and event. Record the wave, region and eligible party at drop
  * time. Extra adds percentage points to the rarity bonus.
@@ -55,7 +48,7 @@ export function rollLoot(
   const serial = a.rewardId();
   const loot: Loot = {
     ...tags,
-    id: rollId(a, serial),
+    id: dropId(a.config.runId, serial),
     seed: a.streams.equipment(purpose, m.view.id, event ?? serial, index),
     secondarySeed: a.streams.secondary(purpose, m.view.id, event ?? serial, index),
     map: a.world.map,

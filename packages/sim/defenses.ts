@@ -1,6 +1,6 @@
 import { type CatalogTable, ClassId, DefenseId, RegionId } from '../content/ids';
 import { defenses, mortarDeadZone } from '../content';
-import type { Action, Tower } from './types';
+import type { Action, Tower, UpgradePreview } from './types';
 import {
   type Zone,
   type Arena,
@@ -147,7 +147,7 @@ function upgrade(a: Arena, m: Member, tower: Structure, c: Extract<BuildAction, 
   a.fx('summon', t, 1.4, 21, { element: t.element, owner: v.id });
   return null;
 }
-function evolve(tower: Structure, branch?: number) {
+function evolve(tower: Pick<Structure, 'view' | 'stats'>, branch?: number) {
   const t = tower.view;
   t.tier++;
   if (t.tier === 3) {
@@ -334,17 +334,62 @@ export function runDefenses(a: Arena) {
     else engage(a, structure, attack, damage, all, hazard, handler);
   }
 }
-function beginAttack(a: Arena, structure: Structure) {
-  const t = structure.view,
-    spec = defenses[t.kind];
-  const stats = structure.stats;
-  const cooled = a.world.map === RegionId.BrasswaterMill && !(a.world.state & 1) && !!spec.cooledByMill;
+type Ratings = Pick<Structure, 'view' | 'stats'>;
+function attackInterval({ view: t, stats }: Ratings, cooled: boolean) {
   const speed =
     bonus(stats, 'towerSpeed') *
     (cooled ? 1.35 : 1) *
     (t.tier >= 4 ? 1.21 : 1) *
     (t.evolution === 1 ? 1.65 : 1);
-  const interval = spec.interval / speed;
+  return defenses[t.kind].interval / speed;
+}
+function basePower({ view: t, stats }: Ratings) {
+  return defenses[t.kind].damage * bonus(stats, 'towerDamage') * [0, 1, 1.42, 1.69, 2.1, 2.55][t.tier];
+}
+function impactFactor(stats: Structure['stats']) {
+  return 1 + 0.12 * Math.min(4, stats.pierce ?? 0) + 0.17 * Math.min(4, stats.multishot ?? 0);
+}
+function ratings(tower: Ratings) {
+  const { kind, range, maxHp, branch, evolution } = tower.view;
+  const handler = activations[kind];
+  let power = basePower(tower);
+  // Service pulses use the normal elemental cap. Combat hits use applyDamage's tighter cap.
+  if (handler === service) power *= bonus(tower.stats, 'elemental');
+  else {
+    if (handler !== shootVolley) power *= impactFactor(tower.stats);
+    // Quote the Decoy's recurring pulse, separate from its blast on destruction.
+    if (handler === decoy) power *= branch === 0 || evolution === 2 || evolution === 3 ? 0.45 : 0;
+    power *= bonus(tower.stats, 'elemental', 0.3, 5);
+  }
+  return Object.freeze({ power, ticks: Math.max(3, Math.round(attackInterval(tower, false))), range, maxHp });
+}
+
+// Permanent stats are fixed at placement and change only on upgrade. Reuse
+// immutable public values across frames without exposing the builder's gear.
+const previews = new WeakMap<Structure, UpgradePreview>();
+/** Quote each next tier without changing the tower. Temporary and max-tier defenses have no quote. */
+export function upgradePreview(tower: Structure) {
+  const { tier, temporary } = tower.view;
+  if (temporary || tier >= 5) return;
+  const prior = previews.get(tower);
+  if (prior?.tier === tier) return prior;
+  const count = tier === 2 ? 2 : tier === 4 ? 4 : 1;
+  const choices = Array.from({ length: count }, (_, branch) => {
+    const next = { view: { ...tower.view }, stats: { ...tower.stats } };
+    evolve(next, branch);
+    return ratings(next);
+  });
+  const result = Object.freeze({ tier, current: ratings(tower), choices: Object.freeze(choices) });
+  previews.set(tower, result);
+  return result;
+}
+
+function beginAttack(a: Arena, structure: Structure) {
+  const t = structure.view,
+    spec = defenses[t.kind];
+  const stats = structure.stats;
+  const cooled = a.world.map === RegionId.BrasswaterMill && !(a.world.state & 1) && !!spec.cooledByMill;
+  const interval = attackInterval(structure, cooled);
   const delay = Math.max(3, Math.round(interval / (structure.boost ? 1.4 : 1)));
   structure.due = a.tick + delay;
   const origin = at(t, t.surface === 'ground' ? 1 : t.surface === 'ceiling' ? -0.25 : 0);
@@ -370,10 +415,8 @@ function beginAttack(a: Arena, structure: Structure) {
   return attack;
 }
 function attackPower(a: Arena, structure: Structure, attack: Attack) {
-  const t = structure.view,
-    spec = defenses[t.kind],
-    stats = attack.stats;
-  let damage = spec.damage * bonus(stats, 'towerDamage') * [0, 1, 1.42, 1.69, 2.1, 2.55][t.tier];
+  const t = structure.view;
+  let damage = basePower(structure);
   attack.rally = rallyAt(a, t, 0.18);
   if (attack.rally) damage *= 1 + attack.rally.bonus;
   return damage;
@@ -400,8 +443,7 @@ function engage(
   }
   const target = all[0];
   t.aim = toward(t, target.view);
-  if (handler !== shootVolley)
-    damage *= 1 + 0.12 * Math.min(4, stats.pierce ?? 0) + 0.17 * Math.min(4, stats.multishot ?? 0);
+  if (handler !== shootVolley) damage *= impactFactor(stats);
   if (t.evolution === 2) chain(a, attack, target, damage * 0.74, 3, 7, 1);
   handler(a, structure, attack, damage, all);
 }

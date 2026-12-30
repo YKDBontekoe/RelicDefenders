@@ -1,0 +1,2 @@
+ALTER TABLE "players" ADD COLUMN "last_patch" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "players" ADD CONSTRAINT "player_last_patch_nonnegative" CHECK ("players"."last_patch" >= 0);

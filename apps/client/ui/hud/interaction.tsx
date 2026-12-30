@@ -1,3 +1,4 @@
+import { UpgradeStats, upgradeEffect } from './upgrade';
 import { useEffect } from 'preact/hooks';
 import { Dialog } from '../common/dialog';
 import type { Context } from './context';
@@ -133,11 +134,17 @@ export function Evolution() {
     <>
       {target && (
         <Dialog title={'Level ' + (target.tier + 1) + ' · ' + defenses[target.kind].name}>
-          <p>Choose an evolution. Spend {improveCost(target)} mana.</p>
+          <p>
+            {target.tier === 2 ? 'Choose a specialization' : 'Choose an evolution'} ·{' '}
+            {snap.value?.phase === 'fortress' ? 'Free' : improveCost(target) + ' mana'} · Full repair
+          </p>
           {upgrades(target).map((name, i) => (
-            <Button onClick={() => branch(i)}>
-              <kbd>{key(slotKeys[i])}</kbd>
-              {name}
+            <Button class="upgradeChoice" onClick={() => branch(i)}>
+              <span>
+                <kbd>{key(slotKeys[i])}</kbd> {name}
+                <small class="honey">{upgradeEffect(target, i)}</small>
+              </span>
+              <UpgradeStats tower={target} quote={snap.value?.upgrades?.[target.id]} branch={i} />
             </Button>
           ))}
           <Button data-pad-dismiss="" onClick={cancel}>
