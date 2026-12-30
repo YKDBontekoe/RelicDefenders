@@ -73,6 +73,15 @@ export const handling = {
   slideKeep: 0.965,
   slideTurn: 0.07,
   slideTicks: 17,
+  /** A slide trades height for speed. It gains downhill up to a limit, loses speed uphill. */
+  slopePull: 24,
+  slopeFast: 16.5,
+  slopeSlow: 9,
+  /** Ticks a slide lasts beyond the end of a descent, while the stick is held. */
+  slopeTicks: 7,
+  /** Gravity in metres per second squared. A quicker fall keeps the jump height but lands with weight. */
+  rise: 24,
+  fall: 30,
   /** How long a jump, dodge or slide pressed too soon waits for its chance. */
   early: 5,
 };
@@ -151,7 +160,7 @@ function translate(
     if (b.y + 0.01 >= top || (b.grounded && top <= b.y + 0.48)) continue;
     if (b.grounded && top - b.y < 1 && acrossSeam(b, scene, s)) continue;
     const rise = top - b.y;
-    if (mantle && rise <= 1.05 && b.vy > -5 && b.y + standing > s.y + 1) {
+    if (mantle && rise <= 1.05 && b.vy > -5.6 && b.y + standing > s.y + 1) {
       b.y = top;
       b.vy = 0;
       b.grounded = true;
@@ -293,6 +302,25 @@ function steerSlide(b: Body, dx: number, dz: number) {
   b.vz = vz * Math.cos(turn) - vx * Math.sin(turn);
 }
 
+/** Trade height for speed on a slope. Ledges and curbs are too abrupt to count. */
+function slopeSlide(b: Body, x: number, y: number, z: number, held: boolean) {
+  const pace = Math.hypot(b.vx, b.vz);
+  const run = Math.hypot(b.x - x, b.z - z);
+  const drop = y - b.y;
+  if (pace < 0.01 || run < 0.05 || Math.abs(drop) < run * 0.06 || Math.abs(drop) > run * 0.9) return;
+  // Downhill, give back what the slide just lost to friction.
+  const start = drop > 0 ? pace / handling.slideKeep : pace;
+  const goal = Math.sqrt(Math.max(0, start * start + 2 * handling.slopePull * drop));
+  // The limits only stop further change. Neither may shove a slide faster or slower by itself.
+  const next =
+    drop > 0
+      ? Math.max(pace, Math.min(goal, handling.slopeFast))
+      : Math.min(pace, Math.max(goal, handling.slopeSlow));
+  b.vx *= next / pace;
+  b.vz *= next / pace;
+  if (drop > 0 && held) b.slideTicks = Math.max(b.slideTicks, handling.slopeTicks);
+}
+
 /** Steer on foot or in the air. Speed above the normal pace fades instead of vanishing. */
 function steer(b: Body, dx: number, dz: number, speed: number, aim: boolean) {
   const moving = dx !== 0 || dz !== 0;
@@ -307,6 +335,19 @@ function steer(b: Body, dx: number, dz: number, speed: number, aim: boolean) {
   }
   b.vx += (dx * speed - b.vx) * response;
   b.vz += (dz * speed - b.vz) * response;
+}
+
+/** Apply one tick of gravity. */
+function weigh(vy: number) {
+  return Math.max(-36, vy - (vy > 0 ? handling.rise : handling.fall) / HZ);
+}
+
+/** Carry the body through the scene for one tick and settle it on the floor. */
+function advance(b: Body, frame: Input, scene: Layout, objects?: MovementObjects) {
+  const { x, y, z, grounded } = b;
+  const solids = slideBody(b, scene, b.vx / HZ, b.vz / HZ, !!frame.jump, objects);
+  vertical(b, scene, solids);
+  if (b.slideTicks && grounded && b.grounded) slopeSlide(b, x, y, z, frame.x !== 0 || frame.z !== 0);
 }
 
 /**
@@ -410,7 +451,7 @@ export function move(
       used = active;
     }
   }
-  b.vy = Math.max(-36, b.vy - 24 / HZ);
+  b.vy = weigh(b.vy);
   if (active === 'glide' && !b.grounded) {
     b.vy = Math.max(-1.9, b.vy);
     used = active;
@@ -425,7 +466,6 @@ export function move(
     b.vx = dx * speed * 1.45;
     b.vz = dz * speed * 1.45;
   }
-  const solids = slideBody(b, scene, b.vx / HZ, b.vz / HZ, !!frame.jump, objects);
-  vertical(b, scene, solids);
+  advance(b, frame, scene, objects);
   return used;
 }

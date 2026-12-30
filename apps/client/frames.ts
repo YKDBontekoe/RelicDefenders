@@ -5,6 +5,7 @@ import { displayBuild, fail, graphics, liveFPS, me, orbit, page, party, profile,
 import { camera, controlsFrame, consumeView } from './play/controls';
 import { clearLabels, drawLabels, ratedDrops } from './play/labels';
 import { renderState } from './play/prediction';
+import { movementSounds } from './play/sound';
 import { menuRealms } from './play/realms';
 import { settings } from './settings';
 import { type Renderer, type View } from './render/core/api';
@@ -63,6 +64,7 @@ function draw(dt: number, time: number) {
   if (s && mission) {
     const info = party.peek()?.home;
     const frame = renderState(s, dt, camera.yaw, camera.pitch, motion, time);
+    if (screen === 'play') movementSounds(frame, dt);
     const drops = ratedDrops(s);
     const missionView: View = {
       mode: 'mission',

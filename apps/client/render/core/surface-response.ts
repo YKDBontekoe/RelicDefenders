@@ -474,3 +474,16 @@ export function displace(
     }
   }
 }
+
+/** A low cloud of the ground's own dust, for boots that drag rather than strike. */
+export function scuff(pass: CombatBudget, hit: Contact, id: number, k: number, r: number, heading: number) {
+  if (!hit.supported || pass.quiet || k >= 0.98) return;
+  const { point: p, type } = hit;
+  const grow = 0.4 + 0.6 * Math.sqrt(k);
+  const fade = pass.strength * ease(k * 9) * (1 - k);
+  for (let i = 0; i < (pass.detailed ? 3 : 1); i++) {
+    const a = heading + (noise(id, i + 80) - 0.5) * 2.1;
+    const at = polar(pass, p, a, r * (0.2 + 0.7 * k + 0.24 * i), r * (0.12 + 0.36 * k));
+    puff(pass, at, r * grow * (0.62 - 0.11 * i), surfaces[type].dust, fade);
+  }
+}

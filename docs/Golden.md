@@ -31,6 +31,10 @@ The six creation fixtures now include a zero Crown Shard balance and the first e
 
 Heroes now [carry speed](Simulation.md#movement-handling) out of stops, slides and dodges. Compared with `67e19ae`, only the complete Indoor siege changed. Its first difference is sample 608, where the hero released the stick and coasted instead of stopping. The aim and hit positions follow from that. The scripted siege still ends in victory. Both of its digests in the [effects list](../tests/golden.effects.hashes.json) were recorded again. Every other trace is unchanged.
 
+## Quicker falls and downhill slides
+
+Heroes now [fall faster than they rise](Simulation.md#movement-handling) and slides follow slopes. Compared with `1a80abc`, five Campaign openings (1, 2, 3, 4 and 6), Indoor siege opening 1 and the complete Indoor siege changed. In each one the first difference is the height and vertical speed of a hero walking off a ledge. Their digests in the protocol 8 and [effects](../tests/golden.effects.hashes.json) lists were recorded again. Every other trace is unchanged.
+
 ## Inspecting a difference
 
 The [digest list](../tests/golden.hashes.json) starts at revision `445bb96`. Each scenario streams JSON arrays followed by a newline into SHA-256. Serialize in the original order, before the next step can mutate a view. Changing field order can change a digest even if the numeric values are equal.
