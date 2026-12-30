@@ -702,9 +702,13 @@ export class Siege extends Room {
     if (elapsed >= 0 && elapsed < 1000) return;
     this.timedAt = now;
     if (this.phaseEnded || this.transitioning || this.last?.paused) return;
-    const place = this.host.config.mode === ModeId.Headquarters ? 'headquarters' : 'missions';
-    for (const [id, m] of this.members)
-      if (m.client && now - m.stirred < idleAfterMs) this.game.playtime?.add(id, place, elapsed, now);
+    const { mode } = this.host.config;
+    const { map } = this.sim.status;
+    for (const { id, deck, active } of this.last?.players ?? []) {
+      const m = this.members.get(id);
+      if (m?.client && now - m.stirred < idleAfterMs)
+        this.game.playtime?.add(id, { mode, map, hero: deck[active]?.classId ?? -1 }, elapsed, now);
+    }
   }
   updateMaintenance(now = Date.now()) {
     if (this.disposed) return;

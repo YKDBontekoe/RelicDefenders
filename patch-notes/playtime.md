@@ -1,1 +1,1 @@
-See your total playtime and everyone’s combined time, with the last 14 days, under Account → View playtime. Earlier missions count their combat time.
+Open Playtime from camp or Account for your hours, streak, favorite battlegrounds and heroes, plus the beacons all defenders light together.

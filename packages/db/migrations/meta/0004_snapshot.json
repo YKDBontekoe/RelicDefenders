@@ -1,5 +1,5 @@
 {
-  "id": "9df8c964-23f8-4d24-94c0-da85eff3734f",
+  "id": "e239f732-6056-4f66-8c81-8293a313e4d3",
   "prevId": "4d887ad8-6486-47e2-bf79-915e8b0abb3d",
   "version": "7",
   "dialect": "postgresql",
@@ -1475,38 +1475,32 @@
           "primaryKey": false,
           "notNull": true
         },
-        "missions": {
-          "name": "missions",
+        "mode": {
+          "name": "mode",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
         },
-        "headquarters": {
-          "name": "headquarters",
+        "map": {
+          "name": "map",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
+        },
+        "hero": {
+          "name": "hero",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seconds": {
+          "name": "seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
         }
       },
-      "indexes": {
-        "playtime_day": {
-          "name": "playtime_day",
-          "columns": [
-            {
-              "expression": "day",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "playtime_owner_players_id_fk": {
           "name": "playtime_owner_players_id_fk",
@@ -1523,20 +1517,23 @@
         }
       },
       "compositePrimaryKeys": {
-        "playtime_owner_day_pk": {
-          "name": "playtime_owner_day_pk",
+        "playtime_owner_day_mode_map_hero_pk": {
+          "name": "playtime_owner_day_mode_map_hero_pk",
           "columns": [
             "owner",
-            "day"
+            "day",
+            "mode",
+            "map",
+            "hero"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "playtime_nonnegative": {
-          "name": "playtime_nonnegative",
-          "value": "\"playtime\".\"missions\" >= 0 and \"playtime\".\"headquarters\" >= 0"
+        "playtime_seconds": {
+          "name": "playtime_seconds",
+          "value": "\"playtime\".\"seconds\" > 0"
         }
       },
       "isRLSEnabled": false

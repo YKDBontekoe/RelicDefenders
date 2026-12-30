@@ -455,8 +455,9 @@ export const dailyScores = pgTable(
   ],
 );
 /**
- * Seconds a player spent in rooms, per UTC day and across both realms. Lifetime totals are sums, so
- * keep every row.
+ * Seconds a player spent in rooms, per UTC day, activity, battlefield and hero class across both
+ * realms. Class −1 marks time from before classes were recorded. Lifetime totals are sums, so keep
+ * every row.
  */
 export const playtime = pgTable(
   'playtime',
@@ -465,12 +466,13 @@ export const playtime = pgTable(
       .notNull()
       .references(() => players.id),
     day: integer('day').notNull(),
-    missions: integer('missions').default(0).notNull(),
-    headquarters: integer('headquarters').default(0).notNull(),
+    mode: integer('mode').notNull(),
+    map: integer('map').notNull(),
+    hero: integer('hero').notNull(),
+    seconds: integer('seconds').notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.owner, t.day] }),
-    index('playtime_day').on(t.day),
-    check('playtime_nonnegative', sql`${t.missions} >= 0 and ${t.headquarters} >= 0`),
+    primaryKey({ columns: [t.owner, t.day, t.mode, t.map, t.hero] }),
+    check('playtime_seconds', sql`${t.seconds} > 0`),
   ],
 );

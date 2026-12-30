@@ -76,9 +76,9 @@ Transient failures retry. A permanent application error pauses that player's que
 
 ### Count playtime
 
-[Rooms](../apps/server/rooms.ts) credit each connected, active seat about once a second. The [playtime log](../apps/server/playtime.ts) keeps those milliseconds in memory and adds whole seconds to `playtime` in one statement per minute, and again at shutdown. Each player has one row per UTC day across both realms. Lifetime totals are sums, so maintenance keeps every row. Playtime sits outside the reward transaction and has no receipt. A crash can lose the last minute, and a commit whose reply was lost can count a minute twice. Never use it to grant anything.
+[Rooms](../apps/server/rooms.ts) credit each connected, active seat about once a second. The [playtime log](../apps/server/playtime.ts) keeps that time in memory and adds whole seconds to `playtime` in one statement per minute, and again at shutdown. A row covers one player, UTC day, activity, battlefield and hero class across both realms. Lifetime totals are sums, so maintenance keeps every row. Playtime sits outside the reward transaction and has no receipt. A crash can lose the last minute, and a commit whose reply was lost can count a minute twice. Never use it to grant anything.
 
-`GET /api/playtime` takes no parameters. It returns the session player's own totals with [community sums](../packages/db/playtime.ts), cached for a minute, and exposes no names or IDs. The [migration](../packages/db/migrations/0004_playtime.sql) credits each earlier run with the combat time in its last checkpoint. Preparation and Headquarters time was never recorded before it. Check these rules with [the database suite](../tests/playtime.postgres.test.ts).
+`GET /api/playtime` takes no parameters. It returns the session player's own totals with [community sums](../packages/db/playtime.ts), cached for a minute, and exposes no names or IDs. The [migration](../packages/db/migrations/0004_playtime.sql) credits each earlier run with the combat time in its last checkpoint, under class −1 because the hero was not saved. Preparation and Headquarters time was never recorded before it. Check these rules with [the database suite](../tests/playtime.postgres.test.ts).
 
 ## Deliver the change
 

@@ -11,15 +11,16 @@ export const idleAfterMs = 5 * minute;
 export const stirs = (input: Input) =>
   !!(input.x || input.z || input.jump || input.dodge || input.fire || input.alt || input.interact);
 
+type Place = Pick<PlayedTime, 'mode' | 'map' | 'hero'>;
 type Store = Pick<GameStore, 'addPlaytime' | 'ownPlaytime' | 'sharedPlaytime'>;
 
 /**
- * Collects milliseconds from every room and writes whole seconds once a minute in a single
+ * Collects time from every room and writes whole seconds once a minute in a single
  * statement. A crash loses at most the last minute. A failed write is kept for the next attempt, so
  * a commit whose reply was lost can count that minute twice. No reward depends on these totals.
  */
 export class PlaytimeLog {
-  /** Milliseconds not yet written, by owner and UTC day. */
+  /** Fractional seconds not yet written, by owner, UTC day and place. */
   private entries = new Map<string, PlayedTime>();
   private worker?: Promise<void>;
   private timer?: NodeJS.Timeout;
@@ -35,13 +36,14 @@ export class PlaytimeLog {
     await this.flush();
   }
   /** A stalled loop may report a long gap. Credit only a few seconds of it. */
-  add(owner: string, place: 'missions' | 'headquarters', ms: number, now = Date.now()) {
+  add(owner: string, place: Place, ms: number, now = Date.now()) {
     if (!(ms > 0)) return;
+    const { mode, map, hero } = place;
     const day = Math.floor(now / dayMs);
-    const key = owner + '/' + day;
+    const key = [owner, day, mode, map, hero].join('/');
     let entry = this.entries.get(key);
-    if (!entry) this.entries.set(key, (entry = { owner, day, missions: 0, headquarters: 0 }));
-    entry[place] += Math.min(ms, 5000);
+    if (!entry) this.entries.set(key, (entry = { owner, day, mode, map, hero, seconds: 0 }));
+    entry.seconds += Math.min(ms, 5000) / 1000;
   }
   flush() {
     this.worker ??= this.write().finally(() => {
@@ -54,9 +56,8 @@ export class PlaytimeLog {
     this.entries = new Map();
     const batch: PlayedTime[] = [];
     for (const entry of taken.values()) {
-      const missions = Math.floor(entry.missions / 1000),
-        headquarters = Math.floor(entry.headquarters / 1000);
-      if (missions || headquarters) batch.push({ ...entry, missions, headquarters });
+      const seconds = Math.floor(entry.seconds);
+      if (seconds) batch.push({ ...entry, seconds });
     }
     let saved = true;
     try {
@@ -67,15 +68,11 @@ export class PlaytimeLog {
     }
     const today = Math.floor(Date.now() / dayMs);
     for (const [key, entry] of taken) {
-      const rest = saved
-        ? { missions: entry.missions % 1000, headquarters: entry.headquarters % 1000 }
-        : { missions: entry.missions, headquarters: entry.headquarters };
+      const seconds = saved ? entry.seconds % 1 : entry.seconds;
       // Rooms may have added more while the statement ran.
       const current = this.entries.get(key);
-      if (current) {
-        current.missions += rest.missions;
-        current.headquarters += rest.headquarters;
-      } else if (!saved || entry.day === today) this.entries.set(key, { ...entry, ...rest });
+      if (current) current.seconds += seconds;
+      else if (!saved || entry.day === today) this.entries.set(key, { ...entry, seconds });
     }
   }
   /** The shared scan runs at most once a minute, however many players open the screen. */

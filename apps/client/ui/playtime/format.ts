@@ -16,3 +16,10 @@ export function dayLabel(day: number, today: number) {
     timeZone: 'UTC',
   });
 }
+/** One decimal below ten percent, so a small part of a large total still reads as something. */
+export function share(part: number, whole: number) {
+  if (!part || !whole) return '0%';
+  const percent = (part / whole) * 100;
+  if (percent < 0.1) return 'Under 0.1%';
+  return (percent < 10 ? Math.floor(percent * 10) / 10 : Math.floor(percent)) + '%';
+}

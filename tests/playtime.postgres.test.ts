@@ -36,32 +36,53 @@ void test('playtime in PostgreSQL', { skip: !process.env.TEST_DATABASE_URL }, as
 
   await t.test('starts empty', async () => {
     const own = await s.ownPlaytime(mira, today);
-    assert.deepEqual([own.missions, own.headquarters, own.days.length], [0, 0, 14]);
+    assert.deepEqual(
+      [own.seconds, own.days.length, own.first, own.streak, own.classes.length],
+      [0, 84, undefined, 0, 6],
+    );
     assert.equal((await s.sharedPlaytime(today)).players, 0);
   });
-  await t.test('adds concurrent batches and keeps lifetime totals beyond the chart', async () => {
-    const row = (owner: string, missions: number, headquarters = 0, day = today) => ({
+  await t.test('adds concurrent batches and sums them by day, place and hero', async () => {
+    const row = (owner: string, seconds: number, change = {}) => ({
       owner,
-      day,
-      missions,
-      headquarters,
+      day: today,
+      mode: 0,
+      map: 0,
+      hero: 2,
+      seconds,
+      ...change,
     });
     await Promise.all([
-      s.addPlaytime([row(mira, 60, 5), row(bram, 30)]),
+      s.addPlaytime([row(mira, 60), row(mira, 5, { mode: 7, map: 10 }), row(bram, 30)]),
       s.addPlaytime([row(bram, 30), row(mira, 40)]),
     ]);
-    await s.addPlaytime([row(mira, 1000, 0, today - 20), row(mira, 7, 0, today - 13)]);
+    await s.addPlaytime([
+      row(mira, 1000, { day: today - 200, hero: -1 }),
+      row(mira, 7, { day: today - 1, mode: 2, map: 4, hero: 0 }),
+      row(bram, 9, { day: today - 30, hero: 0 }),
+    ]);
     const own = await s.ownPlaytime(mira, today);
-    assert.deepEqual([own.missions, own.headquarters], [1107, 5]);
-    assert.deepEqual([own.days[0], own.days[13]], [7, 105]);
+    assert.deepEqual([own.seconds, own.first, own.activeDays, own.streak], [1112, today - 200, 3, 2]);
+    assert.deepEqual(own.longest, { day: today - 200, seconds: 1000 });
+    assert.deepEqual(own.days.slice(-3), [0, 7, 105]);
+    assert.deepEqual(own.classes, [7, 0, 105, 0, 0, 0]);
+    assert.deepEqual(own.places, [
+      { mode: 0, map: 0, seconds: 1100 },
+      { mode: 2, map: 4, seconds: 7 },
+      { mode: 7, map: 10, seconds: 5 },
+    ]);
+    // A streak survives until a whole day has passed without playing.
+    assert.equal((await s.ownPlaytime(mira, today + 1)).streak, 2);
+    assert.equal((await s.ownPlaytime(mira, today + 2)).streak, 0);
     const shared = await s.sharedPlaytime(today);
-    assert.deepEqual([shared.missions, shared.headquarters, shared.players], [1167, 5, 2]);
-    assert.equal(shared.days[13], 165);
+    assert.deepEqual([shared.seconds, shared.players, shared.activeThisWeek], [1181, 2, 2]);
+    assert.equal(shared.days.at(-1), 165);
+    assert.equal((await s.sharedPlaytime(today + 7)).activeThisWeek, 0);
     assert.equal(JSON.stringify(shared).includes(mira), false);
   });
   await t.test('the migration credits each earlier run once with its longest combat time', async () => {
     const profile = await s.profile(bram, 'eternal');
-    const config = { ...reward(profile).config, runId: randomUUID() };
+    const config = { ...reward(profile).config, runId: randomUUID(), mode: 0, map: 1 };
     const settle = (key: string, seconds: number, change = {}) =>
       s.settle(
         bram,
@@ -70,7 +91,7 @@ void test('playtime in PostgreSQL', { skip: !process.env.TEST_DATABASE_URL }, as
       );
     await settle('wave-1', 100);
     await settle('wave-2', 250);
-    await settle('victory', 40, { runId: randomUUID() });
+    await settle('victory', 40, { runId: randomUUID(), map: 3 });
     await pool.query('truncate playtime');
     const sql = await readFile(
       new URL('../packages/db/migrations/0004_playtime.sql', import.meta.url),
@@ -78,6 +99,10 @@ void test('playtime in PostgreSQL', { skip: !process.env.TEST_DATABASE_URL }, as
     );
     await pool.query(sql.split('--> statement-breakpoint').at(-1)!);
     const own = await s.ownPlaytime(bram, today);
-    assert.deepEqual([own.missions, own.headquarters, own.days[13]], [290, 0, 290]);
+    assert.deepEqual(own.places, [
+      { mode: 0, map: 1, seconds: 250 },
+      { mode: 0, map: 3, seconds: 40 },
+    ]);
+    assert.deepEqual([own.seconds, own.days.at(-1), Math.max(...own.classes)], [290, 290, 0]);
   });
 });

@@ -82,7 +82,7 @@ function harness(t: TestContext, mode = 7, save?: (id: string, r: Reward) => Pro
   let step!: (tick: number) => void;
   let stops = 0;
   const maintenance = { draining: false, writing: false };
-  const played: { id: string; place: string; ms: number }[] = [];
+  const played: { id: string; mode: number; map: number; hero: number; ms: number }[] = [];
   const room = new Siege(
     {
       store,
@@ -90,7 +90,7 @@ function harness(t: TestContext, mode = 7, save?: (id: string, r: Reward) => Pro
       authenticate: async () => ({ authId: 'guest', playerId: a.id }),
       draining: () => maintenance.draining,
       writing: () => maintenance.writing,
-      playtime: { add: (id, place, ms) => played.push({ id, place, ms }) },
+      playtime: { add: (id, place, ms) => played.push({ id, ...place, ms }) },
     },
     (run) => {
       step = run;
@@ -1346,15 +1346,17 @@ void test('playtime counts active connected seats and skips pauses, idling and h
   t.mock.method(Date, 'now', () => now);
   const { a, b, room, join, action, send, tick, played } = harness(t, 0);
   const solo = await join(a);
-  let n = 0;
+  tick(2);
+  let n = 2;
+  const hero = (p: Profile) => p.heroes[0].classId;
   const pass = (ms: number) => {
     played.length = 0;
     now += ms;
     tick(++n);
     tick(++n);
-    return played.map((entry) => [entry.id, entry.place, entry.ms]);
+    return played.map((entry) => [entry.id, entry.mode, entry.map, entry.hero, entry.ms]);
   };
-  assert.deepEqual(pass(1000), [[a.id, 'missions', 1000]]);
+  assert.deepEqual(pass(1000), [[a.id, 0, 0, hero(a), 1000]]);
   assert.deepEqual(pass(400), []);
   action(solo, { type: 'ready', wave: 1, choice: true });
   for (let i = 0; i < 6; i++) tick(++n);
@@ -1364,8 +1366,8 @@ void test('playtime counts active connected seats and skips pauses, idling and h
   const other = await join(b);
   pass(1000);
   assert.deepEqual(pass(1000), [
-    [a.id, 'missions', 1000],
-    [b.id, 'missions', 1000],
+    [a.id, 0, 0, hero(a), 1000],
+    [b.id, 0, 0, hero(b), 1000],
   ]);
   const still = { x: 0, z: 0, yaw: 1, pitch: 0 };
   send(other, 'i', { ...still, seq: 1 });
@@ -1373,7 +1375,7 @@ void test('playtime counts active connected seats and skips pauses, idling and h
   send(other, 'i', { ...still, seq: 2 });
   assert.deepEqual(pass(1000), []);
   send(other, 'i', { ...still, yaw: 1.2, seq: 3 });
-  assert.deepEqual(pass(1000), [[b.id, 'missions', 1000]]);
+  assert.deepEqual(pass(1000), [[b.id, 0, 0, hero(b), 1000]]);
   room.onLeave(other.client, 1006);
   assert.deepEqual(pass(1000), []);
 });

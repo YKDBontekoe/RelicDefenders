@@ -2,9 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { PlayedTime } from '../packages/db';
 import { PlaytimeLog, stirs } from '../apps/server/playtime';
-import { dayLabel, playedTime } from '../apps/client/ui/playtime/format';
+import { dayLabel, playedTime, share } from '../apps/client/ui/playtime/format';
+import { activities, battlegrounds, calendar } from '../apps/client/ui/playtime/places';
+import { beaconFor, titleFor } from '../apps/client/ui/playtime/ranks';
 
-const none = { missions: 0, headquarters: 0, days: [] };
+const none = { seconds: 0, days: [], activeDays: 0, streak: 0, places: [], classes: [] };
+const siege = { mode: 0, map: 3, hero: 2 };
+const home = { mode: 7, map: 10, hero: 2 };
 function harness() {
   const batches: PlayedTime[][] = [];
   const hooks: { save?: () => Promise<void> } = {};
@@ -17,7 +21,7 @@ function harness() {
     ownPlaytime: async () => none,
     sharedPlaytime: async () => {
       scans++;
-      return { ...none, players: 1 };
+      return { ...none, players: 1, activeThisWeek: 1 };
     },
   });
   return { playtime, batches, hooks, scans: () => scans };
@@ -26,45 +30,45 @@ function harness() {
 void test('playtime writes whole seconds and carries the remainder', async () => {
   const { playtime, batches } = harness();
   const day = Math.floor(Date.now() / 86400000);
-  playtime.add('a', 'missions', 1700);
-  playtime.add('a', 'headquarters', 900);
-  playtime.add('b', 'headquarters', 2000);
-  playtime.add('b', 'missions', -5);
+  playtime.add('a', siege, 1700);
+  playtime.add('a', home, 900);
+  playtime.add('b', home, 2000);
+  playtime.add('b', siege, -5);
   await playtime.flush();
   assert.deepEqual(batches[0], [
-    { owner: 'a', day, missions: 1, headquarters: 0 },
-    { owner: 'b', day, missions: 0, headquarters: 2 },
+    { owner: 'a', day, ...siege, seconds: 1 },
+    { owner: 'b', day, ...home, seconds: 2 },
   ]);
   await playtime.flush();
   assert.equal(batches.length, 1);
-  playtime.add('a', 'missions', 300);
+  playtime.add('a', siege, 300);
   await playtime.close();
-  assert.deepEqual(batches[1], [{ owner: 'a', day, missions: 1, headquarters: 0 }]);
+  assert.deepEqual(batches[1], [{ owner: 'a', day, ...siege, seconds: 1 }]);
 });
 
 void test('a failed write keeps its time and anything added meanwhile', async (t) => {
   t.mock.method(console, 'error', () => {});
   const { playtime, batches, hooks } = harness();
-  playtime.add('a', 'missions', 3000);
+  playtime.add('a', siege, 3000);
   hooks.save = async () => {
-    playtime.add('a', 'missions', 2000);
+    playtime.add('a', siege, 2000);
     throw Error('offline');
   };
   await playtime.flush();
   assert.equal(batches.length, 0);
   hooks.save = undefined;
   await playtime.flush();
-  assert.equal(batches[0][0].missions, 5);
+  assert.equal(batches[0][0].seconds, 5);
 });
 
 void test('a stalled server credits only a few seconds and midnight starts a new day', async () => {
   const { playtime, batches } = harness();
   const midnight = Math.floor(Date.now() / 86400000) * 86400000;
-  playtime.add('a', 'missions', 60_000, midnight - 1);
-  playtime.add('a', 'missions', 1000, midnight);
+  playtime.add('a', siege, 60_000, midnight - 1);
+  playtime.add('a', siege, 1000, midnight);
   await playtime.flush();
   assert.deepEqual(
-    batches[0].map((row) => row.missions),
+    batches[0].map((row) => row.seconds),
     [5, 1],
   );
   assert.equal(batches[0][1].day - batches[0][0].day, 1);
@@ -99,4 +103,63 @@ void test('durations round down and days read in UTC', () => {
   ]);
   assert.equal(dayLabel(20817, 20817), 'Today');
   assert.equal(dayLabel(20816, 20817), 'Dec 29');
+});
+
+void test('titles and beacons advance exactly at their hours', () => {
+  assert.deepEqual(
+    [0, 3599, 3600, 15 * 3600, 5000 * 3600].map((n) => titleFor(n).name),
+    ['Recruit', 'Recruit', 'Sentry', 'Warden', 'Legend'],
+  );
+  assert.deepEqual(titleFor(3 * 3600), {
+    index: 1,
+    name: 'Sentry',
+    next: 'Defender',
+    progress: 0.5,
+    left: 7200,
+  });
+  assert.deepEqual(beaconFor(30 * 3600), { lit: 1, next: 50, progress: 0.5, left: 72_000 });
+  assert.equal(beaconFor(200_000 * 3600).next, undefined);
+});
+
+void test('battlegrounds join activities without mixing indoor maps, regions and Headquarters', () => {
+  const time = {
+    ...none,
+    places: [
+      { mode: 0, map: 1, seconds: 50 },
+      { mode: 8, map: 1, seconds: 40 },
+      { mode: 2, map: 1, seconds: 30 },
+      { mode: 7, map: 10, seconds: 20 },
+      { mode: 0, map: 99, seconds: 5 },
+    ],
+  };
+  assert.deepEqual(
+    battlegrounds(time).map(({ name, seconds }) => [name, seconds]),
+    [
+      ['Verdant Ruins', 80],
+      ['Briar Cloister', 40],
+      ['Headquarters', 20],
+    ],
+  );
+  assert.deepEqual(
+    activities(time).map(({ name }) => name),
+    ['Campaign', 'Indoor siege', 'Boss hunt', 'Headquarters'],
+  );
+  assert.deepEqual(
+    [share(0, 0), share(1, 5000), share(15, 1000), share(1, 3)],
+    ['0%', 'Under 0.1%', '1.5%', '33%'],
+  );
+});
+
+void test('the calendar puts Monday first and fits thirteen columns', () => {
+  // 30 December 2026 is a Wednesday.
+  for (let today = 20817; today < 20824; today++) {
+    const days = Array.from({ length: 84 }, (_, i) => (i === 83 ? 100 : i === 82 ? 1 : 0));
+    const { cells } = calendar(days, today);
+    assert.equal(cells.at(-1)!.row, ((2 + today - 20817) % 7) + 1);
+    assert.ok(cells.every((cell) => cell.column >= 1 && cell.column <= 13));
+    assert.deepEqual(
+      cells.slice(-3).map((cell) => cell.level),
+      [0, 1, 4],
+    );
+  }
 });
