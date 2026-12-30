@@ -754,6 +754,7 @@ export class Siege extends Room {
     this.previousStep = start;
     if (!this.phaseEnded) {
       this.diagnostics.step(this.sim, this.maintenance, tick);
+      if (tick % 2 !== 0) this.delivery.hits(this.sim.weaponHits());
       this.settle();
     }
     if (tick % 2 === 0 && (!this.phaseEnded || this.delivery.needsFrame)) this.patch(tick);

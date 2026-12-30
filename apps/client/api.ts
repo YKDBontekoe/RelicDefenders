@@ -113,14 +113,17 @@ export async function inspect(player: string) {
     go('inspect');
   });
 }
+let sessionRequest = 0;
 export async function refresh() {
+  const requestId = ++sessionRequest;
   const r = realm.peek();
   const { profile: p, active } = await request<{ profile: Profile; active?: RoomInfo }>('session', {
     realm: r,
   });
   if (realm.peek() === r) {
     apply(p);
-    previousRoom.value = active?.realm === r ? active : undefined;
+    // A slower pre-departure response must not bring back a stale Rejoin button.
+    if (requestId === sessionRequest) previousRoom.value = active?.realm === r ? active : undefined;
   }
   return p;
 }

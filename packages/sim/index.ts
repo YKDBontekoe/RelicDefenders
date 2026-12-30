@@ -1,4 +1,5 @@
 import type { RewardInputs } from './streams';
+import { impactOf } from '../content/impact';
 import { validateContent, EnemyId } from '../content';
 import { submitAction } from './actions';
 import { type Member, type StepTiming, Arena, alive, inPlay, playerCount } from './arena';
@@ -20,6 +21,7 @@ import {
   type Input,
   type PrivateState,
   type Snapshot,
+  type WeaponHits,
 } from './types';
 import {
   checkReady,
@@ -193,6 +195,31 @@ export class Mission {
     a.sweep();
     if (a.inBattle) resolveWave(a);
   }
+  /** Detach only this tick's confirmed weapon contacts, grouped by the firing seat. */
+  weaponHits() {
+    const { effects, config, map, tick } = this.a.world;
+    let batches: Map<string, WeaponHits> | undefined;
+    for (const f of effects) {
+      if (
+        f.start !== tick ||
+        f.kind !== 'spark' ||
+        !f.owner ||
+        !f.amount ||
+        f.hostile ||
+        f.victim == null ||
+        impactOf(f)?.source !== 'weapon'
+      )
+        continue;
+      batches ??= new Map();
+      let batch = batches.get(f.owner);
+      if (!batch) {
+        batch = { runId: config.runId, map, tick, hits: [] };
+        batches.set(f.owner, batch);
+      }
+      if (batch.hits.length < 32) batch.hits.push({ ...f });
+    }
+    return batches;
+  }
   snapshot(): Snapshot {
     const world = this.a.world;
     const frame = structuredClone({
@@ -213,9 +240,15 @@ export class Mission {
     });
     return frame;
   }
-  /** Attach build-menu projections only to frames sent to players. */
+  /** Attach replay timing and build-menu projections only to frames sent to players. */
   roomSnapshot(): Snapshot {
     const frame = this.snapshot();
+    for (const p of frame.players) {
+      const consumed = this.a.members.get(p.id)?.consumedAt;
+      // A shorter gap stays buffered and will still be processed in order.
+      if (consumed != null && frame.tick - consumed >= 4 && p.state === 'alive')
+        p.inputGap = Math.min(45, frame.tick - consumed);
+    }
     for (const structure of this.a.structures) {
       const quote = upgradePreview(structure);
       if (quote) (frame.upgrades ??= {})[structure.view.id] = quote;

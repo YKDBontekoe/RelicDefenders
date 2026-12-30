@@ -1,4 +1,4 @@
-import type { Party, RunChoice, Session } from '../../packages/contracts';
+import type { Party, RunChoice, Session, WeaponHits } from '../../packages/contracts';
 
 type Fields = Record<string, unknown>;
 const fields = (data: unknown): data is Fields =>
@@ -8,6 +8,34 @@ const names = (value: unknown) => Array.isArray(value) && value.length <= 8 && v
 const number = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const numbers = (value: unknown) => Array.isArray(value) && value.every(number);
 const oneOf = (value: unknown, ...values: string[]) => text(value) && values.includes(value);
+
+export function isWeaponHits(data: unknown): data is WeaponHits {
+  return (
+    fields(data) &&
+    text(data.runId) &&
+    number(data.map) &&
+    number(data.tick) &&
+    Array.isArray(data.hits) &&
+    data.hits.length > 0 &&
+    data.hits.length <= 32 &&
+    data.hits.every(
+      (f) =>
+        fields(f) &&
+        f.kind === 'spark' &&
+        f.start === data.tick &&
+        f.hostile === false &&
+        text(f.owner) &&
+        number(f.id) &&
+        number(f.victim) &&
+        number(f.impact) &&
+        number(f.end) &&
+        number(f.element) &&
+        (f.crit == null || typeof f.crit === 'boolean') &&
+        [f.x, f.y, f.z, f.radius, f.amount].every(Number.isFinite) &&
+        Number(f.amount) > 0,
+    )
+  );
+}
 
 export function isSession(data: unknown): data is Session | null {
   if (data === null) return true;

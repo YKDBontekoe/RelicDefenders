@@ -2,6 +2,12 @@
 
 The server runs the simulation at 30 ticks per second. It publishes every second tick over an ordered Colyseus room connection. A client gets a public snapshot and its own private state. Private rolls, protection choices, conversations and account rewards stay out of public frames.
 
+## Confirmed weapon hits between snapshots
+
+On a tick without a scheduled world update the [room](../apps/server/rooms.ts) can send the shooter a `hits` message with the run ID, map, tick and up to 32 confirmed weapon sparks. Only the next tick after the current public baseline is eligible. The [HUD](../apps/client/play/feedback.ts) remembers the effect IDs until the next snapshot so the same damage never appears twice. A missing message or excess contacts fall back to normal replication. The cue leaves public and private baselines untouched. See the [closing shot test](../tests/server.rooms.test.ts) and [feedback checks](../tests/client.feedback.test.ts).
+
+Room snapshots can include the optional `Player.inputGap` for [local movement replay](Client.md). A fresh input removes the field. Rebuild both peers for the shared content revision.
+
 ## Packet behavior
 
 | Key | Payload                         | Consumer behavior                                                                      |

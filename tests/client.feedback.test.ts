@@ -3,6 +3,7 @@ import test from 'node:test';
 import { packImpact, type Impact } from '../packages/content/impact';
 import type { Effect } from '../packages/sim/types';
 import { contact, HitFeedback, staleCast } from '../apps/client/play/feedback';
+import { isWeaponHits } from '../apps/client/validate';
 import { combatState } from './client.fixture';
 
 void test('late cast rejections disappear after combat without hiding pickup, credit or vault notices', () => {
@@ -140,4 +141,33 @@ void test('contact priority, guard, weak spot and bounded queues', () => {
   emit(1, 34, ...Array.from({ length: 60 }, (_, i) => spark(i + 1, {}, { victim: i + 1 })));
   assert.equal(feedback.strikes.length, 32);
   assert.equal(feedback.strikes.at(-1)?.victim, 60);
+});
+
+void test('early confirmations reject stale or unrelated contacts and preserve other snapshot effects', () => {
+  const { s, feedback, emit } = setup();
+  const hits = [spark(2), spark(3)];
+  const batch = { tick: 1, runId: s.config.runId, map: s.map, hits };
+  assert.ok(isWeaponHits(batch));
+  assert.ok(!isWeaponHits({ ...batch, hits: Array(33).fill(hits[0]) }));
+  assert.ok(!isWeaponHits({ ...batch, hits: [spark(2, {}, { x: NaN })] }));
+  for (const patch of [
+    { tick: 0 },
+    { map: s.map + 1 },
+    { runId: 'old' },
+    { hits: [spark(2, { source: 'pet' }), spark(3, {}, { owner: 'b' })] },
+  ])
+    feedback.confirm(s, 'a', { ...batch, ...patch }, 1);
+  assert.equal(feedback.strikes.length, 0);
+  feedback.confirm(s, 'a', batch, 2);
+  feedback.confirm(s, 'a', batch, 3);
+  assert.equal(feedback.strikes[0].amount, 40);
+  emit(2, 33, spark(1, { source: 'spell' }, { victim: 7 }), ...hits, spark(4, {}, { start: 2 }));
+  assert.deepEqual(
+    feedback.strikes.map((h) => [h.victim, h.amount, h.at]),
+    [
+      [4, 40, 2],
+      [7, 20, 33],
+      [4, 20, 33],
+    ],
+  );
 });

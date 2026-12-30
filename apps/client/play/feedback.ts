@@ -1,3 +1,4 @@
+import type { WeaponHits } from '../../../packages/contracts';
 import { impactOf } from '../../../packages/content/impact';
 import { clamp } from '../../../packages/sim/move';
 import type { Snapshot, Effect } from '../../../packages/sim/types';
@@ -48,6 +49,7 @@ export function contact(f: Effect): Contact | undefined {
  * Ignore another defender, the local pet and unattended towers. */
 export class HitFeedback {
   private latest = 0;
+  private early = new Set<number>();
   private room = '';
   private tick = -1;
   private energy = 0;
@@ -73,12 +75,34 @@ export class HitFeedback {
     if (!hit || now < hit.at || now - hit.at >= duration(hit.kind)) return;
     return { kind: hit.kind, age: (now - hit.at) / duration(hit.kind), combo: this.combo };
   }
+  confirm(s: Snapshot, owner: string, batch: WeaponHits, now: number) {
+    if (batch.runId !== s.config.runId || batch.map !== s.map || batch.tick !== s.tick + 1) return;
+    // The previous snapshot may still be waiting for its first display frame.
+    this.ingest(s, owner, now);
+    for (const f of batch.hits) {
+      if (
+        this.early.size >= 32 ||
+        this.early.has(f.id) ||
+        f.id <= this.latest ||
+        f.owner !== owner ||
+        f.start !== batch.tick ||
+        f.kind !== 'spark' ||
+        f.hostile ||
+        f.victim == null ||
+        impactOf(f)?.source !== 'weapon'
+      )
+        continue;
+      this.early.add(f.id);
+      this.record(f, f.victim, now);
+    }
+  }
   ingest(s: Snapshot, owner: string, now: number) {
     const key = s.config.runId + '/' + owner;
     const restart = key !== this.room || s.tick < this.tick || s.tick - this.tick > 15;
     if (restart) {
       this.room = key;
       this.strikes.length = 0;
+      this.early.clear();
       this.last = undefined;
       this.combo = 0;
       this.killed = this.fired = -Infinity;
@@ -93,41 +117,45 @@ export class HitFeedback {
       if (
         restart ||
         f.id <= previous ||
+        this.early.has(f.id) ||
         f.owner !== owner ||
         f.hostile ||
         f.victim == null ||
         s.tick - f.start > 6
       )
         continue;
-      const kind = contact(f);
-      if (!kind) continue;
-      const existing = this.strikes.find((hit) => hit.victim === f.victim && f.start === hit.point.start);
-      if (kind === 'kill' && existing?.kind !== 'kill') {
-        this.combo = now - this.killed < 1350 ? this.combo + 1 : 1;
-        this.killed = now;
-      }
-      if (existing) {
-        existing.amount += f.amount ?? 0;
-        if (f.kind === 'spark') existing.count++;
-        if (priority(kind) > priority(existing.kind)) existing.kind = kind;
-        if (this.last && this.last.at === now && priority(existing.kind) > priority(this.last.kind))
-          this.last = existing;
-        continue;
-      }
-      const hit: Strike = {
-        kind,
-        at: now,
-        id: f.id,
-        victim: f.victim,
-        amount: f.amount ?? 0,
-        count: 1,
-        point: f,
-      };
-      if (this.strikes.length === 32) this.strikes.shift();
-      this.strikes.push(hit);
-      if (!this.last || now - this.last.at > 104 || priority(kind) >= priority(this.last.kind))
-        this.last = hit;
+      this.record(f, f.victim, now);
     }
+    this.early.clear();
+  }
+  private record(f: Effect, victim: number, now: number) {
+    const kind = contact(f);
+    if (!kind) return;
+    const existing = this.strikes.find((hit) => hit.victim === victim && f.start === hit.point.start);
+    if (kind === 'kill' && existing?.kind !== 'kill') {
+      this.combo = now - this.killed < 1350 ? this.combo + 1 : 1;
+      this.killed = now;
+    }
+    if (existing) {
+      existing.amount += f.amount ?? 0;
+      if (f.kind === 'spark') existing.count++;
+      if (priority(kind) > priority(existing.kind)) existing.kind = kind;
+      if (this.last && this.last.at === now && priority(existing.kind) > priority(this.last.kind))
+        this.last = existing;
+      return;
+    }
+    const hit: Strike = {
+      kind,
+      at: now,
+      id: f.id,
+      victim,
+      amount: f.amount ?? 0,
+      count: 1,
+      point: f,
+    };
+    if (this.strikes.length === 32) this.strikes.shift();
+    this.strikes.push(hit);
+    if (!this.last || now - this.last.at > 104 || priority(kind) >= priority(this.last.kind)) this.last = hit;
   }
 }
 

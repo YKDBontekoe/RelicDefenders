@@ -108,6 +108,7 @@ export interface Member extends ReturnType<typeof memberTimers> {
   queue: Input[];
   frame: Input;
   lastInput: number;
+  consumedAt?: number;
   seq: number;
   requests: Map<string, string | null>;
   earn: Earnings;

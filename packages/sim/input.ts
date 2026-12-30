@@ -3,12 +3,25 @@ import type { Mobility, Player } from './types';
 import { type Arena, type Member, alive, buildOf, inPlay, movementStats, still } from './arena';
 import { area, areaRadius, originAttack } from './damage';
 import { interactions } from './interactions';
-import { move } from './move';
+import { heldButtons, move } from './move';
 import { clockMember } from './party';
 import { inputSchema, type Input } from './schemas';
 import { fire } from './weapons';
 
-/** Enqueue one newer input for a connected seat, dropping the oldest frame on overflow. */
+// Steering and aim are continuous. Keep the original frame for a button change
+// so a brief tap keeps its own direction, target, sequence and release.
+function redundant(m: Member, index: number) {
+  const frame = m.queue[index];
+  const prior = index ? m.queue[index - 1] : m.frame;
+  const held = index ? heldButtons(prior, prior.moveSkill) : m.view.held;
+  return (
+    heldButtons(frame, frame.moveSkill) === held &&
+    frame.moveSkill === prior.moveSkill &&
+    !!frame.reload === !!prior.reload
+  );
+}
+
+/** Enqueue a newer input. Prefer losing a repeated sample over losing a button transition. */
 export function enqueue(a: Arena, id: string, frame: Input): boolean {
   const m = a.members.get(id);
   if (!m || !m.view.connected || !inPlay(m) || a.world.phase === 'victory' || a.world.phase === 'defeat')
@@ -16,7 +29,10 @@ export function enqueue(a: Arena, id: string, frame: Input): boolean {
   const incoming = inputSchema.safeParse(frame);
   if (!incoming.success || incoming.data.seq <= m.seq) return false;
   m.seq = frame.seq;
-  if (m.queue.length >= 6) m.queue.shift();
+  if (m.queue.length >= 6) {
+    const repeat = m.queue.findIndex((_, i) => redundant(m, i));
+    m.queue.splice(Math.max(0, repeat), 1);
+  }
   m.queue.push(incoming.data);
   m.lastInput = a.tick;
   return true;
@@ -52,18 +68,43 @@ function traversal(p: Player, tick: number, used: ReturnType<typeof move>, from?
   else if (skill === 'teleport') current.to = xyz(p);
 }
 
+function trimQueue(a: Arena, m: Member) {
+  const p = m.view;
+  // A stationary shooter need not wait for old idle aim samples.
+  if (p.grounded && !p.held && Math.hypot(p.vx, p.vz) < 0.01) {
+    while (m.queue.length > 1 && !m.queue[0].x && !m.queue[0].z && redundant(m, 0)) m.queue.shift();
+  }
+  // Keep a short jitter buffer. After a stall, discard repeated samples,
+  // preserving each button transition and the newest steering and aim.
+  if (m.queue.length < 2) return;
+  if (m.queue.length >= 6 || (m.consumedAt != null && a.tick - m.consumedAt > 4)) {
+    for (let i = m.queue.length - 2; i >= 0; i--) {
+      if (redundant(m, i)) m.queue.splice(i, 1);
+    }
+  }
+}
+
 /** Advance a participant one tick. Movement precedes weapon use, then contextual interaction. */
 export function readInput(a: Arena, m: Member) {
   const p = m.view;
   clockMember(a, m);
-  const frame = m.queue.shift() ?? (a.tick - m.lastInput > 6 ? still(p) : m.frame);
+  trimQueue(a, m);
+  const fresh = m.queue.shift();
+  if (fresh) m.consumedAt = a.tick;
+  const expired = !fresh && a.tick - m.lastInput > 6;
+  const frame = fresh ?? (expired ? still(p) : m.frame);
   m.frame = frame;
   p.ack = frame.seq;
   if (p.state !== 'alive' || !p.connected) delete p.traversal;
   if (p.state === 'dead') return;
   const interact = !!frame.interact && !(p.held & 16);
-  if (alive(m)) advanceMovement(a, m, frame);
-  else {
+  if (alive(m)) {
+    const held = p.held;
+    advanceMovement(a, m, frame);
+    // Neutral input stops motion, fire and interaction. Only a real release
+    // can rearm jump, dodge, slide, a traversal skill or Use.
+    if (expired) p.held = held & 31;
+  } else {
     p.yaw = frame.yaw;
     p.pitch = frame.pitch;
     move(p, still(p), a.scene, {}, [], { world: a.world, decor: m.decor });

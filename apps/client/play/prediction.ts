@@ -1,7 +1,7 @@
 import { RegionId } from '../../../packages/content/ids';
 import { liftHeight, liftStop, positionLifts } from '../../../packages/content/lifts';
 import { layout, beneath, type Layout } from '../../../packages/content/layout';
-import { move, clamp, distance2, dist2, HZ } from '../../../packages/sim/move';
+import { heldButtons, move, clamp, distance2, dist2, HZ } from '../../../packages/sim/move';
 import type { Snapshot, Player, Input, PrivateState } from '../../../packages/sim/types';
 import { localPlayer, party, pocket, profile } from '../store';
 import { RemoteClock } from './remoteClock';
@@ -52,6 +52,22 @@ export function predict(frame: Omit<Input, 'seq'>, s: Snapshot): Input {
   }
   return next;
 }
+function replay(me: Player, s: Snapshot) {
+  const next = { ...me };
+  // Only an already moving body can have advanced ahead of its ack.
+  // Never spend a gap on a new button press or on motion after an idle spell.
+  const stationary = me.grounded && !me.held && Math.hypot(me.vx, me.vz) < 0.01;
+  let covered = stationary ? 0 : (me.inputGap ?? 0);
+  for (const f of pending) {
+    if (covered && heldButtons(f, f.moveSkill) === me.held && !f.reload) {
+      covered--;
+      continue;
+    }
+    covered = 0;
+    integrate(next, f, s, pocket.peek());
+  }
+  return next;
+}
 export function receive(s: Snapshot, t = performance.now()) {
   const last = samples.at(-1)?.s;
   if (last && (last.config.runId !== s.config.runId || last.map !== s.map || last.tick > s.tick)) {
@@ -65,8 +81,7 @@ export function receive(s: Snapshot, t = performance.now()) {
   if (me) {
     seq = Math.max(seq, me.ack);
     pending = pending.filter((f) => f.seq > me.ack);
-    const next = { ...me };
-    for (const f of pending) integrate(next, f, s, pocket.peek());
+    const next = replay(me, s);
     if (predicted) {
       const x = predicted.x - next.x,
         y = predicted.y - next.y,

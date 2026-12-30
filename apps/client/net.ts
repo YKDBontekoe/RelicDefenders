@@ -2,7 +2,7 @@ import { unpackPrivate, type PrivateFrame } from '../../packages/contracts/priva
 import { telemetry } from './telemetry';
 import { ServiceError } from './serviceError';
 import { ModeId, RegionId } from '../../packages/content/ids';
-import { isParty, isChat } from './validate';
+import { isParty, isChat, isWeaponHits } from './validate';
 import { countdown } from './maintenance';
 import { CloseCode, ColyseusSDK, type Room, type SeatReservation } from '@colyseus/sdk';
 import { decode } from '@msgpack/msgpack';
@@ -53,7 +53,7 @@ import {
   wheelOpen,
 } from './store';
 import { predict, receive, resetPrediction } from './play/prediction';
-import { staleCast } from './play/feedback';
+import { hitFeedback, staleCast } from './play/feedback';
 import { setVoiceRoom, stopVoice, syncVoice } from './play/voice';
 
 declare const __CONTENT__: string;
@@ -62,6 +62,7 @@ let room: Room | undefined,
   reconnecting = false,
   generation = 0;
 let pingTimer = 0;
+let departure: Promise<void> | undefined;
 type MissionEvents = { run: () => void; wave: () => void };
 let events: MissionEvents | undefined;
 export function onMissionChange(callbacks: MissionEvents) {
@@ -180,6 +181,12 @@ function subscribeFrames(client: Room, current: () => boolean) {
     if (isPublic) publish(decoded as Snapshot);
     else pocket.value = decoded as PrivateState;
   }
+  client.onMessage('hits', (data: unknown) => {
+    if (!current() || publicGap || !isWeaponHits(data)) return;
+    const s = snap.peek(),
+      owner = profile.peek()?.id;
+    if (s && owner) hitFeedback.confirm(s, owner, data, performance.now());
+  });
   for (const kind of ['s', 'd', 'p', 'q'] as const)
     client.onMessage(kind, (data: Uint8Array) => frame(kind, data));
 }
@@ -312,6 +319,20 @@ export async function join(roomId?: string, token?: string, choice = destination
   }
   if (reconnecting) return;
   await run('Opening the portal', async () => {
+    // Camp is interactive before the old socket has acknowledged Leave.
+    // Wait inside the busy guard so rapid clicks cannot reserve multiple seats.
+    if (departure) await departure;
+    // A reload can leave a disconnected seat reserved. Check it is still
+    // current before opening Headquarters, even if camp has been idle.
+    if (!roomId && !room && previousRoom.peek()) {
+      await refresh();
+      const saved = previousRoom.peek();
+      if (saved) {
+        if (choice.mode !== ModeId.Headquarters || saved.choice.mode !== ModeId.Headquarters)
+          throw Error('Rejoin your party and leave it before starting a new one.');
+        roomId = saved.id;
+      }
+    }
     const source = party.peek() ?? previousRoom.peek();
     const from =
       roomId && source && source.id !== roomId ? { room: source.id, seat: room?.sessionId } : undefined;
@@ -377,7 +398,12 @@ export function input(cmd: Omit<Input, 'seq'>) {
   room.send('i', sent);
   return sent;
 }
-export async function leave() {
+export function leave() {
+  return (departure ??= returnToCamp().finally(() => {
+    departure = undefined;
+  }));
+}
+async function returnToCamp() {
   generation++;
   const old = room;
   room = undefined;

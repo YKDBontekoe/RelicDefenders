@@ -4,6 +4,14 @@ Use this record to understand why a change was made and where to verify it. Add 
 
 ## 30 December 2026
 
+### Returning to camp
+
+[Party admission](../../apps/client/net.ts) waits for an in-progress departure so a fast second join can use the released seat. Camp remains interactive. The [session refresh](../../apps/client/api.ts) ignores superseded room information. A [browser test](../../tests/browser.party.ts) holds the leave packet and attempts a fresh Headquarters visit before releasing it. The same suite checks that Headquarters reclaims a reserved seat after a reload without bypassing admission checks.
+
+### Movement and shot timing
+
+The [input queue](../../packages/sim/input.ts) keeps a short buffer for jitter and drops redundant movement after stalls. Clearing small bursts or dropping a spare input mid-run caused more corrections during turns. Replay now uses the same four-step stall threshold as the queue. Timeouts stop motion while preserving button edges. [Replay tests](../../tests/input.jitter.test.ts) cover held jump, intentional double jump, burst recovery and delta timing. Between snapshots, [delivery](../../apps/server/delivery.ts) sends confirmed weapon sparks only to the shooter. The extra message saves up to one tick of waiting. [Room](../../tests/server.rooms.test.ts) and [HUD](../../tests/client.feedback.test.ts) tests check a closing kill, privacy and duplicate suppression.
+
 ### Release history and player prompts
 
 The [release script](../../scripts/quality/release.mjs) numbers builds by first-parent depth so retries agree across CI jobs. Only explicit player notes can open a new prompt. Scanning the public directory’s Git history keeps internal commits from pushing updates out of the game. Reusing the same feature file keeps the checkout small while Git preserves what each build said. The [release tests](../../scripts/quality/release.test.mjs) cover merges, history limits, internal changes and links that could expose this record. The [CI guide](../CI.md#versioning-and-patch-notes) lists the limits.

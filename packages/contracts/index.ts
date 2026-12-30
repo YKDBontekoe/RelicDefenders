@@ -6,6 +6,8 @@ import type { CampaignAccess, Realm, Inspection } from '../progression/types';
  * and release both peers together.
  */
 export const protocol = 9;
+
+export type { WeaponHits } from '../sim/types';
 /**
  * Player-selectable mission settings. The server assigns the run ID and seed and resolves Daily
  * choices.

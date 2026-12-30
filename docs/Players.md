@@ -280,7 +280,7 @@ Divide the gates in **Party chat**. When the gate names would overlap, the tacti
 
 ## Headquarters
 
-Choose **Headquarters** at camp. Walk up to a resident and press **F**. For a shortcut, open **Residents & rooms**, select a room and choose **Visit**, or press **Tab** and pick a resident. At their station, interact and choose a service. You can also greet people passing through the courtyard.
+Choose **Headquarters** at camp. If you disconnected from Headquarters, this button rejoins your reserved seat while it is available. Walk up to a resident and press **F**. For a shortcut, open **Residents & rooms**, select a room and choose **Visit**, or press **Tab** and pick a resident. At their station, interact and choose a service. You can also greet people passing through the courtyard.
 
 **Walk into the castle.** Cross the arrival bridge, walk beneath the floating Heartstone and head for the clock between the two towers. Follow the blue carpet through the Armory, past Sera Flint, and through the open doors to the throne. At the throne, press **F** to open Crown Hall. If your cursor is free, you can also click **Plan an indoor siege**. On a touch screen, tap it. You can scout any of the four rooms and use **Propose mission** to travel with your party. Back out to stay in the castle. Take either side staircase up to the gallery. You can step out onto the Armory roof and return the same way. To start closer, use **Residents & rooms → Armory → Visit**.
 

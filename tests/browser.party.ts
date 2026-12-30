@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Protocol } from '@colyseus/sdk';
 import type { Page, WebSocketRoute } from 'playwright-core';
 import { maps, npcs } from '../packages/content';
 import {
@@ -161,6 +162,55 @@ async function exerciseResidents(p: Page, step: (label: string) => void) {
   await click(p, 'Return to camp');
   await p.locator('.campnav').waitFor();
 }
+
+await scenario('Headquarters recovery', async (create, step) => {
+  const page = await create();
+  await guest(page, 'Hazel');
+  await click(page, 'Headquarters');
+  await button(page, 'Residents & rooms').waitFor();
+  step('opening a reserved headquarters from camp after a reload');
+  await page.reload();
+  await click(page, 'Continue');
+  await button(page, /^Rejoin /).waitFor();
+  const admission = page.waitForRequest((req) => req.url() === origin + '/api/admit');
+  await click(page, 'Headquarters');
+  assert.ok((await admission).postDataJSON().room, 'Headquarters must reclaim the reserved seat');
+  await button(page, 'Residents & rooms').waitFor();
+  await leave(page);
+});
+
+await scenario('Party departure', async (create, step) => {
+  const page = await create();
+  let release: (() => void) | undefined;
+  let early = false;
+  await page.routeWebSocket(
+    (url) => url.host === new URL(origin).host,
+    (local) => {
+      const server = local.connectToServer();
+      local.onMessage((data) => {
+        if (typeof data !== 'string' && data[0] === Protocol.LEAVE_ROOM && !release) {
+          release = () => server.send(data);
+        } else server.send(data);
+      });
+    },
+  );
+  page.on('request', (req) => {
+    if (release && req.url() === origin + '/api/admit') early = true;
+  });
+  await guest(page, 'Fern');
+  await click(page, 'Headquarters');
+  await page.locator('.hud').waitFor();
+  step('opening a new headquarters from camp before a delayed departure arrives');
+  await leave(page);
+  assert.ok(release);
+  await click(page, 'Headquarters');
+  await page.waitForTimeout(200);
+  release();
+  release = undefined;
+  assert.equal(early, false, 'admission raced the old seat');
+  await page.locator('.hud').waitFor();
+  assert.doesNotMatch(await page.locator('.notices').innerText(), /already have an active connection/);
+});
 
 await scenario('Party', async (create, step) => {
   const a = await create(),

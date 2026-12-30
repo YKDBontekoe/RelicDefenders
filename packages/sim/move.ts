@@ -225,6 +225,19 @@ function takeOff(b: Body, frame: Input, stats: Stats, objects?: MovementObjects)
   }
 }
 
+/** Button transitions must survive coalescing both in the room and during local replay. */
+export function heldButtons(frame: Input, active: Mobility | undefined) {
+  return (
+    +!!frame.jump |
+    (+!!frame.dodge << 1) |
+    (+!!frame.slide << 2) |
+    (+!!active << 3) |
+    (+!!frame.interact << 4) |
+    (+!!frame.alt << 5) |
+    (+!!frame.fire << 6)
+  );
+}
+
 /**
  * Shared fixed step, exactly 1/30 second. World time stamps visual events only.
  * The server computes identical motion and checks weapons against the Rapier proxies.
@@ -244,14 +257,7 @@ export function move(
   const dx = (forward.z * frame.x + forward.x * frame.z) * scale;
   const dz = (forward.z * frame.z - forward.x * frame.x) * scale;
   const active = frame.moveSkill && mobility.includes(frame.moveSkill) ? frame.moveSkill : undefined;
-  const held =
-    +!!frame.jump |
-    (+!!frame.dodge << 1) |
-    (+!!frame.slide << 2) |
-    (+!!active << 3) |
-    (+!!frame.interact << 4) |
-    (+!!frame.alt << 5) |
-    (+!!frame.fire << 6);
+  const held = heldButtons(frame, active);
   const pressed = held & ~b.held;
   b.held = held;
   if (b.dodgeTicks > 0) b.dodgeTicks--;

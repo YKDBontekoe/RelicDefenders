@@ -76,6 +76,8 @@ export interface Player extends Body {
   name: string;
   connected: boolean;
   ack: number;
+  /** Room ticks already simulated since ack, omitted on fresh input. */
+  inputGap?: number;
   deck: Hero[];
   active: number;
   mana: number;
@@ -366,3 +368,11 @@ export interface PrivateState {
   route?: boolean;
   report: Report;
 }
+
+/** Optional shooter-only confirmations between public snapshots. */
+export type WeaponHits = {
+  runId: string;
+  map: number;
+  tick: number;
+  hits: Snapshot['effects'];
+};

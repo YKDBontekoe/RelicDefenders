@@ -272,6 +272,8 @@ export function reconnect(m: Member, connected: boolean) {
   const p = m.view;
   p.connected = connected;
   p.ack = 0;
+  p.held = 0;
+  delete m.consumedAt;
   delete p.lastShot;
   m.queue = [];
   m.frame = still(p);

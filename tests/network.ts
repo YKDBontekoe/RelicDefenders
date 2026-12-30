@@ -5,6 +5,8 @@ import { decode } from '@msgpack/msgpack';
 import { applyDelta, applyPrivateDelta, type PrivatePatch, type Patch } from '../packages/contracts/patch';
 import { indoorMaps, indoorSiege } from '../packages/content';
 import type { Admission, Party, RoomInfo, Receipt } from '../packages/contracts';
+import { isWeaponHits } from '../apps/client/validate';
+import { HZ } from '../packages/sim/move';
 import { improveCost } from '../packages/sim/build';
 import type { Snapshot, PrivateState } from '../packages/sim/types';
 import type { Profile } from '../packages/progression';
@@ -108,6 +110,10 @@ export class Bot {
     });
     room.onMessage('receipt', (r) => this.receipts.push(r));
     room.onMessage('chat', () => {});
+    room.onMessage('hits', (batch: unknown) => {
+      assert.ok(isWeaponHits(batch));
+      assert.ok(batch.hits.every((f) => f.owner === this.profile.id));
+    });
     room.send('resync');
     await waitFor(() => this.party && this.own && this.s, 'first snapshot');
   }
@@ -357,7 +363,12 @@ async function testIndoorParty() {
     assert.deepEqual(friend.party!.campaign?.cleared, []);
     // Cross the threshold of the track lever, then check the resulting
     // authoritative delta on the second connection.
-    for (let i = 0; i < 8; i++) host.input({ z: 1 });
+    // A single burst ending in Stop is stale movement. Hold forward at the
+    // browser's input cadence so the mission actually simulates the walk.
+    for (let i = 0; i < 8; i++) {
+      host.input({ z: 1 });
+      await delay(1000 / HZ);
+    }
     host.input({});
     await waitFor(() => host.own?.prompt === room.choices[1], 'track switch prompt');
     host.input({ interact: true });

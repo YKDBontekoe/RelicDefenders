@@ -107,6 +107,7 @@ function headquarters(a: Arena, m: Member, c: Command<'visit' | 'dismiss' | 'tra
       m.queue.length = 0;
       m.frame = still(p);
       m.lastInput = a.tick;
+      delete m.consumedAt;
       m.slam = false;
       delete m.data.talkingTo;
       interactions(a, m, false);

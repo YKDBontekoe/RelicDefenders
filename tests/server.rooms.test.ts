@@ -17,6 +17,8 @@ import { rollLoot } from '../packages/sim/rewards';
 import { spawn } from '../packages/sim/spawn';
 import { finish } from '../packages/sim/waves';
 import type { Party } from '../packages/contracts';
+import { isWeaponHits } from '../apps/client/validate';
+import { HitFeedback } from '../apps/client/play/feedback';
 import { applyPrivateDelta, type PrivatePatch } from '../packages/contracts/patch';
 import { applyReward, economy, type Profile, type Social } from '../packages/progression';
 import { fixture, reward, source } from './progress.fixture';
@@ -131,6 +133,46 @@ function harness(t: TestContext, mode = 7, save?: (id: string, r: Reward) => Pro
   });
   return { room, a, b, join, ticket, config, send, action, tick, settlements, store, maintenance, players };
 }
+
+void test('a buffered closing shot reaches only its shooter before the next snapshot and counts once', async (t) => {
+  const { room, a, b, join, send, tick } = harness(t, 0);
+  const shooter = await join(a);
+  const ally = await join(b);
+  const sim = (room as unknown as { sim: Mission }).sim;
+  const arena = (sim as unknown as { a: Arena }).a;
+  const player = arena.members.get(a.id)!.view;
+  Object.assign(player, { x: 0, y: 0, z: -8 });
+  tick(0);
+  const before = shooter.last<Snapshot>('s');
+  const feedback = new HitFeedback();
+  feedback.ingest(before, a.id, 0);
+  arena.world.phase = 'combat';
+  arena.queue = [];
+  const target = spawn(arena, 0, 0, -1, false, { x: 0, y: 0, z: -4 });
+  target.view.hp = 1;
+  for (let seq = 1; seq <= 6; seq++)
+    send(shooter, 'i', { seq, x: 0, z: 0, pitch: -0.03, yaw: 0, fire: seq === 6 });
+  tick(1);
+  assert.equal(player.lastShot?.seq, 6);
+  assert.equal(shooter.all('d').length, 0);
+  assert.equal(ally.all('hits').length, 0);
+  const batch = shooter.last<unknown>('hits');
+  assert.ok(isWeaponHits(batch));
+  assert.equal(batch.hits[0].victim, target.view.id);
+  feedback.confirm(before, a.id, batch, 33);
+  assert.equal(feedback.strikes[0].amount, 1);
+  assert.equal(feedback.current(33)?.kind, 'kill');
+  tick(2);
+  assert.equal(shooter.all('hits').length, 1);
+  assert.equal(shooter.all('d').length, 1);
+  const after = sim.roomSnapshot();
+  assert.equal(after.phase, 'prep');
+  assert.ok(after.effects.some((f) => f.id === batch.hits[0].id));
+  feedback.ingest(after, a.id, 66);
+  assert.equal(feedback.strikes.length, 1);
+  assert.equal(feedback.strikes[0].amount, 1);
+  assert.equal(feedback.current(66)?.combo, 1);
+});
 
 void test('only the leader can change discovery and current invitations work in all three modes', async (t) => {
   const { room, a, b, join, ticket, send } = harness(t);

@@ -1,3 +1,4 @@
+import type { WeaponHits } from '../../packages/contracts';
 import { packPrivate } from '../../packages/contracts/private';
 import { wireProfile } from '../../packages/db/profiles';
 import type { Client } from '@colyseus/core';
@@ -77,6 +78,15 @@ export class Delivery {
       m.receipts.shift();
     }
     return true;
+  }
+
+  hits(batches?: Map<string, WeaponHits>) {
+    if (!batches) return;
+    for (const [id, batch] of batches) {
+      const client = this.members.get(id)?.client;
+      // The next public update also contains these effects and remains the fallback.
+      if (client && !this.full.has(client)) sendMessage(client, 'hits', batch);
+    }
   }
 
   patch(tick: number, sim: Mission, current: Snapshot, prev: Snapshot | undefined, end: boolean) {
