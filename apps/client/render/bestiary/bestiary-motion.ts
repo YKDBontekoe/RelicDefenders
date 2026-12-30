@@ -23,6 +23,7 @@ import { beastLeg } from './bestiary-hounds';
 import { contact } from '../world/ambient';
 import { topOfStep } from '../actors/locomotion';
 import { type Solid, type Layout, floorAt, gradient, groundAt } from '../../../../packages/content/layout';
+import { nearby } from '../core/footing';
 
 export const stepLength = 0.585;
 function gaitClock(step: number, side: number) {
@@ -196,7 +197,7 @@ export function shadowFeet(
       ? roadHeight(ramp, foot[0], foot[2])
       : inspect
         ? 0
-        : groundAt(camera.layout, foot[0], foot[2], base + 0.35);
+        : groundAt(nearby(camera.layout, foot[0], foot[2]), foot[0], foot[2], base + 0.35);
     const height = max(0, foot[1] - floor);
     const p: V = [foot[0], floor + 0.025, foot[2]];
     const amount = clamp(1 - height / 0.28);

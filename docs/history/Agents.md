@@ -4,6 +4,10 @@ Use this record to understand why a change was made and where to verify it. Add 
 
 ## 30 December 2026
 
+### Local floor lookups
+
+Every foot, contact shadow, marker and impact scanned each solid on the map to find its floor, several times per actor per frame. [Footing](../../apps/client/render/core/footing.ts) keeps three-metre tiles holding only the solids and pools that can contain a point. The shared floor functions still do the arithmetic, so there is one definition of height. Tiles depend on footprints alone and share the solid objects, which keeps moving lifts live. Simulation code and the content revision are unchanged. [Footing tests](../../tests/art-footing.test.ts) compare every map and arena with a full scan. See the [measurements](Performance.md#floor-lookups-30-december-2026).
+
 ### Faster mission ground
 
 Arriving on a map, or pulling a switch that reroutes a lane, tessellates the whole paved ground in one frame. Every sample measured its distance to every road on the map, up to 287 segments. [Road distances](../../apps/client/render/world/paving.ts) now come from three-metre tiles that remember only the roads able to win there. Cells wholly inside one paving layer skip the clipper. The mesh is byte-for-byte the same, so pigments, seams and foot placement cannot shift. The work still runs on the main thread. [Paving tests](../../tests/art-paving.test.ts) compare the lookup with a full scan, and the [scene benchmark](../../tests/client.scene-bench.ts) times first frames and steady poses without a GPU. See the [measurements](Performance.md#mission-ground-30-december-2026).

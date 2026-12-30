@@ -8,6 +8,19 @@ Each default run sampled one rendered Chrome client at 1920 × 1080 and 3840 × 
 
 The default windows ran for six seconds, extended to fourteen in combat. Frame intervals came from consecutive animation callbacks. FPS divides the interval count by its duration. Browser frame percentiles use nearest ranks. Draw and GPU counters update about once per second. Room step percentiles summarize a rolling window of up to 3,600 steps, which can include earlier phases. Browser traffic counts WebSocket message payloads for one seat. Room traffic counts encoded payloads for all seats. Both exclude transport headers. Heap and resident memory were sampled at the end of each phase.
 
+## Floor lookups, 30 December 2026
+
+The [scene benchmark](../../tests/client.scene-bench.ts) ran three times per version, alternating, in Node.js 24.24.0 on Linux x64, an Intel Xeon at 2.60 GHz with four cores available. The baseline is `0d5d009`. Values are the median CPU time to pose and pack one steady frame.
+
+| Steady frame, median ms   | Before           | After            |
+| ------------------------- | ---------------- | ---------------- |
+| Headquarters, eight seats | 1.97, 1.88, 2.27 | 1.61, 1.28, 1.23 |
+| Raid with 25 enemies      | 2.90, 2.41, 2.36 | 2.33, 1.85, 1.71 |
+| Raid with 100 enemies     | 3.87, 3.85, 3.36 | 3.24, 3.04, 2.75 |
+| Raid with 200 enemies     | 5.14, 4.87, 4.59 | 4.50, 4.23, 3.84 |
+
+The machine was noisy. An earlier set of three runs showed the same Raid savings and no change in Headquarters, so treat that row as inconclusive. The adaptive effects budget follows frame cost. In two of the three runs with 200 enemies, the faster version earned more effects, 1,961 draw calls against 1,746, which hides part of its saving. With a fixed clock and random source, SHA-256 digests of every packed pose matched in Headquarters and the 25 and 200 enemy Raids. This covers scene CPU work only. It excludes the GPU, HUD and browser, so it cannot establish a frame rate.
+
 ## Mission ground, 30 December 2026
 
 Entering a map, or changing a switch that reroutes a lane, builds the ground mesh synchronously on the main thread. The baseline is `2ef4374`. Both versions ran as minified esbuild bundles of `courtyard` in Node.js 24.24.0 on Linux x64, an Intel Xeon at 2.60 GHz with four cores available. Each value is the median of 22 builds across Campaign and Rift layouts, two seeds and four switch states. Two runs per version are shown. SHA-256 digests of every vertex, index and 2,000 sampled distances per layout matched on all maps, both detail levels and the four indoor arenas.
