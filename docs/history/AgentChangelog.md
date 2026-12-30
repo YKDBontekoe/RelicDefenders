@@ -1,8 +1,14 @@
-# Agent history
+# Agent changelog
 
-Use this record to understand why a change was made and where to verify it. Add new entries at the top, grouped by date and feature. Keep each entry short and link the code or tests that matter. Everyone with repository access can read this file. Follow the [contributor instructions](../../AGENTS.md#write-patch-notes-as-you-work) for the separate [player notes](../../patch-notes).
+Add a short entry at the top under the current date and a feature heading. Explain the decision, why it matters, any trade-offs and how you verified it. Link the relevant code or tests. For parallel work, the coordinator combines each agent’s decision summary into one entry.
+
+Everyone with repository access can read this file. Keep secrets, player data, raw prompts and transcripts out of Git. Follow the [contributor instructions](../../AGENTS.md#write-patch-notes-as-you-work) for separate [player notes](../../patch-notes).
 
 ## 30 December 2026
+
+### Agent changelog
+
+The [contributor instructions](../../AGENTS.md) now point to this file for entry guidelines and history. The distinct filename makes it easier to tell the two files apart. The [release tests](../../scripts/quality/release.test.mjs) check that internal entries stay out of player notes.
 
 ### Menus and connection code after the title
 

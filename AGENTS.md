@@ -11,10 +11,10 @@ These instructions apply throughout the repository. Keep the desktop, phone and 
 
 ## Write patch notes as you work
 
-- Check the [agent history](docs/history/Agents.md) for relevant decisions. For each meaningful change, add a short dated entry there covering the decision, why it matters, any trade-off and the checks that support it. Link the relevant code or tests. Keep secrets, player data, raw prompts and transcripts out of Git.
+- Review the [agent changelog](docs/history/AgentChangelog.md) for relevant decisions and record each meaningful change there.
 - For a player-visible change, write one plain-text line in a descriptive lowercase file such as `patch-notes/compare-deck.md`. Reuse the feature’s file for its next update. Git keeps earlier wording. Leave public files untouched for internal work. CI only publishes explicit public notes.
 - Use at most 180 characters. Tell players what changed and where to find it using the in-game labels. Leave out headings, bullets, version numbers, implementation details, links and contributor names. CI supplies the version and formatting.
-- During parallel work each agent owns a separate public file and returns a short decision summary. The coordinator combines the summaries in the agent history and checks the public notes for overlap and omissions.
+- During parallel work each agent owns a separate public file and returns a short decision summary. The coordinator checks the public notes for overlap and omissions.
 - Run `node scripts/quality/release.mjs --preview` before handoff. Review the collected player copy and include the intended files in the change. See [CI versioning and patch notes](docs/CI.md#versioning-and-patch-notes) for the collection rules.
 
 ## Protect the game contract
