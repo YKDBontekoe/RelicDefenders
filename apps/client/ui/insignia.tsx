@@ -1,17 +1,7 @@
 import type { Money } from '../../../packages/progression';
 import { tiers } from '../../../packages/progression/catalog';
+import { rarityShapes } from '../play/emblems';
 
-// Match the eight catalog glyphs without relying on a device's symbol fonts.
-const rarityShapes = [
-  'M8 1 14 8 8 15 2 8Z M8 4 4.5 8 8 12 11.5 8Z',
-  'M8 0 15 8 8 16 1 8Z M8 3 3.5 8 8 13 12.5 8Z M8 5 10 8 8 11 6 8Z',
-  'M8 0 10 6 16 8 10 10 8 16 6 10 0 8 6 6Z',
-  'M8 0 10.5 5.5 16 8 10.5 10.5 8 16 5.5 10.5 0 8 5.5 5.5Z M8 4 7 7 4 8 7 9 8 12 9 9 12 8 9 7Z',
-  'M8 0 10 5 15 4 12 8 15 12 10 11 8 16 6 11 1 12 4 8 1 4 6 5Z',
-  'M8 0 10 4 14 2 12 6 16 8 12 10 14 14 10 12 8 16 6 12 2 14 4 10 0 8 4 6 2 2 6 4Z M8 5 5 8 8 11 11 8Z',
-  'M8 0 11 3.5 8 7 5 3.5Z M3.5 4.5 7 8 3.5 11.5 0 8Z M12.5 4.5 16 8 12.5 11.5 9 8Z M8 9 11 12.5 8 16 5 12.5Z',
-  'M8 0 10 5 16 8 10 11 8 16 6 11 0 8 6 5Z M8 5 6 8 8 11 10 8Z M1 1 5 3 3 5Z M15 1 13 5 11 3Z M1 15 3 11 5 13Z M15 15 11 13 13 11Z',
-];
 export function RarityMark({ tier }: { tier: number }) {
   return (
     <svg class="rarityMark" role="img" aria-label={tiers[tier].name} viewBox="0 0 16 16" fill="currentColor">

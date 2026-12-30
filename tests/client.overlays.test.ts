@@ -35,13 +35,26 @@ void test('Loot labels can contract to a high-tier glyph without obscuring a pic
   space.reset(640, 480);
   space.reserve(300, 240, 110, 211);
   space.reserve(394, 218, 30, 30);
-  assert.equal(space.loot(394, 218, 1, 7, 1), undefined);
-  assert.equal(space.loot(195, 220, 1, 3, 1), undefined);
-  assert.deepEqual(space.loot(195, 220, 1, 4, 1), { y: 220, compact: true });
-  assert.equal(space.loot(195, 220, 1, 4, 1), undefined);
-  assert.deepEqual(space.loot(87, 220, 1, 6, 1), { y: 220, compact: false });
-  assert.deepEqual(space.loot(195, 144, 1, 5, 12), { y: 144, compact: true });
-  assert.equal(space.loot(209, 144, 1, 5, 1), undefined);
+  const full = { width: 108, height: 24 },
+    mark = { width: 28, height: 24 };
+  // The label's lower edge rests eight pixels below the requested height.
+  assert.equal(space.loot(394, 218, 1, full, mark), undefined);
+  assert.equal(space.loot(195, 220, 1, full), undefined);
+  assert.deepEqual(space.loot(195, 220, 1, full, mark), { y: 216, compact: true });
+  assert.deepEqual(space.loot(87, 220, 1, full, mark), { y: 216, compact: false });
+  assert.deepEqual(space.loot(195, 144, 1, full, mark), { y: 140, compact: true });
+  assert.equal(space.loot(216, 144, 1, full, mark), undefined);
+});
+
+void test('a Heartstone name slides over the crystal when the wave panel covers its usual place', () => {
+  const space = new LabelSpace();
+  const size = { width: 150, height: 34 };
+  space.reset(390, 844);
+  assert.equal(space.objective(195, 400, 1, false, size), 394);
+  space.reset(390, 844);
+  space.reserve(195, 109, 390, 218);
+  const y = space.objective(195, 222, 1, false, size);
+  assert.ok(y != null && y - size.height / 2 > 218 && y - 222 <= size.height * 1.1);
 });
 
 void test('tactical arrows leave switch labels and allies clear without shifting the remaining route', () => {

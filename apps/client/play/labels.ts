@@ -27,6 +27,8 @@ import {
 import { gateBadge, mapReticle, pathMarkers, reachMarker, towerBadge } from './tacticalMarkers';
 import { fieldPaths } from './fieldDrawing';
 import { hitFeedback, contact } from './feedback';
+import { caption, gauge, nameplate, setLabelDensity, stamp, type Plate, type Sprite } from './nameplates';
+import type { Emblem } from './emblems';
 import { drawReticle, shotNumber } from './reticle';
 import { scene } from './prediction';
 import { allyStatus, lowHealth } from './ally';
@@ -77,61 +79,37 @@ function text(str: string, x: number, y: number, color = cream, size = 14) {
 // Reserve the full label area before drawing. Raise an occluded name by one
 // line at a time so map controls, switches and gates never print into each other.
 const space = new LabelSpace();
-function plate(
-  label: string,
-  x: number,
-  y: number,
-  color: string,
-  size: number,
-  line = '',
-  gate?: { northbound: boolean; frame?: ReturnType<typeof touchMapFrame> },
-) {
-  size = Math.max(size, 12);
-  const large = line.length > 0;
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = large ? '530 ' + size * 1.35 + 'px "EB Garamond"' : '570 ' + size + 'px Manrope';
-  const w = ctx.measureText(label).width + size * 2.35;
-  const h = size * (large ? 3.12 : 1.9);
+type GateSpot = { northbound: boolean; frame?: ReturnType<typeof touchMapFrame> };
+function plate(spec: Plate, x: number, y: number, gate?: GateSpot) {
+  const sprite = nameplate({ ...spec, size: Math.max(spec.size, 12) });
+  const { width: w, height: h } = sprite;
   x = clamp(x, w / 2 + 6, innerWidth - w / 2 - 6);
   y = Math.min(y, innerHeight - h / 2 - 3);
   const free = gate ? space.gate(x, y, w, h, gate.northbound, gate.frame) : space.place(x, y, w, h, 4 * h);
   if (free == null) {
-    ctx.restore();
+    // A tight gap can still hold the name without its medallion.
+    if (spec.emblem) plate({ ...spec, emblem: undefined }, x, y, gate);
     return;
   }
-  const below = free > y;
-  y = free;
-  const bg = ctx.createLinearGradient(x - w / 2, y, x + w / 2, y);
-  bg.addColorStop(0, '#06101c00');
-  const backing = mapView.peek() ? '#08101de8' : '#08101dba';
-  const fringe = Math.min(0.17, (size * 0.88) / w);
-  bg.addColorStop(fringe, backing);
-  bg.addColorStop(1 - fringe, backing);
-  bg.addColorStop(1, '#06101c00');
-  ctx.fillStyle = bg;
-  ctx.fillRect(x - w / 2, y - h / 2, w, h);
-  ctx.shadowColor = '#030812';
-  ctx.shadowBlur = 3;
+  stamp(ctx, sprite, x, free);
+  tail(x, free + ((free > y ? -h : h) / 2) * 1.02, spec.color);
+}
+/** A small cut stone hangs from the edge that faces the object. */
+function tail(x: number, y: number, color: string) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - 4);
+  ctx.lineTo(x + 3.4, y);
+  ctx.lineTo(x, y + 4);
+  ctx.lineTo(x - 3.4, y);
+  ctx.closePath();
+  ctx.strokeStyle = '#2d1a12';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
   ctx.fillStyle = color;
-  ctx.fillText(label, x, y - (large ? size * 0.47 : 0));
-  if (line) {
-    ctx.font = '550 ' + Math.max(size * 0.81, 11) + 'px Manrope';
-    ctx.fillStyle = cream;
-    ctx.fillText(line, x, y + size * 0.7);
-  }
-  ctx.translate(x, y + (below ? -h : h) / 2);
-  ctx.rotate(Math.PI / 4);
-  ctx.fillStyle = color;
-  ctx.fillRect(-2, -2, 4, 4);
-  ctx.restore();
+  ctx.fill();
 }
 function bar(x: number, y: number, w: number, h: number, n: number, color: string) {
-  ctx.fillStyle = '#101322e6';
-  ctx.fillRect(x - w * 0.5 - 1.5, y - 1.5, w + 3, h + 3);
-  ctx.fillStyle = color;
-  ctx.fillRect(x - w * 0.5, y, clamp(n, 0, 1) * w, h);
+  gauge(ctx, x, y, w, h, n, color);
 }
 function dot(x: number, y: number, r: number, color: string, square = false) {
   ctx.fillStyle = color;
@@ -171,12 +149,14 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
   labels.hidden = false;
   const W = innerWidth,
     H = innerHeight,
-    scale = Math.min(devicePixelRatio, 1.5);
+    // Small lettering needs the extra pixels on a phone, where they cost little.
+    scale = Math.min(devicePixelRatio, W * H < 600000 ? 2 : 1.5);
   space.reset(W, H);
   if (W !== oldW || H !== oldH || scale !== oldScale) {
     labels.width = W * scale;
     labels.height = H * scale;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    setLabelDensity(scale);
     oldW = W;
     oldH = H;
     oldScale = scale;
@@ -246,7 +226,12 @@ function drawCue(cue: Cue, w: number, h: number, u: number) {
   ctx.stroke();
   ctx.fill();
   ctx.restore();
-  text(cue.label, x - 43 * u * Math.cos(cue.angle), y - 23 * u * Math.sin(cue.angle), color, 14 * u);
+  stamp(
+    ctx,
+    caption(cue.label, color, 15 * u),
+    x - 43 * u * Math.cos(cue.angle),
+    y - 23 * u * Math.sin(cue.angle),
+  );
 }
 function lootDiamond(x: number, y: number, r: number, c: string, pinned: boolean) {
   ctx.save();
@@ -417,7 +402,8 @@ function reserveHud(
       const boss = s.enemies.some((e) => e.boss >= 0);
       // Portrait stacks the wave below the hero. Landscape keeps it between the corner panels.
       const top = mobile
-        ? safeInsets.top + (W <= H ? 202 : boss || s.phase === 'prep' ? 96 : 60)
+        ? safeInsets.top +
+          (W <= H ? (s.phase === 'prep' && W > 340 ? 218 : 202) : boss || s.phase === 'prep' ? 96 : 60)
         : (s.phase === 'prep' ? 153 : boss ? 185 : 111) * unit;
       space.reserve(W / 2, top / 2 + (mobile ? 0 : inset), Math.min(width * 0.44, 624 * unit), top);
       space.reserve(W / 2, H - 52 * unit - (mobile ? 0 : inset), mobile ? W : width, 104 * unit);
@@ -531,14 +517,42 @@ function drawSignalsAndObjectives(
     if (!a.visible) continue;
     const dist = Math.sqrt(distance2(o, p));
     if (!map && dist < 4) continue;
-    const title =
-      '◆ ' +
-      (s.objectives.length > 1 ? String.fromCharCode(index + 65) + ' ' : '') +
-      (map ? Math.ceil((o.hp / o.maxHp) * 100) + '%' : 'Heartstone · ' + Math.round(dist) + ' m');
-    const mid = space.objective(a.x, a.y, unit, map);
+    const letter = s.objectives.length > 1 ? String.fromCharCode(index + 65) : '';
+    const tint = o.hit > 0 ? red : teal;
+    const sprite = nameplate({
+      title: map ? letter : 'Heartstone' + (letter && ' ' + letter),
+      aside: map ? Math.ceil((o.hp / o.maxHp) * 100) + '%' : Math.round(dist) + ' m',
+      color: tint,
+      size: map ? Math.max(11, 12 * unit) : Math.max(12.5, 15 * unit),
+      emblem: { kind: 'heartstone' },
+      meter: true,
+      rank: 1,
+    });
+    const mid = space.objective(a.x, a.y, unit, map, sprite);
     if (mid == null) continue;
-    text(title, a.x, mid - 5, teal, 15 * unit);
-    bar(a.x, mid + 6, 78 * unit, 4 * unit, o.hp / o.maxHp, teal);
+    stamp(ctx, sprite, a.x, mid);
+    const { meter } = sprite;
+    if (meter)
+      gauge(ctx, a.x + meter.x, mid + meter.y, meter.width, meter.height, o.hp / o.maxHp, tint, '#00000000');
+  }
+}
+function drawCastleName(p: Player, point: Project, map: boolean, unit: number) {
+  if (map) {
+    const hall = point({ x: 0, y: 0, z: (castle.balcony + castle.foot) / 2 });
+    if (hall.visible)
+      plate(
+        { title: 'Castle', line: 'Indoor siege', color: gold, size: 13, emblem: { kind: 'castle' } },
+        hall.x,
+        hall.y,
+      );
+  } else if (settings.peek().hints && p.z >= castle.hall && p.y < 3 && !pocket.peek()?.promptKind) {
+    const crown = point(castle.throne, 3.58);
+    if (crown.visible && crown.depth > 7)
+      plate(
+        { title: 'Indoor siege', color: gold, size: 14 * unit, emblem: { kind: 'castle' } },
+        crown.x,
+        crown.y,
+      );
   }
 }
 function drawResidents(
@@ -551,13 +565,7 @@ function drawResidents(
 ) {
   if (hq) {
     const pins = map ? document.querySelectorAll<HTMLElement>('.residentPin') : null;
-    if (map) {
-      const hall = point({ x: 0, y: 0, z: (castle.balcony + castle.foot) / 2 });
-      if (hall.visible) plate('Castle', hall.x, hall.y, gold, 14, 'Indoor siege');
-    } else if (settings.peek().hints && p.z >= castle.hall && p.y < 3 && !pocket.peek()?.promptKind) {
-      const crown = point(castle.throne, 3.58);
-      if (crown.visible && crown.depth > 7) plate('Indoor siege', crown.x, crown.y, gold, 14 * unit);
-    }
+    drawCastleName(p, point, map, unit);
     for (const [i, q] of layout.npcs.entries()) {
       const a = point(q, map ? 0.6 : residentHeight(i));
       const pin = pins?.[i];
@@ -572,12 +580,15 @@ function drawResidents(
         continue;
       const size = map ? 14 : clamp(20 - a.depth * 0.28, 13, 18) * unit;
       plate(
-        map ? facilities[i].name : npcs[i].name,
+        {
+          title: map ? facilities[i].name : npcs[i].name,
+          line: !map && a.depth < 16 ? npcs[i].role : '',
+          color: '#ffe1a0',
+          size,
+          emblem: map ? undefined : { kind: 'resident', id: i },
+        },
         a.x,
         a.y,
-        gold,
-        size,
-        !map && a.depth < 16 ? npcs[i].role : '',
       );
     }
   }
@@ -596,11 +607,14 @@ function drawRoutes(
     if (!a.visible) continue;
     if (map || a.depth < 16 || s.phase === 'prep')
       plate(
-        battlefield(s.map, s.config.mode)?.choices[((s.state >> i) & 1) ^ 1] || 'Switch',
+        {
+          title: battlefield(s.map, s.config.mode)?.choices[((s.state >> i) & 1) ^ 1] || 'Switch',
+          color: gold,
+          size: 13 * unit,
+          emblem: map ? undefined : { kind: 'switch' },
+        },
         a.x,
         a.y,
-        gold,
-        13 * unit,
       );
   }
   if (s.phase === 'prep' || map) {
@@ -618,12 +632,14 @@ function drawRoutes(
         if (mid != null) gateBadge(ctx, a.x, mid, diameter / 2 - 1, i + 1, lane[0].y > 0);
       } else
         plate(
-          (lane[0].y > 0 ? 'High gate ' : 'Gate ') + (i + 1),
+          {
+            title: (lane[0].y > 0 ? 'High gate ' : 'Gate ') + (i + 1),
+            color: '#ffc3a3',
+            size,
+            emblem: map ? undefined : { kind: lane[0].y > 0 ? 'highGate' : 'gate' },
+          },
           a.x,
           a.y,
-          '#ffb595',
-          size,
-          '',
           map ? { northbound, frame } : undefined,
         );
     }
@@ -631,8 +647,11 @@ function drawRoutes(
 }
 function carrierMark(a: Projection, unit: number, map: boolean) {
   lootDiamond(a.x, a.y, 6 * unit, gold, true);
-  const free = space.place(a.x, a.y - 23 * unit, 140 * unit, 21 * unit, 24 * unit);
-  if (free != null) plate('Treasure carrier', a.x, free, gold, 14 * unit);
+  plate(
+    { title: 'Treasure carrier', color: gold, size: 14 * unit, emblem: { kind: 'treasure' }, rank: 1 },
+    a.x,
+    a.y - 23 * unit,
+  );
   return map;
 }
 function drawTargets(
@@ -689,17 +708,17 @@ function drawPartyLabels(s: Snapshot, p: Player, point: Project, map: boolean, h
     const size = compact ? unit : Math.max(0.9, unit);
     const font = (compact ? 16 : 17) * size;
     const width = (compact ? 58 : 116) * size;
-    ctx.font = labelFont(font);
+    const tint = down ? red : teal;
+    const label = caption(name, tint, font);
     const y = space.place(
       a.x,
       a.y - 9 * size,
-      Math.max(width, ctx.measureText(name).width) + 6,
+      Math.max(width, label.width) + 6,
       (compact ? 24 : 34) * size,
       (down ? 65 : 36) * size,
     );
     if (y == null) continue;
-    const tint = down ? red : teal;
-    text(name, a.x, y - (compact ? 5 : 8) * size, tint, font);
+    stamp(ctx, label, a.x, y - (compact ? 5 : 8) * size);
     const health = hero.hp / hero.maxHp;
     if (compact) {
       bar(a.x, y + 6 * size, width, 4 * size, health, tint);
@@ -714,12 +733,15 @@ function drawPartyLabels(s: Snapshot, p: Player, point: Project, map: boolean, h
   }
   drawTowerLabels(s, point, map, unit);
 }
-function groupLabel(d: RatedDrops[number], compact = false) {
+/** Rarity decides how ornate a loot label is. Ordinary pieces only show a
+ * mark when several share a pile. */
+function lootPlates(d: RatedDrops[number], size: number): { full: Sprite; mark: Sprite } {
   const tier = tiers[d.rarity];
-  const count = d.count > 1 ? ' ×' + d.count : '';
-  if (compact) return tier.icon + count;
-  if (d.rarity < 3) return count ? tier.icon + count : '';
-  return tier.icon + ' ' + tier.name + count;
+  const emblem: Emblem = { kind: 'rarity', tier: d.rarity };
+  const rank = d.rarity >= 5 ? 2 : d.rarity >= 3 ? 1 : 0;
+  const base = { aside: d.count > 1 ? '×' + d.count : '', color: tier.color, emblem, rank, size };
+  const mark = nameplate({ ...base, title: '' });
+  return { mark, full: d.rarity < 3 ? mark : nameplate({ ...base, title: tier.name }) };
 }
 function drawDrops(
   p: Player,
@@ -747,17 +769,29 @@ function drawDrops(
       lootDiamond(a.x, a.y, unit * 5, tier.color, true);
       space.reserve(a.x, a.y, 30 * unit, 30 * unit);
     } else if (d !== tracked && a.depth < (d.rarity >= 4 ? 30 : 14) && remaining > 0) {
-      const label = groupLabel(d);
-      if (!label) return;
-      const free = space.loot(a.x, a.y, unit, d.rarity, d.count);
+      if (d.rarity < 3 && d.count < 2) return;
+      const size = Math.max(11.5, clamp(15.4 - a.depth * 0.13, 12, 14.5) * unit);
+      const { full, mark } = lootPlates(d, size);
+      const free = space.loot(a.x, a.y, unit, full, d.rarity < 4 ? undefined : mark);
       if (free) {
-        text(free.compact ? groupLabel(d, true) : label, a.x, free.y, tier.color, 14 * unit);
+        stamp(ctx, free.compact ? mark : full, a.x, free.y);
         remaining--;
       }
     }
     if (d === tracked) {
       const offset = map ? 22 : 14;
-      plate('Loot · ' + dropDistance(p, d), a.x, a.y - offset * unit, tier.color, 14 * unit);
+      plate(
+        {
+          title: 'Loot',
+          aside: dropDistance(p, d),
+          color: tier.color,
+          size: 14 * unit,
+          emblem: { kind: 'rarity', tier: d.rarity },
+          rank: 1,
+        },
+        a.x,
+        a.y - offset * unit,
+      );
     }
   };
   // The selected item may be less rare than an adjacent one. Reserve
@@ -914,7 +948,12 @@ function drawTowerLabels(s: Snapshot, point: Project, map: boolean, unit: number
       if (building.peek() || t.hp < t.maxHp * 0.92 || t.disabled > 0) {
         const y = space.place(a.x, a.y - 7, (t.disabled ? 83 : 54) * unit, 24 * unit, 33 * unit);
         if (y == null) continue;
-        text(t.disabled > 0 ? 'DISABLED' : '◆ ' + t.tier, a.x, y - 4, t.disabled > 0 ? red : teal, 14 * unit);
+        stamp(
+          ctx,
+          caption(t.disabled > 0 ? 'DISABLED' : '◆ ' + t.tier, t.disabled > 0 ? red : teal, 14 * unit),
+          a.x,
+          y - 4,
+        );
         bar(a.x, y + 6, 48 * unit, 3 * unit, t.hp / t.maxHp, teal);
       }
     }
@@ -941,17 +980,17 @@ function drawRankedTargets(targets: TargetLabel[], unit: number, H: number) {
     const anchor = focused ? Math.min(H / 2 - 22 * unit, a.y) : a.y;
     let y: number | undefined;
     if (show) {
-      ctx.font = labelFont(font);
+      const label = caption(name, tint, font, boss);
       const free = space.place(
         a.x,
         anchor - 0.54 * font,
-        Math.max(w, ctx.measureText(name).width) + 6,
+        Math.max(w, label.width) + 6,
         1.66 * font,
         focused || boss || e.tell ? 64 * unit : 14 * unit,
       );
       if (free != null) {
         y = free + 0.54 * font;
-        text(name, a.x, y - 0.87 * font, tint, font);
+        stamp(ctx, label, a.x, y - 0.87 * font);
         named++;
       }
     }
