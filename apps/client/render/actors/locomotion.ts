@@ -4,6 +4,7 @@ import { castle } from '../../../../packages/content/castle';
 import type { Layout, Solid } from '../../../../packages/content/layout';
 import type { Body } from '../../../../packages/sim/types';
 import { beneath, floorAt } from '../../../../packages/content/layout';
+import { nearby } from '../core/footing';
 import { TAU, PI, clamp, sin, cos, atan2, abs, min, max, hypot } from '../core/sculpt';
 import { roadDistance } from '../world/paving';
 import { Flip } from './flip';
@@ -175,7 +176,7 @@ const meters = new WeakMap<Layout, ReturnType<typeof roadDistance>>();
  */
 export function walkSurface(scene: Layout, map: number, x: number, z: number, reference: number) {
   let deck = 0;
-  for (const s of scene.solids) {
+  for (const s of nearby(scene, x, z).solids) {
     if (!beneath(s, x, z)) continue;
     const floor = floorAt(s, x, z);
     if (floor > reference + 0.397 || floor < deck) continue;

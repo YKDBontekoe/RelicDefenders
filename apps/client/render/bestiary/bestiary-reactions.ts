@@ -2,6 +2,7 @@ import { WeaponId, EnemyId, BossId } from '../../../../packages/content/ids';
 import type { Effect, Enemy, Snapshot } from '../../../../packages/sim/types';
 import { impactOf, type Impact } from '../../../../packages/content/impact';
 import { groundAt } from '../../../../packages/content/layout';
+import { nearby } from '../core/footing';
 import type { Director } from '../core/camera';
 import type { Environment, Model, Stage } from '../core/pipeline';
 import { contact } from '../world/ambient';
@@ -289,7 +290,7 @@ export function drawFallen(stage: Stage, _snapshot: Snapshot, e: Environment, ca
     const c = at(p.root, [0, 0.86, 0]);
     const x = c[0] + sin(hit.yaw) * push;
     const z = c[2] + cos(hit.yaw) * push;
-    const floor = groundAt(camera.layout, x, z, f.y - 0.3);
+    const floor = groundAt(nearby(camera.layout, x, z), x, z, f.y - 0.3);
     const gravity = (boss ? 18 : 13.8) * (age / 30) ** 2;
     const lift = (strong ? 2.67 : 1.74) + 0.64 * sin(hit.pitch);
     const free = c[1] + motion * ((lift * age) / 30 - gravity);

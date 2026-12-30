@@ -124,7 +124,10 @@ await scenario('Accounts', async (create, step) => {
 
   step('changing graphics, audio, interface and keyboard settings');
   await click(p, 'Settings');
-  await field(p, 'Reduced effects').check();
+  // The software preset starts with reduced effects enabled. Always exercise a change.
+  const reduced = field(p, 'Reduced effects');
+  const expectedReduced = !(await reduced.isChecked());
+  await reduced.setChecked(expectedReduced);
   await click(p, 'Audio');
   await field(p, 'Mute game audio').check();
   await field(p, 'Master').press('Home');
@@ -140,7 +143,7 @@ await scenario('Accounts', async (create, step) => {
   await click(p, 'Continue');
   await p.getByTitle('Moonrise', { exact: true }).first().waitFor({ state: 'attached' });
   await click(p, 'Settings');
-  assert.equal(await field(p, 'Reduced effects').isChecked(), true);
+  assert.equal(await reduced.isChecked(), expectedReduced);
   await click(p, 'Audio');
   assert.equal(await field(p, 'Mute game audio').isChecked(), true);
   assert.equal(await field(p, 'Master').inputValue(), '0');

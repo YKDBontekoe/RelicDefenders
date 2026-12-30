@@ -80,9 +80,11 @@ jobs:
       - name: Generate the game version and patch notes
         run: node scripts/quality/release.mjs
       - run: npm run build
-      - name: Trial the WebGPU browser scenarios with a software adapter
+      - name: Run the WebGPU browser scenarios with SwiftShader
         env:
           TEST_POSTGRES_URL: postgres://relic:local_ci@127.0.0.1:5432/relic
           TEST_REDIS_URL: redis://127.0.0.1:6379/13
-          DEBUG_WEBGPU: '1'
+          DEBUG_WEBGPU: swiftshader
+          # The graphics scenario still exercises native resolution and 4× MSAA.
+          BENCH_LOW: '1'
         run: npm run test:browser

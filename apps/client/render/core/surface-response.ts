@@ -1,6 +1,7 @@
 import { RegionId } from '../../../../packages/content/ids';
 import { inField } from '../../../../packages/content/footprint';
 import { type Layout, type Solid, floorAt, beneath, waterAt } from '../../../../packages/content/layout';
+import { nearby } from './footing';
 import type { Effect } from '../../../../packages/sim/types';
 import type { CombatBudget } from './combat-budget';
 import { ease, noise, plane, polar, puff } from './combat-motion';
@@ -78,7 +79,7 @@ export function surfaceHeight(scene: Layout, map: number, x: number, z: number, 
  * overhead gallery and don't put a decal across an open drop. */
 function height(scene: Layout, map: number, x: number, z: number, y: number) {
   const h = walkSurface(scene, map, x, z, y);
-  const w = waterAt(scene, x, z);
+  const w = waterAt(nearby(scene, x, z), x, z);
   if (h > 0.08 || inField(scene, x, z)) return w ? max(w.y, h) : h;
   return w?.y ?? -Infinity;
 }
@@ -115,9 +116,10 @@ export function surfaceAt(scene: Layout, map: number, x: number, y: number, z: n
   n[0] = n[2] = 0;
   n[1] = 1;
   out.solid = undefined;
-  const water = waterAt(scene, x, z);
+  const local = nearby(scene, x, z);
+  const water = waterAt(local, x, z);
   out.type = water && h === water.y ? 'water' : material(map, undefined, h);
-  for (const s of scene.solids) {
+  for (const s of local.solids) {
     if (!beneath(s, x, z, 0.07) || y < s.y - 0.09) continue;
     const floor = floorAt(s, x, z);
     if (beneath(s, x, z) && (abs(floor - h) < 0.002 || (s.approach === 'steps' && abs(floor - h) < 0.19))) {

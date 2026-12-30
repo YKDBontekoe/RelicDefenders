@@ -15,7 +15,7 @@ Start with [main.tsx](../apps/client/main.tsx) for screen selection. It starts [
 
 [Deferred loading](../apps/client/deferred.ts) keeps every screen except the title out of the startup download. Add a new screen to [screens.ts](../apps/client/screens.ts), never to `main.tsx`. Entering camp waits for the screens. Opening Settings, Account or the field guide early shows **Loading…** until they arrive. Admission loads the connection libraries before reserving a seat. A failed download is [forgotten](../apps/client/retryable.ts), so **Try again** or the next action requests it again.
 
-List every stylesheet in [styles.ts](../apps/client/styles.ts), including those a screen imports. This keeps the phone and touch overrides last. The [startup test](../tests/client.startup.test.ts) checks both rules and the [browser check](../tests/browser.startup.ts) blocks the downloads and recovers.
+List every stylesheet in [styles.ts](../apps/client/styles.ts), including those a screen imports. This keeps the phone and touch overrides last. The [deferral test](../tests/client.deferred.test.ts) checks both rules and the [browser check](../tests/browser.startup.ts) blocks the downloads and recovers.
 
 ## Reading previous runs
 

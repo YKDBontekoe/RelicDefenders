@@ -11,6 +11,7 @@ import {
   groundAt,
   approachHeight,
 } from '../../../../packages/content/layout';
+import { nearby } from './footing';
 import {
   type V,
   Mat,
@@ -41,9 +42,10 @@ export const warning = 0xff4b2e;
 /** A target is defined in play space. Keep marker height off the paving,
  * water and step crests, without selecting a higher, unrelated skywalk. */
 export function ground(scene: Layout, p: Point, margin = 0.05): V {
-  const water = waterAt(scene, p.x, p.z);
-  const y = max(groundAt(scene, p.x, p.z, p.y + 0.49), water?.y ?? 0);
-  return [p.x, y + margin + (approachHeight(scene, p.x, p.z) > 0 ? 0.097 : 0), p.z];
+  const local = nearby(scene, p.x, p.z);
+  const water = waterAt(local, p.x, p.z);
+  const y = max(groundAt(local, p.x, p.z, p.y + 0.49), water?.y ?? 0);
+  return [p.x, y + margin + (approachHeight(local, p.x, p.z) > 0 ? 0.097 : 0), p.z];
 }
 export function decal(stage: Stage, p: V, r: number, c: number, alpha: number) {
   stage.draw(
