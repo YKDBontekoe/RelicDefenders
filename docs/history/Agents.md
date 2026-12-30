@@ -4,6 +4,14 @@ Use this record to understand why a change was made and where to verify it. Add 
 
 ## 30 December 2026
 
+### Weapon swap freezes
+
+A hero's hand shape was part of the costume mesh, so the first swap to a different grip rebuilt the whole figure during combat. The [hands](../../apps/client/render/actors/costumes.ts) are now a small mesh of their own that follows the same two joints. The trade-off is one more draw per visible hero in each geometry pass. In Node on a Xeon container the median rebuild across the six classes fell from 39 ms to 1.5 ms over 12 swaps. No GPU or phone was measured. The [hand tests](../../tests/art-hands.test.ts) check that one costume serves every weapon and that both parts add up to the complete figure.
+
+### Overlapping startup requests
+
+Startup waited for a test graphics device before it asked who was signed in or fetched the renderer, and the renderer waited for its own device before fetching textures. [Boot](../../apps/client/boot.ts) now starts these together and still checks the results in the original order, so a version mismatch or missing WebGPU shows the same message. If the server refuses the early account lookup while it validates an update, boot repeats it afterwards. The trade-off is that a browser whose adapter check fails downloads the renderer for nothing. In Chrome with GPU work stubbed out and the network throttled to 10 Mbps and 80 ms, the median time to a usable title screen fell from 3.0–3.1 s to about 2.55 s over two sets of seven loads. With software rendering included, the difference was within noise. The [startup tests](../../tests/client.startup.test.ts) cover reuse and a failed prefetch.
+
 ### Terrain built away from the display loop
 
 Arriving on a map used to freeze the page while its paving, buildings and shoreline were tessellated. Pulling a switch did the same in the middle of a fight. [Groundwork](../../apps/client/render/world/groundwork.ts) sends the exact layout and palette to a worker and uploads the finished meshes together. A switch keeps drawing the old road until the new one is ready, because a stale road for a moment is better than a stalled fight. Collision and enemy routes change at once as before. A new map has nothing to show, so the last picture is held behind a loading message. A failed or missing worker, or one silent for eight seconds, falls back to building in the frame. Heroes, enemies and gate machinery are still built on demand. [Ground tests](../../tests/art-ground.test.ts) compare the worker's meshes with the direct build and cover late, failed and repeated requests. See the [browser measurements](Performance.md#terrain-worker-30-december-2026).

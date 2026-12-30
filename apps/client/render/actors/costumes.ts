@@ -650,7 +650,7 @@ function fingers(s: Sculpt, p: Palette, side: number, pose: HandPose) {
   if (s.detail)
     s.oval(thumb[5], [0.011, 0.011, 0.01], light ? skin : gloveBack, light ? p.surface : Mat.Leather, 9, 5);
 }
-function arms(s: Sculpt, p: Palette, side: number, pose: HandPose) {
+function arms(s: Sculpt, p: Palette, side: number) {
   const { strong, mage, dwarf, maker, trim, main, shade, skin, slim } = p;
   const left = side < 0;
   s.bind(left ? J.left : J.right, () => {
@@ -745,7 +745,6 @@ function arms(s: Sculpt, p: Palette, side: number, pose: HandPose) {
     }
   });
   s.bind(left ? J.foreL : J.foreR, () => s.group(taper(p.cut.cuff), () => bracer(s, p, side, left)));
-  s.bind(left ? J.handL : J.handR, () => fingers(s, p, side, pose));
 }
 
 function bracer(s: Sculpt, p: Palette, side: number, left: boolean) {
@@ -1729,12 +1728,23 @@ function kit(s: Sculpt, p: Palette, a: Appearance) {
     }
   }
 }
+/** The complete figure in one mesh, for inspection and fit checks. */
 export function heroModel(
   s: Sculpt,
   a: Appearance,
   id: number,
   pose: HandPose = id === 1 ? 'spell' : 'grip',
 ) {
+  heroBody(s, a, id);
+  heroHands(s, a, id, pose, J.handL, J.handR);
+}
+/** Only the hands change shape with a weapon. Drawing them apart keeps a swap
+ * from tessellating the whole costume again in the middle of a fight. */
+export function heroHands(s: Sculpt, a: Appearance, id: number, pose: HandPose, left = 0, right = 1) {
+  const p = palette(a, id);
+  for (const side of sides) s.bind(side < 0 ? left : right, () => fingers(s, p, side, pose));
+}
+export function heroBody(s: Sculpt, a: Appearance, id: number) {
   const p = palette(a, id);
   s.bind(J.head, () => head(s, a, id));
   s.bind(J.torso, () => {
@@ -1763,7 +1773,7 @@ export function heroModel(
     s.bind(left ? J.armourL : J.armourR, () => {
       s.group(T(0, 0.01, 0, 0, 0, 0, pad, 0.85, pad), () => pauldron(s, p, side, a));
     });
-    arms(s, p, side, pose);
+    arms(s, p, side);
     s.group(taper(p.cut.leg), () => {
       // Leg local +Y runs down to the next joint, so its +X points
       // towards the character's left. Put the fasteners on the outside.
