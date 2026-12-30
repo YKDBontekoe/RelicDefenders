@@ -18,6 +18,10 @@ const standard = {
   route: 'none' as 'none' | 'vote' | 'automatic',
   anchors: (players: number): number => (players > 1 ? 2 : 1),
   checkpointEvery: 5,
+  /** Offer each defender a boon after every nth wave. Zero disables the draft. */
+  boonEvery: 0,
+  /** Bring a different region's boss each time instead of repeating the local one. */
+  rotateBosses: false,
   endless: false,
   weaponsOnly: false,
   coreHp: 1200,
@@ -120,12 +124,13 @@ const activities: CatalogTable<typeof ModeId, Activity> = {
   },
   [ModeId.EndlessRift]: {
     name: 'Endless Rift',
-    description: 'Endure increasingly dangerous sieges. Bank every five waves or extract.',
+    description:
+      'Endure increasingly dangerous sieges. Draft a boon after every boss. Bank every five waves or extract.',
     duration: 'Endless',
     min: 1,
     max: 4,
     risk: true,
-    rules: { ...endless },
+    rules: { ...endless, boonEvery: 5, rotateBosses: true },
   },
   [ModeId.Headquarters]: {
     name: 'Headquarters',

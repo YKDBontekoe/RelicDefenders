@@ -43,6 +43,7 @@ import {
   view,
 } from '../../apps/client/store';
 import { setupViewport } from '../../apps/client/play/touchViewport';
+import { transitionMenu } from '../../apps/client/play/dispatch';
 import { building, selectTower } from '../../apps/client/play/inputState';
 import { chosenLoot } from '../../apps/client/play/lootMap';
 import { clearLabels, drawLabels, ratedDrops } from '../../apps/client/play/labels';
@@ -371,6 +372,8 @@ async function paint(scale: number, lowEffects: boolean, multisample = false) {
 }
 
 const checks = {
+  /** Route a mapped key as the keyboard and controller do, without installing global listeners. */
+  menuKey: transitionMenu,
   async showRooms(fixture: Fixture, host = fixture.owner) {
     party.value = {
       ...groupFor(fixture, fixture.state.players[0]),

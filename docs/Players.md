@@ -148,7 +148,7 @@ On the world map, **Mission** shows the region's special mechanism, enemy roster
 | Expedition      | 1–4     | Cross three regions in nine waves. Vote for a safe or dangerous route. A tie takes the safe route.                          |
 | Raid            | 4–8     | Take three strongholds over 15 waves. Use **Open raid lobby** to gather the group. Four defenders must be present to start. |
 | Daily challenge | 1–4     | Play the day's chosen activity with two modifiers. Check that activity's loot rules.                                        |
-| Endless Rift    | 1–4     | Build against increasingly difficult waves and decide how long to stay.                                                     |
+| Endless Rift    | 1–4     | Draft a boon after each boss, build against increasingly difficult waves and decide how long to stay.                       |
 
 Check **Wave 1** in the mission briefing for the opening troop count at the displayed party size. A solo player at Emberfall Keep faces 123 troops on Normal, 147 on Hard and 294 on Apocalypse. On Nightmare and above, watch for simultaneous attacks from three gates. Cover the side paths and save area attacks for the rush.
 
@@ -233,6 +233,25 @@ Choose one Sense in **Inventory → Loot rules**. The highest-level hero in the 
 3. **Extract between waves** if you want to finish early. After wave one, choose **Extract** under **Run rewards** during preparation and confirm. This ends your participation and secures your earnings. Do it before the next wave begins.
 
 Defeat or voluntarily leaving a risky run costs you unbanked earnings and unprotected drops. The protected item and earlier banked rewards survive. **Leave** also gives up your seat.
+
+### Endless Rift boons
+
+Every fifth wave of the Endless Rift brings a boss. The first belongs to your region. After that, a different region sends its boss each time until all ten have visited. The **Incoming** panel names a visiting boss.
+
+Once a boss wave is over, each player gets their own offer of three boons. Select **Choose a boon** during preparation. If you start the wave with an offer open, the game shows it first. Pick with the mouse, a tap, a controller or your first three slot keys. Choose **Decide later** to keep the offer. It stays open between waves even if a teammate starts the next one, and further offers wait behind it.
+
+A boon applies to all your heroes and defenses until the run ends. You cannot swap one or draw the same boon twice. Find the ones you hold under **Boons** on the tactical map. Players who join late take part from the next boss.
+
+| Boon              | Effect                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Quick Winding     | Your defenses attack 20% faster.                                                                                        |
+| Keen Edge         | You and your defenses gain 15% critical chance and 25% critical damage.                                                 |
+| Skipping Stones   | Your hits and your defenses’ hits bounce to one more enemy.                                                             |
+| Double Trigger    | Your traps strike again for 60% damage. New traps cost 50% more mana. Offered only when a hero in your deck has a trap. |
+| Live Wire         | Critical weapon hits make your nearest defense within 20 m attack at once. Works once per second.                       |
+| Battle Rhythm     | Casting an ability or Ultimate reloads your weapon and grants Inspire for 3 seconds.                                    |
+| Second Wind       | Once per wave, a blow that would down you leaves you at 55% health with Fortified and Inspire for 5 seconds.            |
+| Compound Interest | When a wave ends, gain 20% of your unspent mana, up to 200.                                                             |
 
 ### Regions and bosses
 

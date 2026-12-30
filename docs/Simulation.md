@@ -66,6 +66,12 @@ The [wave controller](../packages/sim/waves.ts) counts connected players who hav
 
 After a successful final wave, the simulation enters `postmatch` and queues one victory grant per participant. It clears projectiles, delayed attacks and hazards. Players can move, operate traversable map controls, refresh equipment and manually collect their own drops. Regional travel places outstanding personal drops at the new arrival point without changing the rolls. The final vote advances to `victory` without settling again. Extraction by the last participant skips the vote. See the [ready tests](../tests/sim.ready.test.ts).
 
+## Boon drafts
+
+Modes with a `boonEvery` [rule](../packages/content/modes.ts) owe each remaining member one draft when a matching wave closes. [Boons](../packages/sim/boons.ts) uses a keyed stream with the member, the number of boons held and the boon ID, so a draft consumes no combat or spawning draws. The offer and the boons held live in private state. A `boon` action is accepted only in preparation and only for an ID in the sender's open offer. Stat boons are merged into every hero in the deck and that member's standing defenses. Other effects run where the event resolves, such as `hurt`, `cast`, `hit` and the wave close. Nothing is written to a profile.
+
+`rotateBosses` replaces the local boss with a seeded schedule built from the mission seed. Rebuilding a forecast repeats the same boss. `waveBoss` is sent only when the coming boss is foreign to the map. A cache echo is marked explicitly on its spawn event, so a scheduled visitor keeps full health and full boss credit.
+
 ## Shared defenses
 
 All connected living members of a mission can maintain permanent defenses. The [build handler](../packages/sim/defenses.ts) validates the current location, tier, branch and acting player's funds before spending. The first upgrade changes the tier, invalidating a simultaneous quote. Repairs use the interacting hero's rate, charge once and restore full HP. The original structure retains its builder, hero, damage and report throughout relocation and upgrades. Only the builder can sell. Each payer's construction and upgrade investment receives its own rounded refund. See the [cooperative defense tests](../tests/sim.coop.test.ts).

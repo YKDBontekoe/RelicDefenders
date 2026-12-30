@@ -17,6 +17,7 @@ import { soundInput } from './sound';
 import { type Shot } from './trigger';
 import { reticleShot } from './feedback';
 import { approachFrame } from './visits';
+import { resetDraft } from './dispatch';
 import {
   building,
   selectTower,
@@ -46,6 +47,7 @@ export function resetRun() {
   release();
   setBuild(false);
   decor.value = undefined;
+  resetDraft();
   training.value = false;
   practicingUntil.value = -1;
   locked.value = undefined;
@@ -172,7 +174,17 @@ export function consumeView(frame: Snapshot) {
 
 export { heroKeys, castKeys, slotKeys } from './inputPriority';
 export { setupControls } from './keyboard';
-export { ready, cancel, pickWheel, cast, facility, interactOnce, touchAction } from './dispatch';
+export {
+  ready,
+  cancel,
+  openDraft,
+  pickBoon,
+  pickWheel,
+  cast,
+  facility,
+  interactOnce,
+  touchAction,
+} from './dispatch';
 export { setBuild, toggleMap, slot, operation, placeDecoration, branch, placementPreview } from './building';
 export {
   building,
@@ -181,6 +193,7 @@ export {
   selectTower,
   moveTower,
   upgradeId,
+  draftOpen,
   reason,
   coverage,
   heatmap,

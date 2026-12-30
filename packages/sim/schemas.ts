@@ -1,5 +1,5 @@
 import { EnemyId, RegionId, ModeId } from '../content/ids';
-import { enemyById, modes, facilities, priorities, modifiers } from '../content';
+import { boons, enemyById, modes, facilities, priorities, modifiers } from '../content';
 import { z } from 'zod';
 import { indoorSiege, indoorSites } from '../content/indoor';
 
@@ -97,6 +97,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     choice: z.boolean(),
   }),
   z.strictObject({ type: z.literal('route'), requestId, risk: z.boolean() }),
+  z.strictObject({ type: z.literal('boon'), requestId, boon: i.max(boons.length - 1) }),
   z.strictObject({ type: z.literal('extract'), requestId }),
   z.strictObject({ type: z.literal('claim'), requestId, id: key, nearby: z.boolean().optional() }),
   z.strictObject({ type: z.literal('protect'), requestId, id: key }),

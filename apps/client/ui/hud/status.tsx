@@ -17,9 +17,10 @@ import {
   Map as MapIcon,
   Crown,
   ChevronRight,
+  Sparkles,
 } from 'lucide-preact';
 import { timer, Bar, fmt, Button, Art, IconButton } from '../common';
-import { ready, toggleMap, building } from '../../play/controls';
+import { ready, openDraft, toggleMap, building } from '../../play/controls';
 import { key, settings } from '../../settings';
 import { send } from '../../net';
 import { allyStatus, lowHealth } from '../../play/ally';
@@ -133,6 +134,11 @@ function ReadyControls({ s, p }: PlayerView) {
         </span>
         <kbd>{key('ready')}</kbd>
       </button>
+      {prep && !!info?.boonOffer?.length && (
+        <Button class="draftBoon" onClick={openDraft}>
+          <Sparkles /> Choose a boon
+        </Button>
+      )}
       {gatheringRaid && (
         <button class="raidInvite" onClick={() => go('party')}>
           <Users /> {group.length} / {modes[ModeId.Raid].min} needed · Invite players
@@ -260,7 +266,12 @@ export function TopHud({ s, p }: PlayerView) {
             </small>
             {!!s.bossCount && (
               <b class="incomingBoss">
-                <Crown /> {s.bossCount === 1 ? 'Boss incoming' : s.bossCount + ' bosses incoming'}
+                <Crown />{' '}
+                {s.waveBoss != null
+                  ? maps[s.waveBoss].boss + (s.bossCount > 1 ? ' ×' + s.bossCount : '') + ' incoming'
+                  : s.bossCount === 1
+                    ? 'Boss incoming'
+                    : s.bossCount + ' bosses incoming'}
               </b>
             )}
             <hr />

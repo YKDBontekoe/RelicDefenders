@@ -11,6 +11,7 @@ const layers = [
   'visit',
   'conversation',
   'branch',
+  'draft',
   'wheel',
   'training',
   'move',

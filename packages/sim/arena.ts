@@ -1,5 +1,6 @@
 import { rewardBonus } from '../progression/economy';
 import type { memberTimers, enemyTimers } from './timers';
+import { BoonId, boonRules } from '../content/boons';
 import { DefenseId, ModeId } from '../content/ids';
 import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
@@ -137,6 +138,12 @@ export interface Member extends ReturnType<typeof memberTimers> {
   secrets: Set<number>;
   /** Each newly discovered cache pays out once, even between risk checkpoints. */
   pendingCaches: number;
+  /** Boon choices earned and not yet taken, including the open offer. */
+  boonsOwed: number;
+  /** First tick at which Live Wire can fire again. */
+  wireAt: number;
+  /** Second Wind already spent this wave. */
+  risen?: boolean;
   /** Charge already earned this second from gun, towers and support. */
   charged: number[];
   budgetTick: number;
@@ -146,6 +153,8 @@ export interface Member extends ReturnType<typeof memberTimers> {
 export const active = (m: Member) => m.view.deck[m.view.active];
 /** Resolve the active hero’s combat build using the same index as the public deck. */
 export const buildOf = (m: Member) => m.build[m.view.active];
+/** Check a boon chosen by this seat during the current run. */
+export const hasBoon = (m: Member, id: number) => !!m.data.boons?.includes(id);
 /** Select the current weapon tool from the active build by slot, independent of its catalog ID. */
 export const equipped = (m: Member) => buildOf(m).weapons[active(m).weapon];
 /** Apply any active slow. Treat the result as read-only because it may alias the build’s stats. */
@@ -168,7 +177,12 @@ export function refreshPrivate(m: Member) {
   const build = buildOf(m);
   m.data.weaponReload = build.weapons.map((tool) => tool.stats?.reload ?? 0);
   m.data.costs = build.defenses.map((t) =>
-    buildPrice(t.id, (build.stats?.towerCost ?? 0) + (t.stats?.towerCost ?? 0)),
+    buildPrice(
+      t.id,
+      (build.stats?.towerCost ?? 0) +
+        (t.stats?.towerCost ?? 0) -
+        (defenses[t.id].trap && hasBoon(m, BoonId.DoubleTrigger) ? boonRules.trapPrice : 0),
+    ),
   );
   m.data.placement = build.defenses.map((t) =>
     defenseProfile(t.id, combine(build.stats, t.stats), t.element),
@@ -334,6 +348,8 @@ export interface Zone {
 /** Queued wave entry. `due` counts ticks from the start of combat for this wave. */
 export interface Spawn {
   carrier?: true;
+  /** A sealed cache's bonus boss, with reduced health and its own reward rules. */
+  echo?: true;
   due: number;
   kind: number;
   lane: number;

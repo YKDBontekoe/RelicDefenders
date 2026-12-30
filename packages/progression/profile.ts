@@ -6,7 +6,7 @@ import { registerActions } from './dispatch';
 import { DecorationId } from '../content/props';
 import { ArmorSkinId, RoomId, SlotId } from './catalog';
 import { RegionId, ModeId } from '../content/ids';
-import { ultimateFor, nativeTools, abilities, classes, defenses, pets, weapons } from '../content';
+import { ultimateFor, nativeTools, abilities, classes, defenses, modes, pets, weapons } from '../content';
 import { inField } from '../content/footprint';
 import { beneath, floorAt, layout } from '../content/layout';
 import { random } from '../content/random';
@@ -655,7 +655,8 @@ function recordCombat(p: Profile, r: Reward) {
     }
   for (const boss of r.bosses) {
     discover(p, 'Bosses', boss);
-    discover(p, 'Maps', boss);
+    // A visiting boss comes to the player, so its home region stays undiscovered.
+    if (!modes[r.config.mode].rules.rotateBosses) discover(p, 'Maps', boss);
     unlockSkin(p, boss + 1);
     advance(p, 'bosses');
   }

@@ -1,5 +1,5 @@
 import { type CatalogTable, ClassId, AbilityId, CompanionId, EnemyId } from '../content/ids';
-import { abilities, pets } from '../content';
+import { abilities, BoonId, boonRules, pets } from '../content';
 import type { Point } from '../content/layout';
 import {
   type Arena,
@@ -14,6 +14,7 @@ import {
   bonus,
   centerOf,
   close,
+  hasBoon,
   inPlay,
 } from './arena';
 import { area, areaRadius, chain, controlWindow, creditControl, hit, ignite, originAttack } from './damage';
@@ -285,6 +286,12 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
     if (h.classId === ClassId.Arcanist) grantResource(m, 7);
   }
   casts[tool.id](prepareCast(a, m, attack, skill, tool.id, ult));
+  // Reward the next shot, not the cast that triggered it.
+  if (hasBoon(m, BoonId.BattleRhythm)) {
+    h.ammo[h.weapon] = h.capacity[h.weapon];
+    h.reload = 0;
+    empower(m, m, boonRules.rhythm * HZ);
+  }
   return null;
 }
 function prepareCast(

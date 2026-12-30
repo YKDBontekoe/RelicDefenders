@@ -1,4 +1,5 @@
 import { UpgradeStats, upgradeEffect } from './hud/upgrade';
+import { HeldBoons } from './hud/boons';
 import { Reconnecting } from './reconnecting';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -8,6 +9,7 @@ import {
   defenses,
   enemyById,
   battlefield,
+  maps,
   modes,
   pets,
   priorities,
@@ -325,7 +327,7 @@ function MapIntel({ s }: { s: Snapshot }) {
           )}
           {s.bossCount ? (
             <span class="warn">
-              {zone.boss} ×{s.bossCount}
+              {s.waveBoss != null ? maps[s.waveBoss].boss : zone.boss} ×{s.bossCount}
             </span>
           ) : null}
         </>
@@ -453,6 +455,7 @@ function MapParty({ s, p }: { s: Snapshot; p: Player }) {
       {data?.bonuses.map((b) => (
         <small class="aqua">{b}</small>
       ))}
+      <HeldBoons />
       <MapRewards s={s} p={p} />
     </div>
   );

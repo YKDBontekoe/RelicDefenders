@@ -33,6 +33,7 @@ import {
   snapGrid,
   moveTower,
   upgradeId,
+  draftOpen,
   drawing,
   decor,
   interactPrompt,
@@ -61,6 +62,24 @@ export function pickWheel(i: number) {
   } else if (i === 7) go('settings');
   else down((['ready', 'build', 'map', 'hero1', 'ultimate', 'pet', 'party'] as Binding[])[i]);
 }
+// Readying up shows an open offer once per wave. "Decide later" lets the next press start the wave.
+let deferred = '';
+const draftKey = (s: Snapshot) => s.config.runId + ':' + s.wave;
+export function resetDraft() {
+  draftOpen.value = false;
+  deferred = '';
+}
+export function openDraft() {
+  if (snap.peek()?.phase !== 'prep' || !pocket.peek()?.boonOffer?.length) return;
+  release();
+  draftOpen.value = true;
+}
+export function pickBoon(i: number) {
+  const boon = pocket.peek()?.boonOffer?.[i];
+  if (boon === undefined) return;
+  send({ type: 'boon', boon });
+  draftOpen.value = false;
+}
 export function ready() {
   const s = snap.peek(),
     p = localPlayer(s);
@@ -69,6 +88,10 @@ export function ready() {
     return;
   }
   if ((s?.phase !== 'prep' && s?.phase !== 'postmatch') || !p || p.state === 'extracted') return;
+  if (s.phase === 'prep' && !p.ready && pocket.peek()?.boonOffer?.length && deferred !== draftKey(s)) {
+    openDraft();
+    return;
+  }
   send({ type: 'ready', phase: s.phase, wave: s.wave, choice: !p.ready });
 }
 export function cast(n: number) {
@@ -92,6 +115,11 @@ const closeLayer: Record<ReturnType<typeof cancelTarget>, () => void> = {
   conversation: dismiss,
   branch: () => {
     upgradeId.value = undefined;
+  },
+  draft: () => {
+    draftOpen.value = false;
+    const s = snap.peek();
+    if (s) deferred = draftKey(s);
   },
   wheel: () => {
     wheelOpen.value = false;
@@ -119,6 +147,7 @@ export function cancel() {
     visit: !!visit.peek(),
     conversation: pocket.peek()?.talkingTo != null,
     branch: upgradeId.peek() != null,
+    draft: draftOpen.peek(),
     wheel: wheelOpen.peek(),
     training: training.peek(),
     move: moveTower.peek() !== undefined,
@@ -266,6 +295,10 @@ function closestEnemy(s: Snapshot, p: Player) {
 export function transitionMenu(key: Binding) {
   if (upgradeId.peek() != null) {
     if (slotKeys.includes(key)) branch(slotKeys.indexOf(key));
+    return true;
+  }
+  if (draftOpen.peek()) {
+    if (slotKeys.includes(key)) pickBoon(slotKeys.indexOf(key));
     return true;
   }
   if (wheelOpen.peek()) {

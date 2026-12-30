@@ -1,6 +1,7 @@
 import { buffNames } from '../content/cues';
 import { clearPrompt } from './cues';
 import { memberTimers, tickMember } from './timers';
+import { BoonId, boonRules } from '../content/boons';
 import { ClassId, ModifierId } from '../content/ids';
 import { abilities, classes, defenses, pets, weapons } from '../content';
 import {
@@ -24,6 +25,7 @@ import {
   refreshPrivate,
   still,
   rallyAt,
+  hasBoon,
 } from './arena';
 import { dropLate } from './catchup';
 import { bodyAt, clamp, HZ } from './move';
@@ -238,6 +240,8 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
     lastPing: -99,
     secrets: new Set(),
     pendingCaches: 0,
+    boonsOwed: 0,
+    wireAt: 0,
     charged: [0, 0, 0],
     budgetTick: -1,
     earned: false,
@@ -456,6 +460,13 @@ export function hurt(a: Arena, m: Member, damage: number, origin: Point) {
   m.hit = 90;
   a.fx('spark', at(p, 1.1), 0.54, 10, { hostile: true, owner: p.id, amount: damage });
   if (h.hp === 0) {
+    if (hasBoon(m, BoonId.SecondWind) && !m.risen) {
+      m.risen = true;
+      revive(a, m);
+      fortify(m, m, boonRules.wind * HZ);
+      empower(m, m, boonRules.wind * HZ);
+      return;
+    }
     p.state = 'down';
     p.timer = 20 * HZ;
     p.revive = 0;
@@ -517,6 +528,7 @@ export function resetHeroes(a: Arena, m: Member) {
   m.recovery = true;
   m.deaths = 0;
   m.waveHurt = false;
+  m.risen = false;
   m.foughtBoss = false;
   m.slow = 0;
   m.guard = m.boost = m.power = m.ward = 0;

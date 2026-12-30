@@ -1,0 +1,36 @@
+.boon {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+}
+.boon b,
+.boon small {
+  display: block;
+}
+.boonMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5em;
+  aspect-ratio: 1;
+  color: var(--gold);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.boonMark svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+.modal .boonChoice {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8em;
+  padding: 0.65em 0.8em;
+}
+[data-touch-ui] .boonChoice > kbd {
+  display: none;
+}
