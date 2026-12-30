@@ -41,6 +41,16 @@ export function bodyAt(p: Point): Body {
     held: 0,
   };
 }
+/** Copy only the movement state of a body, detached from the player it came from. */
+export function bodyOf(b: Body): Body {
+  const { x, y, z, yaw, pitch, vx, vy, vz, grounded, jumps } = b;
+  const { dodges, dodgeTicks, slideTicks, skillTicks, recharge, held, flip } = b;
+  return {
+    ...{ x, y, z, yaw, pitch, vx, vy, vz, grounded, jumps },
+    ...{ dodges, dodgeTicks, slideTicks, skillTicks, recharge, held },
+    ...(flip ? { flip: { ...flip } } : {}),
+  };
+}
 const radius = 0.41;
 const height = 1.77;
 

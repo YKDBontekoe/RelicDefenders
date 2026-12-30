@@ -97,3 +97,14 @@ Fix the run ID, seed, day, roster order and input schedule to replay a scenario.
 ## Verify a change
 
 Use the [ready tests](../tests/sim.ready.test.ts) for vote changes, countdowns and post-match transitions. The [cooperative defense tests](../tests/sim.coop.test.ts) cover payer and builder permissions, stale upgrades and disconnections. Use the [state tests](../tests/sim.state.test.ts) to check compaction, Daily resolution and weapon timing. Use the [combat tests](../tests/sim.combat.test.ts) to isolate a hit, and the [encounter tests](../tests/sim.encounters.test.ts) to exercise warnings and boss phases. Compare [golden traces](Golden.md) before and after a refactor. Use `npm test` for full mission outcomes. For changes to delivery or rewards, build the client and run `npm run test:integration` with the [local services](CodeQuality.md).
+
+## Late input
+
+When no input arrives, the room repeats the last one for up to six ticks and then stops the hero. Those steps are a guess. [Catch-up](../packages/sim/catchup.ts) keeps the body from before the first guess. If the missing input arrives within 20 ticks, the room restores that body and replays the real steering, so the result matches what the player already saw.
+
+- Each replayed step spends one guessed tick. A backlog can never move a hero further than the elapsed time allows. Unspent ticks lapse at one per second.
+- Only steering replays at once. A button change waits for a full tick, where it can fire a weapon or start a skill. Damage dealt or taken during the gap stands.
+- A dash, lift, knockback, visit, respawn or disconnection cancels the rewind.
+- If fewer inputs arrive than were guessed, the guess stands. A slow browser keeps full speed.
+
+Run `node --import tsx --test tests/input.jitter.test.ts tests/connection.test.ts`. The second file plays a mission through simulated delay, jitter, stalls and clock drift on a virtual clock.

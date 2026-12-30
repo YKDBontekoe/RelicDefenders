@@ -25,6 +25,7 @@ import {
   still,
   rallyAt,
 } from './arena';
+import { dropLate } from './catchup';
 import { bodyAt, clamp, HZ } from './move';
 import type { Point } from '../content/layout';
 import type { Hero, HeroBuild, Player, Stat } from './types';
@@ -208,6 +209,7 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
     queue: [],
     frame: still(p),
     lastInput: -9,
+    owed: 0,
     seq: 0,
     requests: new Map(),
     earn: earnings(),
@@ -274,6 +276,7 @@ export function reconnect(m: Member, connected: boolean) {
   p.ack = 0;
   p.held = 0;
   delete m.consumedAt;
+  dropLate(m);
   delete p.lastShot;
   m.queue = [];
   m.frame = still(p);

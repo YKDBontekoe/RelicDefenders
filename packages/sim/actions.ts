@@ -1,6 +1,7 @@
 import { inField } from '../content/footprint';
 import { type Arena, type Member, active, alive, inPlay, playerCount, still } from './arena';
 import { cast } from './abilities';
+import { dropLate } from './catchup';
 import { build } from './defenses';
 import { interactions } from './interactions';
 import { HZ, bodyAt } from './move';
@@ -108,6 +109,7 @@ function headquarters(a: Arena, m: Member, c: Command<'visit' | 'dismiss' | 'tra
       m.frame = still(p);
       m.lastInput = a.tick;
       delete m.consumedAt;
+      dropLate(m);
       m.slam = false;
       delete m.data.talkingTo;
       interactions(a, m, false);

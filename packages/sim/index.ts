@@ -7,6 +7,7 @@ import { runEnemies } from './ai';
 import { runDefenses, upgradePreview } from './defenses';
 import { tickMap, tickZones } from './encounters';
 import { enqueue, readInput } from './input';
+import { confirmedBody } from './catchup';
 import { canTalk } from './interactions';
 import { advanceLifts } from './lifts';
 import { addPlayer, processRecovery, reconnect, updateDeck } from './party';
@@ -244,10 +245,9 @@ export class Mission {
   roomSnapshot(): Snapshot {
     const frame = this.snapshot();
     for (const p of frame.players) {
-      const consumed = this.a.members.get(p.id)?.consumedAt;
-      // A shorter gap stays buffered and will still be processed in order.
-      if (consumed != null && frame.tick - consumed >= 4 && p.state === 'alive')
-        p.inputGap = Math.min(45, frame.tick - consumed);
+      const m = this.a.members.get(p.id);
+      const confirmed = m && confirmedBody(m);
+      if (confirmed) p.confirmed = confirmed;
     }
     for (const structure of this.a.structures) {
       const quote = upgradePreview(structure);

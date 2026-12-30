@@ -10,6 +10,10 @@ import type { Member } from './registry';
 import { sentTraffic } from './observability/traffic';
 import { metrics } from './metrics';
 
+/** Unsent bytes at which a viewer stops receiving updates, and at which they resume. */
+const congestedAt = 64 * 1024;
+const drainedAt = 8 * 1024;
+
 /** Control messages and private updates count application bytes only. A transport failure never retries a committed transaction. */
 export function sendMessage(client: Client, type: string, payload: unknown): boolean {
   try {
@@ -28,6 +32,7 @@ export function sendMessage(client: Client, type: string, payload: unknown): boo
 export class Delivery {
   private full = new Set<Client>();
   private resync = new Set<Client>();
+  private congested = new Set<Client>();
 
   constructor(
     private readonly members: Map<string, Member>,
@@ -43,6 +48,20 @@ export class Delivery {
   forget(c: Client) {
     this.full.delete(c);
     this.resync.delete(c);
+    this.congested.delete(c);
+  }
+  /** An ordered socket shows old updates before new ones, so a queue on a slow
+   * connection becomes lag that never clears. Let it drain, then send one full frame. */
+  private waiting(c: Client) {
+    const unsent = (c.ref as { bufferedAmount?: number } | undefined)?.bufferedAmount ?? 0;
+    if (unsent <= (this.congested.has(c) ? drainedAt : congestedAt)) {
+      this.congested.delete(c);
+      return false;
+    }
+    this.congested.add(c);
+    this.full.add(c);
+    metrics.congested++;
+    return true;
   }
   request(c: Client) {
     const member = this.members.get(c.userData);
@@ -96,7 +115,7 @@ export class Delivery {
     const update = !complete ? encode(delta(prev, current)) : undefined;
     for (const [id, m] of this.members) {
       const c = m.client;
-      if (!c) continue;
+      if (!c || this.waiting(c)) continue;
       if (this.resync.delete(c)) this.party(c);
       if (!m.pending && !this.deliver(m)) {
         this.full.add(c);

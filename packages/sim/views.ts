@@ -76,8 +76,8 @@ export interface Player extends Body {
   name: string;
   connected: boolean;
   ack: number;
-  /** Room ticks already simulated since ack, omitted on fresh input. */
-  inputGap?: number;
+  /** Body after ack, present only while the room is guessing late input. */
+  confirmed?: Body;
   deck: Hero[];
   active: number;
   mana: number;

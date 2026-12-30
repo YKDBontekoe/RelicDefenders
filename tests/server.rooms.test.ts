@@ -730,6 +730,33 @@ void test('a transport failure retries only delivery and preserves the committed
   assert.equal(room.info().size, 1);
 });
 
+void test('a slow connection skips stale updates and resumes from one full frame', async (t) => {
+  const { a, b, join, tick } = harness(t, 7);
+  const slow = await join(a),
+    quick = await join(b);
+  const ref = { bufferedAmount: 0, on() {}, off() {} };
+  Object.assign(slow.client, { ref });
+  tick(2);
+  slow.reset();
+  quick.reset();
+  const withheld = metrics.congested;
+  ref.bufferedAmount = 100_000;
+  tick(4);
+  // Partly drained is still behind. Wait for the queue to clear.
+  ref.bufferedAmount = 20_000;
+  tick(6);
+  assert.equal(slow.packets.filter((packet) => 'sdpq'.includes(packet.kind)).length, 0);
+  assert.equal(quick.all('d').length, 2, 'other viewers keep their own pace');
+  assert.equal(metrics.congested, withheld + 2);
+  ref.bufferedAmount = 0;
+  tick(8);
+  assert.equal(slow.all('s').length, 1);
+  assert.equal(slow.all('p').length, 1);
+  tick(10);
+  assert.equal(slow.all('d').length, 1);
+  assert.equal(quick.all('d').length, 4);
+});
+
 void test('shutdown finalizes connected and reserved seats once, then waits for their writes', async (t) => {
   let release!: () => void;
   const wait = new Promise<void>((resolve) => {

@@ -11,6 +11,7 @@ import { clamp, dist2, distance2, HZ } from './move';
 import { readySecondsSchema } from './schemas';
 import { Geometry } from './physics';
 import type {
+  Body,
   Config,
   Effect,
   Enemy,
@@ -109,6 +110,12 @@ export interface Member extends ReturnType<typeof memberTimers> {
   frame: Input;
   lastInput: number;
   consumedAt?: number;
+  /** Steps guessed since the last input, and the confirmed body before them. */
+  late?: { from: Body; guess: Body; ticks: number };
+  /** Set once a gap is too long to correct. The next input clears it. */
+  settled?: boolean;
+  /** Ticks returned by rewinds that a backlog may still spend on movement. */
+  owed: number;
   seq: number;
   requests: Map<string, string | null>;
   earn: Earnings;
