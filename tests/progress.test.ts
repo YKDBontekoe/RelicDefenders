@@ -62,7 +62,7 @@ void test('all skill paths are reachable and alter the active build in their sco
     h.classId = node.tree === 'class' ? node.subject : 2;
     h.skills = [];
     const selected = skillRoute(h, [], node);
-    assert.equal(skillPreview(h, selected), '', node.branch + ' ' + node.name);
+    assert.equal(skillPreview(h, selected, skillPoints(p, h)), '', node.branch + ' ' + node.name);
     if (node.tree === 'ability') {
       if (node.subject >= 24) h.ultimate = node.subject;
       else h.abilities[0] = node.subject;
@@ -74,11 +74,11 @@ void test('all skill paths are reachable and alter the active build in their sco
     h.skills = selected;
     assert.notDeepEqual(buildHero(p, h), previous, node.branch + ' ' + node.name);
   }
-  assert.equal(skillPoints(h), 105);
-  assert.ok(skillCost(skillTree.map((n) => n.id)) > skillPoints(h));
-  assert.match(skillPreview(h, [8]), /Connect/);
-  assert.match(skillPreview(h, [0, 0]), /only/);
-  assert.match(skillPreview(h, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), /keystone/);
+  assert.equal(skillPoints(p, h), 125);
+  assert.ok(skillCost(skillTree.map((n) => n.id)) > skillPoints(p, h));
+  assert.match(skillPreview(h, [8], skillPoints(p, h)), /Connect/);
+  assert.match(skillPreview(h, [0, 0], skillPoints(p, h)), /only/);
+  assert.match(skillPreview(h, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], skillPoints(p, h)), /keystone/);
   assert.deepEqual(
     new Set(skillTree.filter((n) => n.mobility).map((n) => n.mobility)),
     new Set(['airDash', 'wallRun', 'glide', 'grapple', 'slam', 'teleport']),

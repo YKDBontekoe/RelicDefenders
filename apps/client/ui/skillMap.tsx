@@ -72,6 +72,12 @@ function nodeArt(star: Star) {
   return <Icon />;
 }
 
+function nodeLabel({ node: n, branch }: Star, active: boolean) {
+  const name = (isBranchTitle(n) ? '' : n.branch + ' · ') + n.name;
+  const cost = n.cost + (n.cost === 1 ? ' point' : ' points');
+  return [name, n.description, branch.summary, cost, ...(active ? ['in build'] : [])].join(' · ');
+}
+
 // Draw the background chart once. Additional strokes trace the draft over it.
 function Chart({ map, classId }: { map: SkillMap; classId: number }) {
   const junctions = new Map<string, Point>();
@@ -165,6 +171,7 @@ export function SkillTree({
   focus,
   select,
   draft,
+  points,
   preview,
   matches,
 }: {
@@ -174,6 +181,7 @@ export function SkillTree({
   focus?: Star;
   select: (n: Skill) => void;
   draft: number[];
+  points: number;
   preview: number[];
   matches: Skill[];
 }) {
@@ -259,7 +267,6 @@ export function SkillTree({
 
             const major = root && !tier;
             const status = active ? 'active' : route.has(n.id) ? 'route' : ready ? 'ready' : '';
-            const name = (isBranchTitle(n) ? '' : n.branch + ' · ') + n.name + ' · ' + n.description;
             return (
               <button
                 type="button"
@@ -274,18 +281,10 @@ export function SkillTree({
                 tabIndex={selected === star ? 0 : -1}
                 data-skill={n.id}
                 data-roving=""
-                aria-label={
-                  name +
-                  ' · ' +
-                  star.branch.summary +
-                  ' · ' +
-                  n.cost +
-                  (n.cost === 1 ? ' point' : ' points') +
-                  (active ? ' · in build' : '')
-                }
+                aria-label={nodeLabel(star, active)}
                 onPointerEnter={(e) => {
                   if (e.pointerType !== 'touch' && !e.buttons)
-                    hover.value = { star, anchor: e.currentTarget, plan: planSkill(hero, draft, n) };
+                    hover.value = { star, anchor: e.currentTarget, plan: planSkill(hero, draft, n, points) };
                 }}
                 onPointerLeave={() => {
                   hover.value = undefined;

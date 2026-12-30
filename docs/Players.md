@@ -388,16 +388,18 @@ Vanguard’s **Citadel** raises golden battlements. The Engineer’s **Sky batte
 
 In **Settings → Graphics → Combat effects**, choose **Auto**, **Low**, **Medium** or **High**. You can adjust friendly effects, particle density, camera shake, screen flash and bloom separately. **Reduced effects** locks quality to Low until you turn it off. **Reduced motion** stops camera shake and holds the main spell shapes steady. Even at minimum intensity, friendly attacks keep a visible cue. These preferences stay on this device.
 
-Open **Skills** with **K**. Your hero starts at the center of one connected tree. You have six points at level 1 and gain one per level through level 100. Start with **Vigor** for health, **Arcanum** for abilities, **Siegecraft** for defenses, **Swift step** for movement, **Blood oath** for weapon damage or **Runesmith** for elemental damage. You can mix all six.
+Open **Skills** with **K**. Your hero starts at the center of one connected tree. You have six points at level 1 and gain one per level through level 100, plus two more at every tenth level. Start with **Vigor** for health, **Arcanum** for abilities, **Siegecraft** for defenses, **Swift step** for movement, **Blood oath** for weapon damage or **Runesmith** for elemental damage. You can mix all six.
 
 - The label below each starting skill explains its focus. Zoom in to see labels on the outer branches. Hover over any skill to see its bonuses, penalties and equipment requirements. Tap or select a skill to keep its details open.
 - **Skill cost** covers that skill alone. **Total to reach** includes the cheapest route from your current plan and subtracts any refund for swapping keystones. A skill already in your plan costs zero extra points.
 - Drag to pan and scroll or pinch to zoom. **Show whole tree** reveals every branch. **Center on hero** takes you back. Search by skill, stat or tool and use the arrows to cycle through matches. With the tree focused, use the arrow keys or D-pad to move between skills. Use Tab or a bumper to leave the tree.
-- Select a skill to preview its effects and the cheapest route in gold. Either side of a junction opens the way out. **Learn** adds the route for the total shown. Expand the list of earlier skills to see each bonus. You can take only one of each pair of diamond-shaped keystones.
+- Select a skill to preview its effects and the cheapest route in gold. Either side of a junction opens the way out. **Learn** adds the route for the total shown. **Learn path** fills in the rest of that path as far as your points allow. Expand the list of earlier skills to see each bonus. You can take only one of each pair of diamond-shaped keystones. Each keystone costs four points.
 - Review your bonuses in **My build**, then choose **Apply skills** to save. Refunds are free and also remove skills that lose their last connection. Previously saved builds keep their independent starting skills until you refund them or save a connecting route.
 - Weapon, ability and defense bonuses apply to that specific tool when equipped. To use another class’s ability or defense, learn its first skill, apply your plan, then select a slot and choose **Equip**. Using weapons and defenses builds proficiency.
 
-At hero level 100, extra XP goes toward **Account mastery**. You can choose **Prestige** to reset that hero to level one, refund skills and restore their starting abilities and defenses. You keep equipment, companions, mastery and proficiencies. Saved builds need enough skill points before you can apply them again.
+A full tree costs 1,248 points, far more than a level 100 hero's 125. It holds every skill except one keystone of each pair. Your progress is shown under the points bar, and **How to earn points** lists each source.
+
+At hero level 100, extra XP goes toward **Account mastery**. Each rank gives two skill points to every hero that has reached level 100. You can choose **Prestige** to reset that hero to level one, refund skills and restore their starting abilities and defenses. That hero gains 10 permanent skill points per prestige and keeps using mastery points from level 1. You keep equipment, companions, mastery and proficiencies. Saved builds need enough skill points before you can apply them again.
 
 ### Equipment and the forge
 
