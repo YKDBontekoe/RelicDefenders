@@ -2,8 +2,17 @@ import { telemetry } from './telemetry';
 import { canvas, gpu, gpuMessage, graphics, status, toast } from './store';
 import { adjust, settings } from './settings';
 let restoring = false;
+const renderer = () => import('./render/core/index');
+/** Fetch the renderer and its first textures before the device is ready.
+ * A failure is reported by surface(), which asks for the same files again. */
+export function preload() {
+  void renderer().then(
+    ({ prefetch }) => prefetch(),
+    () => {},
+  );
+}
 export async function surface() {
-  const { createRenderer } = await import('./render/core/index');
+  const { createRenderer } = await renderer();
   const useMsaa = settings.peek().multisample;
   const lost = (reason: string) => void restore(reason);
   try {

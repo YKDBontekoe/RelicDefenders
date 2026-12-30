@@ -2,6 +2,7 @@ import { BossId, EnemyId } from '../../../../packages/content/ids';
 import type { Enemy } from '../../../../packages/sim/types';
 import { enemyById, maps } from '../../../../packages/content';
 import { groundAt } from '../../../../packages/content/layout';
+import { nearby } from '../core/footing';
 import type { Environment, Stage } from '../core/pipeline';
 import type { Director } from '../core/camera';
 import {
@@ -834,7 +835,7 @@ export function drawEnemy(
   if (!options.inspect) {
     // Contact patches remain beneath flyers and follow elevated routes.
     const level = mob.flying
-      ? groundAt(camera.layout, mob.x, mob.z, mob.y + 0.12)
+      ? groundAt(nearby(camera.layout, mob.x, mob.z), mob.x, mob.z, mob.y + 0.12)
       : pose?.ramp
         ? roadHeight(pose.ramp, mob.x, mob.z)
         : mob.y;

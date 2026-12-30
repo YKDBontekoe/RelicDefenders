@@ -2,6 +2,7 @@ import type { Renderer, View } from './api';
 import type { RealmTarget } from './realms';
 import { Director } from './camera';
 import { makePipeline, DAY, type Environment } from './pipeline';
+import { prefetchSurfaces } from './model-bank';
 import { CAMP, NIGHT, indoorStyles, regionStyle } from '../world/regions';
 import { showCamp, showWorld, showHero, showTitle } from './menus';
 import { MissionScene } from './mission';
@@ -32,6 +33,13 @@ function initialMood(view: View, location?: Environment['mood']): Environment['m
             : NIGHT));
 }
 
+const landscapes = () => import('../world/realms/scenery');
+/** Start the downloads that createRenderer needs, without touching WebGPU. */
+export function prefetch() {
+  prefetchSurfaces();
+  void landscapes().catch(() => {});
+}
+
 /** One WebGPU surface shared by the lobby, inspection turntable and live arena. */
 export async function createRenderer(
   canvas: HTMLCanvasElement,
@@ -40,10 +48,7 @@ export async function createRenderer(
 ): Promise<Renderer> {
   // Fetch the scenery module alongside the WebGPU setup. Only visible
   // scenery uploads geometry to the renderer's bounded model cache.
-  const [stage, { Scenery }] = await Promise.all([
-    makePipeline(canvas, onLost, multisample),
-    import('../world/realms/scenery'),
-  ]);
+  const [stage, { Scenery }] = await Promise.all([makePipeline(canvas, onLost, multisample), landscapes()]);
   return bindRenderer(canvas, stage, multisample, new Scenery());
 }
 

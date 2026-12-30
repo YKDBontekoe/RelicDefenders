@@ -7,6 +7,17 @@ Use this record to understand why a change was made and where to verify it. Add 
 ### Nightly browser startup
 
 The [nightly job](../../.github/workflows/nightly.yml) allowed a software adapter but left the guest click on the 15.5-second hardware wait. The [SwiftShader preset](../../tests/browser.chrome.ts) gives shader compilation time and reduces rendering work. Disabling Chrome GPU compositing let the local Chrome 159 run enter camp, dismiss the patch notes and save a public name. The graphics scenario keeps its native targets and gameplay timing checks are unchanged. The [account check](../../tests/browser.account.ts) toggles reduced effects from either starting value and verifies it after reload. [Runner tests](../../scripts/quality/integration.test.mjs) guard the preset. [Failure reports](../../tests/browser.session.ts) include helper line numbers without printing browser input.
+### Local floor lookups
+
+Every foot, contact shadow, marker and impact scanned each solid on the map to find its floor, several times per actor per frame. [Footing](../../apps/client/render/core/footing.ts) keeps three-metre tiles holding only the solids and pools that can contain a point. The shared floor functions still do the arithmetic, so there is one definition of height. Tiles depend on footprints alone and share the solid objects, which keeps moving lifts live. Simulation code and the content revision are unchanged. [Footing tests](../../tests/art-footing.test.ts) compare every map and arena with a full scan. See the [measurements](Performance.md#floor-lookups-30-december-2026).
+
+### Weapon swap freezes
+
+A hero's hand shape was part of the costume mesh, so the first swap to a different grip rebuilt the whole figure during combat. The [hands](../../apps/client/render/actors/costumes.ts) are now a small mesh of their own that follows the same two joints. The trade-off is one more draw per visible hero in each geometry pass. In Node on a Xeon container the median rebuild across the six classes fell from 39 ms to 1.5 ms over 12 swaps. No GPU or phone was measured. The [hand tests](../../tests/art-hands.test.ts) check that one costume serves every weapon and that both parts add up to the complete figure.
+
+### Overlapping startup requests
+
+Startup waited for a test graphics device before it asked who was signed in or fetched the renderer, and the renderer waited for its own device before fetching textures. [Boot](../../apps/client/boot.ts) now starts these together and still checks the results in the original order, so a version mismatch or missing WebGPU shows the same message. If the server refuses the early account lookup while it validates an update, boot repeats it afterwards. The trade-off is that a browser whose adapter check fails downloads the renderer for nothing. In Chrome with GPU work stubbed out and the network throttled to 10 Mbps and 80 ms, the median time to a usable title screen fell from 3.0–3.1 s to about 2.55 s over two sets of seven loads. With software rendering included, the difference was within noise. The [startup tests](../../tests/client.startup.test.ts) cover reuse and a failed prefetch.
 
 ### Terrain built away from the display loop
 
