@@ -275,7 +275,7 @@
     },
     {
       "path": "apps/client/render/core/index.ts",
-      "sha256": "d2086a6fd07d393ca53f1bd358f9a3fa226edebeb6d1dd28ea006872a51c1e21"
+      "sha256": "7c465af37a86dbc2e8acd0be916cce07de23cb721e608a1504e953b201e0bdec"
     },
     {
       "path": "apps/client/render/core/indicators.ts",
@@ -295,7 +295,7 @@
     },
     {
       "path": "apps/client/render/core/model-bank.ts",
-      "sha256": "91572ea3774b3a14ed2bca075102eb47e2a79a8b016be45aca22629aa91942b0"
+      "sha256": "f49f63c81b67405c6621a192efde0c6c2dcdd3dec545d672dbdfc8953a4f4269"
     },
     {
       "path": "apps/client/render/core/pipeline.ts",

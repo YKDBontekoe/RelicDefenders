@@ -17,7 +17,7 @@ import {
 } from './store';
 import { join } from './net';
 import { protocol, startChoice } from '../../packages/contracts';
-import { surface } from './graphics';
+import { preload, surface } from './graphics';
 import { pollSocial } from './polling';
 declare const __CONTENT__: string;
 async function check() {
@@ -35,7 +35,16 @@ async function check() {
   const test = await adapter.requestDevice();
   test.destroy();
 }
+const signedIn = () =>
+  updateSession().then(
+    () => true,
+    () => false,
+  );
 export async function boot() {
+  // Creating a test device takes a while, and neither the renderer download nor
+  // the sign-in lookup depends on it. Overlap them, then use the results in order.
+  const early = isSecureContext && navigator.gpu ? signedIn() : undefined;
+  if (early) preload();
   try {
     await check();
   } catch (e) {
@@ -45,7 +54,9 @@ export async function boot() {
   }
   try {
     const service = await watchRelease();
-    await updateSession();
+    // The server refuses accounts while it validates an update. Ask again once
+    // the release says it is ready.
+    if (!(await early)) await updateSession();
     if (service.content !== __CONTENT__ || service.protocol !== protocol)
       throw Error('A different game version is running. Refresh after the server finishes updating.');
     await surface();
