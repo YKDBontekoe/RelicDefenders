@@ -523,7 +523,7 @@
     },
     {
       "path": "apps/client/render/world/paving.ts",
-      "sha256": "5e91f611d031dbf626e3cc6d583b2a4e534c8d70639b6e018973a4741b40dd1c"
+      "sha256": "3ad9696fbd4d37aeb695d7f46b909a8ac67c348bcc2af7184115d8e0702a1c1e"
     },
     {
       "path": "apps/client/render/world/people.ts",

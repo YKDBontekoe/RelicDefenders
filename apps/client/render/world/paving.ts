@@ -1,12 +1,15 @@
 import { RegionId } from '../../../../packages/content/ids';
 import { castle } from '../../../../packages/content/castle';
-import { floorAt, type Layout, type Point } from '../../../../packages/content/layout';
+import { floorAt, type Footprint, type Layout, type Point } from '../../../../packages/content/layout';
 import { clipRoad, isTerrace, type Surface } from './terraces';
 import type { Region } from './regions';
 import { type V, type Sculpt, Mat, UP, min, max, abs, clamp, tint, blend } from '../core/sculpt';
 
 type Span = { x: number; z: number; dx: number; dz: number; inv: number };
+type Nearby = { spans: Span[]; submerged: Footprint[] };
 type Sample = { x: number; z: number; d: number };
+/** Edge of a lookup tile for road distances, in metres. */
+const TILE = 3;
 function crossings(scene: Layout) {
   const spans: Span[] = [];
   const segment = (a: Point, b: Point) => {
@@ -43,6 +46,9 @@ function distance(spans: Span[], x: number, z: number) {
   }
   return Math.sqrt(best);
 }
+/** Let the paving end just inside the sill, covered by the first tread. */
+const sill = (q: Footprint, x: number, z: number) =>
+  min(q.w * 0.5 - abs(x - q.x), q.d * 0.5 - abs(z - q.z)) - 0.026;
 /** Clip a planar triangle at an isodistance. The split edge is shared by
  * both materials so no curb can protrude through the centre of a junction. */
 function split(poly: Sample[], d: number) {
@@ -66,15 +72,34 @@ export function roadDistance(scene: Layout, map: number) {
   const spans = crossings(scene);
   const width = map === RegionId.EmberfallKeep ? 1.812 : map > RegionId.GalehookIsles ? 1.422 : 1.602;
   const submerged = [...scene.water, ...scene.solids.filter((s) => s.approach && !isTerrace(s))];
-  return (x: number, z: number) => {
-    let d = distance(spans, x, z) - width;
-    for (let i = 0; i < submerged.length; i++) {
-      const q = submerged[i];
-      // Let the paving end just inside the sill, covered by the first tread.
-      const exclusion = min(q.w * 0.5 - abs(x - q.x), q.d * 0.5 - abs(z - q.z));
-      d = max(d, exclusion - 0.026);
-    }
+  const measure = (near: Nearby, x: number, z: number) => {
+    let d = distance(near.spans, x, z) - width;
+    for (let i = 0; i < near.submerged.length; i++) d = max(d, sill(near.submerged[i], x, z));
     return d;
+  };
+  // Each tile remembers the few roads and sills that can decide a distance
+  // inside it. Both fields change by at most a metre per metre, so anything
+  // further off than twice the tile's reach can never win. The result is
+  // identical to scanning the whole map.
+  const all: Nearby = { spans, submerged };
+  const half = Math.ceil(scene.bounds / TILE),
+    side = half * 2;
+  const tiles: (Nearby | undefined)[] = Array.from({ length: side * side });
+  const survey = (column: number, row: number): Nearby => {
+    const x = (column - half + 0.5) * TILE,
+      z = (row - half + 0.5) * TILE;
+    const reach = TILE * Math.SQRT1_2 + 0.001;
+    const closest = distance(spans, x, z);
+    return {
+      spans: spans.filter((span) => distance([span], x, z) <= closest + reach * 2),
+      submerged: submerged.filter((q) => sill(q, x, z) + reach >= closest - width - reach),
+    };
+  };
+  return (x: number, z: number) => {
+    const column = Math.floor(x / TILE) + half,
+      row = Math.floor(z / TILE) + half;
+    if (!(column >= 0 && row >= 0 && column < side && row < side)) return measure(all, x, z);
+    return measure((tiles[row * side + column] ??= survey(column, row)), x, z);
   };
 }
 export function paving(s: Sculpt, scene: Layout, r: Region, map: number) {
@@ -84,6 +109,12 @@ export function paving(s: Sculpt, scene: Layout, r: Region, map: number) {
   const shadow = tint(r.road, 0.613);
   const border = blend(r.road, r.trim, 0.71);
   const inside = 0.012;
+  const layers = [
+    [0, r.road, Mat.Ground],
+    [0.031, shadow, Mat.Stone],
+    [band, border, Mat.Curb],
+    [band + 0.052, shadow, Mat.Stone],
+  ] as const;
   const b = map === RegionId.Headquarters ? castle.court : scene.bounds;
   function poly(
     points: Sample[],
@@ -108,18 +139,21 @@ export function paving(s: Sculpt, scene: Layout, r: Region, map: number) {
     }
   }
   function paint(a: Sample, q: Sample, c: Sample, surface?: Surface) {
+    const near = min(a.d, q.d, c.d),
+      far = max(a.d, q.d, c.d);
+    if (near >= band + 0.052) return;
     let rest = [a, q, c];
-    if (max(a.d, q.d, c.d) <= 0) {
+    if (far <= 0) {
       poly(rest, r.road, Mat.Ground, surface);
       return;
     }
-    if (min(a.d, q.d, c.d) >= band + 0.052) return;
-    for (const [d, color, material] of [
-      [0, r.road, Mat.Ground],
-      [0.031, shadow, Mat.Stone],
-      [band, border, Mat.Curb],
-      [band + 0.052, shadow, Mat.Stone],
-    ] as const) {
+    for (const [d, color, material] of layers) {
+      // Most cells lie wholly on one side of a boundary and need no cut.
+      if (near > d) continue;
+      if (far < d) {
+        poly(rest, color, material, surface);
+        return;
+      }
       const [src, out] = split(rest, d);
       poly(src, color, material, surface);
       if (out.length < 3) return;

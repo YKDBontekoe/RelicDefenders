@@ -50,6 +50,10 @@ Chrome DevTools reports the browser JavaScript heap, the sample rate and elapsed
 
 The test covers a single local game server, a single browser view, the active first wave and low-latency loopback connections. It leaves sustained late-wave performance, remote jitter, independent client machines and display latency unmeasured. Use `node --import tsx tests/sim.bench.ts` for controlled high enemy counts and `node --import tsx tests/patch.bench.ts` for paired full and incremental payloads. Those synthetic workloads measure separate parts of the game.
 
+## Scene presentation benchmark
+
+Run `node --import tsx tests/client.scene-bench.ts` to time the renderer's CPU work without a GPU. It draws headquarters and an eight-seat Raid with 25, 100 and 200 enemies through the real camera, mission scene and model recipes. The recorder packs poses like the live batch writer. The table separates the first frame, geometry built later and steady frames from a second pass. Append `--models` to list the slowest meshes. It excludes shader compilation, GPU uploads, the HUD and networking.
+
 ## Five-wave density benchmark
 
 Run `node --import tsx tests/sim.wave-bench.ts` from the checkout root. To isolate one trial, append a seat count and a seed, for example `node --import tsx tests/sim.wave-bench.ts 8 1789`. The [benchmark](../tests/sim.wave-bench.ts) follows the shipped spawn schedule. It runs the first five Emberfall Keep waves for each combination of 1, 4 and 8 seats and seeds 42, 256 and 1789. Campaign uses level-one Engineers. The eight-seat Raid uses level-21 Engineers and stops before the next region. The [controllers](../tests/sim.fixture.ts) place defenses, ready immediately and send combat inputs. The comparison ends when wave five resolves, before the victory collection interval.
