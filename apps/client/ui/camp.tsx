@@ -1,6 +1,5 @@
 import { usePatchNotes } from './patchNotes';
 import { useState } from 'preact/hooks';
-import { signal } from '@preact/signals';
 import {
   ArrowRight,
   ChevronLeft,
@@ -55,6 +54,7 @@ import {
   type Profile,
 } from '../../../packages/progression';
 import {
+  editId,
   act,
   ask,
   back,
@@ -97,7 +97,6 @@ import './camp.css';
 import { RealmWindow } from './realmWindow';
 import { Preview, previewBounds } from './preview';
 
-export const editId = signal('');
 const palette = [
   '#173e62',
   '#24b4b1',

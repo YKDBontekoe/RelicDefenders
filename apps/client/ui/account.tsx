@@ -11,6 +11,7 @@ import {
   canLinkAccount,
   copy,
   destination,
+  editId,
   go,
   inspected,
   previousRoom,
@@ -30,7 +31,6 @@ import {
   working,
   fail,
 } from '../store';
-import { editId } from './camp';
 import { Button, Crest, Head, Panel, Rule, Shell } from './common';
 import { Login } from './login';
 import { Passkeys, PasskeyEditor, PasswordEditor, type PasskeyEdit } from './accountAccess';

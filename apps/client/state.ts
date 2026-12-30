@@ -51,6 +51,7 @@ export const user = signal<Session['user'] | undefined>(undefined);
 export const profile = signal<Profile | null>(null);
 export const realm = signal<Realm>('eternal');
 export const selected = signal('');
+export const editId = signal('');
 export const social = signal<Social | null>(null);
 export const presence = signal<SocialPresence>({ rooms: [], online: [] });
 export const inspected = signal<Inspection | null>(null);

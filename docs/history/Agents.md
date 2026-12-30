@@ -4,6 +4,10 @@ Use this record to understand why a change was made and where to verify it. Add 
 
 ## 30 December 2026
 
+### Menus and connection code after the title
+
+The title screen used to wait for every menu and the room connection libraries. [Deferred loading](../../apps/client/deferred.ts) fetches them once the title is usable, which cuts the entry script from 390 to 221 KB gzip. All [screens](../../apps/client/screens.ts) share one download so moving between menus never pauses. Splitting each screen would save little more and add a wait to every first visit. [Stylesheets](../../apps/client/styles.ts) still load at startup because their order decides the phone and touch overrides. The built stylesheet is byte-identical. The connection loads before a seat is reserved so a slow download cannot let the reservation expire. The [deferral test](../../tests/client.deferred.test.ts) guards the split, the [browser check](../../tests/browser.startup.ts) covers a lost download and the [measurements](Performance.md#startup-download-30-december-2026) list the limits.
+
 ### Nightly browser startup
 
 The [nightly job](../../.github/workflows/nightly.yml) allowed a software adapter but left the guest click on the 15.5-second hardware wait. The [SwiftShader preset](../../tests/browser.chrome.ts) gives shader compilation time and reduces rendering work. Disabling Chrome GPU compositing let the local Chrome 159 run enter camp, dismiss the patch notes and save a public name. The graphics scenario keeps its native targets and gameplay timing checks are unchanged. The [account check](../../tests/browser.account.ts) toggles reduced effects from either starting value and verifies it after reload. [Runner tests](../../scripts/quality/integration.test.mjs) guard the preset. [Failure reports](../../tests/browser.session.ts) include helper line numbers without printing browser input.

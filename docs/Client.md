@@ -5,11 +5,17 @@ Start with [main.tsx](../apps/client/main.tsx) for screen selection. It starts [
 ## From the title screen to camp
 
 1. Boot checks the secure context and WebGPU, requests a high-performance adapter and probes a temporary device. An unsupported browser gets an explanation and a retry button.
-2. The [release watcher](../apps/client/maintenance.ts) polls `GET /api/release` with one request in flight. Boot waits for a valid response outside the validating phase. It then reads `GET /api/auth/get-session`, checks the content revision and protocol against the client, and creates the renderer. The title screen can show **Continue** or **Play as guest**.
+2. The [release watcher](../apps/client/maintenance.ts) polls `GET /api/release` with one request in flight. Boot waits for a valid response outside the validating phase. It then reads `GET /api/auth/get-session`, checks the content revision and protocol against the client, and creates the renderer. The title screen can show **Continue** or **Play as guest**. It then fetches the [remaining screens](../apps/client/screens.ts) and the [room connection libraries](../apps/client/transport.ts) in the background.
 3. Entering checks the account again, chooses the realm from the invitation or saved preference and calls `POST /api/session`. This returns the game profile and any active room. A player with heroes goes to camp. Opening Headquarters from camp rechecks any prior reservation and rejoins an existing Headquarters seat. A mission reservation still requires an explicit Rejoin. An empty roster opens creation. An invitation can take an existing hero directly into a party.
 4. The visible tab polls `POST /api/status` for social changes, presence and newer profile data. Polling slows outside the party and market screens. A response for a different viewer or realm is discarded. A newer local social result takes precedence over an outstanding poll.
 
 `user` describes the account. `profile` represents a player in one realm. Use the player ID to find the local actor. For the same player and realm, `apply` ignores older profile revisions. Both progression and social actions retry a network `TypeError` once with the same request ID, realm and action. A service rejection ends the request. Read [Persistence](Persistence.md) before changing retry behavior.
+
+### Code that loads after the title
+
+[Deferred loading](../apps/client/deferred.ts) keeps every screen except the title out of the startup download. Add a new screen to [screens.ts](../apps/client/screens.ts), never to `main.tsx`. Entering camp waits for the screens. Opening Settings, Account or the field guide early shows **Loading…** until they arrive. Admission loads the connection libraries before reserving a seat. A failed download is [forgotten](../apps/client/retryable.ts), so **Try again** or the next action requests it again.
+
+List every stylesheet in [styles.ts](../apps/client/styles.ts), including those a screen imports. This keeps the phone and touch overrides last. The [deferral test](../tests/client.deferred.test.ts) checks both rules and the [browser check](../tests/browser.startup.ts) blocks the downloads and recovers.
 
 ## Reading previous runs
 
