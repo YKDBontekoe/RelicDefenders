@@ -47,6 +47,26 @@ export async function createRenderer(
   return bindRenderer(canvas, stage, multisample, new Scenery());
 }
 
+/** Draw a scene outside a mission and report the camp places a player can choose. */
+function drawMenu(
+  stage: Awaited<ReturnType<typeof makePipeline>>,
+  view: Exclude<View, { mode: 'mission' }>,
+  env: Environment,
+  camera: Director,
+  scenery: import('../world/realms/scenery').Scenery,
+): RealmTarget[] {
+  if (view.mode === 'title' || view.mode === 'camp') {
+    if (view.mode === 'title') showTitle(stage, env, camera);
+    else showCamp(stage, view, env, camera);
+    return scenery.draw(stage, view, env, camera);
+  }
+  if (view.mode === 'world' && view.scout !== undefined)
+    scoutMap(stage, camera, env, view.selected, view.scout);
+  else if (view.mode === 'world') showWorld(stage, view, env, camera);
+  else showHero(stage, view, env, camera);
+  return [];
+}
+
 /** Share the display driver with fixed-step WebGPU captures. */
 export function bindRenderer(
   canvas: HTMLCanvasElement,
@@ -54,12 +74,13 @@ export function bindRenderer(
   multisample: boolean,
   scenery: import('../world/realms/scenery').Scenery,
   clock = performance.now.bind(performance),
+  game = new MissionScene(),
 ): Renderer {
   let targets: RealmTarget[] = [];
   const touch = matchMedia('(any-pointer: coarse)');
   const camera = new Director();
-  const game = new MissionScene();
-  let inMission = false;
+  let inMission = false,
+    loading = false;
   let last = clock(),
     time = 0,
     dead = false;
@@ -71,6 +92,8 @@ export function bindRenderer(
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (view.mode !== 'title' && view.mode !== 'camp') scenery.dispose();
+    if (view.mode !== 'mission') game.suspend();
+    loading = false;
     if (!w || !h) return false;
     if (!view.reducedMotion) time += dt;
     camera.update(view, w, h, dt);
@@ -95,6 +118,10 @@ export function bindRenderer(
           ? indoorStyles[view.snapshot.map]
           : regionStyle(view.snapshot.map, view.home)
         : undefined;
+    if (view.mode === 'mission' && !game.prepare(stage, view, camera, style!, low)) {
+      loading = true;
+      return false;
+    }
     const focus =
       menu && view.mode !== 'world'
         ? Math.hypot(camera.eye[0], camera.eye[2])
@@ -118,19 +145,15 @@ export function bindRenderer(
     stage.reset(env);
     targets = [];
     if (view.mode === 'mission') game.draw(stage, view, env, camera, style!);
-    else if (view.mode === 'title' || view.mode === 'camp') {
-      if (view.mode === 'title') showTitle(stage, env, camera);
-      else showCamp(stage, view, env, camera);
-      targets = scenery.draw(stage, view, env, camera);
-    } else if (view.mode === 'world' && view.scout !== undefined)
-      scoutMap(stage, camera, env, view.selected, view.scout);
-    else if (view.mode === 'world') showWorld(stage, view, env, camera);
-    else showHero(stage, view, env, camera);
+    else targets = drawMenu(stage, view, env, camera, scenery);
     stage.submit();
     return true;
   };
   return {
     multisample,
+    get loading() {
+      return loading;
+    },
     frame,
     project: (x, y, z) => camera.project(x, y, z),
     worldPins: () => camera.worldPins(),
@@ -145,6 +168,7 @@ export function bindRenderer(
       if (dead) return;
       dead = true;
       scenery.dispose();
+      game.suspend();
       stage.dispose();
     },
   };

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Director } from '../apps/client/render/core/camera';
-import { canals, causeway, stairway } from '../apps/client/render/world/crossings';
+import { banks, causeway, stairway } from '../apps/client/render/world/crossings';
 import { frostRidge, machines } from '../apps/client/render/world/machinery';
 import type { Environment, Stage } from '../apps/client/render/core/pipeline';
 import { regionStyle } from '../apps/client/render/world/regions';
@@ -159,7 +159,7 @@ await test('Each channel and its bank props share one batch with a continuous wa
           assert.fail('Banks must leave light slots available for gameplay');
         },
       };
-      canals(stage, lens, regionStyle(map), { map, enemies: [], players: [] }, { low } as Environment, true);
+      banks(stage, scene, regionStyle(map), map, low);
       assert.equal(batches, 1);
     }
   }

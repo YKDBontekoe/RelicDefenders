@@ -9,7 +9,7 @@ import { chamber } from './chamber';
 import { indoorStyles, regions } from './regions';
 import { courtyard } from './roads';
 import { boundary, structures, gateYaw } from './architecture';
-import { canals } from './crossings';
+import { banks } from './crossings';
 import { spawnVortex } from './portals';
 import { machines } from './machinery';
 import { band, halo } from './ambient';
@@ -240,7 +240,7 @@ export function scoutMap(
     );
   if (scene.indoor) chamber(table, camera, r, { map, state }, e, true);
   else boundary(table, r, scene, map, e.low, true);
-  canals(table, camera, r, { map, players: [], enemies: [] }, e, true);
+  banks(table, scene, r, map, e.low);
   machines(table, camera, e, r, { map, state, tick: 0, effects: [] }, true);
   if (report) debrief(table, camera, e, report);
   for (const [i, lane] of scene.lanes.entries()) {

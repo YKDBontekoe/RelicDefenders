@@ -1,6 +1,7 @@
 import { arcanistSkill } from './arcanist';
 import { EnemyId, RegionId } from '../../../../packages/content/ids';
-import { vistas, hasVista } from '../world/vistas';
+import type { GroundPlan } from '../world/ground';
+import { Groundwork } from '../world/groundwork';
 import { coverage, ground, markers } from './indicators';
 import { activationPhase } from '../defenses/defense-motion';
 import { EffectPass, enchantment, eventTime } from './effects';
@@ -16,13 +17,12 @@ import { canals } from '../world/crossings';
 import { drawEnemy, prepareBestiary, drawFallen } from '../bestiary/bestiary';
 import { drawTower, type TowerSockets } from '../defenses/fortifications';
 import { exhibitTower } from '../world/exhibits';
-import { structures, boundary, suspenders } from '../world/architecture';
-import { courtyard, routeMarkers } from '../world/roads';
+import { suspenders } from '../world/architecture';
+import { routeMarkers } from '../world/roads';
 import { wayside } from '../world/verges';
 import { skyline } from '../world/skyline';
 import { heartstones, interactables } from '../world/shrines';
 import { contact, embers } from '../world/ambient';
-import { horizon } from '../world/landscape';
 import { groundAt, waterAt } from '../../../../packages/content/layout';
 import { drawPet } from '../companions/companions';
 import type { View } from './api';
@@ -181,6 +181,27 @@ export class MissionScene {
   private effects = new EffectPass();
   readonly combat = this.effects.combat;
   private shifts = new TerrainShift();
+  constructor(private readonly groundwork = new Groundwork()) {}
+  /** False until there is ground to stand on. Hold the previous picture. */
+  prepare(stage: Stage, view: Mission, camera: Director, r: Region, low: boolean) {
+    return this.groundwork.prepare(stage, this.ground(view, camera, r, low));
+  }
+  /** Stop building terrain while a menu is on screen. */
+  suspend() {
+    this.groundwork.dispose();
+  }
+  private ground(view: Mission, camera: Director, region: Region, low: boolean): GroundPlan {
+    const { map, config } = view.snapshot;
+    return {
+      run: config.runId,
+      key: camera.layoutKey + '/' + region.roof,
+      map,
+      scene: camera.layout,
+      region,
+      low,
+      overhead: !!view.overhead,
+    };
+  }
   reset(key: string) {
     this.key = key;
     this.people.clear();
@@ -230,42 +251,18 @@ export class MissionScene {
     const scene = camera.layout,
       b = scene.bounds;
     const overhead = !!view.overhead;
-    const key = camera.layoutKey + '/' + r.roof;
     sceneLighting(stage, camera, view, e);
-    stage.draw(
-      'court/' + key,
-      (s) => s.terrain(() => courtyard(s, r, scene, snap.map)),
-      undefined,
-      0xffffff,
-      1,
-      'opaque',
-      undefined,
-      e.low ? 0 : 1,
-    );
-    if (!scene.indoor)
-      stage.draw(
-        'walls/' + key + '/' + overhead,
-        (s) => s.terrain(() => structures(s, scene, r, snap.map, overhead)),
-        undefined,
-        0xffffff,
-        1,
-        'opaque',
-        undefined,
-        e.low ? 0 : 1,
-      );
+    this.groundwork.draw(stage, this.ground(view, camera, r, e.low));
     if (scene.indoor) chamber(stage, camera, r, snap, e, overhead);
     else {
       if (!overhead) {
         wayside(stage, camera, r, snap.map, e.low);
         skyline(stage, r, snap.map, b, e);
-        if (hasVista(snap.map)) vistas(stage, r, snap.map, b);
-        else horizon(stage, r, snap.map, b);
       }
-      boundary(stage, r, scene, snap.map, e.low, overhead);
       if (!overhead) suspenders(stage, camera, r, snap.map, e);
     }
     if (overhead) tacticalBridges(stage, scene);
-    canals(stage, camera, r, snap, e, overhead);
+    canals(stage, camera, snap, e, overhead);
     const closure = this.shifts.sample(snap, scene, e.dt, overhead || !!e.still);
     machines(stage, camera, e, r, snap, overhead, closure);
     this.shifts.draw(stage, e.low);

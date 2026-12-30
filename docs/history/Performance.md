@@ -8,6 +8,20 @@ Each default run sampled one rendered Chrome client at 1920 × 1080 and 3840 × 
 
 The default windows ran for six seconds, extended to fourteen in combat. Frame intervals came from consecutive animation callbacks. FPS divides the interval count by its duration. Browser frame percentiles use nearest ranks. Draw and GPU counters update about once per second. Room step percentiles summarize a rolling window of up to 3,600 steps, which can include earlier phases. Browser traffic counts WebSocket message payloads for one seat. Room traffic counts encoded payloads for all seats. Both exclude transport headers. Heap and resident memory were sampled at the end of each phase.
 
+## Terrain worker, 30 December 2026
+
+A production bundle of the real renderer opened a solo mission, flipped its lane switch and then opened the tactical view. It ran in headless Chrome with SwiftShader on Linux x64, an Intel Xeon at 2.60 GHz with four cores available, at 640 × 360 and a quarter render scale. The baseline is `0d5d009`, which already includes the faster mission ground below. A repeating message task measured the longest time the page could not respond. Two fresh pages per map and version are shown.
+
+| Longest main-thread block, ms | Before   | After    |
+| ----------------------------- | -------- | -------- |
+| Arrive at Emberfall Keep      | 364, 407 | 159, 171 |
+| Arrive at Crown of Chains     | 430, 450 | 134, 144 |
+| Arrive at Rift Nexus          | 420, 480 | 128, 123 |
+| Switch in Emberfall Keep      | 184, 194 | 28, 21   |
+| Switch in Rift Nexus          | 279, 296 | 12, 19   |
+
+The first picture of a new map was submitted after 363 and 406 ms before and 466 and 505 ms after in Emberfall Keep, 430 and 449 against 464 and 495 ms in Crown of Chains, and 419 and 479 against 483 and 474 ms in Rift Nexus. The worker starts from nothing on the first arrival, so the picture can take up to about 100 ms longer while the page stays responsive. This fixture has no HUD, network or physical GPU. It cannot establish frame rates.
+
 ## Mission ground, 30 December 2026
 
 Entering a map, or changing a switch that reroutes a lane, builds the ground mesh synchronously on the main thread. The baseline is `2ef4374`. Both versions ran as minified esbuild bundles of `courtyard` in Node.js 24.24.0 on Linux x64, an Intel Xeon at 2.60 GHz with four cores available. Each value is the median of 22 builds across Campaign and Rift layouts, two seeds and four switch states. Two runs per version are shown. SHA-256 digests of every vertex, index and 2,000 sampled distances per layout matched on all maps, both detail levels and the four indoor arenas.
