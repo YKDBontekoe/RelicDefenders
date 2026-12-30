@@ -426,7 +426,7 @@ A defense core changes how one kind of defense behaves. A Mortar core can leave 
 
 **Charge it.** Stand near one of your own matching defenses and press **F** to slot the core in, or use the button on the defense in the tactical map. The defense gains the power at once, but weakly. Every foe it defeats feeds the core. Foes that fall within its reach count for half. Defenses that hold, slow or support, such as Iron wall and Frost aura, feed on every foe that falls near them. Outlasting a wave adds a little more.
 
-**Protect it.** Elites that sense the core leave their path and attack that defense, and they hit harder as the core grows. A Decoy can draw them off. From Ember on, rifts open nearby twice per wave and release hunters.
+**Protect it.** Elites that sense the core leave their path and attack that defense, and they hit harder as the core grows. A Decoy can draw them off. Three times per wave a rift opens beside the defense and releases hunters, with more and tougher ones at each grade. Each hunter that falls nearby feeds the core, so a dangerous core also grows faster. Up to Flame most defenses can hold. Pushing for Nova is a real gamble.
 
 **Seal it or push on.** Between waves, choose **Seal** or hold **F** at the defense to keep the core as it is. A sealed core is yours for good. Leave it in to reach the next grade: Spark, Ember, Flame, Blaze and Nova. Normal stops at Flame and Hard at Blaze. Nightmare and above can reach Nova. If the defense is destroyed or the battle is lost, the core shatters into a few core shards. Winning or extracting brings it home at its current grade. Selling the defense or moving to the next region returns the core to your hand.
 

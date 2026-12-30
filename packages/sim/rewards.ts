@@ -298,6 +298,7 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
   const coord = (n: number) => Math.min(15, Math.max(0, Math.floor((n / a.scene.bounds + 1) * 8)));
   a.world.heat[coord(foe.z) * 16 + coord(foe.x)]++;
   // Summoned enemies are valid kill/assist targets but cannot farm more drops.
+  if (e.hunter) feedCores(a, e, attacker.tower);
   if (e.bonusSpawn) return;
   a.onKill?.(a.world.wave, foe.boss, foe.elite);
   const group = Math.pow(Math.max(1, a.playersAtStart), economy.kill.partyExponent);

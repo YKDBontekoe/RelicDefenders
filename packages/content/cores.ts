@@ -29,9 +29,8 @@ export const helperDefenses: ReadonlySet<number> = new Set([
 
 /** Rules of a core inside a mission. */
 export const coreRules = {
-  /** Charge for beating a whole wave alone on Normal, and the extra per difficulty step. */
-  wave: 38,
-  waveStep: 0.1,
+  /** Charge for beating a whole wave alone, by difficulty. */
+  wave: [38, 42, 64, 60, 54, 57],
   /** Share for a foe another source defeats within reach, and for a helper's own field. */
   nearby: 0.5,
   helper: 0.75,
@@ -52,13 +51,23 @@ export const coreRules = {
   hunters: 2,
   sight: 11,
   sightStep: 1.5,
-  /** From Ember on, rifts open near the core at these points of the wave, this many metres away. Each
-   * releases one elite per grade. */
-  rifts: [0.3, 0.7],
-  riftGap: 10,
-  /** Extra damage a hunter deals to the defense that holds the core, per grade. */
-  fury: 0.3,
+  /** Rifts open near the core at these points of the wave, this many metres away. */
+  rifts: [0.25, 0.5, 0.75],
+  riftGap: 4.5,
+  /** Hunters per rift: one per grade and these extra from Ember on. */
+  riftExtra: 1,
+  /** Charge for a rift hunter that falls near the core, whoever defeats it, by difficulty. */
+  hunterCharge: [1, 1.1, 2, 1.8, 1.6, 1.5],
+  /** Extra health of a rift hunter per grade, by difficulty. */
+  hunterHealth: [4, 2.9, 2.1, 1.5, 1.25, 0.15],
+  /** Extra damage an elite deals to the defense that holds the core, per grade, by difficulty. Troops
+   * are weaker on the lower difficulties, so their hunters make up for it. */
+  fury: [2.2, 1.7, 1.4, 1, 0.7, 0.2],
 } as const;
+
+/** A core rule for one difficulty. Rifts beyond Apocalypse use its value. */
+export const byDifficulty = (rule: readonly number[], difficulty: number) =>
+  rule[Math.min(rule.length - 1, difficulty)];
 
 /** Bonus rolls. None of them adds damage. `best` is the value of a flawless roll. */
 export const coreBonuses = [

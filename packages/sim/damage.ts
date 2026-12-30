@@ -137,7 +137,7 @@ export function hurtTower(a: Arena, t: Structure, damage: number, attacker?: Ene
   }
   // Use the rounded loss for both branches. A sliver rounded away still
   // breaks the defense and must return its DU and trigger a decoy blast.
-  const loss = Math.ceil(damage * coreFury(t, attacker));
+  const loss = Math.ceil(damage * coreFury(a.config.difficulty, t, attacker));
   if (t.twist?.id === TwistId.Grudge) t.tally = (t.tally ?? 0) + loss;
   if (v.hp <= loss) breakTower(a, t);
   else v.hp -= loss;

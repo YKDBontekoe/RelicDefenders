@@ -1,4 +1,5 @@
 import {
+  byDifficulty,
   coreGrade,
   coreGrades,
   coreCharge,
@@ -30,7 +31,7 @@ export interface CoreState extends CoreGrant {
   known?: boolean;
 }
 
-const gapTo = (p: Point, q: Point) => Math.abs(dist2(p, q) - rules.riftGap ** 2);
+const gapTo = (p: Point, q: Point): number => Math.abs(dist2(p, q) - rules.riftGap ** 2);
 const label = (core: CoreState) => coreGrades[core.grade - 1] + ' ' + defenses[core.kind].name + ' core';
 /** Publish the part of the core its owner may see. A working core shows on the tower instead. */
 function publish(m: Member) {
@@ -184,14 +185,13 @@ export function stirHunters(a: Arena) {
     // A core left on the ground flies to its finder when the fight begins.
     if (m.core?.at) reclaimCore(m);
     if (!m.core?.tower) continue;
-    if (m.core.grade > 1)
-      for (const part of rules.rifts) a.rifts.push({ at: Math.round(end * part), owner: m });
+    for (const part of rules.rifts) a.rifts.push({ at: Math.round(end * part), owner: m });
     const troops = a.queue.filter((e) => e.boss < 0 && !e.elite && !e.carrier);
     const hunters = Math.min(troops.length, rules.hunters * m.core.grade);
     for (let i = 0; i < hunters; i++) troops[Math.floor(((i + 0.5) * troops.length) / hunters)].elite = true;
   }
 }
-/** Open the rifts that are due. Their elites carry no loot and do not feed the core. */
+/** Open the rifts that are due. Their elites carry no loot. Each one that falls nearby feeds the core. */
 export function openRifts(a: Arena) {
   if (!a.rifts.some((r) => r.at <= a.waveTime)) return;
   const due = a.rifts.filter((r) => r.at <= a.waveTime);
@@ -206,11 +206,14 @@ export function openRifts(a: Arena) {
     );
     const path = a.scene.lanes[lane];
     const near = path.reduce((x, y) => (gapTo(y, tower) < gapTo(x, tower) ? y : x));
-    for (let i = 0; i < core.grade && a.foes.length < assault.maxActive; i++) {
-      const angle = toward(tower, near) + (i - (core.grade - 1) / 2) * 0.35;
+    const pack = core.grade + (core.grade > 1 ? rules.riftExtra : 0);
+    for (let i = 0; i < pack && a.foes.length < assault.maxActive; i++) {
+      const angle = toward(tower, near) + (i - (pack - 1) / 2) * 0.35;
       const where = a.nav.nearest(plus(tower, direction(angle), rules.riftGap));
       where.y = a.nav.height(where.x, where.z);
-      spawn(a, EnemyId.Grunt, lane, -1, true, where, true, false, rank(a.config.difficulty));
+      const troop = rank(a.config.difficulty);
+      const health = troop.health * (1 + byDifficulty(rules.hunterHealth, a.config.difficulty) * core.grade);
+      spawn(a, EnemyId.Grunt, lane, -1, true, where, true, false, { ...troop, health }).hunter = true;
     }
     a.announce('A rift opens · Hunters want ' + owner.view.name + '’s core');
   }
@@ -231,8 +234,12 @@ export function feedCores(a: Arena, e: EnemyState, killer: Structure | undefined
     const share =
       killer === tower ? 1 : close(tower.view, e.view, reach) ? (helper ? rules.helper : rules.nearby) : 0;
     if (!share) continue;
+    if (e.hunter) {
+      charge(a, m, core, tower, byDifficulty(rules.hunterCharge, a.config.difficulty));
+      continue;
+    }
     const worth = e.view.boss >= 0 ? rules.bossShare : weight(e.view.elite) / Math.max(1, a.waveWeight);
-    charge(a, m, core, tower, share * worth * rules.wave * (1 + rules.waveStep * a.config.difficulty));
+    charge(a, m, core, tower, share * worth * byDifficulty(rules.wave, a.config.difficulty));
   }
 }
 function charge(a: Arena, m: Member, core: CoreState, tower: Structure, amount: number) {
@@ -264,5 +271,7 @@ export function senseCore(a: Arena, e: EnemyState) {
   return best;
 }
 /** Elites tear at the glowing defense harder as its core grows. */
-export const coreFury = (t: Structure, attacker?: EnemyState) =>
-  attacker?.view.elite && t.view.core !== undefined ? 1 + rules.fury * (t.owner.core?.grade ?? 0) : 1;
+export const coreFury = (difficulty: number, t: Structure, attacker?: EnemyState) =>
+  attacker?.view.elite && t.view.core !== undefined
+    ? 1 + byDifficulty(rules.fury, difficulty) * (t.owner.core?.grade ?? 0)
+    : 1;

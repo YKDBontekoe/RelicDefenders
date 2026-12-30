@@ -148,7 +148,20 @@ A core changes behavior and never adds direct damage. The [rules](../packages/co
 
 Differences of two or three wins are within the noise of 16 battles. An earlier perfect Scorched earth won 14 of 16, so its burn was cut from 10% to 7% of the hit each second and its radius from 3.2 to 3 metres. Most other defenses do not carry this script through Apocalypse with or without a core, so their powers are checked for behavior but not for win rate.
 
-Charging a core to Nova left the same script at 9 wins of 16, equal to ignoring cores. It sealed nine cores, six of them Nova, and lost seven. A script does not choose where to put the core or guard it, so a player's results will differ. Reproduce with `node --import tsx tests/twists.balance.ts 10 16 6` and `node --import tsx tests/cores.balance.ts 5 16 0 85 0,5`.
+### Charging a core
+
+Holding out for Nova is meant to be a gamble. Each cell counts one script over 16 seeds on Emberfall Keep, with Mortars and Bolt turrets and no gear. It never guards the core or picks a safer spot for it. "Broken" counts cores lost in battles that were still won. Apocalypse lists every broken core, since its losses come with a lost battle.
+
+| Difficulty | Hero level | Wins, core ignored | Wins, holding for Nova | Blaze | Nova | Broken holding for Nova | Broken sealing at Flame |
+| ---------- | ---------: | -----------------: | ---------------------: | ----: | ---: | ----------------------: | ----------------------: |
+| Normal     |          1 |                 16 |                     16 |     – |    – |                       0 |                       0 |
+| Hard       |         20 |                 16 |                     16 |     7 |    – |                       0 |                       0 |
+| Nightmare  |         40 |                 16 |                     16 |     5 |    6 |                       2 |                       0 |
+| Inferno    |         55 |                 16 |                     16 |     5 |    3 |                       5 |                       0 |
+| Chaos      |         70 |                 16 |                     16 |     3 |    6 |                       4 |                       0 |
+| Apocalypse |         85 |                  9 |                      7 |     1 |    5 |                       9 |                       7 |
+
+In the first version no core broke below Apocalypse, and Nightmare and Inferno never reached Nova. Rift hunters now open closer, come three times per wave, are tougher and feed the core when they fall. Reproduce with `node --import tsx tests/twists.balance.ts 10 16 6` and `node --import tsx tests/cores.balance.ts <difficulty> 16 0 <level> 0,3,5`.
 
 ## Denser waves on Normal
 

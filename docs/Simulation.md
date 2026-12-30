@@ -116,7 +116,7 @@ The cannonball is a server projectile. It flies level and bursts on the first fo
 
 Drops and rifts draw from their own `core` [random stream](../packages/sim/streams.ts). Each death reports its killer to `feedCores`. Charge is measured against the weight of the wave, so a dense wave does not fill a core faster than a sparse one. A grade change refits the tower and keeps its share of health.
 
-Elites look for a core within reach after a taunt and before ordinary targets. One that makes no contact for ten seconds returns to its lane. Rift hunters count as bonus spawns and carry no loot or charge.
+Elites look for a core within reach after a taunt and before ordinary targets. One that makes no contact for ten seconds returns to its lane. Rift hunters count as bonus spawns and carry no loot. One that falls within reach of the core adds a fixed charge. Their health and the damage elites deal to the core's defense are set per difficulty, because troops are much weaker on the lower ones.
 
 Sealing uses the pickup receipt path and banks at once, even in a risky run. Defeat and leaving mid-battle turn the core into its shatter grade in the next settlement. A victory or extraction keeps it. Run [the core tests](../tests/sim.cores.test.ts) after changing any of these states.
 

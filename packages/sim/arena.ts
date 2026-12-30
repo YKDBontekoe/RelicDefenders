@@ -331,6 +331,8 @@ export interface EnemyState extends ReturnType<typeof enemyTimers> {
   aid: number;
   secret: boolean;
   hunting?: boolean;
+  /** Came through a rift for a charging core. */
+  hunter?: true;
   bonusSpawn: boolean;
   disengage: number;
   /** Ground pursuers can call a short-lived breach under a stationary,

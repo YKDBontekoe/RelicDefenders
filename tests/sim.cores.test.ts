@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  byDifficulty,
   coreCharge,
   coreGrade,
   coreRules,
@@ -241,7 +242,7 @@ void test('elites leave the lane for a working core, a decoy outranks it and unr
     assert.equal(t.view.hp, kept);
   });
 });
-void test('an Ember or better turns troops into elites and opens rifts without loot or charge', () => {
+void test('a working core turns troops into elites and opens rifts whose hunters feed it but carry no loot', () => {
   site((a, m) => {
     slot(a, m);
     a.queue = Array.from({ length: 30 }, (_, i) => ({
@@ -254,16 +255,25 @@ void test('an Ember or better turns troops into elites and opens rifts without l
     stirHunters(a);
     assert.equal(a.waveWeight, 30);
     assert.equal(a.queue.filter((e) => e.elite).length, coreRules.hunters);
-    assert.equal(a.rifts.length, 0, 'a Spark goes unnoticed');
+    assert.equal(a.rifts.length, coreRules.rifts.length);
     m.core!.grade = 3;
     stirHunters(a);
-    assert.equal(a.rifts.length, 2);
+    assert.equal(a.rifts.length, coreRules.rifts.length);
     a.waveTime = a.rifts[0].at;
     openRifts(a);
-    assert.equal(a.foes.length, 3);
-    assert.ok(a.foes.every((e) => e.view.elite && e.bonusSpawn));
+    const pack = 3 + coreRules.riftExtra;
+    assert.equal(a.foes.length, pack);
+    assert.ok(a.foes.every((e) => e.view.elite && e.bonusSpawn && e.hunter));
     openRifts(a);
-    assert.equal(a.foes.length, 3);
+    assert.equal(a.foes.length, pack);
+    const [t] = a.structures;
+    const { charge } = m.core!;
+    feedCores(a, a.foes[0], t);
+    assert.ok(Math.abs(m.core!.charge - charge - byDifficulty(coreRules.hunterCharge, 2)) < 1e-9);
+    a.foes[0].view.x += 60;
+    const fed = m.core!.charge;
+    feedCores(a, a.foes[0], undefined);
+    assert.equal(m.core!.charge, fed, 'a hunter that falls far away feeds nothing');
   });
 });
 void test('a run without a core adds no field to either view', () => {
