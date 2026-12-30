@@ -68,4 +68,6 @@ Add each new test under the existing `npm test` globs. Register service-dependen
 
 ## Longer checks
 
-[Nightly checks](../.github/workflows/nightly.yml) are scheduled for 03:17 UTC and also accept manual dispatch. To reproduce the independent jobs after setup and build, run `npm run test:raid`, `node --import tsx tests/sim.bench.ts`, `npm audit` and `DEBUG_WEBGPU=1 npm run test:browser`. The debug flag allows a software adapter. Record which adapter actually ran. Use the [performance guide](Performance.md) for measurements on real hardware.
+[Nightly checks](../.github/workflows/nightly.yml) are scheduled for 03:17 UTC and also accept manual dispatch. To reproduce the independent jobs after setup and build, run `npm run test:raid`, `node --import tsx tests/sim.bench.ts`, `npm audit` and `DEBUG_WEBGPU=swiftshader BENCH_LOW=1 npm run test:browser`.
+
+The browser job selects [SwiftShader](../tests/browser.chrome.ts) for WebGPU and disables GPU compositing in headless Chrome. It starts at half render scale with reduced effects and single sampling. The [graphics scenario](../tests/browser.graphics.ts) still starts at native resolution with four samples. Record which adapter actually ran. Use the [performance guide](Performance.md) for measurements on real hardware.

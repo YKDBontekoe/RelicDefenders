@@ -28,7 +28,13 @@ export function chromeOptions(): LaunchOptions {
       '--disable-backgrounding-occluded-windows',
       ...(process.env.DEBUG_WEBGPU ? ['--enable-unsafe-webgpu'] : []),
       ...(process.env.DEBUG_WEBGPU === 'swiftshader'
-        ? ['--enable-features=Vulkan,WebGPU', '--use-vulkan=swiftshader', '--use-angle=swiftshader']
+        ? [
+            '--enable-features=Vulkan,WebGPU',
+            '--use-vulkan=swiftshader',
+            '--use-angle=swiftshader',
+            // Keep browser compositing off the busy software GPU during guest creation.
+            '--disable-gpu-compositing',
+          ]
         : []),
     ],
   };
