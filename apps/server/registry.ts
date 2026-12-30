@@ -5,6 +5,7 @@ import type { Config, PrivateState } from '../../packages/sim/types';
 import type { Siege } from './rooms';
 import type { GameStore } from '../../packages/db';
 import type { SettlementQueue } from './settlements';
+import type { PlaytimeLog } from './playtime';
 
 /** Live rooms keyed by server-issued room ID. Filter visibility for the viewer before listing them. */
 export const rooms = new Map<string, Siege>();
@@ -35,6 +36,9 @@ export type Member = {
   pending: number;
   lastChat?: number;
   lastResync?: number;
+  /** Wall-clock time of the last steering, aim, button or command from this seat. */
+  stirred: number;
+  look?: string;
 };
 /** Room dependencies are shared across matches and replaceable in deterministic tests. */
 export type Service = {
@@ -43,4 +47,5 @@ export type Service = {
   authenticate: (headers: Headers) => Promise<{ authId: string; playerId: string } | undefined>;
   draining: () => boolean;
   writing?: () => boolean;
+  playtime?: Pick<PlaytimeLog, 'add'>;
 };

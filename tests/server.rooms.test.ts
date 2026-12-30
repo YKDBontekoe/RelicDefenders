@@ -82,6 +82,7 @@ function harness(t: TestContext, mode = 7, save?: (id: string, r: Reward) => Pro
   let step!: (tick: number) => void;
   let stops = 0;
   const maintenance = { draining: false, writing: false };
+  const played: { id: string; mode: number; map: number; hero: number; ms: number }[] = [];
   const room = new Siege(
     {
       store,
@@ -89,6 +90,7 @@ function harness(t: TestContext, mode = 7, save?: (id: string, r: Reward) => Pro
       authenticate: async () => ({ authId: 'guest', playerId: a.id }),
       draining: () => maintenance.draining,
       writing: () => maintenance.writing,
+      playtime: { add: (id, place, ms) => played.push({ id, ...place, ms }) },
     },
     (run) => {
       step = run;
@@ -131,7 +133,22 @@ function harness(t: TestContext, mode = 7, save?: (id: string, r: Reward) => Pro
     await settlements.close();
     assert.equal(stops, 1);
   });
-  return { room, a, b, join, ticket, config, send, action, tick, settlements, store, maintenance, players };
+  return {
+    room,
+    a,
+    b,
+    join,
+    ticket,
+    config,
+    send,
+    action,
+    tick,
+    settlements,
+    store,
+    maintenance,
+    players,
+    played,
+  };
 }
 
 void test('a buffered closing shot reaches only its shooter before the next snapshot and counts once', async (t) => {
@@ -1322,4 +1339,43 @@ void test('a held wave keeps its connection live without repeating the last hits
   tick(61);
   tick(62);
   assert.ok(solo.last<Patch>('d').fields.drop?.includes('paused'));
+});
+
+void test('playtime counts active connected seats and skips pauses, idling and held seats', async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const { a, b, room, join, action, send, tick, played } = harness(t, 0);
+  const solo = await join(a);
+  tick(2);
+  let n = 2;
+  const hero = (p: Profile) => p.heroes[0].classId;
+  const pass = (ms: number) => {
+    played.length = 0;
+    now += ms;
+    tick(++n);
+    tick(++n);
+    return played.map((entry) => [entry.id, entry.mode, entry.map, entry.hero, entry.ms]);
+  };
+  assert.deepEqual(pass(1000), [[a.id, 0, 0, hero(a), 1000]]);
+  assert.deepEqual(pass(400), []);
+  action(solo, { type: 'ready', wave: 1, choice: true });
+  for (let i = 0; i < 6; i++) tick(++n);
+  action(solo, { type: 'pause', paused: true });
+  pass(1000);
+  assert.deepEqual(pass(1000), []);
+  const other = await join(b);
+  pass(1000);
+  assert.deepEqual(pass(1000), [
+    [a.id, 0, 0, hero(a), 1000],
+    [b.id, 0, 0, hero(b), 1000],
+  ]);
+  const still = { x: 0, z: 0, yaw: 1, pitch: 0 };
+  send(other, 'i', { ...still, seq: 1 });
+  now += 5 * 60_000;
+  send(other, 'i', { ...still, seq: 2 });
+  assert.deepEqual(pass(1000), []);
+  send(other, 'i', { ...still, yaw: 1.2, seq: 3 });
+  assert.deepEqual(pass(1000), [[b.id, 0, 0, hero(b), 1000]]);
+  room.onLeave(other.client, 1006);
+  assert.deepEqual(pass(1000), []);
 });

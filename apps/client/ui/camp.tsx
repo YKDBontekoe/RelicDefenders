@@ -10,6 +10,7 @@ import {
   Clock,
   Crown,
   Heart,
+  Hourglass,
   Plus,
   RotateCcw,
   Settings,
@@ -499,6 +500,35 @@ function campChallenges(p: Profile) {
     ? p.challenges.filter((c) => p.pinned.includes(c.id))
     : p.challenges.filter((c) => c.category === 'daily').slice(0, 2);
 }
+function CampFooter() {
+  return (
+    <footer class="campFooter">
+      <button onClick={() => go('codex')}>
+        <BookMarked />
+        Codex
+      </button>
+      <button onClick={() => go('history')}>
+        <Clock />
+        Run history
+      </button>
+      <button class="campPlaytime" onClick={() => go('playtime')}>
+        <Hourglass />
+        Playtime
+      </button>
+      <button onClick={() => go('help')}>
+        <BookOpen />
+        Field guide
+      </button>
+      <div class="grow" />
+      {user.value?.isAnonymous && (
+        <button onClick={() => go('account')}>
+          <UserRoundCog />
+          {canLinkAccount.value ? 'Link guest account' : 'Guest save'}
+        </button>
+      )}
+    </footer>
+  );
+}
 export function Camp() {
   const p = me(),
     deck = p.deck.map((id) => p.heroes.find((h) => h.id === id)!);
@@ -662,27 +692,7 @@ export function Camp() {
           </div>
         </div>
       </div>
-      <footer class="campFooter">
-        <button onClick={() => go('codex')}>
-          <BookMarked />
-          Codex
-        </button>
-        <button onClick={() => go('history')}>
-          <Clock />
-          Run history
-        </button>
-        <button onClick={() => go('help')}>
-          <BookOpen />
-          Field guide
-        </button>
-        <div class="grow" />
-        {user.value?.isAnonymous && (
-          <button onClick={() => go('account')}>
-            <UserRoundCog />
-            {canLinkAccount.value ? 'Link guest account' : 'Guest save'}
-          </button>
-        )}
-      </footer>
+      <CampFooter />
     </main>
   );
 }

@@ -497,6 +497,7 @@
 
 @media (max-width: 440px) {
   .camp .accountBadge > span:first-child,
+  .campFooter .campPlaytime,
   .campFooter svg {
     display: none;
   }

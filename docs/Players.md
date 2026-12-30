@@ -459,6 +459,17 @@ Open **Account → Add passkey**. Give the key a recognizable name, select **Cre
 
 Keep your password in a safe place. **Change password** requires the current password and signs out other sessions. There is no email reset. If you have lost a device, keep another working sign-in method before removing its key.
 
+### See your playtime
+
+Choose **Playtime** at the bottom of camp or open **Account → View playtime**.
+
+- **You** shows your total across both realms, your streak and longest day, and the battlegrounds, heroes and activities you spend the most time on. Longer play earns an honorary title, from Recruit to Legend. Titles give no reward.
+- **Everyone** adds up all players. The whole community lights beacons together at set totals. Individual times are never listed. These totals refresh about every three hours.
+
+Point at or tap a day in **Last 12 weeks** to read it. Days change at 00:00 UTC.
+
+Time counts while you are connected to a mission or Headquarters. It stops during a solo pause, on the results screen and after five minutes without input. Camp menus don't count. Your own total is about a minute behind. Missions from before this feature count their combat time only, without a hero.
+
 ### Protect your account
 
 - **Set up an authenticator.** Choose **Set up authenticator**, scan the QR code, store the single-use recovery codes somewhere private and verify a six-digit code. When signing in by password, select **Use a recovery code** if you cannot access your authenticator. These codes replace the second step only. Passkey sign-in uses your device's verification prompt.

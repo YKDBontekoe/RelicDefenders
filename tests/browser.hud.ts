@@ -11,6 +11,7 @@ import { checkReconnect } from './hud/reconnect';
 import { checkDefenseUpgrades } from './hud/defenseUpgrades';
 import { checkRoomUpgrades } from './hud/roomUpgrades';
 import { checkRankings } from './hud/rankings';
+import { checkPlaytime } from './hud/playtime';
 import { checkBoons } from './hud/boons';
 import { hudControls } from './hud/controls';
 import { checkEquipment } from './hud/equipment';
@@ -350,6 +351,7 @@ try {
       '--upgrades': checkDefenseUpgrades,
       '--rooms': checkRoomUpgrades,
       '--rankings': checkRankings,
+      '--playtime': checkPlaytime,
       '--boons': checkBoons,
     }).filter(([flag]) => process.argv.includes(flag));
     if (checks.length) {

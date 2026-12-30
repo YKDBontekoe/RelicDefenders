@@ -4,6 +4,7 @@ import { Fortress } from './ui/fortress';
 import { PartyScreen, Inspect } from './ui/party';
 import { Codex, Challenges } from './ui/journal';
 import { Rankings } from './ui/rankings';
+import { Playtime } from './ui/playtime';
 import { Account } from './ui/account';
 import { Settings, Help } from './ui/settings';
 import { Camp, CreateHero, Roster } from './ui/camp';
@@ -22,6 +23,7 @@ export const pages: Record<Exclude<Screen, 'login'>, ComponentType> = {
   inspect: Inspect,
   challenges: Challenges,
   rankings: Rankings,
+  playtime: Playtime,
   codex: Codex,
   settings: Settings,
   help: Help,

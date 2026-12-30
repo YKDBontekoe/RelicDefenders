@@ -37,6 +37,7 @@ export type Screen =
   | 'pets'
   | 'challenges'
   | 'rankings'
+  | 'playtime'
   | 'fortress'
   | 'codex'
   | 'party'

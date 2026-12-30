@@ -8,6 +8,8 @@ import { Hud, Proposal } from '../../apps/client/ui/hud';
 import { World } from '../../apps/client/ui/world';
 import { Codex } from '../../apps/client/ui/journal';
 import { Rankings } from '../../apps/client/ui/rankings';
+import { Playtime } from '../../apps/client/ui/playtime';
+import { Account } from '../../apps/client/ui/account';
 import { initializeCollection } from '../../apps/client/preferences';
 import { Inventory } from '../../apps/client/ui/builds';
 import { Fortress } from '../../apps/client/ui/fortress';
@@ -40,6 +42,7 @@ import {
   statusMs,
   started,
   finished,
+  user,
   view,
 } from '../../apps/client/store';
 import { setupViewport } from '../../apps/client/play/touchViewport';
@@ -65,6 +68,8 @@ function App() {
     );
   if (page.value === 'codex') return <Codex />;
   if (page.value === 'rankings') return <Rankings />;
+  if (page.value === 'playtime') return <Playtime />;
+  if (page.value === 'account') return <Account />;
   if (page.value === 'world') return <World />;
   if (page.value === 'inventory')
     return (
@@ -127,6 +132,8 @@ function hudBox() {
 type Panel =
   | 'codex'
   | 'rankings'
+  | 'playtime'
+  | 'account'
   | 'play'
   | 'build'
   | 'settings'
@@ -148,6 +155,7 @@ async function show(panel: Panel, { state, info, owner, prior }: Fixture) {
     snap.value = state;
     pocket.value = info;
     chosenLoot.value = undefined;
+    if (panel === 'account') user.value = { id: 'local', name: owner.name, isAnonymous: true };
     page.value = panel === 'build' ? 'play' : panel;
     building.value = panel === 'build';
     notices.value =

@@ -590,3 +590,27 @@ export interface DailyRankings {
   friends: DailyStandings;
   everyone: DailyStandings;
 }
+/** Seconds spent in play, for one player or for everyone together. */
+export interface Playtime {
+  seconds: number;
+  /** One total per UTC day, from oldest to today. */
+  days: number[];
+  /** UTC day of the first recorded time, absent before any. */
+  first?: number;
+  /** Days with any time at all. */
+  activeDays: number;
+  /** Consecutive days up to today, or up to yesterday while today is still empty. */
+  streak: number;
+  longest?: { day: number; seconds: number };
+  /** Longest first. The map is an indoor map index in Indoor siege, as in a run choice. */
+  places: { mode: number; map: number; seconds: number }[];
+  /** Indexed by hero class. Earlier missions have no class, so these can add up to less. */
+  classes: number[];
+}
+/** One player's time across both realms beside the anonymous total for every player. */
+export interface PlaytimeReport {
+  /** UTC day of the last entry in each `days` list. */
+  today: number;
+  mine: Playtime;
+  everyone: Playtime & { players: number; activeThisWeek: number };
+}
