@@ -40,9 +40,11 @@ The [weapon recipes](../apps/client/render/actors/weapons.ts) share their grips,
 
 The [icon exporter](../scripts/equipment.ts) samples the actual triangles, depth, normals and materials at four times the tile resolution, then shades and downsamples them into five WebP sheets. Sharp processes the sheets during export only. The client uses the [same cell lookup](../apps/client/ui/equipmentArt.ts) for all five. The bag, gear rack and pickup cards use the same illustrations. See the [art record](../assets/illustrations.json) for the source and the archived early concept.
 
-### Ability icons
+### Ability, pet and defense icons
 
-The ability icons are [vector drawings](../scripts/abilityArt.ts) baked by the [ability exporter](../scripts/abilities.ts). Each shows one object in three flat tones with a dark outline, lit from the upper left. The backdrop takes the color of the hero who starts with the ability, and Ultimates stand in front of a sunburst. Rows and columns follow the `icon` field in the [ability catalog](../packages/content/abilities.ts). After changing a drawing run `npm run assets:abilities`, then look at every hotbar with `npm run test:hud -- --abilities`, adding `--touch` for the phone layout.
+These icons are vector drawings for [abilities](../scripts/abilityArt.ts), [pets](../scripts/petArt.ts) and [defenses](../scripts/defenseArt.ts). They share their [materials, outline and lighting](../scripts/iconShapes.ts). Each shows one object in three flat tones with a dark outline, lit from the upper left. Abilities and defenses take the color of their hero. Ultimates stand in front of a sunburst and defenses on a strip of ground. Each pet has its own contrasting backdrop.
+
+Ability cells follow the `icon` field in the [ability catalog](../packages/content/abilities.ts). Pets and defenses follow catalog order. After changing a drawing run `npm run assets:abilities`, `npm run assets:pets` or `npm run assets:defenses`. Changes to the shared shapes need all three. Then look at every hotbar, build bar and Codex list with `npm run test:hud -- --abilities`, adding `--touch` for the phone layout.
 
 ## Regeneration
 

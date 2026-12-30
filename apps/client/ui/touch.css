@@ -445,6 +445,9 @@
   width: calc(var(--slot) * 1.36);
   height: calc(var(--slot) * 1.19);
 }
+[data-touch-ui] .hud .buildTray button .art {
+  width: auto;
+}
 [data-touch-ui] .hud .buildTray button small {
   font-size: 0.86em;
   padding: 0.07em 0;
