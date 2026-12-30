@@ -8,6 +8,19 @@ Each default run sampled one rendered Chrome client at 1920 × 1080 and 3840 × 
 
 The default windows ran for six seconds, extended to fourteen in combat. Frame intervals came from consecutive animation callbacks. FPS divides the interval count by its duration. Browser frame percentiles use nearest ranks. Draw and GPU counters update about once per second. Room step percentiles summarize a rolling window of up to 3,600 steps, which can include earlier phases. Browser traffic counts WebSocket message payloads for one seat. Room traffic counts encoded payloads for all seats. Both exclude transport headers. Heap and resident memory were sampled at the end of each phase.
 
+## Startup download, 30 December 2026
+
+Menus and room connection libraries now [load after the title screen](../Client.md#code-that-loads-after-the-title). Both builds ran on the same four-core Linux x64 host with headless Chrome and SwiftShader, at 1280 × 720 with low effects. The baseline was `2ef4374`. A local proxy added gzip and Chrome throttled the connection. Times are medians of five fresh profiles. **Drawn** is when the title markup appears and **playable** is when **Play as guest** appears.
+
+| Connection               | Build  | JavaScript before playable, KB | Drawn, ms | Playable, ms |
+| ------------------------ | ------ | -----------------------------: | --------: | -----------: |
+| 1.6 Mbit/s, 150 ms delay | Before |                            759 |      2604 |         8887 |
+| 1.6 Mbit/s, 150 ms delay | After  |                            592 |      1762 |         7965 |
+| 9 Mbit/s, 60 ms delay    | Before |                            780 |       598 |         3949 |
+| 9 Mbit/s, 60 ms delay    | After  |                            613 |       433 |         3779 |
+
+The entry script fell from 390 to 221 KB gzip. The menus (114 KB) and connection libraries (59 KB) still download, in the background. Creating the renderer on a software adapter dominates the playable time, so a physical GPU should show different totals. No phone was measured.
+
 ## Software WebGPU comparison, 29 December 2026
 
 The [browser workload](../../tests/browser.bench.ts) ran on the same Linux x64 host with four CPU cores available, an Intel Xeon Platinum 8370C at 2.80 GHz, Node.js 24.22.3 and Chrome 159.0.8154.112. There was no hardware graphics adapter. Both builds used Google SwiftShader, the same low effects and single-sample settings, a 1280 × 720 viewport and 640 × 360 backing resolution. The baseline was `6fe5748`, content `112ae58afc6ea4f83a24` with protocol 7. The development build used `ceaa4707d9ef543041e6` with protocol 8. This trial used Normal before the higher difficulty adjustments. Normal retained the same 2.5× troop count.

@@ -1,23 +1,11 @@
 import { startTelemetry } from './telemetry';
-import './style.css';
+import './styles';
 import { updateMessage } from './maintenance';
-import { render, type ComponentType } from 'preact';
-import { Fortress } from './ui/fortress';
-import { PartyScreen, Inspect } from './ui/party';
-import { Codex, Challenges } from './ui/journal';
-import { Rankings } from './ui/rankings';
-import { Account } from './ui/account';
-import { Settings, Help } from './ui/settings';
+import { render } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
 import { Login } from './ui/login';
-import { Camp, CreateHero, Roster } from './ui/camp';
-import { World } from './ui/world';
-import { Results, History } from './ui/results';
-import { Forge, Inventory, Pets, Runes, Skills } from './ui/builds';
-import { Merchant } from './ui/merchant';
-import { Market } from './ui/community';
-import { Hud, Pause, Proposal } from './ui/hud';
 import { Overlay } from './ui/common';
-import { connected, gpu, liveFPS, page, party, pingMs, profile, snap, status, type Screen } from './store';
+import { connected, gpu, liveFPS, page, party, pingMs, profile, snap, status } from './store';
 import { setBuild, setupControls, resetRun } from './play/controls';
 import { corrections } from './play/prediction';
 import { settings } from './settings';
@@ -27,35 +15,8 @@ import { toast, go } from './store';
 import { leave, onMissionChange } from './net';
 import { stats, frame } from './frames';
 import { boot, enter } from './boot';
+import { loadScreens, screens } from './deferred';
 import { pollSocial } from './polling';
-import './ui/mobile-menus.css';
-import './ui/touch.css';
-const pages: Record<Exclude<Screen, 'login'>, ComponentType> = {
-  fortress: Fortress,
-  party: PartyScreen,
-  inspect: Inspect,
-  challenges: Challenges,
-  rankings: Rankings,
-  codex: Codex,
-  settings: Settings,
-  help: Help,
-  account: Account,
-  create: CreateHero,
-  camp: Camp,
-  roster: Roster,
-  world: World,
-  play: Hud,
-  pause: Pause,
-  inventory: Inventory,
-  forge: Forge,
-  pets: Pets,
-  runes: Runes,
-  skills: Skills,
-  market: Market,
-  cursed: Merchant,
-  history: History,
-  results: Results,
-};
 function returnToCamp() {
   if (snap.peek() || connected.peek()) void leave();
   else go('camp', true);
@@ -74,12 +35,13 @@ function App() {
 }
 function Screen() {
   const screen = page.value;
-  const Component = screen !== 'login' ? pages[screen] : null;
+  const menus = screens.value;
+  const Component = screen === 'login' ? null : (menus?.pages[screen] ?? LoadingScreen);
   if (gpu.value === 'lost') return <Login enter={enter} />;
   return (
     <>
       {Component ? <Component /> : <Login enter={enter} />}
-      {party.value?.proposal && <Proposal />}
+      {menus && party.value?.proposal && <menus.Proposal />}
       <Overlay />
       {updateMessage.value && (
         <div class="maintenance" role="status">
@@ -94,6 +56,19 @@ function Screen() {
       {settings.value.showStats && <Stats />}
       {(screen === 'play' || screen === 'results') && <ClosedCaptions />}
     </>
+  );
+}
+/** Shown when a player leaves the title before the menus arrive. The screen boundary offers a retry. */
+function LoadingScreen() {
+  const [error, setError] = useState<Error>();
+  useEffect(() => {
+    loadScreens().catch(setError);
+  }, []);
+  if (error) throw error;
+  return (
+    <div class="scrim busy" role="status">
+      <h3>Loading…</h3>
+    </div>
   );
 }
 function ClosedCaptions() {
