@@ -6,7 +6,7 @@ The server runs the simulation at 30 ticks per second. It publishes every second
 
 On a tick without a scheduled world update the [room](../apps/server/rooms.ts) can send the shooter a `hits` message with the run ID, map, tick and up to 32 confirmed weapon sparks. Only the next tick after the current public baseline is eligible. The [HUD](../apps/client/play/feedback.ts) remembers the effect IDs until the next snapshot so the same damage never appears twice. A missing message or excess contacts fall back to normal replication. The cue leaves public and private baselines untouched. See the [closing shot test](../tests/server.rooms.test.ts) and [feedback checks](../tests/client.feedback.test.ts).
 
-Room snapshots can include the optional `Player.inputGap` for [local movement replay](Client.md). A fresh input removes the field. Rebuild both peers for the shared content revision.
+Room snapshots can include the optional `Player.confirmed` for [local movement replay](Client.md). It holds the movement state before the first guessed step. The public position still shows the guess, so other viewers see continuous motion. A fresh input removes the field. Rebuild both peers for the shared content revision.
 
 ## Packet behavior
 
@@ -24,6 +24,8 @@ The server sends both baselines to new and reconnected clients, on resynchroniza
 The private party control message includes `reconnecting` only while seats are held. Each entry has a member ID and milliseconds remaining at send time. The [browser](../apps/client/ui/reconnecting.tsx) subtracts elapsed time since receipt. The room controls expiry, and public party listings omit reservations.
 
 The server derives a weapon's cosmetic finish from the equipped [gear tier](../packages/progression/catalog.ts). The public hero's optional `finishes` array follows the same two slots as `weapons`, `elements` and `skins`. Zero means standard, and 1 through 4 mean Legendary through Divine in order. When both slots are standard the server omits the field. Receivers also treat a missing value as standard, including when a delta deletes the field. The [round-trip test](../tests/patch.test.ts) covers swaps, reconnects and changing back to a plain pair. Inventory IDs, uncollected gear and roll details remain private.
+
+A viewer with more than 64 KiB of unsent data gets no room updates until the socket falls to 8 KiB. The [delivery path](../apps/server/delivery.ts) then sends one full public and private frame, so a slow connection does not play through a queue of old updates. Receipts and profile changes wait in order with that frame. Other viewers are unaffected. See the [slow connection test](../tests/server.rooms.test.ts).
 
 An edit can replace or delete a field, update a subtree, resize a list, or map new entity positions to old positions. Loot on the ground uses the nested roll ID. Other keyed lists use each entry's ID. Retained objects keep their identity for interpolation. Changed objects are copied. MessagePack carries an explicit `undefined` as `null`, while a field deletion removes the key.
 

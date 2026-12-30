@@ -1,7 +1,7 @@
 import { RegionId } from '../../../packages/content/ids';
 import { liftHeight, liftStop, positionLifts } from '../../../packages/content/lifts';
 import { layout, beneath, type Layout } from '../../../packages/content/layout';
-import { heldButtons, move, clamp, distance2, dist2, HZ } from '../../../packages/sim/move';
+import { move, clamp, distance2, dist2, HZ } from '../../../packages/sim/move';
 import type { Snapshot, Player, Input, PrivateState } from '../../../packages/sim/types';
 import { localPlayer, party, pocket, profile } from '../store';
 import { RemoteClock } from './remoteClock';
@@ -53,19 +53,10 @@ export function predict(frame: Omit<Input, 'seq'>, s: Snapshot): Input {
   return next;
 }
 function replay(me: Player, s: Snapshot) {
-  const next = { ...me };
-  // Only an already moving body can have advanced ahead of its ack.
-  // Never spend a gap on a new button press or on motion after an idle spell.
-  const stationary = me.grounded && !me.held && Math.hypot(me.vx, me.vz) < 0.01;
-  let covered = stationary ? 0 : (me.inputGap ?? 0);
-  for (const f of pending) {
-    if (covered && heldButtons(f, f.moveSkill) === me.held && !f.reload) {
-      covered--;
-      continue;
-    }
-    covered = 0;
-    integrate(next, f, s, pocket.peek());
-  }
+  // While input is late the room guesses ahead for everyone else. Replay from
+  // the body it confirmed, because the real input will replace those guesses.
+  const next = me.confirmed ? { ...me, flip: undefined, ...me.confirmed } : { ...me };
+  for (const f of pending) integrate(next, f, s, pocket.peek());
   return next;
 }
 export function receive(s: Snapshot, t = performance.now()) {

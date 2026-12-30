@@ -36,7 +36,7 @@ void test('a stalled hold cannot create a second jump but a real release and pre
   const held = step();
   assert.equal(held.jumps, 1);
   assert.equal(held.flip, undefined);
-  assert.ok(held.vy < idle.vy);
+  assert.ok(held.vy < 10.4, 'gravity continues without another takeoff');
   assert.equal(game.input('p', { ...walk, seq: 2 }), false);
   send(3);
   send(4, { jump: true });
@@ -98,7 +98,7 @@ void test('a room delta does not make prediction repeat movement already simulat
   game.reconnect('p');
   const rejoined = game.roomSnapshot().players[0];
   assert.equal(rejoined.ack, 0);
-  assert.equal(rejoined.inputGap, undefined);
+  assert.equal(rejoined.confirmed, undefined);
   assert.equal(rejoined.held, 0);
 });
 
@@ -119,9 +119,12 @@ void test('stationary aim does not delay a shot, while a short jitter buffer abs
     assert.equal(step().ack, seq - 1);
   }
   assert.equal(step().ack, 37, 'the spare frame still covers a missing step after a second');
-  for (let gap = 1; gap <= 4; gap++) {
-    assert.equal(step().inputGap, gap < 4 ? undefined : gap);
-  }
+  const { x } = step().confirmed ?? {};
+  assert.ok(x !== undefined, 'the owner learns where the guess started');
+  assert.equal(step().confirmed?.x, x);
+  send(38);
+  send(39);
+  assert.equal(step().confirmed, undefined);
 });
 
 void test('a gap while stationary cannot swallow a new run or rewind a newly pressed jump', (t) => {
@@ -137,4 +140,66 @@ void test('a gap while stationary cannot swallow a new run or rewind a newly pre
   step();
   client.receive(game.roomSnapshot());
   assert.ok(client.corrections.at(-1)! < 1e-8);
+});
+
+void test('late steering replaces the guess and lands exactly where the player predicted', (t) => {
+  const steady = mission(t),
+    stalled = mission(t);
+  const turn = (seq: number) => (seq > 6 ? { x: 0, z: 1 } : {});
+  for (let seq = 1; seq <= 16; seq++) {
+    steady.send(seq, turn(seq));
+    steady.step();
+  }
+  stalled.send(1);
+  for (let i = 0; i < 15; i++) stalled.step();
+  const guessed = stalled.game.roomSnapshot().players[0];
+  assert.ok(guessed.confirmed && guessed.confirmed.x < guessed.x);
+  for (let seq = 2; seq <= 16; seq++) stalled.send(seq, turn(seq));
+  const a = steady.game.roomSnapshot().players[0],
+    b = stalled.step();
+  assert.equal(b.ack, 16);
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 1e-8);
+});
+
+void test('withheld input never moves a hero further than time allows', (t) => {
+  for (const gap of [3, 10, 19, 40, 90]) {
+    const { game, step } = mission(t);
+    const start = game.roomSnapshot().players[0];
+    let seq = 0;
+    for (let tick = 1; tick <= 270; tick++) {
+      if (tick % gap === 0) for (let i = 0; i < gap; i++) game.input('p', { ...walk, seq: ++seq });
+      const last = step();
+      const moved = Math.hypot(last.x - start.x, last.z - start.z);
+      assert.ok(moved <= (tick * 6.7) / 30 + 1e-6, `gap ${gap} moved ${moved} m by tick ${tick}`);
+    }
+  }
+});
+
+void test('a slow browser that sends fewer inputs keeps full speed', (t) => {
+  const steady = mission(t),
+    sparse = mission(t);
+  let a = 0,
+    b = 0;
+  for (let tick = 0; tick < 40; tick++) {
+    steady.send(tick + 1);
+    if (tick % 4 === 0) sparse.send(tick / 4 + 1);
+    a = steady.step().x;
+    b = sparse.step().x;
+  }
+  assert.equal(a, b);
+});
+
+void test('a visit made during a stall cannot be rewound by late input', (t) => {
+  const game = new Mission(config({ map: 10, mode: 7 }));
+  t.after(() => game.dispose());
+  game.join('p', 'Ash', [basicHero()]);
+  game.input('p', { ...walk, seq: 1 });
+  for (let i = 0; i < 6; i++) game.step();
+  assert.equal(game.action('p', { type: 'visit', facility: 1, requestId: 'visit-1' }), null);
+  const there = game.roomSnapshot().players[0];
+  assert.equal(there.confirmed, undefined);
+  for (let seq = 2; seq <= 8; seq++) game.input('p', { ...walk, seq, x: 0 });
+  game.step();
+  const after = game.roomSnapshot().players[0];
+  assert.ok(Math.hypot(after.x - there.x, after.z - there.z) < 1);
 });

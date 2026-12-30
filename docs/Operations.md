@@ -125,6 +125,8 @@ The game checks committed profile events every half second. It loads a newer pro
 
 If `relic_outbox_lag_ms` stays high or `relic_outbox_failures` increases, inspect PostgreSQL connectivity and lock contention. Use `SELECT count(*), min(created_at) FROM game_outbox WHERE published_at IS NULL` to check the backlog without reading private records. The [dispatcher](../apps/server/outbox.ts) retries failed handoffs. Publication can mean the seat was already current or absent. It does not confirm browser receipt. Check `relic_delivery_failures` and reconcile from the saved profile on reconnect. Delivery retries never grant or charge currency again. A rise in `relic_maintenance_failures` means a sweep failed and the next scheduled pass will retry it.
 
+`relic_congested_updates` counts room updates withheld from viewers whose sockets had not drained. A rise with few affected players points to their connections. A rise across all rooms points to the server's outbound bandwidth.
+
 ### Verify player saves before deployment
 
 After building the client, run `npm run test:collection` with local PostgreSQL, Redis and WebGPU-enabled Chrome. The runner serves the build on a private loopback port and discards its temporary database and browser profiles. Two guest saves use starter resources to exercise an auction and payout, a revised trade requiring fresh consent, and private headquarters visits. The scenario also checks egg purchases, pet gear, crafting, vault transfers, a decorated fortress after reload, and separation of Eternal and Seasonal inventories and markets.

@@ -4,6 +4,10 @@ Use this record to understand why a change was made and where to verify it. Add 
 
 ## 30 December 2026
 
+### Rubber-banding during connection stalls
+
+Late input used to stack on top of steps the server had already guessed, which pushed heroes off their predicted path. The room now [replaces the guess](../../packages/sim/catchup.ts) with the real steering. This supersedes the replay threshold described under movement and shot timing. Rewinds stop at 20 ticks and spend only guessed ticks, so lag cannot add speed. The trade-off is that a teammate watching a lagging hero may see a small path change, and a modified client could repeat a few dodge ticks. Input sent below the tick rate keeps the old behavior, which leaves every golden trace unchanged. The [remote clock](../../apps/client/play/remoteClock.ts) adds up to 100 ms of delay for enemies and teammates under jitter in exchange for fewer freezes. [Delivery](../../apps/server/delivery.ts) withholds updates from a socket that has not drained. It cannot see data queued in the operating system or the network. [Connection tests](../../tests/connection.test.ts), [input tests](../../tests/input.jitter.test.ts) and [room tests](../../tests/server.rooms.test.ts) cover these cases.
+
 ### Returning to camp
 
 [Party admission](../../apps/client/net.ts) waits for an in-progress departure so a fast second join can use the released seat. Camp remains interactive. The [session refresh](../../apps/client/api.ts) ignores superseded room information. A [browser test](../../tests/browser.party.ts) holds the leave packet and attempts a fresh Headquarters visit before releasing it. The same suite checks that Headquarters reclaims a reserved seat after a reload without bypassing admission checks.

@@ -26,6 +26,8 @@ export class Metrics {
   privateBytes = 0;
   controlBytes = 0;
   resyncs = 0;
+  /** Room updates withheld from a viewer whose socket had not drained. */
+  congested = 0;
   eventsPublished = 0;
   outboxFailures = 0;
   outboxLagMs = 0;
@@ -82,6 +84,7 @@ export class Metrics {
       control_bytes: this.controlBytes,
       delivery_failures: this.deliveryFailures,
       resync_requests: this.resyncs,
+      congested_updates: this.congested,
       events_published: this.eventsPublished,
       outbox_failures: this.outboxFailures,
       outbox_lag_ms: this.outboxLagMs,

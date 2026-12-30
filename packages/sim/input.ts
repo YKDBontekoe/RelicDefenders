@@ -1,6 +1,7 @@
 import type { Point } from '../content/layout';
 import type { Mobility, Player } from './types';
 import { type Arena, type Member, alive, buildOf, inPlay, movementStats, still } from './arena';
+import { afterGuess, beforeGuess, forgive, rewind } from './catchup';
 import { area, areaRadius, originAttack } from './damage';
 import { interactions } from './interactions';
 import { heldButtons, move } from './move';
@@ -29,7 +30,8 @@ export function enqueue(a: Arena, id: string, frame: Input): boolean {
   const incoming = inputSchema.safeParse(frame);
   if (!incoming.success || incoming.data.seq <= m.seq) return false;
   m.seq = frame.seq;
-  if (m.queue.length >= 6) {
+  // Leave room for the input that will replace guessed steps.
+  if (m.queue.length >= 6 + (m.late?.ticks ?? 0) + m.owed) {
     const repeat = m.queue.findIndex((_, i) => redundant(m, i));
     m.queue.splice(Math.max(0, repeat), 1);
   }
@@ -72,15 +74,31 @@ function trimQueue(a: Arena, m: Member) {
   const p = m.view;
   // A stationary shooter need not wait for old idle aim samples.
   if (p.grounded && !p.held && Math.hypot(p.vx, p.vz) < 0.01) {
-    while (m.queue.length > 1 && !m.queue[0].x && !m.queue[0].z && redundant(m, 0)) m.queue.shift();
+    while (m.queue.length > 1 && !m.queue[0].x && !m.queue[0].z && redundant(m, 0)) {
+      m.queue.shift();
+      if (m.owed) m.owed--;
+    }
   }
-  // Keep a short jitter buffer. After a stall, discard repeated samples,
-  // preserving each button transition and the newest steering and aim.
+  // Keep a short jitter buffer. Past what a rewind can replay, discard
+  // repeats but keep each button change and the newest steering and aim.
   if (m.queue.length < 2) return;
-  if (m.queue.length >= 6 || (m.consumedAt != null && a.tick - m.consumedAt > 4)) {
+  const gap = m.consumedAt == null ? 0 : a.tick - m.consumedAt;
+  if (m.queue.length >= 6 + m.owed || (gap > 4 && !m.owed)) {
     for (let i = m.queue.length - 2; i >= 0; i--) {
       if (redundant(m, i)) m.queue.splice(i, 1);
     }
+  }
+}
+
+/** Spend returned ticks on steering that arrived late. Button changes still
+ * wait for a full tick, where they can fire weapons and trigger skills. */
+function catchUp(a: Arena, m: Member, keep: number) {
+  while (alive(m) && m.owed > 0 && m.queue.length > keep && redundant(m, 0)) {
+    const frame = m.queue.shift()!;
+    m.owed--;
+    m.frame = frame;
+    m.consumedAt = a.tick;
+    advanceMovement(a, m, frame);
   }
 }
 
@@ -88,8 +106,16 @@ function trimQueue(a: Arena, m: Member) {
 export function readInput(a: Arena, m: Member) {
   const p = m.view;
   clockMember(a, m);
+  forgive(a, m);
+  if (m.queue.length) {
+    const returned = rewind(m);
+    // After a stall, replay the whole backlog. Otherwise leave one spare
+    // input behind so the next late packet does not cause another guess.
+    catchUp(a, m, returned >= 4 ? 1 : 2);
+  }
   trimQueue(a, m);
   const fresh = m.queue.shift();
+  if (!fresh) beforeGuess(m);
   if (fresh) m.consumedAt = a.tick;
   const expired = !fresh && a.tick - m.lastInput > 6;
   const frame = fresh ?? (expired ? still(p) : m.frame);
@@ -101,6 +127,7 @@ export function readInput(a: Arena, m: Member) {
   if (alive(m)) {
     const held = p.held;
     advanceMovement(a, m, frame);
+    if (!fresh) afterGuess(m);
     // Neutral input stops motion, fire and interaction. Only a real release
     // can rearm jump, dodge, slide, a traversal skill or Use.
     if (expired) p.held = held & 31;

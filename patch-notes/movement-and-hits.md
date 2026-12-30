@@ -1,1 +1,1 @@
-Movement catches up after connection stalls, holding Jump no longer triggers a second jump after a delay, and confirmed weapon damage numbers appear sooner.
+Your hero no longer snaps back after short connection stalls, and teammates and enemies move more smoothly on unstable connections.
