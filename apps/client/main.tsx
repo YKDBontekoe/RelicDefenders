@@ -5,6 +5,7 @@ import { render, type ComponentType } from 'preact';
 import { Fortress } from './ui/fortress';
 import { PartyScreen, Inspect } from './ui/party';
 import { Codex, Challenges } from './ui/journal';
+import { Rankings } from './ui/rankings';
 import { Account } from './ui/account';
 import { Settings, Help } from './ui/settings';
 import { Login } from './ui/login';
@@ -34,6 +35,7 @@ const pages: Record<Exclude<Screen, 'login'>, ComponentType> = {
   party: PartyScreen,
   inspect: Inspect,
   challenges: Challenges,
+  rankings: Rankings,
   codex: Codex,
   settings: Settings,
   help: Help,

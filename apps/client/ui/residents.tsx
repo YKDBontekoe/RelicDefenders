@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { ArrowUpRight, CornerDownLeft, MessageCircle, MoveRight } from 'lucide-preact';
+import { ArrowUpRight, CornerDownLeft, MessageCircle, MoveRight, Trophy } from 'lucide-preact';
 import { facilities, npcs, FacilityId } from '../../../packages/content';
 import { type Prompt, compactPrompt, promptResident } from '../play/prompts';
 import { facility, interactOnce } from '../play/controls';
 import { dismiss, visit } from '../play/visits';
+import { go } from '../store';
 import { cancelKey, key, padActive, padKey } from '../settings';
 import { residentLine } from '../play/sound';
 import './residents.css';
@@ -65,6 +66,12 @@ export function Conversation({ index }: { index: number }) {
             <span>{npc.action}</span>
             {padActive.value ? <kbd>{padKey(0)}</kbd> : <CornerDownLeft />}
           </button>
+          {index === FacilityId.TrophyHall && (
+            <button class="serviceChoice" onClick={() => go('rankings')}>
+              <Trophy />
+              <span>Daily rankings</span>
+            </button>
+          )}
           {topics.map((choice, i) => (
             <button onClick={() => choose(i === topic ? -1 : i)} aria-pressed={i === topic}>
               <MessageCircle />

@@ -565,3 +565,28 @@ export type SocialAction =
   | { type: 'order'; order: Order; price: number }
   | { type: 'purchase'; listing: string; offer?: Offer }
   | { type: 'withdraw'; listing: string };
+/** One place on a Daily board. Equal times share a rank. It exposes a public name and never an ID. */
+export interface DailyPlace {
+  rank: number;
+  name: string;
+  seconds: number;
+  you: boolean;
+}
+/** The fastest places in one audience, plus the viewer's own place even when it falls below them. */
+export interface DailyStandings {
+  total: number;
+  places: DailyPlace[];
+  mine?: DailyPlace;
+}
+/** A Daily board for one UTC day, difficulty and party size, filtered for the viewer. */
+export interface DailyRankings {
+  day: number;
+  difficulty: number;
+  party: number;
+  /** False for guests, whose results appear only to friends. */
+  listed: boolean;
+  /** Boards where the viewer already has a time that day, most recent first. */
+  played: { difficulty: number; party: number }[];
+  friends: DailyStandings;
+  everyone: DailyStandings;
+}

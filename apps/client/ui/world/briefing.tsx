@@ -1,5 +1,6 @@
 import { type WorldSetup, patch } from './setup';
 import { Head, timer } from '../common';
+import { BriefingRank } from '../rankings/standing';
 import { TriangleAlert, ShieldCheck, Crown, Swords, Heart } from 'lucide-preact';
 import { wavePlan } from '../../../../packages/content/assault';
 import { ModeId } from '../../../../packages/content/ids';
@@ -48,6 +49,7 @@ export function MissionBrief({ model }: { model: WorldSetup }) {
     switches,
     setSwitches,
     best,
+    limit,
   } = model;
   return (
     <>
@@ -81,6 +83,9 @@ export function MissionBrief({ model }: { model: WorldSetup }) {
         </p>
       ) : (
         <p>{indoor ? indoorMaps[map].briefing : activity.description}</p>
+      )}
+      {dailyRun && !locked && (
+        <BriefingRank difficulty={d.difficulty} party={Math.min(4, Math.max(1, limit))} />
       )}
       <div class="missionMechanic">
         <strong>{actual === ModeId.Campaign || indoor ? zone.waves + ' waves' : 'Region tactic'}</strong>

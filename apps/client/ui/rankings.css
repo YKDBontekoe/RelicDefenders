@@ -1,0 +1,48 @@
+.rankingColumns {
+  width: min(100%, 76rem);
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(18rem, 0.8fr) minmax(22rem, 1.4fr);
+  margin: 0 auto;
+  gap: var(--gap);
+}
+.rankingList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rankingPlace {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.9rem;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.rankingPlace b,
+.rankingPlace time {
+  font-variant-numeric: tabular-nums;
+}
+.rankingPlace span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rankingPlace small {
+  display: inline;
+  margin-left: 0.6em;
+  color: var(--gold);
+}
+.rankingPlace[data-rank='1'] b,
+.rankingPlace[data-rank='2'] b,
+.rankingPlace[data-rank='3'] b {
+  color: var(--gold);
+}
+.rankingPlace.you {
+  background: linear-gradient(90deg, #dbb37638, transparent);
+  box-shadow: inset 2px 0 var(--gold);
+}
+.rankingScreen .buildBand .btn {
+  flex: none;
+}

@@ -16,7 +16,9 @@ import { active, rooms, type Service } from '../registry';
 
 type Dependencies = {
   store: GameStore;
-  session: (headers: Headers) => Promise<{ user: { id: string; name: string } } | null>;
+  session: (
+    headers: Headers,
+  ) => Promise<{ user: { id: string; name: string; isAnonymous?: boolean | null } } | null>;
   redis: {
     set(key: string, value: string, options: { EX: number }): Promise<unknown>;
     mGet(keys: string[]): Promise<unknown[]>;
@@ -30,6 +32,22 @@ function failure(msg: string, status = 400) {
 const realm = z.enum(['eternal', 'seasonal']);
 const common = z.object({ realm });
 const report = z.strictObject({ realm, run: z.uuid() });
+const count = (min: number, max: number) =>
+  z
+    .string()
+    .regex(/^\d{1,6}$/)
+    .transform(Number)
+    .pipe(z.int().min(min).max(max));
+/** A finished run finds its own board. Otherwise browse today's or yesterday's. */
+const board = z.union([
+  z.strictObject({ realm, run: z.uuid() }),
+  z.strictObject({
+    realm,
+    day: count(0, 999999).optional(),
+    difficulty: count(0, 10005).optional(),
+    party: count(1, 4).optional(),
+  }),
+]);
 const buildId = z.string().regex(/^[0-9a-f]{40}$/);
 const patchNotes = z.strictObject({ player: z.uuid(), build: buildId });
 const patchRelease = z.object({
@@ -95,6 +113,19 @@ async function presence(
   return { rooms: available, online: friends.filter((f, i) => online[i] || active.has(f)) };
 }
 
+/** Rankings are readable away from Orin. The query never accepts a player ID. */
+function registerRankings(
+  api: FastifyInstance,
+  store: GameStore,
+  identity: (req: FastifyRequest) => Promise<{ id: string }>,
+) {
+  api.get('/daily', async (req) => {
+    const { id } = await identity(req);
+    const { realm, ...query } = board.parse(req.query);
+    return store.dailyRankings(id, realm, query);
+  });
+}
+
 /** Resolve identity from the cookie on every protected request. Share room and settlement dependencies with socket admission. */
 export function registerGameRoutes(
   app: FastifyInstance,
@@ -108,8 +139,8 @@ export function registerGameRoutes(
     return who.user;
   }
   async function identity(req: FastifyRequest) {
-    const { id: authId, name } = await signedIn(req);
-    const id = await store.identify(authId, name);
+    const { id: authId, name, isAnonymous } = await signedIn(req);
+    const id = await store.identify(authId, name, isAnonymous === false || isAnonymous === null);
     return { id, authId };
   }
   const heartbeat = (id: string) => redis.set('here:' + id, '1', { EX: 65 });
@@ -127,6 +158,7 @@ export function registerGameRoutes(
         const { realm, run } = report.parse(req.query);
         return store.report(id, realm, run);
       });
+      registerRankings(api, store, identity);
       api.post('/session', async (req) => {
         const { id } = await identity(req);
         const { realm } = common.parse(req.body);

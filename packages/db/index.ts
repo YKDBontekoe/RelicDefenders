@@ -5,6 +5,7 @@ import type { Action, Realm, SocialAction } from '../progression/types';
 import * as accounts from './accounts';
 import * as profiles from './profiles';
 import * as settlement from './settlement';
+import * as rankings from './rankings';
 import * as social from './social';
 import * as events from './events';
 import * as db from './schema';
@@ -48,8 +49,8 @@ export class GameStore {
       }
     }
   }
-  async identify(authId: string, name?: string) {
-    return accounts.identify(this.db, authId, name);
+  async identify(authId: string, name?: string, registered = false) {
+    return accounts.identify(this.db, authId, name, registered);
   }
   /** Advance the player's account-wide patch sequence and return its previous value. */
   async claimPatch(authId: string, player: string, sequence: number) {
@@ -65,6 +66,10 @@ export class GameStore {
   }
   async report(id: string, realm: Realm, run: string) {
     return profiles.report(this.db, id, realm, run);
+  }
+  /** Read one Daily board as this player sees it. */
+  async dailyRankings(id: string, realm: Realm, query: rankings.BoardQuery) {
+    return rankings.dailyRankings(this.db, id, realm, query);
   }
   async inspect(id: string, realm: Realm, targetId: string) {
     return profiles.inspect(this.db, id, realm, targetId);
@@ -100,7 +105,7 @@ export class GameStore {
     return events.published(this.db, ids);
   }
   /** Keep spent receipts and ledgers. Remove only delivered notices and
-   * expired messages, and settle idle auctions even without a status request. */
+   * expired messages and Daily results, and settle idle auctions even without a status request. */
   async maintenance(now = Date.now()) {
     return events.maintenance(this.db, now);
   }

@@ -66,6 +66,14 @@ The [settlement queue](../apps/server/settlements.ts) orders grants by player an
 
 Transient failures retry. A permanent application error pauses that player's queue for the realm and leaves staged grants available for recovery. The room holds secured totals at the last confirmed values. Follow [operations](Operations.md) before restarting or rolling back. Never manually grant the items again to fix a failed notification.
 
+### Rank Daily victories
+
+[Settlement](../packages/db/settlement.ts) writes `daily_scores` in the reward transaction, after the receipt check. Each owner, realm, season, UTC day, difficulty and party size keeps one row with the fastest combat time. A slower victory or a replayed checkpoint leaves it unchanged. The run's seed supplies the day, so a victory after midnight counts for the day the run began. The optional `peakParty` reward field records a larger group from earlier in combat. Older staged grants fall back to `partySize`.
+
+[The rankings query](../packages/db/rankings.ts) serves `GET /api/daily`. Browse with `realm` and optional `day`, `difficulty` and `party`, or pass `realm` and `run` to find the board for one of your own victories. Browsing accepts today and yesterday. The route derives the viewer from the session and returns public names, times and ranks without player IDs. Blocks in either direction remove both players from each other's boards.
+
+`player_identities.linked` keeps guests out of the public board. [Linking](../packages/db/accounts.ts) sets it, and a registered login from before the [migration](../packages/db/migrations/0003_daily_scores.sql) gains it on its next request. Until then it is treated as a guest. Maintenance removes results older than 30 days. Check these rules with [the rankings suite](../tests/rankings.postgres.test.ts).
+
 ## Deliver the change
 
 The [outbox worker](../apps/server/outbox.ts) checks `game_outbox` every half second. It joins each event to its receipt, groups by owner and realm, and uses the highest revision in the group. When an online seat is behind, the worker reloads that owner's current profile and hands it to the private delivery queue. A published event records this handoff or that a refresh was unnecessary. It cannot prove the browser received the update. A replay is safe because the room ignores old revisions. Camp clients reconcile through status polls and offline players reload on sign-in.
@@ -79,7 +87,7 @@ Append pure steps in order. Entry zero converts 1 to 2. Supply defaults for miss
 The profile revision orders refreshes. The optional gameplay content revision identifies historical runs. Keep these separate from the save format.
 
 - **SQL changes.** Add a migration and journal entry under [migrations](../packages/db/migrations) alongside the schema change. Leave applied migrations intact. `GameStore.migrate` holds a connection-level advisory lock across the migrator's transaction. Better Auth applies its own migrations at startup.
-- **Growth.** Maintenance removes messages older than 30 days and outbox entries published more than seven days ago. It retains receipts, ledgers, checkpoints, claims, runs and transfer history. Measure these separately before changing retention.
+- **Growth.** Maintenance removes messages and Daily results older than 30 days and outbox entries published more than seven days ago. It retains receipts, ledgers, checkpoints, claims, runs and transfer history. Measure these separately before changing retention.
 - **Season changes.** [Rollover](../packages/db/season.ts) takes the exclusive season lock and then the market lock. It refuses pending seasonal rewards, closes seasonal escrow, transfers progress to Eternal and records the transfer in one transaction. A zeroed seasonal membership keeps its history and `awaitingEntry` marker until the player re-enters. Inspection and a trade invitation must never start a new season for another player.
 
 ## Measure data growth

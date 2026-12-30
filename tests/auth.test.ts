@@ -142,7 +142,7 @@ await test(
     const original = await store.settle(player, 'eternal', clear);
     assert.deepEqual(campaignAccess(original), { available: [0, 1], cleared: [0] });
     const links: string[][] = [];
-    await registerAuth(app, pool, async (a, b) => {
+    const session = await registerAuth(app, pool, async (a, b) => {
       links.push([a, b]);
       return store.link(a, b);
     });
@@ -181,6 +181,9 @@ await test(
     assert.equal(user.user.displayUsername, username);
     assert.notEqual(user.user.name, username);
     assert.equal((await send('get-session')).user.id, user.user.id);
+    // Public rankings list a login only when the provider says explicitly that it is not a guest.
+    const registered = await session(new Headers({ cookie }));
+    assert.ok([false, null].includes(registered!.user.isAnonymous as boolean | null));
     assert.equal(await store.identify(user.user.id), player);
     await assert.rejects(store.identify(guest.user.id), /Guest upgraded/);
     await send('sign-out', {});

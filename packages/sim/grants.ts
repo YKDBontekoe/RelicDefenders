@@ -56,6 +56,8 @@ export interface Reward {
   stats: Report;
   seconds: number;
   partySize: number;
+  /** Largest group seen in combat. Present only when it exceeds the final party size. */
+  peakParty?: number;
 }
 /** One builder’s totals by defense kind. `spent` tracks mana and `control` counts ticks. */
 export interface DefenseReport {

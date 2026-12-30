@@ -48,7 +48,7 @@ const emblems = {
 };
 const ready = (c: Challenge) => !c.claimed && c.progress >= c.goal;
 const challengeLabel = (c: Challenge) => (unresolved(c) ? 'Hidden challenge' : c.name);
-function DailyReset() {
+export function DailyReset() {
   const [now, tick] = useState(Date.now());
   useEffect(() => {
     const interval = setInterval(() => {
@@ -251,10 +251,16 @@ export function Challenges() {
       initialPane={1}
       class="dark buildScreen journal"
       tools={
-        <Button accent="bare" onClick={() => go('codex')}>
-          <BookOpen />
-          Codex
-        </Button>
+        <>
+          <Button accent="bare" onClick={() => go('rankings')}>
+            <Trophy />
+            Daily rankings
+          </Button>
+          <Button accent="bare" onClick={() => go('codex')}>
+            <BookOpen />
+            Codex
+          </Button>
+        </>
       }
     >
       <div class="buildColumns journalColumns">
