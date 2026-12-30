@@ -24,6 +24,7 @@ import { skyline } from '../world/skyline';
 import { heartstones, interactables } from '../world/shrines';
 import { contact, embers } from '../world/ambient';
 import { groundAt, waterAt } from '../../../../packages/content/layout';
+import { nearby } from './footing';
 import { drawPet } from '../companions/companions';
 import type { View } from './api';
 import type { Environment, Stage } from './pipeline';
@@ -682,8 +683,8 @@ function followHero(
   const smooth =
     !state.pet || e.still || hypot(...sub(state.pet, point(p))) > 3.18 ? 1 : 1 - Math.exp(-e.dt * 10.4);
   const dest = lerp(state.pet ?? point(p), [x, p.y, z], smooth);
-  const floor = groundAt(scene, dest[0], dest[2], p.y + 0.683);
-  const water = waterAt(scene, dest[0], dest[2]);
+  const floor = groundAt(nearby(scene, dest[0], dest[2]), dest[0], dest[2], p.y + 0.683);
+  const water = waterAt(nearby(scene, dest[0], dest[2]), dest[0], dest[2]);
   const height = max(floor, water ? water.y - 0.07 : 0, p.y - 0.339);
   dest[1] = max(floor, (state.pet?.[1] ?? height) + smooth * (height - (state.pet?.[1] ?? height)));
   const direction = state.petYaw ?? yaw;

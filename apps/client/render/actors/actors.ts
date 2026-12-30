@@ -34,7 +34,7 @@ import {
   pivot as around,
 } from '../core/sculpt';
 import type { Stage } from '../core/pipeline';
-import { heroModel, J, hemLength, bodyScale, type HandPose } from './costumes';
+import { heroBody, heroHands, J, hemLength, bodyScale, type HandPose } from './costumes';
 import { classes, weapons } from '../../../../packages/content';
 import { defaultAppearance } from '../../../../packages/progression/catalog';
 import type { Hero } from '../../../../packages/sim/types';
@@ -1064,17 +1064,27 @@ class HeroRig {
     const { handPose } = this.hands;
     const opacity = action.opacity ?? 1;
     const layer = opacity < 1 ? 'translucent' : 'opaque';
-    const key = 'hero' + id + handPose + JSON.stringify(a);
+    const outfit = id + JSON.stringify(a);
     stage.draw(
-      key,
-      (s) => heroModel(s, a, id, handPose),
+      'hero' + outfit,
+      (s) => heroBody(s, a, id),
       base,
       0xffffff,
       opacity,
       layer,
       matrices,
       action.detail,
-      action.resident ? { kind: 'hero', id, hand: handPose, appearance: a } : undefined,
+      action.resident ? { kind: 'hero', id, appearance: a } : undefined,
+    );
+    stage.draw(
+      'hands/' + handPose + outfit,
+      (s) => heroHands(s, a, id, handPose),
+      base,
+      0xffffff,
+      opacity,
+      layer,
+      [matrices[J.handL], matrices[J.handR]],
+      action.detail,
     );
     const main = multiply(multiply(base, torso), pose.weapon);
     const mechanism =
