@@ -7,13 +7,14 @@ import { chromeOptions, configureDebugGraphics } from '../browser.chrome';
 const folder = process.env.VFX_RUN || 'art';
 if (!/^[a-z0-9-]+$/.test(folder)) throw Error('Invalid capture directory');
 const base = resolve('.artifacts/vfx', folder);
+const port = Number(process.env.VFX_PORT || 5308);
 const [width, height] = (process.env.ART_SIZE || '1280x720').split('x').map(Number);
 const server = await createServer({
   configFile: false,
   root: resolve('tests/art'),
   publicDir: resolve('apps/client/public'),
   cacheDir: resolve('node_modules/.vite-art'),
-  server: { hmr: false, host: '127.0.0.1', port: 5308, strictPort: true, fs: { allow: [resolve('.')] } },
+  server: { hmr: false, host: '127.0.0.1', port, strictPort: true, fs: { allow: [resolve('.')] } },
 });
 await server.listen();
 try {
@@ -31,7 +32,7 @@ try {
       if (m.type() === 'error') errors.push(m.text());
       if (m.type() !== 'debug') console.log(m.text().slice(0, 360));
     });
-    const url = new URL('http://127.0.0.1:5308/spells.html');
+    const url = new URL(`http://127.0.0.1:${port}/spells.html`);
     if (process.env.VFX_SINGLE) url.searchParams.set('single', '1');
     if (process.env.VFX_PROFILE) url.searchParams.set('profile', '1');
     const labels = !!process.env.VFX_LABELS;

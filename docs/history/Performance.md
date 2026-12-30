@@ -21,6 +21,29 @@ Menus and room connection libraries now [load after the title screen](../Client.
 
 The entry script fell from 390 to 221 KB gzip. The menus (114 KB) and connection libraries (59 KB) still download, in the background. Creating the renderer on a software adapter dominates the playable time, so a physical GPU should show different totals. No phone was measured.
 
+## Explosions, 30 December 2026
+
+The baseline is `7d5f4b5`. Both versions ran the same recorded attacks on Linux x64, an Intel Xeon at 2.30 GHz with four cores available. The [CPU replay](../../tests/art/spell-bench.ts) poses every frame of a sequence 20 times without a GPU. Values are the third of three samples.
+
+| Effect preparation per frame, p95 ms | Before | After |
+| ------------------------------------ | -----: | ----: |
+| One siege shell                      |   0.02 |  0.10 |
+| Barrage of nine shells, high         |   0.06 |  0.31 |
+| Barrage of nine shells, low          |   0.04 |  0.12 |
+| Rocket                               |   0.09 |  0.18 |
+| Eight heroes with mixed ultimates    |   0.38 |  0.59 |
+
+The high effects target is 1.5 ms. The replay covers effects only, so it cannot establish a frame rate.
+
+Chrome with SwiftShader drew the siege shell at 640 × 360 without multisampling, in alternating runs of both versions. Each value is the mean of eight frames from two runs, with completed GPU work.
+
+| Whole frame on a software adapter, ms | Before | After |
+| ------------------------------------- | -----: | ----: |
+| Before the impact                     |   3652 |  3587 |
+| Ticks 4 to 7 of the explosion         |   3771 |  3757 |
+
+The differences are within noise. An earlier build carried the explosion cards in the terrain and actor programs and measured about 5% slower even with no blast on screen, so only the blended layers compile them now. No physical GPU or phone was measured.
+
 ## Floor lookups, 30 December 2026
 
 The [scene benchmark](../../tests/client.scene-bench.ts) ran three times per version, alternating, in Node.js 24.24.0 on Linux x64, an Intel Xeon at 2.60 GHz with four cores available. The baseline is `0d5d009`. Values are the median CPU time to pose and pack one steady frame.

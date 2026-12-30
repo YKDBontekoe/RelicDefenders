@@ -56,7 +56,10 @@ export const budgets = {
 
 export function intensity(f: Effect, me: string) {
   if (f.hostile) return 1;
-  if (f.tower != null) return 0.15;
+  // A bombardment is the point of the defense that fired it. Everything else
+  // a defense does stays quiet beside the heroes.
+  if (f.tower != null) return f.kind === 'explosion' ? 0.45 : 0.15;
+  if (f.kind === 'death' && f.impact == null) return 0.6;
   if (f.pet != null) return 0.35;
   const local = f.owner === me;
   if (f.ultimate != null) return local ? 1 : 0.8;
@@ -373,7 +376,7 @@ export class CombatBudget implements Stage {
     );
     this.gains[i] =
       intensity(f, me) *
-      (f.owner === me && f.tower == null ? 1 : this.friendly) *
+      (f.hostile || (f.owner === me && f.tower == null) ? 1 : this.friendly) *
       clamp(1.34 - distance / 54, 0.26, 1);
     // Resolve primary shots and ignition zones before secondary reactions
     // can fill their cells and crowd out the attack that caused them.

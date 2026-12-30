@@ -205,9 +205,12 @@ export const Mat = {
   Gel: 55,
   Glass: 56,
   Eclipse: 57,
-  BlastSmoke: 58,
+  // 58 belonged to a retired smoke mesh.
   BlastFire: 59,
   Liquid: 60,
+  Blaze: 61,
+  Scorch: 62,
+  Blastwave: 63,
 } as const;
 export type Material = (typeof Mat)[keyof typeof Mat];
 export interface Geometry {

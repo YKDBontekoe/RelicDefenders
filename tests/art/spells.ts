@@ -12,6 +12,7 @@ import { ageEnemy } from '../../packages/sim/damage';
 import { addPlayer, clockMember } from '../../packages/sim/party';
 import { spawn } from '../../packages/sim/spawn';
 import { fire, projectiles } from '../../packages/sim/weapons';
+import { blastFrames } from './blasts';
 import { basicHero, commands, config } from '../sim.fixture';
 
 export type CombatView = Extract<View, { mode: 'mission' }>;
@@ -115,6 +116,7 @@ function travelFrames(key: string, skill: Mobility) {
  * initPhysics once before constructing a sequence. Tick zero is the cast. */
 export function spellFrames(key: string) {
   if (key === 'battle') return fightFrames();
+  if (key.startsWith('blast')) return blastFrames(key);
   const move = moves[Number(key.match(/move(\d+)/)?.[1])];
   if (move) return travelFrames(key, move);
   const pet = Number(key.match(/pet(\d+)/)?.[1] ?? -1);
