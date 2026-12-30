@@ -279,6 +279,8 @@ export interface Snapshot {
   routeVotes?: number[];
   modifier?: number;
   bossCount?: number;
+  /** Boss catalog ID when the coming boss is not the one that belongs to `map`. */
+  waveBoss?: number;
   /** Public ID of the living gilded enemy while it still carries treasure. */
   carrier?: number;
   config: Config;
@@ -366,6 +368,10 @@ export interface PrivateState {
   /** Private server-confirmed conversation. Zero denotes the Great Hall captain. */
   talkingTo?: number;
   route?: boolean;
+  /** Boon catalog IDs open to this player. Present only while a choice is owed. */
+  boonOffer?: number[];
+  /** Boon catalog IDs taken this run, in order. */
+  boons?: number[];
   report: Report;
 }
 

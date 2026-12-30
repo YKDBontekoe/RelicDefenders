@@ -2,6 +2,7 @@ import { ModifierId } from '../content/ids';
 import { enemies, battlefield, indoorMaps, indoorSiege, maps, modifiers } from '../content';
 import { openingState } from '../content/layout';
 import { type Arena, type Spawn, alive, at, buildOf, inPlay, playerCount } from './arena';
+import { awardBoons } from './boons';
 import { clearPrompt } from './cues';
 import { initialMana, resetHeroes, spawnPlayer } from './party';
 import { bodyAt, HZ } from './move';
@@ -68,6 +69,20 @@ const waveModifiers = [
 /** A sealed cache summons the previous region's boss both in combat and in the next forecast. */
 export const echoBoss = (map: number) => (map + maps.length - 1) % maps.length;
 
+/** Open with the local boss, then visit every other region once in a seeded order before repeating. */
+function scheduledBoss(a: Arena) {
+  const { map, wave } = a.world;
+  const { rotateBosses, bossEvery } = a.activity.rules;
+  if (!rotateBosses) return map;
+  const next = a.streams.bosses();
+  const order = maps
+    .map((_, id) => ({ id, key: next() }))
+    .filter(({ id }) => id !== map)
+    .sort((x, y) => x.key - y.key)
+    .map(({ id }) => id);
+  return [map, ...order][(Math.floor(wave / bossEvery) - 1) % maps.length];
+}
+
 /** Seeded forecasts are rebuilt on roster changes, never after combat starts. */
 export function prepare(a: Arena) {
   const w = a.world;
@@ -106,18 +121,21 @@ function appendBosses(a: Arena, list: Spawn[], gates: number, dispatch: number) 
     rules = a.activity.rules,
     boss = finale(a);
   w.bossCount = boss ? (a.has(ModifierId.Twins) || a.config.difficulty >= 5 ? 2 : 1) : 0;
+  const scheduled = boss ? scheduledBoss(a) : w.map;
+  if (scheduled === w.map) delete w.waveBoss;
+  else w.waveBoss = scheduled;
   for (let i = 0; i < w.bossCount; i++) {
     const lane = (w.wave + i * Math.ceil(gates / 2)) % gates;
     list.push({
       kind: -1,
-      boss: w.map,
+      boss: scheduled,
       lane,
       due: Math.round(dispatch * HZ * rules.bossArrival),
       elite: false,
     });
   }
   if (a.bonusSummoned) {
-    list.push({ kind: -1, boss: echoBoss(w.map), lane: 0, due: 3 * HZ, elite: false });
+    list.push({ kind: -1, boss: echoBoss(w.map), lane: 0, due: 3 * HZ, elite: false, echo: true });
     w.bossCount++;
   }
 }
@@ -204,7 +222,7 @@ export function spawnWave(a: Arena) {
       event.elite,
       undefined,
       false,
-      event.boss >= 0 && event.boss !== w.map,
+      !!event.echo,
       event.boss < 0 ? rank(a.config.difficulty) : undefined,
     );
     if (event.carrier) {
@@ -304,6 +322,7 @@ export function resolveWave(a: Arena) {
     finish(a, true);
     return;
   }
+  const drafting = awardBoons(a);
   a.clearShots();
   a.zones.length = 0;
   if (a.activity.rules.route !== 'none' && finale(a)) {
@@ -321,7 +340,7 @@ export function resolveWave(a: Arena) {
           (f.weapon != null && f.kind !== 'mark' && f.kind !== 'dash' && f.kind !== 'shield') ||
           (f.ultimate != null && f.kind !== 'mark')),
     );
-    a.announce('Wave cleared · Prepare your defenses');
+    a.announce(drafting ? 'Boss defeated · Choose a boon' : 'Wave cleared · Prepare your defenses');
   }
   w.phase = 'prep';
   w.wave++;

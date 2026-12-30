@@ -1,6 +1,6 @@
 import { type CatalogTable, ClassId, DefenseId, RegionId } from '../content/ids';
-import { defenses, mortarDeadZone } from '../content';
-import type { Action, Tower, UpgradePreview } from './types';
+import { BoonId, boonRules, defenses, mortarDeadZone } from '../content';
+import type { Action, Stats, Tower, UpgradePreview } from './types';
 import {
   type Zone,
   type Arena,
@@ -19,13 +19,14 @@ import {
   close,
   combine,
   deltaAngle,
+  hasBoon,
   rallyAt,
   toward,
   within,
 } from './arena';
 import { area, areaRadius, chain, damageZone, hit } from './damage';
 import { accelerate, empower, fortify, haste, heal, mend } from './party';
-import { direction, dist2, plus } from './move';
+import { direction, dist2, HZ, plus } from './move';
 import { improveCost, repairCost, refund, sellValue, validateOperation, validatePlacement } from './build';
 import { attract, provoke } from './abilities';
 
@@ -384,6 +385,15 @@ export function upgradePreview(tower: Structure) {
   return result;
 }
 
+/** Add a run-long bonus to every defense this member has already placed and requote its upgrades. */
+export function reinforce(a: Arena, m: Member, stats: Stats) {
+  for (const t of a.structures)
+    if (t.owner === m) {
+      t.stats = combine(t.stats, stats);
+      previews.delete(t);
+    }
+}
+
 function beginAttack(a: Arena, structure: Structure) {
   const t = structure.view,
     spec = defenses[t.kind];
@@ -446,6 +456,15 @@ function engage(
   if (handler !== shootVolley) damage *= impactFactor(stats);
   if (t.evolution === 2) chain(a, attack, target, damage * 0.74, 3, 7, 1);
   handler(a, structure, attack, damage, all);
+  if (defenses[t.kind].trap && hasBoon(structure.owner, BoonId.DoubleTrigger)) {
+    // A second strike has its own hit budget and finds whoever is still inside.
+    const repeat = { ...attack, budget: { left: 42 }, haste: undefined };
+    a.after(boonRules.trapDelay * HZ, () => {
+      if (t.hp <= 0 || t.disabled > 0) return;
+      const again = targets(a, structure);
+      if (again.length) handler(a, structure, repeat, damage * boonRules.trapRepeat, again);
+    });
+  }
 }
 
 type DefenseHandler = (

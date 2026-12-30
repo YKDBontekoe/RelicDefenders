@@ -20,6 +20,7 @@ import { visit } from './visits';
 import {
   building,
   upgradeId,
+  draftOpen,
   drawing,
   decor,
   training,
@@ -50,6 +51,7 @@ function controllerLayer() {
   if (pocket.peek()?.talkingTo != null) return 'conversation';
   if (chatOpen.peek()) return 'chat';
   if (upgradeId.peek() != null) return 'upgrade';
+  if (draftOpen.peek()) return 'draft';
   if (wheelOpen.peek()) return 'wheel';
   if (training.peek()) return 'training';
   if (mapView.peek()) return 'map';

@@ -63,6 +63,14 @@ Run a focused file from the root with a command such as `node --import tsx --tes
 
 **Verify** minimum and maximum rosters, a late join, disconnected readiness, defeat and final reward delivery. Use [full runs](../tests/sim.runs.ts), [Campaign access](../tests/campaign.test.ts) and [room tests](../tests/server.rooms.test.ts). An opening trace alone cannot verify the final wave.
 
+## Boon
+
+1. Append to `BoonId` and [`boons`](../packages/content/boons.ts). Put any number used in the description in `boonRules`. The [draft panel](../apps/client/ui/hud/boons.tsx) and its [emblems](../apps/client/ui/hud/boonArt.tsx) report a missing color or drawing at type check. Use the shared gold and gem gradients so a new relic matches the set.
+2. Use `stats` for a bonus read at the time of an attack. Maximum health, capacity and range are computed earlier and would need a recalculation. For other effects check `hasBoon` where the event resolves on the server.
+3. Keep teammates safe from any drawback and set a limit on repeated triggers.
+
+**Verify** the effect, its limit and an exhausted pool in [the boon tests](../tests/sim.boons.test.ts). Compare `node --import tsx tests/sim.balance.ts deep` with and without `--no-boons`.
+
 ## Region
 
 1. Reserve an outdoor ID before expanding [maps.ts](../packages/content/maps.ts). `RegionId.Headquarters` owns map 10 in [layout](../packages/content/layout.ts), [configuration checks](../packages/sim/schemas.ts) and [reward application](../packages/progression/profile.ts). Keep that selection valid only with Headquarters mode. Update the map limit, `battlefield` lookup and [catalog checks](../packages/content/index.ts) together. Indoor sites reuse parent region IDs. Preserve historical best times and separate indoor records.

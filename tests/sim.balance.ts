@@ -1,6 +1,6 @@
 /**
  * Solo policy comparison. Run with node --import tsx tests/sim.balance.ts
- * [policy, indoor or *] [class number or *] [seed or *] [--rows] [--slots=2,3,1].
+ * [policy, indoor or *] [class number or *] [seed or *] [--rows] [--no-boons] [--slots=2,3,1].
  * Uses fresh profiles and public commands. No injected combat or equipment state.
  */
 import assert from 'node:assert/strict';
@@ -49,6 +49,7 @@ function simulate(policy: Policy, id: number, seed: number) {
     blueprint: slots ?? plans[id],
     guardCore: policy.name === 'guard' || id === 0 || id === 4 || id === 5,
     extractAt: policy.extractAt,
+    noBoons: args.includes('--no-boons'),
   };
   if (policy.sweep) {
     pilot.kite = true;

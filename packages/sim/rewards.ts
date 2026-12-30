@@ -1,4 +1,4 @@
-import { EnemyId, ModeId } from '../content';
+import { BoonId, boonRules, EnemyId, ModeId } from '../content';
 import {
   balance,
   chestCounts,
@@ -24,6 +24,7 @@ import {
   earnings,
   inPlay,
   buildOf,
+  hasBoon,
   bonus,
   playerCount,
 } from './arena';
@@ -331,6 +332,8 @@ export function reachableDrop(a: Arena, m: Member, drop: Drop) {
  * The final wave leaves its earnings for the victory grant.
  */
 export function closeWave(a: Arena, m: Member) {
+  if (hasBoon(m, BoonId.CompoundInterest))
+    m.view.mana += Math.min(boonRules.interestCap, Math.floor(m.view.mana * boonRules.interest));
   if (!a.activity.rules.weaponsOnly)
     m.view.mana += Math.round((a.has(ModifierId.Drought) ? 56 : 80) * bonus(buildOf(m).stats ?? {}, 'mana'));
   m.earn.xp += 16;

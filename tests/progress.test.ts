@@ -2,7 +2,7 @@ import { canonical } from '../packages/progression/catalog';
 import { registerActions } from '../packages/progression/dispatch';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classes, maps, pets, weapons } from '../packages/content';
+import { classes, maps, ModeId, pets, weapons } from '../packages/content';
 import {
   applyReward,
   bindEquipped,
@@ -177,6 +177,15 @@ void test('each boss unlocks one aura or trail for both new and existing heroes'
   }
   change({ aura: 0, trail: 0 });
   assert.deepEqual(h.appearance, defaultAppearance(h.classId));
+});
+
+void test('a visiting Rift boss is discovered without revealing its home region', () => {
+  const { p, ctx } = fixture();
+  const base = reward(p, { bosses: [4], loot: [] });
+  applyReward(p, { ...base, config: { ...base.config, map: 0, mode: ModeId.EndlessRift } }, ctx);
+  assert.ok(p.discovered.includes('Bosses-4'));
+  assert.ok(p.discovered.includes('Maps-0'));
+  assert.ok(!p.discovered.includes('Maps-4'));
 });
 
 void test('every regional boss grants exactly its advertised effect, even out of order', () => {

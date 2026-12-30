@@ -47,6 +47,8 @@ export interface Driver {
   deck: HeroBuild[];
   style: 'build' | 'gun' | 'support' | 'hybrid' | 'idle';
   extractAt?: number;
+  /** Leave boon offers unanswered to measure the run without them. */
+  noBoons?: boolean;
   risk?: boolean;
   blueprint?: number[];
   guardCore?: boolean;
@@ -301,6 +303,7 @@ export function play(
           send(id, { type: 'extract' });
           return;
         }
+        if (info.boonOffer && !pilot.noBoons) send(id, { type: 'boon', boon: info.boonOffer[0] });
         construct(s, pilot, index, send);
         if (s.routeOptions?.length) send(id, { type: 'route', risk: !!pilot.risk });
         send(id, { type: 'ready', wave: s.wave, choice: true });

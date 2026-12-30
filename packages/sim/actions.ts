@@ -1,6 +1,7 @@
 import { inField } from '../content/footprint';
 import { type Arena, type Member, active, alive, inPlay, playerCount, still } from './arena';
 import { cast } from './abilities';
+import { chooseBoon } from './boons';
 import { dropLate } from './catchup';
 import { build } from './defenses';
 import { interactions } from './interactions';
@@ -50,6 +51,8 @@ function act(a: Arena, m: Member, c: Action): string | null {
     case 'ping':
     case 'draw':
       return signal(a, m, c);
+    case 'boon':
+      return chooseBoon(a, m, c.boon);
     case 'visit':
     case 'train':
     case 'dismiss':

@@ -10,7 +10,7 @@ import {
   ModifierId,
   ElementId,
 } from '../content/ids';
-import { reactions, defenses, enemyById } from '../content';
+import { BoonId, boonRules, reactions, defenses, enemyById } from '../content';
 import { packImpact } from '../content/impact';
 import type { Point } from '../content/layout';
 import {
@@ -31,6 +31,7 @@ import {
   combine,
   deltaAngle,
   geometryOf,
+  hasBoon,
   inPlay,
   toward,
   within,
@@ -701,6 +702,27 @@ function applyDamage(
     control(a, attack, e, 20);
   return amount;
 }
+/** Skip the remaining recharge of the owner's nearest working defense. */
+function conduct(a: Arena, m: Member) {
+  if (m.wireAt > a.tick) return;
+  let nearest: Structure | undefined,
+    best = boonRules.wireRange ** 2;
+  for (const t of a.structures) {
+    const v = t.view;
+    if (t.owner !== m || v.temporary || v.hp <= 0 || v.disabled > 0 || t.due <= a.tick) continue;
+    const d = dist2(v, m.view);
+    if (d <= best) {
+      best = d;
+      nearest = t;
+    }
+  }
+  if (!nearest) return;
+  nearest.due = a.tick;
+  // The early shot belongs to the boon, not to an ally's speed bonus.
+  nearest.cadence = undefined;
+  m.wireAt = a.tick + boonRules.wireCooldown * HZ;
+  a.fx('bolt', at(m.view, 1.2), 0.1, 7, { to: at(nearest.view, 1), owner: m.view.id, element: 3 });
+}
 /**
  * Resolve a single contact and return HP removed from this target. Dead, immune, over-depth or
  * exhausted attacks return zero. An accepted contact spends budget even if a boss phase threshold
@@ -737,6 +759,7 @@ export function hit(
   amount = mitigate(a, attack, e, amount, weak, shield, frontal);
   amount = applyDamage(a, attack, e, amount, depth, weak, crit);
   if (!amount) return 0;
+  if (crit && attack.source === 'weapon' && hasBoon(attack.owner, BoonId.LiveWire)) conduct(a, attack.owner);
   contactEffects(a, attack, e, amount, crit, weak, depth, trace, guard, part, shield, casting);
   if (depth === 0 && attack.budget.left > 0) secondaryHits(a, attack, e, amount, crit);
   return amount;

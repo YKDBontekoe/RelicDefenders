@@ -199,6 +199,21 @@ Ten of 18 longer Endless Rift attempts extracted. The ten successes lasted 701�
 | Reaper    |       0/3 |                3/4 | 623–711 |           4–6 |         20 |     3 |
 | Alchemist |       1/3 |                5/6 | 687–820 |          9–16 |          7 |     3 |
 
+### Boon drafts
+
+On 30 December 2026 the `deep` policy was repeated with the first eight [boons](Players.md#endless-rift-boons) and again with `--no-boons`. Both sides used rotating bosses, the same three seeds and all six starting classes, taking the first boon offered. Each side extracted from 9 of 18 runs, with the same three classes succeeding. A run to wave 12 has only two drafts, so this shows that early waves did not become easier. It does not rank the boons.
+
+Four longer pairs used level-100 Vanguards and Engineers with starter equipment on seeds 42 and 256, for up to 60 simulated minutes.
+
+| Hero     | Seed | Without boons        | With boons           |
+| -------- | ---: | -------------------- | -------------------- |
+| Vanguard |   42 | Lost on wave 26      | Still going, wave 36 |
+| Vanguard |  256 | Lost on wave 30      | Lost on wave 35      |
+| Engineer |   42 | Still going, wave 38 | Still going, wave 39 |
+| Engineer |  256 | Still going, wave 35 | Lost on wave 35      |
+
+The sample is too small to tune individual boons. Party play and human choices were not measured.
+
 ## Indoor siege
 
 Six starting classes fought four [indoor battles](Players.md#indoor-siege) on each of the same three seeds. These 72 solo trials used fresh level-one profiles on Normal, no modifiers and the full kit strategy. The Vanguard, Reaper and Alchemist targeted attackers closest to the Heartstone. The other classes targeted the foe closest to the hero. All used their own defenses and weapons. The driver readied immediately and left the room switch at its starting position.

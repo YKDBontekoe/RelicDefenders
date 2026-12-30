@@ -17,6 +17,7 @@ import { facilities } from './facilities';
 export * from './elements';
 export * from './classes';
 export * from './weapons';
+export * from './boons';
 export * from './defenses';
 export * from './pets';
 export * from './enemies';
