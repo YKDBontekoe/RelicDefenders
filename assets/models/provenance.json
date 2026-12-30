@@ -187,7 +187,7 @@
     },
     {
       "path": "apps/client/render/core/api.ts",
-      "sha256": "35fdf12494dbf05360149a9a5272498273bc911fdf6fac3c369f979e22065953"
+      "sha256": "cbc64add300d5219b505964dcc8651c441b322c1e146554ea7acec06f4b9a6f7"
     },
     {
       "path": "apps/client/render/core/arcanist.ts",
@@ -279,7 +279,7 @@
     },
     {
       "path": "apps/client/render/core/index.ts",
-      "sha256": "d2086a6fd07d393ca53f1bd358f9a3fa226edebeb6d1dd28ea006872a51c1e21"
+      "sha256": "953a5129cfaa385575c62d59b2ec80acb31611878196ca6217f88ac77c6de2bf"
     },
     {
       "path": "apps/client/render/core/indicators.ts",
@@ -295,7 +295,7 @@
     },
     {
       "path": "apps/client/render/core/mission.ts",
-      "sha256": "599bee5e11f031cf05e39e8d81e242e28b072e68747de62d15fed613d889b339"
+      "sha256": "277ca6508475e0611773ff1d6fbee17cffce93795fe7c82079104161a7d68fdb"
     },
     {
       "path": "apps/client/render/core/model-bank.ts",
@@ -431,7 +431,7 @@
     },
     {
       "path": "apps/client/render/world/crossings.ts",
-      "sha256": "b85015c3c4e222f93d1604fbb328e7c203e3610da9b11bcfd51e553223a95f35"
+      "sha256": "dbe283a8dd783c24e1462f8a1cef9831740ca279162c69053ed7469f779f2ce0"
     },
     {
       "path": "apps/client/render/world/cursed-stall.ts",
@@ -484,6 +484,18 @@
     {
       "path": "apps/client/render/world/geology.ts",
       "sha256": "9dcc1360485bb9d96ed6ea31896d7cfd13d8f3702e2cda5e2502619a3fa10b8d"
+    },
+    {
+      "path": "apps/client/render/world/ground.ts",
+      "sha256": "0f2638d91706c1e50a2b819f8ea980bb7f2e93803c75d04c66170374dadd0bc4"
+    },
+    {
+      "path": "apps/client/render/world/ground.worker.ts",
+      "sha256": "100124a155f7abceee1210af20e608c8d3e816a9081b5ac1afe88d552f6b0b13"
+    },
+    {
+      "path": "apps/client/render/world/groundwork.ts",
+      "sha256": "8a2c565fd2be2c7fa4723e3c491b8a5d3398bbb6383450493f43cb598aaa2471"
     },
     {
       "path": "apps/client/render/world/guildhalls.ts",
@@ -607,7 +619,7 @@
     },
     {
       "path": "apps/client/render/world/scout.ts",
-      "sha256": "f460ace08448e90f9cf9d97297750dc0d1b3a7835eb9f84bcabc73021eecb082"
+      "sha256": "5709c46f4e958c8b02029968e121eb15623e499714935bcc3327cac112d5c355"
     },
     {
       "path": "apps/client/render/world/shrines.ts",

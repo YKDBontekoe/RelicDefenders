@@ -82,6 +82,8 @@ On desktop, [Tactical](../apps/client/ui/tactical.tsx) measures the gap between 
 
 The [mission report](../apps/client/ui/results/battlefield.tsx) reuses the table with the run's seed and each region's recorded switch state. The camera fits the Overview window. Gate, defense and Heartstone pins project from that frame in order. Kill density places a glow at each occupied cell of the server's 16 × 16 grid, scaled to the peak for that region. Only the final region retains tower placements. The table scales each surviving defense's joints, attack sector and blind radius together. Survival shows entry points because enemies follow the party.
 
+[Groundwork](../apps/client/render/world/groundwork.ts) builds [static terrain](../apps/client/render/world/ground.ts) in a worker. Put a mesh there when it depends only on the layout, region, detail and tactical view. The battle keeps its previous ground until a replacement arrives, and a new map holds the last picture. Captures that step their own clock pass a `Groundwork` without a worker.
+
 [Terrain change effects](../apps/client/render/world/terrain-shift.ts) compare confirmed states, skip the first frame and suppress debris with reduced motion. The lift platform remains visible at its physical position in every motion setting. [The terrain guide](Environment.md) covers the shared geometry, direction of travel and visual checks at the outer gates.
 
 ### Edge quality and frame cost

@@ -680,6 +680,8 @@ async function preview() {
     fire?.(n);
     const time = performance.now();
     p.frame(view);
+    // Terrain arrives from a worker. Count only frames that can show it.
+    if (p.loading) return void requestAnimationFrame(frame);
     if (profile && run) {
       const cpu = performance.now() - time;
       if (n > 1 && (cpu > 7 || time - last > 22)) {

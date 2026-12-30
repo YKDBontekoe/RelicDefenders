@@ -11,6 +11,8 @@ import { type Renderer, type View } from './render/core/api';
 import { previewBounds, setPins } from './ui/preview';
 import { restore } from './graphics';
 export const stats = signal<ReturnType<Renderer['stats']>>();
+/** The next battlefield is still being built. */
+export const preparing = signal(false);
 let lastTime = 0,
   frames = 0,
   started = 0,
@@ -22,6 +24,7 @@ function draw(dt: number, time: number) {
     opt = settings.peek();
   const motion = controlsFrame(s, dt);
   if (!r) {
+    preparing.value = false;
     clearLabels();
     return;
   }
@@ -44,6 +47,7 @@ function draw(dt: number, time: number) {
     steady: opt.steady,
   };
   if (!profile.peek() || screen === 'login') {
+    preparing.value = false;
     clearLabels();
     return r.frame({ mode: 'title', realm: menuRealms.frame(time, opt.reducedMotion), ...opts });
   }
@@ -79,9 +83,12 @@ function draw(dt: number, time: number) {
       fixed: opt.fixed,
     };
     const submitted = r.frame(missionView);
-    drawLabels(frame, drops);
+    // Markers belong to the new map. Keep them off the held picture.
+    if ((preparing.value = r.loading)) clearLabels();
+    else drawLabels(frame, drops);
     return submitted;
   } else {
+    preparing.value = false;
     clearLabels();
     const v = view.peek();
     if (!v) return;
