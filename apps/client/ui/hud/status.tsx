@@ -5,7 +5,8 @@ import { Reconnecting } from '../reconnecting';
 import type { Snapshot, Player } from '../../../../packages/sim/types';
 import { pocket, party, go } from '../../store';
 import { ModeId } from '../../../../packages/content/ids';
-import { modes, battlefield, modifiers, maps, enemyById } from '../../../../packages/content';
+import { hordeWave } from '../../../../packages/content/assault';
+import { modes, battlefield, daily, modifiers, maps, enemyById } from '../../../../packages/content';
 import {
   Castle,
   Swords,
@@ -29,6 +30,11 @@ import { speaking, voiceActive } from '../../play/voice';
 import { openDirectory } from '../../play/visits';
 
 export type PlayerView = { s: Snapshot; p: Player };
+
+function incomingHorde({ config, wave, waves }: Snapshot) {
+  const mode = config.mode === ModeId.DailyChallenge ? daily(config.seed).mode : config.mode;
+  return hordeWave(mode, wave, waves);
+}
 
 export function MissionStatus({ s, p }: PlayerView) {
   const finished = s.phase === 'postmatch',
@@ -257,6 +263,11 @@ export function TopHud({ s, p }: PlayerView) {
                 .filter(Boolean)
                 .join(' · ')}
             </small>
+            {incomingHorde(s) && (
+              <b class="incomingBoss">
+                <Skull /> Horde incoming · Double XP
+              </b>
+            )}
             {!!s.bossCount && (
               <b class="incomingBoss">
                 <Crown />{' '}

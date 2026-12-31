@@ -470,7 +470,8 @@ export function forecastLoot(
     );
   };
   for (let w = 1; w <= limit; w++) {
-    kills += wavePlan(mode, map, w, difficulty, size).count * rate;
+    const { count, worth } = wavePlan(mode, map, w, difficulty, size);
+    kills += count * worth * rate;
     if (w === waves || (rules.bossEvery && w % rules.bossEvery === 0)) fights++;
     if (w !== waves) chestCounts(difficulty, grade).forEach((n, min) => add(n, min, chest.waveBonus * w));
   }

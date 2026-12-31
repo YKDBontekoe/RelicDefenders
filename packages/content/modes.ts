@@ -15,6 +15,8 @@ interface Activity {
 const standard = {
   waves: null as number | null,
   bossEvery: 0,
+  /** Let every third wave come as one great crowd. */
+  hordes: true,
   /** A journey picks every stop on a branching map. Automatic only changes region after a boss. */
   route: 'none' as 'none' | 'journey' | 'automatic',
   anchors: (players: number): number => (players > 1 ? 2 : 1),
@@ -75,6 +77,7 @@ const activities: CatalogTable<typeof ModeId, Activity> = {
     rules: {
       ...standard,
       waves: 3,
+      hordes: false,
       coreHp: 1750,
       bossHp: 9300,
       secretHp: 9300,
@@ -147,7 +150,7 @@ const activities: CatalogTable<typeof ModeId, Activity> = {
     min: 1,
     max: 8,
     risk: false,
-    rules: { ...standard, waves: 0, du: () => 480 },
+    rules: { ...standard, hordes: false, waves: 0, du: () => 480 },
   },
   [ModeId.Frontier]: {
     name: 'Open World',
@@ -156,7 +159,7 @@ const activities: CatalogTable<typeof ModeId, Activity> = {
     min: 1,
     max: 8,
     risk: true,
-    rules: { ...endless, rotateBosses: true, du: () => 0 },
+    rules: { ...endless, hordes: false, rotateBosses: true, du: () => 0 },
   },
   [ModeId.IndoorSiege]: {
     name: 'Indoor siege',
@@ -165,7 +168,12 @@ const activities: CatalogTable<typeof ModeId, Activity> = {
     min: 1,
     max: 4,
     risk: false,
-    rules: { ...standard, duration: (wave) => 48 + wave * 9, pace: (wave) => 0.53 + wave * 0.084 },
+    rules: {
+      ...standard,
+      hordes: false,
+      duration: (wave) => 48 + wave * 9,
+      pace: (wave) => 0.53 + wave * 0.084,
+    },
   },
 };
 /**

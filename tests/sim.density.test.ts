@@ -6,7 +6,7 @@ import { EnemyId, maps, ModeId, modes } from '../packages/content';
 import { delta, applyDelta, privateDelta, applyPrivateDelta, type Patch } from '../packages/contracts/patch';
 import { HZ, initPhysics, Mission } from '../packages/sim';
 import type { Arena, Attack } from '../packages/sim/arena';
-import { assault, rank, wavePlan } from '../packages/content/assault';
+import { assault, horde, hordeWave, rank, wavePlan } from '../packages/content/assault';
 import { creditKill, rollLoot, settle } from '../packages/sim/rewards';
 import { spawn } from '../packages/sim/spawn';
 import { prepare, spawnWave } from '../packages/sim/waves';
@@ -267,6 +267,72 @@ void test('sampling AI and navigation never changes gameplay or an earlier snaps
   } finally {
     a.game.dispose();
     b.game.dispose();
+  }
+});
+
+void test('hordes come every third wave, a wave early when a boss is due, and never in short sieges or hunts', () => {
+  const waves = (mode: number, total: number) =>
+    Array.from({ length: total || 15 }, (_, i) => i + 1).filter((n) => hordeWave(mode, n, total));
+  assert.deepEqual(waves(ModeId.Campaign, 5), [3]);
+  assert.deepEqual(waves(ModeId.Campaign, 15), [3, 6, 9, 12, 14]);
+  assert.deepEqual(waves(ModeId.Expedition, 9), [2, 5, 8]);
+  assert.deepEqual(waves(ModeId.Raid, 15), [3, 6, 9, 12, 14]);
+  assert.deepEqual(waves(ModeId.EndlessRift, 0), [3, 6, 9, 12, 14]);
+  for (const mode of [ModeId.BossHunt, ModeId.IndoorSiege, ModeId.Frontier])
+    assert.deepEqual(waves(mode, 4), []);
+});
+
+void test('a horde puts over 300 weaker troops on the field and shares the rewards of an ordinary wave', () => {
+  for (const [difficulty, size] of [
+    [0, 1],
+    [3, 4],
+    [5, 8],
+  ]) {
+    const { arena, game } = battle(0, difficulty, size);
+    try {
+      arena.world.wave = horde.every;
+      prepare(arena);
+      const plan = wavePlan(arena.mode, 0, horde.every, difficulty, size);
+      const { count } = arena.queue.reduce((sum, e) => ({ count: sum.count + Number(e.boss < 0) }), {
+        count: 0,
+      });
+      assert.equal(count, plan.count);
+      assert.ok(count >= horde.troops);
+      assert.ok(arena.queue.filter((e) => e.due < arena.surge).length <= count * horde.vanguard + 1);
+      arena.waveTime = arena.surge + horde.dispatch * HZ;
+      spawnWave(arena);
+      assert.ok(arena.foes.length > 300 && arena.foes.length <= horde.maxActive);
+      const troop = arena.foes.find((e) => e.view.kind === EnemyId.Grunt && !e.view.elite)!;
+      const usual = spawn(arena, EnemyId.Grunt, 0, -1, false, undefined, false, false, rank(difficulty));
+      assert.ok(troop.view.maxHp < usual.view.maxHp && troop.attack < usual.attack);
+      // The kill credit of the whole horde equals that of the ordinary wave it replaces.
+      const regular = Math.round(plan.count * plan.worth);
+      assert.ok(Math.abs(count * troop.credit - regular * usual.credit) < 1e-6);
+      const owner = arena.members.get('p0')!;
+      const attack: Attack = {
+        owner,
+        source: 'weapon',
+        hero: 0,
+        weapon: 0,
+        origin: owner.view,
+        stats: {},
+        element: 0,
+        budget: { left: 1 },
+      };
+      const paid = () => {
+        const { xp } = owner.earn;
+        creditKill(arena, troop, attack);
+        return owner.earn.xp - xp;
+      };
+      const reward = paid();
+      arena.surge = 0;
+      assert.ok(Math.abs(reward - horde.xp * paid()) < 1e-9, 'every horde kill adds extra XP');
+      arena.world.wave++;
+      prepare(arena);
+      assert.equal(arena.maxActive, assault.maxActive);
+    } finally {
+      game.dispose();
+    }
   }
 });
 

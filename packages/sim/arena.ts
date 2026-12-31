@@ -1,6 +1,7 @@
 import { rewardBonus } from '../progression/economy';
 import type { memberTimers, enemyTimers } from './timers';
 import { BoonId, boonRules } from '../content/boons';
+import { assault, rank } from '../content/assault';
 import { DefenseId, ModeId } from '../content/ids';
 import type { Decoration } from '../progression/types';
 import { Navigation } from './navigation';
@@ -554,6 +555,11 @@ export class Arena {
   readonly config: Config;
   readonly mode: number;
   readonly activity: (typeof modes)[number];
+  /** Tick of the wave when its horde breaks in, or zero for an ordinary one. The prepared wave also
+   * sets the live limit and troop strength. */
+  surge = 0;
+  maxActive: number = assault.maxActive;
+  troop: ReturnType<typeof rank>;
   readonly featured: boolean;
   readonly streams: ReturnType<typeof missionStreams>;
   readonly rewardCopies: number;
@@ -621,6 +627,7 @@ export class Arena {
     this.config = { ...config, modifiers: [...config.modifiers] };
     this.mode = config.mode === ModeId.DailyChallenge ? daily(config.seed).mode : config.mode;
     this.activity = modes[this.mode];
+    this.troop = rank(config.difficulty);
     this.featured = config.map === featured(day);
     this.streams = missionStreams(config.seed, config.runId, rewards.draw);
     this.rewardCopies = rewards.copies ?? 1;
