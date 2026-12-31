@@ -1,6 +1,7 @@
 import { UpgradeStats, upgradeEffect } from './hud/upgrade';
 import { askToSeal, CoreCharge } from './hud/core';
 import { HeldBoons } from './hud/boons';
+import { HeldBurdens } from './hud/roadside';
 import { Reconnecting } from './reconnecting';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -510,6 +511,7 @@ function MapParty({ s, p }: { s: Snapshot; p: Player }) {
         <small class="aqua">{b}</small>
       ))}
       <HeldBoons />
+      <HeldBurdens />
       <MapRewards s={s} p={p} />
     </div>
   );

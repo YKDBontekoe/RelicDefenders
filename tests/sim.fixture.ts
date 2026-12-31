@@ -1,5 +1,5 @@
 import type { RewardInputs } from '../packages/sim/streams';
-import { classes, coreGrade, weapons } from '../packages/content';
+import { classes, coreGrade, journeyRules, WareId, weapons } from '../packages/content';
 import { approachHeight, layout } from '../packages/content/layout';
 import {
   type Config,
@@ -50,6 +50,8 @@ export interface Driver {
   extractAt?: number;
   /** Leave boon offers unanswered to measure the run without them. */
   noBoons?: boolean;
+  /** Never vote for a stop or deal with anyone on the road. */
+  noStops?: boolean;
   risk?: boolean;
   blueprint?: number[];
   guardCore?: boolean;
@@ -130,6 +132,31 @@ function tendCore(
   if (working && coreGrade(working.core!) >= greed) send(id, { type: 'sealCore' });
   const best = mine.filter((t) => t.kind === core?.kind).sort((a, b) => b.kills - a.kills)[0];
   if (core && !core.at && best) send(id, { type: 'slotCore', id: best.id });
+}
+/** Whether a scripted party still has to vote on its next stop. */
+const choosing = (s: Snapshot, drivers: Driver[]) =>
+  !!s.journey &&
+  s.journey.path.length === (s.wave - 1) % journeyRules.rows &&
+  !drivers.every((d) => d.noStops);
+/** Bold parties look for boons first. Careful ones mend, stock up and take the safe gate. */
+function preferredStop({ journey }: Snapshot, { risk }: Driver) {
+  const { stops, path } = journey!;
+  const open = path.length ? stops[path.at(-1)!].next : stops.flatMap((s, id) => (s.row ? [] : [id]));
+  const order = risk ? [1, 4, 2, 0, 3, 5] : [3, 0, 2, 4, 1, 5];
+  const rank = (id: number) => order.indexOf(stops[id].kind) + (risk && stops[id].risky ? -1 : 0);
+  return [...open].sort((a, b) => rank(a) - rank(b))[0];
+}
+/** Spend spare mana on a boon, mend a hurt Heartstone, or take the first offer that can be paid. */
+function tradeAtStop(s: Snapshot, info: PrivateState, id: string, send: ReturnType<typeof commands>) {
+  const trade = (choice: number) => send(id, { type: 'deal', wave: s.wave, choice });
+  if (info.stop?.encounter !== undefined) for (const choice of [1, 0, 2]) if (!trade(choice)) return;
+  const purse = s.players.find((p) => p.id === id)!.mana;
+  for (const [choice, item] of info.stop?.wares?.entries() ?? [])
+    if (
+      purse >= item.price + 250 ||
+      (item.ware === WareId.Balm && s.objectives.some((o) => o.hp < o.maxHp / 2))
+    )
+      trade(choice);
 }
 const focus = new WeakMap<Driver, { id: number; hp: number; since: number }>();
 /** Strafe around the initial courtyard. Move through a telegraphed hit with a
@@ -296,7 +323,14 @@ export function play(
       route ??= new LootRoute(s);
     else route = undefined;
     const collecting = !options.ignoreFloor && route && collect(s, m, send, route, drivers);
-    if (s.phase === 'prep' && !collecting) {
+    if (s.phase === 'prep' && !collecting && choosing(s, drivers)) {
+      for (const pilot of drivers) {
+        const p = s.players.find((q) => q.id === pilot.id)!;
+        if (p.state === 'extracted') continue;
+        const stop = preferredStop(s, pilot);
+        if (stop !== undefined) send(p.id, { type: 'route', wave: s.wave, stop });
+      }
+    } else if (s.phase === 'prep' && !collecting) {
       waves.push(s.tick);
       trace.push(
         [
@@ -321,9 +355,9 @@ export function play(
           return;
         }
         if (info.boonOffer && !pilot.noBoons) send(id, { type: 'boon', boon: info.boonOffer[0] });
+        if (info.stop && !pilot.noStops) tradeAtStop(s, info, id, send);
         construct(s, pilot, index, send);
         if (pilot.greed) tendCore(m.snapshot(), id, info, pilot.greed, send);
-        if (s.routeOptions?.length) send(id, { type: 'route', risk: !!pilot.risk });
         send(id, { type: 'ready', wave: s.wave, choice: true });
       });
     } else if (s.phase === 'postmatch' && !collecting) {

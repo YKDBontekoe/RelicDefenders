@@ -1,6 +1,7 @@
 import { ModifierId } from '../content/ids';
 import { enemies, battlefield, indoorMaps, indoorSiege, maps, modifiers } from '../content';
 import { openingState } from '../content/layout';
+import { StopId } from '../content/journey';
 import { type Arena, type Spawn, alive, at, buildOf, inPlay, playerCount } from './arena';
 import { awardBoons } from './boons';
 import { clearPrompt } from './cues';
@@ -9,6 +10,16 @@ import { initialMana, resetHeroes, spawnPlayer } from './party';
 import { bodyAt, HZ } from './move';
 import { closeWave, markCarrier, settle } from './rewards';
 import { spawn } from './spawn';
+import {
+  chosenGate,
+  currentStop,
+  leaveRegion,
+  nextRegion,
+  planJourney,
+  tallyVotes,
+  undecided,
+} from './route';
+import { settleStop } from './stops';
 import { assault, rank, wavePlan } from '../content/assault';
 import { troops } from './density';
 
@@ -22,41 +33,6 @@ function finale(a: Arena) {
   const w = a.world;
   const { bossEvery } = a.activity.rules;
   return w.wave === w.waves || (bossEvery > 0 && w.wave % bossEvery === 0);
-}
-/** Prefer the seeded route when it is cleared. Never send a party back
- * to a previous stage. With just one destination left the vote still
- * chooses the danger and reward of that final approach. */
-function nextRegion(a: Arena, preferred: number, avoid?: number) {
-  const w = a.world;
-  let fallback: number | undefined;
-  for (let offset = 0; offset < maps.length; offset++) {
-    const map = (preferred + offset) % maps.length;
-    if (map === w.map || w.previousMaps?.some((p) => p.map === map) || !a.routePool.includes(map)) continue;
-    if (map !== avoid) return map;
-    fallback = map;
-  }
-  if (fallback === undefined) throw Error('A route requires three distinct cleared regions.');
-  return fallback;
-}
-
-/**
- * Build seeded safe and risky Expedition choices from shared clears. Reset votes if choices change.
- * Throws when a required unvisited region is unavailable.
- */
-export function planRoutes(a: Arena) {
-  const w = a.world;
-  if (a.activity.rules.route === 'vote' && a.stage < 2) {
-    const next = a.streams.route(a.stage);
-    const safe = nextRegion(a, w.map + 1 + Math.floor(next() * 4));
-    const risky = nextRegion(a, w.map + 5 + Math.floor(next() * 5), safe);
-    if (w.routeOptions?.[0] !== safe || w.routeOptions?.[1] !== risky)
-      for (const m of a.members.values()) m.data.route = undefined;
-    w.routeOptions = [safe, risky];
-    voteRoutes(a);
-  } else {
-    w.routeOptions = [];
-    w.routeVotes = [0, 0];
-  }
 }
 // Hardcore remains opt-in. Preserve this order for seeded Chaos draws.
 const waveModifiers = [
@@ -93,7 +69,7 @@ export function prepare(a: Arena) {
   const rand = a.streams.forecast(w.wave, w.map);
   a.modifier = a.config.difficulty >= 4 ? waveModifiers[Math.floor(rand() * waveModifiers.length)] : -1;
   w.modifier = a.modifier;
-  planRoutes(a);
+  planJourney(a);
   const formation = a.mode === indoorSiege ? indoorMaps[w.map].formation : undefined;
   const roster = scene.roster.slice(
     0,
@@ -140,18 +116,14 @@ function appendBosses(a: Arena, list: Spawn[], gates: number, dispatch: number) 
     w.bossCount++;
   }
 }
-/**
- * Publish safe then risky vote counts. Retain votes from disconnected seats until they leave or
- * extract. An undecided player contributes to neither count.
- */
-export function voteRoutes(a: Arena) {
-  const votes = [0, 0];
-  for (const m of a.members.values())
-    if (inPlay(m) && m.data.route !== undefined) votes[Number(m.data.route)]++;
-  a.world.routeVotes = votes;
-}
 function start(a: Arena) {
   const w = a.world;
+  // Nobody has to vote. Starting the wave takes the leading stop, or the first one.
+  if (undecided(a)) {
+    settleStop(a);
+    prepare(a);
+  }
+  for (const m of a.members.values()) delete m.data.stop;
   w.phase = 'combat';
   w.remaining = 0;
   a.waveTime = 0;
@@ -179,6 +151,21 @@ export function syncCountdown(a: Arena, online = voters(a)) {
   }
   if (w.remaining < 0) w.remaining = a.readyTicks;
   return true;
+}
+/** Take the chosen stop once the whole party has answered or the clock runs out. */
+export function tickJourney(a: Arena, online = voters(a)) {
+  const { journey, phase } = a.world;
+  if (!journey || phase !== 'prep' || !undecided(a)) return;
+  tallyVotes(a);
+  const voted = Object.keys(journey.votes).length;
+  const answered = online.every((m) => m.view.ready || journey.votes[m.view.id] !== undefined);
+  const forced = journey.stops.filter((s) => s.row === journey.path.length).length === 1;
+  if (!forced && (!voted || (!answered && a.tick < journey.closes!))) return;
+  settleStop(a);
+  // Show everyone where they are before the wave can start.
+  if (!forced) for (const m of a.members.values()) m.view.ready = false;
+  syncCountdown(a, online);
+  prepare(a);
 }
 /** Only this step advances the shared clock. Return true when the terminal snapshot is ready. */
 export function checkReady(a: Arena, online = voters(a)) {
@@ -256,8 +243,7 @@ export function finish(a: Arena, victory: boolean) {
     a.clearShots();
     a.zones.length = 0;
     w.effects = w.effects.filter((f) => !f.hostile);
-    delete w.routeOptions;
-    delete w.routeVotes;
+    if (w.journey) w.journey.votes = {};
   }
   for (const m of a.members.values()) {
     m.view.ready = false;
@@ -269,10 +255,11 @@ export function finish(a: Arena, victory: boolean) {
 function advanceRegion(a: Arena) {
   const w = a.world;
   w.previousMaps!.push({ map: w.map, state: w.state, heat: [...w.heat] });
-  if (a.activity.rules.route === 'vote') {
-    voteRoutes(a);
-    const risky = w.routeVotes![1] > w.routeVotes![0];
-    w.map = w.routeOptions![Number(risky)];
+  const gate = chosenGate(a);
+  if (w.journey) leaveRegion(a);
+  if (gate) {
+    const { risky, map } = gate;
+    w.map = map!;
     if (risky) a.danger++;
     a.announce((risky ? 'Dangerous route · ' : 'Safe route · ') + maps[w.map].name);
   } else {
@@ -290,7 +277,6 @@ function advanceRegion(a: Arena) {
   let index = 0;
   for (const m of a.members.values())
     if (inPlay(m)) {
-      m.data.route = undefined;
       m.view.mana = Math.max(m.view.mana, initialMana(a, buildOf(m)));
       Object.assign(m.view, bodyAt(spawnPlayer(a, index++)));
       // Re-home remaining personal rolls at the arrival point, preserving their source region.
@@ -326,7 +312,8 @@ export function resolveWave(a: Arena) {
     finish(a, true);
     return;
   }
-  const drafting = awardBoons(a);
+  const warband = currentStop(a)?.kind === StopId.Warband;
+  const drafting = awardBoons(a, warband);
   a.clearShots();
   a.zones.length = 0;
   if (a.activity.rules.route !== 'none' && finale(a)) {
@@ -344,7 +331,11 @@ export function resolveWave(a: Arena) {
           (f.weapon != null && f.kind !== 'mark' && f.kind !== 'dash' && f.kind !== 'shield') ||
           (f.ultimate != null && f.kind !== 'mark')),
     );
-    a.announce(drafting ? 'Boss defeated · Choose a boon' : 'Wave cleared · Prepare your defenses');
+    a.announce(
+      drafting
+        ? (warband ? 'Warband broken' : 'Boss defeated') + ' · Choose a boon'
+        : 'Wave cleared · Prepare your defenses',
+    );
   }
   w.phase = 'prep';
   w.wave++;

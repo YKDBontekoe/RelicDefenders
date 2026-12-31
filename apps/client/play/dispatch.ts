@@ -53,6 +53,8 @@ import {
   pointAtCursor,
   clearStroke,
 } from './inputState';
+import { choosingStop, closeRoute, openRoute, routeKey } from './journey';
+import { routeView } from './routeView';
 import { cycleLoot } from './lootMap';
 import { setBuild, toggleMap, slot, operation, place, rotate, branch } from './building';
 export function pickWheel(i: number) {
@@ -66,10 +68,13 @@ export function pickWheel(i: number) {
 }
 // Readying up shows an open offer once per wave. "Decide later" lets the next press start the wave.
 let deferred = '';
+let routeDeferred = '';
 const draftKey = (s: Snapshot) => s.config.runId + ':' + s.wave;
 export function resetDraft() {
   draftOpen.value = false;
   deferred = '';
+  closeRoute();
+  routeDeferred = '';
 }
 export function openDraft() {
   if (snap.peek()?.phase !== 'prep' || !pocket.peek()?.boonOffer?.length) return;
@@ -96,6 +101,10 @@ export function ready() {
   if ((s?.phase !== 'prep' && s?.phase !== 'postmatch') || !p || p.state === 'extracted') return;
   if (s.phase === 'prep' && !p.ready && pocket.peek()?.boonOffer?.length && deferred !== draftKey(s)) {
     openDraft();
+    return;
+  }
+  if (choosingStop(s) && !p.ready && s.journey!.votes[p.id] === undefined && routeDeferred !== draftKey(s)) {
+    openRoute();
     return;
   }
   send({ type: 'ready', phase: s.phase, wave: s.wave, choice: !p.ready });
@@ -127,6 +136,11 @@ const closeLayer: Record<ReturnType<typeof cancelTarget>, () => void> = {
     const s = snap.peek();
     if (s) deferred = draftKey(s);
   },
+  route: () => {
+    closeRoute();
+    const s = snap.peek();
+    if (s) routeDeferred = draftKey(s);
+  },
   wheel: () => {
     wheelOpen.value = false;
   },
@@ -154,6 +168,7 @@ export function cancel() {
     conversation: pocket.peek()?.talkingTo != null,
     branch: upgradeId.peek() != null,
     draft: draftOpen.peek(),
+    route: !!routeView.peek(),
     wheel: wheelOpen.peek(),
     training: training.peek(),
     move: moveTower.peek() !== undefined,
@@ -305,6 +320,10 @@ export function transitionMenu(key: Binding) {
   }
   if (draftOpen.peek()) {
     if (slotKeys.includes(key)) pickBoon(slotKeys.indexOf(key));
+    return true;
+  }
+  if (routeView.peek()) {
+    if (slotKeys.includes(key)) routeKey(slotKeys.indexOf(key));
     return true;
   }
   if (wheelOpen.peek()) {

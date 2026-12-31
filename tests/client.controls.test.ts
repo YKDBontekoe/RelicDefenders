@@ -11,6 +11,7 @@ void test('Cancel unwinds one layer at a time, then returns to navigation', () =
     conversation: true,
     branch: true,
     draft: true,
+    route: true,
     wheel: true,
     training: true,
     move: true,

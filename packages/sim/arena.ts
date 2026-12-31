@@ -154,6 +154,8 @@ export interface Member extends ReturnType<typeof memberTimers> {
   pendingCaches: number;
   /** Boon choices earned and not yet taken, including the open offer. */
   boonsOwed: number;
+  /** Stop this seat voted for on the route map. */
+  vote?: number;
   /** The one core this player can have in a run at a time. */
   core?: CoreState;
   /** Wave of the last core drop, and cleared waves since then without one. */
@@ -516,6 +518,8 @@ export class Arena {
   /** Rifts that will open beside a working core, in ticks of the wave clock. */
   rifts: { at: number; owner: Member }[] = [];
   danger = 0;
+  /** Percent added to Heartstone health by shrines on this run. */
+  vigor = 0;
   stage = 0;
   /** Server-selected destinations shared by everyone in a multi-region run. */
   routePool = maps.map((_, i) => i);
@@ -544,8 +548,6 @@ export class Arena {
     this.world = {
       previousMaps: [],
       activity: this.mode,
-      routeOptions: [],
-      routeVotes: [0, 0],
       config: this.config,
       tick: 0,
       map: config.map,
@@ -580,7 +582,9 @@ export class Arena {
     this.setCores();
   }
   setCores() {
-    const hp = heartstoneHp(this.mode, this.world.map, this.config.difficulty);
+    const hp = Math.round(
+      heartstoneHp(this.mode, this.world.map, this.config.difficulty) * (1 + this.vigor / 100),
+    );
     this.world.objectives = this.activity.rules.weaponsOnly
       ? []
       : this.scene.objectives.map((p) => ({ ...p, hp, maxHp: hp, hit: 0 }));

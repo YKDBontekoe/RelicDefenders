@@ -563,18 +563,6 @@
   min-height: var(--button);
   padding: 0.3em 1.1em;
 }
-[data-touch-ui] .hud .readyGroup:has(.stack) {
-  max-height: calc(var(--viewport-height) - var(--top) - var(--bottom) - 145px);
-  overflow: auto;
-  pointer-events: auto;
-}
-[data-touch-ui] .hud .readyGroup .stack {
-  padding: 0.34em 0.55em;
-  gap: 0.3em;
-}
-[data-touch-ui] .hud .readyGroup .stack .btn {
-  min-height: 38px;
-}
 [data-touch-ui] .hud .bossMeters {
   gap: 0.26em;
   width: 100%;

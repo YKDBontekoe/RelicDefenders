@@ -197,6 +197,17 @@ export {
   touchAction,
 } from './dispatch';
 export {
+  choosingStop,
+  openStops,
+  openRoute,
+  openRoadside,
+  closeRoute,
+  voteStop,
+  trade,
+  routePick,
+} from './journey';
+export { routeView } from './routeView';
+export {
   setBuild,
   toggleMap,
   slot,

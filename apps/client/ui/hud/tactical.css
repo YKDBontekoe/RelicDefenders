@@ -66,10 +66,6 @@
 .tactical .ready {
   padding: 0.67em;
 }
-.tactical .readyGroup:has(.stack) {
-  max-height: 30%;
-  overflow-y: auto;
-}
 .mapDock .buildInfo {
   flex-shrink: 0;
   max-height: 43%;

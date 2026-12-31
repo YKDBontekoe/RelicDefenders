@@ -15,6 +15,8 @@ import { advanceLifts } from './lifts';
 import { addPlayer, processRecovery, reconnect, updateDeck } from './party';
 import { privateView } from './private';
 import { settle } from './rewards';
+import { planJourney } from './route';
+import { visitStop } from './stops';
 import { training } from './spawn';
 import {
   configSchema,
@@ -29,11 +31,11 @@ import {
 import {
   checkReady,
   finish,
-  planRoutes,
   prepare,
   resolveWave,
   spawnWave,
   syncCountdown,
+  tickJourney,
   voters,
 } from './waves';
 import { projectiles } from './weapons';
@@ -71,6 +73,7 @@ export class Mission {
     addPlayer(this.a, id, name, deck);
     syncCountdown(this.a);
     prepare(this.a);
+    visitStop(this.a, id);
   }
   /** A defender who left a mission cannot receive another starting budget on the same run. */
   hasDeparted(id: string) {
@@ -81,7 +84,7 @@ export class Mission {
   shareRegions(regions: number[]) {
     if (this.a.activity.rules.route === 'none') return;
     this.a.routePool = [...regions];
-    planRoutes(this.a);
+    planJourney(this.a);
   }
   disconnect(id: string) {
     const m = this.a.members.get(id);
@@ -180,6 +183,7 @@ export class Mission {
       w.notice = '';
       delete w.noticeBoss;
     }
+    tickJourney(a, online);
     if ((!holdStart || !this.beforeFirstWave) && checkReady(a, online)) return;
     a.timing = timing;
     if (a.inBattle) stage(a, 'spawn', spawnWave);
