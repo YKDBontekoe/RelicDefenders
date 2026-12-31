@@ -1,4 +1,5 @@
 import { chromeOptions, configureDebugGraphics, firstPatch } from './browser.chrome';
+import assert from 'node:assert/strict';
 import { chromium, type Page } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 const base = process.env.GAME_URL || 'http://localhost:4210';
@@ -7,8 +8,8 @@ await mkdir(out, { recursive: true });
 const [width, height] = (process.env.SIZE || '1280x720').split('x').map(Number);
 const browser = await chromium.launch(chromeOptions());
 const faults: string[] = [];
-async function createPage(label: string) {
-  const p = await browser.newPage({ viewport: { width, height } });
+async function createPage(label: string, instance = browser) {
+  const p = await instance.newPage({ viewport: { width, height } });
   p.setDefaultTimeout(11000);
   await configureDebugGraphics(p);
   p.on('console', (m) => {
@@ -37,15 +38,25 @@ async function shot(p: Page, name: string, wait = 320) {
 }
 const button = (p: Page, name: string | RegExp) =>
   p.getByRole('button', { name, exact: typeof name === 'string' }).first();
-async function start(p: Page, url: string, name: string) {
+async function start(p: Page, url: string, name: string, heroClass?: string) {
   const t = Date.now();
   await p.goto(url);
   await button(p, /Play as guest|Join as guest/).waitFor();
   if (name === 'Lumen') await shot(p, 'title');
   await button(p, /Play as guest|Join as guest/).click();
-  await p.getByPlaceholder('Engineer').or(p.locator('.heroform input[maxlength]')).first().waitFor();
+  const heroName = p.locator('.heroform input[maxlength]');
+  await heroName.waitFor({ state: 'attached' });
+  if (heroClass) {
+    const choice = p
+      .getByRole('group', { name: 'Hero class' })
+      .getByRole('button', { name: heroClass, exact: true });
+    await choice.click();
+    assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+  }
+  if (!(await heroName.isVisible())) await button(p, 'Customize').click();
+  await heroName.waitFor();
   console.log('Creation visible in', Date.now() - t, 'ms');
-  await p.locator('.heroform input[maxlength]').fill(name);
+  await heroName.fill(name);
   if (name === 'Lumen') {
     await shot(p, 'create', 850);
     await button(p, 'Portrait').click();

@@ -174,6 +174,21 @@ export function radarFrame(
     badge: Math.max(7, 7.1 * mark),
   };
 }
+/** Keep the open horizon clear while retaining distant warnings and a deliberately locked target. */
+export function targetLabel(
+  e: Enemy,
+  focused: boolean,
+  near: boolean,
+  depth: number,
+  open: boolean,
+  visible?: (foe: Enemy) => boolean,
+) {
+  if (focused || e.tell > 0) return true;
+  if (open && depth > (e.boss >= 0 ? 55 : e.elite ? 35 : 26)) return false;
+  const show = near || e.boss >= 0 || e.elite || e.hp < e.maxHp || depth <= 20;
+  return show && (!open || !visible || visible(e));
+}
+
 export function attentionOrder(e: Enemy, locked: number | undefined, centre: number, depth: number) {
   const urgency = e.id === locked ? 0 : e.tell > 0 ? 1 : e.boss >= 0 ? 2 : e.elite ? 3 : 4;
   return urgency * 10000 + Math.min(7000, centre) + Math.min(120, depth) * 1.8;

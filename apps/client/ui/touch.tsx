@@ -1,3 +1,5 @@
+import { reviewOrder, scouting } from '../play/fieldActions';
+import { construction } from '../play/frontier';
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
@@ -201,7 +203,7 @@ function Movement() {
   );
 }
 
-function Combat({ p, finished }: { p: Player; finished: boolean }) {
+function Combat({ p, finished, resting }: { p: Player; finished: boolean; resting?: boolean }) {
   const hero = p.deck[p.active];
   const gun = weapons[hero.weapons[hero.weapon]];
   return (
@@ -232,6 +234,11 @@ function Combat({ p, finished }: { p: Player; finished: boolean }) {
           </Control>
         </>
       )}
+      {resting && (
+        <Control action="aim" label="Ready weapon" onTap={() => touchAction('aim')}>
+          <Crosshair />
+        </Control>
+      )}
       <Control hold action="jump" label="Jump">
         <ChevronUp />
       </Control>
@@ -242,6 +249,12 @@ function Combat({ p, finished }: { p: Player; finished: boolean }) {
   );
 }
 
+function fieldTouchState() {
+  const outdoors = pocket.value?.frontier;
+  const confirming = scouting.value || !!reviewOrder.value;
+  const resting = !!outdoors && !outdoors.combat && !outdoors.active && !touchAim.value;
+  return { confirming, placing: !!construction.value, resting };
+}
 export function TouchControls({
   p,
   exploring,
@@ -252,14 +265,16 @@ export function TouchControls({
   finished: boolean;
 }) {
   const info = pocket.value;
-  const prompt = interactPrompt.value;
-  const label = prompt ? compactPrompt(prompt) : '';
   const alive = p.state === 'alive';
   const build = building.value;
+  const { confirming, placing, resting } = fieldTouchState();
+  if (confirming) return null;
+  if (placing) return alive ? <Movement /> : null;
   return (
     <>
       <Tools p={p} />
       <button class="touchRadar" data-touch="map" aria-label="Tactical map" onClick={toggleMap}>
+        {info?.frontier && <MapPin />}
         <span>{info?.drops.length ? 'Loot · ' + info.drops.length : 'Map'}</span>
       </button>
       {alive && <Movement />}
@@ -269,29 +284,32 @@ export function TouchControls({
           Build
         </Control>
       )}
-      {(alive || p.state === 'down') && !build && <Combat p={p} finished={finished} />}
+      {(alive || p.state === 'down') && !build && (
+        <Combat p={p} finished={finished || resting} resting={resting} />
+      )}
       {build && <Placement />}
       {/* Open a menu on click. Swapping the HUD on pointerdown can send the
           synthesized click to the mission proposal button underneath it. */}
-      {alive &&
-        !build &&
-        prompt &&
-        (prompt.promptKind !== 'loot' || !info?.pickupIds?.length) &&
-        (prompt.promptKind === 'siege' ? (
-          <Control action="use" label={prompt.prompt} onTap={interactOnce}>
-            <Hand />
-            {prompt.prompt}
-          </Control>
-        ) : (
-          <Control hold action="use" label={label}>
-            <Hand />
-            {label}
-          </Control>
-        ))}
+      {alive && !build && <TouchInteract />}
       {exploring && settings.value.hints && !info?.promptKind && (
         <span class="touchHint">Drag to look · Push the stick farther to sprint</span>
       )}
     </>
+  );
+}
+function TouchInteract() {
+  const prompt = interactPrompt.value;
+  if (!prompt || (prompt.promptKind === 'loot' && pocket.value?.pickupIds?.length)) return null;
+  return prompt.promptKind === 'siege' ? (
+    <Control action="use" label={prompt.prompt} onTap={interactOnce}>
+      <Hand />
+      {prompt.prompt}
+    </Control>
+  ) : (
+    <Control hold action="use" label={compactPrompt(prompt)}>
+      <Hand />
+      {compactPrompt(prompt)}
+    </Control>
   );
 }
 

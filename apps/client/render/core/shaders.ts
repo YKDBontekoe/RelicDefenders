@@ -1,4 +1,5 @@
-import { Mat } from './sculpt';
+import { FIELD_LEVELS, Mat } from './sculpt';
+import { fieldSource } from './field-shader';
 import { Paving, terrainSource } from './terrain-shader';
 
 /**
@@ -376,6 +377,7 @@ struct Visible {
   @location(5) shadow:vec3f,
   @location(6) localNormal:vec3f,
   @location(7) @interpolate(flat) coverage:f32,
+  @location(8) road:f32,
 }
 @vertex fn vertexMain(v:Vertex) -> Visible {
   let m=pose(v);
@@ -390,7 +392,12 @@ struct Visible {
     tint.r=f32(packed&255u)/255.;
     coverage=f32(packed>>8u)/255.;
   }
-  return Visible(u.camera*vec4f(p,1.),p,n,v.surface,v.p,tint,shadowPosition(p),v.n,coverage);
+  // Separate the Open World route weight before interpolation. Even at an
+  // MSAA silhouette, a thin road shoulder cannot turn into another material.
+  let marker=${128 + Mat.Field}.;
+  let road=max(0.,v.surface.a*255.-marker)/${FIELD_LEVELS}.;
+  let surface=vec4f(v.surface.rgb,min(v.surface.a,marker/255.));
+  return Visible(u.camera*vec4f(p,1.),p,n,surface,v.p,tint,shadowPosition(p),v.n,coverage,road);
 }
 fn visibility(uvz:vec3f,normal:vec3f) -> f32{
   let border=smoothstep(.87,.99,max(abs(uvz.x),abs(uvz.y)));
@@ -524,6 +531,7 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   return painted;
 }
 ${terrainSource}
+${fieldSource}
 // A projected patch for each prioritized silhouette. Only the fragment in
 // front of the subject softens. Neither actors nor the depth pass change.
 fn clarity(eye:vec3f,depth:f32)->f32{
@@ -543,7 +551,8 @@ ${blended ? blazeTones : ''}
   let material=packed & 127u;
   let terrain=packed>=128u;
   let fabric=select(1u,12u,material==36u||material==37u);
-  let id=select(select(material,fabric,material>=35u&&material<=39u),8u,material==40u);
+  let fieldGround=terrain&&material==${Mat.Field}u;
+  let id=select(select(material,fabric,material>=35u&&material<=39u),8u,material==40u||fieldGround);
   let dx=dpdx(f.p);
   let dy=dpdy(f.p);
   let bindX=dpdx(f.original);
@@ -700,7 +709,7 @@ ${blended ? blazeTones : ''}
     return vec4f(color+vec3f(.156,.425,.497)*(foam+spark),dep);
   }
   let actorSurface=id==1u||id==2u||id==3u||id==9u||id==11u||id==12u||id>=50u;
-  let normal=select(n,f.localNormal,actorSurface);
+  let normal=select(select(n,f.localNormal,actorSurface),vec3f(0.,1.,0.),fieldGround);
 
   // Static terrain batches bake all their transforms in level metres. Keep
   // those metres, and their derivatives, when the scout table is scaled.
@@ -737,6 +746,12 @@ ${wearables} else if(id==6u){
     c*=.696+grain.r*.367+scale*.248;
     c=mix(c,c*vec3f(1.233,1.108,.831),smoothstep(.497,.611,strokes.b)*max(0.,n.y));
     spec=.035;
+  } else if(fieldGround){
+    let paintwork=fieldPaint(mapping,base,saturate(f.road),grain,strokes);
+    c=paintwork.color;
+    spec=paintwork.spec;
+    glossy=32.;
+    n=normalize(n+vec3f(paintwork.slope.x,0.,paintwork.slope.y));
   } else if(id==8u||id==15u||id==16u||id==20u||id==27u||id==29u||id==30u){
     let style=u32(u.fieldCount.w);
     let extent=length(max(abs(mapping.dx),abs(mapping.dy)));

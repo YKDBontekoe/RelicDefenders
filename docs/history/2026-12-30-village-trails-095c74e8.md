@@ -1,0 +1,5 @@
+# Village trails and keepsakes
+
+Each [settlement](../../packages/content/frontier/tales.ts) offers one local story. A [signpost and lights](../../apps/client/render/world/trailLights.ts) carry directions without a dedicated quest screen. A player can have one unfinished story per biome, resume it at another local warden and work on either objective first. Only the current three-stone circuit is retained. [Private receipts](../../packages/sim/frontier/errands.ts) attach to the same transaction as each award. The six [keepsakes](../../apps/client/render/world/heirlooms.ts) become buildable in the normal castle kit.
+
+The [physical layout](../../packages/content/frontier/locations.ts) drives streamed collision, prediction and scenery. Reserves protect the nearest shrine and encounter from new claims. The tower in a gatehouse no longer pulls the center of the interaction above a passing hero's head. [Focus](../../tests/client.frontier-focus.test.ts), [trail](../../tests/sim.frontier-trails.test.ts) and [repeat defeat](../../tests/sim.frontier-stress.test.ts) checks cover the crossing, a real camp fight, a single hand-in, construction and collision removal.

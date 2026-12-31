@@ -233,12 +233,67 @@ async function source(p: Page, step: Step) {
   return bought;
 }
 
+async function equipSecondWeapon(page: Page, id: string, step: Step) {
+  const weapon = page.locator('.bagSlot[aria-pressed=true]');
+  const slot = page.locator('.rackSlot').nth(1);
+  await weapon.waitFor();
+  assert.ok(
+    (await weapon.getAttribute('data-gear')) === id,
+    'Open inventory lost the newly purchased weapon',
+  );
+  await slot.scrollIntoViewIfNeeded();
+  await weapon.hover();
+  const box = await slot.boundingBox();
+  assert.ok(box);
+  step('dragging the purchased weapon onto the second weapon slot');
+  await page.mouse.down();
+  try {
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 6 });
+    await page.locator('.rackSlot[data-gear-slot="1"][data-drop="target"]').waitFor();
+  } catch (err) {
+    await page.mouse.up();
+    throw err;
+  }
+  step('confirming the highlighted drop and checking the saved weapon');
+  const next = await save(page, () => page.mouse.up());
+  assert.ok(next.items.some((q) => q.id === id && q.location === 'equipped'));
+}
+
+async function offerWonWeapon(page: Page, id: string, step: Step) {
+  step('selecting the winning rifle for a counteroffer');
+  await click(page, 'Edit offer');
+  const editor = page.locator('.tradeEdit');
+  const equipment = editor.getByRole('combobox', { name: 'Equipment', exact: true });
+  await equipment.selectOption(id);
+  const update = button(editor, 'Update offer');
+  await update.waitFor();
+  assert.ok(await update.isEnabled());
+  // Focus the rendered button before arming the save wait. Keyboard activation
+  // avoids waiting on two stable GPU frames in both players' headquarters.
+  const keyboard = process.env.DEBUG_WEBGPU === 'swiftshader';
+  if (keyboard) {
+    await update.focus();
+    assert.ok(await update.evaluate((el) => el === document.activeElement));
+  }
+  assert.ok((await equipment.inputValue()) === id, 'The winning rifle must stay selected');
+  step('submitting the rifle counteroffer');
+  return save(
+    page,
+    async () => {
+      if (keyboard) await page.keyboard.press('Enter');
+      else await update.click();
+      step('checking that the edited offer reserves the rifle and clears both confirmations');
+    },
+    true,
+  );
+}
+
 async function exchange(a: Page, b: Page, bought: Profile, step: Step) {
   const rifle = bought.items.find((g) => g.weapon === 2)!;
   step('saving a build with the weapon and restoring the original build');
   await click(a, 'Open inventory');
-  const weapon = a.locator('.bagSlot[aria-pressed=true]');
-  await save(a, () => weapon.dragTo(a.locator('.rackSlot').nth(1)));
+  assert.equal(await field(a, 'Storage').inputValue(), '0', 'Show purchases outside the saved Vault view');
+  await equipSecondWeapon(a, rifle.id, step);
   await click(a, 'Loadouts');
   await field(a, 'Loadout name').fill('Sharpshooter');
   await save(a, () => click(a, 'Save current build'));
@@ -257,6 +312,11 @@ async function exchange(a: Page, b: Page, bought: Profile, step: Step) {
   await field(a, 'Personal shop name').waitFor();
   await click(a, 'Quartermaster');
   await click(a, 'Open inventory');
+  assert.equal(
+    await field(a, 'Storage').inputValue(),
+    '3',
+    'Keep the earlier Vault preference on a regular visit',
+  );
   await click(a, 'Loadouts');
   const unavailable = a.locator('.buildBand').filter({ hasText: 'Sharpshooter' });
   assert.ok(await button(unavailable, 'Apply').isDisabled());
@@ -316,12 +376,13 @@ async function exchange(a: Page, b: Page, bought: Profile, step: Step) {
   await click(a, 'Confirm');
   await accept(a, true);
   await text(b.locator('.offerSide').filter({ hasText: 'You receive' }), 'Confirmed');
-  await click(b, 'Edit offer');
-  await b.getByLabel('Equipment').selectOption({ index: 1 });
-  const escrow = await save(b, () => click(b, 'Update offer'), true);
+  const escrow = await offerWonWeapon(b, rifle.id, step);
   assert.equal(escrow.items.find((g) => g.id === rifle.id)?.location, 'escrow');
-  await a.locator('.offerSide summary').filter({ hasText: 'Sniper rifle' }).waitFor();
-  assert.equal(await a.locator('.offerSide').getByText('Confirmed').count(), 0);
+  for (const p of [a, b]) {
+    await p.locator('.offerSide summary').filter({ hasText: 'Sniper rifle' }).waitFor();
+    assert.equal(await p.locator('.offerSide').getByText('Confirmed').count(), 0);
+  }
+  step('accepting the new terms separately on both accounts');
   await click(a, 'Confirm');
   await a.locator('.modal').filter({ hasText: 'Sniper rifle' }).waitFor();
   await accept(a, true);

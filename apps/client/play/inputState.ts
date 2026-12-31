@@ -9,6 +9,7 @@ import {
   graphics,
   mapView,
   page,
+  party,
   pocket,
   toast,
   wheelOpen,
@@ -65,6 +66,7 @@ export const padHeld = new Map<number, Binding>();
 export const allow = () =>
   page.peek() === 'play' &&
   !recovering.peek() &&
+  !party.peek()?.proposal &&
   !visit.peek() &&
   pocket.peek()?.talkingTo == null &&
   !chatOpen.peek() &&

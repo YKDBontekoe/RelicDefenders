@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { routeArrows } from '../apps/client/play/tacticalMarkers';
+import { ModeId, EnemyId } from '../packages/content/ids';
 import { Director } from '../apps/client/render/core/camera';
 import { allyStatus, lowHealth } from '../apps/client/play/ally';
 import { bearing, compass } from '../apps/client/play/compass';
@@ -14,6 +15,7 @@ import {
   LabelSpace,
   miniLayout,
   combineHit,
+  targetLabel,
   attentionOrder,
   type FloatHit,
 } from '../apps/client/play/labelSpace';
@@ -295,6 +297,16 @@ void test('combat labels avoid the reticle, HUD, other labels and both minimap p
     }
 });
 
+void test('distant patrols leave the open horizon clear unless locked or warning', () => {
+  const enemy = target({ id: 42 });
+  assert.equal(targetLabel(enemy, false, true, 27, true), false);
+  assert.equal(targetLabel(enemy, false, true, 26, true), true);
+  assert.equal(targetLabel(enemy, false, true, 70, false), true);
+  assert.equal(targetLabel(enemy, true, true, 70, true), true);
+  assert.equal(targetLabel({ ...enemy, tell: 2 }, false, false, 70, true), true);
+  assert.equal(targetLabel({ ...enemy, boss: 0 }, false, false, 54, true), true);
+});
+
 void test('locks and attack warnings take precedence over bosses, elites and normal enemies', () => {
   const roster = [
     target({ id: 5 }),
@@ -329,4 +341,59 @@ void test('hit feedback combines matching volleys while keeping critical and ele
   );
   for (let n = 0; n < 40; n++) combineHit(hits, { ...hit, x: n * 100 }, 1);
   assert.equal(hits.length, 16);
+});
+
+void test('the gate and bridge hide a courtyard health bar until the actual target comes into view', () => {
+  const snapshot = combatState(),
+    actor = snapshot.players[0];
+  const camera = new Director();
+  const foe = target({ x: 0, y: 3, z: -5, kind: EnemyId.TrainingDummy });
+  Object.assign(actor, { x: 0, y: 3, z: -22 });
+  Object.assign(snapshot.config, { mode: ModeId.Frontier, seed: 1301 });
+  function refresh(door: boolean, raised: boolean) {
+    const piece = { x: 0, y: 0, yaw: Math.PI, hp: 470, maxHp: 470, tier: 1 };
+    snapshot.frontier = {
+      land: { version: 1, seed: 1301 },
+      sites: [],
+      group: [],
+      geometry: 1,
+      assaults: [],
+      now: 1,
+      holdings: [
+        {
+          id: 'gate',
+          owner: 'me',
+          name: 'Gate',
+          level: 3,
+          hp: 4800,
+          maxHp: 4800,
+          geometry: Number(door) * 2 + Number(raised),
+          x: 0,
+          y: 3,
+          z: 5,
+          parts: [
+            { ...piece, id: 1, z: -15, kind: 'gatehouse', open: door || undefined },
+            { ...piece, id: 2, z: -21, kind: 'drawbridge', open: raised || undefined },
+          ],
+        },
+      ],
+    };
+    camera.update({ mode: 'mission', snapshot, me: actor.id, yaw: 0, pitch: 0 }, 1200, 690, 1 / 60);
+  }
+  const visible = (e: typeof foe) => camera.lineOfSight(camera.ray().origin, aimCenter(e));
+  refresh(false, false);
+  assert.equal(visible(foe), false);
+  assert.equal(targetLabel(foe, false, true, 19, true, visible), false);
+  assert.equal(targetLabel({ ...foe, tell: 4 }, false, true, 19, true, visible), true);
+  assert.equal(targetLabel(foe, true, true, 19, true, visible), true);
+  assert.equal(targetLabel(foe, false, true, 19, false, visible), true);
+  refresh(true, true);
+  assert.equal(targetLabel(foe, false, true, 19, true, visible), false);
+  refresh(true, false);
+  assert.equal(visible(foe), true);
+  assert.equal(targetLabel(foe, false, true, 19, true, visible), true);
+  // A line through the left pier is blocked. Beyond that four-metre half-width
+  // the ray is clear because this fixture has no outer curtain wall.
+  assert.equal(targetLabel({ ...foe, x: -4.25 }, false, true, 19, true, visible), false);
+  assert.equal(targetLabel({ ...foe, x: -8 }, false, true, 19, true, visible), true);
 });

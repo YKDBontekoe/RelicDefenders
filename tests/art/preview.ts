@@ -24,6 +24,7 @@ function menuRealm(key: string) {
 async function scene(key: string): Promise<View> {
   const id = Number(key.match(/\d+/)?.[0] ?? 0);
   const hero: DisplayHero = { classId: id % 6 };
+  if (key.startsWith('field')) return (await import('./field')).fieldScene(key, id);
   if (key.startsWith('arena') || key.startsWith('top') || key.startsWith('build') || key.startsWith('aim')) {
     const { initPhysics, Mission } = await import('../../packages/sim');
     const { classes, defenses } = await import('../../packages/content');

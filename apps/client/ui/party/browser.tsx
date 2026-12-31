@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Castle, RefreshCw, Signal, Users } from 'lucide-preact';
+import { Castle, RefreshCw, Signal, Trees, Users } from 'lucide-preact';
 import { difficulties, difficultyName, indoorMaps, maps, modes } from '../../../../packages/content';
 import { ModeId } from '../../../../packages/content/ids';
 import { campaignAccess } from '../../../../packages/progression';
@@ -19,7 +19,7 @@ import {
 } from '../../store';
 import { changeParty, join } from '../../net';
 import { Button, Head, IconButton, RegionArt } from '../common';
-import { matches, noFilters, lockReason, privacyLabels, phases, roomLocation } from './filters';
+import { matches, noFilters, lockReason, privacyLabels, roomStatus, roomLocation } from './filters';
 
 export function VisibilityPicker() {
   const g = party.value;
@@ -102,6 +102,7 @@ function PartyFilters({ query, set }: { query: typeof noFilters; set: (next: typ
       >
         <option value="">All maps</option>
         <option value="Headquarters">Headquarters</option>
+        <option value="Open World">Open World</option>
         {[...maps, ...indoorMaps].map(({ name }) => (
           <option value={name}>{name}</option>
         ))}
@@ -176,7 +177,8 @@ export function PartyBrowser() {
         )}
         {rooms.map((r) => {
           const d = r.choice,
-            hq = d.mode === ModeId.Headquarters;
+            hq = d.mode === ModeId.Headquarters,
+            field = d.mode === ModeId.Frontier;
           const locked = lockReason(r, access);
           const full = r.size >= r.limit;
           const closed = r.joinable === false || ['postmatch', 'victory', 'defeat'].includes(r.phase);
@@ -184,6 +186,8 @@ export function PartyBrowser() {
             <div class="row playerCard" key={r.id}>
               {hq ? (
                 <Castle class="honey" />
+              ) : field ? (
+                <Trees class="aqua" />
               ) : (
                 <RegionArt map={r.currentMap ?? d.map} mode={d.mode} size={48} />
               )}
@@ -192,15 +196,12 @@ export function PartyBrowser() {
                 <small>
                   Led by {r.host} · {r.size}/{r.limit} · {privacyLabels[r.visibility]}
                 </small>
-                {!hq && (
+                {!hq && !field && (
                   <small>
                     {modes[d.mode].name} · {roomLocation(r)} · {difficultyName(d.difficulty)}
                   </small>
                 )}
-                <small class="aqua">
-                  {phases[r.phase]}
-                  {!hq && ' · Wave ' + r.wave}
-                </small>
+                <small class="aqua">{roomStatus(r)}</small>
                 {locked && <small class="honey">{locked}</small>}
               </div>
               <Button

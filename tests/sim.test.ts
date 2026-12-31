@@ -35,7 +35,7 @@ void test('catalog sizes, references, lane geometry and seeded mission rotation'
   validateContent();
   assert.deepEqual(
     [classes, weapons, defenses, abilities, pets, enemies, maps, modes].map((t) => t.length),
-    [6, 15, 24, 30, 15, ids.enemies.length, 10, 9],
+    [6, 15, 24, 30, 15, ids.enemies.length, 10, 10],
   );
   const seen = new Set<number>();
   for (const [id, map] of maps.entries()) {
@@ -90,7 +90,7 @@ void test('catalog sizes, references, lane geometry and seeded mission rotation'
       }
   }
   assert.deepEqual(seen, new Set(enemies.map((enemy) => enemy.kind)));
-  assert.equal(layout(10).facilities.length, 13);
+  assert.equal(layout(10).facilities.length, 14);
   assert.deepEqual(daily(21550), daily(21550));
   assert.equal(new Set(daily(21550).modifiers).size, 2);
   assert.notDeepEqual(daily(21550), daily(21551));

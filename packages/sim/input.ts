@@ -142,9 +142,14 @@ export function readInput(a: Arena, m: Member) {
     move(p, still(p), a.scene, {}, [], { world: a.world, decor: m.decor });
   }
   if (!p.connected) return;
-  if (a.world.phase !== 'postmatch' && m.data.talkingTo == null && !(a.training && interact))
+  if (
+    p.riding == null &&
+    a.world.phase !== 'postmatch' &&
+    m.data.talkingTo == null &&
+    !(a.training && interact)
+  )
     fire(a, m, frame);
-  if (alive(m)) interactions(a, m, interact);
+  if (alive(m) && !a.scene.land) interactions(a, m, interact);
 }
 
 function advanceMovement(a: Arena, m: Member, frame: Input) {

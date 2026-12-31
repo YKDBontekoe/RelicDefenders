@@ -13,6 +13,7 @@ export const FacilityId = {
   Vault: 10,
   DefenseWorkshop: 11,
   CursedMerchant: 12,
+  Outskirts: 13,
 } as const;
 /** Headquarters services in the same order as residents, conversation targets and travel destinations. */
 export const facilities = [
@@ -29,4 +30,5 @@ export const facilities = [
   { name: 'Vault', description: 'Shared inventory' },
   { name: 'Defense Workshop', description: 'Tower testing' },
   { name: 'Veiled Alcove', description: 'Unidentified equipment' },
+  { name: 'Outskirts', description: 'Open World · Castle Defense' },
 ];

@@ -58,6 +58,7 @@ import {
   challengeAction,
   codex,
   discover,
+  hasBossTrophy,
   recipes,
   refreshChallenges,
   unlockSkin,
@@ -336,7 +337,7 @@ export function decorationIssue(p: Profile, d: Omit<Decoration, 'id'> & { id?: s
   if (solids.some((s) => s.y < d.y + 1 && floorAt(s, d.x, d.z) > d.y + 0.01)) return 'Clear the wall.';
   if (Math.abs(d.y) > 0.01 && !solids.some((s) => Math.abs(floorAt(s, d.x, d.z) - d.y) < 0.01))
     return 'Place on a floor or roof.';
-  if (d.kind === DecorationId.Trophy && !p.discovered.includes('Bosses-' + d.variant))
+  if (d.kind === DecorationId.Trophy && !hasBossTrophy(p, d.variant))
     return 'Defeat this boss to display its trophy.';
   if (d.kind === DecorationId.WeaponStand && !p.discovered.includes('Weapons-' + d.variant))
     return 'Collect this weapon first.';

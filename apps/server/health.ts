@@ -4,8 +4,9 @@ import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { statfs } from 'node:fs/promises';
 import { protocol } from '../../packages/contracts';
 import { gameVersion } from '../../scripts/revision';
-import { content, providers } from './config';
+import { content, providers, openWorld } from './config';
 import { passkeysEnabled } from './auth';
+import { currentField } from './observability/castles';
 import { inventory } from './observability/economy';
 import { exposition, measure } from './observability/measurements';
 import { currentBattles } from './observability/battle';
@@ -75,6 +76,7 @@ export function registerHealth(
     const { user, system } = process.cpuUsage();
     const stats = {
       ...currentBattles(),
+      ...currentField(),
       ...inventory,
       cpu_seconds_total: (user + system) / 1_000_000,
       uptime_seconds: process.uptime(),
@@ -105,6 +107,7 @@ export function registerHealth(
     content,
     protocol,
     providers: Object.keys(providers),
+    openWorld,
     username: true,
     passkey: passkeysEnabled,
     ice: process.env.ICE_URL || '',

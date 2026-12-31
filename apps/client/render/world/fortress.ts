@@ -665,7 +665,8 @@ function portal(s: Sculpt, r: Region) {
   s.group(T(0, 0.041, -2.582, 0, 0, 0, 0.761), () => keepGate(s, r, false));
   for (const d of sides) s.group(T(d * 3.174, 0.062, -2.019), () => brazier(s, arc));
 }
-function marketplace(s: Sculpt, c: number) {
+/** Striped merchant canopy shared by the marketplace and the roadside trading posts. */
+export function marketplace(s: Sculpt, c: number) {
   const p: V = [0, 0.062, -1.448];
   s.group(T(...p), () => {
     benchTable(s, 4.173, c);
@@ -1021,6 +1022,18 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
   stage.draw('vaults/' + surface, (s) => hiddenRooms(s, r));
   drawAlcove(stage, lens, e, residentFrame, overhead, visitor);
   for (const [i, p] of lens.layout.facilities.entries()) {
+    if (i === FacilityId.Outskirts) {
+      if (!overhead) {
+        const pos = point(p);
+        if (onScreen(lens, pos, 4.2) || hypot(...sub(lens.eye, pos)) < 9) {
+          stage.draw('outskirts/trailhead', trailhead, T(...pos));
+          attendant(stage, lens, residentFrame, i, false, visitor ? point(visitor) : undefined);
+          if (lens.dialogueBlend < 0.26) band(stage, [p.x, 0.13, p.z], 1.22, 0x68f9cf, 0.64);
+          halo(stage, lens, [p.x - 0.8, 2.1, p.z - 0.53], 0.44, 0xffdb86, 0.86);
+        }
+      }
+      continue;
+    }
     if (i === FacilityId.CursedMerchant) continue;
     const yaw = gateYaw(point(p)),
       wide = i < 3 || (i >= 6 && i < 9),
@@ -1102,4 +1115,35 @@ function drawAlcove(
     stallScene(stage, lens, e, T(...pos, p.yaw), distance < 14);
     attendant(stage, lens, residentFrame, i, false, visitor ? point(visitor) : undefined);
   }
+}
+
+/** A waypost, rolled bed and brass lantern fill the narrow southern opening. */
+function trailhead(s: Sculpt) {
+  s.box([0, 0.04, 1.42], [1.416, 0.046, 3.04], 0x246e65, Mat.Cloth);
+  for (const d of sides) s.box([d * 0.644, 0.064, 1.42], [0.036, 0.005, 3.04], 0xfed48a, Mat.Cloth);
+  s.cylinder([0, 0.038, 0], 0.87, 0.096, 0x92755a, Mat.Stone, 16);
+  s.hoop([0, 0.095, 0], 0.772, 0.018, brass, Mat.Brass, 16);
+  const post = 0x5e3426;
+  for (const d of sides) {
+    s.box([d * 0.83, 1.58, -0.83], [0.137, 3.2, 0.138], post, Mat.Wood, 0.017);
+    s.crystal([d * 0.83, 3.3, -0.83], 0.113, 0.32, brass, Mat.Brass);
+    for (const y of [0.2, 2.77, 3.121])
+      s.box([d * 0.83, y, -0.83], [0.17, 0.111, 0.17], brass, Mat.Brass, 0.008);
+    s.rod([d * 0.82, 2.39, -0.83], [d * 0.21, 3.03, -0.83], 0.063, post, Mat.Wood);
+    s.rod([d * 0.83, 2.61, -0.88], [d * 0.83, 2.45, -0.43], 0.046, post, Mat.Wood);
+    s.cylinder([d * 0.8, 2.1, -0.53], 0.116, 0.255, 0xffdd8f, Mat.Light, 6);
+    s.rod([d * 0.8, 2.2, -0.53], [d * 0.83, 2.51, -0.49], 0.01, iron, Mat.Metal);
+    for (const y of [1.961, 2.235]) s.cylinder([d * 0.8, y, -0.53], 0.143, 0.082, brass, Mat.Brass, 6, 0.084);
+  }
+  s.box([0, 2.95, -0.83], [2.12, 0.18, 0.21], post, Mat.Wood, 0.029);
+  s.box([0, 2.6, -0.715], [0.96, 0.74, 0.058], 0x207569, Mat.Cloth);
+  for (const d of sides) {
+    s.box([d * 0.44, 2.6, -0.675], [0.035, 0.74, 0.016], brass, Mat.Brass);
+    s.rod([0, 2.62, -0.665], [0.257 * d, 2.62, -0.665], 0.069, cream, Mat.Paint, 0.002, 4);
+    s.rod([0, 2.62, -0.665], [0, 2.62 + d * 0.31, -0.665], 0.08, cream, Mat.Paint, 0.002, 4);
+  }
+  s.group(T(0, 2.62, -0.672, 0, PI / 2), () => s.hoop(O, 0.182, 0.018, brass, Mat.Brass, 16));
+  s.box([0.732, 0.299, -0.273], [0.414, 0.59, 0.392], 0x9e5429, Mat.Wood, 0.059);
+  s.rod([0.437, 0.652, -0.26], [0.99, 0.652, -0.26], 0.118, 0xc0ad76, Mat.Cloth);
+  for (const x of [0.57, 0.889]) s.rod([x, 0.652, -0.26], [x + 0.039, 0.652, -0.26], 0.122, post, Mat.Wood);
 }

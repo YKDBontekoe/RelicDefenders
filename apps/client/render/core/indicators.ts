@@ -42,6 +42,7 @@ export const warning = 0xff4b2e;
 /** A target is defined in play space. Keep marker height off the paving,
  * water and step crests, without selecting a higher, unrelated skywalk. */
 export function ground(scene: Layout, p: Point, margin = 0.05): V {
+  if (scene.land) return [p.x, groundAt(scene, p.x, p.z, p.y + 0.49) + margin, p.z];
   const local = nearby(scene, p.x, p.z);
   const water = waterAt(local, p.x, p.z);
   const y = max(groundAt(local, p.x, p.z, p.y + 0.49), water?.y ?? 0);

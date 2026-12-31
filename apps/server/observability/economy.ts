@@ -13,6 +13,34 @@ for (const source of ['unseal', 'vend', 'reward', 'progression']) {
 }
 for (const reason of ['sold', 'consumed']) measure.disposals.initialize({ reason });
 
+const flows: Record<string, string> = {
+  'castle.claim': 'construction',
+  'castle.order': 'construction',
+  'castle.upgrade': 'construction',
+  'castle.hire': 'construction',
+  'castle.secure': 'siege',
+  'castle.repair': 'repair',
+  'castle.emergency': 'repair',
+  'castle.demolish': 'salvage',
+  'castle.queue': 'cancel',
+  'castle.rebuild': 'rebuild',
+  'castle.replace': 'rebuild',
+  'castle.relocate': 'relocate',
+  'castle.collect': 'production',
+  'castle.warden': 'explore',
+  'castle.finishCircuit': 'explore',
+  'castle.attune': 'explore',
+  'castle.plunder': 'explore',
+  'castle.search': 'explore',
+  'castle.facility': 'facilities',
+  'castle.supplies': 'trade',
+};
+function fieldMoney(flow: string, currency: string, delta: number) {
+  measure.castleMoney.record(Math.abs(delta), { flow, currency, direction: delta > 0 ? 'earned' : 'spent' });
+  if (flow === 'rebuild' && currency === 'gold' && delta < 0)
+    measure.castleGold.record(-delta, { kind: 'rebuild' });
+}
+
 function purchase(merchant: NonNullable<Gear['merchant']>) {
   const category = categories[merchant.category]?.name ?? 'other';
   const outcome = outcomes[merchant.outcome]?.name ?? 'other';
@@ -20,19 +48,26 @@ function purchase(merchant: NonNullable<Gear['merchant']>) {
   for (const id of merchant.curses) measure.curses.record(1, { modifier: curses[id]?.name ?? 'other' });
 }
 
-/** Count permanent changes after a successful, non-duplicate transaction.
- * Moves between equipment, bag, vault and escrow keep their existing IDs. */
-export const economy: EconomyObserver = (before, after, kind) => {
+function currencyChanges(...[before, after, kind]: Parameters<EconomyObserver>) {
+  const flow = Object.hasOwn(flows, kind) ? flows[kind] : undefined;
   const source = kind === 'unseal' || kind === 'vend' || kind === 'reward' ? kind : 'progression';
   for (const currency of currencies) {
     const delta = (after.money[currency] ?? 0) - (before.money[currency] ?? 0);
-    if (delta)
-      measure.currency.record(Math.abs(delta), {
-        currency,
-        source,
-        direction: delta > 0 ? 'earned' : 'spent',
-      });
+    if (!delta) continue;
+    if (flow) fieldMoney(flow, currency, delta);
+    measure.currency.record(Math.abs(delta), { currency, source, direction: delta > 0 ? 'earned' : 'spent' });
   }
+  if (flow) {
+    const materials = after.materials.reduce((sum, n, i) => sum + n - (before.materials[i] ?? 0), 0);
+    if (materials) fieldMoney(flow, 'materials', materials);
+  }
+  return source;
+}
+
+/** Count permanent changes after a successful, non-duplicate transaction.
+ * Moves between equipment, bag, vault and escrow keep their existing IDs. */
+export const economy: EconomyObserver = (before, after, kind) => {
+  const source = currencyChanges(before, after, kind);
   const old = new Set(before.items.map((item) => item.id));
   for (const { id, tier, merchant } of after.items) {
     if (old.delete(id)) continue;

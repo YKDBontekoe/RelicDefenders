@@ -4,7 +4,7 @@ import { facilities, npcs, FacilityId } from '../../../packages/content';
 import { type Prompt, compactPrompt, promptResident } from '../play/prompts';
 import { facility, interactOnce } from '../play/controls';
 import { dismiss, visit } from '../play/visits';
-import { go } from '../store';
+import { go, me, release } from '../store';
 import { cancelKey, key, padActive, padKey } from '../settings';
 import { residentLine } from '../play/sound';
 import './residents.css';
@@ -35,6 +35,14 @@ function materialsAdvice(index: number) {
 }
 export function Conversation({ index }: { index: number }) {
   const npc = npcs[index];
+  const closed =
+    index !== FacilityId.Outskirts
+      ? ''
+      : !release.value?.openWorld
+        ? 'The road is closed on this server.'
+        : me().realm !== 'eternal'
+          ? 'Switch to Eternal in camp to take the road.'
+          : '';
   const [topic, choose] = useState(-1);
   const [opening] = useState(() => Math.floor(Math.random() * (npc.greetings?.length ?? 1)));
   const cue = topic === -1 ? opening : topic + (npc.greetings?.length ?? 1);
@@ -61,9 +69,14 @@ export function Conversation({ index }: { index: number }) {
           {line}
         </blockquote>
         <div class="answers">
-          <button class="serviceChoice" onClick={() => facility(index)} ref={first}>
+          <button
+            class="serviceChoice"
+            aria-disabled={!!closed}
+            onClick={() => !closed && facility(index)}
+            ref={first}
+          >
             <MoveRight />
-            <span>{npc.action}</span>
+            <span>{closed || npc.action}</span>
             {padActive.value ? <kbd>{padKey(0)}</kbd> : <CornerDownLeft />}
           </button>
           {index === FacilityId.DefenseWorkshop && (

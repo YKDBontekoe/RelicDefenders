@@ -20,12 +20,16 @@ export function Proposal() {
       <p>
         {home
           ? 'Return to Headquarters together?'
-          : 'Travel together to ' + battlefield(v.choice.map, v.choice.mode).name + '?'}
+          : v.choice.mode === ModeId.Frontier
+            ? 'Travel together to the Open World?'
+            : 'Travel together to ' + battlefield(v.choice.map, v.choice.mode).name + '?'}
       </p>
       <b>
         {home
           ? group.host + '’s castle'
-          : modes[v.choice.mode].name + ' · ' + difficultyName(v.choice.difficulty)}{' '}
+          : v.choice.mode === ModeId.Frontier
+            ? 'Eternal'
+            : modes[v.choice.mode].name + ' · ' + difficultyName(v.choice.difficulty)}{' '}
         · {v.yes.length}/{group.size}
       </b>
       <div class="row center">
@@ -45,16 +49,22 @@ export function CommandWheel({ player, match }: { player: Player; match: Snapsho
     next = player.deck[(player.active + 1) % player.deck.length],
     selected = wheelChoice.value;
   const finished = match.phase === 'postmatch';
-  const labels = finished ? choices.map((name, i) => (i === 1 ? 'Inventory' : name)) : choices;
-  const readyLabel = match.bossIntro
-    ? 'Skip introduction'
-    : match.phase !== 'prep' && !finished
-      ? 'During preparation'
-      : player.ready
-        ? 'Cancel Ready'
-        : finished
-          ? 'Ready to Finish'
-          : 'Prepare for the wave';
+  const labels = match.frontier
+    ? choices.map((name, i) => (i === 0 ? 'Records' : i === 2 ? 'Local map' : name))
+    : finished
+      ? choices.map((name, i) => (i === 1 ? 'Inventory' : name))
+      : choices;
+  const readyLabel = match.frontier
+    ? 'Castle, travel and siege details'
+    : match.bossIntro
+      ? 'Skip introduction'
+      : match.phase !== 'prep' && !finished
+        ? 'During preparation'
+        : player.ready
+          ? 'Cancel Ready'
+          : finished
+            ? 'Ready to Finish'
+            : 'Prepare for the wave';
   const details = [
     readyLabel,
     finished ? 'Inspect and equip gear' : 'Choose a defense',
@@ -117,7 +127,9 @@ export function Pause() {
     <main class="scrim pause">
       <Panel
         class="pausePanel"
-        title={(s && battlefield(s.map, s.config.mode)?.name) ?? 'Headquarters'}
+        title={
+          s?.frontier ? 'Open World' : ((s && battlefield(s.map, s.config.mode)?.name) ?? 'Headquarters')
+        }
         kicker={
           s?.paused
             ? 'Mission paused'
@@ -148,10 +160,22 @@ export function Pause() {
             <Button onClick={() => go('help')}>Field guide</Button>
             <Button onClick={() => go('settings')}>Settings</Button>
           </div>
-          {s?.phase === 'prep' && s.wave === 1 && <Button onClick={() => go('world')}>Change mission</Button>}
+          {s?.phase === 'prep' && !s.frontier && s.wave === 1 && (
+            <Button onClick={() => go('world')}>Change mission</Button>
+          )}
           <Button
             onClick={() => {
-              if (s?.phase === 'fortress') void leave();
+              if (
+                s?.frontier &&
+                s.frontier.assaults.some((q) => q.participants.some((d) => d.id === me().id))
+              ) {
+                ask(
+                  'Leave the defense?',
+                  'The siege continues while you are away. If the core falls, the castle and all unclaimed rewards will be lost.',
+                  'Return to camp',
+                  () => void leave(),
+                );
+              } else if (s?.phase === 'fortress' || s?.frontier) void leave();
               else
                 ask(
                   'Leave the mission?',

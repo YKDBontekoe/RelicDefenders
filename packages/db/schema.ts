@@ -476,3 +476,53 @@ export const playtime = pgTable(
     check('playtime_seconds', sql`${t.seconds} > 0`),
   ],
 );
+
+/** One shared generator. Never reseed an existing world on process startup. */
+export const frontierWorld = pgTable(
+  'frontier_world',
+  {
+    id: integer('id').primaryKey(),
+    seed: bigint('seed', { mode: 'number' }).notNull(),
+    version: integer('version').notNull(),
+  },
+  (t) => [check('one_frontier', sql`${t.id}=1`)],
+);
+
+/** A player owns one optional claim and one resumable battle. Coordinates index dormant estates. */
+export const estates = pgTable(
+  'frontier_estates',
+  {
+    owner: uuid('owner')
+      .primaryKey()
+      .references(() => players.id),
+    revision: integer('revision').notNull(),
+    state: jsonb('state').$type<import('../content/frontier/estate').Estate>().notNull(),
+    x: integer('x'),
+    z: integer('z'),
+    until: bigint('ruins_until', { mode: 'number' }),
+    siege: uuid('siege'),
+    battle: jsonb('battle').$type<import('../sim/types').BattleSave>(),
+  },
+  (t) => [
+    index('frontier_area')
+      .on(t.x, t.z)
+      .where(sql`${t.x} is not null`),
+    uniqueIndex('frontier_active')
+      .on(t.siege)
+      .where(sql`${t.siege} is not null`),
+    check('frontier_location', sql`(${t.x} is null)=(${t.z} is null)`),
+    check('frontier_battle', sql`(${t.siege} is null)=(${t.battle} is null)`),
+  ],
+);
+
+/** Permanent architecture awards are independent of a helper's own loaded estate. */
+export const frontierUnlocks = pgTable(
+  'frontier_unlocks',
+  {
+    owner: uuid('owner')
+      .notNull()
+      .references(() => players.id),
+    plan: text('plan').$type<import('../content/frontier/rules').PartKind>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.owner, t.plan] })],
+);

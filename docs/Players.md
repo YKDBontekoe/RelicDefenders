@@ -211,7 +211,7 @@ Guests appear only to their friends. [Link your save](#keeping-your-save) to sho
 
 **Find recent gear.** Open **Inventory → Recent** for your latest 20 pieces of gear, including purchases and trades. Starter kits are excluded. Switch to **Last mission** to see everything you kept from that run, including items you equipped or moved into storage. **Clear out gear** stays within the selected group.
 
-**Keep your filters.** This browser remembers your chosen Recent view for each player and realm. **Equipment**, **Latest 20** and **Last mission** each remember their own search, storage location, slot, rarity and sorting. Use **Filter and sort → Reset** to clear the current view. Item links from the Codex and mission results temporarily clear filters to reveal that piece of gear. The forge and resident shortcuts also leave your saved preferences alone.
+**Keep your filters.** This browser remembers your chosen Recent view for each player and realm. **Equipment**, **Latest 20** and **Last mission** each remember their own search, storage location, slot, rarity and sorting. Use **Filter and sort → Reset** to clear the current view. Item links from the Codex and mission results temporarily clear filters to reveal that piece of gear. After a purchase, **Quartermaster → Open inventory** does the same for your new weapon or armor. The forge and resident shortcuts also leave your saved preferences alone.
 
 **Compare deck** shows the attribute changes for each hero in your deck. Select it from the inventory inspector, a floor drop’s details or a kept item on the report. For weapons, rings and relics, the comparison favors an empty slot and then the lowest-level item. Use **Compare slot** to choose a specific position. Previewing a change leaves your gear in place.
 
@@ -372,8 +372,135 @@ Choose **Headquarters** at camp. If you disconnected from Headquarters, this but
 | Vault            | Ledger           | Manage stored items.                         |
 | Defense Workshop | Tamsin Bolt      | Test defenses, open and reroll cores.        |
 | Veiled Alcove    | Vesper           | Purchase sealed gear and sell it back.       |
+| Outskirts        | Rowan            | Travel to the Open World in Eternal.         |
 
 Brann and Mira handle forge work and market transactions in person. If a shortcut takes you to the workshop or stall, press **F** and select **Work the forge** or **Browse the market**.
+
+### The Outskirts
+
+In **Eternal**, choose **Headquarters → Residents & rooms → Outskirts → Visit Rowan**. You can also walk to the compass banner between the Great Hall and the Blacksmith. Talk to Rowan with **F** or tap the prompt, then choose **Enter Open World**. Your party votes on the trip. In the **Party browser**, look for **Open World** to see who is exploring or defending a castle. The cursor unlocks while a vote is open. Use **Tab** to move between available answers and **Enter** to choose. The road opens on servers that have enabled the Open World. Vaelor continues to offer the mission map.
+
+Use **Tab** for the Local map. Look for tents at raider camps, shields at keeps and chests at roadside treasures. The arrow beside each place points toward its pin, with north at the top. Pick a place name to follow the lights with the map closed. The first light stays close for sharp turns. If your walls block the route, look for a light at a door, gate or raised drawbridge. Use **F** to open the way. Select the destination again to dismiss the guide. Routes follow a moving caravan while it remains in sight. Other parties can meet you in Greenvale. Their members have separate party chat and loot. **Esc → Return to camp** leaves the field. Return through Rowan to continue your journey.
+
+### Ride and explore
+
+![The Greenvale crossroads with a shepherd and dovecote to the left of the signpost](images/open-world-crossroads.png)
+
+Look for the shepherd and dovecote at **Greenvale crossroads**. Follow the road past the sheep to explore, or use **Find open land** to look for a castle site. The sheepfold clears when you preview or claim the plot.
+
+The roadside trades give you clues about where you are. For example, fish kites mark the approach to **Highwatch**. Keep going to the village square to trade at the market or meet the warden beside the notice board.
+
+Press **M** or tap the horse to mount or dismount. On a controller, use **Ready** outside a siege. Choose an Orchard courser, Frost elk or Cinder charger in **Castle records → Travel**. Ride faster and jump once. Your mount leans into turns and leaves hoofprints or ripples as it runs. Reduced motion turns off the lean and tracks. Dismount to fight, build, search or trade. Taking damage knocks you off.
+
+Follow the roads through Greenvale farms and Oldwood's giant trees. Ride across the frozen lakes of Frostpass or ford the channels between Wetlands islands. Watch for glowing basalt in the Ashlands and high plateaus above the Highlands valley. Each of the six starting regions has a settlement and a waystone.
+
+New worlds use a shared seed to shape rivers, hills and winding biome borders. You and your party will find the same places on every visit. If you already built a castle on an older world, the original terrain and your discoveries stay in place.
+
+Approach a settlement or waystone on foot. Press **F** to unlock it. **Tab → Travel and records** takes you to the list of destinations. Return to Greenvale crossroads, your castle or ruins, or any unlocked station for free. If walls cut off the crossroads, you arrive on the open road toward Hearthcross. You can travel again three seconds after arrival. You cannot travel in combat or while defending a castle.
+
+Look for a merchant at Hearthcross and along the Amber caravan route. Find regional materials and gold in coffers and shrines. Follow pairs of bright blue wings into a **Secret glade**. Open the chest among the mushrooms to learn the **Moonmoth lantern** design for your castle. An open lid means you already collected your share. Search again after six hours.
+
+**Collect the six seals.** Stop at a Buried coffer, Broken cart, Herbalist’s bag, Quarry paybox, Wayside offering and Ranger’s pack. Press **F** on foot to search. Each kind gives its seal once. Large castles sometimes cover a find, so look farther along the road for another of the same kind. The Local map marks sites you’ve already opened.
+
+Check **T → Travel** for missing seals. With all six, build the **Cartographer’s table** from **Prize** for 34 gold. Press **F** at the table to follow lights to nearby unopened treasure. Press it again there to dismiss the trail.
+
+Follow smoke and a red pennant to a **Caravan ambush**. The wagon stops for 90 seconds on each circuit. Break the ambush before it moves on. A green pennant means the merchant can trade again. If you helped, look beside the cart for your **Trader’s strongbox**.
+
+Patrols guard camps, forts and rifts beyond the crossroads. A guardian can call reinforcements. Help clear the whole group, stay close and look for a golden cache. Wait seven seconds after fighting, then walk up and press **F** to claim your own supplies. The cache lasts three minutes. The campfire goes out or the Rift storm shatters when the last guard falls. The Local map shows **Cleared** at quiet sites and lets you follow the lights to your own spoils. A fall outside a siege returns you to the crossroads in five seconds. Roaming enemies cannot damage a castle.
+
+### Race from the stables
+
+A wooden **Village roads** sign stands east of each market. Walk or ride up to it, choose the next village and press **F**. Follow the lights to the market. The leading light rises above you in the saddle and descends as you arrive. The sign suggests places you have yet to visit first. Dismount when you arrive to unlock fast travel.
+
+Look for a chequered flag beside a village stable. Approach on foot or on your mount and choose **Ride the course**. The first gold gate starts the clock. Follow the moving lights to the gold arch. A pair of pennants marks the turn after that. Ride through the other gates in order and return to the flag within 60 seconds. Dismounting or fast travel ends the attempt. At the finish, choose **Claim first ride** or **Save faster time**.
+
+Each biome awards 18 gold on its first finish. Record a time in all six to unlock the **Starlight unicorn**. See your personal bests and choose your mount in **Castle records → Travel**. The unicorn runs at the same speed as the other mounts.
+
+### Follow the village lights
+
+Walk over to the wooden sign at the crossroads and press **F** to follow the lights. Each warden stands by a notice board and a model of the local prize. Talk to them on foot. Each story asks you to light three runes at a shrine and bring back the spoils of a fight. Either order works. Look for the sunburst on **Sun**, a water drop on **Tide** and a flower on **Bloom**. Stand by the rune with the gold light and press **F**. Follow the glow to the next stone. Starting another shrine leaves the first one unlit.
+
+Return to the warden to restore the model in the market and learn the design. Your own castle decorations move too. Watch for the swinging bell, turning weathervane and flowing fountain. You can have a story in each biome. Your progress survives a trip home. Open **Castle records → Travel** to read the next step. The design appears under **Construction → Prize** and in the regular building cycle. You pay only when you place a copy.
+
+| Village     | Warden | Landmark    | Design              |
+| ----------- | ------ | ----------- | ------------------- |
+| Hearthcross | Tamsin | Windmill    | Hearthcross bell    |
+| Thornmere   | Oren   | Elder tree  | Elder sapling       |
+| Rimegate    | Yrsa   | Beacon      | Frost hart          |
+| Kilnstead   | Ivo    | Furnace     | Firebird brazier    |
+| Highwatch   | Neve   | Observatory | Gryphon weathervane |
+| Reedhaven   | Sela   | Waterwheel  | Lotus fountain      |
+
+### Build a castle
+
+If another player has already claimed the crossroads, approach the sign and choose **Find open land**. You can also use **T → Travel → Find open land**. Follow the lights to a small flag. Anyone can still claim the land until you buy the core. If you claimed the crossroads yourself, you can still choose **Find Hearthcross** beside the sign or from the nearby core. The sign moves out of view while you build, scout or defend.
+
+On free land, press **B** for a preview. Look around or move until the core and its outline turn turquoise. **Enter** spends the quoted gold. The inner circle marks your current building area. The outer circle reserves room for future upgrades.
+
+Press **B** in your territory for a wall. Use **Q**, **E** or the mouse wheel to change the piece. **R** cycles groups, including the defenses of each hero you own. Aiming a ground defense into the core in Grid mode suggests a clear flank. **F** adds a preview to the order. Aim at the core again for a second flank. Review the total and press **Enter** to pay. The time shown covers the full order, including work ahead of it. Builders keep working while you are away.
+
+In **Grid**, aim a Curtain wall, Reinforced wall or Half wall at a side of a Watchtower or Defense tower. Its end snaps to the centre of that face. You can also aim a tower at the end of a wall. **Continuous** keeps the next wall on that same line, even if the tower was placed off-grid. Choose **Free** for a deliberate offset. When a matching upper wall is complete, the lower one fills in. Its battlements return if the upper wall falls.
+
+When placing defenses on opposite flanks, the preview looks farther out if the arrival path blocks a flank. Ballistas, Siege cannons and Flame jets face an incoming approach. Press **J** to take over from the suggested angle. Once built, each defense keeps its heading, even when the next wave changes direction.
+
+Use **J** to rotate, **G** to change snapping, **H** for surface snapping and **1** or **2** to adjust height. Use **Free** snapping to turn furniture, trophies and freestanding decorations in 15° steps. The arrow shows the front of a piece and the uphill direction on stairs. Surface snapping follows your current floor when you furnish a room. The lumber mill, storehouse, mine and workshop have loading decks where you can mount defenses. On a slope, line the base up with the landing. A red preview warns when stairs, a ramp, a pitched roof or the empty corner of a round tower would leave the base hanging in the air. Aim for the flat top or one of the stone piers. **T** switches continuous placement on or off. **Esc** undoes a staged piece, then leaves placement. On touch, use the arrows and **Placement tools**.
+
+Aim at a structure, scroll through actions and press **F** to use the one in view. Open **Castle records** with **T** outside placement for the queue, income, repairs, hero defenses, saved designs, upgrades, site relocation and history. **Tab** opens the local map. Walking closes either view.
+
+Check **Castle records → Builders** to see when each job should finish. Prioritize a waiting job to move it to the front of the queue, or hire another builder to work on more jobs at once.
+
+In **Castle records → Repairs**, choose **Repair affordable** to start with the core, then defenses, fortifications and other structures. Within a group the most damaged pieces come first. Anything too expensive for your remaining gold is skipped. Use **Repair selected** to choose your own pieces. If the total goes up, check the new quote before paying.
+
+For a run of repairs, start building and press **U** or choose **Repair** in **Placement tools**. Aim at the highlighted structure and press **F** to pay the quote. Use **Delete** during placement for **Demolish**, then confirm each removal separately. Switch tools with the wheel, or press **Esc** to put them away.
+
+### Use your buildings
+
+Stand beside a finished building on foot. Press **F** to use the action shown. Scroll to choose a different one. Store and withdraw items at a **Travel trunk** or **Storehouse**, make runes at a **Crafting bench**, and trade regional materials at a **Merchant stall**. An **Equipment stand** displays a copy of your current weapon. The **Training yard** gives you a practice target that drops no loot.
+
+Choose **Drawbridge** in **Fortification**. The dashed arc shows which way it will rise. Leave that space clear and support nearby structures on fixed foundations. Step off the planks and use **F** to **Raise drawbridge**. The raised deck stops attackers and shots. **Lower drawbridge** opens the crossing for riders and foot soldiers alike. Use the stone approaches at either end of a bridge to climb onto the planks from an uneven bank.
+
+Build a **Trophy display** from **Interior**. Face it and press **F** to exhibit a boss you have defeated in Eternal. Scroll to choose another or clear the stand. A siege boss becomes available when you cash out. Visitors see the brass miniature. Your blueprints remember both trophies and weapons.
+
+Collect income at the core, a Storehouse or through **Production** in Castle records. Estates accumulate income while you are away. A biome bonus improves the matching producer. Every type of producer works in every biome.
+
+### Defend your core
+
+Approach the core on foot, then **F** to **Prepare siege**. Read the directions and the risk before committing. You can change difficulty, add challenges or walk away. The siege starts only when you choose **Risk my castle**. Nearby visitors can choose **Defend castle**. Active helpers earn a personal half share on waves they help clear. Additional defenders increase the size of the next wave.
+
+For a first defense, try a matched pair on either side of the core. The 80-gold core leaves enough of a new hero’s 400 gold for any of the pairs below. Stay near the core and watch for attackers slipping past the guns.
+
+| Starting class | Suggested pair  | Gold for both |
+| -------------- | --------------- | ------------: |
+| Vanguard       | Siege cannon    |           210 |
+| Arcanist       | Lightning spire |           140 |
+| Engineer       | Bolt turret     |            70 |
+| Huntress       | Ballista        |            70 |
+| Reaper         | Soul lantern    |            94 |
+| Alchemist      | Poison vent     |            70 |
+
+At the horn, tap the wave estimate or use **Tab** to open the **Local map**. It shows the castle you are defending. Orange arrows point inward from the scouting fires. Teal marks defenses and orange marks pieces at half health or less. The forecast switches to the next wave during the break. The map does not pause combat.
+
+![A staged view from a castle wall on wave 45, with flying enemies, a damaged turret and a marked attack area](images/open-world-siege.png)
+
+Foot soldiers spread out on open ground and converge on gaps. Ranged raiders press through openings to attack defenses and production sites. Heavy troops and siege beasts still batter walls and gates. Place rooftop weapons near the edge for a clear shot. Compass directions on the siege strip point from the core toward a visible boss or a failing wall. An amber beacon rises above the core when it takes a hit and stays on below a quarter health. Watch for red sparks and compass directions when only a few foes remain.
+
+Start with three lives unless a challenge changes the rules. Recover one every five cleared waves. The owner can aim at a damaged piece within five metres of its surface and press **F** to start an emergency repair. Check the duration and maximum gold first. Emergency work costs twice the normal rate. You pay only for completed work. If a builder is already on the job, the emergency quote covers only the additional damage. Further hits need another order. Press **F** again to stop, even if you have turned away. A green trail connects you to the repair. Moving, firing, casting an ability or taking damage interrupts the work.
+
+When you fall, **Q** and **E** or the controller bumpers switch your view between living teammates, the core and defenses on each side. You can still decide whether to cash out if the castle is yours.
+
+The siege keeps the deck you brought into battle. When it ends, you return to your current deck with the same hero and weapon slot selected. If you removed that hero while away, you return as the first hero in your deck.
+
+After a clear you have 90 seconds to build or repair. Finish or cancel the current order before using **Enter** to **Cash out** or **J** to **Risk all** and start early. On a controller, **D-pad left** cycles nearby actions. To start the next wave, hold **LT / L2** and press **D-pad left**. **Ready** cashes out. Follow the button hints if you changed the bindings. **T** shows loot, estimated costs and the next attack. If the clock expires the next wave begins. Leaving does not cash out or stop the battle. If the owner disconnects between waves, the preparation clock pauses for up to two minutes per break. Helpers can see the time to rejoin and the preparation time left. Preparation resumes when the owner returns or the grace period ends. The next wave can start while the owner is still away.
+
+A siege boss can drop a unique defense core. Look under **Your unclaimed rewards** between waves. You keep the core when the owner chooses **Cash out**. New defenses remember the core fitted when you build them.
+
+When you win a siege design, it comes from the ones you still need. Once you have all six, every extra design roll adds 6 Essence as owner or 3 as helper. Cash out to keep designs and Essence. In **Prize**, look for the Sun court banner, Gilded lion, Victor’s plinth, Crystal spire, Moonstone arch and Crown parapet. Each can carry your castle colors.
+
+After a payout, open **T → History** for your own gear rolls, defense cores, materials, designs and currency. This list lasts until your next siege or departure. Your castle keeps its results and teammates. A defeat shows the wave that broke the core. **Highest wave cleared** counts only waves you finished. Net gold subtracts repairs and rebuilding paid during the siege. **Lost investment** shows what you already paid for destroyed pieces, including the core if it fell. You only pay again if you rebuild.
+
+**Losing the core destroys the castle and all unclaimed rewards.** Your blueprints survive. Reclaim the ruins within seven days to keep your site. At the torn banner, press **F** to see the price and preview a new core. Press **Enter** to pay or **Esc** to back out. The new core and replacement structures cost full price. **History → Rebuilding** includes what you spend to reclaim a core. If you cash out instead, the surviving castle keeps its damage and repairs on new damage cost less.
+
+If you had structures before the siege, stand near the new core and choose **Preview lost castle**. The outline shows where your previous structures and defenses will go. Step clear of the planned walls and check the price. **Enter** sends the layout to your builders. **Esc** cancels without spending anything. You can upgrade the core first if the design needs a higher level. If you lose the bare core again, the last layout with structures is still available. For a different saved design, open **Castle records → Blueprints** while the site is empty.
 
 ### The Cursed Merchant
 
@@ -557,7 +684,7 @@ Choose **Playtime** at the bottom of camp or open **Account → View playtime**.
 
 Point at or tap a day in **Last 12 weeks** to read it. Days change at 00:00 UTC.
 
-Time counts while you are connected to a mission or Headquarters. It stops during a solo pause, on the results screen and after five minutes without input. Camp menus don't count. Your own total is about a minute behind. Missions from before this feature count their combat time only, without a hero.
+Time counts while you are connected to a mission, Headquarters or the Open World. Each biome counts separately in your five most played battlegrounds. It stops during a solo pause, on the results screen and after five minutes without input. Camp menus don't count. Your own total is about a minute behind. Missions from before this feature count their combat time only, without a hero.
 
 ### Protect your account
 

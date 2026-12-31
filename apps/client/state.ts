@@ -92,7 +92,7 @@ export const graphics = signal<Renderer | undefined>(undefined);
 export const view = signal<View | undefined>(undefined);
 export const orbit = { yaw: 0, pitch: 0 };
 export const release = signal<
-  { providers: string[]; username: boolean; passkey: boolean; ice: string } | undefined
+  { providers: string[]; username: boolean; passkey: boolean; ice: string; openWorld?: boolean } | undefined
 >(undefined);
 export const canLinkAccount = computed(() => !!(release.value?.username || release.value?.providers.length));
 export const gpu = signal<'checking' | 'ready' | 'lost' | 'unsupported'>('checking');

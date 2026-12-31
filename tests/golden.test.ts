@@ -64,8 +64,11 @@ const revised = new Set([
   'trade refund',
 ]);
 const waves: Readonly<Record<string, string>> = protocolEightWaves;
+// The persistent world has no authored opening. Its shared simulation is
+// exercised across multiple parties, movement and reload in sim.frontier.test.ts.
+const missionModes = [...modes.keys()].filter((id) => id !== ModeId.Frontier);
 const rebalanced = new Set([
-  ...[...modes.keys()].filter((id) => id !== ModeId.Headquarters).map((id) => 'mode ' + id),
+  ...missionModes.filter((id) => id !== ModeId.Headquarters).map((id) => 'mode ' + id),
   ...[...maps.keys()].slice(1).map((id) => 'campaign ' + id),
   ...[...indoorMaps.keys()].slice(1).map((id) => 'indoor ' + id),
   'complete indoor siege',
@@ -171,7 +174,7 @@ function opening(record: RecordFrame, options: Config) {
   }
 }
 
-for (const mode of modes.keys()) {
+for (const mode of missionModes) {
   const options = mode === 5 ? { ...daily(20800), seed: 20800 } : { map: mode === 7 ? 10 : 0 };
   golden('mode ' + mode, (record) => opening(record, config({ ...options, mode })));
 }

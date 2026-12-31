@@ -105,6 +105,14 @@ function strike(out: SoundEvent[], contact: Contact) {
 /** One foreground and one spatial contact, one death, one cast and one blast per
  * snapshot. A shotgun hitting eight times and the spark + death pair of a
  * single target never layer identical sounds on the same sample. */
+function destructionSound(fx: Effect, gain: number, pan: number): SoundEvent {
+  if (fx.rubble) {
+    const sample = { stone: 'collapse', timber: 'wood', metal: 'fracture' } as const;
+    return { sample: sample[fx.rubble], gain, pan, rate: fx.rubble === 'timber' ? 0.71 : 0.88, priority: 2 };
+  }
+  const sample = (fx.element > ElementId.Fire && elements[fx.element]) || 'blast';
+  return { sample, gain, pan, rate: fx.radius < 3 ? 1.19 : 0.97, priority: 1 };
+}
 export function contactMix(
   listener: Player,
   effects: readonly Effect[],
@@ -130,8 +138,7 @@ export function contactMix(
       const { volume, pan } = spatial(listener, fx);
       const gain = Math.max(fx.owner === listener.id ? 0.24 : 0, volume * 0.68);
       if (gain > 0.035 && gain > (blast?.gain ?? 0)) {
-        const sample = (fx.element > ElementId.Fire && elements[fx.element]) || 'blast';
-        blast = { sample, gain, pan, rate: fx.radius < 3 ? 1.19 : 0.97, priority: 1 };
+        blast = destructionSound(fx, gain, pan);
       }
       continue;
     }

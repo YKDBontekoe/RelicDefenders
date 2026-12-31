@@ -8,7 +8,7 @@ export const privacyLabels: Record<Visibility, string> = {
   friends: 'Friends only',
   private: 'Private',
 };
-export const phases: Record<RoomInfo['phase'], string> = {
+const phases: Record<RoomInfo['phase'], string> = {
   fortress: 'Headquarters',
   prep: 'Preparation',
   combat: 'In battle',
@@ -18,9 +18,16 @@ export const phases: Record<RoomInfo['phase'], string> = {
 };
 export const noFilters = { search: '', mode: -1, map: '', difficulty: -1, seats: 0 };
 export function roomLocation(room: RoomInfo) {
+  if (room.choice.mode === ModeId.Frontier) return 'Open World';
   return room.choice.mode === ModeId.Headquarters
     ? 'Headquarters'
     : battlefield(room.currentMap ?? room.choice.map, room.choice.mode).name;
+}
+/** A party shares the field but its members can defend separate castles and waves. */
+export function roomStatus(room: RoomInfo) {
+  if (room.choice.mode === ModeId.Frontier)
+    return room.phase === 'combat' ? 'Open World · Siege in progress' : 'Open World · Exploring';
+  return phases[room.phase] + (room.choice.mode === ModeId.Headquarters ? '' : ' · Wave ' + room.wave);
 }
 /** Outdoor and indoor sites share numeric indices. Compare their catalog names in the map filter. */
 export function matches(room: RoomInfo, filters: typeof noFilters) {
@@ -31,7 +38,9 @@ export function matches(room: RoomInfo, filters: typeof noFilters) {
   if (room.limit - room.size < seats) return false;
   if (
     difficulty >= 0 &&
-    (c.mode === ModeId.Headquarters || Math.min(c.difficulty, difficulties.length - 1) !== difficulty)
+    (c.mode === ModeId.Headquarters ||
+      c.mode === ModeId.Frontier ||
+      Math.min(c.difficulty, difficulties.length - 1) !== difficulty)
   )
     return false;
   const query = filters.search.trim().toLowerCase();

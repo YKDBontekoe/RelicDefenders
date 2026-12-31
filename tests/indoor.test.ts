@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { battlefield, enemies, indoorMaps, indoorSiege, maps } from '../packages/content';
+import { battlefield, enemies, indoorMaps, indoorSiege, maps, modes } from '../packages/content';
 import { floorSections, inField } from '../packages/content/footprint';
 import { approachHeight, layout, waterAt, type Layout, type Point } from '../packages/content/layout';
 import { campaignAccess, campaignLock, applyReward } from '../packages/progression';
@@ -176,7 +176,7 @@ void test('interior battles validate the activity and site as a pair and never u
     assert.ok(campaignLock(before, choice));
     assert.throws(() => layout(map, 0, 0, mode), /indoor arena/);
   }
-  assert.equal(configSchema.safeParse(config({ map: 0, mode: mode + 1 })).success, false);
+  assert.equal(configSchema.safeParse(config({ map: 0, mode: modes.length })).success, false);
 });
 
 function walk(scene: Layout, path: Point[], label: string) {

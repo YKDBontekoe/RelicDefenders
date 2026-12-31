@@ -4,3 +4,4 @@ export type * from './builds';
 export type * from './grants';
 export type * from './views';
 export type * from './cues';
+export type * from './frontier/views';

@@ -1,0 +1,3 @@
+# Mounts and waystones
+
+[Travel](../../packages/sim/frontier/roads.ts) accepts named, discovered places and home. Arrival uses the server collision view. Combat and active sieges block travel. [Riding](../../apps/client/render/actors/riding.ts) fits the hooves to the local ground and blends the existing hero rig onto a shared saddle. All three coats have the same pace. Mount choice lasts for the current client session. [Road tests](../../tests/sim.frontier-roads.test.ts) compare movement prediction, observer deltas, cooldowns, proximity and private cache receipts. The [browser scenario](../../tests/browser.roads.ts) begins with a disposable guest placed on the road to Hearthcross.

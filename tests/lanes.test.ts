@@ -294,8 +294,8 @@ void test('all fortress interiors admit heroes, stop projectiles and check decor
       const visit = a.scene.visits[i];
       assert.equal(decor(visit.x, visit.z), 'Leave this area clear.');
       assert.equal(decor(visit.x - dx, visit.z - dz), 'Leave this area clear.');
-      // The ground-level merchant has a counter instead of a workshop and roof.
-      if (i === FacilityId.CursedMerchant) continue;
+      // The merchant counter and trailhead each sit outside the twelve workshops.
+      if (i === FacilityId.CursedMerchant || i === FacilityId.Outskirts) continue;
       const interior = p(24.55);
       assert.equal(decor(interior.x, interior.z), '');
       assert.equal(decor(f.x, f.z, 4.85), '');

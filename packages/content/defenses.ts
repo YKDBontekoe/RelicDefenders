@@ -454,3 +454,8 @@ export const supportBranches = ['Amplify', 'Extend'];
 export const supportEvolutions = ['Reinforce', 'Rapid pulse', 'Conduct', 'Cripple'];
 /** Defense kinds that use the support specialization and evolution choices. */
 export const supportDefenses = defenses.flatMap((entry, id) => (entry.support ? [id] : []));
+
+/** Base upgrade cost shared by mission mana and the castle's gold conversion. */
+export function improvePrice(kind: number, tier: number) {
+  return Math.ceil(defenses[kind].cost * (0.42 + 0.18 * tier));
+}

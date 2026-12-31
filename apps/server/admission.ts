@@ -20,6 +20,13 @@ export function validateChoice(c: unknown): Config {
   }
   return cfg;
 }
+/** A single world uses each player's permanent wallet and deck, never a seasonal save. */
+export function worldLock(service: Service, realm: Realm, config: Config) {
+  if (config.mode !== ModeId.Frontier) return '';
+  if (!service.frontier) return 'The Open World is closed on this server.';
+  if (realm !== 'eternal') return 'Switch to Eternal to enter the Open World.';
+  return '';
+}
 /** Match public profile name rules. Blank is the automatic leader-based name. */
 export const partySettings = z.strictObject({
   visibility: z.enum(['public', 'friends', 'private']).optional(),
@@ -87,7 +94,11 @@ export async function admit(
     config: validateChoice(args.choice),
   };
   const locked =
-    campaignLock(campaignAccess(profile), host.config) || overflowLock(profile, host.config.mode);
+    worldLock(service, realm, host.config) ||
+    campaignLock(campaignAccess(profile), host.config) ||
+    overflowLock(profile, host.config.mode);
   if (locked) throw new RuleError(locked);
+  if (host.config.mode === ModeId.Frontier)
+    throw new RuleError('Visit Rowan in the Outskirts at Headquarters.');
   return matchMaker.create('siege', { ...ticket, host });
 }

@@ -65,6 +65,7 @@ export interface ActionPose extends AttackPose {
   speed?: number;
   sidestep?: number;
   battle?: boolean;
+  riding?: number;
   lowered?: number;
   pitch?: number;
   aim?: boolean;
@@ -527,7 +528,7 @@ class Equipment {
     const cut = melee ? meleePose(weapon, action, pitch, lowered) : undefined;
     const pose = cut ?? hold(weapon, action, pitch, idle, lowered, gesture);
     this.aiming = aiming;
-    this.handsDown = handsDown;
+    this.handsDown = handsDown || !!action.riding;
     this.lowered = lowered;
     this.cut = cut;
     this.pose = pose;
@@ -678,9 +679,9 @@ class HeroRig {
     const lean = handsDown
       ? 0.58
       : mix(mix(readyLean, 0.47 * along, dash), -0.38 + 0.15 * abs(across), slide);
-    this.posture.stanceWeight = stanceWeight;
+    this.posture.stanceWeight = stanceWeight * (1 - (action.riding ?? 0));
     this.posture.poseShift = poseShift;
-    this.posture.lean = mix(lean, 0.49, this.steps.curl);
+    this.posture.lean = mix(mix(lean, 0.49, this.steps.curl), 0.086, action.riding ?? 0);
   }
   private pelvis(id: number, t: number, action: ActionPose, gesture: Gesture | undefined) {
     const { fall, dash, slide, air, landing, bank, ground, speed, motion, gait, stride, bob, pivot } =
@@ -714,7 +715,8 @@ class HeroRig {
       0,
       hipShift * stanceWeight,
     );
-    this.posture.hipY = hipY;
+    if (action.riding) hips[7] = mix(hips[7], 0.914 / this.height, action.riding);
+    this.posture.hipY = hips[7];
     return hips;
   }
   private chest(id: number, t: number, a: Outfit, action: ActionPose, gesture: Gesture | undefined, hips: M) {
@@ -923,7 +925,9 @@ class HeroRig {
     const tucked = this.steps.curl
       ? lerp(ankle, [side * 0.141, hip[1] - 0.323, -0.097], this.steps.curl)
       : ankle;
-    return this.foot(action, stage, side, hip, tucked, foot, lift, tuck, hipTurn);
+    const stirrup: V = [(side * 0.415) / width, hip[1] - 0.637 / this.height, 0.154];
+    const resting = action.riding ? lerp(tucked, stirrup, action.riding) : tucked;
+    return this.foot(action, stage, side, hip, resting, foot, lift, tuck, hipTurn);
   }
   private foot(
     action: ActionPose,
@@ -944,7 +948,7 @@ class HeroRig {
     const worldYaw = Math.atan2(root[2], root[10]) + footYaw;
     let terrainPitch = 0,
       terrainRoll = 0;
-    const planted = !action.jump && !fall && !this.steps.curl;
+    const planted = !action.jump && !fall && !this.steps.curl && !action.riding;
     if (action.surface && planted) {
       const step = at(base, ankle);
       const support = (f: number, d: number) => {
@@ -959,7 +963,13 @@ class HeroRig {
       terrainRoll = clamp(Math.atan2(support(0.035, 0.045) - support(0.035, -0.045), 0.09), -0.28, 0.28);
       ankle[1] += back + dy * (0.055 / 0.204) + abs(dy) * 0.089;
     }
-    const knee = joint(hip, ankle, [sin(pivot) + side * 0.267, 0, cos(pivot)], 0.432, 0.421);
+    const knee = joint(
+      hip,
+      ankle,
+      [sin(pivot) + side * (0.267 + (action.riding ?? 0) * 0.62), 0, cos(pivot)],
+      0.432,
+      0.421,
+    );
     this.set(l ? J.thighL : J.thighR, trouserLeg(hip, knee));
     this.set(l ? J.shinL : J.shinR, segment(knee, ankle));
     const socket = l ? J.footL : J.footR;
@@ -1045,7 +1055,7 @@ class HeroRig {
       grip[7] = hand[1];
       grip[11] = hand[2];
       this.set(l ? J.handL : J.handR, grip);
-    } else if (handPose === 'free' && !cheer)
+    } else if (l && handPose === 'free' && !cheer)
       this.set(J.handL, T(...hand, -0.038, 0.947 + 0.054 * sin(t * 1.78), 0.171));
     else this.set(l ? J.handL : J.handR, T(...hand, side * 0.174, -0.113));
   }
@@ -1194,7 +1204,10 @@ class Hands {
     const shoulderSpan = id === ClassId.Vanguard ? 0.228 : id === ClassId.Alchemist ? 0.223 : 0.192;
     if (action.battle && (ranged || (cut && !cut.secondary))) fitGrip(pose.weapon, left, right, shoulderSpan);
     if (!action.battle && idle === 1 && weapon === WeaponId.Staff) left = sum(left, [-0.021, 0.067, 0.042]);
-    if (handsDown) {
+    if (action.riding) {
+      right = [0.151, 0.007, 0.41];
+      left = [-0.151, 0.007, 0.41];
+    } else if (handsDown) {
       right = [0.273, -0.231, 0.287];
       left = [-0.345, -0.25, 0.285];
     } else if (raiseHand) {
@@ -1212,7 +1225,7 @@ class Hands {
     }
     this.left = left;
     this.right = right;
-    this.handPose = handPose;
+    this.handPose = action.riding ? 'grip' : handPose;
     this.bowInLeft = bowInLeft;
     this.shoulderSpan = shoulderSpan;
   }

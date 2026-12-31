@@ -37,13 +37,19 @@ Voice starts off. Press **P**, open **Party & friends → Voice** and choose **E
 
 [soundtrack.ts](../apps/client/play/soundtrack.ts) selects the layers. The music shares a 40-second clock. Fire and breeze run on 25-second loops. The client fetches layers on demand, seeks late arrivals to the current position and fades them in. A failed layer retries after 30 seconds if still needed.
 
-[lines.ts](../apps/client/play/lines.ts) lists reviewed recordings. Hero calls cover wave start, objective danger, revival, boss introduction, victory and defeat. A new line supersedes the old one, including a pending download. The [resident conversation](../apps/client/ui/residents.tsx) starts with the greeting, switches to the selected reply and stops speech on exit. The text remains available if a clip fails to load. Vesper has eight greetings and two replies. One greeting is selected per conversation, using the same index for speech and text. The seal, crack and outcome cues use the effects mixer. Skipping and reduced motion play the outcome without waiting for intermediate stages.
+[lines.ts](../apps/client/play/lines.ts) lists reviewed recordings. Hero calls cover wave start, objective danger, revival, boss introduction, victory and defeat. A new line supersedes the old one, including a pending download. The [resident conversation](../apps/client/ui/residents.tsx) starts with the greeting, switches to the selected reply and stops speech on exit. The text remains available if a clip fails to load. Vesper has eight greetings and two replies. Rowan’s greeting and two replies use the same dialogue controls. One greeting is selected per conversation, using the same index for speech and text. The seal, crack and outcome cues use the effects mixer. Skipping and reduced motion play the outcome without waiting for intermediate stages.
 
 [audioEffects.ts](../apps/client/play/audioEffects.ts) synthesizes general effects, pans sources relative to the listener and adds a stronger room reflection inside headquarters. Footfalls follow distance and ground material. [movementSound.ts](../apps/client/play/movementSound.ts) plays the player's own steps, jumps, landings, slides and dodges from the predicted hero on the frame it is drawn. Teammates use the replicated effects, so `soundFor` leaves out the listener's own copies. [courtyardSound.ts](../apps/client/play/courtyardSound.ts) places hammer strikes, ripples, wingbeats, applause and footsteps at their sources. Conversations and reduced motion suppress those courtyard events.
+
+In the Open World, your mount’s [stride](../apps/client/render/actors/mountStride.ts) sets the rhythm of hoofbeats. A pair of hooves touching down together makes one sound. Listen for a splash when riding into a Wetlands ford and the sound of boards when crossing a wooden bridge above it. The [riding test](../tests/art-riding.test.ts) compares the timing of local cues with visible prints. The [entrance cues](../apps/client/play/terrainSound.ts) play the nearest moving door, gate or winch. Approaching a gate that is already open stays quiet. The [surface test](../tests/client.frontier-steps.test.ts) covers both heights and the entrance changes.
 
 ### Moving terrain
 
 [Terrain cues](../apps/client/play/terrainSound.ts) compare confirmed changes to play nearby machinery, rock, ice and water sounds. The gate winch, chain and lift latch follow separate stages. A new scene or a discontinuity resets the baseline so joining a room does not replay earlier changes. These sounds use [the effects bank](../apps/client/play/audioEffects.ts) and the existing effects controls. Check the lever from both banks and test a reconnect near an operating lift. [Terrain feedback tests](../tests/terrain-feedback.test.ts) cover cue selection and replay suppression.
+
+### Village markets
+
+[Village sounds](../apps/client/play/villageSound.ts) follow the [workbenches](../apps/client/render/world/villageBench.ts) in the Open World. Move from the lotus bowls to the mill wheel to hear the paddles take over. Each market plays a brief sound every four to nine seconds while you stand nearby. These original synthesized effects share the **Sound effects** control. Nearby battles, a moving gate and reduced motion take precedence. Check [the village sound tests](../tests/client.village-sound.test.ts) for distance, panning and quiet arrivals.
 
 ## From trigger to impact
 
@@ -65,7 +71,7 @@ Mute, zero master or effects volume and a hidden page release the scenery loop. 
 | Material                               | Source record                                                                                                                                                                                                                  | Published files                               |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
 | 13 music layers and two ambience loops | [score.json](../assets/score.json) stores the Sound generation prompts and source filenames.                                                                                                                                   | [public/audio](../apps/client/public/audio)   |
-| 24 hero calls and 46 resident lines    | [voices.json](../assets/voices.json) records speakers, text and cue boundaries for the original dry Sound recordings.                                                                                                          | [public/voices](../apps/client/public/voices) |
+| 24 hero calls and 49 resident lines    | [voices.json](../assets/voices.json) records speakers, text and cue boundaries for the original dry Sound recordings.                                                                                                          | [public/voices](../apps/client/public/voices) |
 | Combat and world effects               | Original procedural synthesis in [transient.ts](../apps/client/play/transient.ts), [weaponTimbres.ts](../apps/client/play/weaponTimbres.ts), [contactTimbres.ts](../apps/client/play/contactTimbres.ts) and `audioEffects.ts`. | Included in the client and worker bundles.    |
 
 The public MP3s are sufficient to build and validate the game. Keep source WAVs and companion files in the ignored `.data/audio` and `.data/voices` directories. Only run an export when replacing published assets. The score exporter rewrites every loop. The voice exporter accepts speaker IDs to limit the scope.
@@ -95,6 +101,7 @@ Run the focused checks from the repository root.
 ```sh
 npm run check:audio
 node --import tsx --test tests/client.audio.test.ts tests/client.weaponsound.test.ts
+node --import tsx --test tests/client.village-sound.test.ts
 ```
 
 The asset checks decode the published audio, measure duration and levels, check quiet runs in loops and compare dialogue cues with the scripts. The tests cover the published file lists, score transitions, panning, surface sounds, all 15 weapon families, delayed acknowledgements, impact grouping and waveform limits. See [Code quality](CodeQuality.md) for the full suite and browser prerequisites.

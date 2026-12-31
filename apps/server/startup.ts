@@ -15,7 +15,8 @@ import { registerAuth } from './auth';
 import { audit, economy } from './observability/economy';
 import { exporter } from './observability/exporter';
 import { measure } from './observability/measurements';
-import { content, port, allowed, prod, databaseUrl, redisUrl } from './config';
+import { FrontierHost } from './frontier';
+import { openWorld, content, port, allowed, prod, databaseUrl, redisUrl } from './config';
 import { registerGame } from './rooms';
 import { active, type Service } from './registry';
 import { registerHealth } from './health';
@@ -82,6 +83,7 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
       if (!allowed(req.headers.get('origin'))) return new Response('Untrusted origin', { status: 403 });
     },
   });
+  let frontier: FrontierHost | undefined;
   let accepting = false;
   onClose(async () => {
     state.stopping = state.draining = true;
@@ -94,6 +96,9 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
         transport.shutdown();
       },
       () => app.close(),
+      async () => {
+        await frontier?.close();
+      },
       () => settlements.close(),
       () => playtime.close(),
       async () => {
@@ -120,7 +125,9 @@ export async function start(onClose: (cleanup: () => Promise<void>) => void, sig
   signal.throwIfAborted();
   new Server({ transport, greet: false, gracefullyShutdown: false });
 
+  if (openWorld) frontier = await FrontierHost.open(store);
   const game: Service = {
+    frontier,
     store,
     settlements,
     playtime,

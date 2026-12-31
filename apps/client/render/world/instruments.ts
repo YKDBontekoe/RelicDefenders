@@ -371,6 +371,13 @@ function wrench(s: Sculpt, trim: number) {
 export function props(s: Sculpt, id: number, dye: number, trim: number) {
   s.bind(handwork.main, () => {
     switch (id) {
+      case FacilityId.Outskirts:
+        s.cylinder([0, 0.041, 0], 0.085, 0.032, trim, Mat.Brass, 16);
+        s.cylinder([0, 0.061, 0], 0.074, 0.014, dye, Mat.Paint, 16);
+        s.hoop([0, 0.073, 0], 0.078, 0.006, trim, Mat.Brass, 16);
+        for (let i = 0; i < 8; i++)
+          s.group(T(0, 0.07, 0, (i * PI) / 4), () => s.box([0, 0, 0.061], [0.005, 0.005, 0.015], vellum));
+        break;
       case FacilityId.GreatHall:
         dispatch(s, trim);
         break;
@@ -441,8 +448,16 @@ export function props(s: Sculpt, id: number, dye: number, trim: number) {
         break;
     }
   });
+  movingProps(s, id, trim);
+}
+function movingProps(s: Sculpt, id: number, trim: number) {
   s.bind(handwork.moving, () => {
     switch (id) {
+      case FacilityId.Outskirts:
+        s.rod([0, 0.065, 0], [0, 0.065, 0.068], 0.013, 0xf76231, Mat.Light, 0.001);
+        s.rod([0, 0.065, 0], [0, 0.065, -0.062], 0.013, cream, Mat.Paint, 0.001);
+        s.cylinder([0, 0.072, 0], 0.011, 0.012, trim, Mat.Brass);
+        break;
       case FacilityId.ArcaneLibrary:
         leaf(s);
         break;

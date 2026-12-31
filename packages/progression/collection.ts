@@ -180,6 +180,10 @@ export function discover(p: Profile, category: Discovery['category'], id: number
   const key = category + '-' + id;
   if (!p.discovered.includes(key) && codex.some((c) => c.id === key)) p.discovered.push(key);
 }
+/** Boss spoils must have been secured in this realm before its effigy can be exhibited. */
+export function hasBossTrophy(p: Pick<Profile, 'discovered'>, boss: number) {
+  return Number.isInteger(boss) && !!maps[boss] && p.discovered.includes('Bosses-' + boss);
+}
 /** Grants a cosmetic once and records its codex discovery when one exists. */
 export function unlockSkin(p: Profile, index: number) {
   if (!p.cosmetics.includes(index)) p.cosmetics.push(index);

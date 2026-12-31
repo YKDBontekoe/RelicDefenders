@@ -165,7 +165,7 @@ export function hurtTower(a: Arena, t: Structure, damage: number, attacker?: Ene
   }
   // Use the rounded loss for both branches. A sliver rounded away still
   // breaks the defense and must return its DU and trigger a decoy blast.
-  const loss = Math.ceil(damage * coreFury(a.config.difficulty, t, attacker));
+  const loss = Math.ceil(damage * coreFury(a.config.difficulty, t, attacker) * (a.frontier?.damage ?? 1));
   if (t.twist?.id === TwistId.Grudge) t.tally = (t.tally ?? 0) + loss;
   if (v.hp <= loss) breakTower(a, t);
   else v.hp -= loss;
@@ -183,7 +183,7 @@ export function hostileArea(
   freeze = false,
 ) {
   a.fx(freeze ? 'freeze' : 'explosion', p, radius, 15, { hostile: true, element: freeze ? 2 : 1 });
-  hostileTargets(a, (q, padding) => close(p, q, radius + padding), p, damage, source, freeze);
+  hostileTargets(a, (q, padding) => close(p, q, radius + padding), p, damage, source, freeze, radius);
 }
 /** Sweep a boss beam once per target. The end blast owns the overlapping
  * volume, so grouping up cannot turn one attack into eight copies of it. */
@@ -216,13 +216,19 @@ function hostileTargets(
   damage: number,
   source?: EnemyState,
   freeze = false,
+  radius?: number,
 ) {
   for (const m of a.members.values())
     if (inside(m.view, 0.45)) {
       hurt(a, m, damage, source?.view ?? origin);
       if (freeze && m.view.dodgeTicks <= 0) m.slow = Math.max(70, m.slow);
     }
-  for (const t of a.structures) if (inside(t.view, 0.65)) hurtTower(a, t, damage * 1.35, source);
+  const towers = radius != null && a.frontier ? a.frontier.allies(origin, radius + 0.65) : a.structures;
+  for (const t of towers) if (inside(t.view, 0.65)) hurtTower(a, t, damage * 1.35, source);
+  if (a.frontier?.injury) {
+    a.frontier.injury(inside, damage, origin, radius);
+    return;
+  }
   for (const o of a.world.objectives)
     if (inside(o, 1.25)) {
       if (damage > 0) a.coreDamaged = true;
@@ -377,7 +383,7 @@ function mourn(a: Arena, e: EnemyState, attack: Attack) {
 function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boolean) {
   const m = attack.owner,
     v = e.view;
-  if (a.training && v.kind === EnemyId.TrainingDummy) {
+  if (v.kind === EnemyId.TrainingDummy) {
     v.hp = v.maxHp;
     return;
   }
@@ -411,7 +417,7 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
   petReactions.kill(a, m, e);
   creditKill(a, e, attack);
   if (!inPlay(m)) return;
-  if (m.view.state === 'down') revive(a, m, m);
+  if (!a.frontier && m.view.state === 'down') revive(a, m, m);
   if (active(m).classId === ClassId.Reaper) {
     grantResource(m, 9);
     heal(a, m, m, 7);
@@ -483,11 +489,11 @@ export function shoveBack(a: Arena, e: EnemyState, metres: number) {
   e.resist = twistRules.resist * HZ;
   return true;
 }
-/** Move a foe back along its road without checking resistance. Return false without a road. */
-export function retreat(a: Arena, e: EnemyState, metres: number) {
+/** Follow the road backwards. On open ground an unsteered shove reverses the foe's facing. */
+export function retreat(a: Arena, e: EnemyState, metres: number, heading?: number) {
   const v = e.view,
     lane = a.scene.lanes[v.lane];
-  if (!lane) return false;
+  if (!lane) return !!a.frontier && a.nav.push(v, heading ?? v.yaw + Math.PI, metres);
   let left = metres;
   let next = Math.min(e.waypoint, lane.length - 1);
   while (left > 0.05 && next > 0) {
@@ -798,7 +804,7 @@ function contactEffects(
       weak,
       broken: (part && !v.part) || (shield && !v.shield),
       interrupt: !!trace?.parry || (casting && !v.tell),
-      lethal: lethal && !(a.training && v.kind === EnemyId.TrainingDummy),
+      lethal: lethal && v.kind !== EnemyId.TrainingDummy,
     });
     if (spark) spark.impact = impact;
     if (lethal) kill(a, attack, e, impact, crit);
@@ -871,6 +877,7 @@ function applyDamage(
   }
   if (!amount) return 0;
   v.hp -= amount;
+  a.frontier?.engaged?.(m, e);
   v.hit = 5;
   record(a, attack, e, amount, crit, uncapped);
   if (weak && active(m).classId === ClassId.Huntress) grantResource(m, 6);

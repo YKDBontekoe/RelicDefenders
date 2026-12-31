@@ -10,6 +10,8 @@ import type { Loot, Report } from './grants';
  * second and angles radians. Preserve held flags across steps to detect new presses.
  */
 export interface Body extends Point {
+  /** Mounted movement uses the same fixed-step predictor. */
+  riding?: number;
   yaw: number;
   pitch: number;
   vx: number;
@@ -128,6 +130,8 @@ export interface PetPost extends Point {
  * Placement yaw and live aim use radians. `spent` tracks mana for the sale refund.
  */
 export interface Tower extends Point {
+  /** Stable estate component reference, unique within this claim. */
+  component?: number;
   id: number;
   owner: string;
   /** Stored only after the builder leaves the roster. */
@@ -253,6 +257,8 @@ export interface Effect extends Point {
   /** Enemy id and compact contact details on confirmed hit sparks and deaths. */
   victim?: number;
   impact?: number;
+  /** Confirmed castle destruction. Debris and sound use the material, never the translated label. */
+  rubble?: 'timber' | 'stone' | 'metal';
   cueKind?: CueKind;
   text?: string;
 }
@@ -327,6 +333,7 @@ export interface Visit {
  * without mutating earlier render samples.
  */
 export interface Snapshot {
+  frontier?: import('./frontier/views').FrontierView;
   previousMaps?: { map: number; state: number; heat: number[] }[];
   activity?: number;
   /** Route through the current region. Present only on an Expedition. */
@@ -393,6 +400,7 @@ export interface DefenseProfile {
  * holds unbanked rolls. `banked` is a bounded list, so read `secured` for cumulative totals.
  */
 export interface PrivateState {
+  frontier?: import('./frontier/views').FrontierPocket;
   /** Authoritative totals. Unlike client receipts, these survive a socket reconnect. */
   secured?: {
     xp: number;

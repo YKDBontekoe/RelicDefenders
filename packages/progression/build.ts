@@ -258,3 +258,21 @@ export function restoreLoadout(p: Profile, h: Hero, loadout: Loadout) {
   loadout.gear.forEach((id, slot) => setEquipment(p, h, slot, id));
   assignPet(p, h, loadout.pet);
 }
+
+/** Resolve permanent defenses from an owned hero, including unlocked tools outside the deck.
+ * An unequipped tool cannot borrow another tool's relic. */
+export function castleTool(profile: Profile, heroId: string, kind: number) {
+  const hero = profile.heroes.find((h) => h.id === heroId);
+  requireRule(
+    hero && unlocked(hero, 'defense', kind),
+    'Recruit or unlock the source hero and defense first.',
+  );
+  const source = buildHero(profile, hero);
+  let tool = source.defenses.find((t) => t.id === kind);
+  if (!tool) {
+    const gear = hero.gear.slice();
+    gear[12] = null;
+    tool = buildHero(profile, { ...hero, defenses: [kind, ...hero.defenses.slice(1)], gear }).defenses[0];
+  }
+  return { source, tool };
+}

@@ -19,6 +19,8 @@ if (!countdown.success) throw Error('Set READY_COUNTDOWN_SECONDS to a whole numb
 export const readySeconds = countdown.data;
 /** Enable public-host security requirements only for the production Node environment. */
 export const prod = env.NODE_ENV === 'production';
+/** Opt in on public hosts after capacity and recovery checks. Local development defaults on. */
+export const openWorld = env.OPEN_WORLD === '1' || (!prod && env.OPEN_WORLD !== '0');
 /** Serve the client distribution instead of Vite. Local integration tests can use built files without public credentials. */
 export const built = prod || process.argv.includes('--production');
 /** Canonical origin for cookies, WebAuthn and room connections. Public hosts require HTTPS without a path. */

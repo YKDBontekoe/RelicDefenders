@@ -12,7 +12,7 @@ Missions bring enemies through ground portals and high gates, down staircases an
 
 The server resolves hits, validates placement, settles individual rewards and saves progress in PostgreSQL. The browser renders the 3D world, predicts movement at display refresh, and mixes audio. This build requires WebGPU.
 
-Follow the [extension recipes](docs/Extending.md), explore the [browser client](docs/Client.md), follow a [simulation tick](docs/Simulation.md) or trace a [saved reward](docs/Persistence.md). See the [glossary and design decisions](docs/Glossary.md), [CI guide](docs/CI.md), [golden test guide](docs/Golden.md), [security review checklist](docs/Security.md) and [private reporting guidance](SECURITY.md).
+Follow the [extension recipes](docs/Extending.md), explore the [browser client](docs/Client.md), explore [Open world and Castle Defense](docs/Frontier.md), follow a [simulation tick](docs/Simulation.md) or trace a [saved reward](docs/Persistence.md). See the [glossary and design decisions](docs/Glossary.md), [CI guide](docs/CI.md), [golden test guide](docs/Golden.md), [security review checklist](docs/Security.md) and [private reporting guidance](SECURITY.md).
 
 ## Local game
 
@@ -45,6 +45,16 @@ The forge and marketplace are run by **Brann Copperhand** and **Mira Goldleaf**.
 ![Conversing with Brann Copperhand at his workshop](docs/images/workshop.jpg)
 
 </details>
+
+## Open World and Castle Defense
+
+In Eternal, open **Headquarters → Residents & rooms → Outskirts**. Visit Rowan, talk to him and choose **Enter Open World**. From the Greenvale crossroads, follow the sign to Hearthcross for a village quest or ride out to find a plot. Press **M** to mount or dismount and **B** on foot to preview your first castle core.
+
+Your castle stays in the world while you are away. Start a siege at the core when you are ready. Other players can defend it with you. **Cash out after a wave to secure rewards. Losing the core destroys your castle and all unclaimed spoils.** Saved designs survive.
+
+Read [the player guide](docs/Players.md#the-outskirts) for builders, travel and siege controls or [the local playthroughs](docs/Frontier.md#local-playthroughs) for reproducible examples.
+
+![A staged view of the buildable gatehouse, watchtowers and rooftop defenses in Greenvale](docs/images/open-world-castle.png)
 
 ## First defense
 

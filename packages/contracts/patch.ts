@@ -87,6 +87,7 @@ function enemyEdits(before: Enemy[], after: Enemy[]) {
   for (let i = 0; i < after.length; i++) {
     const old = before[reuse ? reuse[i] : i],
       current = after[i];
+    if (old === current) continue;
     if (!old) {
       (edit.set ??= {})[i] = current;
       continue;

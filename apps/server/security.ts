@@ -47,6 +47,7 @@ export function acceptsOrigin(
 // The transport also enforces a combined 100 messages per second.
 const budgets = {
   i: 90,
+  frontier: 5,
   a: 30,
   resync: 5,
   propose: 8,

@@ -34,7 +34,7 @@ import { causeway } from '../apps/client/render/world/crossings';
 import { showCamp } from '../apps/client/render/core/menus';
 import { staff, eyeHeight } from '../apps/client/render/actors/portraits';
 import { staffModel } from '../apps/client/render/actors/uniforms';
-import { routine, staffPose } from '../apps/client/render/world/people';
+import { attendant, routine, staffPose } from '../apps/client/render/world/people';
 import { heroModel, J } from '../apps/client/render/actors/costumes';
 import { actor } from '../apps/client/render/actors/actors';
 import { tracer } from '../apps/client/render/core/effects';
@@ -51,7 +51,7 @@ import {
   steps,
   walkSurface,
 } from '../apps/client/render/actors/locomotion';
-import type { Stage } from '../apps/client/render/core/pipeline';
+import { DAY, type Stage } from '../apps/client/render/core/pipeline';
 import { defaultAppearance } from '../packages/progression/catalog';
 import { npcs, classes, maps } from '../packages/content';
 import { combatState, target } from './client.fixture';
@@ -126,6 +126,33 @@ await test('Reference and Meshopt Heartstones have equal attributes, pivots, val
     vertices += positions.length / 3;
   }
   assert.deepEqual(catalog.geometry, { triangles, vertices, parts: relicParts.length });
+});
+await test('the resident is fully dressed on arrival and through the first and last frames of conversation', () => {
+  const camera = new Director();
+  camera.layout = layout(10);
+  const env = { camera, time: 2, dt: 1 / 60, resolution: 1, mood: DAY, low: true };
+  for (const { id } of staff) {
+    const worker = camera.layout.npcs[id],
+      place = camera.layout.visits[id];
+    camera.eye = [worker.x, worker.y + 2, worker.z + 7];
+    function appearance(speaker: number, blend: number, visitor?: V) {
+      camera.speaker = speaker;
+      camera.dialogueBlend = blend;
+      let result: { detail: number; deferred: boolean } | undefined;
+      const stage: Stage = {
+        light() {},
+        draw(key, _model, _root, _tint, _alpha, _layer, _joints, detail = 1, upgrade) {
+          if (key === 'stewards/' + id) result = { detail, deferred: !!upgrade };
+        },
+      };
+      attendant(stage, camera, env, id, false, visitor);
+      return result;
+    }
+    const immediate = { detail: 1, deferred: false };
+    assert.deepEqual(appearance(-1, 0), { detail: 1, deferred: true });
+    assert.deepEqual(appearance(-1, 0, [place.x, place.y, place.z]), immediate);
+    for (const k of [0.01, 0.45, 1, 0.04]) assert.deepEqual(appearance(id, k), immediate);
+  }
 });
 await test('Hero and steward vertex streams contain complete finite poses', () => {
   const scene = layout(10);
@@ -459,7 +486,7 @@ await test('The entrance lens holds the boss above the caption and immediately r
     }
   }
 });
-await test('Approach all thirteen artisans on either shoulder and frame their eyes in conversation', () => {
+await test('Approach all fourteen artisans on either shoulder and frame their eyes in conversation', () => {
   const snapshot = combatState(),
     fort = layout(10);
   snapshot.map = 10;

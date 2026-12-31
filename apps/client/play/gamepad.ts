@@ -1,3 +1,6 @@
+import { construction } from './frontier';
+import { reviewOrder, scouting, switchOption } from './fieldActions';
+import { fieldShortcut } from './fieldPad';
 import { recovering } from '../recovery';
 import { clamp } from '../../../packages/sim/move';
 import {
@@ -56,9 +59,21 @@ function controllerLayer() {
   if (routeView.peek()) return 'route';
   if (wheelOpen.peek()) return 'wheel';
   if (training.peek()) return 'training';
-  if (mapView.peek()) return 'map';
-  if (localPlayer(snap.peek())?.state === 'extracted') return 'extracted';
-  if (building.peek() || decor.peek()) return 'placement';
+  if (mapView.peek()) return snap.peek()?.frontier ? 'atlas' : 'map';
+  return playLayer();
+}
+function playLayer() {
+  const s = snap.peek();
+  const p = localPlayer(s);
+  if (p?.state === 'extracted') return 'extracted';
+  if (building.peek() || decor.peek() || construction.peek()) return 'placement';
+  // Gate held buttons at both ends of a break. A trigger held in combat
+  // cannot arm the next wave or start firing when the break ends.
+  const active = pocket.peek()?.frontier?.active;
+  if (active && !reviewOrder.peek()) {
+    const b = s?.frontier?.assaults.find((q) => q.id === active);
+    if (b && !b.combat && b.owner === p?.id) return 'interval';
+  }
   return 'play';
 }
 export function gamepadFrame(dt: number) {
@@ -88,7 +103,7 @@ export function gamepadFrame(dt: number) {
     if (original) holds.delete(original);
     padHeld.delete(i);
   }
-  if (pauseShortcut && ['play', 'wheel', 'map', 'placement'].includes(layer)) {
+  if (pauseShortcut && ['play', 'interval', 'wheel', 'map', 'placement'].includes(layer)) {
     wheelOpen.value = false;
     go('pause');
     return;
@@ -100,7 +115,7 @@ export function gamepadFrame(dt: number) {
 
   if (layer === 'wheel') return wheelFrame(pad);
   if (layer === 'map') return mapControls(pad, dt);
-  if (layer !== 'play' && layer !== 'placement') {
+  if (layer !== 'play' && layer !== 'placement' && layer !== 'interval') {
     navigatePad(pad, cancel, dt);
     return;
   }
@@ -164,12 +179,47 @@ function mapControls(pad: Pad, dt: number) {
   if (placeMode && pressed.includes(6)) rotate(1);
   navigatePad(pad, cancel, dt, true);
 }
-function playControls({ axes, pressed }: Pad, layer: string, dt: number) {
+function fieldControls(i: number, held: readonly boolean[], interval: boolean) {
+  if (reviewOrder.peek() || scouting.peek()) {
+    if (i === 1) {
+      cancel();
+      return true;
+    }
+    if (i === 0) {
+      down('ready');
+      return true;
+    }
+    if (i === 2) {
+      down('target');
+      return true;
+    }
+    if (i === 4 || i === 5) {
+      down(i === 4 ? 'skill1' : 'skill2');
+      return true;
+    }
+    return false;
+  }
+  const active = pocket.peek()?.frontier?.active;
+  if (active && (i === 4 || i === 5) && localPlayer()?.state === 'dead') {
+    down(i === 4 ? 'skill1' : 'skill2');
+    return true;
+  }
+  const shortcut = fieldShortcut(i, held, interval, settings.peek().pad.indexOf('ready'));
+  if (shortcut === 'modifier') return true;
+  if (shortcut === 'advance') {
+    down('rotate');
+    return true;
+  }
+  return shortcut === 'next' && switchOption(1);
+}
+function playControls({ axes, pressed, held }: Pad, layer: string, dt: number) {
   const keys = settings.peek().pad;
   device.xAxis = axes[0];
   device.zAxis = -axes[1];
   if (axes[2] || axes[3]) look(axes[2] * dt * 0.0026, axes[3] * dt * 0.0026);
   for (const i of pressed) {
+    if (layer !== 'placement' && snap.peek()?.frontier && fieldControls(i, held, layer === 'interval'))
+      continue;
     if (layer === 'placement') {
       if (i === 1) {
         cancel();
@@ -183,7 +233,25 @@ function playControls({ axes, pressed }: Pad, layer: string, dt: number) {
         down('fire');
         continue;
       }
-      if (placementButtons.includes(i)) {
+      if (construction.peek()) {
+        const key = (
+          {
+            0: 'ready',
+            2: 'snap',
+            3: 'three',
+            4: 'skill1',
+            5: 'skill2',
+            12: 'two',
+            13: 'one',
+            14: 'reload',
+            15: 'target',
+          } as Record<number, import('../settings').Binding>
+        )[i];
+        if (key) {
+          down(key);
+          continue;
+        }
+      } else if (placementButtons.includes(i)) {
         slot(placementButtons.indexOf(i));
         continue;
       }

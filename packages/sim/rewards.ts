@@ -11,6 +11,7 @@ import {
   senseEffects,
   waveGold,
 } from '../progression/economy';
+export { crownShards };
 import { clearPrompt } from './cues';
 import { feedCores, rollCore, rollUnique, rollWaveCore, shatterCore, surviveWave, takeCore } from './cores';
 import { assault } from '../content/assault';
@@ -45,7 +46,9 @@ export function rollLoot(
   purpose = 'fixture',
   event?: number,
   index = 0,
-  tags: Pick<Loot, 'source' | 'minimum' | 'grade'> = { source: boss >= 0 ? 'boss' : 'enemy' },
+  tags: Pick<Loot, 'source' | 'minimum' | 'grade'> & Partial<Pick<Loot, 'map'>> = {
+    source: boss >= 0 ? 'boss' : 'enemy',
+  },
 ): Loot {
   const serial = a.rewardId();
   const loot: Loot = {
@@ -53,7 +56,7 @@ export function rollLoot(
     id: dropId(a.config.runId, serial),
     seed: a.streams.equipment(purpose, m.view.id, event ?? serial, index),
     secondarySeed: a.streams.secondary(purpose, m.view.id, event ?? serial, index),
-    map: a.world.map,
+    map: tags.map ?? a.world.map,
     wave: a.world.wave,
     boss,
     bonus: a.rewardBonus + extra,
@@ -287,12 +290,18 @@ function grantMana(m: Member, mana: number, credit: number) {
 /** Kills grant team XP once. Only the credited source earns proficiency. */
 export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
   if (a.training) return;
-  const caster = attacker.owner;
-  caster.data.report.kills++;
+  attacker.owner.data.report.kills++;
   if (attacker.tower) {
     attacker.tower.view.kills++;
     if (!attacker.tower.view.temporary) defenseReport(attacker.tower).kills++;
   }
+  if (a.frontier) a.frontier.killed?.(e, attacker);
+  else creditMissionKill(a, e, attacker);
+}
+
+// The shared field and its sieges settle their own private rewards.
+function creditMissionKill(a: Arena, e: EnemyState, attacker: Attack) {
+  const caster = attacker.owner;
   const foe = e.view;
   const boss = foe.boss >= 0;
   const coord = (n: number) => Math.min(15, Math.max(0, Math.floor((n / a.scene.bounds + 1) * 8)));

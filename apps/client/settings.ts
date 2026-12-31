@@ -73,7 +73,7 @@ export const names: Partial<Record<Binding, string>> = {
   upgrade: 'Upgrade tower',
   target: 'Target priority',
   sell: 'Sell tower',
-  relocate: 'Move tower',
+  relocate: 'Move tower / ride in Open World',
   pet: 'Pet command',
   shoulder: 'Shoulder swap',
   ready: 'Ready / skip',

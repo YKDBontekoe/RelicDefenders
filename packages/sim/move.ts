@@ -1,7 +1,17 @@
+import { castleRules } from '../content/frontier/rules';
+import { elevation } from '../content/frontier/land';
 import type { Body, Input, Mobility, Snapshot, Stats } from './types';
 import type { Decoration } from '../progression/types';
 import { box, decorBoxes, defenseBox, mapProps } from '../content/props';
-import { waterAt, beneath, floorAt, type Layout, type Point, type Solid } from '../content/layout';
+import {
+  waterAt,
+  beneath,
+  floorAt,
+  bodyContact,
+  type Layout,
+  type Point,
+  type Solid,
+} from '../content/layout';
 
 /** Fixed simulation steps per second, shared by authoritative movement and client prediction. */
 export const HZ = 30;
@@ -48,6 +58,7 @@ export function bodyOf(b: Body): Body {
   return {
     ...{ x, y, z, yaw, pitch, vx, vy, vz, grounded, jumps },
     ...{ dodges, dodgeTicks, slideTicks, skillTicks, recharge, held },
+    ...(b.riding != null ? { riding: b.riding } : {}),
     ...(flip ? { flip: { ...flip } } : {}),
     ...(early ? { early: { ...early } } : {}),
   };
@@ -94,7 +105,7 @@ interface MovementObjects {
 /** Gather nearby boxes once for the whole sweep. Keep them out of the
  * terrain used for enemy routes, firing rays and construction anchors. */
 function movementSolids(scene: Layout, b: Body, travel: number, objects?: MovementObjects) {
-  let solids = scene.solids;
+  let solids = scene.spatial?.unique(b, travel + radius) ?? scene.solids;
   const add = (s: Solid) => {
     if (!beneath(s, b.x, b.z, travel + radius)) return;
     if (solids === scene.solids) solids = solids.slice();
@@ -107,13 +118,14 @@ function movementSolids(scene: Layout, b: Body, travel: number, objects?: Moveme
   // wall mount. Only nearby defenses need to resolve their ramp footing.
   const reach2 = (travel + radius + 2) ** 2;
   // Survival has no Heartstones. Training targets can be reset or destroyed.
-  for (const p of world?.objectives ?? scene.objectives)
+  for (const p of scene.land ? [] : (world?.objectives ?? scene.objectives))
     if (distance2(p, b) <= reach2) add(box(p, 1.87, 2.77));
   if (world) {
     if (scene.targets.length)
       for (const e of world.enemies)
         if (e.hp > 0 && !e.flying && distance2(e, b) <= reach2) add(box(e, 0.83, 1.8));
-    for (const t of world.towers) if (t.hp > 0 && distance2(t, b) <= reach2) add(defenseBox(scene, t));
+    if (!scene.land)
+      for (const t of world.towers) if (t.hp > 0 && distance2(t, b) <= reach2) add(defenseBox(scene, t));
   }
   return solids;
 }
@@ -132,6 +144,20 @@ function acrossSeam(b: Body, scene: Layout, next: Solid) {
       return true;
   }
   return false;
+}
+/** A short bank can drop below the deck base. Account only for that measured
+ * drop while stepping across the end, never the long side of a span. */
+function canStep(b: Body, s: Solid, top: number) {
+  // Two stacked oak floors are exactly one step. Match beneath() at metre-scale joins.
+  const limit = b.y + 0.48 + 1e-7;
+  if (top <= limit) return true;
+  const bank = s.banks;
+  if (!bank) return false;
+  const alongX = bank.axis === 'x';
+  const offset = b[bank.axis] - s[bank.axis];
+  if (Math.abs(offset) < (alongX ? s.w : s.d) / 2 - radius) return false;
+  if (alongX ? Math.abs(b.z - s.z) > s.d / 2 : Math.abs(b.x - s.x) > s.w / 2) return false;
+  return top <= limit + (offset < 0 ? bank.low : bank.high);
 }
 /** Resolve each horizontal axis separately so that glancing at a wall slides along it. */
 function translate(
@@ -155,9 +181,9 @@ function translate(
     b[axis] = Math.abs(delta) >= edge ? q[axis] + Math.sign(delta) * (edge + 0.0001) : start;
   }
   for (const s of solids) {
-    if (!beneath(s, b.x, b.z, radius) || s.y >= b.y + standing) continue;
+    if (!bodyContact(s, b.x, b.z, radius) || s.y >= b.y + standing) continue;
     const top = floorAt(s, b.x, b.z);
-    if (b.y + 0.01 >= top || (b.grounded && top <= b.y + 0.48)) continue;
+    if (b.y + 0.01 >= top || (b.grounded && canStep(b, s, top))) continue;
     if (b.grounded && top - b.y < 1 && acrossSeam(b, scene, s)) continue;
     const rise = top - b.y;
     if (mantle && rise <= 1.05 && b.vy > -5.6 && b.y + standing > s.y + 1) {
@@ -224,12 +250,12 @@ export function slideBody(
 function vertical(b: Body, scene: Layout, solids: Solid[], sweep = false) {
   const prev = b.y;
   let next = sweep ? prev : prev + b.vy / HZ;
-  let floor = 0;
+  let floor = scene.land ? elevation(scene.land.seed, b.x, b.z) : 0;
   for (const s of solids) {
-    if (!beneath(s, b.x, b.z, radius - 0.001)) continue;
+    if (!bodyContact(s, b.x, b.z, radius - 0.001)) continue;
     const top = floorAt(s, b.x, b.z);
     if (top > floor && acrossSeam(b, scene, s)) continue;
-    if (top <= prev + 0.025 || (b.grounded && top <= prev + (s.kind === 'ramp' ? 0.6 : 0.48)))
+    if (top <= prev + 0.025 || (b.grounded && (s.kind === 'ramp' ? top <= prev + 0.6 : canStep(b, s, top))))
       floor = Math.max(floor, top);
     else if (b.vy > 0 && prev + height <= s.y + 0.001 && next + height > s.y) {
       next = s.y - height;
@@ -350,6 +376,15 @@ function advance(b: Body, frame: Input, scene: Layout, objects?: MovementObjects
   if (b.slideTicks && grounded && b.grounded) slopeSlide(b, x, y, z, frame.x !== 0 || frame.z !== 0);
 }
 
+function recoverMovement(b: Body, stats: Stats) {
+  if (b.dodgeTicks > 0) b.dodgeTicks--;
+  if (b.slideTicks > 0) b.slideTicks--;
+  if (b.skillTicks > 0) b.skillTicks--;
+  if (b.dodges < 2 && --b.recharge <= 0) {
+    b.dodges++;
+    b.recharge = b.dodges === 2 ? 0 : Math.ceil(82 / clamp(1 + (stats.dodge || 0) / 100, 0.45, 3));
+  }
+}
 /**
  * Shared fixed step, exactly 1/30 second. World time stamps visual events only.
  * The server computes identical motion and checks weapons against the Rapier proxies.
@@ -368,24 +403,21 @@ export function move(
   const scale = 1 / Math.max(1, Math.hypot(frame.x, frame.z));
   const dx = (forward.z * frame.x + forward.x * frame.z) * scale;
   const dz = (forward.z * frame.z - forward.x * frame.x) * scale;
-  const active = frame.moveSkill && mobility.includes(frame.moveSkill) ? frame.moveSkill : undefined;
+  const mounted = scene.land != null && b.riding != null;
+  const active =
+    !mounted && frame.moveSkill && mobility.includes(frame.moveSkill) ? frame.moveSkill : undefined;
   const held = heldButtons(frame, active);
   const pressed = held & ~b.held;
   b.held = held;
-  if (b.dodgeTicks > 0) b.dodgeTicks--;
-  if (b.slideTicks > 0) b.slideTicks--;
-  if (b.skillTicks > 0) b.skillTicks--;
-  if (b.dodges < 2 && --b.recharge <= 0) {
-    b.dodges++;
-    b.recharge = b.dodges === 2 ? 0 : Math.ceil(82 / clamp(1 + (stats.dodge || 0) / 100, 0.45, 3));
-  }
-  const wanted = rememberPress(b, pressed);
-  if (wanted & 1 && (b.grounded || b.jumps < 2)) {
+  recoverMovement(b, stats);
+  const wanted = rememberPress(b, pressed) & (mounted ? 1 : 7);
+  if (wanted & 1 && (b.grounded || (!mounted && b.jumps < 2))) {
     takeOff(b, frame, stats, objects);
     delete b.early;
   }
   const wading = b.grounded && b.y < 0.23 && waterAt(scene, b.x, b.z);
   const speed =
+    (mounted ? castleRules.mountSpeed : 1) *
     (wading ? 0.62 : 1) *
     (frame.sprint ? 9.8 : frame.aim ? 4.6 : 6.7) *
     clamp(1 + (stats.move || 0) / 100, 0.2, 2.4);
@@ -426,7 +458,7 @@ export function move(
       for (let d = 1; d <= 23; d += 0.3) {
         const p = plus(b, aim, d);
         const surface = scene.solids.find(
-          (s) => beneath(s, p.x, p.z, 0.12) && p.y + 1.35 >= s.y && p.y + 1.35 < floorAt(s, p.x, p.z) + 1,
+          (s) => bodyContact(s, p.x, p.z, 0.12) && p.y + 1.35 >= s.y && p.y + 1.35 < floorAt(s, p.x, p.z) + 1,
         );
         if (!surface) continue;
         const rise = floorAt(surface, p.x, p.z) - b.y;
@@ -459,7 +491,9 @@ export function move(
   if (
     active === 'wallRun' &&
     !b.grounded &&
-    scene.solids.some((s) => beneath(s, b.x, b.z, 0.65) && s.y < b.y + height && floorAt(s, b.x, b.z) > b.y)
+    scene.solids.some(
+      (s) => bodyContact(s, b.x, b.z, 0.65) && s.y < b.y + height && floorAt(s, b.x, b.z) > b.y,
+    )
   ) {
     used = active;
     b.vy = Math.max(-0.1, b.vy);

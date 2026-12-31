@@ -1,0 +1,7 @@
+# Riding trials
+
+Six [village routes](../../packages/content/frontier/circuits.ts) give each stable a local challenge. The [server](../../packages/sim/frontier/circuits.ts) measures the rider at each gate after movement. Sessions own unfinished laps so reconnects cannot preserve a shortcut. Only the player's best finish on each course persists. First clears earn gold. The Starlight unicorn is cosmetic and uses the existing mount pace, collision and animation.
+
+[Mounted tests](../../tests/sim.frontier-circuits.test.ts) drive every gate with movement inputs and check the unlock, misses, timeouts, privacy, disconnection, faster times, duplicate rewards and the last turn around the Rimegate notice board. A [live Hearthcross guest](../../tests/frontier.chime.ts) also attempts a premature and a duplicate claim.
+
+A [market sign](../../packages/content/frontier/villageRoads.ts) offers directions in the saddle. The route leads to a market on foot or on horseback and grants no fast travel rights. [Sign checks](../../tests/client.frontier-markets.test.ts) cover the six destinations, direction prompts and distant map edges. The Bough Circuit view exposed a tree on the outer turn and an equally bright second gate. The [grove](../../apps/client/render/world/fieldGrove.ts) now leaves the village square clear. The [next turn](../../apps/client/render/world/courserGates.ts) has two pennants and the current gate has an illuminated arch. The [render test](../../tests/art-frontier.test.ts) checks both shapes, the final arch and the empty finish.

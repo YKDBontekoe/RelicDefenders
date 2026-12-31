@@ -7,13 +7,14 @@ import { defenses, twists } from '../../../packages/content';
 import { settings } from '../settings';
 import { scene } from './prediction';
 import { courtyardSound } from './courtyardSound';
+import { villageSound } from './villageSound';
 import { streetScene } from './street';
 import { heroLines, recorded } from './lines';
 import { Ensemble, soundtrack, transition } from './soundtrack';
 import { Foley, footfall, soundFor, spatial, type Cue } from './audioEffects';
 import { contactMix, shotMix, triggerMix } from './combatMix';
 import { MovementSound } from './movementSound';
-import { switchSounds } from './terrainSound';
+import { passageSound, switchSounds } from './terrainSound';
 import { reloadCue } from './weaponTimbres';
 import { RealmAmbience } from './realmAudio';
 import { menuRealms, type RealmEvent } from './realms';
@@ -205,6 +206,21 @@ function heroVoice(p: Player, line: number) {
   speak('hero' + (h.appearance?.voice ?? 0) + '-' + line);
 }
 
+function sceneryCues(sound: Foley, listener: Player, old: Snapshot, s: Snapshot) {
+  if (s.state !== old.state || (old.liftStep != null && s.liftStep == null)) {
+    for (const { cue, gain, pan, rate } of switchSounds(listener, old, s, scene(s)))
+      sound.play(cue, gain, pan, rate);
+  }
+  if (s.frontier && old.frontier) {
+    const door = passageSound(listener, old.frontier.holdings, s.frontier.holdings);
+    if (door) sound.play(door.cue, door.gain, door.pan, door.rate);
+    else if (!settings.peek().reducedMotion) {
+      const work = villageSound(listener, old, s);
+      if (work) sound.play(work.cue, work.gain, work.pan, work.rate);
+    }
+  }
+}
+
 /** Process each confirmed tick once. A keyframe on rejoin sets a baseline
  * instead of replaying the room's existing effects and private loot. */
 class Listener {
@@ -258,10 +274,7 @@ class Listener {
       this.voiced = s.tick;
       heroVoice(listener, index);
     };
-    if (sound && (s.state !== old.state || (old.liftStep != null && s.liftStep == null))) {
-      for (const { cue, gain, pan, rate } of switchSounds(listener, old, s, scene(s)))
-        play(cue, gain, pan, rate);
-    }
+    if (sound) sceneryCues(sound, listener, old, s);
     if (s.phase !== old.phase) {
       if (s.phase === 'combat') say(0);
       if (s.phase === 'victory') say(4);

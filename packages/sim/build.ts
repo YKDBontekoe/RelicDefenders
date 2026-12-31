@@ -1,11 +1,12 @@
+import { improvePrice } from '../content/defenses';
 import { ClassId, ModeId } from '../content/ids';
 import { inField } from '../content/footprint';
 import { decorBoxes, defenseBox, mapProps } from '../content/props';
 import type { Decoration } from '../progression/types';
-import { defenses, modes, type Surface } from '../content';
+import { defenses, modes, twistScale, type FittedTwist, type Surface } from '../content';
 import { waterAt, beneath, floorAt, layout, type Layout, type Point, type Solid } from '../content/layout';
 import { clamp, dist2, distance2 } from './move';
-import type { Player, Snapshot, Tower } from './types';
+import type { Player, Snapshot, Tower, Stats } from './types';
 
 /**
  * Proposed mount in metres with yaw in radians. A relocation uses the existing tower’s kind instead
@@ -73,7 +74,7 @@ export const buildPrice = (kind: number, discount = 0) =>
   Math.max(1, Math.ceil(defenses[kind].cost * clamp(1 - discount / 100, 0.35, 1.8)));
 /** Quote the next upgrade in mana using the current tier. The caller enforces the tier limit. */
 export function improveCost(tower: Tower) {
-  return Math.ceil(defenses[tower.kind].cost * (0.42 + 0.18 * tower.tier));
+  return improvePrice(tower.kind, tower.tier);
 }
 /**
  * A wave can only be held for a lone defender. Daily times are compared between players, so nobody
@@ -83,6 +84,7 @@ export function canPause(view: Pick<Snapshot, 'phase' | 'config' | 'players'>) {
   return (
     view.phase === 'combat' &&
     view.config.mode !== ModeId.DailyChallenge &&
+    view.config.mode !== ModeId.Frontier &&
     view.players.filter((p) => p.connected && p.state !== 'extracted').length === 1
   );
 }
@@ -261,4 +263,23 @@ function validateAnchor(scene: Layout, a: Placement, surface: Surface, radius: n
   }
   if (!anchored) return 'Aim at a stable surface.';
   return null;
+}
+
+/**
+ * Resolve effective range in metres and full arc in radians for a valid defense kind. Guidance can
+ * widen directional arcs up to one complete turn.
+ */
+export function defenseProfile(
+  kind: number,
+  stats: Stats,
+  element: number = defenses[kind].element,
+  twist?: FittedTwist,
+) {
+  const spec = defenses[kind];
+  const arc =
+    spec.arc === 360
+      ? 2 * Math.PI
+      : Math.min(2 * Math.PI, (spec.arc * Math.PI) / 180 + Math.min(4, stats.homing ?? 0) * 0.3);
+  const reach = clamp(1 + (stats.towerRange ?? 0) / 100, 0.2, 6) * twistScale(twist, 'reach');
+  return { kind, range: spec.range * reach, arc, element };
 }

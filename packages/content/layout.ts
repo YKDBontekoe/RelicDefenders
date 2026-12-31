@@ -1,4 +1,7 @@
-import { RegionId } from './ids';
+import { ModeId, RegionId } from './ids';
+import { elevation, field, ford } from './frontier/land';
+import { towerContact } from './frontier/rules';
+import type { FieldGrid } from './frontier/grid';
 /** Game world is left handed. Coordinates in metres relative to arena centre. */
 export interface Point {
   x: number;
@@ -22,6 +25,14 @@ export interface Water extends Footprint {
 }
 /** Axis aligned collider. Position is bottom centre. Ungraded ramps rise toward +z. */
 export interface Solid extends Point {
+  /** Finished round tower with four stone piers inside the square reservation. */
+  towerDeck?: true;
+  /** Timber deck underfoot. Slopes keep their own grade and collision. */
+  timber?: true;
+  /** Height of each dry bank below a finished bridge, ordered by world coordinate. */
+  banks?: { axis: 'x' | 'z'; low: number; high: number };
+  /** Permanent frontier weapons obstruct feet but shoot from inside their own hulls. */
+  chassis?: true;
   /** Enemy roads can use these surfaces. Other spans retain their lower through lane. */
   approach?: 'steps' | 'crossing' | 'landing' | 'shelf' | 'slope';
   /** Heights relative to the base at the low and high *coordinates* of the
@@ -63,6 +74,9 @@ export interface Solid extends Point {
  * routes to select its destination objective.
  */
 export interface Layout {
+  /** Local terrain key, including the generator selector. Never a saved seed. */
+  land?: { seed: number };
+  spatial?: FieldGrid<Solid>;
   indoor?: true;
   /** World and tactical frame. The floor excludes the authored cutouts. */
   bounds: number;
@@ -135,10 +149,19 @@ export function floorAt(s: Solid, x: number, z: number) {
 export function beneath(s: Footprint, x: number, z: number, margin = 0) {
   return Math.abs(x - s.x) <= s.w / 2 + margin + 1e-7 && Math.abs(z - s.z) <= s.d / 2 + margin + 1e-7;
 }
+/** Use the same projection at the cap and the base so a fall clears both.
+ * The square bounds remain available for construction, routing and combat. */
+export function bodyContact(s: Solid, x: number, z: number, radius = 0) {
+  return (
+    beneath(s, x, z, radius) &&
+    (!s.towerDeck || towerContact(s.w, Math.abs(x - s.x), Math.abs(z - s.z), radius, -1e-7))
+  );
+}
 /** Height of the walkable gate route. Ordinary high walkways have a separate through lane. */
 export function approachHeight(scene: Layout, x: number, z: number) {
   let y = 0;
-  for (const s of scene.solids) if (s.approach && beneath(s, x, z)) y = Math.max(y, floorAt(s, x, z));
+  for (const s of scene.spatial?.at(x, z) ?? scene.solids)
+    if (s.approach && beneath(s, x, z)) y = Math.max(y, floorAt(s, x, z));
   return y;
 }
 /**
@@ -146,13 +169,14 @@ export function approachHeight(scene: Layout, x: number, z: number) {
  * ground.
  */
 export function waterAt(scene: Layout, x: number, z: number, margin = 0) {
+  if (scene.land) return ford(scene.land.seed, x, z);
   return scene.water.find((w) => beneath(w, x, z, margin));
 }
 /** Highest usable ground under the query. */
 export function groundAt(scene: Layout, x: number, z: number, ceiling = Infinity) {
-  let y = 0;
-  for (const s of scene.solids) {
-    if (!beneath(s, x, z)) continue;
+  let y = scene.land ? elevation(scene.land.seed, x, z) : 0;
+  for (const s of scene.spatial?.at(x, z) ?? scene.solids) {
+    if (!bodyContact(s, x, z)) continue;
     const floor = floorAt(s, x, z);
     if (floor <= ceiling && floor > y) y = floor;
   }
@@ -172,15 +196,19 @@ export function innerGate(map: number, lane: Point[]) {
   const b = innerBounds(map);
   return lane.find((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) === b)!;
 }
+function arenaBounds(map: number, mode: number) {
+  const site = mode === indoorSiege ? indoorSites[map] : undefined;
+  if (mode === indoorSiege && !site) throw Error('Unknown indoor arena');
+  const bounds = site ? Math.max(site.halfWidth, site.halfDepth) : innerBounds(map);
+  if (!bounds) throw Error('Unknown arena');
+  return { bounds, site };
+}
 /**
  * Build an independent scene from a map ID, seed, switch state and chosen mode. Throws for an unknown
  * map or a region without the requested interior.
  */
 export function layout(map: number, seed = 0, state = 0, mode = 0): Layout {
-  const site = mode === indoorSiege ? indoorSites[map] : undefined;
-  if (mode === indoorSiege && !site) throw Error('Unknown indoor arena');
-  const bounds = site ? Math.max(site.halfWidth, site.halfDepth) : innerBounds(map);
-  if (!bounds) throw Error('Unknown arena');
+  const { bounds, site } = arenaBounds(map, mode);
   const scene: Layout = {
     bounds,
     cutouts: [],
@@ -198,6 +226,12 @@ export function layout(map: number, seed = 0, state = 0, mode = 0): Layout {
     visits: [],
     targets: [],
   };
+  if (mode === ModeId.Frontier) {
+    scene.land = { seed };
+    scene.bounds = field.bounds;
+    scene.spawn = { ...field.spawn, y: elevation(seed, field.spawn.x, field.spawn.z) };
+    return scene;
+  }
   const { solids, secrets, pads, facilities, targets } = scene;
   const add = (kind: Solid['kind'], x: number, z: number, w: number, d: number, h: number, y = 0) =>
     solids.push({ ...point(x, z, y), w, d, h, kind });
@@ -246,6 +280,11 @@ export function layout(map: number, seed = 0, state = 0, mode = 0): Layout {
       for (const z of [-9.51, 9.51])
         solids.push({ ...point(x, z), kind: 'wall', w: 0.54, d: 0.54, h: 2.45, alcove: true });
     addStall(scene);
+    // The south trailhead fits between the Great Hall and the smith. No new room level.
+    const guide = point(castle.pathfinder.x, castle.pathfinder.z);
+    facilities.push(guide);
+    scene.npcs.push({ ...guide, yaw: 0 });
+    scene.visits.push({ ...point(guide.x, guide.z + 2.2), yaw: Math.PI });
     extendCastle(scene);
     springs([-16, -17], [16, 17]);
     secrets.push(point(-26, 24, 4.85), point(26, -24, 4.85));

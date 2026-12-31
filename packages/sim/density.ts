@@ -2,16 +2,13 @@ import { EnemyId, enemyById, ModifierId } from '../content';
 import { StopId, journeyRules } from '../content/journey';
 import type { Arena, Spawn } from './arena';
 import { currentStop } from './route';
-import { assault, rank } from '../content/assault';
+import { assault, enemyPressure, rank } from '../content/assault';
 import { HZ } from './move';
 
 /** Apply region, wave and Rift modifiers to every enemy. Scheduled troops have
  * their own gradual health and damage curves. Encounters retain their full scaling. */
 export function pressure(a: Arena, scheduled: boolean) {
-  const d = a.config.difficulty;
-  const rift = d >= 6 ? Math.pow(d - 5, 0.82) * 0.45 : 0;
-  const base = rank(d).pressure;
-  const level = scheduled ? 1 + rift / base : base + rift;
+  const level = enemyPressure(a.config.difficulty, scheduled);
   return (
     level *
     (1 + a.world.map * assault.regionGrowth) *

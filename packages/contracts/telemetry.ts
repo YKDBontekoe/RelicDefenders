@@ -23,6 +23,7 @@ export interface BrowserReport {
   height: number;
   scale: number;
   heapMiB?: number;
+  draws?: number;
   fps?: number;
   frameTime?: number;
   frames: number[];

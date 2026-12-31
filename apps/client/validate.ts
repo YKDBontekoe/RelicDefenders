@@ -49,6 +49,7 @@ export function isSession(data: unknown): data is Session | null {
   );
 }
 export type ReleaseState = {
+  openWorld?: boolean;
   providers: string[];
   username: boolean;
   passkey: boolean;
@@ -67,6 +68,7 @@ export function isRelease(data: unknown): data is ReleaseState {
     text(data.content) &&
     !!data.content &&
     names(data.providers) &&
+    (data.openWorld === undefined || typeof data.openWorld === 'boolean') &&
     typeof data.username === 'boolean' &&
     typeof data.passkey === 'boolean' &&
     text(data.ice) &&
@@ -145,4 +147,19 @@ export function isParty(data: unknown): data is Party {
 }
 export function isChat(data: unknown): data is { id: string; name: string; text: string } {
   return fields(data) && text(data.id) && text(data.name) && text(data.text) && data.text.length <= 230;
+}
+
+/** Ignore malformed or cross-command responses instead of clearing a newer confirmation. */
+export function isFrontierReceipt(
+  value: unknown,
+): value is import('../../packages/contracts').FrontierReceipt {
+  return (
+    fields(value) &&
+    text(value.request) &&
+    text(value.message) &&
+    typeof value.ok === 'boolean' &&
+    number(value.revision) &&
+    (value.plot === undefined ||
+      (fields(value.plot) && Number.isSafeInteger(value.plot.x) && Number.isSafeInteger(value.plot.z)))
+  );
 }

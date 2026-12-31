@@ -80,4 +80,7 @@ export const recorded: string[] = [
   'resident12-7',
   'resident12-8',
   'resident12-9',
+  'resident13-0',
+  'resident13-1',
+  'resident13-2',
 ];

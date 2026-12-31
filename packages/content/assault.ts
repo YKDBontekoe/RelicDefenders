@@ -55,6 +55,13 @@ export function rank(difficulty: number) {
   return ranks[Math.min(ranks.length - 1, difficulty)];
 }
 
+/** Difficulty component of regular and elite toughness, used by scouting and live spawning. */
+export function enemyPressure(d: number, scheduled: boolean) {
+  const rift = d >= 6 ? Math.pow(d - 5, 0.82) * 0.45 : 0;
+  const base = rank(d).pressure;
+  return scheduled ? 1 + rift / base : base + rift;
+}
+
 /**
  * Regular troop forecast and dispatch duration in seconds for a resolved activity.
  * Party size is the number of participants at wave start. The simulation separately

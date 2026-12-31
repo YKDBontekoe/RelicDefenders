@@ -7,6 +7,7 @@ import {
   type Solid,
   type Water,
 } from '../content/layout';
+import { elevation } from '../content/frontier/land';
 import { clamp, distance2 } from './move';
 import type { EnemyState } from './arena';
 
@@ -33,7 +34,8 @@ export class Navigation {
   private queue: Int16Array;
   private fields = new Map<number, Int16Array>();
   constructor(readonly scene: Layout) {
-    this.size = scene.bounds * 2 + 1;
+    // Frontier collision is sparse. Destructible obstacles feed each siege's local flow field.
+    this.size = scene.land ? 1 : scene.bounds * 2 + 1;
     this.open = new Uint8Array(this.size ** 2);
     this.heights = new Float32Array(this.open.length);
     this.queue = new Int16Array(this.open.length);
@@ -46,6 +48,7 @@ export class Navigation {
       walls: [],
       water: [],
     }));
+    if (scene.land) return;
     for (const s of scene.solids) {
       this.cover(s, 3, (t) => t.air.push(s));
       if (s.approach) this.cover(s, 0, (t) => t.floors.push(s));
@@ -72,6 +75,7 @@ export class Navigation {
       for (let x = this.column(s.x - dx); x <= xMax; x++) add(this.tiles[x + z * this.width]);
   }
   height(x: number, z: number) {
+    if (this.scene.land) return elevation(this.scene.land.seed, x, z);
     const tile = this.tiles[this.column(x) + this.column(z) * this.width];
     let y = 0;
     for (const s of tile.floors) if (beneath(s, x, z)) y = Math.max(y, floorAt(s, x, z));
@@ -80,6 +84,12 @@ export class Navigation {
   /** Flyers climb over the full scene, including roofs above walkable lanes.
    * Start ascending three metres before an edge so they never pop onto it. */
   airFloor(x: number, z: number) {
+    if (this.scene.land) {
+      let y = this.height(x, z);
+      for (const s of this.scene.spatial?.at(x, z) ?? [])
+        if (beneath(s, x, z, 2)) y = Math.max(y, floorAt(s, x, z));
+      return y;
+    }
     const tile = this.tiles[this.column(x) + this.column(z) * this.width];
     let y = 0;
     for (const s of tile.air) {
@@ -89,6 +99,14 @@ export class Navigation {
     return y;
   }
   blocked(x: number, z: number) {
+    if (this.scene.land) {
+      const y = this.height(x, z);
+      for (const q of this.scene.spatial?.nearby({ x, z }, 0.38) ?? []) {
+        if (q.y >= y + 1.65 || !beneath(q, x, z, 0.38)) continue;
+        if (floorAt(q, x, z) > y + 0.5) return true;
+      }
+      return false;
+    }
     const tile = this.tiles[this.column(x) + this.column(z) * this.width];
     for (const s of tile.walls) if (beneath(s, x, z, 0.38)) return true;
     for (const w of tile.water) if (beneath(w, x, z, 0.25) && this.height(x, z) < 0.23) return true;
@@ -103,7 +121,21 @@ export class Navigation {
     const x = clamp(p.x, -b, b),
       z = clamp(p.z, -b, b);
     if (!this.blocked(x, z)) return { x, y: this.height(x, z), z };
+    if (this.scene.land) return this.sparseLanding({ x, y: this.height(x, z), z });
     return this.openPoint(p);
+  }
+  private sparseLanding(p: Point) {
+    const limit = this.scene.bounds;
+    for (let r = 1; r <= 16; r++) {
+      for (let i = 0; i < 8 * r; i++) {
+        const angle = (i * Math.PI) / (4 * r);
+        const x = clamp(p.x + Math.sin(angle) * r, -limit, limit),
+          z = clamp(p.z + Math.cos(angle) * r, -limit, limit);
+        if (!this.blocked(x, z)) return { x, y: this.height(x, z), z };
+      }
+    }
+    // With no open patch nearby, a ground summon can still fight its way out.
+    return p;
   }
   private openPoint(p: Point) {
     const b = this.scene.bounds;
@@ -162,6 +194,17 @@ export class Navigation {
       p.z += dz;
       p.y = this.height(p.x, p.z);
     }
+  }
+  /** Follow a bearing across open ground, stopping at obstacles and the field boundary. */
+  push(p: Point, heading: number, metres: number) {
+    const { x, z } = p;
+    const limit = this.scene.bounds - 0.5;
+    this.displace(
+      p,
+      clamp(x + metres * Math.sin(heading), -limit, limit),
+      clamp(z + metres * Math.cos(heading), -limit, limit),
+    );
+    return x !== p.x || z !== p.z;
   }
   private index(p: Point) {
     const b = this.scene.bounds;
@@ -278,7 +321,7 @@ export class Navigation {
   }
   steer(e: { view: Point & { flying?: boolean }; disengage: number }, dest: Point) {
     const v = e.view;
-    if (v.flying) return dest;
+    if (v.flying || this.scene.land) return dest;
     // At a long detour (e.g. behind a raised aqueduct) the next metre
     // can be clear while the remainder of the direct line is still blocked.
     // Stay on the field until a fresh line all the way to the goal opens.
@@ -288,6 +331,9 @@ export class Navigation {
       if (this.canWalk(v, v.x + (dest.x - v.x) * t, v.z + (dest.z - v.z) * t)) return dest;
     }
     e.disengage = e.disengage > 0 ? e.disengage - 1 : 36;
+    return this.followField(v, dest);
+  }
+  private followField(v: Point, dest: Point) {
     const current = this.walkingCell(v),
       goal = this.walkingCell(dest);
     const field = this.field(goal);

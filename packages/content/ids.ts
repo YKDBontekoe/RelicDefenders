@@ -165,6 +165,7 @@ export const ModeId = {
   EndlessRift: 6,
   Headquarters: 7,
   IndoorSiege: 8,
+  Frontier: 9,
 } as const;
 /** Stable modifier identifiers. Keep numeric values when changing display names. */
 export const ModifierId = { Haste: 0, Drought: 1, Volatile: 2, Vanguard: 3, Hardcore: 4, Twins: 5 } as const;

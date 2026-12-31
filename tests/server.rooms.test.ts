@@ -5,7 +5,9 @@ import { randomUUID } from 'node:crypto';
 import { setImmediate as turn } from 'node:timers/promises';
 import { CloseCode, type Client } from '@colyseus/core';
 import { decode } from '@msgpack/msgpack';
-import { indoorMaps, indoorSiege } from '../packages/content';
+import type { Service } from '../apps/server/registry';
+import { admit, worldLock } from '../apps/server/admission';
+import { FacilityId, ModeId, RegionId, indoorMaps, indoorSiege } from '../packages/content';
 import { reconnectGraceMs } from '../apps/server/config';
 import { Siege, active, rooms, requireStation, validateChoice } from '../apps/server/rooms';
 import { metrics } from '../apps/server/metrics';
@@ -22,6 +24,10 @@ import { HitFeedback } from '../apps/client/play/feedback';
 import { applyPrivateDelta, type Patch, type PrivatePatch } from '../packages/contracts/patch';
 import { applyReward, economy, type Profile, type Social } from '../packages/progression';
 import { fixture, reward, source } from './progress.fixture';
+import { FrontierWorld } from '../packages/sim/frontier/world';
+import { emptyEstate } from '../packages/content/frontier/estate';
+import { field } from '../packages/content/frontier/land';
+import { toLoadout, missionLoot } from '../packages/progression';
 
 await initPhysics();
 
@@ -83,23 +89,21 @@ function harness(t: TestContext, mode = 7, save?: (id: string, r: Reward) => Pro
   let stops = 0;
   const maintenance = { draining: false, writing: false };
   const played: { id: string; mode: number; map: number; hero: number; ms: number }[] = [];
-  const room = new Siege(
-    {
-      store,
-      settlements,
-      authenticate: async () => ({ authId: 'guest', playerId: a.id }),
-      draining: () => maintenance.draining,
-      writing: () => maintenance.writing,
-      playtime: { add: (id, place, ms) => played.push({ id, ...place, ms }) },
-    },
-    (run) => {
-      step = run;
-      return () => {
-        stops++;
-        step = () => assert.fail('Disposed room was stepped');
-      };
-    },
-  );
+  const game: Service = {
+    store,
+    settlements,
+    authenticate: async () => ({ authId: 'guest', playerId: a.id }),
+    draining: () => maintenance.draining,
+    writing: () => maintenance.writing,
+    playtime: { add: (id, place, ms) => played.push({ id, ...place, ms }) },
+  };
+  const room = new Siege(game, (run) => {
+    step = run;
+    return () => {
+      stops++;
+      step = () => assert.fail('Disposed room was stepped');
+    };
+  });
   settlements.onRecovered = ({ reward }, profile) => room.recoverReward(reward, profile);
   room.roomId = randomUUID();
   const handlers = new Map<string, (client: Client, message: unknown) => void>();
@@ -134,6 +138,7 @@ function harness(t: TestContext, mode = 7, save?: (id: string, r: Reward) => Pro
     assert.equal(stops, 1);
   });
   return {
+    game,
     room,
     a,
     b,
@@ -1378,4 +1383,98 @@ void test('playtime counts active connected seats and skips pauses, idling and h
   assert.deepEqual(pass(1000), [[b.id, 0, 0, hero(b), 1000]]);
   room.onLeave(other.client, 1006);
   assert.deepEqual(pass(1000), []);
+});
+
+void test('Open World playtime follows the active biome and excludes nearby parties and held seats', async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const { room, game, a, b, played, join, action, tick, send } = harness(t);
+  const world = new FrontierWorld({ seed: 47213, version: field.version }, randomUUID());
+  t.after(() => world.dispose());
+  const host: Pick<NonNullable<Service['frontier']>, 'world' | 'prepare' | 'rolls' | 'leave'> = {
+    world,
+    prepare: async (id) => world.load({ owner: id, name: id, estate: emptyEstate() }),
+    rolls: (_id, read) => missionLoot(read),
+    leave: (party, id) => world.leave(party, id),
+  };
+  game.frontier = host as NonNullable<Service['frontier']>;
+  const owner = await join(a);
+  tick(2);
+  action(owner, { type: 'visit', facility: FacilityId.Outskirts });
+  send(owner, 'i', { seq: 1, x: 0, z: 0, pitch: 0, yaw: 0, interact: true });
+  tick(4);
+  const mode = ModeId.Frontier;
+  send(owner, 'propose', { mode, map: RegionId.EmberfallKeep, difficulty: 0, modifiers: [] });
+  await turn();
+  assert.equal(room.info().choice.mode, mode);
+  world.load({ owner: b.id, name: b.name, estate: emptyEstate() });
+  world.join(randomUUID(), b.id, b.name, toLoadout(b), []);
+  tick(6);
+  let frame = 6;
+  function sample(ms = 1000) {
+    played.length = 0;
+    now += ms;
+    tick(++frame);
+    tick(++frame);
+    return played.slice();
+  }
+  const seat = { id: a.id, mode, hero: a.heroes[0].classId, ms: 1000 };
+  assert.deepEqual(sample(), [{ ...seat, map: 0 }]);
+  Object.assign(world.explorers.get(a.id)!.member.view, { x: -480, z: 0 });
+  assert.deepEqual(sample(), [{ ...seat, map: 2 }]);
+  assert.deepEqual(sample(5 * 60_000), []);
+  send(owner, 'i', { seq: 2, x: 0, z: 0, pitch: 0, yaw: 0.5 });
+  assert.deepEqual(sample(), [{ ...seat, map: 2 }]);
+  room.onLeave(owner.client, 1006);
+  assert.deepEqual(sample(), []);
+});
+
+void test('the Outskirts gate checks deployment, realm and resident attendance again at the deciding vote', async (t) => {
+  const { room, game, a, b, join, action, tick, send } = harness(t);
+  const choice = { mode: ModeId.Frontier, map: RegionId.EmberfallKeep, difficulty: 0, modifiers: [] };
+  const travel = validateChoice(choice);
+  for (const settings of [
+    { map: RegionId.Headquarters },
+    { difficulty: 1 },
+    { modifiers: [0] },
+    { scaling: 'sync' },
+  ]) {
+    assert.throws(() => validateChoice({ ...choice, ...settings }));
+  }
+  assert.match(worldLock(game, 'eternal', travel), /closed/);
+  const direct = (realm: 'seasonal' | 'eternal') => admit(game, 'guest', a.id, realm, { choice });
+  await assert.rejects(direct('eternal'), /closed/);
+  // A denied proposal must never pre-load a destination or advance either account.
+  let attempts = 0;
+  const gate: Pick<NonNullable<Service['frontier']>, 'prepare'> = {
+    prepare: async () => {
+      attempts++;
+      throw new Error('unexpected preparation');
+    },
+  };
+  game.frontier = gate as NonNullable<Service['frontier']>;
+  await assert.rejects(direct('seasonal'), /Eternal/);
+  await assert.rejects(direct('eternal'), /Visit Rowan/);
+  assert.equal(worldLock(game, 'eternal', travel), '');
+  const owner = await join(a);
+  const companion = await join(b);
+  tick(2);
+  send(owner, 'propose', choice);
+  assert.match(owner.last<string>('reject'), /Talk to Rowan/);
+  action(owner, { type: 'visit', facility: FacilityId.Outskirts });
+  send(owner, 'i', { seq: 1, x: 0, z: 0, pitch: 0, yaw: 0, interact: true });
+  tick(4);
+  assert.equal(room.talkingTo(a.id, a.realm), FacilityId.Outskirts);
+  send(owner, 'propose', choice);
+  assert.deepEqual(companion.last<Party>('party').proposal?.yes, [a.id]);
+  action(owner, { type: 'visit', facility: FacilityId.Blacksmith });
+  assert.equal(room.talkingTo(a.id, a.realm), undefined);
+  send(companion, 'vote', true);
+  await turn();
+  for (const client of [owner, companion]) {
+    assert.match(client.last<string>('reject'), /Return to Rowan/);
+    assert.equal(client.last<Party>('party').proposal, undefined);
+  }
+  assert.equal(room.info().choice.mode, ModeId.Headquarters);
+  assert.equal(attempts, 0);
 });

@@ -84,40 +84,7 @@ export async function settle(
     );
     const before = structuredClone(p);
     original = before;
-    await tx
-      .insert(db.runs)
-      .values({
-        id: run,
-        realm,
-        season: p.season,
-        config: { ...r.config, contentRevision: r.contentRevision },
-      })
-      .onConflictDoNothing();
-    const [record] = await tx.select().from(db.runs).where(eq(db.runs.id, run));
-    requireRule(
-      record.realm === realm && record.season === p.season,
-      'This run belongs to another realm or season.',
-    );
-    requireRule(
-      !r.contentRevision ||
-        !record.config.contentRevision ||
-        r.contentRevision === record.config.contentRevision,
-      'This run belongs to another content revision.',
-    );
-    const loot: db.RecordedReward['loot'] = [];
-    if (r.loot.length) {
-      const fresh = await tx
-        .insert(db.claims)
-        .values(r.loot.map((item) => ({ owner: id, realm, run, drop: item.id, checkpoint: r.key })))
-        .onConflictDoNothing()
-        .returning({ id: db.claims.drop });
-      const accepted = new Set(fresh.map((row) => row.id));
-      for (const item of r.loot) if (accepted.delete(item.id)) loot.push(item);
-    }
-    const reward = { ...r, loot };
-    await tx.insert(db.checkpoints).values({ owner: id, realm, run, checkpoint: r.key, reward });
-    applyReward(p, reward, ctx);
-    await recordDaily(tx, p, reward, ctx.now);
+    const loot = await recordGrant(tx, p, r, ctx);
     await writeProfiles(tx, [{ before, after: p }], operation, r.result, {
       run,
       key: r.key,
@@ -127,4 +94,52 @@ export async function settle(
   });
   committed(observer, original, result, 'reward');
   return result;
+}
+
+/** Apply a server grant inside the caller's transaction. The caller locks the profile and checks
+ * the operation receipt before entry. Castle cash-out uses this for every participant together. */
+export async function recordGrant(
+  tx: import('./storage').Tx,
+  p: Profile,
+  r: db.RecordedReward,
+  ctx: ReturnType<typeof context>,
+) {
+  const id = p.id,
+    realm = p.realm,
+    run = parseId(r.config.runId);
+  await tx
+    .insert(db.runs)
+    .values({
+      id: run,
+      realm,
+      season: p.season,
+      config: { ...r.config, contentRevision: r.contentRevision },
+    })
+    .onConflictDoNothing();
+  const [record] = await tx.select().from(db.runs).where(eq(db.runs.id, run));
+  requireRule(
+    record.realm === realm && record.season === p.season,
+    'This run belongs to another realm or season.',
+  );
+  requireRule(
+    !r.contentRevision ||
+      !record.config.contentRevision ||
+      r.contentRevision === record.config.contentRevision,
+    'This run belongs to another content revision.',
+  );
+  const loot: db.RecordedReward['loot'] = [];
+  if (r.loot.length) {
+    const fresh = await tx
+      .insert(db.claims)
+      .values(r.loot.map((item) => ({ owner: id, realm, run, drop: item.id, checkpoint: r.key })))
+      .onConflictDoNothing()
+      .returning({ id: db.claims.drop });
+    const accepted = new Set(fresh.map((row) => row.id));
+    for (const item of r.loot) if (accepted.delete(item.id)) loot.push(item);
+  }
+  const reward = { ...r, loot };
+  await tx.insert(db.checkpoints).values({ owner: id, realm, run, checkpoint: r.key, reward });
+  applyReward(p, reward, ctx);
+  await recordDaily(tx, p, reward, ctx.now);
+  return loot;
 }

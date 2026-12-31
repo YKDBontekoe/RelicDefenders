@@ -93,6 +93,12 @@ The expanded maps change the shared content revision. Release both peers togethe
 
 On the test server, run `npm run test:campaign` before release to exercise a first victory, the second chapter and the first region's Boss hunt after a reload. Use `npm run test:raid` for the eight-player path. Both scenarios create disposable profiles locally. Keep test rewards and simulated groups off production. On the public site, confirm that a returning player sees the expected chapter, then inspect the release and save counters below.
 
+## Open World rollout
+
+The [game service](../infra/compose.yaml) defaults to a closed Outskirts route. Only an operator’s explicit `OPEN_WORLD=1` in the private host environment enables Rowan’s travel option for Eternal. Keep the existing review, drain and backup steps. Release the built client and server together. The game applies [migration 0005](../packages/db/migrations/0005_frontier.sql) at startup even if the route stays closed.
+
+On Linux with Docker Compose v2, run `node infra/check-open-world.mjs` to [check both templates](../infra/check-open-world.mjs) with disposable settings. Check `openWorld` on `/api/release` against the intended setting. Exercise the [local scenarios](Frontier.md#local-playthroughs) with disposable data before enabling the route. An enabled process resumes interrupted sieges, including battles whose owners are offline. Disabling the route leaves checkpoints in storage until the next enabled startup. Keep that data across a rollback.
+
 ## Check health and recover
 
 Run the following on the host in `~/stacks/relicdefenders`. Run the final block only after the first successful release.

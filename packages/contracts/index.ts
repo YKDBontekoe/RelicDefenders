@@ -148,3 +148,12 @@ export const startChoice = (): RunChoice => ({
   modifiers: [],
   scaling: 'open',
 });
+
+/** A single recipient's purchase decision. Only a committed change advances the revision. */
+export interface FrontierReceipt {
+  plot?: { x: number; z: number };
+  request: string;
+  message: string;
+  ok: boolean;
+  revision: number;
+}

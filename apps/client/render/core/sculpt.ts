@@ -211,8 +211,17 @@ export const Mat = {
   Blaze: 61,
   Scorch: 62,
   Blastwave: 63,
+  // Open World ground reserves 64…124 for the roadside blend. Adding
+  // the terrain flag keeps every packed word finite in a Float32Array.
+  Field: 64,
 } as const;
 export type Material = (typeof Mat)[keyof typeof Mat];
+export const FIELD_LEVELS = 60;
+
+/** Keep all three pigment bytes. Only Mat.Field reads the extra road coverage. */
+export function fieldTint(color: number, route: number) {
+  return (color & 0xffffff) | (Math.round(clamp(route) * FIELD_LEVELS) << 24);
+}
 export interface Geometry {
   vertices: Float32Array;
   indices: Uint32Array;
@@ -309,6 +318,7 @@ export class Sculpt {
       const d = n[2] / (m[2] * m[2] + m[6] * m[6] + m[10] * m[10] || 1);
       n = unit(vector(m, [a, b, d]));
     }
+    const surface = mat === Mat.Field ? mat + (c >>> 24) : mat;
     if (this.paint !== 0xffffff) {
       const [r, g, b] = rgb(this.paint);
       c = ((((c >> 16) & 255) * r) << 16) | ((((c >> 8) & 255) * g) << 8) | ((c & 255) * b);
@@ -319,7 +329,7 @@ export class Sculpt {
     v[k + 3] = n[0];
     v[k + 4] = n[1];
     v[k + 5] = n[2];
-    this.bits[k + 6] = ((c >> 16) & 255) | (c & 0xff00) | ((c & 255) << 16) | (mat << 24);
+    this.bits[k + 6] = ((c >> 16) & 255) | (c & 0xff00) | ((c & 255) << 16) | (surface << 24);
     v[k + 7] = joint;
     return k >> 3;
   }
@@ -379,8 +389,8 @@ export class Sculpt {
       this.triIdx(add(a, n, color, material), add(b, n, color, material), add(c, n, color, material));
     };
   }
-  /** Wrapped columns share their seam vertices. Skinning can follow the
-   * grid or the sampled position on the same continuous surface. */
+  /** Wrapped columns share their seam vertices. Adjacent patches can
+   * supply shared edge normals sampled beyond the local grid. */
   patch(
     cols: number,
     rows: number,
@@ -389,6 +399,7 @@ export class Sculpt {
     mat: Material,
     wrap = false,
     jointAt?: (column: number, row: number, p: V) => number,
+    normalAt?: (column: number, row: number, p: V) => V | undefined,
   ) {
     const width = cols + (wrap ? 0 : 1);
     const samples: V[] = [];
@@ -402,7 +413,8 @@ export class Sculpt {
         const r = x < width - 1 ? k + 1 : wrap ? k - width + 1 : k;
         const a = y ? k - width : k,
           b = y < rows ? k + width : k;
-        const normal = unit(cross(sub(samples[r], samples[l]), sub(samples[b], samples[a])));
+        const normal =
+          normalAt?.(x, y, p) ?? unit(cross(sub(samples[r], samples[l]), sub(samples[b], samples[a])));
         const joint = jointAt?.(x, y, p);
         if (joint !== undefined) this.nJoints = max(this.nJoints, joint + 1);
         this.vertex(

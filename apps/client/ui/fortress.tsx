@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronRight,
   Copy,
+  Compass,
   Crosshair,
   Flame,
   DoorOpen,
@@ -39,22 +40,22 @@ import { key, padActive, padKey } from '../settings';
 import { Art, Bar, Button, CostLine, Head, IconButton, Panel, Rule, Shell, Tabs, useScene } from './common';
 import { roomUpgrade } from './roomUpgrade';
 import './fortress.css';
-const icons = [
-  Users,
-  Hammer,
-  BookOpen,
-  Gem,
-  Crosshair,
-  Flame,
-  PawPrint,
-  Trophy,
-  Shield,
-  DoorOpen,
-  ShoppingBag,
-  Vault,
-  Wrench,
-  Flame,
-];
+const icons: Record<number, typeof Users> = {
+  [FacilityId.GreatHall]: Users,
+  [FacilityId.Blacksmith]: Hammer,
+  [FacilityId.ArcaneLibrary]: BookOpen,
+  [FacilityId.RuneLaboratory]: Gem,
+  [FacilityId.TrainingGrounds]: Crosshair,
+  [FacilityId.PetSanctuary]: PawPrint,
+  [FacilityId.TrophyHall]: Trophy,
+  [FacilityId.Armory]: Shield,
+  [FacilityId.PortalChamber]: DoorOpen,
+  [FacilityId.Marketplace]: ShoppingBag,
+  [FacilityId.Vault]: Vault,
+  [FacilityId.DefenseWorkshop]: Wrench,
+  [FacilityId.CursedMerchant]: Flame,
+  [FacilityId.Outskirts]: Compass,
+} satisfies Record<(typeof FacilityId)[keyof typeof FacilityId], typeof Users>;
 const roomCap = economy.forge.roomCap;
 const styles = ['Amber', 'Azure', 'Jade', 'Amethyst'];
 const tracks = ['Hearthside', ...maps.map((m) => m.name)];
@@ -217,6 +218,13 @@ function Decorate() {
 }
 function RoomDetails({ room, levels, own }: { room: number; levels: number[]; own: boolean }) {
   const p = me();
+  if (room === FacilityId.Outskirts)
+    return (
+      <p>
+        Meet Rowan between the Great Hall and the Blacksmith. Bring your Eternal heroes through the Outskirts
+        to explore, build a castle and defend it with friends.
+      </p>
+    );
   if (room === FacilityId.CursedMerchant)
     return (
       <p>
@@ -325,7 +333,9 @@ export function Fortress() {
                   <small>{name}</small>
                 </div>
                 <span class="honey">
-                  {i === FacilityId.CursedMerchant ? (
+                  {i === FacilityId.Outskirts ? (
+                    <Compass />
+                  ) : i === FacilityId.CursedMerchant ? (
                     <Flame />
                   ) : (
                     <>
@@ -346,7 +356,15 @@ export function Fortress() {
         <Tabs
           tabs={
             own
-              ? [room === FacilityId.CursedMerchant ? 'Merchant' : 'Restore', 'Atmosphere', 'Decorate']
+              ? [
+                  room === FacilityId.Outskirts
+                    ? 'Travel'
+                    : room === FacilityId.CursedMerchant
+                      ? 'Merchant'
+                      : 'Restore',
+                  'Atmosphere',
+                  'Decorate',
+                ]
               : ['Services']
           }
           value={tab}

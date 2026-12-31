@@ -33,7 +33,7 @@ export function chromeOptions(): LaunchOptions {
             '--use-vulkan=swiftshader',
             '--use-angle=swiftshader',
             // Keep browser compositing off the busy software GPU during guest creation.
-            '--disable-gpu-compositing',
+            ...(process.env.WEBGPU_CAPTURE === '1' ? [] : ['--disable-gpu-compositing']),
           ]
         : []),
     ],

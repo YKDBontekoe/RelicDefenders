@@ -36,8 +36,10 @@ import { accelerate, heal, mend, revive } from './party';
 import { dist2, distance2, HZ } from './move';
 
 const seconds = (value: number) => Math.round(value * HZ);
+const traveling = (a: Arena, m: Member) => !!a.frontier && (!m.view.connected || m.view.riding != null);
 /** Species of the active companion when it has this form and may act. */
 function species(a: Arena, m: Member, form: number) {
+  if (traveling(a, m)) return;
   const pet = buildOf(m).pet;
   if (pet?.form !== form || a.activity.rules.weaponsOnly || !(a.inBattle || a.training)) return;
   return pet.id;
@@ -360,6 +362,7 @@ export function tickPets(a: Arena) {
       m = post.owner;
     if (
       a.members.get(m.view.id) !== m ||
+      traveling(a, m) ||
       m.view.active !== post.hero ||
       !['alive', 'down'].includes(m.view.state)
     ) {
@@ -665,11 +668,15 @@ function drift(a: Arena, post: Post, e: EnemyState, metres: number) {
   e.stunned = Math.max(e.stunned, 2);
   creditControl(a, post.owner, e, previous);
   const { x, z } = e.view;
-  retreat(a, e, metres);
+  retreat(a, e, metres, post.heading ?? toward(post.view, e.view));
   if (x !== e.view.x || z !== e.view.z) e.view.yaw = toward({ x, y: 0, z }, e.view);
 }
-/** Snap a wave to the nearest road. `due` holds the next waypoint towards the gate. */
+/** Follow the cast bearing in the frontier. Otherwise snap to the nearest road towards the gate. */
 function rideRoad(a: Arena, post: Post) {
+  if (a.frontier && !a.scene.lanes.length) {
+    post.heading = post.owner.view.yaw;
+    return;
+  }
   let best = Infinity;
   for (const [index, lane] of a.scene.lanes.entries())
     for (let i = 1; i < lane.length; i++) {
@@ -689,9 +696,13 @@ function rideRoad(a: Arena, post: Post) {
       post.road = p;
     }
 }
-function ride(a: Arena, post: Post) {
+function advanceWave(a: Arena, post: Post) {
+  if (post.heading != null) {
+    if (!a.nav.push(post.view, post.heading, wave.speed / HZ)) post.view.end = a.tick;
+    return true;
+  }
   const { route, road } = post;
-  if (!route || !road) return;
+  if (!route || !road) return false;
   const lane = a.scene.lanes[route.lane];
   let left = wave.speed / HZ;
   while (left > 0 && route.next >= 0) {
@@ -707,6 +718,10 @@ function ride(a: Arena, post: Post) {
   }
   move(a, post, road);
   if (route.next < 0) post.view.end = a.tick;
+  return true;
+}
+function ride(a: Arena, post: Post) {
+  if (!advanceWave(a, post)) return;
   for (const e of nearby(a, post.view, wave.radius, (n) => !n.view.flying)) {
     const carried = post.met.get(e);
     if (carried === undefined) {

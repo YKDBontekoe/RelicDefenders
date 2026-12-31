@@ -21,7 +21,7 @@ import { scene } from './prediction';
 // available once the server has acknowledged a nearby conversation.
 interface Visit {
   index: number;
-  expires: number;
+  expires?: number;
   sent?: string;
 }
 export const visit = signal<Visit | undefined>(undefined);
@@ -41,11 +41,17 @@ export function approachResident(index: number) {
     toast('Rejoin your existing party first.');
     return;
   }
-  visit.value = { index, expires: performance.now() + 9000 };
-  if (s) escapeToPlay();
-  else
+  const trip: Visit = { index };
+  visit.value = trip;
+  if (s) {
+    escapeToPlay();
+    startVisit(trip);
+  } else
     void headquarters().then(() => {
+      // The portal can still be opening when the player cancels or chooses another room.
+      if (visit.peek() !== trip || trip.sent) return;
       if (!connected.peek()) visit.value = undefined;
+      else startVisit(trip);
     });
 }
 export function visitService(screen: 'forge' | 'market') {
@@ -60,11 +66,30 @@ export function dismiss() {
   if (pocket.peek()?.talkingTo != null) send({ type: 'dismiss' });
 }
 
+// Admission has its own lifecycle. Start the timeout only once the socket is ready
+// or when a visit from an existing room is waiting for its connection to return.
+function startVisit(trip: Visit) {
+  const s = snap.peek();
+  if (s?.phase === 'fortress' && connected.peek() && page.peek() === 'play') sendVisit(s, trip);
+  else trip.expires = performance.now() + 9000;
+}
+function sendVisit(s: Snapshot, trip: Visit) {
+  mapView.value = false;
+  dismiss();
+  send({ type: 'visit', facility: trip.index });
+  trip.sent = s.config.runId;
+  trip.expires = performance.now() + 9000;
+}
+
 export function approachFrame(s: Snapshot | undefined, camera: { yaw: number; pitch: number }) {
   const trip = visit.peek();
   if (!trip) return;
+  const target = s && scene(s).visits[trip.index];
+  const p = s && localPlayer(s);
+  const arrived = !!(p && target && distance2(p, target) < 0.25 && pocket.peek()?.talkingTo == null);
+  const ready = s && target && p && connected.peek() && page.peek() === 'play';
   if (
-    performance.now() > trip.expires ||
+    (!arrived && trip.expires != null && performance.now() > trip.expires && (trip.sent || !ready)) ||
     (s && s.phase !== 'fortress') ||
     (trip.sent && trip.sent !== s?.config.runId)
   ) {
@@ -72,20 +97,9 @@ export function approachFrame(s: Snapshot | undefined, camera: { yaw: number; pi
     toast('Open the headquarters directory to choose a resident.');
     return;
   }
-  if (!s || !connected.peek() || page.peek() !== 'play') return;
-  const target = scene(s).visits[trip.index],
-    p = localPlayer(s);
-  if (!target || !p) return;
-  if (!trip.sent) {
-    mapView.value = false;
-    dismiss();
-    send({ type: 'visit', facility: trip.index });
-    trip.sent = s.config.runId;
-    camera.yaw = target.yaw;
-    camera.pitch = -0.12;
-  } else if (distance2(p, target) < 0.25 && pocket.peek()?.talkingTo == null) {
-    camera.yaw = target.yaw;
-    camera.pitch = -0.12;
-    visit.value = undefined;
-  }
+  if (!ready) return;
+  camera.yaw = target.yaw;
+  camera.pitch = -0.12;
+  if (!trip.sent) sendVisit(s, trip);
+  else if (arrived) visit.value = undefined;
 }

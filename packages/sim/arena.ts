@@ -19,7 +19,7 @@ import {
 import { layout, openingState, type Layout, type Point } from '../content/layout';
 import type { CoreState } from './cores';
 import { missionStreams, type RewardInputs } from './streams';
-import { buildPrice } from './build';
+import { buildPrice, defenseProfile } from './build';
 import { clamp, dist2, distance2, HZ } from './move';
 import { readySecondsSchema } from './schemas';
 import { Geometry } from './physics';
@@ -188,23 +188,6 @@ export const equipped = (m: Member) => buildOf(m).weapons[active(m).weapon];
 /** Apply any active slow. Treat the result as read-only because it may alias the build’s stats. */
 export const movementStats = (m: Member) =>
   m.slow > 0 ? combine(buildOf(m).stats, { move: -45 }) : (buildOf(m).stats ?? {});
-/**
- * Resolve effective range in metres and full arc in radians for a valid defense kind. Guidance can
- * widen directional arcs up to one complete turn.
- */
-export function defenseProfile(
-  kind: number,
-  stats: Stats,
-  element: number = defenses[kind].element,
-  twist?: FittedTwist,
-) {
-  const spec = defenses[kind];
-  const arc =
-    spec.arc === 360
-      ? 2 * Math.PI
-      : Math.min(2 * Math.PI, (spec.arc * Math.PI) / 180 + Math.min(4, stats.homing ?? 0) * 0.3);
-  return { kind, range: spec.range * bonus(stats, 'towerRange') * twistScale(twist, 'reach'), arc, element };
-}
 /** Refresh private placement, movement and per-slot reload bonuses after the active build changes. */
 export function refreshPrivate(m: Member) {
   const build = buildOf(m);
@@ -277,6 +260,8 @@ export interface Post {
   /** Lane and next waypoint of a companion travelling up a road, and its exact place. */
   route?: { lane: number; next: number };
   road?: Point;
+  /** Cast bearing for a wave on open ground without lanes. */
+  heading?: number;
 }
 /** An assist can credit a player directly or a permanent defense and its owner. */
 export type Supporter = Member | Structure;
@@ -295,7 +280,7 @@ interface Rally {
  * Snapshot its potency when the action begins, including travelling shots. */
 export function rallyAt(a: Arena, point: Point, base: number) {
   let best: Rally | undefined;
-  for (const standard of a.structures) {
+  for (const standard of a.frontier?.allies(point, Infinity) ?? a.structures) {
     const t = standard.view;
     if (
       t === point ||
@@ -509,8 +494,32 @@ export interface StepTiming {
   projectiles: number;
 }
 
+/** Terrain encounters share the combat pipeline. A siege owns its spatial queries, wall targets
+ * and participant restrictions. Ordinary missions never install these hooks. */
+export interface FieldBattle {
+  injury?(
+    inside: (target: Point, padding: number) => boolean,
+    damage: number,
+    origin: Point,
+    radius?: number,
+  ): void;
+  damage?: number;
+  cooldown?: number;
+  healing?: number;
+  repair?: boolean;
+  spawned?(enemy: EnemyState): void;
+  fallen?(member: Member): void;
+  killed?(enemy: EnemyState, attack: Attack): void;
+  engaged?(hero: Member, enemy?: EnemyState): void;
+  canPursue?(enemy: EnemyState, hero: Member): boolean;
+  target(enemy: EnemyState, hero?: Member): { at: Point; attack?: string | number } | undefined;
+  candidates(at: Point, reach: number): EnemyState[];
+  allies(at: Point, reach: number): Structure[];
+}
+
 /** Mutable per-room state. Public Snapshot contains only view objects and never owner links. */
 export class Arena {
+  frontier?: FieldBattle;
   timing?: StepTiming;
   readonly config: Config;
   readonly mode: number;
@@ -523,6 +532,10 @@ export class Arena {
   private nextEnemy = 1;
   rewardId() {
     return this.nextReward++;
+  }
+  restoreSequence(rewards: number, enemies: number) {
+    this.nextReward = rewards + 1;
+    this.nextEnemy = enemies + 1;
   }
   enemySerial() {
     return this.nextEnemy++;
@@ -655,8 +668,10 @@ export class Arena {
   has(index: number) {
     return this.modifier === index || this.config.modifiers.includes(index);
   }
+  /** Shared entity sequence across adjacent frontier battles. */
+  nextId?: () => number;
   uid() {
-    return this.next++;
+    return this.nextId?.() ?? this.next++;
   }
   fx(
     kind: Effect['kind'],
@@ -672,6 +687,7 @@ export class Arena {
         | 'crit'
         | 'amount'
         | 'to'
+        | 'rubble'
         | 'cueKind'
         | 'text'
         | 'ultimate'
@@ -717,6 +733,7 @@ export class Arena {
     this.lastNotice = this.tick + life;
   }
   addFoe(enemy: EnemyState) {
+    this.frontier?.spawned?.(enemy);
     this.enemies.add(enemy);
   }
   addTower(t: Structure) {
@@ -727,15 +744,19 @@ export class Arena {
       row.spent += t.view.spent;
     }
   }
+  /** Rebinding a saved or unchanged weapon must not record a second purchase. */
+  restoreTower(t: Structure) {
+    this.towers.add(t);
+  }
   addShot(s: Shell) {
     this.projectiles.add(s);
   }
   /** Attach sparse, public visual timers only on the outgoing frame. A
    * reconnect can show a root even when the initial burst is long gone. */
-  statusCues(frame: Snapshot) {
+  statusCues(frame: Snapshot, near?: (v: Point) => boolean) {
     for (const enemy of this.foes) {
       const v = enemy.view;
-      if (v.hidden || v.hp <= 0) continue;
+      if (v.hidden || v.hp <= 0 || (near && !near(v))) continue;
       if (enemy.rooted > 0) (frame.rootedUntil ??= {})[v.id] = this.tick + enemy.rooted;
       const marked = Math.max(enemy.marked, enemy.spotted);
       if (marked > 0) (frame.markedUntil ??= {})[v.id] = this.tick + marked;

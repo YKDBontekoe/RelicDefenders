@@ -407,3 +407,23 @@ void test('bulk disposal refuses stale or protected selections before removing a
     assert.equal(amount.crystals, Number(tier >= 4));
   }
 });
+
+void test('a recovered siege honors reserved boss rolls and defeat releases only the lost reservations', () => {
+  const { p } = fixture();
+  p.pity[0] = 13;
+  const item = drop(p, { source: 'boss', boss: 0, bonus: 0, minimum: 2 });
+  while (previewLoot(p, { ...item, roll: { level: 1, target: -1, pity: 13 } }, 0).unique >= 0) item.seed++;
+  const haul = [{ ...item, roll: missionLoot(() => p)(item) }];
+  const resolve = () =>
+    missionLoot(
+      () => p,
+      () => haul,
+    );
+  assert.equal(haul[0].roll.pity, 13);
+  haul.push({ ...item, roll: resolve()(item) });
+  assert.equal(haul[1].roll.signature, true);
+  assert.equal(resolve()(item).pity, 0);
+  haul.length = 0;
+  assert.equal(resolve()(item).pity, 13);
+  assert.equal(p.pity[0], 13);
+});

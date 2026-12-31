@@ -10,6 +10,7 @@ import {
   Rabbit,
   Shield,
   Tent,
+  Trees,
 } from 'lucide-preact';
 import { classes } from '../../../../packages/content';
 import { ModeId } from '../../../../packages/content/ids';
@@ -28,6 +29,7 @@ const modeIcons: Record<number, typeof Castle> = {
   [ModeId.DailyChallenge]: CalendarDays,
   [ModeId.EndlessRift]: Loop,
   [ModeId.Headquarters]: Tent,
+  [ModeId.Frontier]: Trees,
 };
 
 /** The most played battlefield leads at full width. The next four follow in pairs. */

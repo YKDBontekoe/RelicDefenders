@@ -1,0 +1,7 @@
+# Bound each emergency repair to the accepted damage
+
+The [repair replay](../../tests/sim.frontier-siege.test.ts) spent 14 gold against an 11 gold quote after a second hit. The [server](../../packages/sim/frontier/emergency.ts) now saves the agreed HP, original price basis, number of instalments and progress in the battle checkpoint. Round cumulative expenditure once, reject a stale higher quote and finish after the agreed amount of work. More damage needs a new request. An older checkpoint without a work plan takes a fresh snapshot of the outstanding damage on the next step.
+
+Use the same [surface distance](../../packages/content/frontier/services.ts) for the action, ledger and server. An owner standing next to a gatehouse or on a large rooftop can reach the building. Aiming elsewhere keeps Stop repair available. The [price and duration](../../packages/content/frontier/economy.ts) distinguish this slower work from ordinary builder jobs. The [shared outstanding balance](../../packages/content/frontier/economy.ts) reserves HP while an ordinary repair is queued. A new hit can be repaired separately. Keep the discount already spent on the job apart from credit earned later at settlement. The [prepaid core regression](../../tests/sim.frontier-siege.test.ts) reproduced a second order before the first finished and checks the estimate against the actual bill after payout.
+
+Tests cover a gatehouse at the exact limit, stale prices, later hits, elapsed charges, interruptions and a helper's rejected charge.

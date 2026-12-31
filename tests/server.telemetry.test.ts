@@ -30,6 +30,7 @@ const report = () => ({
   height: 1080,
   scale: 1,
   fps: 60,
+  draws: 128,
   frameTime: 16.67,
   heapMiB: 123,
   frames: [14, 21, 52],
@@ -63,7 +64,9 @@ void test('browser batches bound frame, asset, ping and stack samples, excluding
   browser.frame(130);
   browser.resetClock();
   browser.frame(90_000);
+  browser.draws(440);
   const batch = browser.take();
+  assert.equal(batch.draws, 440);
   assert.equal(batch.frameTime, 60);
   assert.equal(batch.fps, 16.67);
   assert.equal(batch.events.spikes, 1);
@@ -93,6 +96,8 @@ void test('telemetry ingress validates all fields, origin and size before aggreg
     { latency: [-1] },
     { frames: Array(33).fill(1) },
     { scale: 5 },
+    { draws: -1 },
+    { draws: 1000001 },
     { events: { unexpected: 2 } },
     { errors: [{ fault: 'screen', count: 1, frames: [['private-stack', 1]] }] },
   ]) {
@@ -111,6 +116,7 @@ void test('telemetry ingress validates all fields, origin and size before aggreg
   const metrics = exposition();
   assert.match(metrics, /relic_client_fps_count\{browser="Firefox",quality="standard_msaa"\} 6/);
   assert.match(metrics, /relic_client_jitter_ms_sum 96/);
+  assert.match(metrics, /relic_client_draw_calls_sum 768/);
   assert.match(metrics, /relic_client_latency_ms_bucket\{le="\+Inf"\} 18/);
   assert.doesNotMatch(metrics, /private|unexpected|invalid\.invalid|NaN|Infinity|undefined/);
 });

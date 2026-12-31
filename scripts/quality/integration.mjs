@@ -65,6 +65,19 @@ export function selection(args) {
     'collection',
     'journey',
     'campaign',
+    'frontier',
+    'fieldtouch',
+    'fieldpad',
+    'castle',
+    'siege',
+    'respite',
+    'strongholds',
+    'roads',
+    'treasure',
+    'estate',
+    'expedition',
+    'chime',
+    'circuit',
     'raid',
     'screens',
   ];
@@ -165,11 +178,13 @@ async function run() {
       if (!scenarios.length) await check(['run', 'test:network']);
       for (const name of scenarios) {
         const script =
-          name === 'raid'
-            ? ['tests/live.ts', '8', '4']
-            : name === 'campaign'
-              ? ['tests/browser.journey.ts', '--campaign']
-              : ['tests/browser.' + name + '.ts'];
+          name === 'chime' || name === 'strongholds'
+            ? ['tests/frontier.' + name + '.ts']
+            : name === 'raid'
+              ? ['tests/live.ts', '8', '4']
+              : name === 'campaign'
+                ? ['tests/browser.journey.ts', '--campaign']
+                : ['tests/browser.' + name + '.ts'];
         const scenario = start(['--import', 'tsx', ...script], env);
         const [code] = await scenario.closed;
         if (code !== 0) throw Error('Integration scenario failed for ' + name + '.');

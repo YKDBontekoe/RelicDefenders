@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ModeId, RegionId } from '../packages/content/ids';
 import type { PlayedTime } from '../packages/db';
 import { PlaytimeLog, stirs } from '../apps/server/playtime';
 import { dayLabel, playedTime, share } from '../apps/client/ui/playtime/format';
@@ -178,6 +179,29 @@ void test('battlegrounds join activities without mixing indoor maps, regions and
     [share(0, 0), share(1, 5000), share(15, 1000), share(1, 3)],
     ['0%', 'Under 0.1%', '1.5%', '33%'],
   );
+});
+
+void test('Open World activity names the biome without pooling it with the same Campaign or Indoor siege ID', () => {
+  const time = {
+    ...none,
+    places: [
+      { mode: ModeId.Frontier, map: 1, seconds: 60 },
+      { mode: ModeId.Campaign, map: 1, seconds: 50 },
+      { mode: ModeId.IndoorSiege, map: 1, seconds: 40 },
+      { mode: ModeId.Frontier, map: 2, seconds: 30 },
+    ],
+  };
+  assert.deepEqual(
+    battlegrounds(time).map(({ name, seconds }) => [name, seconds]),
+    [
+      ['Oldwood', 60],
+      ['Verdant Ruins', 50],
+      ['Briar Cloister', 40],
+      ['Frostpass', 30],
+    ],
+  );
+  assert.equal(battlegrounds(time).at(-1)?.map, RegionId.FrostveilPass);
+  assert.deepEqual(activities(time)[0], { id: ModeId.Frontier, name: 'Open World', seconds: 90 });
 });
 
 void test('the calendar puts Monday first and fits thirteen columns', () => {

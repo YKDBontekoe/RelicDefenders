@@ -1,7 +1,17 @@
 import { type CatalogTable, ClassId, DefenseId, RegionId } from '../content/ids';
-import { BoonId, TwistId, boonRules, defenses, mortarDeadZone, twistRules, twistScale } from '../content';
-import type { Point } from '../content/layout';
-import type { Action, Stats, Tower, UpgradePreview } from './types';
+import {
+  type FittedTwist,
+  BoonId,
+  TwistId,
+  boonRules,
+  defenses,
+  mortarDeadZone,
+  twistRules,
+  twistScale,
+} from '../content';
+import type { FacingPoint, Point } from '../content/layout';
+import type { Surface } from '../content/defenses';
+import type { Action, HeroBuild, Tool, Stats, Tower, UpgradePreview } from './types';
 import {
   type Zone,
   type Arena,
@@ -10,9 +20,8 @@ import {
   type Structure,
   type EnemyState,
   at,
-  defenseReport,
-  defenseProfile,
   active,
+  defenseReport,
   alive,
   buildOf,
   bonus,
@@ -30,6 +39,7 @@ import { accelerate, creditService, empower, fortify, haste, heal, mend } from '
 import { flightTicks, intercept, shotSpeed } from './flight';
 import { direction, dist2, HZ, plus } from './move';
 import {
+  defenseProfile,
   improveCost,
   repairCost,
   repairQueue,
@@ -43,6 +53,60 @@ import { reclaimCore } from './cores';
 import { type DefenseHandler, idleTwist, netted, withTwist } from './twists';
 import { normalize } from './weapons';
 
+/** Combine placement-time stats and native deck synergies before applying any upgrade. */
+export function towerStats(source: HeroBuild, tool: Tool, deck: HeroBuild[]) {
+  const stats = combine(source.stats, tool.stats);
+  const element = tool.element ?? defenses[tool.id].element;
+  if (
+    element &&
+    deck.some((h) => h.classId === ClassId.Arcanist) &&
+    deck.some((h) => h.classId === ClassId.Engineer)
+  )
+    stats.towerSpeed = (stats.towerSpeed ?? 0) + 15;
+  return { stats, element, ...(tool.twist && { twist: { ...tool.twist } }) };
+}
+
+/** Assemble the original chassis. Callers supply the owner's real hero and tool calculations. */
+export function towerForm(
+  id: number,
+  owner: string,
+  hero: string,
+  c: FacingPoint & { surface?: Surface },
+  cost: number,
+  kind: number,
+  stats: Stats,
+  element: number,
+  twist?: FittedTwist,
+) {
+  const hp = Math.round(defenses[kind].hp * bonus(stats, 'towerHealth') * twistScale(twist, 'health'));
+  const profile = defenseProfile(kind, stats, element, twist);
+  const t: Tower = {
+    id,
+    owner,
+    hero,
+    ...profile,
+    ...at(c),
+    yaw: c.yaw,
+    aim: c.yaw,
+    surface: c.surface ?? 'ground',
+    hp,
+    maxHp: hp,
+    tier: 1,
+    branch: -1,
+    evolution: -1,
+    priority: kind === DefenseId.DroneNest ? 4 : 0,
+    damage: 0,
+    kills: 0,
+    disabled: 0,
+    spent: cost,
+    temporary: false,
+    repair: stats.repair,
+    ...(twist && { twist: twist.id }),
+    ...(twist?.perfect && { perfect: true as const }),
+  };
+  return t;
+}
+
 type BuildAction = Extract<Action, { type: 'place' | 'sell' | 'move' | 'upgrade' | 'repair' | 'target' }>;
 /**
  * Apply a placement or management command. Return the failed rule or null on success. A move keeps
@@ -53,44 +117,11 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
   if (c.type === 'place') {
     const err = validatePlacement(a.scene, a.world, v, c, m.data.costs, m.decor);
     if (err) return err;
-    const tool = buildOf(m).defenses[c.slot],
-      def = defenses[tool.id];
+    const source = buildOf(m),
+      tool = source.defenses[c.slot];
     const cost = m.data.costs[c.slot];
-    const stats = combine(buildOf(m).stats, tool.stats);
-    const hp = Math.round(def.hp * bonus(stats, 'towerHealth') * twistScale(tool.twist, 'health'));
-    const profile = defenseProfile(tool.id, stats, tool.element, tool.twist);
-    const { element } = profile;
-    if (
-      element &&
-      m.build.some((h) => h.classId === ClassId.Arcanist) &&
-      m.build.some((h) => h.classId === ClassId.Engineer)
-    )
-      stats.towerSpeed = (stats.towerSpeed ?? 0) + 15;
-    const t: Tower = {
-      id: a.uid(),
-      owner: v.id,
-      hero: active(m).id,
-      ...profile,
-      ...at(c),
-      yaw: c.yaw,
-      aim: c.yaw,
-      surface: c.surface ?? 'ground',
-      hp,
-      maxHp: hp,
-      tier: 1,
-      branch: -1,
-      evolution: -1,
-      priority: tool.id === DefenseId.DroneNest ? 4 : 0,
-
-      damage: 0,
-      kills: 0,
-      disabled: 0,
-      spent: cost,
-      temporary: false,
-      repair: stats.repair,
-      ...(tool.twist && { twist: tool.twist.id }),
-      ...(tool.twist?.perfect && { perfect: true as const }),
-    };
+    const { stats, element, twist } = towerStats(source, tool, m.build);
+    const t = towerForm(a.uid(), v.id, source.id, c, cost, tool.id, stats, element, twist);
     if (!a.training) v.mana -= cost;
     a.addTower({
       view: t,
@@ -99,7 +130,7 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       due: a.tick + 8,
       boost: 0,
       expires: 0,
-      ...(tool.twist && { twist: { ...tool.twist } }),
+      ...(twist && { twist }),
     });
     a.fx('summon', t, 1, 16, { element: t.element, owner: v.id });
     return null;
@@ -189,7 +220,8 @@ function upgrade(a: Arena, m: Member, tower: Structure, c: Extract<BuildAction, 
   a.fx('summon', t, 1.4, 21, { element: t.element, owner: v.id });
   return null;
 }
-function evolve(tower: Pick<Structure, 'view' | 'stats'>, branch?: number) {
+/** Apply one authoritative tier, specialization or final evolution to a defense. */
+export function evolve(tower: Pick<Structure, 'view' | 'stats'>, branch?: number) {
   const t = tower.view;
   t.tier++;
   if (t.tier === 3) {
@@ -240,7 +272,7 @@ function targets(a: Arena, structure: Structure) {
     from.x += Math.sin(t.yaw) * 0.3;
     from.z += Math.cos(t.yaw) * 0.3;
   }
-  const list = a.foes.filter((e) => {
+  const list = (a.frontier?.candidates(t, t.range) ?? a.foes).filter((e) => {
     const v = e.view;
     if (v.hp <= 0 || (v.hidden && !spec.seesHidden)) return false;
     if (netted(structure, e)) return true;
@@ -248,10 +280,12 @@ function targets(a: Arena, structure: Structure) {
     if (t.kind === DefenseId.Mortar && within(t, v, mortarDeadZone)) return false;
     if (v.flying && spec.groundOnly) return false;
     if (spec.arc < 360 && Math.abs(deltaAngle(t.yaw, toward(t, v))) > arc) return false;
-    if (spec.needsLineOfSight && !a.physics.clear(from, centerOf(v))) return false;
+    if (!a.frontier && spec.needsLineOfSight && !a.physics.clear(from, centerOf(v))) return false;
     return true;
   });
-  return list.sort((x, y) => score(a, t, x) - score(a, t, y));
+  list.sort((x, y) => score(a, t, x) - score(a, t, y));
+  if (!a.frontier || !spec.needsLineOfSight) return list;
+  return exposed(a, structure, from, list);
 }
 /** A bolt strikes its target on arrival. If that foe fell on the way, it hits whoever stands there. */
 function strikeAt(a: Arena, target: EnemyState, to: Point) {
@@ -278,6 +312,28 @@ function skewer(
       left--;
     }
 }
+// Ray tests dominate a concentrated battery. Keep the same stable priority order, then
+// stop at the last possible target of a non-piercing shot. Area effects retain every target.
+function exposed(a: Arena, structure: Structure, from: Point, candidates: EnemyState[]) {
+  const { stats, view: t } = structure;
+  const direct =
+    !structure.twist &&
+    activations[t.kind] === shootVolley &&
+    t.kind !== DefenseId.PrismBeam &&
+    !(stats.pierce ?? 0);
+  const max = direct
+    ? 1 + Math.min(4, stats.multishot ?? 0) + Number(t.kind === DefenseId.DroneNest)
+    : Infinity;
+  let count = 0;
+  for (const e of candidates) {
+    if (!a.physics.clear(from, centerOf(e.view))) continue;
+    candidates[count++] = e;
+    if (count >= max) break;
+  }
+  candidates.length = count;
+  return candidates;
+}
+
 function volley(a: Arena, attack: Attack, t: Tower, targets: EnemyState[], damage: number) {
   const origin = attack.origin;
   const beam = t.kind === DefenseId.PrismBeam;
@@ -333,6 +389,9 @@ function neediest(friends: Member[], towers: Structure[]): [Member[], Structure[
     }
   return result;
 }
+function alliesInRange(a: Arena, t: Structure['view']) {
+  return a.frontier?.allies(t, t.range) ?? a.structures;
+}
 function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, crit: boolean) {
   const t = structure.view;
   const power =
@@ -342,7 +401,7 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
     repairs = 0;
   if (t.kind === DefenseId.RepairStation) {
     let friends = [...a.members.values()].filter((m) => close(m.view, t, t.range));
-    let towers = a.structures.filter((s) => close(s.view, t, t.range));
+    let towers = alliesInRange(a, t).filter((s) => close(s.view, t, t.range));
     let effort = power;
     if (structure.twist?.id === TwistId.EmergencyCrew) {
       [friends, towers] = neediest(friends, towers);
@@ -359,7 +418,7 @@ function pulse(a: Arena, structure: Structure, attack: Attack, damage: number, c
         if (t.evolution === 0) fortify(friend, structure, 45);
         used = true;
       }
-    for (const ally of a.structures)
+    for (const ally of alliesInRange(a, t))
       if (ally !== structure && close(ally.view, t, t.range)) {
         if (t.branch === 0 || crit) accelerate(ally, structure, 38);
         if (t.evolution === 0) repairs += mend(a, structure.owner, ally, power);

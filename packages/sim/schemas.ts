@@ -44,6 +44,11 @@ export const configSchema = z
   .refine(
     (c) =>
       (c.map === RegionId.Headquarters) === (c.mode === ModeId.Headquarters) &&
+      (c.mode !== ModeId.Frontier ||
+        (c.map === RegionId.EmberfallKeep &&
+          !c.difficulty &&
+          !c.modifiers.length &&
+          (!c.scaling || c.scaling === 'open'))) &&
       (c.mode !== indoorSiege || c.map < indoorSites.length) &&
       new Set(c.modifiers).size === c.modifiers.length,
   );
@@ -125,3 +130,4 @@ export const actionSchema = z.discriminatedUnion('type', [
 ]);
 /** One discrete command. Reuse `requestId` on retry so the seat can replay a cached result. */
 export type Action = z.infer<typeof actionSchema>;
+export { frontierSchema, type FrontierCommand, type FrontierIntent } from './frontier/schema';

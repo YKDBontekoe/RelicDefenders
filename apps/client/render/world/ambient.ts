@@ -38,6 +38,28 @@ export function contact(
     'translucent',
   );
 }
+/** Camera-facing smoke from a fire or collapse. */
+export function cloud(stage: Stage, lens: Director, p: V, r: number, c: number, alpha: number) {
+  const a = lens.right,
+    b = lens.up,
+    n = lens.forward;
+  const m: M = [
+    a[0] * r,
+    n[0],
+    b[0] * r,
+    p[0],
+    a[1] * r,
+    n[1],
+    b[1] * r,
+    p[1],
+    a[2] * r,
+    n[2],
+    b[2] * r,
+    p[2],
+  ];
+  stage.draw('ambient/dust', (s) => s.ring(O, 1, 1, 0xffffff, Mat.Smoke, 12), m, c, alpha, 'translucent');
+}
+
 /** Camera-facing circular light scatter with a quadratic falloff. */
 export function halo(stage: Stage, lens: Director, p: V, size: number, c: number, alpha = 0.38) {
   const r = scale(lens.right, size),

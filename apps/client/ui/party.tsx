@@ -95,7 +95,7 @@ function PartyRoster() {
   return (
     <div class="scroll stack tight grow">
       {g.leader === me().id && <PartySettings />}
-      {s?.players.map((m) => (
+      {(s?.frontier?.group ?? s?.players)?.map((m) => (
         <div class="row playerCard" key={m.id}>
           <Art sheet="heroes" n={m.deck[m.active].classId} />
           <div class="grow">
@@ -119,7 +119,8 @@ function PartyRoster() {
                 <Reconnecting id={m.id} />
               )}
               {m.connected &&
-                (s.phase === 'prep' || s.phase === 'postmatch') &&
+                !s?.frontier &&
+                (s?.phase === 'prep' || s?.phase === 'postmatch') &&
                 (m.state === 'extracted' ? ' · Extracted' : m.ready ? ' · Ready' : ' · Waiting')}
             </small>
           </div>
@@ -195,7 +196,7 @@ function ActiveParty() {
           <small>{g.voice.length} voice participants</small>
           {g.voice.map((id) => (
             <b class={speaking.value.includes(id) ? 'aqua' : ''}>
-              <Mic /> {s?.players.find((m) => m.id === id)?.name}
+              <Mic /> {(s?.frontier?.group ?? s?.players)?.find((m) => m.id === id)?.name}
             </b>
           ))}
         </div>

@@ -29,6 +29,7 @@ function stack(error: unknown): [number, number][] {
 }
 
 class Interval {
+  draws?: number;
   elapsed = 0;
   count = 0;
   readonly frames: number[] = [];
@@ -49,6 +50,9 @@ export class BrowserTelemetry {
     this.previous = 0;
   }
 
+  draws(count: number) {
+    this.current.draws = count;
+  }
   frame(time: number) {
     const prior = this.previous;
     this.previous = time;
@@ -101,9 +105,10 @@ export class BrowserTelemetry {
   }
 
   take() {
-    const { elapsed, count, frames, latency, events, errors, assets, requests } = this.current;
+    const { elapsed, count, draws, frames, latency, events, errors, assets, requests } = this.current;
     this.current = new Interval();
     return {
+      ...(draws == null ? {} : { draws }),
       fps: elapsed ? Math.min(1000, rounded((count * 1000) / elapsed)) : undefined,
       frameTime: count ? rounded(elapsed / count) : undefined,
       frames,

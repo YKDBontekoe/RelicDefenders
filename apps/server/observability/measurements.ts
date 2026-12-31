@@ -75,6 +75,24 @@ const battle = [10, 30, 60, 90, 120, 150, 180, 240, 300, 600, 900, 1200, 1800, 3
 /** All Prometheus families with dynamic dimensions. Never label series by a request, user or match. */
 export const measure = {
   tick: new Family('tick_ms', fast),
+  fieldTick: new Family('open_world_tick_ms', fast),
+  fieldPath: new Family('open_world_navigation_ms', fast),
+  castleMoney: new Family('castle_currency_total'),
+  castleResult: new Family('castle_results_total'),
+  castleWave: new Family('castle_completed_waves', [0, 1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100]),
+  castleParty: new Family('castle_defenders', [1, 2, 3, 4, 5, 6, 7, 8]),
+  castleGold: new Family(
+    'castle_gold',
+    [0, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000],
+  ),
+  castleRisk: new Family('castle_modifier_total'),
+  castleLoss: new Family('castle_destroyed_total'),
+  castleTower: new Family('castle_defense_total'),
+  castleBoss: new Family('castle_milestones_total'),
+  draws: new Family(
+    'client_draw_calls',
+    [10, 25, 50, 75, 100, 150, 200, 250, 400, 600, 800, 1200, 1800, 2400],
+  ),
   gc: new Family('gc_ms', fast),
   stage: new Family('simulation_ms', fast),
   connection: new Family('connections_total'),
