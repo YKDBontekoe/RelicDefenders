@@ -1,15 +1,10 @@
 import type { Snapshot } from '../../../packages/sim/types';
+import { battleHeat } from '../render/world/battleHeat';
 import { bar, seconds, type Piece } from './scoreClock';
 import { soundFile } from './soundFile';
 export type Layer = Piece;
 type Mix = Partial<Record<Layer, number>>;
 
-/** How hard the fight is, from 0 for a skirmish to 3 for a crowd at a core that is falling. */
-export function battleHeat(s: Snapshot) {
-  const crowd = s.enemies.length > 35 ? 2 : s.enemies.length > 13 ? 1 : 0;
-  const danger = s.objectives.some((o) => o.hit > 0 || o.hp < o.maxHp * 0.35);
-  return crowd + (danger ? 1 : 0);
-}
 /** Follow a rising fight at once and a calmer one slowly, so the band does not leave between two packs. */
 export class Momentum {
   private heat = 0;

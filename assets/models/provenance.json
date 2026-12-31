@@ -319,7 +319,7 @@
     },
     {
       "path": "apps/client/render/core/index.ts",
-      "sha256": "c5abc339f539139458de6094308f2b50e50028e74c9e3b844956d6d45e01dd5a"
+      "sha256": "1c4d0368892170a09f62da8ba3008cf4c603d480e052d480459f004210793a63"
     },
     {
       "path": "apps/client/render/core/indicators.ts",
@@ -335,7 +335,7 @@
     },
     {
       "path": "apps/client/render/core/mission.ts",
-      "sha256": "694a0c10eec2413c04bd7f2451b1cae5b5bcca40cdfb9fd7ef03ed6b621039cd"
+      "sha256": "c07cbdf8e5522ebfbdc9fdfef7aba493435366195f5e969c649355a7b066a3e7"
     },
     {
       "path": "apps/client/render/core/model-bank.ts",
@@ -468,6 +468,14 @@
     {
       "path": "apps/client/render/world/architecture.ts",
       "sha256": "ce0bd50bd8d0952fce8d580feb08e3f126dc3cf25e3cf495f31ed591b150bd05"
+    },
+    {
+      "path": "apps/client/render/world/battleHeat.ts",
+      "sha256": "e1c851ebb7a6b39f02159fe0b8fa60a961801dc2cff03e04fa4e6fcd25706c9f"
+    },
+    {
+      "path": "apps/client/render/world/battleSky.ts",
+      "sha256": "52b1f741e59cb7db191a141d8db34b9ce60a9bd3d8dcb0a6385025c24b72b45d"
     },
     {
       "path": "apps/client/render/world/cartography.ts",
@@ -823,7 +831,7 @@
     },
     {
       "path": "apps/client/render/world/siegeWeather.ts",
-      "sha256": "ef96ada3c9b252c39915ce5b6b9557aa1b7b86b528d24a9bfdeee24ecb43070e"
+      "sha256": "39349bce67ad515f30b8df6b639b995f4a94913b31d0f8407ce491c9aa89ba1c"
     },
     {
       "path": "apps/client/render/world/skyline.ts",
