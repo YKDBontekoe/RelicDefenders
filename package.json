@@ -27,7 +27,7 @@
     "assets:techniques": "node --import tsx scripts/techniques.ts",
     "assets:defenses": "node --import tsx scripts/defenses.ts",
     "check:docs": "node scripts/quality/docs.mjs",
-    "check:audio": "node --import tsx scripts/score.ts && node --import tsx scripts/voices.ts && node --import tsx scripts/effects.ts",
+    "check:audio": "node --import tsx scripts/score.ts && node --import tsx scripts/voices.ts && node --import tsx scripts/effects.ts && node --import tsx scripts/places.ts",
     "smoke": "tsx tests/browser.ts",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "npm run lint -- --fix",

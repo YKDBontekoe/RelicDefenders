@@ -1,7 +1,7 @@
 import type { Snapshot } from '../../../packages/sim/types';
 import { bar, seconds, type Piece } from './scoreClock';
 import { soundFile } from './soundFile';
-export type Layer = Piece | 'breeze' | 'fire';
+export type Layer = Piece;
 type Mix = Partial<Record<Layer, number>>;
 
 /** How hard the fight is, from 0 for a skirmish to 3 for a crowd at a core that is falling. */
@@ -31,31 +31,25 @@ export class Momentum {
 const drive = [0.65, 0.82, 0.92, 1],
   brass = [0, 0, 0.62, 0.92];
 
-/** Only the layers of one theme share a clock. The environmental recordings have
- * their own natural cycle to keep them from repeating together. */
+/** Only the layers of one theme share a clock. Ambience has its own mixer in atmosphere.ts. */
 export function soundtrack(s?: Snapshot, home = 0, heat = s ? battleHeat(s) : 0): Mix {
   if (!s || s.phase === 'fortress') {
     const theme: Layer = home > 0 && home <= 10 ? `region${home - 1}` : 'hearth';
-    return {
-      [theme]: 0.85,
-      breeze: s?.phase === 'fortress' ? 0.53 : 0.23,
-      fire: s?.phase === 'fortress' ? 0.16 : 0.68,
-    };
+    return { [theme]: 0.85 };
   }
-  if (s.phase === 'victory' || s.phase === 'postmatch') return { victory: 0.85, hearth: 0.77, breeze: 0.21 };
-  if (s.phase === 'defeat') return { defeat: 0.85, hearth: 0.77, breeze: 0.21 };
+  if (s.phase === 'victory' || s.phase === 'postmatch') return { victory: 0.85, hearth: 0.77 };
+  if (s.phase === 'defeat') return { defeat: 0.85, hearth: 0.77 };
   const base: Layer = `region${s.map}`;
-  if (s.phase === 'prep') return { [base]: 0.95, breeze: 0.35 };
+  if (s.phase === 'prep') return { [base]: 0.95 };
   const boss = s.enemies.find((e) => e.boss >= 0);
   if (boss || s.bossIntro > 0) {
     const phase = s.bossIntro > 0 || !boss ? 0 : Math.min(3, boss.phase);
-    return { boss: 0.86 + 0.03 * phase, 'boss-fury': [0, 0.45, 0.7, 0.9][phase], breeze: 0.12 };
+    return { boss: 0.86 + 0.03 * phase, 'boss-fury': [0, 0.45, 0.7, 0.9][phase] };
   }
   return {
     [base]: 0.86,
     [`${base}-battle`]: drive[heat],
     [`${base}-peak`]: brass[heat],
-    breeze: 0.12,
   };
 }
 /** Files to download while there is still time, so the drums are ready when the gates open. */
@@ -63,9 +57,8 @@ export function upcoming(s?: Snapshot): Layer[] {
   if (s?.phase === 'prep') return [`region${s.map}-battle`];
   return s?.phase === 'combat' ? [`region${s.map}-peak`, 'boss'] : [];
 }
-const isAtmosphere = (layer: Layer) => layer === 'breeze' || layer === 'fire';
 const isEnding = (layer: Layer) => layer === 'victory' || layer === 'defeat';
-export const period = (layer: Layer) => (layer === 'breeze' || layer === 'fire' ? 25 : seconds(layer));
+export const period = (layer: Layer) => seconds(layer);
 /** Music files repeat a moment of the loop on both sides, so the seam survives any decoder's padding. */
 export const margin = 0.1;
 /** Layers of one theme start together and stay together. */
@@ -92,7 +85,6 @@ export class Ensemble {
   constructor(
     private readonly context: AudioContext,
     private readonly music: GainNode,
-    private readonly ambience: GainNode,
   ) {}
   /** Fetch into the browser cache without decoding, which would hold the memory of a playing layer. */
   warm(layers: Layer[]) {
@@ -164,7 +156,7 @@ export class Ensemble {
       level = c.createGain();
     level.gain.value = 0;
     source.buffer = buffer;
-    source.connect(level).connect(isAtmosphere(key) ? this.ambience : this.music);
+    source.connect(level).connect(this.music);
     source.onended = () => {
       source.disconnect();
       level.disconnect();
@@ -179,18 +171,17 @@ export class Ensemble {
       this.active.set(key, { source, level, amount });
       return;
     }
-    const edge = isAtmosphere(key) ? 0 : margin,
-      length = period(key);
+    const length = period(key);
     source.loop = true;
-    source.loopStart = edge;
-    source.loopEnd = Math.min(buffer.duration, edge + length);
+    source.loopStart = margin;
+    source.loopEnd = Math.min(buffer.duration, margin + length);
     // The camp theme waits for the last chord of a victory or defeat.
     const ending = (Object.keys(this.desired) as Layer[]).find((k) => isEnding(k) && !this.finished.has(k));
-    const start = ending && !isAtmosphere(key) ? now + period(ending) - 4 : now;
+    const start = ending ? now + period(ending) - 4 : now;
     // Late arrivals join the clock of their theme. The first layer starts it from the top.
     if (!this.continues(key)) this.origins.set(theme(key), start);
     const passed = Math.max(0, start - this.origins.get(theme(key))!);
-    source.start(start, edge + (passed % length));
+    source.start(start, margin + (passed % length));
     transition(level.gain, amount, passed ? this.nextBeat(key, start) : start, 1.25);
     this.active.set(key, { source, level, amount });
   }
@@ -199,7 +190,7 @@ export class Ensemble {
   }
   /** The next half bar of the theme. */
   private nextBeat(key: Layer, now: number) {
-    if (isAtmosphere(key) || isEnding(key)) return now;
+    if (isEnding(key)) return now;
     const half = bar(key) / 2,
       passed = now - (this.origins.get(theme(key)) ?? now);
     return passed < 0 ? now : now + half - (passed % half);

@@ -23,8 +23,6 @@ import { combatState, target } from './client.fixture';
 void test('music, atmosphere and dialogue have complete published audio coverage', () => {
   const keys: Layer[] = [
     'hearth',
-    'fire',
-    'breeze',
     'boss',
     'boss-fury',
     'victory',

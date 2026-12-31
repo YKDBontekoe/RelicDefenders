@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
-/** Plays written notes with the CC0 recordings listed in assets/score.json. */
+/** Plays written notes with the CC0 recordings listed in assets/orchestra.json. */
 export const rate = 48000;
 export const library = '.data/audio/vsco-2-ce/';
 

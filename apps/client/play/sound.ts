@@ -18,7 +18,8 @@ import { DefenseSound } from './defenseSound';
 import { MovementSound } from './movementSound';
 import { passageSound, switchSounds } from './terrainSound';
 import { reloadCue } from './weaponTimbres';
-import { RealmAmbience } from './realmAudio';
+import { Atmosphere } from './atmosphere';
+import { landmarkCues, landscape, surroundings } from './surroundings';
 import { menuRealms, type RealmEvent } from './realms';
 
 const hasTake = new Set(recorded);
@@ -49,9 +50,9 @@ class Sound {
   private readonly effects = channel(this.c, this.master);
   private readonly field = channel(this.c, this.effects);
   private readonly ambience = channel(this.c, this.field);
-  private readonly score = new Ensemble(this.c, this.base, this.ambience);
+  private readonly score = new Ensemble(this.c, this.base);
   private readonly momentum = new Momentum();
-  readonly landscape = new RealmAmbience(this.c, this.ambience);
+  private readonly atmosphere = new Atmosphere(this.c, this.ambience);
   readonly foley = new Foley(this.c, this.field, this.effects);
   private generation = 0;
   private speaking?: AudioBufferSourceNode;
@@ -80,7 +81,7 @@ class Sound {
       transition(this.dialogue.gain, opt.dialogue * 0.01, now);
     }
   }
-  refresh(opt = settings.peek(), home = party.peek()?.home?.home.music ?? 0, screen = page.peek()) {
+  refresh(opt = settings.peek(), home = party.peek()?.home?.home, screen = page.peek()) {
     const s = snap.peek();
     this.levels(opt);
     const inside = s?.phase === 'fortress';
@@ -90,7 +91,9 @@ class Sound {
     }
     const silent = opt.mute || document.hidden || !opt.master;
     const menu = !s && (screen === 'login' || screen === 'camp');
-    this.landscape.listen(menu && !silent && opt.effects ? menuRealms.selected : undefined);
+    if (silent || !opt.effects) this.atmosphere.update();
+    else if (menu) this.atmosphere.update(landscape(menuRealms.selected));
+    else this.atmosphere.update(s && surroundings(s, localPlayer(s), home?.weather));
     if (silent) {
       if (this.plan) {
         this.score.update({});
@@ -102,11 +105,7 @@ class Sound {
     let heat = 0;
     if (s?.phase === 'combat') heat = this.momentum.follow(battleHeat(s), this.c.currentTime);
     else this.momentum.rest();
-    const mix = soundtrack(s, home, heat);
-    if (menu) {
-      mix.fire = 0.16;
-      mix.breeze = 0.12;
-    }
+    const mix = soundtrack(s, home?.music, heat);
     const key = JSON.stringify(mix);
     if (this.plan !== key) {
       this.score.update(mix);
@@ -167,8 +166,7 @@ export function realmSound(event: RealmEvent) {
     player?.refresh();
     activeFoley()?.play('passage', 0.66);
   } else {
-    const cue = player?.landscape.secret;
-    if (cue) activeFoley()?.play(cue, 0.65);
+    activeFoley()?.play(landmarkCues[event.index], 0.65);
   }
 }
 export function soundInput(s: Snapshot, p: Player, cmd: Input) {
@@ -476,7 +474,7 @@ export function setupAudio() {
   effect(() => {
     const s = snap.value;
     const preferences = settings.value,
-      home = party.value?.home?.home.music;
+      home = party.value?.home?.home;
     player?.refresh(preferences, home, page.value);
     session.update(s);
   });

@@ -100,5 +100,3 @@ for (const name of names) {
   for (const [key, stem] of Object.entries(theme.stems))
     check(key, (stem.beats * 60) / theme.tempo + 2 * margin, stem.once);
 }
-// Fire and breeze are finished recordings with their own record in assets/score.json.
-if (!chosen.length) for (const name of ['fire', 'breeze']) check(name, 25);
