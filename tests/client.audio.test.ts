@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { period, soundtrack, type Layer } from '../apps/client/play/soundtrack';
+import {
+  battleHeat,
+  margin,
+  Momentum,
+  period,
+  soundtrack,
+  upcoming,
+  type Layer,
+} from '../apps/client/play/soundtrack';
+import { bar, type Piece } from '../apps/client/play/scoreClock';
+import { themes } from '../scripts/score/themes';
 import { footfall, soundFor, spatial, weaponCue } from '../apps/client/play/audioEffects';
 import { recorded, heroLines } from '../apps/client/play/lines';
 import { courtyardSound } from '../apps/client/play/courtyardSound';
@@ -15,9 +25,11 @@ void test('music, atmosphere and dialogue have complete published audio coverage
     'hearth',
     'fire',
     'breeze',
-    'siege',
-    'omen',
-    ...maps.map((_, i) => ('region' + i) as Layer),
+    'boss',
+    'boss-fury',
+    'victory',
+    'defeat',
+    ...maps.flatMap((_, i): Layer[] => [`region${i}`, `region${i}-battle`, `region${i}-peak`]),
   ];
   assert.deepEqual(
     readdirSync('apps/client/public/audio')
@@ -25,7 +37,6 @@ void test('music, atmosphere and dialogue have complete published audio coverage
       .sort(),
     keys.map((k) => k + '.mp3').sort(),
   );
-  for (const key of keys) assert.equal(period(key), key === 'breeze' || key === 'fire' ? 25 : 40);
   const names = [
     ...Array.from({ length: 4 }, (_, i) => heroLines.map((_, j) => 'hero' + i + '-' + j)).flat(),
     ...npcs.flatMap((npc, i) =>
@@ -53,7 +64,31 @@ void test('each speaker keeps the reviewed recordings in cue order', () => {
   }
 });
 
-void test('battle music builds with pressure and boss phases and returns to a region or the hearth', () => {
+void test('the client counts the same bars as the written score', () => {
+  const written = Object.values(themes).flatMap((theme) => {
+    const { tempo, stems } = theme();
+    return Object.entries(stems).map(([name, stem]) => ({ name, tempo, ...stem }));
+  });
+  for (const { name, tempo, beats } of written) {
+    const layer = name as Piece;
+    assert.ok(Math.abs(period(layer) - (beats * 60) / tempo) < 1e-6, name);
+    const calm = period(layer.split('-')[0] as Piece);
+    // Stems of one theme only stay in step when the short ones divide into the long one.
+    assert.ok(Math.abs(calm / period(layer) - Math.round(calm / period(layer))) < 1e-6, name);
+    assert.ok(Math.abs((bar(layer) * tempo) / 60 - Math.round((bar(layer) * tempo) / 60)) < 1e-6, name);
+    for (const { seat, notes } of stem(name))
+      assert.ok(
+        notes.every((n) => n.at >= 0 && n.at <= beats && n.length > 0 && n.force > 0 && n.force <= 1),
+        `${name} ${seat}`,
+      );
+  }
+  assert.ok(margin > 0.05, 'Some decoders leave up to 50 ms of padding in front of a loop');
+  function stem(name: string) {
+    return written.find((w) => w.name === name)!.parts;
+  }
+});
+
+void test('battle music adds players with the fight, hands over to the boss and ends with the outcome', () => {
   const s = combatState();
   assert.ok(soundtrack().hearth);
   s.phase = 'fortress';
@@ -61,23 +96,47 @@ void test('battle music builds with pressure and boss phases and returns to a re
   assert.ok(soundtrack(s, 999).hearth);
   s.phase = 'prep';
   assert.ok(soundtrack(s).region0);
-  assert.equal(soundtrack(s).siege, undefined);
+  assert.equal(soundtrack(s)['region0-battle'], undefined);
+  assert.deepEqual(upcoming(s), ['region0-battle']);
   s.phase = 'combat';
-  const base = soundtrack(s);
+  s.enemies = [target()];
+  const skirmish = soundtrack(s);
+  assert.ok(skirmish['region0-battle'] && !skirmish['region0-peak']);
+  s.enemies = Array.from({ length: 40 }, () => target());
+  const crowd = soundtrack(s);
+  assert.ok(crowd['region0-battle']! > skirmish['region0-battle'] && crowd['region0-peak']);
   s.objectives[0].hit = 3;
-  const pressure = soundtrack(s);
-  assert.ok(pressure.siege! > base.siege!);
+  assert.equal(battleHeat(s), 3);
+  assert.ok(soundtrack(s)['region0-peak']! > crowd['region0-peak']);
   s.enemies = [target({ boss: 0, phase: 0 })];
   const boss = soundtrack(s);
   s.enemies[0].phase = 3;
-  assert.ok(soundtrack(s).omen! > boss.omen! && boss.region0! < base.region0!);
+  assert.ok(boss.boss && boss.region0 === undefined);
+  assert.ok(soundtrack(s)['boss-fury']! > boss['boss-fury']!);
+  s.enemies = [];
   s.map = 7;
   assert.ok(soundtrack(s).region7);
   assert.equal(soundtrack(s).region0, undefined);
-  s.phase = 'victory';
-  assert.ok(soundtrack(s).hearth);
+  for (const phase of ['postmatch', 'victory'] as const) {
+    s.phase = phase;
+    assert.ok(soundtrack(s).victory && soundtrack(s).hearth);
+  }
   s.phase = 'defeat';
-  assert.equal(soundtrack(s).omen, undefined);
+  assert.ok(soundtrack(s).defeat && !soundtrack(s).victory);
+});
+
+void test('the music follows a rising fight at once and a pause between packs slowly', () => {
+  const m = new Momentum();
+  assert.equal(m.follow(0, 0), 0);
+  assert.equal(m.follow(3, 1), 3);
+  assert.equal(m.follow(0, 5), 3);
+  assert.equal(m.follow(3, 6), 3);
+  assert.equal(m.follow(0, 12), 3);
+  assert.equal(m.follow(0, 13.5), 2);
+  assert.equal(m.follow(0, 15), 2);
+  assert.equal(m.follow(0, 21), 1);
+  m.rest();
+  assert.equal(m.follow(0, 22), 0);
 });
 
 void test('sound sources rotate with the listener and impacts respect the material and threat', () => {

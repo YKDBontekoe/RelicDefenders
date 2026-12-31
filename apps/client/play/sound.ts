@@ -10,7 +10,7 @@ import { courtyardSound } from './courtyardSound';
 import { villageSound } from './villageSound';
 import { streetScene } from './street';
 import { heroLines, recorded } from './lines';
-import { Ensemble, soundtrack, transition } from './soundtrack';
+import { battleHeat, Ensemble, Momentum, soundtrack, transition, upcoming } from './soundtrack';
 import { soundFile } from './soundFile';
 import { Foley, footfall, soundFor, spatial, type Cue } from './audioEffects';
 import { contactMix, shotMix, triggerMix } from './combatMix';
@@ -50,6 +50,7 @@ class Sound {
   private readonly field = channel(this.c, this.effects);
   private readonly ambience = channel(this.c, this.field);
   private readonly score = new Ensemble(this.c, this.base, this.ambience);
+  private readonly momentum = new Momentum();
   readonly landscape = new RealmAmbience(this.c, this.ambience);
   readonly foley = new Foley(this.c, this.field, this.effects);
   private generation = 0;
@@ -98,7 +99,10 @@ class Sound {
       }
       return;
     }
-    const mix = soundtrack(s, home);
+    let heat = 0;
+    if (s?.phase === 'combat') heat = this.momentum.follow(battleHeat(s), this.c.currentTime);
+    else this.momentum.rest();
+    const mix = soundtrack(s, home, heat);
     if (menu) {
       mix.fire = 0.16;
       mix.breeze = 0.12;
@@ -108,6 +112,7 @@ class Sound {
       this.score.update(mix);
       this.plan = key;
     }
+    if (opt.music) this.score.warm(upcoming(s));
   }
   priority() {
     const now = this.c.currentTime;

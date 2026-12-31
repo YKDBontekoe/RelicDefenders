@@ -1,6 +1,6 @@
 # Rendering and model sources
 
-Relic Defenders draws the title, camp, customization preview, atlas, missions, tactical view and headquarters on one Babylon Lite WebGPU surface. The title and camp share a rigged party, companions, a fire and six interactive landscapes. Interface artwork, music and voice cues have separate generation records in [illustrations.json](../assets/illustrations.json), [score.json](../assets/score.json) and [voices.json](../assets/voices.json).
+Relic Defenders draws the title, camp, customization preview, atlas, missions, tactical view and headquarters on one Babylon Lite WebGPU surface. The title and camp share a rigged party, companions, a fire and six interactive landscapes. Interface artwork, music and voice cues have separate generation records in [illustrations.json](../assets/illustrations.json), [orchestra.json](../assets/orchestra.json), [score.json](../assets/score.json) and [voices.json](../assets/voices.json).
 
 ## Frame ownership
 
