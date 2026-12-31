@@ -130,6 +130,8 @@ Elites look for a core within reach after a taunt and before ordinary targets. O
 
 Sealing uses the pickup receipt path and banks at once, even in a risky run. Defeat and leaving mid-battle turn the core into its shatter grade in the next settlement. A victory or extraction keeps it. Run [the core tests](../tests/sim.cores.test.ts) after changing any of these states.
 
+A named core skips all of these states. `rollUnique` draws once per player when a boss falls and [rewards.ts](../packages/sim/rewards.ts) banks it through the pickup path in the same tick. The snapshot then carries `relic` with the finders and the spot for nine seconds, so every client can show the same reveal. The [named core tests](../tests/sim.uniques.test.ts) cover the odds and all ten powers.
+
 ## Movement handling
 
 The `handling` values in [move.ts](../packages/sim/move.ts) set how a hero speeds up, coasts and carries momentum. The server and local prediction share them, so change them in one place and rebuild both.

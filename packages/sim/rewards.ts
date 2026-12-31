@@ -12,7 +12,7 @@ import {
   waveGold,
 } from '../progression/economy';
 import { clearPrompt } from './cues';
-import { feedCores, rollCore, rollWaveCore, shatterCore, surviveWave, takeCore } from './cores';
+import { feedCores, rollCore, rollUnique, rollWaveCore, shatterCore, surviveWave, takeCore } from './cores';
 import { assault } from '../content/assault';
 import { ModifierId } from '../content/ids';
 import {
@@ -329,6 +329,8 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
     }
     groundRewards(a, m, e);
     rollCore(a, m, e, () => landing(a, foe));
+    const unique = rollUnique(a, m, e);
+    if (unique) bank(a, m, 'pickup', [], { cores: [unique] });
   }
   feedCores(a, e, attacker.tower);
   if (a.world.carrier === foe.id) delete a.world.carrier;

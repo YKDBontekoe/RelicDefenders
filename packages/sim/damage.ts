@@ -113,6 +113,32 @@ function breakTower(a: Arena, t: Structure) {
     area(a, attack, v, 5, defenses[15].damage * (1 + 0.45 * v.tier) * bonus(t.stats, 'towerDamage') * share);
   }
 }
+/** The standing wall that swore to guard this defense. */
+const oathOf = (a: Arena, t: Structure) =>
+  a.structures.find(
+    (w) =>
+      w !== t &&
+      w.twist?.id === TwistId.MarshalsOath &&
+      w.view.hp > 0 &&
+      w.view.disabled <= 0 &&
+      close(w.view, t.view, twistRules.oathRange),
+  );
+/** Marshal's Oath: hand part of a blow to the wall and return what is left for the target. */
+function shareBlow(a: Arena, t: Structure, damage: number) {
+  // Walls do not guard each other, or a blow could travel in a circle.
+  if (t.twist?.id === TwistId.MarshalsOath) return damage;
+  const wall = oathOf(a, t);
+  if (!wall) return damage;
+  const taken = damage * rulesFor(wall.twist!).oathShare;
+  a.fx('tether', at(wall.view, 1), 0.08, 8, {
+    to: at(t.view, 0.7),
+    owner: wall.view.owner,
+    tower: wall.view.id,
+    element: ElementId.Fire,
+  });
+  hurtTower(a, wall, taken);
+  return damage - taken;
+}
 /**
  * Round incoming loss up before deciding whether a tower breaks. A working wall can reflect against
  * the supplied attacker. Skip training, temporary and already destroyed defenses.
@@ -120,6 +146,7 @@ function breakTower(a: Arena, t: Structure) {
 export function hurtTower(a: Arena, t: Structure, damage: number, attacker?: EnemyState) {
   const v = t.view;
   if (v.hp <= 0 || v.temporary || a.training) return;
+  damage = shareBlow(a, t, damage);
   if (v.kind === DefenseId.IronWall && attacker && v.disabled <= 0) {
     v.activated = a.tick;
     const attack: Attack = {
@@ -302,12 +329,43 @@ function knock(a: Arena, e: EnemyState, p: Point, amount: number) {
     } else a.nav.displace(v, x, z);
   }
 }
+/** Regent's Garden: the ground foes around a death are held where they stand. */
+function sprout(a: Arena, t: Structure, e: EnemyState) {
+  const { garden, gardenRadius } = rulesFor(t.twist!);
+  let held = false;
+  for (const other of a.foes) {
+    const v = other.view;
+    if (v.hp <= 0 || v.flying || v.hidden || other.resist > 0 || !close(v, e.view, gardenRadius)) continue;
+    const previous = controlWindow(other);
+    other.rooted = Math.max(other.rooted, Math.ceil(garden * HZ * (v.boss >= 0 ? 0.16 : 1)));
+    other.resist = Math.round((garden + twistRules.resist) * HZ);
+    creditControl(a, t, other, previous);
+    held = true;
+  }
+  if (held)
+    a.fx('soak', e.view, gardenRadius, 24, {
+      element: ElementId.Poison,
+      owner: t.view.owner,
+      tower: t.view.id,
+    });
+}
+/** Maw's Teeth: a foe that dies on the blades cuts the ones beside it. */
+function splinter(a: Arena, attack: Attack, t: Structure, e: EnemyState) {
+  const { teethRadius, teethTargets } = twistRules;
+  const shards: Attack = { ...attack, element: 0, echo: true, budget: { left: teethTargets } };
+  a.fx('shock', e.view, teethRadius, 14, { element: ElementId.Ice, owner: t.view.owner, tower: t.view.id });
+  area(a, shards, e.view, teethRadius, attack.shatter!, 1);
+}
 /** Twists that answer a nearby death. */
-function mourn(a: Arena, e: EnemyState) {
+function mourn(a: Arena, e: EnemyState, attack: Attack) {
   const v = e.view;
-  for (const t of a.structures)
-    if (t.twist?.id === TwistId.GraveFeast && t.view.hp > 0 && close(t.view, v, twistRules.feastRange))
+  for (const t of a.structures) {
+    if (!t.twist || t.view.hp <= 0) continue;
+    if (t.twist.id === TwistId.GraveFeast && close(t.view, v, twistRules.feastRange))
       defenseReport(t).repairs += mend(a, t.owner, t, t.view.maxHp * rulesFor(t.twist).feast);
+    if (t.twist.id === TwistId.RegentsGarden && close(t.view, v, t.view.range + 0.6)) sprout(a, t, e);
+  }
+  if (attack.shatter && attack.tower && !attack.echo) splinter(a, attack, attack.tower, e);
   const source = e.poisoned;
   if (source?.tower?.twist?.id !== TwistId.Contagion) return;
   e.poisoned = undefined;
@@ -348,7 +406,7 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
     const fx = a.fx('mark', a.nav.nearest(v), 1.2, 95, { hostile: true, text: 'Corpse', cueKind: 'corpse' });
     a.zones.push({ kind: 'corpse', effect: fx, hp: 24, due: a.tick + 90, lane: v.lane });
   }
-  mourn(a, e);
+  mourn(a, e, attack);
   creditKill(a, e, attack);
   if (!inPlay(m)) return;
   if (m.view.state === 'down') revive(a, m, m);
@@ -752,6 +810,26 @@ function secondaryHits(a: Arena, attack: Attack, e: EnemyState, amount: number, 
   if (crit && stats.chainOnCrit) chain(a, { ...attack, element: 3 }, e, amount * 0.6, 3, 8, 1);
   if (crit && stats.summonOnCrit && !attack.tower) turret(a, attack, v);
 }
+/** Sovereign's Chain: foes bound together feel a part of every blow to one of them. */
+function shareChain(a: Arena, attack: Attack, e: EnemyState, amount: number) {
+  const { chained } = e;
+  if (!chained || attack.echo) return;
+  if (chained.until <= a.tick) {
+    delete e.chained;
+    return;
+  }
+  const echo: Attack = {
+    ...chained.attack,
+    element: 0,
+    slow: undefined,
+    strip: undefined,
+    echo: true,
+    budget: { left: chained.foes.length },
+  };
+  for (const other of chained.foes)
+    if (other !== e)
+      hit(a, echo, other, amount * twistRules.chainShare, 2, false, { origin: at(e.view, 0.7) });
+}
 // Keep execution and phase floors together. The report credits only HP
 // actually removed, while assist accounting also needs the uncapped hit.
 function applyDamage(
@@ -851,6 +929,7 @@ export function hit(
   if (crit && attack.source === 'weapon' && hasBoon(attack.owner, BoonId.LiveWire)) conduct(a, attack.owner);
   contactEffects(a, attack, e, amount, crit, weak, depth, trace, guard, part, shield, casting);
   if (depth === 0 && attack.budget.left > 0) secondaryHits(a, attack, e, amount, crit);
+  if (e.chained) shareChain(a, attack, e, amount);
   return amount;
 }
 

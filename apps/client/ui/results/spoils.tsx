@@ -8,7 +8,7 @@ import {
   regions,
   tiers,
 } from '../../../../packages/progression';
-import { coreGrades, defenses, pets, twists } from '../../../../packages/content';
+import { coreGrades, defenses, isUnique, pets, twists } from '../../../../packages/content';
 import { Button, fmt, GearDetails, IconButton, ItemArt, Tabs } from '../common';
 import { compareGear } from '../../play/pickups';
 import { EquipmentSummary } from '../equipmentSummary';
@@ -105,9 +105,12 @@ function SavedCores({ rewards: { cores } }: { rewards: RunRewards }) {
             <CoreArt core={core} />
             <span class="grow">
               <b>
-                {coreGrades[core.grade - 1]} core · {defenses[defense].name}
+                {isUnique(core.twist) ? twists[core.twist].name : coreGrades[core.grade - 1] + ' core'} ·{' '}
+                {defenses[defense].name}
               </b>
-              <small>Sealed · Open it at the Defense Workshop</small>
+              <small>
+                {isUnique(core.twist) ? 'One of a kind' : 'Sealed'} · Open it at the Defense Workshop
+              </small>
             </span>
             <ChevronRight />
           </button>

@@ -1,5 +1,5 @@
 import { DefenseId } from './ids';
-import { twists } from './twists';
+import { isUnique, twists } from './twists';
 
 /** Grades from weakest to strongest. A core stores its grade as one through five. */
 export const coreGrades = ['Spark', 'Ember', 'Flame', 'Blaze', 'Nova'] as const;
@@ -47,6 +47,8 @@ export const coreRules = {
   eliteDrop: 0.05,
   clear: 0.6,
   pickup: 3,
+  /** Ticks the whole party sees a named core. */
+  reveal: 270,
   /** Troops per grade that arrive as elites, and how far any elite notices the core, in metres. */
   hunters: 2,
   sight: 11,
@@ -95,5 +97,9 @@ export const perfectQuality = 90;
 export const bonusValue = (kind: number, quality: number) =>
   Math.max(1, Math.round((coreBonuses[kind].best * quality) / 100));
 
-/** Twists a sealed core for this defense can hold. */
-export const twistsOf = (defense: number) => twists.filter((t) => t.defense === defense);
+/** Twists a sealed core for this defense can hold. The named cores only come from their boss. */
+export const twistsOf = (defense: number) => twists.filter((t) => t.defense === defense && !isUnique(t.id));
+/** Chance per player that a fallen boss leaves its named core, by difficulty. Rifts use the last. */
+export const uniqueDrop = [0, 0, 0, 0, 0.08, 0.14, 0.18] as const;
+/** First difficulty with named cores. */
+export const uniqueFrom = uniqueDrop.findIndex((chance) => chance > 0);

@@ -357,6 +357,8 @@ export interface Snapshot {
   signals: Signal[];
   /** Boss catalog ID when the current notice duplicates the entrance or phase hint. */
   noticeBoss?: number;
+  /** The named core a boss just left behind, shown to the whole party until `end`. */
+  relic?: { twist: number; finders: { id: string; name: string }[]; at: Point; start: number; end: number };
   notice: string;
   /** Counts of enemies killed in 16x16 map cells indexed by (z*16+x). */
   heat: number[];

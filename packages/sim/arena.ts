@@ -238,6 +238,8 @@ export interface Structure {
   fitted?: FittedTwist;
   /** Progress a twist keeps between attacks: volleys, stored bolts, healing or damage taken. */
   tally?: number;
+  /** Tick of the last shot of a spinning turret. */
+  spunAt?: number;
   /** Foe a focused beam is holding. */
   focus?: number;
   /** Pulses each foe has spent in the acid. Forgotten when the foe leaves the arena. */
@@ -298,6 +300,8 @@ export function defenseReport(t: Structure) {
  * countdowns run in ticks and the linked warning belongs to the current cast.
  */
 export interface EnemyState extends ReturnType<typeof enemyTimers> {
+  /** Foes bound by Sovereign's Chain. They share a part of every blow until this tick. */
+  chained?: { foes: readonly EnemyState[]; until: number; attack: Attack };
   serial: number;
   view: Enemy;
   speed: number;
@@ -373,6 +377,10 @@ export interface Attack {
   spot?: number;
   /** The ball rolls through foes instead of bursting. */
   rolls?: boolean;
+  /** Damage of the splinters when this attack kills. */
+  shatter?: number;
+  /** Damage passed on by a named core. It never spreads a second time. */
+  echo?: true;
   /** Extra effect where a cannon or mortar shell lands. */
   aftermath?: (p: Point) => void;
 }

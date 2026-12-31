@@ -43,7 +43,7 @@ import {
 } from './defense-motion';
 import { borePoint, drawBarrels, mantlet, type Chassis as Model } from './turret-forge';
 import type { Tower } from '../../../../packages/sim/types';
-import { coreGrade, defenses } from '../../../../packages/content';
+import { coreGrade, defenses, isUnique } from '../../../../packages/content';
 import type { Environment, Layer, Stage } from '../core/pipeline';
 import type { Director } from '../core/camera';
 import {
@@ -1463,14 +1463,21 @@ const sealHeights: Readonly<Partial<Record<number, number>>> = {
   [DefenseId.FrostAura]: 2.3,
   [DefenseId.GraveGate]: 2.6,
 };
-const sealColors = [0xff9a4d, 0x6fd3ff];
-/** A turning seal over a twisted defense: amber for its first twist, blue for its second. */
+const uniqueLight = 0xff7ad1;
+const sealColors = [0xff9a4d, 0x6fd3ff, uniqueLight];
+/** A turning seal over a twisted defense: amber for its first twist, blue for its second and a crowned
+ * rose one for a named core. */
 function twistSeal(s: Sculpt, variant: number) {
   s.ring(O, 0.2, 0.026, brass, Mat.Brass, s.detail ? 20 : 8);
   s.crystal([0, -0.12, 0], 0.085, 0.24, sealColors[variant], Mat.Light, 4);
   if (!s.detail) return;
   radial(s, 4, () => {
     s.rod([0, 0, 0.2], [0, 0, 0.31], 0.032, edge, Mat.Brass, 0, 4);
+  });
+  if (variant < 2) return;
+  s.ring([0, 0.13, 0], 0.13, 0.018, 0xffe3f5, Mat.Light, 20);
+  radial(s, 6, () => {
+    s.crystal([0, 0.02, 0.27], 0.036, 0.2, sealColors[variant], Mat.Light, 4);
   });
 }
 /** Light of each core grade, from Spark to Nova. */
@@ -1479,12 +1486,13 @@ const coreLights = [0xffc98a, 0xff9a4d, 0xff5a5f, 0xc06bff, 0x7df0ff];
 function drawPower(stage: Stage, lens: Director, tower: Tower, base: M, e: Environment, detail: number) {
   if (tower.twist === undefined) return;
   const time = e.still ? 0 : e.time;
-  const variant = tower.twist % 2;
+  const unique = isUnique(tower.twist);
+  const variant = unique ? 2 : tower.twist % 2;
   const down = tower.surface === 'ceiling' ? -1 : 1;
   const height = down * (sealHeights[tower.kind] ?? glowHeights[tower.kind] + 0.62);
   const working = tower.core !== undefined;
   const grade = working ? coreGrade(tower.core!) : 0;
-  const size = working ? 1.5 + grade * 0.28 : tower.perfect ? 1.9 : 1.35;
+  const size = working ? 1.5 + grade * 0.28 : tower.perfect || unique ? 1.9 : 1.35;
   stage.draw(
     'tower/twist/' + variant,
     (s) => twistSeal(s, variant),
@@ -1495,8 +1503,8 @@ function drawPower(stage: Stage, lens: Director, tower: Tower, base: M, e: Envir
     undefined,
     detail,
   );
-  if (!working && !tower.perfect) return;
-  const color = working ? coreLights[grade - 1] : 0x7df0ff;
+  if (!working && !tower.perfect && !unique) return;
+  const color = working ? coreLights[grade - 1] : unique ? uniqueLight : 0x7df0ff;
   const p = at(base, [0, height, 0]);
   const foot = at(base, [0, 0.05, 0]);
   const reach = defenses[tower.kind].radius * 1.25;

@@ -60,6 +60,15 @@ function stage(a: Arena, name: 'spawn' | 'ai' | 'towers' | 'projectiles', run: (
   sample[name] += sample.now() - started;
 }
 
+/** Clear the notice and the named core reveal once their time is over. */
+function expireNotices(a: Arena) {
+  const w = a.world;
+  if (a.lastNotice <= a.tick) {
+    w.notice = '';
+    delete w.noticeBoss;
+  }
+  if (w.relic && w.relic.end <= a.tick) delete w.relic;
+}
 /** One authoritative 30 Hz room. The caller owns persistence and the transport. */
 export class Mission {
   private readonly a: Arena;
@@ -179,10 +188,7 @@ export class Mission {
     }
     w.tick++;
     advanceLifts(a);
-    if (a.lastNotice <= a.tick) {
-      w.notice = '';
-      delete w.noticeBoss;
-    }
+    expireNotices(a);
     tickJourney(a, online);
     if ((!holdStart || !this.beforeFirstWave) && checkReady(a, online)) return;
     a.timing = timing;

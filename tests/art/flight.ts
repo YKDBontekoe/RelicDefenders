@@ -1,5 +1,5 @@
 import { DefenseId } from '../../packages/content/ids';
-import { coreCharge, defenses, twists } from '../../packages/content';
+import { TwistId, coreCharge, coreRules, defenses, twists } from '../../packages/content';
 import { point } from '../../packages/content/layout';
 import { runEnemies } from '../../packages/sim/ai';
 import { Arena, toward } from '../../packages/sim/arena';
@@ -17,14 +17,15 @@ const kinds: Readonly<Record<string, number>> = {
   turret: DefenseId.BoltTurret,
 };
 
-/** Six defenses side by side with the seal of one twist each: flightseals0 to flightseals7. */
+/** Six defenses side by side with the seal of one twist each: flightseals0 to flightseals9. The named
+ * cores start at flightseals8. */
 export function sealFrames(key: string) {
   const page = Number(key.match(/^flightseals(\d+)/)![1]);
   const frames = flightFrames('flighttwist20').slice(0, 20);
   for (const { snapshot } of frames) {
     const [first] = snapshot.towers;
     snapshot.enemies = [];
-    snapshot.towers = Array.from({ length: 6 }, (_, i) => {
+    snapshot.towers = Array.from({ length: Math.min(6, twists.length - page * 6) }, (_, i) => {
       const twist = page * 6 + i;
       const kind = twists[twist].defense;
       const [x, z] = [-6 + (i % 3) * 3.4, -12.5 - Math.floor(i / 3) * 3.8];
@@ -55,6 +56,22 @@ export function coreFrames(key: string) {
   return frames;
 }
 
+/** The named core of a fallen boss as the whole party sees it: flightrelic. */
+export function relicFrames(key: string) {
+  const frames = flightFrames('flighttwist50').slice(0, 24);
+  const appeared = frames[0].snapshot.tick - (key.endsWith('late') ? 60 : 8);
+  for (const { snapshot } of frames) {
+    snapshot.enemies = [];
+    snapshot.relic = {
+      twist: TwistId.MawsTeeth,
+      finders: [{ id: 'p0', name: 'Defender' }],
+      at: point(-0.6, -17),
+      start: appeared,
+      end: appeared + coreRules.reveal,
+    };
+  }
+  return frames;
+}
 /** One defense firing down the first gate at foes that keep walking, seen from the side of the lane.
  * Tick zero is the first shot. A key such as flighttwist20 fits that twist. */
 export function flightFrames(key: string) {

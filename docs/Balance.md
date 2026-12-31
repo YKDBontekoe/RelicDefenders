@@ -168,6 +168,30 @@ A core changes behavior and never adds direct damage. The [rules](../packages/co
 
 Differences of two or three wins are within the noise of 16 battles. An earlier perfect Scorched earth won 14 of 16, so its burn was cut from 10% to 7% of the hit each second and its radius from 3.2 to 3 metres. Most other defenses do not carry this script through Apocalypse with or without a core, so their powers are checked for behavior but not for win rate.
 
+### Named cores
+
+A named core follows the same rule: a new behavior, a drawback and little change in damage. Two checks ran on 31 December 2026. The first repeats the scripted Apocalypse battles above on the current waves, with 16 seeds and a perfect core, for the two defenses that can carry them.
+
+| Defense     | Without a core | Best ordinary power | Named core       |
+| ----------- | -------------: | ------------------- | ---------------- |
+| Bolt turret |        5 of 16 | Either one, 5 of 16 | Breaker Wheel, 6 |
+| Ballista    |        1 of 16 | Long shot, 4 of 16  | The Last Star, 3 |
+
+The second stands three copies of a defense and two Bolt turrets on one lane, sends the same 120 Apocalypse troops with ten times their health at them and counts the total damage. The average of four seeds shows how a power changes the output of a group that never runs out of targets.
+
+| Defense         |   Plain | Ordinary powers    | Named core |
+| --------------- | ------: | ------------------ | ---------: |
+| Frost aura      | 135,196 | 114,752 to 138,966 |    139,121 |
+| Gravity well    | 167,170 | 153,487 to 165,215 |    167,186 |
+| Bolt turret     |  24,265 | 22,511 to 22,980   |     24,440 |
+| Drone nest      |  27,727 | 24,269 to 27,928   |     28,795 |
+| Ballista        |  25,421 | 23,125 to 25,065   |     30,801 |
+| Soul lantern    |  44,003 | 36,271 to 41,428   |     48,155 |
+| Spectral blades | 106,148 | 46,360 to 128,284  |     85,247 |
+| Volatile mine   |  97,487 | 103,062 to 113,530 |    117,962 |
+
+The Last Star first reached 39,916 and the Heart of the Colossus 134,948, so both had their second hit cut. Maw's Teeth and Regent's Garden need kills to work, which this test rarely gives. Against troops with three times their health, a trench with Regent's Garden let none through, where the plain one let 9 of 120 pass. Marshal's Oath was checked for behavior only. No battle with a person at the controls was measured. The drop chances are estimates for a hunt of many Apocalypse evenings. Reproduce with `node --import tsx tests/twists.balance.ts 8,12 16 6` and `node --import tsx tests/twists.field.ts '*' 4 5 10`.
+
 ### Charging a core
 
 Holding out for Nova is meant to be a gamble. Each cell counts one script over 16 seeds on Emberfall Keep, with Mortars and Bolt turrets and no gear. It never guards the core or picks a safer spot for it. "Broken" counts cores lost in battles that were still won. Apocalypse lists every broken core, since its losses come with a lost battle.
