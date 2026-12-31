@@ -115,6 +115,22 @@ async function scene(key: string): Promise<View> {
       snapshot.phase = 'combat';
       snapshot.tick = 83;
     }
+    if (key.includes('horde')) {
+      // March hundreds of enemies up the field, thinning out with distance.
+      const count = Number(key.match(/horde(\d+)/)?.[1] ?? 300);
+      await (await import('../../apps/client/render/core/crowd')).loadSimplifier();
+      for (let j = 0; j < count; j++) {
+        const mob = exhibitEnemy(j % 20, false, Math.PI);
+        mob.id = 200 + j;
+        const row = Math.floor(j / 15);
+        mob.x = ((j % 15) - 7) * 1.6 + Math.cos(j * 2.7) * 0.5;
+        mob.z = -2 + (row * 40) / (count / 15) + Math.sin(j * 1.9) * 0.6;
+        mob.y = approachHeight(arena, mob.x, mob.z) + (mob.flying ? 1.39 : 0);
+        snapshot.enemies.push(mob);
+      }
+      snapshot.phase = 'combat';
+      snapshot.tick = 83;
+    }
     if (key.includes('pack')) {
       for (let j = 0; j < 20; j++) {
         const mob = exhibitEnemy(j, false);
@@ -229,6 +245,11 @@ async function scene(key: string): Promise<View> {
     let look = yaw,
       pitch = -0.145;
     const me = snapshot.players[0];
+    if (key.includes('horde')) {
+      // Look over the front ranks from a wall walk.
+      Object.assign(me, { y: 5.5, z: -9 });
+      pitch = -0.33;
+    }
     if (key.includes('crossfire')) {
       // Another player's rounds pass across the shoulder at about one
       // metre from the lens. The nearest lever is two metres in front of it.

@@ -53,9 +53,18 @@ import {
   stepSpan,
 } from './bestiary-motion';
 import { reactionFor, rememberPose } from './bestiary-reactions';
+import { canSimplify, roughen, type Crowd } from '../core/crowd';
 export { prepareBestiary, drawFallen, heldEnemy } from './bestiary-reactions';
 
-type EnemyOptions = { inspect?: boolean; scale?: number; step?: number; gilded?: boolean };
+type EnemyOptions = {
+  inspect?: boolean;
+  scale?: number;
+  step?: number;
+  gilded?: boolean;
+  /** Always wear the full model up close, however crowded the field is. */
+  focus?: boolean;
+  crowd?: Crowd;
+};
 type Reaction = ReturnType<typeof reactionFor>;
 const flare = 0xff4c1d,
   sun = 0xffbe53,
@@ -790,7 +799,7 @@ function drawStatus(stage: Stage, mob: Enemy, root: M, t: number) {
 }
 
 /** Assemble the same rig for the field, boss entrance and codex turntable. */
-function enemyLook(k: number, b: number, style: number, hidden: boolean, gilded = false) {
+function enemyLook(k: number, b: number, style: number, hidden: boolean, gilded = false, rough = false) {
   const name = b >= 0 ? 'boss' + b : k === EnemyId.Mimic && hidden ? 'cache' : k;
   const key = 'foe/' + name + (style ? '/' + style : '') + (gilded ? '/gold' : '');
   const body = (s: Sculpt) => {
@@ -809,8 +818,26 @@ function enemyLook(k: number, b: number, style: number, hidden: boolean, gilded 
       }
     });
   };
-  return { key, body };
+  return rough ? { key: key + '/rough', body: roughen(body) } : { key, body };
 }
+/** Choose between the full model, its usual distant mesh and a rough figure. Bosses never turn rough. */
+function fidelity(
+  { inspect, focus, crowd }: EnemyOptions,
+  boss: number,
+  distance: number,
+  height: number,
+  { low }: Environment,
+) {
+  if (inspect) return { detail: 1, rough: false };
+  if (boss >= 0) return { detail: Number(distance < 42), rough: false };
+  const near = distance < (low ? 7.5 : 15);
+  if (focus || !crowd) return { detail: Number(near), rough: false };
+  if (near && distance < crowd.closeUp) return { detail: 1, rough: false };
+  return { detail: 0, rough: crowd.rough(distance, height) && canSimplify() };
+}
+/** The backdrop shares the opaque material and skips the shadow map. */
+const bodyLayer = ({ crowd }: EnemyOptions, mob: Enemy) =>
+  crowd && !crowd.shadow(mob) ? 'backdrop' : 'opaque';
 export function drawEnemy(
   stage: Stage,
   mob: Enemy,
@@ -832,7 +859,7 @@ export function drawEnemy(
     (varied ? 0.952 + ((pattern >>> 4) & 7) * 0.013 : 1);
   const p = point(mob);
   const distance = hypot(camera.eye[0] - p[0], camera.eye[1] - p[1] - h, camera.eye[2] - p[2]);
-  const detail = Number(!!options.inspect || distance < (b >= 0 ? 42 : e.low ? 7.5 : 15));
+  const { detail, rough } = fidelity(options, b, distance, h * 2, e);
   const hidden = !!mob.hidden && !options.inspect;
   const t = e.time + mob.id * 0.437;
   const reaction = !options.inspect && !hidden ? reactionFor(camera, mob) : undefined;
@@ -872,7 +899,7 @@ export function drawEnemy(
   if (options.inspect && !mob.flying)
     contact(stage, [mob.x, mob.y + 0.019, mob.z], r * 0.72, 0.57, r * 0.511, mob.yaw);
   const style = detail && (k === EnemyId.Grunt || k === EnemyId.Brute) ? (pattern >>> 17) % 3 : 0;
-  const { key, body } = enemyLook(k, b, style, hidden, options.gilded);
+  const { key, body } = enemyLook(k, b, style, hidden, options.gilded, rough);
   const fx = !options.inspect;
   const lit = fx && (mob.hit > 0 || (reaction?.flash ?? 0) > 0);
   const faded = hidden && k !== EnemyId.Mimic;
@@ -892,7 +919,7 @@ export function drawEnemy(
     root,
     lit && !mob.frozen ? contactTint : tintColor,
     faded ? 0.15 + 0.055 * sin(t * 13) : 1 + flash,
-    faded ? 'translucent' : 'opaque',
+    faded ? 'translucent' : bodyLayer(options, mob),
     joints,
     detail,
   );

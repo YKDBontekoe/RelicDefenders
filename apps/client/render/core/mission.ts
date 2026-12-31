@@ -14,6 +14,7 @@ import { Groundwork } from '../world/groundwork';
 import { coverage, ground, markers } from './indicators';
 import { activationPhase } from '../defenses/defense-motion';
 import { EffectPass, enchantment, eventTime } from './effects';
+import { gatherCrowd } from './crowd';
 import { emptyHand } from './techniques';
 import { castLight } from './magic';
 import { weaponCue, Ejections, BladeTrails, type Anchor } from '../actors/arms';
@@ -328,8 +329,11 @@ export class MissionScene {
     const snap = view.snapshot;
     prepareBestiary(snap, camera, tick, view.me, !!e.still || !!view.overhead);
     const inFrame = crowdBounds(camera);
-    for (const mob of snap.enemies) {
-      if (mob.boss < 0 && !mob.flying && mob.id !== view.focusEnemy && !inFrame(mob)) continue;
+    const visible = snap.enemies.filter(
+      (mob) => mob.boss >= 0 || mob.flying || mob.id === view.focusEnemy || inFrame(mob),
+    );
+    const crowd = gatherCrowd(visible, camera, e);
+    for (const mob of visible) {
       if (camera.entrance && camera.entrance.id !== mob.id) {
         const def = enemyById[mob.kind];
         // Include the articulated wings and outstretched weapons beyond
@@ -347,14 +351,12 @@ export class MissionScene {
           mob.id === view.focusEnemy || mob.boss >= 0 || mob.tell > 0,
         );
       }
-      const visible = camera.foreground(
-        point(mob),
-        def.radius,
-        def.height,
-        mob.id === view.focusEnemy ? 'target' : 'foe',
-      );
-      drawEnemy(cutaway(stage, visible), heldEnemy(camera, mob), e, camera, {
+      const focus = mob.id === view.focusEnemy;
+      const opacity = camera.foreground(point(mob), def.radius, def.height, focus ? 'target' : 'foe');
+      drawEnemy(cutaway(stage, opacity), heldEnemy(camera, mob), e, camera, {
         gilded: mob.id === snap.carrier,
+        focus,
+        crowd,
       });
     }
     drawFallen(stage, snap, e, camera);
