@@ -356,6 +356,19 @@ const combatMaterials = /* wgsl */ `
   }
 `;
 
+/** Rain on level terrain. The uniform test skips it in dry weather. */
+const wetGround = /* wgsl */ `  if(u.sightCount.z>0.&&terrain&&viewNorm.y>.6){
+    // Rain darkens level ground and gathers in shallow, sky-lit puddles.
+    let level=u.sightCount.z*smoothstep(.6,.94,viewNorm.y);
+    let puddle=level*smoothstep(.56-.13*level,.63-.13*level,grain.x+.12*rough)*(1.-.6*smoothstep(14.,46.,dist));
+    c*=mix(vec3f(1.),vec3f(.47,.54,.63),level*.7+puddle*.3);
+    n=normalize(mix(n,viewNorm,puddle*.8));
+    emit+=mix(u.horizon.rgb,u.zenith.rgb,ndv)*puddle*(.07+.42*rim);
+    spec+=.12*level+.4*puddle;
+    glossy=mix(glossy,96.,puddle);
+  }
+`;
+
 /** Only the blended layers carry the explosion cards. Terrain and actors would
  * otherwise pay for the longer program on every pixel. */
 export const sceneSource = (masked: boolean, blended = false) =>
@@ -1051,17 +1064,7 @@ ${wearables} else if(id==6u){
     c=mix(c,vec3f(.733,.418,.124),rule);
     spec+=.12*rule;
   }
-  if(u.sightCount.z>0.&&terrain&&viewNorm.y>.6){
-    // Rain darkens level ground and gathers in shallow, sky-lit puddles.
-    let level=u.sightCount.z*smoothstep(.6,.94,viewNorm.y);
-    let puddle=level*smoothstep(.56-.13*level,.63-.13*level,grain.x+.12*rough)*(1.-.6*smoothstep(14.,46.,dist));
-    c*=mix(vec3f(1.),vec3f(.47,.54,.63),level*.7+puddle*.3);
-    n=normalize(mix(n,viewNorm,puddle*.8));
-    emit+=mix(u.horizon.rgb,u.zenith.rgb,ndv)*puddle*(.07+.42*rim);
-    spec+=.12*level+.4*puddle;
-    glossy=mix(glossy,96.,puddle);
-  }
-  let raw=dot(n,u.sun.xyz);
+${wetGround}  let raw=dot(n,u.sun.xyz);
   let lit=max(0.,raw);
   let diff=smoothstep(-.19,.84,raw)*.34+lit*.66;
   let shade=visibility(f.shadow,viewNorm);

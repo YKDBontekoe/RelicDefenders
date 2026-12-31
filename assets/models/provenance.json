@@ -379,7 +379,7 @@
     },
     {
       "path": "apps/client/render/core/shaders.ts",
-      "sha256": "b648d443dff0a27f98623cc827d58ed69a51eb05c1911b9abc84b7c3c4b28ccb"
+      "sha256": "c6c5ff0e206ebe7965762b08c52c00fba50d36cf16848d910ab001de14b91bfc"
     },
     {
       "path": "apps/client/render/core/showcase.ts",
