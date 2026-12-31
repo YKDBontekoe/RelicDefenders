@@ -198,7 +198,7 @@ export function Settings() {
     padDraft.value = undefined;
     listening.value = undefined;
     if (tab === 4) adjust({ bindings: { ...defaults } });
-    else if (tab === 5) adjust({ pad: padDefaults.slice(), layout: 'Auto', deadzone: 0.15 });
+    else if (tab === 5) adjust({ pad: padDefaults.slice(), layout: 'Auto', deadzone: 0.15, rumble: 100 });
     else
       ask(
         'Reset settings?',
@@ -361,6 +361,7 @@ export function Settings() {
                 </select>
               </label>
               <Range name="Stick dead zone" id="deadzone" from={0.02} to={0.4} step={0.01} factor={100} />
+              <Range name="Vibration" id="rumble" />
               <small>
                 Move with the left stick and look with the right. In placement, {buttons[4]}, {buttons[5]},
                 D-pad down and left pick a defense. On the tactical map, use {buttons[2]} to build, the right

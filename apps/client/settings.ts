@@ -140,6 +140,7 @@ export const defaultSettings = {
   bindings: { ...defaults },
   pad: padDefaults.slice(),
   deadzone: 0.15,
+  rumble: 100,
 };
 const limits: Record<string, [number, number]> = {
   scale: [0.5, 2],

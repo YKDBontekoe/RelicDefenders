@@ -26,7 +26,8 @@ export function stopPad() {
   gatedButtons.clear();
   gatedSticks = [false, false];
 }
-function device() {
+/** The first connected controller, or undefined without one or without access. */
+export function padDevice() {
   try {
     return Array.from(navigator.getGamepads?.() ?? []).find((p) => p?.connected !== false && !!p);
   } catch {
@@ -38,7 +39,7 @@ function device() {
 /** One edge per physical press. Reconnecting with a trigger down does not
  * fire it again, and an idle stick cannot take focus from the keyboard. */
 export function readPad(): PadFrame | undefined {
-  const pad = device();
+  const pad = padDevice();
   if (!pad) {
     if (connected) {
       connected = gamepad.value = '';

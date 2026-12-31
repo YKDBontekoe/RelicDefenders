@@ -13,6 +13,7 @@ import { eyeHeight } from '../actors/portraits';
 import { Discharge } from '../defenses/discharge';
 import { Traversal, travelResetDistance } from '../actors/locomotion';
 import { ImpactRoll, steady } from './combat-feedback';
+import { HitStop } from './heavyHit';
 import { SpeedLens } from './speedLens';
 import { Showcase } from './showcase';
 import {
@@ -257,6 +258,7 @@ export class Director implements CameraFrame {
   private view?: View;
   private dialogueBounds?: View['preview'];
   release = new Discharge();
+  private readonly hitStop = new HitStop();
   private readonly impactRoll = new ImpactRoll();
   travel = new Traversal();
   private speedLens = new SpeedLens();
@@ -630,7 +632,8 @@ export class Director implements CameraFrame {
       positionLifts(this.layout, snap.liftStep ?? liftStop(snap.state));
     const player = snap.players.find((p) => p.id === view.me) ?? snap.players[0];
     if (switched) this.release = new Discharge();
-    if (player) this.release.sample(player, snap, dt, view);
+    const swing = this.hitStop.sample(snap, view.me, dt, !!view.reducedMotion || overhead);
+    if (player) this.release.sample(player, snap, swing, view);
 
     const at = player ? point(player) : point(this.layout.spawn);
     const pYaw = view.yaw ?? player?.yaw ?? 0;

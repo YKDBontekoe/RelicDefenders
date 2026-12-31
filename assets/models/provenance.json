@@ -139,7 +139,7 @@
     },
     {
       "path": "apps/client/render/bestiary/bestiary-reactions.ts",
-      "sha256": "8e7ea17203a57b9aeb21fb6cc5bac72b348f90c78c6ac3165686141f403f1836"
+      "sha256": "b9ae8705a307091e997660eeee0bc50d49a5c7d31b45519e0ebe714d2ee7a11d"
     },
     {
       "path": "apps/client/render/bestiary/bestiary-sculpt.ts",
@@ -151,7 +151,7 @@
     },
     {
       "path": "apps/client/render/bestiary/bestiary.ts",
-      "sha256": "54e62376f31240c74eeb6b03a4f518fbb224952562b83dc45f2e9eb0c88624b6"
+      "sha256": "99a5b0ed4f753b3d8ae6d652ff00f94c87e63e7ce7bc566762ece7e1062ff028"
     },
     {
       "path": "apps/client/render/companions/companion-beasts.ts",
@@ -187,7 +187,7 @@
     },
     {
       "path": "apps/client/render/core/api.ts",
-      "sha256": "cbc64add300d5219b505964dcc8651c441b322c1e146554ea7acec06f4b9a6f7"
+      "sha256": "7731808cfce386a5e24bdb486c407501d92ff169d77dbdd20ffb742bc0350004"
     },
     {
       "path": "apps/client/render/core/arcanist.ts",
@@ -207,11 +207,11 @@
     },
     {
       "path": "apps/client/render/core/camera.ts",
-      "sha256": "94fdb8cdfb75a24241eeda8dc14865bf4f5669b3d26d9f91d3ee4ecfa931d900"
+      "sha256": "252b9d9b6585e96a56f2f83ba77037635589fb9098195961695ae5f9e312a896"
     },
     {
       "path": "apps/client/render/core/combat-budget.ts",
-      "sha256": "ac36605368fc28daf4fd63028726fffca842d5c0aa5268b3624afe64f67c9ba3"
+      "sha256": "b6abfde15d8177b47dc6540d32d09ef8471ca52490f967cff4510b0f446befb8"
     },
     {
       "path": "apps/client/render/core/combat-feedback.ts",
@@ -247,11 +247,11 @@
     },
     {
       "path": "apps/client/render/core/drops.ts",
-      "sha256": "70f9fc9ec0ea13920efb28e31f654f72fcc591d72d3e8a9489674381cc1314ee"
+      "sha256": "56173cf8354f89c81b58cee8f60b157894fe0ba29e5cb2b93015ae1d918af890"
     },
     {
       "path": "apps/client/render/core/effects.ts",
-      "sha256": "7fb0cbd7e550fb341db07125bfd5f4a9a60e6cd09098029ab063da55f993ac7c"
+      "sha256": "b55b23f87ba592ecb65de8e9f78b817609d487c85fd9b1dc814cf0f34512250e"
     },
     {
       "path": "apps/client/render/core/elemental.ts",
@@ -268,6 +268,10 @@
     {
       "path": "apps/client/render/core/footing.ts",
       "sha256": "1935ec9f7dec54ba0f3fdcf681627f21751fac609e2e88522b111978678f0c94"
+    },
+    {
+      "path": "apps/client/render/core/heavyHit.ts",
+      "sha256": "bc4a25aefd8d6e653f6f874d4c1fb29316643075f36b747c3243b44ccb4071c5"
     },
     {
       "path": "apps/client/render/core/hero-spells.ts",
@@ -299,7 +303,7 @@
     },
     {
       "path": "apps/client/render/core/mission.ts",
-      "sha256": "277ca6508475e0611773ff1d6fbee17cffce93795fe7c82079104161a7d68fdb"
+      "sha256": "c3f7340bcaafd003ae5926f91a817d76f6c789edbb8f23be0c04d1671de96a99"
     },
     {
       "path": "apps/client/render/core/model-bank.ts",
@@ -411,7 +415,7 @@
     },
     {
       "path": "apps/client/render/defenses/fortifications.ts",
-      "sha256": "43541946045600e2607e66ffdce86c509cc964ce8353540d7ea687cfa80123fb"
+      "sha256": "ee3c95f5d70ad225e76b7e26b978d383b20675bf7296fe3ab5502866eb418a88"
     },
     {
       "path": "apps/client/render/defenses/turret-forge.ts",

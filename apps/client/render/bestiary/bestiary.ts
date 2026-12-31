@@ -53,7 +53,7 @@ import {
   stepSpan,
 } from './bestiary-motion';
 import { reactionFor, rememberPose } from './bestiary-reactions';
-export { prepareBestiary, drawFallen } from './bestiary-reactions';
+export { prepareBestiary, drawFallen, heldEnemy } from './bestiary-reactions';
 
 type EnemyOptions = { inspect?: boolean; scale?: number; step?: number; gilded?: boolean };
 type Reaction = ReturnType<typeof reactionFor>;
