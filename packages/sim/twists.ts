@@ -17,7 +17,7 @@ import {
   within,
 } from './arena';
 import { attract } from './abilities';
-import { area, chain, controlWindow, creditControl, hit } from './damage';
+import { area, chain, control, controlWindow, creditControl, hit, shoveBack } from './damage';
 import { clamp, direction, dist2, HZ, plus } from './move';
 import { creditService, fortify, heal, mend } from './party';
 
@@ -95,6 +95,33 @@ function rearmost(a: Arena, all: EnemyState[]) {
   };
   return all.reduce((x, y) => (gap(y) > gap(x) ? y : x));
 }
+/** The foe closest to the Heartstone it is marching to. */
+function foremost(a: Arena, all: EnemyState[]) {
+  const gap = (e: EnemyState) => {
+    const core = a.scene.objectives[a.scene.routes[e.view.lane]];
+    return core ? dist2(e.view, core) : Infinity;
+  };
+  return all.reduce((x, y) => (gap(y) < gap(x) ? y : x));
+}
+/** The Last Star falls where its target stood, so a fast foe can still slip away. */
+function callStar(turn: Turn) {
+  const { a, structure, attack, damage, rules } = turn;
+  const t = structure.view;
+  const near = a.foes.filter(
+    (e) => e.view.hp > 0 && !e.view.hidden && within(t, e.view, t.range * rules.starReach),
+  );
+  if (!near.length) return;
+  const { view } = near.reduce((x, y) => (y.view.hp > x.view.hp ? y : x));
+  const p = at(view);
+  const delay = ticks(rules.starDelay);
+  const star: Attack = { ...attack, budget: { left: 12 }, haste: undefined, strip: undefined };
+  a.fx('mark', p, rules.starRadius, delay, tint(turn));
+  a.fx('shot', at(p, 16), 0.3, delay, { ...tint(turn), to: at(p, 0.3) });
+  a.after(delay, () => {
+    a.fx('explosion', p, rules.starRadius, 20, { ...tint(turn), element: ElementId.Electricity });
+    area(a, star, p, rules.starRadius, damage * rules.starShare);
+  });
+}
 /** Release stored healing into whoever needs it most. */
 function openJar(a: Arena, structure: Structure) {
   const t = structure.view;
@@ -111,8 +138,8 @@ function openJar(a: Arena, structure: Structure) {
   }
 }
 
-/** Every twist that changes an activation. Last stand, Grudge, Flash powder and Contagion's spread
- * answer damage instead and live in damage.ts. */
+/** Every twist that changes an activation. Last stand, Grudge, Flash powder, Contagion's spread,
+ * Marshal's Oath, Regent's Garden and Maw's Teeth answer damage instead and live in damage.ts. */
 const twisted: Partial<Record<number, (turn: Turn) => void>> = {
   [TwistId.BatteringWall]: (turn) => {
     turn.attack.shove = turn.rules.shove;
@@ -471,6 +498,102 @@ const twisted: Partial<Record<number, (turn: Turn) => void>> = {
       mine.sparkAt = a.tick + ticks(turn.rules.daisyEvery);
       a.fx('bolt', at(structure.view, 0.4), 0.08, 7, { ...tint(turn), to: at(v, 0.4) });
     }
+  },
+  [TwistId.BreakerWheel]: (turn) => {
+    const { a, structure, rules } = turn;
+    // A pause in the fight lets the wheel run down.
+    const idle = a.tick - (structure.spunAt ?? 0) > 2 * HZ;
+    structure.spunAt = a.tick;
+    structure.tally = idle ? 1 : (structure.tally ?? 0) + 1;
+    usual(turn);
+    if (structure.tally >= rules.wheelShots) {
+      structure.tally = 0;
+      structure.due = a.tick + ticks(rules.wheelRest);
+      a.fx('shock', at(structure.view, 1), 1.4, 20, { ...tint(turn), element: ElementId.Fire });
+      return;
+    }
+    const speed = 1 + (rules.wheelSpeed - 1) * Math.min(1, structure.tally / rules.wheelRise);
+    structure.due = a.tick + Math.max(2, Math.round((structure.due - a.tick) / speed));
+  },
+  [TwistId.MawsTeeth]: (turn) => {
+    turn.attack.shatter = turn.damage * turn.rules.teethShare;
+    usual(turn);
+  },
+  [TwistId.MatronsWinter]: (turn) => {
+    const { a, structure, attack, all, rules } = turn;
+    if (!every(structure, rules.winterEvery)) return usual(turn);
+    const free = all.filter((e) => e.resist <= 0);
+    usual(turn);
+    if (!free.length) return;
+    // The cold itself does no extra damage. It only holds what the pulse already touched.
+    for (const e of free) {
+      if (e.view.hp <= 0) continue;
+      control(a, attack, e, ticks(rules.winter));
+      e.view.frozen = true;
+      e.resist = ticks(rules.winter + rules.resist);
+    }
+    a.fx('freeze', structure.view, structure.view.range * 1.15, 24, tint(turn));
+  },
+  [TwistId.ColossusHeart]: (turn) => {
+    const { a, structure, attack, rules } = turn;
+    const t = structure.view;
+    const again: Attack = { ...attack, budget: { left: attack.budget.left }, haste: undefined };
+    usual(turn);
+    a.fx('mark', t, t.range * rules.heartReach, ticks(rules.heartDelay), tint(turn));
+    a.after(ticks(rules.heartDelay), () => {
+      if (t.hp <= 0 || t.disabled > 0) return;
+      const caught = grounded(a, t, t.range * rules.heartReach);
+      a.fx('burn', t, t.range * rules.heartReach, 20, { ...tint(turn), element: ElementId.Fire });
+      for (const e of caught) hit(a, again, e, turn.damage * rules.heartShare);
+    });
+  },
+  [TwistId.RocsBrood]: (turn) => {
+    const { a, structure, attack, damage, all, rules } = turn;
+    usual(turn);
+    if (!every(structure, rules.broodEvery)) return;
+    const storm: Attack = {
+      ...attack,
+      element: ElementId.Electricity,
+      jolt: ticks(rules.brood),
+      budget: { left: rules.broodTargets },
+      haste: undefined,
+    };
+    for (const e of all.slice(0, rules.broodTargets)) {
+      if (e.view.hp <= 0) continue;
+      const to = centerOf(e.view);
+      a.fx('bolt', at(to, 9), 0.2, 9, { ...tint(turn), to, element: ElementId.Electricity });
+      hit(a, storm, e, damage * rules.broodShare);
+    }
+  },
+  [TwistId.LastStar]: (turn) => {
+    usual(turn);
+    if (every(turn.structure, turn.rules.starEvery)) callStar(turn);
+  },
+  [TwistId.SovereignsChain]: (turn) => {
+    const { a, attack, all, rules } = turn;
+    const foes = all.slice(0, rules.chainTargets);
+    usual(turn);
+    const bound = foes.filter((e) => e.view.hp > 0);
+    if (bound.length < 2) return;
+    const until = a.tick + ticks(rules.chainHold);
+    for (const [i, e] of bound.entries()) {
+      e.chained = { foes: bound, until, attack };
+      const next = bound[(i + 1) % bound.length];
+      a.fx('tether', at(e.view, 0.7), 0.1, 14, { ...tint(turn), to: at(next.view, 0.7) });
+    }
+  },
+  [TwistId.ArchitectsDoor]: (turn) => {
+    const { a, structure, all, rules } = turn;
+    usual(turn);
+    if (!every(structure, rules.doorEvery)) return;
+    const near = all.filter((e) => e.view.hp > 0 && !e.view.flying && e.resist <= 0 && e.view.boss < 0);
+    if (!near.length) return;
+    const e = foremost(a, near);
+    const from = at(e.view, 0.8);
+    if (!shoveBack(a, e, rules.door)) return;
+    a.fx('summon', from, 1.3, 24, tint(turn));
+    a.fx('summon', at(e.view, 0.8), 1.3, 24, tint(turn));
+    a.fx('tether', from, 0.14, 14, { ...tint(turn), to: at(e.view, 0.8) });
   },
 };
 

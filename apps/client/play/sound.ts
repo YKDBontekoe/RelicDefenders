@@ -3,7 +3,7 @@ import { tiers, previewLoot } from '../../../packages/progression';
 import type { Drop, Input, Player, Snapshot } from '../../../packages/sim/types';
 import { TriggerQueue } from './trigger';
 import { localPlayer, page, party, pocket, profile, snap } from '../store';
-import { defenses } from '../../../packages/content';
+import { defenses, twists } from '../../../packages/content';
 import { settings } from '../settings';
 import { scene } from './prediction';
 import { courtyardSound } from './courtyardSound';
@@ -271,6 +271,7 @@ class Listener {
       say(3);
       play('warning', 0.83, 0, 0.7, true);
     }
+    if (s.relic && s.relic.start !== old.relic?.start) relicFanfare(s.relic);
     if (s.objectives.some((o) => o.hit > 0) && s.tick - this.lastThreat > 180) {
       this.lastThreat = s.tick;
       say(1);
@@ -406,6 +407,15 @@ class Listener {
       if (best >= 4) subtitle(tiers[best].name + ' gear dropped', 1.9);
     }
   }
+}
+/** Two falling chimes and a caption for a named core. Everyone in the battle hears them. */
+function relicFanfare({ finders, twist }: NonNullable<Snapshot['relic']>) {
+  for (const [gain, rate] of [
+    [1, 0.5],
+    [0.8, 0.75],
+  ])
+    activeFoley()?.play('treasure', gain, 0, rate);
+  subtitle(finders.map((f) => f.name).join(' and ') + ' found ' + twists[twist].name, 5, true);
 }
 export function setupAudio() {
   const session = new Listener();

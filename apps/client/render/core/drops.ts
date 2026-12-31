@@ -169,6 +169,55 @@ function visibleDistance(lens: Director, drop: Drops[number], valuable: boolean)
 }
 
 const coreLight = 0xffb45c;
+const relicLight = 0xff7ad1;
+/** The named core of a fallen boss, shown to the whole party for as long as the reveal lasts. */
+export function drawRelic(
+  stage: Stage,
+  lens: Director,
+  e: Environment,
+  relic: { at: { x: number; y: number; z: number }; start: number; end: number },
+  tick: number,
+) {
+  const t = e.still ? 0 : e.time;
+  const age = Math.max(0, tick - relic.start) / 30;
+  // Rise out of the fallen boss, hang in the air, then leave with its finder.
+  const shown = Math.min(1, age / 0.6) * Math.min(1, Math.max(0, (relic.end - tick) / 20));
+  if (shown <= 0) return;
+  const p = ground(lens.layout, relic.at);
+  const q: V = [p[0], p[1] + 0.8 + 1.6 * Math.min(1, age / 1.2) + 0.12 * sin(t * 1.8), p[2]];
+  stage.draw(
+    'core/relic',
+    (s) => {
+      s.crystal([0, -0.6, 0], 0.36, 1.2, 0xffd9f1, Mat.Light, 6);
+      for (const tilt of [0.6, -0.6])
+        s.group(T(0, 0, 0, 0, tilt), () => s.ring(O, 0.72, 0.04, relicLight, Mat.Light, 28));
+      s.ring(O, 0.86, 0.06, 0xd8a24a, Mat.Brass, 28);
+    },
+    T(...q, t * 1.1, 0, 0, 1.25 * shown),
+  );
+  halo(stage, lens, q, 3.2 + 0.3 * sin(t * 2.6), relicLight, 0.6 * shown);
+  band(stage, p, 2.1, relicLight, 0.9 * shown, true, true);
+  // Rings run outward from the moment it appears, so the party sees it from anywhere.
+  for (const lag of [0, 0.35, 0.7]) {
+    const k = e.still ? 1 : (age - lag) / 1.4;
+    if (k > 0 && k < 1) band(stage, p, 1.5 + 13 * k, relicLight, 0.8 * (1 - k), true);
+  }
+  line(stage, [q[0], q[1] + 0.7, q[2]], [p[0], p[1] + 32, p[2]], 0.32 * shown, relicLight, 0.55);
+  line(stage, [q[0], q[1] + 0.7, q[2]], [p[0], p[1] + 32, p[2]], 0.09 * shown, white, 0.9);
+  for (let i = 0; i < 12; i++) {
+    const k = (t * 0.22 + i / 12) % 1;
+    const a = (TAU * i) / 12 + t * 0.8;
+    mote(
+      stage,
+      [q[0] + sin(a) * (1.7 - k), p[1] + k * 6, q[2] + cos(a) * (1.7 - k)],
+      0.09,
+      relicLight,
+      (1 - k) * shown,
+      1.8,
+      a,
+    );
+  }
+}
 /** A sealed core: a caged stone under a tall pillar of light that reads from across the map. */
 export function drawCoreDrop(
   stage: Stage,

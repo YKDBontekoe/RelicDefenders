@@ -1,4 +1,4 @@
-import { coreBonuses, coreQuality, coreRolls, defenses, twists } from '../content';
+import { coreBonuses, coreQuality, coreRolls, defenses, isUnique, twists } from '../content';
 import { economy } from './economy';
 import { requireRule } from './loot';
 import type { Action, Core, CoreVault, Profile } from './types';
@@ -6,12 +6,15 @@ import type { Action, Core, CoreVault, Profile } from './types';
 const empty = (): CoreVault => ({ list: [], fitted: {}, shards: 0 });
 /** Saved cores. Profiles without one carry no field, so read them through here. */
 export const coreVault = (p: Profile): CoreVault => p.cores ?? empty();
-const { limit, scrap, shatter, reroll } = economy.cores;
+const { limit, scrap, shatter, reroll, echo } = economy.cores;
 
 /** Defense that a saved core belongs to. */
 export const coreDefense = (core: Core) => twists[core.twist].defense;
 /** Whether this core is the one equipped for its defense. */
 export const coreFitted = (p: Profile, core: Core) => coreVault(p).fitted[coreDefense(core)] === core.id;
+/** The named core of this kind that the player already owns. There is only ever one. */
+export const ownedUnique = (vault: CoreVault, twist: number) =>
+  isUnique(twist) ? vault.list.find((c) => c.twist === twist) : undefined;
 /** Order from best to worst by grade, then by the average quality of the bonuses. */
 export function rankCores(a: Core, b: Core) {
   const mean = ({ rolls }: Core) => (rolls ? rolls.reduce((sum, r) => sum + r.quality, 0) / rolls.length : 0);
@@ -30,11 +33,13 @@ export function grantCores(
   if (!sealed.length && !shattered.length) return;
   const vault = (p.cores ??= empty());
   for (const grade of shattered) vault.shards += shatter[grade - 1];
-  for (const { twist, grade } of sealed) vault.list.push({ id: uuid(), twist, grade });
+  for (const { twist, grade } of sealed)
+    if (ownedUnique(vault, twist)) vault.shards += echo;
+    else vault.list.push({ id: uuid(), twist, grade });
   while (vault.list.length > limit) {
-    // A full shelf breaks down its worst spare. An equipped core is never touched.
+    // A full shelf breaks down its worst spare. Equipped and named cores are never touched.
     const spare = vault.list
-      .filter((c) => !coreFitted(p, c))
+      .filter((c) => !coreFitted(p, c) && !isUnique(c.twist))
       .sort(rankCores)
       .at(-1)!;
     vault.shards += coreScrap(spare);
@@ -64,6 +69,7 @@ export function openCore(p: Profile, a: Extract<Action, { type: 'openCore' }>, r
 export function breakCores(p: Profile, a: Extract<Action, { type: 'breakCores' }>) {
   const chosen = a.ids.map((id) => owned(p, id));
   requireRule(!chosen.some((c) => coreFitted(p, c)), 'Remove this core from its defense first.');
+  requireRule(!chosen.some((c) => isUnique(c.twist)), 'A named core cannot be broken down.');
   const vault = p.cores!;
   for (const core of chosen) vault.shards += coreScrap(core);
   vault.list = vault.list.filter((c) => !chosen.includes(c));
@@ -100,11 +106,24 @@ export function coreGains(prior: Profile, p: Profile) {
   const known = new Set(coreVault(prior).list.map((c) => c.id));
   return coreVault(p).list.filter((c) => !known.has(c.id));
 }
-/** Carry seasonal cores into the Eternal profile. Eternal choices win where both have one. */
+/** Carry seasonal cores into the Eternal profile. Eternal choices win where both have one, and a second
+ * copy of a named core becomes shards. */
 export function mergeCores(p: Profile, season: Profile) {
   if (!season.cores) return;
   const own = (p.cores ??= empty());
-  own.list.push(...season.cores.list);
   own.shards += season.cores.shards;
-  own.fitted = { ...season.cores.fitted, ...own.fitted };
+  const fitted = { ...season.cores.fitted };
+  for (const core of season.cores.list) {
+    const twin = ownedUnique(own, core.twist);
+    if (!twin) own.list.push(core);
+    else {
+      own.shards += echo;
+      // The copy that stays takes over the slot. An unopened one has to be opened first.
+      if (fitted[coreDefense(core)] === core.id) {
+        if (twin.rolls) fitted[coreDefense(core)] = twin.id;
+        else delete fitted[coreDefense(core)];
+      }
+    }
+  }
+  own.fitted = { ...fitted, ...own.fitted };
 }

@@ -18,7 +18,16 @@ import { Director } from '../apps/client/render/core/camera';
 import { build, at, ID, multiply, T, type M } from '../apps/client/render/core/sculpt';
 import { DAY, type Stage, type Environment } from '../apps/client/render/core/pipeline';
 import { layout, floorAt } from '../packages/content/layout';
-import { coreCharge, enemies, enemyById, EnemyId, maps, defenses, TwistId } from '../packages/content';
+import {
+  coreCharge,
+  enemies,
+  enemyById,
+  EnemyId,
+  maps,
+  defenses,
+  TwistId,
+  uniques,
+} from '../packages/content';
 import { BossId, DefenseId } from '../packages/content/ids';
 import { sampleFrame, sampleImpact } from './sim.impact.fixture';
 
@@ -147,6 +156,14 @@ void test('a twisted defense wears a small seal that names its variant on every 
         assert.ok(sealed.stats().triangles - plain.stats().triangles < 700, spec.name + ' seal budget');
         assert.ok(sealed.stats().top < 4.5 && sealed.stats().bottom > -4.5);
       }
+});
+void test('a named core wears its own crowned seal and lights its defense', () => {
+  for (const { id, defense } of uniques) {
+    const { stage, env, camera, stats } = scene(true);
+    drawTower(stage, { ...exhibitTower(defense, 0.2, 1, 0), twist: id }, env, camera);
+    assert.ok(stats().keys.includes('tower/twist/2'));
+    assert.ok(stats().top < 4.5 && stats().bottom > -4.5);
+  }
 });
 void test('all defense tiers and final branches generate bounded chassis and sockets on every surface', () => {
   const keys = new Set<string>();

@@ -1,7 +1,8 @@
-import { DefenseId } from './ids';
+import { BossId, DefenseId } from './ids';
 
-/** Two behavior twists per defense. IDs are `defense * 2 + variant` and are stored in saves, so
- * append new variants in a separate range instead of inserting rows. */
+/** Two behavior twists per defense, then one named unique per boss. IDs are stored in saves. The first
+ * range is `defense * 2 + variant` and the second is {@link firstUnique} plus the boss, so append new
+ * variants in a separate range instead of inserting rows. */
 export const TwistId = {
   LastStand: 0,
   BatteringWall: 1,
@@ -51,6 +52,16 @@ export const TwistId = {
   Geyser: 45,
   Implosion: 46,
   DaisyChain: 47,
+  MarshalsOath: 48,
+  RegentsGarden: 49,
+  BreakerWheel: 50,
+  MawsTeeth: 51,
+  MatronsWinter: 52,
+  ColossusHeart: 53,
+  RocsBrood: 54,
+  LastStar: 55,
+  SovereignsChain: 56,
+  ArchitectsDoor: 57,
 } as const;
 export type TwistId = (typeof TwistId)[keyof typeof TwistId];
 
@@ -147,6 +158,37 @@ export const twistRules = {
   implosionDelay: 0.35,
   daisyRange: 8,
   daisyEvery: 8,
+  oathRange: 7,
+  oathShare: 0.5,
+  gardenRadius: 3,
+  garden: 2.4,
+  /** Shots until the wheel reaches full speed, the shots it then lasts and the rest after them. */
+  wheelRise: 20,
+  wheelShots: 32,
+  wheelSpeed: 2,
+  wheelRest: 2.5,
+  teethRadius: 2.6,
+  teethShare: 0.6,
+  teethTargets: 5,
+  winterEvery: 8,
+  winter: 1.4,
+  heartDelay: 1.5,
+  heartShare: 0.34,
+  heartReach: 1.35,
+  broodEvery: 6,
+  broodTargets: 5,
+  broodShare: 0.6,
+  brood: 0.5,
+  starEvery: 5,
+  starReach: 1.6,
+  starRadius: 3.4,
+  starShare: 0.24,
+  starDelay: 0.9,
+  chainTargets: 4,
+  chainShare: 0.1,
+  chainHold: 2.5,
+  doorEvery: 6,
+  door: 14,
 };
 const r = twistRules;
 
@@ -165,6 +207,8 @@ interface TwistRow {
 export interface Twist extends TwistRow {
   id: number;
   defense: number;
+  /** Boss that carries this one-of-a-kind power. Absent on the ordinary twists. */
+  boss?: number;
 }
 
 const heavy: Losses = [45, 30];
@@ -464,11 +508,91 @@ const rows: Record<number, [TwistRow, TwistRow]> = {
   ],
 };
 
-/** Every twist in ID order. */
-export const twists: readonly Twist[] = Object.keys(rows)
+/** One named core per boss, in boss order. Every one belongs to a different defense. */
+const uniqueRows: readonly (TwistRow & { boss: number; defense: number })[] = [
+  {
+    boss: BossId.CinderMarshal,
+    defense: DefenseId.IronWall,
+    name: "Marshal's Oath",
+    description: `Takes half of every blow aimed at your party's defenses within ${r.oathRange} m.`,
+    drawback: { power: heavy },
+  },
+  {
+    boss: BossId.ThornRegent,
+    defense: DefenseId.SpikeTrench,
+    name: "Regent's Garden",
+    description: `Every enemy that falls on it bursts into roots that hold others within ${r.gardenRadius} m for ${r.garden} seconds.`,
+    drawback: { rate: light },
+  },
+  {
+    boss: BossId.Millbreaker,
+    defense: DefenseId.BoltTurret,
+    name: 'Breaker Wheel',
+    description: `Spins up to ${r.wheelSpeed} times its attack speed over ${r.wheelRise} shots, then stops to cool for ${r.wheelRest} seconds after ${r.wheelShots}.`,
+    drawback: { power: firm },
+  },
+  {
+    boss: BossId.QuartzMaw,
+    defense: DefenseId.SpectralBlades,
+    name: "Maw's Teeth",
+    description: `Enemies it kills shatter into quartz that cuts up to ${r.teethTargets} others beside them.`,
+    drawback: { power: firm },
+  },
+  {
+    boss: BossId.RimeMatron,
+    defense: DefenseId.FrostAura,
+    name: "Matron's Winter",
+    description: `Every ${r.winterEvery}th pulse freezes everything in its reach solid for ${r.winter} seconds.`,
+    drawback: { reach: fair },
+  },
+  {
+    boss: BossId.MoltenColossus,
+    defense: DefenseId.VolatileMine,
+    name: 'Heart of the Colossus',
+    description: `The ground erupts a second time ${r.heartDelay} seconds after each blast, across a wider circle.`,
+    drawback: { power: firm },
+  },
+  {
+    boss: BossId.TempestRoc,
+    defense: DefenseId.DroneNest,
+    name: "Roc's Brood",
+    description: `Every ${r.broodEvery}th launch calls lightning on up to ${r.broodTargets} enemies and jolts them.`,
+    drawback: { power: firm },
+  },
+  {
+    boss: BossId.PaleAstronomer,
+    defense: DefenseId.Ballista,
+    name: 'The Last Star',
+    description: `Every ${r.starEvery}th bolt pulls a star down on the strongest enemy near it, even behind walls.`,
+    drawback: { rate: fair },
+  },
+  {
+    boss: BossId.ChainSovereign,
+    defense: DefenseId.SoulLantern,
+    name: "Sovereign's Chain",
+    description: `Chains ${r.chainTargets} enemies together. Damage to one also hurts the others for ${100 * r.chainShare}%.`,
+    drawback: { power: heavy },
+  },
+  {
+    boss: BossId.RiftArchitect,
+    defense: DefenseId.GravityWell,
+    name: "The Architect's Door",
+    description: `Every ${r.doorEvery}th pull drops the enemy closest to your Heartstone ${r.door} m back up its lane.`,
+    drawback: { reach: fair },
+  },
+];
+/** First ID of the named cores. */
+export const firstUnique = 48;
+const ordinary: readonly Twist[] = Object.keys(rows)
   .map(Number)
   .sort((a, b) => a - b)
   .flatMap((defense) => rows[defense].map((row, i) => ({ ...row, defense, id: defense * 2 + i })));
+/** The named cores, indexed by the boss that carries each one. */
+export const uniques: readonly Twist[] = uniqueRows.map((row, i) => ({ ...row, id: firstUnique + i }));
+/** Every twist in ID order. */
+export const twists: readonly Twist[] = [...ordinary, ...uniques];
+/** Whether a stored twist is one of the named cores. */
+export const isUnique = (id: number) => id >= firstUnique;
 
 /** A core at work in one defense tool or tower. */
 export interface FittedTwist {
@@ -528,6 +652,13 @@ const growing = [
   'contagionRadius',
   'burnRadius',
   'blueStrip',
+  'oathShare',
+  'garden',
+  'winter',
+  'brood',
+  'starRadius',
+  'chainHold',
+  'door',
 ] as const satisfies readonly (keyof typeof twistRules)[];
 const tables = new Map<number, typeof twistRules>();
 /** Rules for one core. The numbers in a description belong to full strength. */
