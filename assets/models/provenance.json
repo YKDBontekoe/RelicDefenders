@@ -167,7 +167,7 @@
     },
     {
       "path": "apps/client/render/bestiary/bestiary.ts",
-      "sha256": "99a5b0ed4f753b3d8ae6d652ff00f94c87e63e7ce7bc566762ece7e1062ff028"
+      "sha256": "9cf84e4c57c4adf702bc81ddd417e640b5756ca426b68d2b3463c44e6d8c9b82"
     },
     {
       "path": "apps/client/render/companions/companion-beasts.ts",
@@ -262,6 +262,10 @@
       "sha256": "fb200f36f02c71e1b7081333ab62edd5e5c47e49dd4618ee9d9ad1e7700bdf3c"
     },
     {
+      "path": "apps/client/render/core/crowd.ts",
+      "sha256": "f6025ef7383e2a7fbcac3367d2cafc6516855715a4febca78dbfc402d4a3aa22"
+    },
+    {
       "path": "apps/client/render/core/details.ts",
       "sha256": "b88984f5e7de8246b09fe855cdad42971f806a8991e9aaf0be9e14ba6e483a57"
     },
@@ -335,7 +339,7 @@
     },
     {
       "path": "apps/client/render/core/mission.ts",
-      "sha256": "694a0c10eec2413c04bd7f2451b1cae5b5bcca40cdfb9fd7ef03ed6b621039cd"
+      "sha256": "ce6eafc816f50927432ff420b6bdb1ebe44b6c96507716efd655388dec483019"
     },
     {
       "path": "apps/client/render/core/model-bank.ts",
@@ -371,7 +375,7 @@
     },
     {
       "path": "apps/client/render/core/sculpt.ts",
-      "sha256": "01639dcfe65a692344caffb582cdea83bb72f806629946bc06314d8763dd3a04"
+      "sha256": "069a43fdce258f418f4f39dc1ed5a0093a6b5cf6a317dc9b653e04eeb9df117e"
     },
     {
       "path": "apps/client/render/core/seals.ts",

@@ -8,6 +8,30 @@ Each default run sampled one rendered Chrome client at 1920 × 1080 and 3840 × 
 
 The default windows ran for six seconds, extended to fourteen in combat. Frame intervals came from consecutive animation callbacks. FPS divides the interval count by its duration. Browser frame percentiles use nearest ranks. Draw and GPU counters update about once per second. Room step percentiles summarize a rolling window of up to 3,600 steps, which can include earlier phases. Browser traffic counts WebSocket message payloads for one seat. Room traffic counts encoded payloads for all seats. Both exclude transport headers. Heap and resident memory were sampled at the end of each phase.
 
+## Hundreds of enemies, 31 December 2026
+
+The baseline is `2c69704`. Both versions ran in Node.js 24.24.0 on Linux x64, an Intel Xeon at 2.30 GHz with four cores available. These are single runs of synthetic battles with eight players and every enemy within about 25 metres.
+
+The [scene benchmark](../../tests/client.scene-bench.ts) with `--crowd` gives the CPU time to pose one frame and the triangles drawn per frame, averaged over a full turn. The totals include about 0.9 million triangles of terrain, heroes and defenses.
+
+| Enemies | CPU median before → after (ms) | Main pass before → after (thousand triangles) | Shadow pass before → after (thousand triangles) |
+| ------: | -----------------------------: | --------------------------------------------: | ----------------------------------------------: |
+|     200 |                    2.69 → 3.05 |                                 1,402 → 1,344 |                                   1,311 → 1,168 |
+|     350 |                    3.75 → 4.11 |                                 1,765 → 1,483 |                                   1,653 → 1,272 |
+|     500 |                     4.8 → 5.42 |                                 2,042 → 1,515 |                                   1,913 → 1,264 |
+|   1,000 |                    21.1 → 9.49 |                                 3,018 → 1,737 |                                   2,830 → 1,317 |
+
+Choosing detail per enemy costs up to 0.6 ms on this CPU below 520 enemies, part of which is the adaptive effects budget drawing more. Above 520 the old motion cache was scanned for every enemy on every frame.
+
+The [patch benchmark](../../tests/patch.bench.ts) with `--crowd` gives KiB per second for each viewer over ten simulated seconds.
+
+| Enemies | Before | After |
+| ------: | -----: | ----: |
+|     500 |  250.9 | 152.5 |
+|   1,000 |  460.9 | 266.7 |
+
+The simulation with eight players and 1,000 enemies took 8.6 ms at the 95th percentile of a 33 ms step, so it was left alone. A software graphics adapter spent about four seconds on each frame, too slow and too fill bound to compare triangle counts. No physical GPU or phone was measured, so the triangle savings do not establish a frame rate.
+
 ## Startup download, 30 December 2026
 
 Menus and room connection libraries now [load after the title screen](../Client.md#code-that-loads-after-the-title). Both builds ran on the same four-core Linux x64 host with headless Chrome and SwiftShader, at 1280 × 720 with low effects. The baseline was `2ef4374`. A local proxy added gzip and Chrome throttled the connection. Times are medians of five fresh profiles. **Drawn** is when the title markup appears and **playable** is when **Play as guest** appears.

@@ -25,11 +25,15 @@ The private party control message includes `reconnecting` only while seats are h
 
 The server derives a weapon's cosmetic finish from the equipped [gear tier](../packages/progression/catalog.ts). The public hero's optional `finishes` array follows the same two slots as `weapons`, `elements` and `skins`. Zero means standard, and 1 through 4 mean Legendary through Divine in order. When both slots are standard the server omits the field. Receivers also treat a missing value as standard, including when a delta deletes the field. The [round-trip test](../tests/patch.test.ts) covers swaps, reconnects and changing back to a plain pair. Inventory IDs, uncollected gear and roll details remain private.
 
-A viewer with more than 64 KiB of unsent data gets no room updates until the socket falls to 8 KiB. The [delivery path](../apps/server/delivery.ts) then sends one full public and private frame, so a slow connection does not play through a queue of old updates. Receipts and profile changes wait in order with that frame. Other viewers are unaffected. See the [slow connection test](../tests/server.rooms.test.ts).
+A viewer with more than 64 KiB of unsent data gets no room updates until the socket falls to 8 KiB. The [delivery path](../apps/server/delivery.ts) then sends one full public and private frame, so a slow connection does not play through a queue of old updates. The size of a full frame still in transit is added to the limit, because a crowd's frame can exceed 64 KiB by itself. Receipts and profile changes wait in order with that frame. Other viewers are unaffected. See the [slow connection test](../tests/server.rooms.test.ts).
 
 An edit can replace or delete a field, update a subtree, resize a list, or map new entity positions to old positions. Loot on the ground uses the nested roll ID. Other keyed lists use each entry's ID. Retained objects keep their identity for interpolation. Changed objects are copied. MessagePack carries an explicit `undefined` as `null`, while a field deletion removes the key.
 
 The [private snapshot builder](../packages/sim/private.ts) can share unchanged receipt arrays with the last successful delivery to the same seat. It detaches mutable arena data, including a roll's eligibility list and saved level, target and pity. A lifted or relocated drop retains its roll while sending new coordinates. Full frames start with a fresh copy. The [delivery path](../apps/server/delivery.ts) still holds secured totals and banked items at the last confirmed state while a save is pending.
+
+## Protocol 11 enemy steps
+
+Rebuild both peers together. The room places enemy positions and headings on a 5 mm (and 0.005 radian) grid before it sends a frame. The simulation keeps full precision. A changed enemy row starts with the number of unchanged rows since the last one, followed by its field mask. Position fields then travel as whole grid steps, usually one byte each. If either frame is off the grid, the gap is sent as its bitwise complement and the row carries full values. The [codec](../packages/contracts/patch.ts) therefore stays exact for any pair of frames. See the [replay test](../tests/patch.test.ts).
 
 ## Protocol 10 Expedition journey
 
