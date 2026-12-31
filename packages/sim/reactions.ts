@@ -5,7 +5,7 @@ import type { Point } from '../content/layout';
  * Moments a companion can answer. Damage and recovery announce them here without depending on the
  * companion rules, which themselves deal damage and heal.
  */
-export interface PetReactions {
+interface PetReactions {
   /** A hero's own weapon hit. Sharp means critical or on a weak point. */
   hit(a: Arena, m: Member, e: EnemyState, amount: number, sharp: boolean): void;
   kill(a: Arena, m: Member, e: EnemyState): void;
