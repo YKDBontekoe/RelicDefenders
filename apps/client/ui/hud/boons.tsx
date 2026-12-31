@@ -19,8 +19,14 @@ const tints: CatalogTable<typeof BoonId, string> = {
   [BoonId.BattleRhythm]: '#f58ae0',
   [BoonId.SecondWind]: '#7fe8b0',
   [BoonId.CompoundInterest]: '#5fead8',
+  [BoonId.LoadedShot]: '#ff8f5a',
+  [BoonId.MasonsBargain]: '#e8c46a',
+  [BoonId.HeavyHand]: '#ff6f78',
+  [BoonId.Spelltide]: '#5fb8ff',
+  [BoonId.TrophyHunter]: '#a8e070',
+  [BoonId.RedHarvest]: '#ff4f6a',
 };
-const tint = (id: number, order = 0) => ({ '--tint': tints[id], '--order': order });
+export const tint = (id: number, order = 0) => ({ '--tint': tints[id], '--order': order });
 
 export function HeldBoons() {
   const held = pocket.value?.boons;

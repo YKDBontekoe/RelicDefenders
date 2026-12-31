@@ -6,6 +6,8 @@ import { visit } from '../play/visits';
 import { VisitFade, Conversation } from './residents';
 import { Interaction, Chat, Evolution } from './hud/interaction';
 import { BoonDraft } from './hud/boons';
+import { RouteMap } from './hud/journey';
+import { Roadside } from './hud/roadside';
 import { CommandWheel } from './hud/menus';
 import './hud.css';
 
@@ -40,6 +42,8 @@ export function Hud() {
       <Chat />
       <Evolution />
       <BoonDraft />
+      <RouteMap />
+      <Roadside />
       {wheelOpen.value && <CommandWheel player={p} match={s} />}
     </div>
   );

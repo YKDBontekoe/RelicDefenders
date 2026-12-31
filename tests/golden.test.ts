@@ -95,6 +95,16 @@ void test('catalog and saved skill IDs retain their identities', () => {
   assert.equal(skillTree.length, firstDraftSkill, 'Pin every draft branch before releasing it.');
 });
 
+// Protocol 10 replaced the two route vote fields with an Expedition journey. Put the empty
+// fields back so every other activity still proves it matches its earlier digest.
+function protocolNine(value: unknown) {
+  const s = value as Snapshot | undefined;
+  if (!s?.objectives || s.journey) return value;
+  const open = s.phase !== 'postmatch' && s.phase !== 'victory';
+  const { previousMaps, activity, ...rest } = s;
+  return { previousMaps, activity, ...(open && { routeOptions: [], routeVotes: [0, 0] }), ...rest };
+}
+
 type RecordFrame = (...values: unknown[]) => void;
 
 // Serialize each frame immediately. Many of the objects change in place on the next step.
@@ -105,7 +115,8 @@ function golden(key: string, exercise: (record: RecordFrame) => void) {
     const visual = visualCases[key];
     const hash = createHash('sha256');
     const wire = createHash('sha256');
-    exercise((...values) => {
+    exercise((...frame) => {
+      const values = frame.map(protocolNine);
       wire.update(JSON.stringify(values)).update('\n');
       hash
         .update(visual ? JSON.stringify(gameplayFrame(values)) : JSON.stringify(values, protocolSix))

@@ -8,6 +8,12 @@ export const BoonId = {
   BattleRhythm: 5,
   SecondWind: 6,
   CompoundInterest: 7,
+  LoadedShot: 8,
+  MasonsBargain: 9,
+  HeavyHand: 10,
+  Spelltide: 11,
+  TrophyHunter: 12,
+  RedHarvest: 13,
 } as const;
 
 /** Choices shown per draft. */
@@ -32,13 +38,27 @@ interface Boon {
   name: string;
   description: string;
   /** Percentages, except for the flat ricochet count. Applied to every hero in the deck and placed defense. */
-  stats?: { towerSpeed?: number; crit?: number; critDamage?: number; ricochet?: number };
+  stats?: {
+    towerSpeed?: number;
+    crit?: number;
+    critDamage?: number;
+    ricochet?: number;
+    towerDamage?: number;
+    towerCost?: number;
+    damage?: number;
+    cooldown?: number;
+    eliteDamage?: number;
+    bossDamage?: number;
+    lifesteal?: number;
+  };
   /** Offer only when a hero in the deck has a trap equipped. */
   needsTrap?: true;
+  /** Found only on an Expedition route. */
+  journey?: true;
 }
 
 const r = boonRules;
-/** Temporary Endless Rift powers in `BoonId` order. Nothing here is saved to a profile. */
+/** Temporary Endless Rift and Expedition powers in `BoonId` order. Nothing here is saved to a profile. */
 export const boons: readonly Boon[] = [
   {
     name: 'Quick Winding',
@@ -75,5 +95,41 @@ export const boons: readonly Boon[] = [
   {
     name: 'Compound Interest',
     description: `When a wave ends, gain ${100 * r.interest}% of your unspent mana, up to ${r.interestCap}.`,
+  },
+  {
+    name: 'Loaded Shot',
+    description: 'Your defenses deal 20% more damage.',
+    stats: { towerDamage: 20 },
+    journey: true,
+  },
+  {
+    name: 'Mason’s Bargain',
+    description: 'Your defenses cost 15% less mana.',
+    stats: { towerCost: 15 },
+    journey: true,
+  },
+  {
+    name: 'Heavy Hand',
+    description: 'Your weapons deal 25% more damage.',
+    stats: { damage: 25 },
+    journey: true,
+  },
+  {
+    name: 'Spelltide',
+    description: 'Your abilities recharge 25% faster.',
+    stats: { cooldown: 25 },
+    journey: true,
+  },
+  {
+    name: 'Trophy Hunter',
+    description: 'You and your defenses deal 25% more damage to elites and bosses.',
+    stats: { eliteDamage: 25, bossDamage: 25 },
+    journey: true,
+  },
+  {
+    name: 'Red Harvest',
+    description: 'Your hits restore 3% of their damage as health.',
+    stats: { lifesteal: 3 },
+    journey: true,
   },
 ];

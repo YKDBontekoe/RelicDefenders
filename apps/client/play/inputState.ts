@@ -19,6 +19,7 @@ import { resetTouch, touch, touchAim } from './touchControls';
 import { touchUI } from './touchViewport';
 import { send } from '../net';
 import { visit } from './visits';
+import { routeView } from './routeView';
 export const building = signal(false);
 export const buildSlot = signal(0);
 export const snapGrid = signal(false);
@@ -70,6 +71,7 @@ export const allow = () =>
   !dialog.peek() &&
   upgradeId.peek() === undefined &&
   !draftOpen.peek() &&
+  !routeView.peek() &&
   !wheelOpen.peek();
 export const active = (k: Binding) => holds.has(k) || pressed.has(k) || touch.active(k);
 export const aiming = () => touchAim.peek() || (settings.peek().toggleAim ? device.aimLatch : active('aim'));

@@ -12,6 +12,7 @@ const layers = [
   'conversation',
   'branch',
   'draft',
+  'route',
   'wheel',
   'training',
   'move',

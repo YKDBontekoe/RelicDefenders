@@ -37,6 +37,7 @@ import {
   finishStroke,
   clearStroke,
 } from './inputState';
+import { routeView } from './routeView';
 import { toggleMap, slot, rotate } from './building';
 import { pickWheel, cancel, down, press } from './dispatch';
 let padLayer = '';
@@ -52,6 +53,7 @@ function controllerLayer() {
   if (chatOpen.peek()) return 'chat';
   if (upgradeId.peek() != null) return 'upgrade';
   if (draftOpen.peek()) return 'draft';
+  if (routeView.peek()) return 'route';
   if (wheelOpen.peek()) return 'wheel';
   if (training.peek()) return 'training';
   if (mapView.peek()) return 'map';

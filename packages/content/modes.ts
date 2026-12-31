@@ -15,7 +15,8 @@ interface Activity {
 const standard = {
   waves: null as number | null,
   bossEvery: 0,
-  route: 'none' as 'none' | 'vote' | 'automatic',
+  /** A journey picks every stop on a branching map. Automatic only changes region after a boss. */
+  route: 'none' as 'none' | 'journey' | 'automatic',
   anchors: (players: number): number => (players > 1 ? 2 : 1),
   checkpointEvery: 5,
   /** Offer each defender a boon after every nth wave. Zero disables the draft. */
@@ -84,12 +85,19 @@ const activities: CatalogTable<typeof ModeId, Activity> = {
   },
   [ModeId.Expedition]: {
     name: 'Expedition',
-    description: 'Vote on safe or dangerous routes across three regions. Extract between waves.',
+    description: 'Choose every stop on a branching route across three regions. Extract between waves.',
     duration: '20–40 min',
     min: 1,
     max: 4,
     risk: true,
-    rules: { ...standard, waves: 9, bossEvery: 3, route: 'vote', duration: (wave) => 109 + wave * 3 },
+    rules: {
+      ...standard,
+      waves: 9,
+      bossEvery: 3,
+      boonEvery: 3,
+      route: 'journey',
+      duration: (wave) => 109 + wave * 3,
+    },
   },
   [ModeId.Raid]: {
     name: 'Raid',

@@ -275,6 +275,40 @@ export type UpgradePreview = Readonly<{
   current: DefenseValues;
   choices: readonly DefenseValues[];
 }>;
+/** One place on the route map. Its ID is its position in `Journey.stops`. */
+export interface JourneyStop {
+  kind: number;
+  row: number;
+  lane: number;
+  /** Stops reachable from here, left to right. */
+  next: number[];
+  /** Where a boss gate leads. Absent on the last gate. */
+  map?: number;
+  risky?: true;
+}
+/** Stops of the current region only. The next region stays unknown until the party arrives. */
+export interface Journey {
+  stops: JourneyStop[];
+  /** Stops taken in this region. One shorter than the current row while the party is choosing. */
+  path: number[];
+  /** Kinds of stop taken in each earlier region. */
+  log: { map: number; kinds: number[] }[];
+  /** Stop chosen so far by player ID. */
+  votes: Record<string, number>;
+  /** Tick at which the most voted stop is taken, once somebody has voted. */
+  closes?: number;
+}
+/** Vesper's goods or a resident's offers, private to the player they were made to. */
+export interface Visit {
+  wares?: { ware: number; boon?: number; price: number; sold?: true }[];
+  encounter?: number;
+  /** Offer taken from the encounter, and whether a wager paid off. */
+  taken?: number;
+  won?: boolean;
+  /** Boon or burden that came of it. */
+  boon?: number;
+  burden?: number;
+}
 /**
  * Public baseline for one mission tick. `map` follows region changes and `activity`
  * resolves Daily rules. Keep private drops and account data out. Apply patches
@@ -283,8 +317,8 @@ export type UpgradePreview = Readonly<{
 export interface Snapshot {
   previousMaps?: { map: number; state: number; heat: number[] }[];
   activity?: number;
-  routeOptions?: number[];
-  routeVotes?: number[];
+  /** Route through the current region. Present only on an Expedition. */
+  journey?: Journey;
   modifier?: number;
   bossCount?: number;
   /** Boss catalog ID when the coming boss is not the one that belongs to `map`. */
@@ -379,7 +413,10 @@ export interface PrivateState {
   prompt: string;
   /** Private server-confirmed conversation. Zero denotes the Great Hall captain. */
   talkingTo?: number;
-  route?: boolean;
+  /** What this player can still do at the current stop. Cleared when the wave starts. */
+  stop?: Visit;
+  /** Burden catalog IDs carried until a shrine lifts them. */
+  burdens?: number[];
   /** Boon catalog IDs open to this player. Present only while a choice is owed. */
   boonOffer?: number[];
   /** Boon catalog IDs taken this run, in order. */

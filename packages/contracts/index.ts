@@ -5,7 +5,7 @@ import type { CampaignAccess, Realm, Inspection } from '../progression/types';
  * Wire compatibility version checked at room admission. Increment for incompatible message changes
  * and release both peers together.
  */
-export const protocol = 9;
+export const protocol = 10;
 
 export type { WeaponHits } from '../sim/types';
 /**

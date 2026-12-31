@@ -68,8 +68,16 @@ Run a focused file from the root with a command such as `node --import tsx --tes
 1. Append to `BoonId` and [`boons`](../packages/content/boons.ts). Put any number used in the description in `boonRules`. The [draft panel](../apps/client/ui/hud/boons.tsx) and its [emblems](../apps/client/ui/hud/boonArt.tsx) report a missing color or drawing at type check. Use the shared gold and gem gradients so a new relic matches the set.
 2. Use `stats` for a bonus read at the time of an attack. Maximum health, capacity and range are computed earlier and would need a recalculation. For other effects check `hasBoon` where the event resolves on the server.
 3. Keep teammates safe from any drawback and set a limit on repeated triggers.
+4. Set `journey: true` to offer it only on an Expedition.
 
 **Verify** the effect, its limit and an exhausted pool in [the boon tests](../tests/sim.boons.test.ts). Compare `node --import tsx tests/sim.balance.ts deep` with and without `--no-boons`.
+
+## Expedition stop or encounter
+
+1. Append an encounter to the [journey catalog](../packages/content/journey.ts). Its last offer must be free and safe. The text for each offer is built from its numbers, so players always see the price and odds.
+2. A new stop needs a `StopId`, an effect in [stops](../packages/sim/stops.ts) and an [emblem](../apps/client/ui/hud/journeyArt.tsx). The second row draws four different kinds from the pool.
+
+**Verify** with the [journey tests](../tests/sim.journey.test.ts) and `npm run test:hud -- --journey`. Compare plans with `node --import tsx tests/expedition.balance.ts <difficulty> <seeds> <level> <party> <safe|bold|none>`.
 
 ## Region
 

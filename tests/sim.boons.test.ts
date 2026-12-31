@@ -79,7 +79,7 @@ void test('unanswered drafts queue, never repeat a held boon and stop when the p
       assert.ok(offer.every((id) => !m.data.boons?.includes(id) && id !== BoonId.DoubleTrigger));
       assert.equal(send('ash', { type: 'boon', boon: offer[0] }), null);
     }
-    assert.equal(picks, boons.length - 1);
+    assert.equal(picks, boons.filter((b) => !b.journey).length - 1);
     assert.equal(m.boonsOwed, 0);
     reach(a, 66);
     assert.equal(m.data.boonOffer, undefined);

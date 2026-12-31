@@ -1,5 +1,5 @@
 import { EnemyId, RegionId, ModeId } from '../content/ids';
-import { boons, enemyById, modes, facilities, priorities, modifiers } from '../content';
+import { boons, journeyRules, enemyById, modes, facilities, priorities, modifiers } from '../content';
 import { z } from 'zod';
 import { indoorSiege, indoorSites } from '../content/indoor';
 
@@ -97,7 +97,14 @@ export const actionSchema = z.discriminatedUnion('type', [
     phase: z.enum(['prep', 'postmatch']).optional(),
     choice: z.boolean(),
   }),
-  z.strictObject({ type: z.literal('route'), requestId, risk: z.boolean() }),
+  z.strictObject({
+    type: z.literal('route'),
+    requestId,
+    wave: i,
+    stop: i.max(journeyRules.first + journeyRules.second + 1),
+  }),
+  // The wave keeps a delayed press from answering the next stop.
+  z.strictObject({ type: z.literal('deal'), requestId, wave: i, choice: slot }),
   z.strictObject({ type: z.literal('boon'), requestId, boon: i.max(boons.length - 1) }),
   z.strictObject({ type: z.literal('slotCore'), requestId, id: i }),
   z.strictObject({ type: z.literal('sealCore'), requestId }),

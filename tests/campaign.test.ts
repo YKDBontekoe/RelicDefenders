@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { daily, maps } from '../packages/content';
+import { daily, maps, StopId } from '../packages/content';
 import { applyReward, campaignAccess, campaignLock, nextCampaign } from '../packages/progression';
 import { initPhysics } from '../packages/sim';
 import { Arena } from '../packages/sim/arena';
-import { planRoutes, resolveWave } from '../packages/sim/waves';
+import { planJourney } from '../packages/sim/route';
+import { resolveWave } from '../packages/sim/waves';
 import { addPlayer } from '../packages/sim/party';
 import { basicHero, config } from './sim.fixture';
 import { fixture, reward } from './progress.fixture';
@@ -62,24 +63,28 @@ void test('older nonsequential wins are retained and daily challenge checks its 
     assert.equal(campaignLock(campaignAccess(all), { mode: 5, map, seed }), undefined);
   }
 });
-void test('both expedition branches and automatic raids visit three different shared campaign clears', () => {
+void test('both expedition gates and automatic raids visit three different shared campaign clears', () => {
   for (const mode of [3, 4])
     for (const risk of [true, false]) {
       const a = new Arena(config({ mode, map: 2 }));
       try {
-        const hero = addPlayer(a, 'a', 'Defender', [basicHero()]);
+        addPlayer(a, 'a', 'Defender', [basicHero()]);
         a.routePool = [0, 2, 9];
-        planRoutes(a);
-        if (mode === 3) assert.deepEqual(new Set(a.world.routeOptions), new Set([0, 9]));
+        planJourney(a);
+        const gates = () => a.world.journey!.stops.flatMap((s) => (s.map === undefined ? [] : [s.map]));
+        if (mode === 3) assert.deepEqual(new Set(gates()), new Set([0, 9]));
         for (let i = 1; i <= 2; i++) {
           a.queue.length = 0;
           a.world.phase = 'combat';
           a.world.wave = i * (mode === 3 ? 3 : 5);
-          hero.data.route = risk;
+          const next = a.world.journey?.stops.find((s) => s.kind === StopId.Gate && !!s.risky === risk)?.map;
+          if (a.world.journey) a.world.journey.path = [0, 3, risk ? 8 : 7];
           resolveWave(a);
+          if (next !== undefined) assert.equal(a.world.map, next);
           assert.ok(a.routePool.includes(a.world.map));
           assert.equal(a.world.previousMaps?.length, i);
         }
+        assert.equal(a.danger, mode === 3 && risk ? 2 : 0);
         assert.deepEqual(
           new Set([a.world.map, ...a.world.previousMaps!.map((s) => s.map)]),
           new Set(a.routePool),

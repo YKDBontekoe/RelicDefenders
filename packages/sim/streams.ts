@@ -34,10 +34,12 @@ export function missionStreams(seed: number, run: string, draw = replayDraw(seed
     /** One seed for the whole run, so a forecast can be rebuilt without advancing a stream. */
     bosses: () => random(seed ^ 0x2b9d41),
     route: (stage: number) => random(seed ^ ((stage + 1) * 283)),
+    journey: (stage: number) => random(seed ^ ((stage + 1) * 0x51f3a7)),
     equipment: keyed('equipment'),
     secondary: keyed('secondary'),
     carrier: keyed('carrier'),
     boon: keyed('boon'),
+    stop: keyed('stop'),
     core: keyed('core'),
   };
 }

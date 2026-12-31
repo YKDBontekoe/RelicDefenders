@@ -14,6 +14,7 @@ import { checkRankings } from './hud/rankings';
 import { checkCores } from './hud/cores';
 import { checkPlaytime } from './hud/playtime';
 import { checkBoons } from './hud/boons';
+import { checkJourney } from './hud/journey';
 import { checkAbilities } from './hud/abilities';
 import { hudControls } from './hud/controls';
 import { checkEquipment } from './hud/equipment';
@@ -361,6 +362,7 @@ try {
       '--cores': checkCores,
       '--playtime': checkPlaytime,
       '--boons': checkBoons,
+      '--journey': checkJourney,
       '--abilities': checkAbilities,
     }).filter(([flag]) => process.argv.includes(flag));
     if (checks.length) {

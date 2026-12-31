@@ -136,7 +136,7 @@ Press a button with the game in focus. Choose **Auto**, **Xbox** or **PlayStatio
 - **Replay your last setup.** On the **Play** screen, **Last mission** restores the mode, map, difficulty and modifiers you launched most recently on this device.
 - **Check the gates on the world map.** The Campaign counter tracks your victories out of ten. A check marks a clear and a lock shows an unmet requirement. Select a locked activity for the reason, then use **Go to Campaign**. You can scout any region before unlocking it.
 - **Play together.** Everyone must be eligible for the selected chapter. Outdoor activities beyond Campaign require everyone to have won that map in Campaign. New parties can play all four [indoor maps](#indoor-siege) together immediately. To help a new player, replay their next Campaign chapter with them. Both players get credit if they finish. An invite never skips a lock.
-- **Choose a route.** Expedition and Raid visit three distinct regions. Your group needs at least three Campaign clears in common. Both route choices use that shared pool. With one region left, the risk and reward can differ even when the destination is the same. A Daily challenge follows its featured activity and region.
+- **Choose a route.** Expedition and Raid visit three distinct regions. Your group needs at least three Campaign clears in common. Every destination comes from that shared pool. With one region left, the risk and reward can differ even when the destination is the same. An Expedition also lets you pick the [stops along the way](#expedition-routes). A Daily challenge follows its featured activity and region.
 - **Keep your progress.** Clears are shared by all your heroes in that realm. Older Campaign wins still count, even outside the last 30 matches. Previous out-of-order victories keep that chapter and its successor open. [Link your guest save](#keeping-your-save) to take the same progress to another device on that server.
 
 ![A victory opens the next Campaign chapter and the cleared region in other activities](images/chapter-clear.jpg)
@@ -153,7 +153,7 @@ On the world map, **Mission** shows the region's special mechanism, enemy roster
 | Indoor siege    | 1–4     | Hold a smaller room against four waves, including a boss. Pickups are secure.                                               |
 | Boss hunt       | 1–4     | Fight three waves for a shot at a particular boss's signature item. Pickups are secure.                                     |
 | Survival        | 1–4     | Endure endless waves with weapons only. No defenses or ability casts. Losing the whole team ends the run.                   |
-| Expedition      | 1–4     | Cross three regions in nine waves. Vote for a safe or dangerous route. A tie takes the safe route.                          |
+| Expedition      | 1–4     | Cross three regions in nine waves. Choose your stops on a [route map](#expedition-routes) and collect boons as you go.      |
 | Raid            | 4–8     | Take three strongholds over 15 waves. Use **Open raid lobby** to gather the group. Four defenders must be present to start. |
 | Daily challenge | 1–4     | Play the day's chosen activity with two modifiers. Check that activity's loot rules.                                        |
 | Endless Rift    | 1–4     | Draft a boon after each boss, build against increasingly difficult waves and decide how long to stay.                       |
@@ -244,9 +244,28 @@ Choose one Sense in **Inventory → Loot rules**. The highest-level hero in the 
 
 Defeat or voluntarily leaving a risky run costs you unbanked earnings and unprotected drops. The protected item and earlier banked rewards survive. **Leave** also gives up your seat.
 
-### Endless Rift boons
+### Expedition routes
 
-Every fifth wave of the Endless Rift brings a boss. The first belongs to your region. After that, a different region sends its boss each time until all ten have visited. The **Incoming** panel names a visiting boss.
+![The Expedition route map with three opening stops, four second stops and two boss gates](images/expedition-route.jpg)
+
+An Expedition crosses three regions. In each one you choose a first stop, a second stop and a boss gate. Every stop ends in a wave on the current battlefield, so a full run is still nine waves. Open the map with **Choose your route** during preparation. The lines show which stops you can reach next. The regions after the next one stay hidden.
+
+| Stop           | What it does                                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Supply cache   | Each defender gains 120 mana before the fight.                                                                       |
+| Warband        | Many more elites march in the wave. Clear it and each defender chooses a boon.                                       |
+| Vesper’s wagon | Spend mana on two boons, a Heartstone balm or a full Ultimate charge.                                                |
+| Shrine         | Restores every Heartstone, raises its maximum health by 15% for the run and lifts all burdens.                       |
+| Encounter      | A resident makes you three offers. Prices, odds and burdens are written on each one. The last is always free.        |
+| Boss gate      | Beat the region’s boss to travel on, and choose a boon. The dangerous gate leads to tougher enemies and better loot. |
+
+- **Vote as a party.** After the first vote, everyone else has 20 seconds. The most votes win and a tie takes the stop on the left. Ready up without voting to leave it to your friends. If nobody votes, the party takes the leftmost stop. Playing alone, your choice counts at once.
+- **Shop for yourself.** Mana, purchases, offers and boons are your own. Finish your business before the wave begins, because the wagon and the resident don’t wait.
+- **Mind your burdens.** Some offers slow your heroes, weaken your weapons, slow your abilities or make defenses dearer. A burden lasts until you reach a Shrine or the run ends.
+
+### Boons
+
+Expedition and the Endless Rift let you collect boons. Every fifth wave of the Endless Rift brings a boss. The first belongs to your region. After that, a different region sends its boss each time until all ten have visited. The **Incoming** panel names a visiting boss.
 
 Once a boss wave is over, each player gets their own offer of three boons. Select **Choose a boon** during preparation. If you start the wave with an offer open, the game shows it first. Pick with the mouse, a tap, a controller or your first three slot keys. Choose **Decide later** to keep the offer. It stays open between waves even if a teammate starts the next one, and further offers wait behind it.
 
@@ -262,6 +281,17 @@ A boon applies to all your heroes and defenses until the run ends. You cannot sw
 | Battle Rhythm     | Casting an ability or Ultimate reloads your weapon and grants Inspire for 3 seconds.                                    |
 | Second Wind       | Once per wave, a blow that would down you leaves you at 55% health with Fortified and Inspire for 5 seconds.            |
 | Compound Interest | When a wave ends, gain 20% of your unspent mana, up to 200.                                                             |
+
+Six more appear only on an Expedition.
+
+| Boon            | Effect                                                           |
+| --------------- | ---------------------------------------------------------------- |
+| Loaded Shot     | Your defenses deal 20% more damage.                              |
+| Mason’s Bargain | Your defenses cost 15% less mana.                                |
+| Heavy Hand      | Your weapons deal 25% more damage.                               |
+| Spelltide       | Your abilities recharge 25% faster.                              |
+| Trophy Hunter   | You and your defenses deal 25% more damage to elites and bosses. |
+| Red Harvest     | Your hits restore 3% of their damage as health.                  |
 
 ### Regions and bosses
 

@@ -296,7 +296,7 @@ Ten of 18 longer Endless Rift attempts extracted. The ten successes lasted 701â€
 
 ### Boon drafts
 
-On 30 December 2026 the `deep` policy was repeated with the first eight [boons](Players.md#endless-rift-boons) and again with `--no-boons`. Both sides used rotating bosses, the same three seeds and all six starting classes, taking the first boon offered. Each side extracted from 9 of 18 runs, with the same three classes succeeding. A run to wave 12 has only two drafts, so this shows that early waves did not become easier. It does not rank the boons.
+On 30 December 2026 the `deep` policy was repeated with the first eight [boons](Players.md#boons) and again with `--no-boons`. Both sides used rotating bosses, the same three seeds and all six starting classes, taking the first boon offered. Each side extracted from 9 of 18 runs, with the same three classes succeeding. A run to wave 12 has only two drafts, so this shows that early waves did not become easier. It does not rank the boons.
 
 Four longer pairs used level-100 Vanguards and Engineers with starter equipment on seeds 42 and 256, for up to 60 simulated minutes.
 
@@ -308,6 +308,29 @@ Four longer pairs used level-100 Vanguards and Engineers with starter equipment 
 | Engineer |  256 | Still going, wave 35 | Lost on wave 35      |
 
 The sample is too small to tune individual boons. Party play and human choices were not measured.
+
+### Expedition routes
+
+On 31 December 2026 a [scripted Engineer](../tests/expedition.balance.ts) played full Expeditions on the same seeds before and after the route map. The careful plan mends, stocks up and takes the safe gate. The bold plan looks for boons first and takes the dangerous gate. Before the map, those plans differed only in the gate.
+
+| Difficulty | Hero level | Party | Plan    | Wins before | Wins after |
+| ---------- | ---------: | ----: | ------- | ----------: | ---------: |
+| Normal     |         30 |     1 | Careful |       12/12 |      12/12 |
+| Hard       |         30 |     1 | Careful |       10/12 |      11/12 |
+| Nightmare  |         30 |     1 | Careful |        8/12 |       9/12 |
+| Inferno    |         30 |     1 | Careful |        3/12 |       6/12 |
+| Chaos      |         60 |     1 | Careful |        1/12 |       4/12 |
+| Apocalypse |         60 |     1 | Careful |        0/12 |       0/12 |
+| Hard       |          1 |     1 | Careful |         6/8 |        7/8 |
+| Nightmare  |         12 |     1 | Careful |         4/8 |        6/8 |
+| Inferno    |         12 |     1 | Careful |         1/8 |        4/8 |
+| Inferno    |         30 |     3 | Careful |         5/6 |        5/6 |
+| Normal     |         30 |     1 | Bold    |        8/12 |      10/12 |
+| Hard       |         30 |     1 | Bold    |        6/12 |       6/12 |
+| Nightmare  |         30 |     1 | Bold    |        3/12 |       3/12 |
+| Inferno    |         30 |     1 | Bold    |        1/12 |       1/12 |
+
+Careful runs held about three boons and bold runs four to six. A won run still takes about 20 simulated minutes. Inferno and Chaos became somewhat easier for a careful player. The samples are small, one class was tested and people were not measured.
 
 ## Indoor siege
 

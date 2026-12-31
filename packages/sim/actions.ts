@@ -12,7 +12,9 @@ import { changeHero } from './party';
 import { claim, protect, sealCore, settle } from './rewards';
 import { training } from './spawn';
 import { actionSchema, type Action } from './schemas';
-import { finish, prepare, syncCountdown, voteRoutes, voters } from './waves';
+import { chooseStop } from './route';
+import { deal } from './stops';
+import { finish, prepare, syncCountdown, voters } from './waves';
 
 /** Parse one discrete command from a connected seat. Replay the cached outcome for a duplicate request ID. */
 export function submitAction(a: Arena, id: string, command: Action): string | null {
@@ -86,7 +88,7 @@ type Command<K extends Action['type']> = Extract<Action, { type: K }>;
 function waveCommand(
   a: Arena,
   m: Member,
-  c: Command<'ready' | 'route' | 'extract' | 'skip' | 'slotCore' | 'sealCore'>,
+  c: Command<'ready' | 'route' | 'deal' | 'extract' | 'skip' | 'slotCore' | 'sealCore'>,
 ): string | null {
   const w = a.world,
     p = m.view;
@@ -103,10 +105,11 @@ function waveCommand(
       syncCountdown(a);
       return null;
     case 'route':
-      if (w.phase !== 'prep' || !w.routeOptions?.length) return 'No route vote is open.';
-      m.data.route = c.risk;
-      voteRoutes(a);
-      return null;
+      if (w.phase !== 'prep' || w.wave !== c.wave) return 'The party has already moved on.';
+      return chooseStop(a, m, c.stop);
+    case 'deal':
+      if (w.phase !== 'prep' || w.wave !== c.wave) return 'This stop is behind you.';
+      return deal(a, m, c.choice);
     case 'skip':
       if (!w.bossIntro) return 'No entrance to skip.';
       w.bossIntro = 0;

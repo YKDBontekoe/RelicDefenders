@@ -31,6 +31,10 @@ An edit can replace or delete a field, update a subtree, resize a list, or map n
 
 The [private snapshot builder](../packages/sim/private.ts) can share unchanged receipt arrays with the last successful delivery to the same seat. It detaches mutable arena data, including a roll's eligibility list and saved level, target and pity. A lifted or relocated drop retains its roll while sending new coordinates. Full frames start with a fresh copy. The [delivery path](../apps/server/delivery.ts) still holds secured totals and banked items at the last confirmed state while a save is pending.
 
+## Protocol 10 Expedition journey
+
+Rebuild both peers together. The public `routeOptions` and `routeVotes` and the private `route` are gone. An Expedition sends an optional public [`journey`](../packages/sim/views.ts) with stops, path, log, votes and closing tick. Offers, prices and results stay in the private `stop`, and `burdens` lists the player's own drawbacks. Other modes send none of these fields. The [two-client check](../tests/network.journey.ts) votes, answers and reconnects against a running server.
+
 ## Protocol 9 private equipment and carrier
 
 Rebuild both peers together. The public snapshot adds an optional `carrier` pointing to an existing enemy ID. Clearing it ends the marker. It carries no roll or party information. The server validates a nearby pickup against the requesting seat's own list and rechecks every line of sight.

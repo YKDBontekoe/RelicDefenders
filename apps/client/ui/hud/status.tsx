@@ -1,5 +1,6 @@
 import { CoreStatus } from './core';
 import { Emblem } from './boonArt';
+import { JourneyControls } from './journey';
 import { Reconnecting } from '../reconnecting';
 import type { Snapshot, Player } from '../../../../packages/sim/types';
 import { pocket, party, go } from '../../store';
@@ -23,7 +24,6 @@ import {
 import { timer, Bar, fmt, Button, Art, IconButton } from '../common';
 import { ready, openDraft, toggleMap, building } from '../../play/controls';
 import { key, settings } from '../../settings';
-import { send } from '../../net';
 import { allyStatus, lowHealth } from '../../play/ally';
 import { speaking, voiceActive } from '../../play/voice';
 import { openDirectory } from '../../play/visits';
@@ -146,16 +146,7 @@ function ReadyControls({ s, p }: PlayerView) {
           <Users /> {group.length} / {modes[ModeId.Raid].min} needed · Invite players
         </button>
       )}
-      {prep && !!s.routeOptions?.length && (
-        <div class="glass stack tight">
-          <div class="kicker">Vote on the next region</div>
-          {s.routeOptions.map((id, i) => (
-            <Button aria-pressed={info?.route === !!i} onClick={() => send({ type: 'route', risk: !!i })}>
-              {i ? 'Risky' : 'Safe'} · {maps[id].name} · {s.routeVotes?.[i]}
-            </Button>
-          ))}
-        </div>
-      )}
+      {prep && s.journey && <JourneyControls s={s} />}
     </div>
   );
 }

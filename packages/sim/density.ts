@@ -1,5 +1,7 @@
 import { EnemyId, enemyById, ModifierId } from '../content';
+import { StopId, journeyRules } from '../content/journey';
 import type { Arena, Spawn } from './arena';
+import { currentStop } from './route';
 import { assault, rank } from '../content/assault';
 import { HZ } from './move';
 
@@ -52,7 +54,8 @@ export function troops(a: Arena, { size, gates, roster, formation, dispatch, cou
   const chance =
     (a.has(ModifierId.Vanguard) ? assault.vanguardChance : 0) +
     Math.min(assault.eliteLimit, assault.eliteChance * difficulty) +
-    a.danger * assault.dangerChance;
+    a.danger * assault.dangerChance +
+    (currentStop(a)?.kind === StopId.Warband ? journeyRules.warbandElites : 0);
   const front = roster.filter((k) => enemyById[k].armored);
   const flank = roster.filter((k) => enemyById[k].speed >= 3);
   const support = roster.filter((k) => enemyById[k].reach >= 4);

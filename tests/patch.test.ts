@@ -286,7 +286,7 @@ void test('the captain at index zero and route false survive private encoding, t
     assert.ok(!Object.hasOwn(reopened, 'promptKind'));
     assert.ok(!Object.hasOwn(reopened, 'promptResident'));
     const changes = structuredClone(closed);
-    changes.route = false;
+    changes.burdens = [];
     delete changes.pending;
     delete changes.secured;
     changes.stats.damage = 0;
@@ -295,7 +295,7 @@ void test('the captain at index zero and route false survive private encoding, t
       [34, 0],
     ];
     const newer = privateStep(closed, changes, exit);
-    assert.equal(newer.route, false);
+    assert.deepEqual(newer.burdens, []);
     assert.ok(!Object.hasOwn(newer, 'pending'));
     assert.equal(newer.mobility, exit.mobility);
     assert.equal(newer.banked, exit.banked);
@@ -452,8 +452,9 @@ void test('seeded entity churn survives consecutive sparse updates including emp
       if (report.timeline.length > 6) report.timeline.shift();
       const cell = index(256);
       current.heat[cell] += turn;
-      if (turn % 9 === 1) delete current.routeVotes;
-      if (turn % 9 === 3) current.routeVotes = [index(4), index(4)];
+      if (turn % 9 === 1) delete current.journey;
+      if (turn % 9 === 3)
+        current.journey = { stops: [], path: [index(4), index(4)], log: [], votes: { [p.id]: index(4) } };
       client = publicStep(before, current, client);
       before = current;
     }

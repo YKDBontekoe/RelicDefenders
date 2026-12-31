@@ -19,6 +19,7 @@ export * from './elements';
 export * from './classes';
 export * from './weapons';
 export * from './boons';
+export * from './journey';
 export * from './defenses';
 export * from './twists';
 export * from './cores';
