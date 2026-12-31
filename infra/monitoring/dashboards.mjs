@@ -542,6 +542,108 @@ row(
   bars('Merchant disposals', countBy('merchant_disposals_total', 'reason'), '{{reason}}'),
 );
 
+dashboard(
+  'castles',
+  'Open World and Castle Defense',
+  'Live field counts and settled siege outcomes. Owner net subtracts repairs and rebuilding during the siege. Lost value shows prior investment separately. Away means disconnected at settlement. Network, memory and browser panels cover the whole game.',
+);
+row(
+  stat('Explorers', 'relic_open_world_explorers'),
+  stat('Active chunks', 'relic_open_world_chunks'),
+  stat('Loaded castles', 'relic_open_world_castles'),
+  stat('Loaded ruins', 'relic_open_world_ruins'),
+  stat('Live sieges', 'relic_open_world_sieges'),
+  stat('Defenses in battle', 'relic_open_world_defenses'),
+);
+const total = (name) => 'sum(' + increase(name) + ')';
+const value = (kind) => total('castle_gold_sum{kind="' + kind + '"}');
+const goldMean = (kind) => value(kind) + ' / ' + total('castle_gold_count{kind="' + kind + '"}');
+const net = stat(
+  'Mean owner net · gold',
+  '(' + value('gross') + ' - ' + value('expenses') + ') / ' + total('castle_gold_count{kind="gross"}'),
+);
+delete net.fieldConfig.defaults.min;
+row(
+  stat('Mean starting value · gold', goldMean('investment')),
+  net,
+  stat('Lost value · gold', value('lost')),
+  stat('Mean rebuild price · gold', goldMean('rebuild')),
+);
+row(
+  stat('Waves cleared per siege', windowMean('castle_completed_waves')),
+  stat('Defenders per siege', windowMean('castle_defenders')),
+  stat(
+    'Milestones cleared',
+    total('castle_milestones_total{result="cleared"}') +
+      ' / ' +
+      total('castle_milestones_total{result="reached"}'),
+    'percentunit',
+  ),
+  stat(
+    'Ended while owner away',
+    total('castle_results_total{owner="away"}') + ' / ' + total('castle_results_total'),
+    'percentunit',
+  ),
+);
+row(
+  bars(
+    'Outcomes by owner presence',
+    countBy('castle_results_total', 'result, owner'),
+    '{{result}} · {{owner}}',
+  ),
+  bars('Challenges taken', countBy('castle_modifier_total', 'risk'), '{{risk}}'),
+  bars('Structures lost', countBy('castle_destroyed_total', 'kind'), '{{kind}}'),
+);
+for (const direction of ['earned', 'spent']) {
+  row(
+    bars(
+      'Gold ' + direction,
+      countBy('castle_currency_total{direction="' + direction + '",currency="gold"}', 'flow'),
+      '{{flow}}',
+    ),
+    bars(
+      'Other resources ' + direction,
+      countBy('castle_currency_total{direction="' + direction + '",currency!="gold"}', 'flow, currency'),
+      '{{flow}} · {{currency}}',
+    ),
+  );
+}
+row(
+  bars('Defense damage', countBy('castle_defense_total{effect="damage"}', 'kind'), '{{kind}}'),
+  bars(
+    'Kills and assists',
+    countBy('castle_defense_total{effect=~"kills|assists"}', 'kind, effect'),
+    '{{kind}} · {{effect}}',
+  ),
+  bars(
+    'Defense support',
+    countBy('castle_defense_total{effect=~"repairs|healing|control"}', 'kind, effect'),
+    '{{kind}} · {{effect}}',
+  ),
+);
+row(
+  chart('Field activity', 'short', [
+    ['Enemies', 'relic_open_world_enemies'],
+    ['Defenses', 'relic_open_world_defenses'],
+    ['Explorers', 'relic_open_world_explorers'],
+  ]),
+  chart('Field simulation', 'ms', percentiles('open_world_tick_ms')),
+  chart('Navigation · one sampled tick per second', 'ms', percentiles('open_world_navigation_ms')),
+);
+row(
+  chart('All rooms · throughput', 'Bps', [
+    ['Public snapshots', rate('public_bytes')],
+    ['Private updates', rate('private_bytes')],
+    ['Control', rate('control_bytes')],
+    ['Incoming', rate('incoming_bytes_total')],
+  ]),
+  chart('All rooms · server memory', 'bytes', [['Resident', 'relic_rss']]),
+);
+row(
+  chart('All browsers · submitted FPS', 'fps', percentiles('client_fps')),
+  chart('All browsers · draw calls', 'short', percentiles('client_draw_calls')),
+);
+
 for (const [file, body] of dashboards) {
   const target = new URL('./grafana/dashboards/' + file + '.json', import.meta.url);
   const output = await format(JSON.stringify(body), { ...(await resolveConfig(target)), parser: 'json' });

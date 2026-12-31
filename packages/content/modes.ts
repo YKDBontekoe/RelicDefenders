@@ -149,6 +149,15 @@ const activities: CatalogTable<typeof ModeId, Activity> = {
     risk: false,
     rules: { ...standard, waves: 0, du: () => 480 },
   },
+  [ModeId.Frontier]: {
+    name: 'Open World',
+    description: 'Explore the frontier, establish your own castle and choose when to risk it in a siege.',
+    duration: 'Persistent',
+    min: 1,
+    max: 8,
+    risk: true,
+    rules: { ...endless, rotateBosses: true, du: () => 0 },
+  },
   [ModeId.IndoorSiege]: {
     name: 'Indoor siege',
     description: 'Hold a compact stronghold for four waves and defeat its regional boss.',

@@ -1,3 +1,8 @@
+import { observing, viewpoints } from './fieldSpectator';
+import { wayfinding, dismissGuide } from './wayfinding';
+import { scoutingReport } from './siegeChart';
+import { resetPlan, scouting, reviewOrder, rankChoice, conditions } from './fieldActions';
+import { construction, fieldPreview, resetField, sitePreview } from './frontier';
 import { signal } from '@preact/signals';
 import { weapons } from '../../../packages/content';
 import { clamp } from '../../../packages/sim/move';
@@ -46,6 +51,9 @@ let localPulse: Shot | undefined;
 let inputFraction = 0;
 const collecting = new CollectHold();
 export function resetRun() {
+  resetField();
+  dismissGuide();
+  resetPlan();
   release();
   setBuild(false);
   decor.value = undefined;
@@ -60,9 +68,12 @@ export function resetRun() {
   cursor.x = innerWidth * 0.5;
   cursor.y = innerHeight * 0.5;
 }
+function weaponsFree() {
+  return !building.peek() && !decor.peek() && !construction.peek() && !scouting.peek() && !reviewOrder.peek();
+}
 /** The buttons that act through the weapon in hand. Placement takes them over. */
 function weaponButtons() {
-  const shoot = !building.peek() && !decor.peek();
+  const shoot = weaponsFree();
   const technique = shoot && active('technique');
   return {
     fire: shoot && active('fire'),
@@ -89,7 +100,7 @@ function frameInput(live: boolean): Omit<Input, 'seq'> {
     slide: active('slide'),
     jump: active('jump'),
     dodge: active('dodge'),
-    interact: active('use'),
+    interact: !construction.peek() && active('use'),
   };
   if (frame.interact && pocket.peek()?.promptKind === 'loot') frame.pickupId = selectedLoot(pocket.peek());
   const move = pocket.peek()?.mobility.find((k) => active(k));
@@ -117,12 +128,13 @@ export function controlsFrame(s: Snapshot | undefined, dt: number): MotionFrame 
     p = localPlayer(s);
   if (!p || p.state === 'extracted' || !graphics.peek()) return;
   if (live) {
-    preview(s, p);
+    if (s.frontier) fieldPreview(s, p);
+    else preview(s, p);
     const h = p.deck[p.active],
       gun = weapons[h.weapons[h.weapon]];
     const sight = graphics.peek()!.lineOfSight;
     const target = locked.peek();
-    if (!building.peek() && !mapView.peek() && !decor.peek()) {
+    if (p.state === 'alive' && !building.peek() && !mapView.peek() && !decor.peek() && !construction.peek()) {
       const enemy =
         target !== undefined
           ? s.enemies.find((e) => e.id === target && lockable(e, p, sight))
@@ -156,15 +168,44 @@ export function controlsFrame(s: Snapshot | undefined, dt: number): MotionFrame 
 }
 export const tacticalGap = signal(0);
 
+function approaches(frame: Snapshot) {
+  if (!frame.frontier || construction.peek()) return;
+  return scoutingReport(
+    frame,
+    pocket.peek()?.frontier,
+    scouting.peek() ? { rank: rankChoice.peek(), risks: conditions.peek() } : undefined,
+  );
+}
+function constructionView(frame: Snapshot) {
+  if (!frame.frontier) return { building: building.peek(), ghost: placementPreview() };
+  const preview = reviewOrder.peek()?.preview,
+    site = preview ?? sitePreview.peek(),
+    placing = !!construction.peek() || !!preview,
+    info = pocket.peek()?.frontier;
+  return {
+    building: placing,
+    site,
+    caches: info?.caches,
+    trail: wayfinding(frame.frontier, localPlayer(frame), info, placing || scouting.peek()),
+    threat: approaches(frame),
+    ghost: site?.ghost,
+  };
+}
 export function consumeView(frame: Snapshot) {
-  const pose = localPlayer(frame) ?? camera;
+  const actor = localPlayer(frame);
+  const watching =
+    actor?.state === 'dead' && frame.frontier
+      ? observing(viewpoints(frame, actor, pocket.peek()?.frontier?.active))
+      : undefined;
+  const pose = watching ? camera : (actor ?? camera);
   const pulse = localPulse;
   localPulse = undefined;
   return {
     talkingTo: page.peek() === 'play' ? (pocket.peek()?.talkingTo ?? undefined) : undefined,
+    watching,
     yaw: pose.yaw,
     pitch: pose.pitch,
-    overhead: mapView.peek(),
+    overhead: !frame.frontier && mapView.peek(),
     mapFrame: !mapView.peek()
       ? undefined
       : touchUI.peek()
@@ -176,8 +217,7 @@ export function consumeView(frame: Snapshot) {
             settings.peek().hud,
             hudBounds.peek().y,
           ),
-    building: building.peek(),
-    ghost: placementPreview(),
+    ...constructionView(frame),
     selectedTower: selectTower.peek(),
     showCoverage: mapView.peek() && coverage.peek(),
     aiming: aiming(),

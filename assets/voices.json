@@ -459,5 +459,27 @@
         "text": "Take the item off. A curse binds only while worn. Two copies of the same curse count once."
       }
     ]
+  },
+  "resident13": {
+    "speaker": "Rowan",
+    "limitPeaks": true,
+    "sha256": "4876f4fef959f09c4c3ce0926e1ac7622ce5010a600e7e6e241974d5b74a47e5",
+    "cues": [
+      {
+        "start": 0.16,
+        "end": 6.56,
+        "text": "I can show you the road to Greenvale. Where it ends is up to you."
+      },
+      {
+        "start": 7.46,
+        "end": 15.87,
+        "text": "Look for level ground with room to grow. Place your castle core there, and the land is yours."
+      },
+      {
+        "start": 16.75,
+        "end": 26.86,
+        "text": "Only you can call a siege. If the core falls, you lose your castle and every prize you haven’t claimed."
+      }
+    ]
   }
 }

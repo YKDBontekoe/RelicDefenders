@@ -176,11 +176,13 @@ export function Art({
       style={{
         width: size ? size + 'px' : undefined,
         height: size ? size + 'px' : undefined,
-        ...(sheet === 'residents' && n === FacilityId.CursedMerchant
-          ? { backgroundImage: 'url(/art/vesper.svg)', backgroundSize: 'cover' }
-          : cover
-            ? {}
-            : image),
+        ...(sheet === 'residents' && n === FacilityId.Outskirts
+          ? { backgroundImage: 'url(/art/trailhead.svg)', backgroundSize: 'cover' }
+          : sheet === 'residents' && n === FacilityId.CursedMerchant
+            ? { backgroundImage: 'url(/art/vesper.svg)', backgroundSize: 'cover' }
+            : cover
+              ? {}
+              : image),
       }}
     >
       {cover && <i style={image} />}

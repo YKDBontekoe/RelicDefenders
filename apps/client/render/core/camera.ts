@@ -1,3 +1,5 @@
+import { occupy } from '../../../../packages/content/frontier/solids';
+import { terrainSeed, landRay, field } from '../../../../packages/content/frontier/land';
 import { ClassId, WeaponId, DefenseId, RegionId } from '../../../../packages/content/ids';
 import { indoorSites } from '../../../../packages/content/indoor';
 import { castle } from '../../../../packages/content/castle';
@@ -110,9 +112,18 @@ export function castSolid(o: V, d: V, s: Solid, pad = 0): Hit | null {
   }
   return near >= 0 ? { time: near, surface: face } : null;
 }
-function castLevel(o: V, d: V, scene: Layout, pad = 0, cutaway = false): Hit | null {
+function castLevel(o: V, d: V, scene: Layout, pad = 0, cutaway = false, reach = Infinity): Hit | null {
   let hit: Hit | null = null;
-  if (d[1] < -EPS) {
+  if (scene.land) {
+    const t = landRay(
+      scene.land.seed,
+      { x: o[0], y: o[1], z: o[2] },
+      { x: d[0], y: d[1], z: d[2] },
+      Math.min(field.view, reach),
+      pad,
+    );
+    if (Number.isFinite(t)) hit = { time: t, surface: 'ground' };
+  } else if (d[1] < -EPS) {
     const t = (pad - o[1]) / d[1];
     if (t > 0 && inField(scene, o[0] + t * d[0], o[2] + t * d[2], -pad)) hit = { time: t, surface: 'ground' };
   }
@@ -124,7 +135,14 @@ function castLevel(o: V, d: V, scene: Layout, pad = 0, cutaway = false): Hit | n
       if (other && (!hit || other.time < hit.time)) hit = other;
     }
   }
-  for (const s of scene.solids) {
+  const solids =
+    scene.spatial && reach < field.view
+      ? scene.spatial.unique(
+          { x: o[0] + d[0] * reach * 0.5, z: o[2] + d[2] * reach * 0.5 },
+          reach * 0.5 + pad,
+        )
+      : scene.solids;
+  for (const s of solids) {
     // The tactical view removes the vault, balcony and chamber lintels.
     // Aim through those cutaways, but keep the underside pickable from below.
     if (cutaway && s.kind === 'roof' && (s.indoor || scene.facilities.length)) continue;
@@ -263,6 +281,7 @@ export class Director implements CameraFrame {
   travel = new Traversal();
   private speedLens = new SpeedLens();
   private follow = 3.35;
+  private saddle = 0;
   private lens = 0;
   private offset = 0.86;
   private rise = 0.22;
@@ -496,7 +515,9 @@ export class Director implements CameraFrame {
       this.speaker = -1;
     }
     const key =
-      mode === 'mission' ? [mode, view.snapshot.config.runId, view.snapshot.map, view.me].join('/') : mode;
+      mode === 'mission'
+        ? [mode, view.snapshot.config.runId, view.snapshot.map, view.me, view.watching?.key].join('/')
+        : mode;
     // A cut to the map resets the camera springs, but the same hero's
     // attack is still playing when we return to the shoulder.
     const overhead = mode === 'mission' && !!view.overhead;
@@ -609,6 +630,22 @@ export class Director implements CameraFrame {
     this.shadowOrigin = lerp([0, 0, 0], focus, close);
     this.shadowExtent = mix(6, 2.264, close);
   }
+  private updateMissionLayout(snap: Mission['snapshot']) {
+    const seed = snap.frontier ? terrainSeed(snap.frontier.land) : snap.config.seed;
+    const layoutKey = [
+      snap.map,
+      snap.config.mode,
+      seed,
+      snap.map === RegionId.CrownOfChains ? 0 : snap.state,
+    ].join('/');
+    if (this.layoutKey !== layoutKey) {
+      this.layoutKey = layoutKey;
+      this.layout = layout(snap.map, seed, snap.state, snap.config.mode);
+    }
+    if (snap.frontier) occupy(this.layout, snap.frontier.holdings, snap.frontier.sites);
+    if (snap.map === RegionId.CrownOfChains)
+      positionLifts(this.layout, snap.liftStep ?? liftStop(snap.state));
+  }
   private frameMission(
     view: Mission,
     dt: number,
@@ -618,18 +655,7 @@ export class Director implements CameraFrame {
     overhead: boolean,
   ) {
     const snap = view.snapshot;
-    const layoutKey = [
-      snap.map,
-      snap.config.mode,
-      snap.config.seed,
-      snap.map === RegionId.CrownOfChains ? 0 : snap.state,
-    ].join('/');
-    if (this.layoutKey !== layoutKey) {
-      this.layoutKey = layoutKey;
-      this.layout = layout(snap.map, snap.config.seed, snap.state, snap.config.mode);
-    }
-    if (snap.map === RegionId.CrownOfChains)
-      positionLifts(this.layout, snap.liftStep ?? liftStop(snap.state));
+    this.updateMissionLayout(snap);
     const player = snap.players.find((p) => p.id === view.me) ?? snap.players[0];
     if (switched) this.release = new Discharge();
     const swing = this.hitStop.sample(snap, view.me, dt, !!view.reducedMotion || overhead);
@@ -649,7 +675,22 @@ export class Director implements CameraFrame {
     if (view.overhead || !player) {
       return this.frameMap(view, aspect);
     }
+    if (view.watching && player.state === 'dead') return this.watch(view.watching, pYaw, pPitch);
     this.followPlayer(view, player, dt, aspect, instant, at, pYaw, pPitch);
+  }
+  private watch(subject: NonNullable<Mission['watching']>, yaw: number, pitch: number) {
+    this.pivot = point(subject);
+    this.direction(yaw, clamp(pitch - 0.233, -1.28, 0.68));
+    this.fov = 1.09;
+    const back = scale(this.forward, -1);
+    const reach = castLevel(this.pivot, back, this.layout, 0.2)?.time ?? Infinity;
+    this.cameraDistance = max(
+      0.21,
+      min(subject.distance, reach - 0.06, cameraReach(this.pivot, back, this.layout, -0.15)),
+    );
+    this.eye = sum(this.pivot, scale(back, this.cameraDistance));
+    this.shadowOrigin = this.pivot;
+    this.shadowExtent = 24;
   }
   private frameMap(view: Mission, aspect: number) {
     const snap = view.snapshot;
@@ -706,7 +747,8 @@ export class Director implements CameraFrame {
     const motion = !view.fixed && !view.reducedMotion;
 
     const visiting = this.approachWeight(view, at, pYaw, motion, build);
-    const dist = this.followDistance(view, build, aim, melee, boss);
+    const dist =
+      this.followDistance(view, build, aim, melee, boss) + (player.riding != null && !view.fixed ? 0.88 : 0);
     const lock =
       view.focusEnemy != null && !build
         ? snap.enemies.find((e) => e.id === view.focusEnemy && !e.hidden && e.hp > 0)
@@ -881,7 +923,12 @@ export class Director implements CameraFrame {
     // Follow the same crouch as the local rig. A binary height switch
     // pulls the head across the reticle before the knees even bend.
     const crouch = player.state === 'down' ? 1 : this.travel.slide;
-    const target: V = [at[0], at[1] + mix(1.42, 0.86, crouch), at[2]];
+    this.saddle = mix(
+      this.saddle,
+      player.riding != null ? 0.722 : 0,
+      instant || !motion ? 1 : 1 - Math.exp(-dt * 9.5),
+    );
+    const target: V = [at[0], at[1] + mix(1.42, 0.86, crouch) + this.saddle, at[2]];
     // Height damping handles tiny stair corrections. Horizontal input remains immediate.
     const ky =
       instant || !motion || abs(target[1] - this.pivot[1]) > 1.3 ? 1 : 1 - Math.exp(-dt * (55 - 30 * speed));
@@ -1123,7 +1170,7 @@ export class Director implements CameraFrame {
       delta = sub(point(to), origin);
     const length = hypot(...delta);
     if (length < EPS) return true;
-    const hit = castLevel(origin, scale(delta, 1 / length), this.layout);
+    const hit = castLevel(origin, scale(delta, 1 / length), this.layout, 0, false, length);
     return !hit || hit.time >= length - 0.01;
   }
   fireAim() {

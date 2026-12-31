@@ -66,7 +66,9 @@ function Downed({ p }: { p: Player }) {
           ? 'Get a kill or have an ally revive you.'
           : p.state === 'dead'
             ? p.timer < 0
-              ? 'No respawn until next wave.'
+              ? pocket.value?.frontier?.active
+                ? 'A life returns every five cleared waves. Your defenses keep fighting.'
+                : 'No respawn until next wave.'
               : 'Returning in ' + timer(p.timer / 30)
             : 'Your rewards are safe.'}
       </p>

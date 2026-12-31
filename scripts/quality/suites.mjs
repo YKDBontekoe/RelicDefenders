@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 // runner never silently skips one because it lacks credentials or Chrome.
 const services = new Set([
   'tests/auth.test.ts',
+  'tests/frontier.postgres.test.ts',
   'tests/progress.community.test.ts',
   'tests/progress.postgres.test.ts',
   'tests/progress.recovery.test.ts',

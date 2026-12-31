@@ -1,120 +1,40 @@
-import test, { type TestContext } from 'node:test';
+import test, { after, before, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { chromium, type Page } from 'playwright-core';
-import { createServer } from 'vite';
+import { WeaponId } from '../packages/content/ids';
 import { GameStore } from '../packages/db';
 import { validateStation } from '../apps/server/rooms';
 import { initPhysics, Mission } from '../packages/sim';
 import { resale, tiers, toLoadout } from '../packages/progression';
 import { checkEconomyPanels } from './economy/browser';
+import { chromeOptions } from './browser.chrome';
 import { campaignWin } from './campaign.fixture';
 import { reward } from './progress.fixture';
+import { serveCommunity } from './community.fixture';
 
-// Host the real progression panels. Two independent browser contexts
-// talk directly to GameStore via their own test identity. Authentication and the
-// public gateway are verified separately by the networking tests.
-const source = `
-import '/style.css'
-import {render} from 'preact'
-import {useEffect} from 'preact/hooks'
-import {Market, Friends} from '/ui/community'
-import {Inventory,Forge,Pets,Runes,Skills} from '/ui/builds'
-import {Codex,Challenges} from '/ui/journal'
-import {Merchant} from '/ui/merchant'
-import {World} from '/ui/world'
-import {CreateHero,Roster} from '/ui/camp'
-import {Overlay,Panel,Shell} from '/ui/common'
-import {refresh,updateSocial,page,pocket} from '/store'
-import '/ui/hud.css'
-import '/ui/mobile-menus.css'
-import '/ui/touch.css'
-import {setupViewport} from '/play/touchViewport'
-async function main(){
-  setupViewport(()=>{})
-  await refresh()
-  page.value=location.hash.slice(1)||'market'
-  globalThis.meetResident=async facility=>{pocket.value=await globalThis.talk(facility)}
-  if(page.value==='market')await globalThis.meetResident(9)
-  if(page.value==='cursed')await globalThis.meetResident(12)
-  function App(){
-    useEffect(()=>{const timer=setInterval(updateSocial,600);return ()=>clearInterval(timer)},[])
-    const View=({cursed:Merchant,inventory:Inventory,forge:Forge,pets:Pets,runes:Runes,skills:Skills,challenges:Challenges,codex:Codex,world:World,roster:Roster,create:CreateHero})[page.value]??Market
-    return <>
-      {page.value==='party'?<Shell title="Party & friends" class="dark">
-        <div style={{width:'49vw',display:'flex'}}><Panel class="grow"><Friends/></Panel></div>
-      </Shell>:<View/>}
-      <Overlay/>
-    </>
-  }
-  render(<App/>,document.getElementById('app'))
-}
-main()
-`;
 const options = { skip: !process.env.TEST_DATABASE_URL || !process.env.COMMUNITY_BROWSER, timeout: 120_000 };
+const fixture = new AsyncDisposableStack();
+let home: string;
+before(async () => {
+  if (!options.skip) home = await serveCommunity(fixture);
+});
+after(() => fixture.disposeAsync());
+
 async function community(t: TestContext) {
   const url = new URL(process.env.TEST_DATABASE_URL!);
   assert.ok(url.pathname.endsWith('_test'));
   const pool = new Pool({ connectionString: url.href });
   const store = new GameStore(pool);
-  t.after(() => pool.end());
+  // Stop browser polling before closing the database, including on partial setup.
+  const resources = new AsyncDisposableStack();
+  t.after(() => resources.disposeAsync());
+  resources.defer(() => pool.end());
   await Promise.all([store.migrate(), initPhysics()]);
-  const server = await createServer({
-    root: resolve('apps/client'),
-    configFile: false,
-    cacheDir: resolve('node_modules/.vite-community'),
-    server: {
-      port: 5394,
-      strictPort: true,
-      host: '127.0.0.1',
-      fs: { allow: [resolve('.')] },
-      hmr: false,
-      watch: null,
-    },
-    plugins: [
-      {
-        name: 'community-component-tests',
-        configureServer(server) {
-          server.middlewares.use('/community-fixture.html', (_req, res) => {
-            res.setHeader('content-type', 'text/html');
-            res.end(
-              '<!doctype html><meta charset="utf-8"><canvas id="world"></canvas><div id="app"></div><script type="module" src="/community-fixture.tsx"></script>',
-            );
-          });
-        },
-        resolveId(id) {
-          if (id === '/community-fixture.tsx') return resolve('apps/client/community-fixture.tsx');
-        },
-        load(id) {
-          if (id === resolve('apps/client/community-fixture.tsx')) return source;
-        },
-      },
-    ],
-    optimizeDeps: {
-      include: [
-        'preact',
-        'preact/hooks',
-        'preact/jsx-runtime',
-        'preact/jsx-dev-runtime',
-        '@preact/signals',
-        'lucide-preact',
-        '@colyseus/sdk',
-        '@msgpack/msgpack',
-      ],
-    },
-  });
-  await server.listen();
-  t.after(() => server.close());
-  const browser = await chromium.launch({
-    channel: 'chrome',
-    executablePath: process.env.CHROME_EXECUTABLE_PATH,
-    headless: true,
-  });
-  t.after(() => browser.close());
-  const home = 'http://127.0.0.1:5394/community-fixture.html';
+  const browser = await chromium.launch(chromeOptions());
+  resources.defer(() => browser.close());
   const logs: string[] = [];
   const create = async (name: string) => {
     const id = await store.identify(randomUUID(), name);
@@ -172,7 +92,9 @@ async function community(t: TestContext) {
   await mkdir(base, { recursive: true });
   const screenshot = async (p: Page, name: string) => {
     await p.evaluate(() => document.fonts.ready);
-    await p.screenshot({ path: base + '/' + name + '.png' });
+    // These are inspection views. Layout bounds are read directly from the DOM.
+    // Avoid lossless compression of up to 7.4 million pixels on each resize.
+    await p.screenshot({ path: base + '/' + name + '.jpg', type: 'jpeg', quality: 95 });
     const over = await p
       .locator(
         '.marketLayout,.marketSide,.marketStock,.community,.skillInspector,.buildColumns,.buildColumns>.panel,.buildRail,.buildSide',
@@ -193,7 +115,7 @@ async function community(t: TestContext) {
       .first()
       .click();
   const settle = async (p: Page) => p.locator('.saving').waitFor({ state: 'hidden' });
-  return { store, a, b, home, settle, press, screenshot, logs, browser, base };
+  return { store, a, b, home, settle, press, screenshot, logs, base };
 }
 
 void test(
@@ -291,7 +213,7 @@ void test(
 );
 
 void test('community panels in two browsers against PostgreSQL', options, async (t) => {
-  const { store, a, b, home, settle, press, screenshot, logs, browser, base } = await community(t);
+  const { store, a, b, home, settle, press, screenshot, logs, base } = await community(t);
   try {
     for (const user of [a, b]) {
       const current = await store.profile(user.id, 'eternal');
@@ -333,7 +255,10 @@ void test('community panels in two browsers against PostgreSQL', options, async 
     await press(b.page, 'Buy now');
     await b.page.locator('.modal .btn.gold').click();
     await settle(b.page);
-    assert.equal((await store.profile(b.id, 'eternal')).items.length, 3);
+    const won = await store.profile(b.id, 'eternal');
+    assert.equal(won.items.length, 3);
+    const shotgun = won.items.find((item) => item.weapon === WeaponId.Shotgun && item.location === 'bag');
+    assert.ok(shotgun);
     await Promise.all(
       [a, b].map(async (q) => {
         await q.page.goto(home + '#party');
@@ -362,10 +287,26 @@ void test('community panels in two browsers against PostgreSQL', options, async 
     await a.page.locator('.modal .btn.gold').click();
     await b.page.getByText('Confirmed', { exact: true }).waitFor();
     await screenshot(b.page, 'trade');
+    await press(b.page, 'Edit offer');
+    const equipment = b.page.locator('.tradeEdit').getByRole('combobox', { name: 'Equipment', exact: true });
+    await equipment.selectOption(shotgun.id);
+    assert.ok((await equipment.inputValue()) === shotgun.id);
+    await press(b.page, 'Update offer');
+    for (const { page } of [a, b]) {
+      await page.locator('.offerSide summary').filter({ hasText: 'Shotgun' }).waitFor();
+      assert.equal(await page.locator('.offerSide').getByText('Confirmed').count(), 0);
+    }
+    await press(a.page, 'Confirm');
+    await a.page.locator('.modal').filter({ hasText: 'Shotgun' }).locator('.btn.gold').click();
+    await b.page.getByText('Confirmed', { exact: true }).waitFor();
     await press(b.page, 'Confirm');
     await b.page.locator('.modal .btn.gold').click();
     await b.page.getByText('Trade complete').waitFor();
     assert.equal((await store.profile(b.id, 'eternal')).money.gold, 335);
+    assert.ok((await store.profile(a.id, 'eternal')).items.some((item) => item.id === shotgun.id));
+    // Both sides have confirmed the transfer. Stop the buyer's background requests
+    // while the seller checks the returned weapon and the rest of the solo panels.
+    await b.page.close();
     const p = a.page;
     const check = () => store.profile(a.id, 'eternal');
     const open = async (screen: string, heading: string) => {
@@ -552,8 +493,6 @@ void test('community panels in two browsers against PostgreSQL', options, async 
     for (const { page, id } of [a, b])
       await page.screenshot({ path: base + '/failure-' + id + '.png' }).catch(() => {});
     throw e;
-  } finally {
-    await browser.close();
   }
 });
 
@@ -627,3 +566,39 @@ void test(
 void test('economy panels and a timed hundred-item inventory against PostgreSQL', options, async (t) => {
   await checkEconomyPanels(await community(t));
 });
+
+void test(
+  'Quartermaster purchases open the new item without replacing the saved Vault view',
+  options,
+  async (t) => {
+    const { a, store, home, press, settle, logs } = await community(t);
+    const p = a.page;
+    const storage = p.getByLabel('Storage', { exact: true });
+    const search = p.getByLabel('Search gear or stat');
+    await p.goto(home + '#inventory');
+    await storage.selectOption('3');
+    await search.fill('old filter');
+    await p.goto(home + '#market');
+    await p.reload();
+    await press(p, 'Quartermaster');
+    await press(p, /Shotgun/);
+    await press(p, 'Purchase');
+    await p.locator('.modal .btn.gold').click();
+    await settle(p);
+    const bought = await store.profile(a.id, 'eternal');
+    const weapon = bought.items.at(-1)!;
+    assert.equal(weapon.location, 'bag');
+    await press(p, 'Open inventory');
+    await storage.waitFor();
+    assert.equal(await storage.inputValue(), '0', 'a direct purchase should open all storage');
+    assert.equal(await search.inputValue(), '');
+    const selected = p.locator('.bagSlot[aria-pressed=true]');
+    await selected.waitFor();
+    assert.ok((await selected.getAttribute('data-gear')) === weapon.id);
+    await p.goto(home + '#inventory');
+    await p.reload();
+    assert.equal(await storage.inputValue(), '3');
+    assert.equal(await search.inputValue(), 'old filter');
+    assert.deepEqual(logs, []);
+  },
+);

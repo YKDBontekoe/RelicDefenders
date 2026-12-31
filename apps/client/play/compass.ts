@@ -21,6 +21,9 @@ export interface Cue extends Bearing {
   label: string;
   kind: 'help' | 'danger' | 'home' | 'loot';
 }
+function threatened(foe: Snapshot['enemies'][number], p: Player) {
+  return !foe.hidden && foe.tell > 0 && (foe.elite || foe.boss >= 0) && dist2(foe, p) <= 12 ** 2;
+}
 export function compass(
   s: Snapshot,
   p: Player,
@@ -48,13 +51,13 @@ export function compass(
         add(a, 'help', 'Revive · ' + Math.ceil(a.timer / 30) + 's', 2.62);
     }
     for (const foe of s.enemies) {
-      if (foe.hidden || foe.tell <= 0 || (!foe.elite && foe.boss < 0) || dist2(foe, p) > 12 ** 2) continue;
+      if (!threatened(foe, p)) continue;
       add(foe, 'danger', foe.boss >= 0 ? 'Boss' : 'Elite', 1.8);
     }
   }
   if (tracked && p.state === 'alive')
     add(tracked, 'loot', 'Loot · ' + Math.ceil(Math.sqrt(dist2(p, tracked))) + ' m', 1.05);
-  if (s.phase === 'prep') {
+  if (s.phase === 'prep' && !s.frontier) {
     for (const [i, o] of s.objectives.entries()) {
       if (o.hit > 0 || dist2(o, p) < 9 ** 2) continue;
       add(

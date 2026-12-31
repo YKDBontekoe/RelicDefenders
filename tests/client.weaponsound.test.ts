@@ -228,6 +228,10 @@ void test('only confirmed enemy contacts get material, critical, interrupt and k
   const listener = Object.assign(combatState().players[0], { x: 0, y: 0, z: 0, yaw: 0 });
   const heard = (...effects: Effect[]) => contactMix(listener, effects, 0, 20).map((e) => e.sample);
   assert.deepEqual(heard(contact()), ['flesh']);
+  for (const rubble of ['stone', 'metal', 'timber'] as const) {
+    const fx = contact({}, { kind: 'explosion', hostile: true, rubble });
+    assert.deepEqual(heard(fx), [{ stone: 'collapse', metal: 'fracture', timber: 'wood' }[rubble]]);
+  }
   assert.deepEqual(heard(contact({ kind: 1 })), ['armor']);
   assert.deepEqual(heard(contact({ kind: 1, weak: true })), ['flesh', 'vital']);
   assert.deepEqual(heard(contact({ kind: 20 })), ['wood']);

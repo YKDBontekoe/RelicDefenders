@@ -52,6 +52,20 @@ const smooth = (x: number) => {
   return f * f * (3 - 2 * f);
 };
 
+function rowanRoutine(left: M, lift: number, wave: number, gesture: number, idle: number): Routine {
+  const right = T(0.254 + 0.021 * wave, 1.128 + lift, 0.334, 0.076, 0.67 + 0.11 * wave, 0.49);
+  return {
+    left,
+    right,
+    tool: right,
+    motion: multiply(right, T(0, 0.013, 0, 0.41 * gesture)),
+    torso: 0.016,
+    turn: -0.106,
+    gaze: 0.212 * idle,
+    angle: 0.134 * wave,
+  };
+}
+
 /** The poses are defined in the worker's own space. The solver places shoulder,
  * elbow and wrist against the tool so the grips survive all the body variants. */
 export function routine(id: number, t: number, attention: number): Routine {
@@ -62,6 +76,7 @@ export function routine(id: number, t: number, attention: number): Routine {
   const explain = attention * (0.318 + 0.682 * smooth(0.522 + 0.475 * gesture));
   const idle = 1 - attention;
   const gestureLeft = greeting(lift, explain, gesture);
+  if (id === FacilityId.Outskirts) return rowanRoutine(gestureLeft, lift, wave, gesture, idle);
   if (id === FacilityId.CursedMerchant)
     return vesperRoutine(t, gestureLeft, lift, wave, gesture, idle, cycle);
   let left = T(-0.256, 1.001, 0.15),
@@ -329,6 +344,46 @@ function poseLimbs(
   }
 }
 
+export function walkStaff(pose: M[], root: M, cycle: number, amount = 1) {
+  const belt = pose[J.belt];
+  for (const dir of sides) {
+    const phase = cycle + (dir > 0 ? PI : 0);
+    const hip = at(belt, [dir * 0.101, 0, 0]);
+    const foot = at(root, [
+      dir * 0.206,
+      0.09 + Math.max(0, sin(phase)) * 0.17 * amount,
+      -cos(phase) * 0.303 * amount,
+    ]);
+    const knee = joint(hip, foot, [root[2], 0, root[10]], 0.39, 0.38);
+    pose[dir > 0 ? J.thighR : J.thighL] = segment(hip, knee);
+    pose[dir > 0 ? J.shinR : J.shinL] = segment(knee, foot);
+    const sole = pose[dir > 0 ? J.footR : J.footL];
+    sole[3] = foot[0];
+    sole[7] = foot[1];
+    sole[11] = foot[2];
+  }
+}
+function carryParcel(a: Routine, parcel: M) {
+  a.left = multiply(parcel, T(-0.299, 0.015, 0, 1.26, -0.42, 0.3));
+  a.right = multiply(parcel, T(0.299, 0.015, 0, -1.26, -0.42, -0.3));
+  a.tool = parcel;
+  a.torso = 0.052;
+  a.turn = 0;
+  a.gaze = 0.12;
+  a.angle = 0.016;
+}
+
+function glanceAngle(id: number) {
+  return id === FacilityId.Blacksmith
+    ? 0.147
+    : id === FacilityId.ArcaneLibrary
+      ? 0.158
+      : id === FacilityId.Marketplace
+        ? 0.179
+        : id === FacilityId.Armory
+          ? -0.153
+          : -0.086;
+}
 export function staffPose(
   root: M,
   member: CastMember,
@@ -336,10 +391,12 @@ export function staffPose(
   attention: number,
   still = false,
   guest?: { angle: number; near: number },
+  parcel?: M,
 ) {
   const id = member.id,
     look = clamp(attention);
   const a = routine(id, t, look);
+  if (parcel) carryParcel(a, parcel);
   const q = still ? 0 : 1,
     breath = sin(t * 2.181 + id) * q;
   const talk = smooth(0.47 + 0.57 * sin(1.946 * t)) * look * q;
@@ -359,17 +416,7 @@ export function staffPose(
   const intent = smooth(0.41 + 0.61 * sin(1.452 * t + 0.36 * id)) * q;
   const listen = smooth(0.47 + 0.546 * cos(1.709 * t + id * 0.706)) * q;
   const tilt = 0.026 * sway + 0.061 * look * intent * sin(t * 2.544) * q - 0.039 * listen;
-  const glance =
-    listen *
-    (id === FacilityId.Blacksmith
-      ? 0.147
-      : id === FacilityId.ArcaneLibrary
-        ? 0.158
-        : id === FacilityId.Marketplace
-          ? 0.179
-          : id === FacilityId.Armory
-            ? -0.153
-            : -0.086);
+  const glance = listen * glanceAngle(id);
   const focus = mix(
     mix(a.angle + 0.029 * breath, guest?.angle ?? 0, glanceAtVisitor),
     -0.094 + 0.062 * sway + glance,
@@ -484,10 +531,25 @@ export function attendant(
   }
   const { matrices, accent, impact } = staffPose(root, person, t, speaking, e.still, guest);
   contact(stage, p, 0.421 * person.width, 0.76, 0.296);
-  stage.draw('stewards/' + id, (s) => staffModel(s, person), root, 0xffffff, 1, 'opaque', matrices, detail, {
-    kind: 'steward',
-    id,
-  });
+  // A visit can put the camera at the resident before a queued portrait is ready.
+  // Never substitute the distant silhouette while facing the guest or speaking.
+  const portrait = lens.speaker === id || (visitor && hypot(visitor[0] - p[0], visitor[2] - p[2]) <= 3.2);
+  stage.draw(
+    'stewards/' + id,
+    (s) => staffModel(s, person),
+    root,
+    0xffffff,
+    1,
+    'opaque',
+    matrices,
+    detail,
+    portrait
+      ? undefined
+      : {
+          kind: 'steward',
+          id,
+        },
+  );
   if (!near || overhead) return;
   if (speaking > 0.01) {
     stage.light(at(root, [0.773, 2.117, 0.949]), 0xffdbb1, 2.44, 1.081 * speaking);

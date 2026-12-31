@@ -71,6 +71,7 @@ function equippedWeapon(hero: Player['deck'][number]) {
   };
 }
 
+const canCapture = (p: PlayerView['p']) => !captured.value && !padActive.value && p.state === 'alive';
 export function EquipmentHud({ s, p }: PlayerView) {
   if (s.phase === 'postmatch')
     return (
@@ -95,7 +96,7 @@ export function EquipmentHud({ s, p }: PlayerView) {
     low = !!capacity && ammo <= Math.ceil(capacity / 5),
     weaponsOnly = (s.activity ?? s.config.mode) === 1;
   const b = building.value,
-    free = !captured.value && !padActive.value && p.state === 'alive';
+    free = canCapture(p);
   return (
     <>
       <HeroHud p={p} />
@@ -127,7 +128,7 @@ export function EquipmentHud({ s, p }: PlayerView) {
         )}
       </div>
       <div class="weaponHud glass">
-        {!weaponsOnly && <Supplies s={s} p={p} />}
+        {!weaponsOnly && !s.frontier && <Supplies s={s} p={p} />}
         <button
           class={'gun' + (low ? ' low' : '')}
           aria-label={touchUI.value ? 'Switch weapon · ' + gun.name : undefined}

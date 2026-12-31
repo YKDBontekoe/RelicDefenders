@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CompanionId as Pet } from '../packages/content/ids';
+import { CompanionId as Pet, ModeId } from '../packages/content/ids';
 import { FormId, formOf, formRules, petForms, pets } from '../packages/content';
 import { point } from '../packages/content/layout';
 import { cast } from '../packages/sim/abilities';
 import { Arena, active, type EnemyState, type Member } from '../packages/sim/arena';
 import { petOnDodge, tickPets } from '../packages/sim/companions';
-import { ageEnemy, hit, originAttack } from '../packages/sim/damage';
+import { ageEnemy, hit, originAttack, shoveBack } from '../packages/sim/damage';
 import { runEnemies } from '../packages/sim/ai';
 import { runDefenses, build } from '../packages/sim/defenses';
 import { addPlayer, changeHero, clockMember, hurt, resetHeroes } from '../packages/sim/party';
@@ -23,8 +23,10 @@ function hero(kind: number, form?: Form, id = 'hero-2') {
   build.pet = { id: kind, stage: 2, rare: false, accessory: 0, form };
   return build;
 }
-function scene(kind: number, form: Form, run: (a: Arena, m: Member) => void) {
-  const a = new Arena(config(), 20800);
+function scene(kind: number, form: Form, run: (a: Arena, m: Member) => void, mode: number = ModeId.Campaign) {
+  const a = new Arena(config({ mode }), 20800);
+  if (mode === ModeId.Frontier)
+    a.frontier = { target: () => undefined, candidates: () => [...a.foes], allies: () => [...a.structures] };
   try {
     const m = addPlayer(a, 'owner', 'Owner', [hero(kind, form), hero(kind, undefined, 'reserve')]);
     a.world.phase = 'combat';
@@ -254,6 +256,66 @@ function send(a: Arena, m: Member) {
   assert.ok(m.view.petPost);
   return m.view.petPost;
 }
+
+void test('frontier companions wait while mounted or disconnected and return on foot', () => {
+  scene(
+    Pet.Mimic,
+    FormId.Partner,
+    (a, m) => {
+      const weak = foe(a, 0, -6, 1000);
+      weak.view.hp = 200;
+      m.view.riding = 0;
+      tickPets(a);
+      assert.equal(weak.view.hp, 200);
+      delete m.view.riding;
+      m.view.connected = false;
+      tickPets(a);
+      assert.equal(weak.view.hp, 200);
+      m.view.connected = true;
+      tickPets(a);
+      assert.ok(weak.view.hp <= 0);
+    },
+    ModeId.Frontier,
+  );
+  scene(
+    Pet.RiftRay,
+    FormId.Ranger,
+    (a, m) => {
+      send(a, m);
+      m.view.riding = 1;
+      tickPets(a);
+      assert.equal(a.posts.length, 0);
+      assert.equal(m.view.petPost, undefined);
+    },
+    ModeId.Frontier,
+  );
+});
+
+void test('Tidecaller carries foes along the cast direction in a field without lanes', () => {
+  scene(
+    Pet.TideOtter,
+    FormId.Ranger,
+    (a, m) => {
+      const e = foe(a);
+      m.view.yaw = 0;
+      const post = send(a, m);
+      const start = point(post.x, post.z, post.y);
+      Object.assign(e.view, start);
+      m.view.yaw = Math.PI;
+      run(a, 1.2);
+      assert.ok(damaged(e) > 60 && e.wet > 0);
+      assert.ok(e.view.z - start.z > 3 && post.z - start.z > 4);
+      assert.equal(post.x, start.x);
+      e.view.yaw = 0;
+      const before = e.view.z;
+      assert.ok(shoveBack(a, e, 2));
+      assert.ok(e.view.z < before - 1.9);
+      assert.equal(shoveBack(a, e, 2), false);
+    },
+    ModeId.Frontier,
+  );
+});
+
 const rangers: Record<number, (a: Arena, m: Member) => void> = {
   [Pet.BabyDragon]: (a, m) => {
     const e = foe(a);

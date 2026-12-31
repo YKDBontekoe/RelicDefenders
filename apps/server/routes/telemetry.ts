@@ -23,6 +23,7 @@ const report: z.ZodType<BrowserReport> = z.strictObject({
   width: dimension,
   height: dimension,
   scale: z.number().min(0.5).max(2),
+  draws: z.int().min(0).max(1000000).optional(),
   heapMiB: z.int().min(0).max(262144).optional(),
   fps: z.number().min(0).max(1000).optional(),
   frameTime: duration.optional(),
@@ -56,6 +57,7 @@ function collect(batch: BrowserReport, session?: string) {
   const labels = { browser, quality };
   if (frameTime !== undefined) measure.meanFrame.record(frameTime);
   if (fps !== undefined) measure.fps.record(fps, labels);
+  if (batch.draws !== undefined) measure.draws.record(batch.draws);
   if (heapMiB !== undefined) measure.heap.record(heapMiB);
   for (const ms of batch.frames) measure.frame.record(ms, { quality });
   for (const ms of batch.assets) measure.asset.record(ms);

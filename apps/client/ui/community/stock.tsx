@@ -13,7 +13,7 @@ import {
 } from '../../../../packages/progression';
 import { Art, ItemArt, Panel, Head, Tabs, Button, Rule, CostLine } from '../common';
 import { Crown, Check, ChevronRight, ShoppingBag } from 'lucide-preact';
-import { me, ask, act, inventoryItem, working, go } from '../../store';
+import { me, ask, act, inventoryItem, openInventory, working, go } from '../../store';
 import { visitSource } from '../buildsCommon';
 import { useState } from 'preact/hooks';
 
@@ -62,6 +62,7 @@ function StockPrice({ kind, id }: { kind: Product; id: number }) {
 }
 function useStock(entry?: Discovery) {
   const p = me();
+  const [purchase, remember] = useState<{ kind: Product; index: number; id: string }>();
   const [tab, setTab] = useState(
       entry?.category === 'Armor'
         ? 1
@@ -94,11 +95,34 @@ function useStock(entry?: Discovery) {
         : 'Unlock this appearance across realms.';
     ask('Buy ' + label + '?', details + '\n\nSpend ' + formatCost(cost) + '.', 'Purchase', () => {
       void act({ type: 'buy', kind, id: n }, label + ' purchased').then((next) => {
-        if (gear && next) inventoryItem.value = next.items.at(-1)?.id ?? '';
+        const item = gear && next?.items.at(-1);
+        if (item) {
+          inventoryItem.value = item.id;
+          remember({ kind, index: n, id: item.id });
+        }
       });
     });
   };
-  return { p, tab, setTab, filter, setFilter, setChoice, kind, ids, n, owns, gear, cost, level, w, pet, buy };
+  const bought = purchase?.kind === kind && purchase.index === n ? purchase.id : undefined;
+  return {
+    p,
+    tab,
+    setTab,
+    filter,
+    setFilter,
+    setChoice,
+    kind,
+    ids,
+    n,
+    owns,
+    gear,
+    cost,
+    level,
+    w,
+    pet,
+    buy,
+    bought,
+  };
 }
 function StockList({
   tab,
@@ -162,7 +186,19 @@ function StockList({
     </Panel>
   );
 }
-function StockDetails({ p, kind, n, owns, gear, cost, level, w, pet, buy }: ReturnType<typeof useStock>) {
+function StockDetails({
+  p,
+  kind,
+  n,
+  owns,
+  gear,
+  cost,
+  level,
+  w,
+  pet,
+  buy,
+  bought,
+}: ReturnType<typeof useStock>) {
   return (
     <Panel class="marketSide">
       {n === undefined ? (
@@ -235,13 +271,16 @@ function StockDetails({ p, kind, n, owns, gear, cost, level, w, pet, buy }: Retu
             {owns(n) ? 'Already owned' : canPay(p, cost) ? 'Purchase' : 'Insufficient funds'}
           </Button>
           <Button
+            disabled={working.value}
             onClick={() =>
               pet
                 ? visitSource(
                     'pets',
                     codex.find((d) => d.category === 'Pets' && d.kind === n)!,
                   )
-                : go(gear ? 'inventory' : 'roster')
+                : gear
+                  ? openInventory(bought)
+                  : go('roster')
             }
           >
             {gear ? 'Open inventory' : pet ? 'Pet Sanctuary' : 'Open roster'}

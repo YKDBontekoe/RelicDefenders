@@ -17,7 +17,7 @@ export const ceilingScale = 0.797;
  * uphill edge of their footprint. The foundation is independent of aim. */
 export function footing(layout: Layout, t: Site) {
   if (t.surface && t.surface !== 'ground') return;
-  const ramp = layout.solids.find(
+  const ramp = (layout.spatial?.at(t.x, t.z) ?? layout.solids).find(
     (s) => s.kind === 'ramp' && beneath(s, t.x, t.z) && Math.abs(floorAt(s, t.x, t.z) - t.y) < 0.105,
   );
   if (!ramp) return;

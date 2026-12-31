@@ -325,6 +325,7 @@ function special(a: Arena, e: EnemyState, hero?: Member) {
  * regular combat pace before the first defended position or city entrance.
  * Once hurt, attackers never sprint through a second line of defenses. */
 function march(a: Arena, e: EnemyState) {
+  if (a.frontier) return e.speed;
   const v = e.view;
   const depth = Math.max(Math.abs(v.x), Math.abs(v.z)) - innerBounds(a.world.map);
   if (depth <= 0 || v.hp < v.maxHp || e.slow || e.taunt || v.flying || e.speed >= 5.4) return e.speed;
@@ -396,7 +397,7 @@ function targetHero(a: Arena, e: EnemyState, heroes: HeroTarget[]) {
       p = m.view;
     if (!alive(m)) continue;
     const distance = dist2(v, p);
-    if (distance >= best) continue;
+    if (distance >= best || a.frontier?.canPursue?.(e, m) === false) continue;
     if (!ignoresTerrain) {
       if (candidate.nav !== a.nav || candidate.x !== p.x || candidate.z !== p.z) {
         candidate.nav = a.nav;
@@ -511,17 +512,31 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
     special(a, e, hero);
     if (v.tell > 0) return;
   }
+  if (a.frontier) {
+    const decision = a.timing?.now();
+    const order = a.frontier.target(e, hero);
+    if (a.timing) a.timing.path += a.timing.now() - decision!;
+    if (!order) return;
+    if (order.attack !== undefined) strike(a, e, order.at, order.attack);
+    else advance(a, e, order.at);
+    return;
+  }
+  followLane(a, e, hero, blockers);
+}
+function strikeBlocker(a: Arena, e: EnemyState, blockers: Structure[]) {
+  const v = e.view;
+  if (v.flying || v.hidden || !blockers.length) return false;
+  const blocker = closest(blockers, v, (t) => t.view.hp > 0, e.reach + 1.3);
+  if (!blocker || !clearShot(a, e, blocker.view)) return false;
+  strike(a, e, blocker.view, blocker.view.id);
+  return true;
+}
+function followLane(a: Arena, e: EnemyState, hero: Member | undefined, blockers: Structure[]) {
+  const v = e.view;
   const lane = a.scene.lanes[v.lane];
   const core = a.world.objectives[a.scene.routes[v.lane]];
   const reach = e.reach;
-  if (!v.flying && !v.hidden && blockers.length) {
-    const blocker = closest(blockers, v, (t) => t.view.hp > 0, reach + 1.3);
-    if (blocker && clearShot(a, e, blocker.view)) {
-      strike(a, e, blocker.view, blocker.view.id);
-      return;
-    }
-  }
-  if (followLure(a, e)) return;
+  if (strikeBlocker(a, e, blockers) || followLure(a, e)) return;
   if (a.activity.rules.weaponsOnly) {
     if (hero) pursuit(a, e, hero);
     return;
@@ -556,8 +571,12 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
  */
 export function runEnemies(a: Arena) {
   if (!a.foes.length) return;
-  const heroes = a.training ? [] : Array.from(a.members.values(), (member) => ({ member }));
-  const blockers = a.training ? [] : a.structures.filter((t) => defenses[t.view.kind].block);
+  const heroes = a.training
+    ? []
+    : Array.from(a.members.values(), (member) => ({ member })).filter(
+        ({ member }) => !a.frontier || member.view.connected,
+      );
+  const blockers = a.training || a.frontier ? [] : a.structures.filter((t) => defenses[t.view.kind].block);
   // Any adds spawned by bosses are visited on the following simulation step.
   for (let n = a.foes.length, i = 0; i < n; i++) {
     const e = a.foes[i];
@@ -565,7 +584,7 @@ export function runEnemies(a: Arena) {
     if (a.world.carrier === e.view.id) checkCarrier(a, e);
     ageEnemy(a, e);
     if (e.view.hp <= 0) continue;
-    if (!a.training) {
+    if (!a.training && e.view.kind !== EnemyId.TrainingDummy) {
       const { x, z } = e.view;
       think(a, e, heroes, blockers);
       e.step = { x: e.view.x - x, z: e.view.z - z };

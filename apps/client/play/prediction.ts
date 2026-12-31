@@ -1,3 +1,5 @@
+import { terrainSeed } from '../../../packages/content/frontier/land';
+import { occupy } from '../../../packages/content/frontier/solids';
 import { RegionId } from '../../../packages/content/ids';
 import { liftHeight, liftStop, positionLifts } from '../../../packages/content/lifts';
 import { layout, beneath, type Layout } from '../../../packages/content/layout';
@@ -19,11 +21,13 @@ let cache: Layout,
   cacheKey = '';
 export const corrections: number[] = [];
 export function scene(s: Snapshot) {
-  const key = [s.map, s.config.mode, s.config.seed, s.state].join(':');
+  const seed = s.frontier ? terrainSeed(s.frontier.land) : s.config.seed;
+  const key = [s.map, s.config.mode, seed, s.state].join(':');
   if (key !== cacheKey) {
     cacheKey = key;
-    cache = layout(s.map, s.config.seed, s.state, s.config.mode);
+    cache = layout(s.map, seed, s.state, s.config.mode);
   }
+  if (s.frontier) occupy(cache, s.frontier.holdings, s.frontier.sites);
   if (s.map === RegionId.CrownOfChains) positionLifts(cache, s.liftStep ?? liftStop(s.state));
   return cache;
 }

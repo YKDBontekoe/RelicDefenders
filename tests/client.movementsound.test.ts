@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { layout } from '../packages/content/layout';
+import { ModeId } from '../packages/content/ids';
+import { elevation, field as world, sitesNear } from '../packages/content/frontier/land';
+import { layout, type Layout } from '../packages/content/layout';
 import { bodyAt, HZ, move } from '../packages/sim/move';
 import type { Input } from '../packages/sim/types';
 import { soundFor } from '../apps/client/play/audioEffects';
@@ -15,18 +17,18 @@ const field = {
 const run = { z: 1, sprint: true };
 
 /** Drive the shared movement and listen to every drawn frame, two per simulation step. */
-function listen() {
+function listen(area: Layout = field) {
   const p = { ...combatState().players[0], ...bodyAt({ x: 0, y: 0, z: 0 }) };
   const body = new MovementSound();
   let heard: { cue: string; volume: number }[] = [];
   let seq = 0;
-  const draw = () => body.sample(p, 0, field, 0.5 / HZ, (cue, volume) => heard.push({ cue, volume }));
+  const draw = () => body.sample(p, 0, area, 0.5 / HZ, (cue, volume) => heard.push({ cue, volume }));
   draw();
   const step = (input: Partial<Input> = {}, ticks = 1) => {
     heard = [];
     for (let i = 0; i < ticks; i++) {
       const { x, z } = p;
-      move(p, { seq: ++seq, x: 0, z: 0, yaw: 0, pitch: 0, ...input }, field);
+      move(p, { seq: ++seq, x: 0, z: 0, yaw: 0, pitch: 0, ...input }, area);
       const next = { x: p.x, z: p.z };
       Object.assign(p, { x: (x + p.x) / 2, z: (z + p.z) / 2 });
       draw();
@@ -37,6 +39,26 @@ function listen() {
   };
   return { p, step, draw, heard: () => heard };
 }
+
+void test('riding across a ford splashes on contact, goes quiet in the air and lands once', () => {
+  const seed = 47213;
+  const { p, step, draw } = listen(layout(0, seed, 0, ModeId.Frontier));
+  const town = sitesNear(seed, world.spawn, 950).find((q) => q.kind === 'settlement' && q.biome === 5)!;
+  const x = town.x - 14 - 125,
+    z = town.z + 166 - 88;
+  Object.assign(p, bodyAt({ x, z, y: elevation(seed, x, z) }), { riding: 1 });
+  draw();
+  assert.deepEqual(step({}, 18), []);
+  const hoofbeats = step(run, 16);
+  assert.ok(hoofbeats.length > 1 && hoofbeats.every((cue) => cue === 'water'));
+  assert.deepEqual(step({ ...run, jump: true }, 5), ['leap']);
+  const landing = step({}, 55);
+  assert.equal(landing.filter((cue) => cue === 'land').length, 1);
+  assert.ok(p.grounded);
+  assert.deepEqual(step({}, 15), []);
+  delete p.riding;
+  assert.deepEqual(step({}, 15), []);
+});
 
 void test('a jump, flip and landing sound once each on the frame they happen', () => {
   const { p, step, heard } = listen();

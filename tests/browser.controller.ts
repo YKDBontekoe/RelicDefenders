@@ -1,71 +1,12 @@
 import { firstPatch } from './browser.chrome';
 import assert from 'node:assert/strict';
-import type { Locator, Page } from 'playwright-core';
+import { controller } from './controller.fixture';
 import { npcs } from '../packages/content';
 import { button, click, field, origin, scenario, text } from './browser.session';
 
-type State = { down: number[]; axes: number[]; connected: boolean };
-type ControllerWindow = Window & { fixturePad: State; pulses: number };
-async function controller(page: Page) {
-  await page.addInitScript(() => {
-    const target = window as unknown as ControllerWindow;
-    target.fixturePad = { down: [], axes: [0, 0, 0, 0], connected: true };
-    target.pulses = 0;
-    Object.defineProperty(navigator, 'getGamepads', {
-      value() {
-        const { down, axes, connected } = target.fixturePad;
-        if (!connected) return [null];
-        return [
-          {
-            id: 'Controller test',
-            mapping: 'standard',
-            index: 0,
-            connected,
-            axes,
-            vibrationActuator: {
-              async playEffect() {
-                target.pulses++;
-              },
-            },
-            buttons: Array.from({ length: 17 }, (_, i) => ({
-              pressed: down.includes(i),
-              value: Number(down.includes(i)),
-            })),
-          },
-        ];
-      },
-    });
-  });
-  const set = async (down: number[] = [], axes = [0, 0, 0, 0], connected = true) => {
-    await page.evaluate(
-      async (state) => {
-        (window as unknown as ControllerWindow).fixturePad = state;
-        await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-      },
-      { down, axes, connected },
-    );
-  };
-  const tap = async (i: number) => {
-    await set([i]);
-    await set();
-  };
-  const active = () => page.locator('html').evaluate((el) => el.classList.contains('padActive'));
-  const focused = (el: Locator) => el.evaluate((node) => node === document.activeElement);
-  const seek = async (el: Locator, direction = 5) => {
-    await el.waitFor();
-    for (let i = 0; i < 80; i++) {
-      if (await focused(el)) return;
-      await tap(direction);
-    }
-    assert.fail('Bumper navigation could not reach a visible control');
-  };
-  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('rd.settings.2') ?? '{}'));
-  return { set, tap, active, focused, seek, stored };
-}
-
 await scenario('Controller', async (create, step) => {
   const p = await create();
-  const { set, tap, active, focused, seek, stored } = await controller(p);
+  const { set, tap, active, focused, seek, stored, pulses } = await controller(p);
   const sent = new Set<string>();
   p.on('websocket', (socket) =>
     socket.on('framesent', ({ payload }) => {
@@ -128,7 +69,6 @@ await scenario('Controller', async (create, step) => {
   assert.equal(await field(p, 'Circle').inputValue(), 'jump');
   assert.deepEqual((await stored()).pad.slice(0, 2), ['dodge', 'jump']);
   step('feeling the vibration strength while moving its slider');
-  const pulses = () => p.evaluate(() => (window as unknown as ControllerWindow).pulses);
   assert.equal(await pulses(), 0);
   await seek(field(p, 'Vibration'));
   await tap(14);

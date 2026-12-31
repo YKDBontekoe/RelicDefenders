@@ -1,3 +1,4 @@
+import { FrontierStore } from './frontier';
 import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type { Pool } from 'pg';
@@ -24,11 +25,13 @@ import type { QueuedReward } from './settlement';
  */
 export class GameStore {
   readonly db: Database;
+  readonly frontier: FrontierStore;
   constructor(
     readonly pool: Pool,
     private readonly observe?: EconomyObserver,
   ) {
     this.db = connect(pool);
+    this.frontier = new FrontierStore(this.db, observe);
   }
   merchantTotals() {
     return merchantTotals(this.db);

@@ -111,25 +111,29 @@ function normalize(a: Arena, incoming: HeroBuild[]) {
           stats[key] = Math.round(stats[key]! * scale * 100) / 100;
         }
       }
-    const growth = clamp(level - 1, 0, 99);
-    h.stats = combine(
-      h.stats,
-      {
-        health: growth * 0.7,
-        damage: growth * 0.55,
-        towerDamage: growth * 0.55,
-        abilityDamage: growth * 0.6,
-        towerHealth: growth * 0.4,
-        petDamage: growth * 0.55,
-      },
-      h.classId === ClassId.Huntress
-        ? { weakpoint: 20 }
-        : h.classId === ClassId.Alchemist
-          ? { splash: 15 }
-          : {},
-    );
+    applyGrowth(h, level);
   }
   return builds;
+}
+/** Add the same level and class bonuses for a saved castle builder and an active hero. */
+export function applyGrowth(h: HeroBuild, level = h.level) {
+  const growth = clamp(level - 1, 0, 99);
+  h.stats = combine(
+    h.stats,
+    {
+      health: growth * 0.7,
+      damage: growth * 0.55,
+      towerDamage: growth * 0.55,
+      abilityDamage: growth * 0.6,
+      towerHealth: growth * 0.4,
+      petDamage: growth * 0.55,
+    },
+    h.classId === ClassId.Huntress
+      ? { weakpoint: 20 }
+      : h.classId === ClassId.Alchemist
+        ? { splash: 15 }
+        : {},
+  );
 }
 function publicHero(h: HeroBuild): Hero {
   const maxHp = Math.round(classes[h.classId].hp * bonus(h.stats ?? {}, 'health'));
@@ -204,7 +208,7 @@ export function spawnPlayer(a: Arena, index: number): Point {
  */
 export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuild[]) {
   if (a.members.has(id) || a.departed.has(id)) throw Error('This player already entered the run.');
-  if (a.members.size >= a.activity.max) throw Error('Party full.');
+  if (!a.scene.land && a.members.size >= a.activity.max) throw Error('Party full.');
   if (a.world.phase === 'defeat' || a.world.phase === 'victory' || a.world.phase === 'postmatch')
     throw Error('Encounter already complete.');
   const deck = normalize(a, incoming);
@@ -364,11 +368,12 @@ export function charge(a: Arena, m: Member, source: number, value: number) {
   const rate = bonus(combine(buildOf(m).stats, buildOf(m).ultimate.stats), 'ultimate');
   h.charge = Math.min(100, h.charge + gain * rate);
 }
+const healingRate = (a: Arena) => a.frontier?.healing ?? 1;
 /** Restore the living target’s active hero. Return actual HP restored and credit only that amount. */
 export function heal(a: Arena, source: Member, target: Member, power: number) {
   if (!alive(target) || power <= 0) return 0;
   const h = active(target);
-  const amount = Math.max(0, Math.min(h.maxHp - h.hp, Math.ceil(power)));
+  const amount = Math.max(0, Math.min(h.maxHp - h.hp, Math.ceil(power * healingRate(a))));
   if (!amount) return 0;
   h.hp += amount;
   source.data.report.support += amount;
@@ -428,7 +433,7 @@ export function assist(a: Arena, source: Supporter, value: number) {
 /** Repair a surviving structure. Return HP actually restored, or zero for a broken or full tower. */
 export function mend(a: Arena, source: Member, t: Structure, power: number) {
   const v = t.view;
-  if (v.hp <= 0) return 0;
+  if (v.hp <= 0 || (a.frontier && (!a.frontier.repair || source !== t.owner))) return 0;
   const amount = Math.max(0, Math.min(v.maxHp - v.hp, Math.ceil(power)));
   if (!amount) return 0;
   v.hp += amount;
@@ -495,32 +500,37 @@ export function hurt(a: Arena, m: Member, damage: number, origin: Point) {
   }
   damage = Math.round(damage);
   if (!damage || petReactions.guard(a, m, damage)) return;
+  a.frontier?.engaged?.(m);
   m.waveHurt = true;
   h.hp = Math.max(0, h.hp - damage);
   m.hit = 90;
   a.fx('spark', at(p, 1.1), 0.54, 10, { hostile: true, owner: p.id, amount: damage });
   if (h.hp > 0) petReactions.hurt(a, m, origin);
-  if (h.hp === 0) {
-    if (hasBoon(m, BoonId.SecondWind) && !m.risen) {
-      m.risen = true;
-      revive(a, m);
-      fortify(m, m, boonRules.wind * HZ);
-      empower(m, m, boonRules.wind * HZ);
-      return;
-    }
-    if (petReactions.fall(a, m)) return;
-    p.state = 'down';
-    p.timer = 20 * HZ;
-    p.revive = 0;
-    h.block = false;
-    h.draw = 0;
-    p.dodgeTicks = 0;
-    p.slideTicks = 0;
-    delete p.early;
-    m.data.report.deaths++;
-    m.deaths++;
-    a.announce(p.name + ' is down. Hold interact nearby to revive.');
+  else fall(a, m);
+}
+function fall(a: Arena, m: Member) {
+  const p = m.view;
+  const h = active(m);
+  if (hasBoon(m, BoonId.SecondWind) && !m.risen) {
+    m.risen = true;
+    revive(a, m);
+    fortify(m, m, boonRules.wind * HZ);
+    empower(m, m, boonRules.wind * HZ);
+    return;
   }
+  if (petReactions.fall(a, m)) return;
+  p.state = 'down';
+  p.timer = 20 * HZ;
+  p.revive = 0;
+  h.block = false;
+  h.draw = 0;
+  p.dodgeTicks = 0;
+  p.slideTicks = 0;
+  delete p.early;
+  m.data.report.deaths++;
+  m.deaths++;
+  if (a.frontier?.fallen) a.frontier.fallen(m);
+  else a.announce(p.name + ' is down. Hold interact nearby to revive.');
 }
 /**
  * Advance rescue and respawn timers one tick. Nearby help must continue for four seconds. A negative
@@ -615,7 +625,8 @@ export function clockMember(a: Arena, m: Member) {
     const recovery = i !== p.active ? 2 : a.inBattle ? (m.hit ? 0 : 1) : 8;
     h.hp = Math.min(
       h.maxHp,
-      h.hp + Math.max(0, Math.round(((recovery + (stats.regen ?? 0) * 0.16) * h.maxHp) / 100)),
+      h.hp +
+        Math.max(0, Math.round(((recovery + (stats.regen ?? 0) * 0.16) * h.maxHp * healingRate(a)) / 100)),
     );
     if (a.training) {
       h.charge = 100;

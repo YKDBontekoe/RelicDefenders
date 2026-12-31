@@ -45,11 +45,12 @@ import {
   finishStroke,
   clearStroke,
 } from './inputState';
+import { construction, fieldWheel } from './frontier';
 import { setBuild, rotate } from './building';
 import { cancel, ping, down, press, transitionMenu } from './dispatch';
 function keyFor(code: string): Binding | undefined {
   const bindings = settings.peek().bindings;
-  const placing = building.peek() || !!decor.peek();
+  const placing = building.peek() || !!decor.peek() || !!construction.peek();
   const matches = (Object.keys(bindings) as Binding[]).filter((k) => bindings[k] === code);
   // Only grid snapping and mastery moves may share a key.
   if (matches.length) return matches.find((k) => k === (placing ? 'snap' : 'technique')) ?? matches[0];
@@ -83,6 +84,35 @@ function pointer(e: MouseEvent) {
   cursor.x = e.clientX;
   cursor.y = e.clientY;
 }
+function isFormControl(e: KeyboardEvent) {
+  if (
+    e.target instanceof HTMLInputElement ||
+    e.target instanceof HTMLSelectElement ||
+    e.target instanceof HTMLTextAreaElement
+  )
+    return true;
+  return (
+    mapView.peek() &&
+    pocket.peek()?.frontier &&
+    e.target instanceof HTMLButtonElement &&
+    (e.code === 'Enter' || e.code === 'Space')
+  );
+}
+function voteKeys(e: KeyboardEvent) {
+  if (!party.peek()?.proposal || dialog.peek() || chatOpen.peek()) return false;
+  if (e.code === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    const choices = Array.from(document.querySelectorAll<HTMLButtonElement>('.vote button:enabled'));
+    if (!choices.length) return false;
+    e.preventDefault();
+    const current = choices.findIndex((button) => button === document.activeElement);
+    const step = e.shiftKey ? -1 : 1;
+    const first = e.shiftKey ? choices.length - 1 : 0;
+    choices[current < 0 ? first : (current + choices.length + step) % choices.length].focus({
+      preventScroll: true,
+    });
+  }
+  return true;
+}
 export function setupControls() {
   setupTouchControls();
   effect(() => {
@@ -108,16 +138,13 @@ export function setupControls() {
       e.preventDefault();
       return;
     }
+    if (voteKeys(e)) return;
     if (e.code === 'Escape') {
       e.preventDefault();
       if (!e.repeat) cancel();
       return;
     }
-    const form =
-      e.target instanceof HTMLInputElement ||
-      e.target instanceof HTMLSelectElement ||
-      e.target instanceof HTMLTextAreaElement;
-    if (form || chatOpen.peek() || dialog.peek()) return;
+    if (isFormControl(e) || chatOpen.peek() || dialog.peek()) return;
     if (page.peek() === 'play' && (pocket.peek()?.talkingTo != null || visit.peek())) return;
     const key = keyFor(e.code);
     if (!key) return;
@@ -145,6 +172,7 @@ export function setupControls() {
     const focus = visit.value || pocket.value?.talkingTo != null;
     if (
       recovering.value ||
+      party.value?.proposal ||
       page.value !== 'play' ||
       !!dialog.value ||
       chatOpen.value ||
@@ -233,7 +261,7 @@ function setupMouse() {
       }
       if (!mapView.peek() && !captured.peek() && !device.pointerLook) {
         if (e.button === 0) void capture();
-        else if (e.button === 2 && (building.peek() || decor.peek())) cancel();
+        else if (e.button === 2 && (building.peek() || decor.peek() || construction.peek())) cancel();
         return;
       }
       const key = keyFor(code);
@@ -296,6 +324,7 @@ function setupMouse() {
       e.preventDefault();
       if (page.peek() === 'play') {
         const info = pocket.peek();
+        if (allow() && info?.frontier && fieldWheel(Math.sign(e.deltaY))) return;
         if (
           allow() &&
           !mapView.peek() &&

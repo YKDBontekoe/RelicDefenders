@@ -42,20 +42,8 @@ import {
   weaponSkins,
 } from './catalog';
 
-/** Safe player-facing rejection. Never wrap database or provider errors here. */
-export class RuleError extends Error {
-  constructor(
-    message: string,
-    readonly statusCode = 400,
-    readonly code = 'RULE',
-  ) {
-    super(message);
-  }
-}
-/** Throws RuleError on a falsy condition. Supply only text safe to show to the player. */
-export function requireRule(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new RuleError(message);
-}
+import { requireRule } from '../content/rule';
+export { requireRule, RuleError } from '../content/rule';
 /** Finds an entity in the caller's authorized collection or throws RuleError using the public label. */
 export function findById<T extends { id: string }>(all: T[], id: string | undefined, label: string): T {
   const x = all.find((entry) => entry.id === id);
@@ -393,7 +381,7 @@ function signature(p: Profile, loot: Loot, pity?: number) {
 /** Create one resolver per seat and mission. Reserve a successful pity roll
  * immediately, even while the item is on the floor or awaiting settlement.
  * Uncollected misses cannot increase the saved profile's chances. */
-export function missionLoot(profile: () => Profile) {
+export function missionLoot(profile: () => Profile, pending?: () => readonly Loot[] | undefined) {
   const remaining = new Map<number, number>();
   return (loot?: Loot) => {
     const p = profile();
@@ -401,9 +389,14 @@ export function missionLoot(profile: () => Profile) {
     // Gold and carrier hooks may read the current deck without reserving
     // a drop or consuming a boss guarantee.
     const boss = loot?.boss ?? -1;
-    const pity = boss < 0 ? 0 : (remaining.get(boss) ?? p.pity[boss] ?? 0);
+    // A frontier seat spans many separate risks. The current haul is authoritative even
+    // after a disconnect. A lost haul releases every reservation from that siege.
+    const last =
+      boss >= 0 ? pending?.()?.findLast((item) => item.boss === boss && item.roll)?.roll : undefined;
+    const prior = last ? (last.signature ? 0 : last.pity + 1) : pending ? undefined : remaining.get(boss);
+    const pity = boss < 0 ? 0 : (prior ?? p.pity[boss] ?? 0);
     const hit = loot && boss >= 0 && signature(p, loot, pity).unique >= 0;
-    if (boss >= 0) remaining.set(boss, hit ? 0 : pity + 1);
+    if (!pending && boss >= 0) remaining.set(boss, hit ? 0 : pity + 1);
     return { level, target: p.target, pity, ...treasure(p), ...(hit ? { signature: true as const } : {}) };
   };
 }

@@ -72,6 +72,28 @@ export type InspectKind =
   | 'hero'
   | 'decor'
   | 'map';
+export interface TrailView {
+  hideCrossroads?: true;
+  home?: string;
+  origin: Point & { riding?: number };
+  destination?: Point;
+  village?: import('../../../../packages/content/frontier/land').Site;
+  plot?: true;
+  circuit?: import('../../../../packages/content/frontier/circuits').Circuit;
+  lights?: { site: string; lit: number };
+  searched: Record<string, number>;
+  rewards: string[];
+}
+export interface SitePreview {
+  /** The core is already built. Draw only the proposed layout around it. */
+  rebuilding?: true;
+  selection?: { tool: 'repair' | 'demolish'; box?: import('../../../../packages/content/layout').Solid };
+  core: Point;
+  level: number;
+  valid: boolean;
+  item?: import('../../../../packages/content/frontier/rules').Design;
+  staged: import('../../../../packages/content/frontier/rules').Design[];
+}
 export interface Ghost extends Point {
   /** Defense content ID */
   kind: number;
@@ -132,6 +154,12 @@ export type View = Quality &
         /** Uncovered portion of the tactical map, in canvas CSS coordinates. */
         mapFrame?: { x: number; y: number; width: number; height: number; labelPadding?: number };
         building?: boolean;
+        site?: SitePreview;
+        threat?: { owner: string; bearings: number[] };
+        /** Camera-only subject when a defender falls. Never changes the controlled actor. */
+        watching?: Point & { key: string; distance: number };
+        caches?: Point[];
+        trail?: TrailView;
         ghost?: Ghost;
         selectedTower?: string | number;
         showCoverage?: boolean;

@@ -2,6 +2,7 @@ import type { Layout } from '../../../packages/content/layout';
 import type { Player } from '../../../packages/sim/types';
 import { clamp } from '../../../packages/sim/move';
 import { advanceStride, strideLength, travelResetDistance, type Stride } from '../render/actors/locomotion';
+import { MountStride } from '../render/actors/mountStride';
 import { footfall, type Cue } from './audioEffects';
 
 type MovementCue = (cue: Cue, volume: number, pan: number, rate: number) => void;
@@ -16,6 +17,8 @@ const scrape = 0.3;
  */
 export class MovementSound {
   private stride?: Stride;
+  private mount?: MountStride;
+  private planted = 0;
   private feet: [number, number] = [0, 0];
   private grounded = true;
   private jumps = 0;
@@ -27,6 +30,8 @@ export class MovementSound {
   /** Forget the previous position. The next sample only sets a baseline. */
   reset() {
     this.stride = undefined;
+    this.mount = undefined;
+    this.planted = 0;
   }
   /** Compare this frame's hero with the last one. The index is the seat, which offsets the gait. */
   sample(p: Player, index: number, area: Layout, dt: number, play: MovementCue) {
@@ -40,13 +45,20 @@ export class MovementSound {
       // Match the starting phase of the drawn legs.
       this.stride = { gait: index * 0.63, strafe: 0, speed: 0, x: p.x, z: p.z };
       this.feet = this.contacts(this.stride);
+      if (p.riding != null) {
+        this.mount = new MountStride();
+        this.mount.advance(0, dt, true);
+      }
       this.remember(p);
       return;
     }
     const speed = advanceStride(stride, p, p.yaw, dt);
     this.air(p, area, play);
     this.burst(p, dt, play);
-    this.steps(p, stride, speed, area, play);
+    if (p.riding != null || this.mount) {
+      this.feet = this.contacts(stride);
+      this.hooves(p, stride.speed, dt, area, play);
+    } else this.steps(p, stride, speed, area, play);
     this.remember(p);
   }
   private remember(p: Player) {
@@ -83,6 +95,18 @@ export class MovementSound {
     const phase = stride.gait / (Math.PI * 2);
     const half = Math.min(0.566, 0.64 / strideLength(stride.speed)) / 2;
     return [Math.floor(phase + half), Math.floor(phase + 0.5 + half)];
+  }
+  private hooves(p: Player, speed: number, dt: number, area: Layout, play: MovementCue) {
+    const gait = (this.mount ??= new MountStride());
+    gait.advance(speed, dt, p.riding != null);
+    const stance = gait.moving && p.grounded ? gait.contacts() : 0;
+    const fresh = stance & ~this.planted;
+    this.planted = stance;
+    if (!gait.weight) this.mount = undefined;
+    // The landing already sounds once. A pair of hooves striking together shares one cue.
+    if (!fresh || !this.grounded) return;
+    const side = fresh & 5 ? 1 : -1;
+    play(footfall(p, area), 0.32 + 0.16 * gait.pace, side * 0.07, fresh & 3 ? 0.87 : 0.77);
   }
   private steps(p: Player, stride: Stride, speed: number, area: Layout, play: MovementCue) {
     const feet = this.contacts(stride);

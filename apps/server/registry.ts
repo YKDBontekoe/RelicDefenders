@@ -2,6 +2,7 @@ import type { Client } from '@colyseus/core';
 import type { Admission, Receipt, Visibility } from '../../packages/contracts';
 import type { Profile, Realm } from '../../packages/progression';
 import type { Config, PrivateState } from '../../packages/sim/types';
+import type { FrontierHost } from './frontier';
 import type { Siege } from './rooms';
 import type { GameStore } from '../../packages/db';
 import type { SettlementQueue } from './settlements';
@@ -42,6 +43,7 @@ export type Member = {
 };
 /** Room dependencies are shared across matches and replaceable in deterministic tests. */
 export type Service = {
+  frontier?: FrontierHost;
   store: Pick<GameStore, 'profile' | 'social'>;
   settlements: Pick<SettlementQueue, 'submit' | 'wait' | 'blocked'>;
   authenticate: (headers: Headers) => Promise<{ authId: string; playerId: string } | undefined>;

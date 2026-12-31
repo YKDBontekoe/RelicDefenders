@@ -16,9 +16,30 @@ try {
   assert.equal(await button(p, 'Blacksmith').count(), 0);
   assert.equal(await button(p, 'Marketplace').count(), 0);
   await click('Inventory');
+  // Delay before admitting the guest, so no live seat or service request is held.
+  // Time spent opening Headquarters must not consume the resident's reply window.
+  let delayed = false,
+    visits = 0;
+  await p.route(
+    '**/api/admit',
+    async (route) => {
+      delayed = true;
+      await p.waitForTimeout(9200);
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  p.on('websocket', (socket) =>
+    socket.on('framesent', ({ payload }) => {
+      if (Buffer.isBuffer(payload) && payload.includes('requestId') && payload.includes('visit')) visits++;
+    }),
+  );
   await click('Forge');
   await p.locator('.hud').waitFor();
+  assert.ok(delayed);
   await talk(1);
+  assert.equal(visits, 1);
+  console.log('The Forge shortcut survived delayed admission and requested the smith once.');
   await shot(p, 'brann', 800);
   await click(npcs[1].topics[0].question);
   await p.getByText(npcs[1].topics[0].reply, { exact: true }).waitFor();
@@ -28,7 +49,7 @@ try {
   await click('Back');
   await click(/Farewell/);
   await button(p, 'Residents & rooms').waitFor();
-  for (const i of [9, 0, 2, 3, 4, 5, 6, 7, 8, 10, 11, FacilityId.CursedMerchant]) {
+  for (const i of [9, 0, 2, 3, 4, 5, 6, 7, 8, 10, 11, FacilityId.CursedMerchant, FacilityId.Outskirts]) {
     await click('Residents & rooms');
     await p.locator('.roomsList .listrow').nth(i).click();
     if (i === 9) await shot(p, 'directory');

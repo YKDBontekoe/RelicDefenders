@@ -1,0 +1,5 @@
+# Give approaching troops room to advance
+
+A row of fifteen infantry marching twenty metres on empty ground collapsed to a single file just 53 cm wide. The [siege field](../../packages/sim/frontier/breach.ts) now lets each unit keep its bearing where a clear corridor gets cheaper toward the core. Troops step aside for nearby allies across cell boundaries. Close to walls the weighted route still chooses a gap or a breach. The wider front can expose different towers to attack.
+
+A Saboteur in the [ten-wave keep](../../tests/sim.frontier-garrison.test.ts) spent the last minute of wave ten shooting an isolated bastion outside turret range. Ground shooters now pursue a gap until defenses or production sites come within reach. Siege beasts still fire on exposed fortifications. The [battlefield checks](../../tests/sim.frontier-battlefields.test.ts) compare those two attacks, require a front wider than eleven metres, split overlapping spawns and verify that infantry can destroy a core but cannot walk through intact walls. All ten field and garrison checks passed.

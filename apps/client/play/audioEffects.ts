@@ -1,5 +1,5 @@
 import { clamp } from '../../../packages/sim/move';
-import type { Point, Layout } from '../../../packages/content/layout';
+import { type Point, type Layout, beneath, floorAt, waterAt } from '../../../packages/content/layout';
 import type { Player, Effect } from '../../../packages/sim/types';
 import { transition } from './soundtrack';
 import { WeaponAudio } from './weaponAudio';
@@ -14,6 +14,12 @@ export type Cue =
   | 'step'
   | 'footpad'
   | 'hammer'
+  | 'basket'
+  | 'foliage'
+  | 'lantern'
+  | 'quench'
+  | 'page'
+  | 'paddle'
   | 'windlass'
   | 'clasp'
   | 'landslide'
@@ -113,6 +119,45 @@ const shapes: Record<Cue, Part[]> = {
     ['sine', 1910, 1880, 0.467, 0.043],
     ['sine', 3391, 3377, 0.291, 0.037],
     ['noise', 915, 571, 0.139, 0.078, 0.051],
+  ],
+  // Market work. Short scuffs, hollow knocks and damped fittings leave room for voices.
+  basket: [
+    ['noise', 1107, 404, 0.219, 0.112, 0, 0.088],
+    ['sine', 161, 98, 0.129, 0.075, 0.123],
+    ['noise', 674, 262, 0.129, 0.134, 0.122],
+    ['noise', 782, 187, 0.071, 0.068, 0.207],
+  ],
+  foliage: [
+    ['noise', 2873, 1195, 0.257, 0.052, 0, 0.11],
+    ['noise', 1769, 3574, 0.192, 0.044, 0.082, 0.073],
+    ['noise', 2349, 672, 0.36, 0.068, 0.193, 0.176],
+    ['sine', 452, 399, 0.088, 0.026, 0.349],
+  ],
+  lantern: [
+    ['noise', 2915, 848, 0.08, 0.113],
+    ['sine', 2411, 2376, 0.152, 0.032],
+    ['sine', 3218, 3206, 0.106, 0.023, 0.004],
+    ['noise', 1624, 584, 0.1, 0.063, 0.087],
+    ['sine', 2353, 2317, 0.113, 0.016, 0.092],
+  ],
+  quench: [
+    ['noise', 1267, 543, 0.154, 0.093],
+    ['noise', 6139, 1661, 0.78, 0.079, 0.033, 0.363],
+    ['noise', 2517, 685, 0.654, 0.085, 0.108, 0.189],
+    ['noise', 7824, 2345, 0.318, 0.042, 0.212, 0.096],
+  ],
+  page: [
+    ['noise', 1269, 3221, 0.221, 0.093, 0, 0.144],
+    ['noise', 4396, 872, 0.238, 0.071, 0.147, 0.071],
+    ['noise', 834, 231, 0.099, 0.103, 0.277],
+    ['noise', 2420, 728, 0.173, 0.039, 0.302],
+  ],
+  paddle: [
+    ['noise', 718, 198, 0.139, 0.136],
+    ['sine', 123, 81, 0.161, 0.067],
+    ['noise', 1842, 396, 0.71, 0.126, 0.037, 0.318],
+    ['noise', 3814, 672, 0.418, 0.072, 0.162, 0.139],
+    ['noise', 2716, 872, 0.227, 0.042, 0.37, 0.068],
   ],
   windlass: [
     ['noise', 810, 137, 0.531, 0.26, 0, 0.248],
@@ -314,6 +359,12 @@ export function spatial(listener: Player, at?: Point) {
   };
 }
 export function footfall(p: Player, area: Layout): Cue {
+  if (area.land) {
+    for (const s of area.spatial?.at(p.x, p.z) ?? area.solids)
+      if (s.timber && beneath(s, p.x, p.z) && Math.abs(p.y - floorAt(s, p.x, p.z)) < 0.107) return 'plank';
+    const water = waterAt(area, p.x, p.z);
+    return water && p.y <= water.y + 0.03 ? 'water' : 'step';
+  }
   const contains = (s: { x: number; z: number; w: number; d: number }) =>
     Math.abs(p.x - s.x) <= s.w / 2 && Math.abs(p.z - s.z) <= s.d / 2;
   const ground = area.solids.find((s) => contains(s) && p.y >= s.y - 0.1 && p.y <= s.y + s.h + 0.12);

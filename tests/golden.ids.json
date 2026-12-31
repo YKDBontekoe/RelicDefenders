@@ -153,7 +153,8 @@
     "Daily challenge",
     "Endless Rift",
     "Headquarters",
-    "Indoor siege"
+    "Indoor siege",
+    "Open World"
   ],
   "difficulties": ["Normal", "Hard", "Nightmare", "Inferno", "Chaos", "Apocalypse", "Rift"],
   "modifiers": ["Haste", "Drought", "Volatile", "Vanguard", "Hardcore", "Twins"],
@@ -172,7 +173,8 @@
     "Marketplace",
     "Vault",
     "Defense Workshop",
-    "Veiled Alcove"
+    "Veiled Alcove",
+    "Outskirts"
   ],
   "residents": [
     "Captain Aveline",
@@ -187,7 +189,8 @@
     "Mira Goldleaf",
     "Ledger",
     "Tamsin Bolt",
-    "Vesper"
+    "Vesper",
+    "Rowan"
   ],
   "curses": [
     "Blood Pact",

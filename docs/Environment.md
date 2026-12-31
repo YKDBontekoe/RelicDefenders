@@ -91,6 +91,28 @@ The canal surface sits at the layout's water height. Two drifting currents break
 | Frostveil Pass                                 | Thin floes with blue fractures and uneven ice shards                        |
 | Ashen Foundry                                  | Slotted heated vents beside the dark sluice                                 |
 
+## Open World
+
+The [crossroads and roadside trades](../apps/client/render/world/waysides.ts) follow the same bends as the road. They clear space for nearby events, claims and castle previews. They are scenery. Traders and quests still use the server's interaction points. Inside a settlement, [workshops](../apps/client/render/world/villageMarket.ts) leave the path from the square to the notice board and race course open.
+
+Use `node --import tsx tests/art/capture.ts field0crossroads-stillplate field4wayside-stillplate field3fair-stillplate field5town-stillplate` for Greenvale, the Highwatch kite stop, the smith and the Reedhaven approach. Compare standing and mounted eye heights, check that sheep clear the starting plot during placement and check the same wildlife with reduced motion. Verify the live route with `ALL_VILLAGES=1 npm run test:expedition`.
+
+To see a large assault, use `node --import tsx tests/art/capture.ts field0keepwave45age900night-stillplate`. The [keeper fixture](../tests/art/keep.ts) starts with completed defenses, advances the battle to wave 45 and runs 900 simulation ticks before placing the camera on a wall. It exercises combat and presentation. Use `npm run test:siege` for a guest starting at wave one and `REBUILD_AFTER_LOSS=1 npm run test:siege` to lose two walls and reclaim the same site.
+
+Check the [rune shapes](../apps/client/render/world/shrineRunes.ts) with `node --import tsx tests/art/capture.ts field0shrineawake-stillplate field0rune0-stillplate field0rune1-stillplate field0rune2-stillplate`. These staged scenes light all three stones for reference. Use `npm run test:expedition` to check the ordinary sequence in play.
+
+The [ground cover](../apps/client/render/world/fieldSurface.ts) follows the visible building footprints. Grass and reeds clear under ground-level pieces as they go up. After a move or demolition the same plants return. A balcony high above the garden leaves the planting intact.
+
+A saved world retains its [seed and generator version](Persistence.md). New worlds use [Perlin noise](../packages/content/frontier/biomeField.ts) to vary warmth, moisture and exposure. The [relief](../packages/content/frontier/relief.ts) blends the resulting climate weights into hillsides and banks. The six starting regions, flat crossroads and village streets stay accessible. The 48-metre loading squares and the 480-metre spacing of trade roads are independent of these boundaries.
+
+The [ground generator](../packages/content/frontier/land.ts) samples both coordinates on a four-metre triangle grid. The [terrain renderer](../apps/client/render/world/fieldSurface.ts) samples pigment every metre along the same planes. The [settlement footprints](../packages/content/frontier/locations.ts) and terrain ray use the same heights. Cross a Wetlands channel, ride the Frostpass lake edge and approach the gatehouse from ground level to check the joins.
+
+Inspect the [built courtyard](../tests/frontier.courtyard.ts) with `node --import tsx tests/art/capture.ts field0keepfrontseam-stillplate field0keeprearseam-stillplate field0keepsideseam-stillplate field0keepfrontseamguide-stillplate`. The two front courses meet a Defense tower. The side and rear walls meet a narrower Watchtower. The guide view replaces one upper wall with its placement preview at the same coordinates.
+
+Use `node --import tsx tests/art/capture.ts field0town-stillplate field1glade-stillplate field2keepwave10night-stillplate field0gallery-stillplate field1circuitclear-stillplate field1street-stillplate field0porter-stillplate field1keepbreachage25-stillplate` for staged WebGPU captures of a village, secret glade, wave ten at night, trophy gallery, riding course, market road, porter and emergency repair. Compare `field5heirloom-stillplate` with `field5heirloomearned-stillplate` at Reedhaven. Use `field5millrace-stillplate` to see the waterwheel from the street and `field4streetearlylightsride-stillplate` for mounted guidance. Compare `field0keepbridgeguide-stillplate`, `field0keepbridge-stillplate` and `field0keepbridgeraised-stillplate` from the approach to the gatehouse. Use `field0honours-stillplate` for all six siege rewards and `field0honoursnear-stillplate` to inspect the brass and the Moonstone arch. For a view across a large assault, use `field0keepwatchwave35age800-stillplate` from the roof and `field0keepwave45age900night-stillplate` from the wall. These use [local scenes](../tests/art/field.ts). Use [playthroughs](Frontier.md#local-playthroughs) for real public and private state in the browser.
+
+Use `node --import tsx tests/art/capture.ts field0find1-stillplate field0find2-stillplate field0find3-stillplate field0find4-stillplate field0find5-stillplate field0mapdesk-stillplate` for the five new treasure sites and a Cartographer’s table. Insert `opened` after the find number to show a searched chest.
+
 ## Reproduce a visual check
 
 Run these commands from the repository root with Node 24 and installed Chrome. The local art viewer uses port 5308 and writes to `.artifacts/art/`. Run one capture process at a time. Close it before reusing the port. The viewer renders a fixture and does not connect to a player room.

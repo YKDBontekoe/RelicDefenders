@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Protocol } from '@colyseus/sdk';
 import type { Page, WebSocketRoute } from 'playwright-core';
-import { maps, npcs } from '../packages/content';
+import { FacilityId, maps, npcs } from '../packages/content';
 import {
   account,
   button,
@@ -54,11 +54,39 @@ async function propose(p: Page, leader: boolean) {
   assert.ok(await button(p.locator('.vote'), 'Accept').isDisabled());
 }
 
+async function answer(p: Page, choice: 'Decline' | 'Accept') {
+  const panel = p.locator('.vote');
+  const response = button(panel, choice);
+  await response.waitFor();
+  assert.ok(await response.isEnabled());
+  assert.equal(
+    await p.evaluate(() => !!document.pointerLockElement),
+    false,
+    'Release pointer lock for the vote',
+  );
+  if (choice === 'Accept' && process.env.DEBUG_WEBGPU !== 'swiftshader') return response.click();
+  // Keyboard activation needs no two-frame pointer stability wait in a software-rendered castle.
+  await p.keyboard.press(choice === 'Decline' ? 'Tab' : 'Shift+Tab');
+  assert.ok(await response.evaluate((el) => document.activeElement === el), 'Focus the chosen response');
+  await p.keyboard.press('Enter');
+}
+
 async function leave(p: Page) {
   await click(p, 'Party');
   await click(p, 'Leave party');
   await click(p.locator('.modal'), 'Leave');
   await p.locator('.campnav').waitFor();
+}
+
+async function activateDuringReload(p: Page, name: string | RegExp) {
+  const action = button(p, name);
+  if (process.env.DEBUG_WEBGPU !== 'swiftshader') return action.click();
+  // Two software-rendered games can spend much of the seat's lifetime waiting
+  // for mouse stability. Use the actual keyboard path once the button is ready.
+  await action.and(p.locator('button:enabled')).waitFor();
+  await action.focus();
+  assert.ok(await action.evaluate((el) => document.activeElement === el), 'Focus the reload action');
+  await p.keyboard.press('Enter');
 }
 
 async function switchCastles(host: Page, guest: Page) {
@@ -119,6 +147,7 @@ async function exerciseResidents(p: Page, step: (label: string) => void) {
     'Inventory',
     null,
     'Cursed Merchant',
+    'Open World',
   ];
   assert.equal(screens.length, npcs.length);
   await click(p, 'Headquarters');
@@ -136,6 +165,13 @@ async function exerciseResidents(p: Page, step: (label: string) => void) {
     for (const topic of npc.topics) {
       await click(dialog, topic.question);
       await text(dialog, topic.reply);
+    }
+    if (index === FacilityId.Outskirts) {
+      // Travel itself, including leaving Headquarters, runs in the Open World scenario.
+      await button(p, npc.action).waitFor();
+      await click(dialog, 'Farewell');
+      await dialog.waitFor({ state: 'hidden' });
+      continue;
     }
     await click(dialog, npc.action);
     const title = screens[index];
@@ -323,11 +359,11 @@ await scenario('Party', async (create, step) => {
 
   step('declining a trip and requiring a unanimous second vote');
   await propose(b, false);
-  await click(a.locator('.vote'), 'Decline');
+  await answer(a, 'Decline');
   await b.locator('.vote').waitFor({ state: 'hidden' });
   await button(b, 'Residents & rooms').waitFor();
   await propose(a, true);
-  await click(b.locator('.vote'), 'Accept');
+  await answer(b, 'Accept');
   for (const p of pair) {
     await text(p.locator('.waveTitle'), maps[0].name);
     await text(p.locator('.waveTitle'), 'Preparation');
@@ -353,9 +389,27 @@ await scenario('Party', async (create, step) => {
   await text(b.locator('.waveTitle'), maps[0].name);
 
   step('rejoining through camp after a complete page reload');
+  const reload = Date.now();
   await b.reload();
-  await click(b, 'Continue');
-  await click(b, /Rejoin Sunwarden/);
+  await button(b, 'Continue').waitFor();
+  step('checking that the server kept the visiting player’s seat');
+  const [session] = await Promise.all([
+    b.waitForResponse((response) => response.url() === origin + '/api/session'),
+    activateDuringReload(b, 'Continue'),
+  ]);
+  assert.equal(session.status(), 200);
+  const saved = (await session.json()) as { active?: { host: string; id: string } };
+  assert.ok(saved.active?.id, 'The returning guest must have a reserved seat.');
+  assert.ok(saved.active.host === 'Sunwarden', 'The reserved seat must show the renamed host.');
+  step(`opening camp with a reserved seat ${Date.now() - reload} ms after reload`);
+  await b.locator('.campnav').waitFor();
+  await button(b, /Rejoin Sunwarden/).waitFor();
+  step('returning to the same party from camp');
+  const [admission] = await Promise.all([
+    b.waitForRequest((req) => req.url() === origin + '/api/admit'),
+    activateDuringReload(b, /Rejoin Sunwarden/),
+  ]);
+  assert.ok(admission.postDataJSON().room === saved.active.id, 'Rejoin must use the reserved room.');
   await text(b.locator('.waveTitle'), maps[0].name);
   await click(b, 'Party');
   await text(b.locator('.partyMain'), 'Sunwarden');

@@ -1,3 +1,4 @@
+import { construction, fieldMap, beginFieldBuild, turnSite } from './frontier';
 import { RegionId, ModeId } from '../../../packages/content/ids';
 import { defenses, priorities } from '../../../packages/content';
 import { decorationIssue, type Decoration } from '../../../packages/progression';
@@ -55,6 +56,7 @@ let ghost: Ghost | undefined, spot: Placement | undefined;
 export let decorPoint: Decoration | undefined;
 export function setBuild(on: boolean) {
   const s = snap.peek();
+  if (on && s?.frontier) return beginFieldBuild();
   if (on && s?.phase === 'postmatch') {
     toast('Victory secured. Collect remaining gear before finishing.');
     return;
@@ -80,6 +82,7 @@ export function setBuild(on: boolean) {
   reason.value = '';
 }
 export function toggleMap() {
+  if (snap.peek()?.frontier) return fieldMap();
   release();
   mapView.value = !mapView.peek();
   drawing.value = false;
@@ -210,6 +213,7 @@ export function place() {
   } else send({ type: 'place', x, y, z, slot: spot.slot, yaw: spot.yaw, surface });
 }
 export function rotate(dir: number) {
+  if (construction.peek()) return turnSite(dir);
   if (building.peek() || decor.peek()) yaw += dir * (snapGrid.peek() ? Math.PI / 4 : Math.PI / 12);
   else adjust({ distance: clamp(settings.peek().distance + dir * 0.4, 1.8, 9.5) });
 }

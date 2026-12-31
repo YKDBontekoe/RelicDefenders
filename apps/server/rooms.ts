@@ -1,4 +1,5 @@
 import { overflowLock } from '../../packages/progression/recycle';
+import { publicError } from './security';
 import { Battle } from './observability/battle';
 import { measure } from './observability/measurements';
 import { log } from './log';
@@ -6,7 +7,7 @@ import { ModeId } from '../../packages/content/ids';
 import { missionLoot, RuleError } from '../../packages/progression/loot';
 import { randomBytes } from 'node:crypto';
 import { Room, matchMaker, type Client, type AuthContext, CloseCode } from '@colyseus/core';
-import { roomLimit } from '../../packages/content';
+import { FacilityId, roomLimit } from '../../packages/content';
 import {
   canTravel,
   switchedParty,
@@ -18,7 +19,8 @@ import {
 import { Delivery, sendMessage } from './delivery';
 import { Relay } from './relay';
 import { active, rooms, type Host, type Ticket, type Member, type Service } from './registry';
-import { validateChoice, partySettings } from './admission';
+import { FrontierParty } from './frontier';
+import { validateChoice, partySettings, worldLock } from './admission';
 import {
   inspection,
   campaignAccess,
@@ -30,7 +32,15 @@ import {
 } from '../../packages/progression';
 import type { Mission } from '../../packages/sim';
 import { liveMission } from './mission';
-import { inputSchema, actionSchema, type Input, type Reward, type Snapshot } from '../../packages/sim/types';
+import {
+  inputSchema,
+  actionSchema,
+  frontierSchema,
+  type Config,
+  type Input,
+  type Reward,
+  type Snapshot,
+} from '../../packages/sim/types';
 import { metrics } from './metrics';
 import { startFixedSteps } from './timestep';
 import { stirs, idleAfterMs } from './playtime';
@@ -55,7 +65,7 @@ export class Siege extends Room {
   invite = invitation();
   private rotateAt = Date.now() + inviteLifetime;
   members = new Map<string, Member>();
-  private sim!: Mission;
+  private sim!: Mission | FrontierParty;
   private home?: Inspection;
   private last?: Snapshot;
 
@@ -86,11 +96,18 @@ export class Siege extends Room {
     super();
   }
 
+  private createMission(config: Config) {
+    const locked = worldLock(this.game, this.host.realm, config);
+    if (locked) throw new RuleError(locked);
+    if (config.mode === ModeId.Frontier) return new FrontierParty(this.game.frontier!, config);
+    return liveMission(config, readySeconds);
+  }
   talkingTo(player: string, realm: Realm) {
     if (
       this.disposed ||
       this.transitioning ||
       this.host.realm !== realm ||
+      this.sim instanceof FrontierParty ||
       this.host.config.mode !== ModeId.Headquarters ||
       !this.members.get(player)?.client
     )
@@ -194,7 +211,10 @@ export class Siege extends Room {
   checkCampaign(joiner: Profile) {
     const access = this.access(joiner);
     const config = this.host.config;
-    const locked = campaignLock(access, config, this.members.size > 0) || overflowLock(joiner, config.mode);
+    const locked =
+      worldLock(this.game, this.host.realm, config) ||
+      campaignLock(access, config, this.members.size > 0) ||
+      overflowLock(joiner, config.mode);
     if (locked) throw new RuleError(locked);
     // A late seat may join a different stronghold than the starting one.
     // Re-check the current region at both reservation and socket admission.
@@ -209,6 +229,7 @@ export class Siege extends Room {
   }
   updateBlocks(player: string, ids: string[]) {
     this.relay.updateBlocks(player, ids);
+    if (this.sim instanceof FrontierParty) this.sim.blocks(player, ids);
   }
   private party(target?: Client) {
     const info = this.info();
@@ -236,7 +257,8 @@ export class Siege extends Room {
         home: this.relay.blocked(id, this.host.owner) ? undefined : this.home,
         voice: this.relay.peers(id),
       };
-      if (this.host.config.mode === ModeId.Headquarters) this.sim.setDecor(id, data.home?.home.decor);
+      if (!(this.sim instanceof FrontierParty) && this.host.config.mode === ModeId.Headquarters)
+        this.sim.setDecor(id, data.home?.home.decor);
       sendMessage(client, 'party', data);
     }
   }
@@ -250,12 +272,56 @@ export class Siege extends Room {
   private notice(message: string) {
     for (const { client } of this.members.values()) if (client) sendMessage(client, 'reject', message);
   }
+  private prepareLoot(id: string, member: Member) {
+    const read = () => member.profile;
+    const context = this.sim instanceof FrontierParty ? this.sim.host.rolls(id, read) : missionLoot(read);
+    this.sim.setLootContext(id, context);
+  }
+
+  private estateCommand(c: Client, data: unknown) {
+    const sim = this.sim,
+      id = this.player(c),
+      member = this.members.get(id);
+    const parsed = frontierSchema.safeParse(data);
+    if (!(sim instanceof FrontierParty) || !parsed.success || !member)
+      return this.reject(c, 'Invalid Open World action.');
+    const { request, revision } = parsed.data;
+    const respond = (message: string, ok = false, updated = revision, plot?: { x: number; z: number }) => {
+      if (member.client === c)
+        sendMessage(c, 'frontier', { request, revision: updated, ok, message, ...(plot ? { plot } : {}) });
+    };
+    if (
+      this.transitioning ||
+      this.game.draining() ||
+      member.pending ||
+      this.game.settlements.blocked(id, this.host.realm)
+    )
+      return respond('Wait for travel, maintenance or saving to finish.');
+    this.stir(id);
+    member.pending++;
+    const work = sim.host
+      .execute(sim.config.runId, id, parsed.data)
+      .then((result) => {
+        for (const profile of result.profiles) active.get(profile.id)?.refresh(profile, true);
+        respond(result.message, true, result.revision, result.plot);
+      })
+      .catch((error: unknown) => {
+        const failure = publicError(error);
+        if (failure.status >= 500) log('frontier_save_error', { error });
+        respond(failure.message);
+      })
+      .finally(() => {
+        member.pending--;
+        this.commits.delete(work);
+      });
+    this.commits.add(work);
+  }
   override onCreate(options: { host: Host }) {
     this.host = options.host;
     this.maxClients = 8;
     this.maxMessagesPerSecond = 100;
     this.autoDispose = false;
-    this.sim = liveMission(options.host.config, readySeconds);
+    this.sim = this.createMission(options.host.config);
     this.diagnostics.begin(this.roomId, this.host.config);
     rooms.set(this.roomId, this);
     log('room_open', { room: this.roomId });
@@ -279,6 +345,7 @@ export class Siege extends Room {
       if (error) return this.reject(c, error);
       this.settle();
     });
+    receive('frontier', (c, data) => this.estateCommand(c, data));
     receive('resync', (c) => this.delivery.request(c));
     receive('privacy', (c, data) => {
       if (this.player(c) !== this.host.owner)
@@ -300,7 +367,10 @@ export class Siege extends Room {
         if (this.game.draining() && config.mode !== ModeId.Headquarters)
           return this.reject(c, 'Update pending. Only travel to headquarters is available.');
         const { mode, map, difficulty, modifiers, scaling } = config;
+        if (mode === ModeId.Frontier && !this.atTrailhead(this.player(c)))
+          return this.reject(c, 'Talk to Rowan in the Outskirts at Headquarters.');
         const locked =
+          worldLock(this.game, this.host.realm, config) ||
           campaignLock(this.access(), config, this.members.size > 1) ||
           groupStorage(
             Array.from(this.members.values(), (m) => m.profile),
@@ -308,6 +378,7 @@ export class Siege extends Room {
           );
         if (locked) return this.reject(c, locked);
         if (
+          mode !== ModeId.Frontier &&
           this.player(c) !== this.host.owner &&
           (scaling ?? 'open') !== (this.host.config.scaling ?? 'open')
         )
@@ -384,6 +455,7 @@ export class Siege extends Room {
       const [loaded, social] = await Promise.all([
         this.game.store.profile(id, realm),
         this.game.store.social(id, realm),
+        this.sim instanceof FrontierParty ? this.sim.host.prepare(id) : undefined,
       ]).catch(() => {
         // Colyseus may forward a join exception's message to the socket.
         throw Error('Could not load this character. Try again shortly.');
@@ -403,12 +475,13 @@ export class Siege extends Room {
       if (old) {
         this.sim.reconnect(id);
         this.sim.rename(id, profile.name);
-        if (this.sim.canEquipAfterVictory(id)) this.sim.updateDeck(id, toLoadout(profile));
+        if (!(this.sim instanceof FrontierParty) && this.sim.canEquipAfterVictory(id))
+          this.sim.updateDeck(id, toLoadout(profile));
       } else {
         this.checkEntry(options, social);
         const access = this.checkCampaign(profile);
         this.sim.join(id, profile.name, toLoadout(profile));
-        this.sim.shareRegions(access.cleared);
+        if (!(this.sim instanceof FrontierParty)) this.sim.shareRegions(access.cleared);
       }
       // No awaits from the last roster check through the handoff. A competing socket
       // must see the new active room and reject its stale source seat.
@@ -428,6 +501,7 @@ export class Siege extends Room {
       member.client = c;
       member.expires = Infinity;
       member.blocked = social.blocked.map((x) => x.id);
+      if (this.sim instanceof FrontierParty) this.sim.blocks(id, member.blocked);
       member.profile = profile;
       member.dirty = true;
       member.previous = undefined;
@@ -436,11 +510,7 @@ export class Siege extends Room {
       c.userData = id;
       this.members.set(id, member);
       this.diagnostics.join(c, options.authId, !!old);
-      if (!old)
-        this.sim.setLootContext(
-          id,
-          missionLoot(() => member.profile),
-        );
+      if (!old) this.prepareLoot(id, member);
       if (this.host.owner === id) this.updateHome();
       this.delivery.keyframe(c);
       this.party();
@@ -510,7 +580,7 @@ export class Siege extends Room {
     this.home = profile && this.host.config.mode === ModeId.Headquarters ? inspection(profile) : undefined;
   }
   canEquipAfterVictory(id: string) {
-    return !this.transitioning && this.sim.canEquipAfterVictory(id);
+    return !this.transitioning && !(this.sim instanceof FrontierParty) && this.sim.canEquipAfterVictory(id);
   }
   refresh(p: Profile, notify = false) {
     const m = this.members.get(p.id);
@@ -521,6 +591,10 @@ export class Siege extends Room {
     if (notify) {
       m.dirty = true;
       if (this.phaseEnded && m.client) this.delivery.keyframe(m.client);
+    }
+    if (this.sim instanceof FrontierParty) {
+      if (renamed) this.party();
+      return;
     }
     let homeChanged = false;
     if (this.canEquipAfterVictory(p.id)) this.sim.updateDeck(p.id, toLoadout(p));
@@ -558,19 +632,30 @@ export class Siege extends Room {
       this.party();
       return this.reject(c, 'The party or encounter changed. Start another vote when ready.');
     }
+    if (vote.choice.mode === ModeId.Frontier && !this.atTrailhead(vote.by)) {
+      this.proposal = undefined;
+      this.party();
+      return this.notice('Return to Rowan to open the road.');
+    }
     void this.travel(vote.choice);
+  }
+  private atTrailhead(player: string) {
+    return this.talkingTo(player, this.host.realm) === FacilityId.Outskirts;
   }
   private async travel(choice: RunChoice) {
     const epoch = this.travelEpoch;
     this.transitioning = true;
     this.proposal = undefined;
     const roster = [...this.members.entries()].map(([id, m]) => ({ id, client: m.client }));
-    let next: Mission | undefined;
+    let next: Mission | FrontierParty | undefined;
     try {
       const config = validateChoice(choice);
+      const closed = worldLock(this.game, this.host.realm, config);
+      if (closed) return this.notice(closed);
       const profiles = await Promise.all(
         roster.map(async ({ id }) => {
           await this.game.settlements.wait(id, this.host.realm);
+          if (config.mode === ModeId.Frontier) await this.game.frontier!.prepare(id);
           return this.game.store.profile(id, this.host.realm);
         }),
       );
@@ -592,9 +677,9 @@ export class Siege extends Room {
       const access = campaignAccess(...current);
       const locked = campaignLock(access, config, current.length > 1) || groupStorage(current, config.mode);
       if (locked) return this.notice(locked);
-      next = liveMission(config, readySeconds);
+      next = this.createMission(config);
       for (const p of current) next.join(p.id, p.name, toLoadout(p));
-      next.shareRegions(access.cleared);
+      if (!(next instanceof FrontierParty)) next.shareRegions(access.cleared);
       this.sim.dispose();
       this.sim = next;
       next = undefined;
@@ -604,14 +689,12 @@ export class Siege extends Room {
       this.phaseEnded = false;
       for (const p of current) {
         const m = this.members.get(p.id)!;
+        if (this.sim instanceof FrontierParty) this.sim.blocks(p.id, m.blocked);
         m.profile = p;
         m.previous = undefined;
         m.confirmed = undefined;
         m.dirty = true;
-        this.sim.setLootContext(
-          p.id,
-          missionLoot(() => m.profile),
-        );
+        this.prepareLoot(p.id, m);
         this.delivery.keyframe(m.client!);
         this.delivery.deliver(m);
       }
@@ -703,6 +786,15 @@ export class Siege extends Room {
     this.timedAt = now;
     if (this.phaseEnded || this.transitioning || this.last?.paused) return;
     const { mode } = this.host.config;
+    // The Open World sends per-viewer frames and has no room-wide player list.
+    if (this.sim instanceof FrontierParty) {
+      for (const [id, m] of this.members) {
+        if (!m.client || now - m.stirred >= idleAfterMs) continue;
+        const place = this.sim.played(id);
+        if (place) this.game.playtime?.add(id, { mode, ...place }, elapsed, now);
+      }
+      return;
+    }
     const { map } = this.sim.status;
     for (const { id, deck, active } of this.last?.players ?? []) {
       const m = this.members.get(id);
@@ -783,24 +875,32 @@ export class Siege extends Room {
     const start = performance.now();
     if (this.previousStep && start - this.previousStep > 60) metrics.late++;
     this.previousStep = start;
-    if (!this.phaseEnded) {
-      this.diagnostics.step(this.sim, this.maintenance, tick);
-      if (tick % 2 !== 0) this.delivery.hits(this.sim.weaponHits());
-      this.settle();
-    }
-    if (tick % 2 === 0 && (!this.phaseEnded || this.delivery.needsFrame)) this.patch(tick);
+    this.simulate(tick);
     const duration = performance.now() - start;
     this.diagnostics.elapsed(duration);
     metrics.measure(duration);
   }
-  private patch(tick: number) {
-    const current = this.sim.roomSnapshot(),
+  private simulate(tick: number) {
+    const sim = this.sim;
+    if (sim instanceof FrontierParty) {
+      if (tick % 2 === 0) this.delivery.spatial(tick, sim);
+      return;
+    }
+    if (!this.phaseEnded) {
+      this.diagnostics.step(sim, this.maintenance, tick);
+      if (tick % 2 !== 0) this.delivery.hits(sim.weaponHits());
+      this.settle();
+    }
+    if (tick % 2 === 0 && (!this.phaseEnded || this.delivery.needsFrame)) this.patch(tick, sim);
+  }
+  private patch(tick: number, sim: Mission) {
+    const current = sim.roomSnapshot(),
       prev = this.last;
     const end = current.phase === 'defeat' || current.phase === 'victory';
     if (end && this.commits.size) return;
     this.phaseEnded = end;
-    this.delivery.patch(tick, this.sim, current, prev, end);
-    this.diagnostics.frame(current, prev, this.sim.dropCount);
+    this.delivery.patch(tick, sim, current, prev, end);
+    this.diagnostics.frame(current, prev, sim.dropCount);
     this.last = current;
     if (this.proposal && !canTravel(current)) this.proposal = undefined;
     if (prev?.phase !== current.phase || current.wave !== prev?.wave) this.party();

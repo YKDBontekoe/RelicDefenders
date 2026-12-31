@@ -23,6 +23,8 @@ const levels = {
   http_error: 'ERROR',
   auth_error: 'ERROR',
   database_error: 'ERROR',
+  frontier_load_error: 'ERROR',
+  frontier_save_error: 'ERROR',
   redis_error: 'ERROR',
   journal_deferred: 'ERROR',
   apply_deferred: 'ERROR',

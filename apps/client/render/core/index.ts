@@ -1,3 +1,4 @@
+import { frontierStyle } from '../world/siegeWeather';
 import type { Renderer, View } from './api';
 import type { RealmTarget } from './realms';
 import { Director } from './camera';
@@ -121,7 +122,9 @@ export function bindRenderer(
       view.mode === 'mission'
         ? camera.layout.indoor
           ? indoorStyles[view.snapshot.map]
-          : regionStyle(view.snapshot.map, view.home)
+          : view.snapshot.frontier
+            ? frontierStyle(view.snapshot.frontier, view.me, camera.eye)
+            : regionStyle(view.snapshot.map, view.home)
         : undefined;
     if (view.mode === 'mission' && !game.prepare(stage, view, camera, style!, low)) {
       loading = true;

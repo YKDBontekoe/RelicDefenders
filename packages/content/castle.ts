@@ -5,6 +5,7 @@ import type { Layout, Solid } from './layout';
 export const castle = {
   armory: 7,
   merchant: { x: -7.88, z: 50.565 },
+  pathfinder: { x: -7, z: -20.34 },
   court: 28,
   entry: 25.1,
   passage: 2.64,

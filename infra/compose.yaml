@@ -64,6 +64,7 @@ services:
     stop_grace_period: 120s
     environment:
       NODE_ENV: production
+      OPEN_WORLD: '${OPEN_WORLD:-0}'
       NO_PROXY: *private-destinations
       no_proxy: *private-destinations
       RELIC_TELEMETRY_EXPORT: '${RELIC_TELEMETRY_EXPORT:-false}'

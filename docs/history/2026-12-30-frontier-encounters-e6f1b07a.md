@@ -1,0 +1,3 @@
+# Wilderness encounters
+
+[Patrols](../../packages/sim/frontier/wilderness.ts) wake near travelers, retreat to their own site and leave dormant land idle. They cannot raid a home. A short-lived personal cache rewards contributors. A six-hour claim record survives a reconnect even though the encounter itself sleeps. The [progression adapter](../../packages/progression/estate.ts) keeps inventory and ledger changes inside the same transaction as the claim. [Encounter tests](../../tests/sim.frontier-wilderness.test.ts) exercise combat, private rewards and safe areas. [Label tests](../../tests/client.overlays.test.ts) keep distant patrols off the horizon while preserving locks and attack warnings.

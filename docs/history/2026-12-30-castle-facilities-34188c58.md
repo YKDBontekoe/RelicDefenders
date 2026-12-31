@@ -1,0 +1,3 @@
+# Castle rooms and facilities
+
+A completed building offers local actions beside its exterior. [Facilities](../../packages/sim/frontier/services.ts) validate ownership, distance and the current inventory in the estate transaction. Crafting and storage use the existing inventory rules. The display stores only a catalog ID. A training target lives only near an occupied yard and grants no rewards. Headquarters still owns the forge and marketplace. The [facility tests](../../tests/sim.frontier-services.test.ts) exercise wrong and unfinished stations, stale gear, trading, rune and storage actions and a lethal practice hit.

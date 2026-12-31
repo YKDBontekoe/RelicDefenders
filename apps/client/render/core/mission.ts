@@ -1,3 +1,12 @@
+import { terrainSeed } from '../../../../packages/content/frontier/land';
+import { Riding } from '../actors/riding';
+import { FallingStone } from '../world/castleDamage';
+import { CastleSections } from '../world/castleSections';
+import { estates } from '../world/estates';
+import { siegeSignals } from '../world/siegeSignals';
+import { rallyFlares } from '../world/watch';
+import { drawCaches } from '../world/landmarks';
+import { drawFrontier } from '../world/frontier';
 import { arcanistSkill } from './arcanist';
 import { CompanionId, EnemyId, RegionId } from '../../../../packages/content/ids';
 import type { GroundPlan } from '../world/ground';
@@ -52,7 +61,7 @@ function crowdBounds({ fov, width, height, forward, right, up, eye }: Director) 
   const radius = 6,
     marginX = radius * hypot(1, horizontal),
     marginY = radius * hypot(1, vertical);
-  return (mob: Mission['snapshot']['enemies'][number]) => {
+  return (mob: Pick<Mission['snapshot']['enemies'][number], 'x' | 'y' | 'z'>) => {
     const x = mob.x - eye[0],
       y = mob.y + 1 - eye[1],
       z = mob.z - eye[2];
@@ -78,6 +87,7 @@ function cutaway(stage: Stage, visible: number): Stage {
   };
 }
 interface Motion extends Stride {
+  riding?: Riding;
   travel: Traversal;
   release: Discharge;
   trails: BladeTrails;
@@ -186,9 +196,12 @@ export class MissionScene {
   private effects = new EffectPass();
   readonly combat = this.effects.combat;
   private shifts = new TerrainShift();
+  private buildings = new CastleSections();
+  private debris = new FallingStone();
   constructor(private readonly groundwork = new Groundwork()) {}
   /** False until there is ground to stand on. Hold the previous picture. */
   prepare(stage: Stage, view: Mission, camera: Director, r: Region, low: boolean) {
+    if (view.snapshot.frontier) return true;
     return this.groundwork.prepare(stage, this.ground(view, camera, r, low));
   }
   /** Stop building terrain while a menu is on screen. */
@@ -214,6 +227,8 @@ export class MissionScene {
     this.subTick = 0;
     this.ejections = new Ejections();
     this.shifts = new TerrainShift();
+    this.buildings = new CastleSections();
+    this.debris = new FallingStone();
   }
 
   private readonly anchors = new Map<string, Anchor>();
@@ -229,12 +244,15 @@ export class MissionScene {
     if (snap.effects.length)
       for (const o of snap.objectives) if (o.hp > 0) pass.protect(o.x, o.y + 1.6, o.z, 1.22, true);
     pass.pause();
-    this.drawWorld(stage, view, e, camera, r);
+    const landscape = snap.frontier && pass.level === 0 && !e.low ? { ...e, low: true } : e;
+    if (snap.frontier && !view.overhead)
+      camera.shadowExtent = Math.min(camera.shadowExtent, [14, 19, 23][pass.level]);
+    this.drawWorld(stage, view, landscape, camera, r);
     this.anchors.clear();
     this.drawParty(stage, view, e, camera, r, tick);
-    this.drawEnemies(stage, view, e, camera, tick);
+    this.drawEnemies(stage, view, landscape, camera, tick);
     this.mounts.clear();
-    this.drawDefenses(stage, view, e, camera, tick);
+    this.drawDefenses(stage, view, landscape, camera, tick);
     markers(stage, camera, view, e);
     this.effects.draw(stage, camera, view, e, tick, this.anchors, this.mounts, pass);
     if (view.ghost) {
@@ -257,6 +275,24 @@ export class MissionScene {
       b = scene.bounds;
     const overhead = !!view.overhead;
     sceneLighting(stage, camera, view, e);
+    if (snap.frontier) {
+      drawFrontier(stage, camera, snap.frontier, e, view.trail);
+      estates(stage, camera, e, snap.frontier, this.buildings, view.site, view.threat);
+      this.debris.draw(
+        stage,
+        camera,
+        e,
+        terrainSeed(snap.frontier.land),
+        snap.tick + this.subTick,
+        snap.effects,
+      );
+      rallyFlares(stage, camera, e, snap, view.me);
+      siegeSignals(stage, camera, e, snap, view.me);
+      if (view.caches) drawCaches(stage, camera, e, view.caches);
+      heartstones(stage, camera, snap, e);
+      if (!overhead) embers(stage, camera, camera.eye, t, 14, e.low ? 67 : 188, r.weather, false);
+      return;
+    }
     this.groundwork.draw(stage, this.ground(view, camera, r, e.low));
     if (scene.indoor) chamber(stage, camera, r, snap, e, overhead);
     else {
@@ -326,7 +362,9 @@ export class MissionScene {
   private drawDefenses(stage: Stage, view: Mission, e: Environment, camera: Director, tick: number) {
     const snap = view.snapshot,
       overhead = !!view.overhead;
+    const visibleArea = snap.frontier && !view.showCoverage && !overhead ? crowdBounds(camera) : undefined;
     for (const tower of snap.towers) {
+      if (visibleArea && !visibleArea(tower) && String(view.selectedTower) !== String(tower.id)) continue;
       if (camera.entrance && camera.coversEntrance(point(tower), defenses[tower.kind]?.radius ?? 0.77, 2.69))
         continue;
       const anchor = point(tower);
@@ -439,7 +477,14 @@ export class MissionScene {
     const feet = p.grounded ? clamp(level - p.y, -0.034, 0.082) : 0;
 
     lowerWeapon(view, e, state, p, release, self, !!spec?.melee);
-    contact(stage, shadow, 0.593, 0.511 / (1 + max(0, p.y - level)), 0.387, yaw);
+    contact(
+      stage,
+      shadow,
+      p.riding != null ? 0.69 : 0.593,
+      0.511 / (1 + max(0, p.y - level)),
+      p.riding != null ? 1.09 : 0.387,
+      yaw,
+    );
     const body = cutaway(stage, visible);
     const summon = this.activeCast(view, p, tick, state, hero, e, r);
     const model = poseHero(
@@ -620,6 +665,27 @@ function lowerWeapon(
     state.lowered = max(0, min(state.lowered - 8 * e.dt, 1 - release.progress / 0.15, 1 - release.guard));
   } else state.lowered = 0;
 }
+function locomotion(
+  state: Motion,
+  p: Player,
+  view: Mission,
+  camera: Director,
+  surface: (x: number, z: number) => number,
+) {
+  const riding = state.riding?.weight;
+  const self = p.id === view.me;
+  return {
+    riding,
+    surface: riding ? undefined : surface,
+    lowered: riding ? 1 : state.lowered,
+    pitch: riding ? 0 : self ? view.pitch : p.pitch,
+    speed: riding ? 0 : state.speed,
+    travel: riding ? undefined : self ? camera.travel : state.travel,
+    jump: !riding && !p.grounded,
+    step: state.gait,
+    sidestep: riding ? 0 : state.strafe,
+  };
+}
 function poseHero(
   body: Stage,
   view: Mission,
@@ -641,19 +707,26 @@ function poseHero(
     snap = view.snapshot,
     t = e.time,
     overhead = !!view.overhead;
-  return actor(body, T(p.x, p.y + feet, p.z, yaw), hero, {
-    surface,
+  if (p.riding != null && !state.riding) state.riding = new Riding();
+  const root =
+    state.riding?.sample(
+      body,
+      p,
+      yaw,
+      feet,
+      state.speed,
+      e,
+      surface,
+      near,
+      snap.frontier ? terrainSeed(snap.frontier.land) : undefined,
+    ) ?? T(p.x, p.y + feet, p.z, yaw);
+  if (!state.riding?.weight) state.riding = undefined;
+  return actor(body, root, hero, {
+    ...locomotion(state, p, view, camera, surface),
     time: t + index * 0.757,
     battle: true,
     cast: state.casting.progress < 1 ? state.casting : undefined,
     ultimate: state.ultimatePose.progress < 1 ? state.ultimatePose : undefined,
-    lowered: state.lowered,
-    pitch: self ? view.pitch : p.pitch,
-    speed: state.speed,
-    travel: self ? camera.travel : state.travel,
-    jump: !p.grounded,
-    step: state.gait,
-    sidestep: state.strafe,
     strike: release.progress,
     combo: release.combo,
     carry: release.carry,

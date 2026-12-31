@@ -36,7 +36,7 @@ type Choice = { map: number; mode: number; seed?: number };
 /** Only the server supplies the day for an admitted daily mission. */
 export function campaignLock(access: CampaignAccess, choice: Choice, group = false) {
   const { mode, map } = choice;
-  if (mode === ModeId.Headquarters) return;
+  if (mode === ModeId.Headquarters || mode === ModeId.Frontier) return;
   // Indoor sites are stand-alone battles. Their records use mode 8 and
   // never satisfy a Campaign prerequisite or count toward a route pool.
   if (mode === indoorSiege) return indoorMaps[map] ? undefined : 'Choose an indoor map.';

@@ -40,6 +40,14 @@ flowchart LR
 
 Forge requests use `/api/act`. Trades and marketplace orders use `/api/social`. The server checks resident access where required. [GameStore](../packages/db/index.ts) rechecks ownership and balances inside the transaction. Reuse the request ID on retries to prevent a second charge.
 
+## Shared Open World
+
+[Rowan](../packages/content/castle.ts) offers the party vote from the Outskirts in Headquarters. The [room](../apps/server/rooms.ts) checks the speaker and the travel choice. The [frontier host](../apps/server/frontier.ts) runs one field for Eternal on the existing game process. `OPEN_WORLD=0` disables the route in development. A production Node environment requires `OPEN_WORLD=1` to open it. Enabling or disabling this mode is an operator decision. A disabled host leaves stored battles on disk until the next enabled startup.
+
+Each [traveler](../packages/sim/frontier/world.ts) keeps their party identity and uses one arena at a time. The ordinary field owns wildlife and traversal. Each [active siege](../packages/sim/frontier/siege.ts) owns its invaders, defenders, threats, shots, lives, clock and spoils. The field clock advances them once even if spectators in several rooms watch the same battle. Each public frame contains nearby activity. Each private stream carries only that player's management view, claims on treasure and payout. [Shared layouts](../packages/content/frontier/solids.ts) join terrain, castle parts and villages for collision, camera and movement prediction.
+
+See the [design and checks](Frontier.md) for admission, versioned terrain, siege boundaries and local scenarios. [Persistence](Persistence.md#castles-and-open-battles) describes recovery and settlement.
+
 ## Loot and economy
 
 The [live mission factory](../apps/server/mission.ts) creates a secret for each attempt, including Daily. Only this process holds the key. [Named streams](../packages/sim/streams.ts) separate combat and spawning from equipment, side rewards and carrier selection. The browser receives the common battlefield seed and individual samples for its own previews. Each player's private drop fixes the eligible party, region, level, target, pity, Sense and strength. Clients cannot submit a roll or a price.

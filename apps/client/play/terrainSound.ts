@@ -1,3 +1,5 @@
+import { absolute } from '../../../packages/content/frontier/placement';
+import type { Holding } from '../../../packages/content/frontier/estate';
 import { RegionId } from '../../../packages/content/ids';
 import { floorAt, layout, type Layout, type Point } from '../../../packages/content/layout';
 import type { Snapshot, Player } from '../../../packages/sim/types';
@@ -57,4 +59,40 @@ export function switchSounds(listener: Player, old: Snapshot, s: Snapshot, area:
   const cue = arrived && !bits ? 'clasp' : mechanisms[s.map];
   if (cue && gain > 0.024) audible.push({ cue, gain: 0.84 * gain, pan, rate: s.state & 1 ? 1 : 0.872 });
   return audible;
+}
+
+/** Listen for a confirmed change on a known entrance. Entering a new chunk or
+ * receiving a fresh baseline with already open gates makes no mechanical noise. */
+export function passageSound(listener: Player, before: Holding[], now: Holding[]): Sound | undefined {
+  let nearest: Sound | undefined;
+  for (const c of now) {
+    if (!c.parts.length) continue;
+    const prev = before.find((q) => q.id === c.id);
+    if (!prev?.parts.length || prev.geometry === c.geometry || prev.x !== c.x || prev.z !== c.z) continue;
+    const known = new Map(
+      prev.parts
+        .filter(
+          (p) => p.kind === 'door' || p.kind === 'gate' || p.kind === 'gatehouse' || p.kind === 'drawbridge',
+        )
+        .map((p) => [p.id, p]),
+    );
+    if (!known.size) continue;
+    for (const piece of c.parts) {
+      const old = known.get(piece.id);
+      if (
+        !old ||
+        old.kind !== piece.kind ||
+        old.unfinished ||
+        piece.unfinished ||
+        !!old.open === !!piece.open
+      )
+        continue;
+      const at = absolute(c, piece);
+      const { volume, pan } = spatial(listener, at);
+      if (volume < 0.064 || (nearest && nearest.gain >= volume * 0.68)) continue;
+      const cue = piece.kind === 'drawbridge' ? 'windlass' : piece.kind === 'door' ? 'clasp' : 'creak';
+      nearest = { cue, gain: volume * 0.68, pan, rate: piece.open ? 0.97 : 1.074 };
+    }
+  }
+  return nearest;
 }

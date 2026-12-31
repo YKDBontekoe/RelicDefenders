@@ -31,6 +31,16 @@ let lastTime = 0,
   frames = 0,
   started = 0,
   failed = false;
+// Preview settings against the active mission even when the previous menu was the world map.
+function showMission(screen: typeof page.value) {
+  return (
+    screen === 'play' ||
+    screen === 'pause' ||
+    screen === 'settings' ||
+    (screen === 'fortress' && !document.querySelector('.exhibitDecor')) ||
+    (!view.peek() && screen !== 'results')
+  );
+}
 function draw(dt: number, time: number) {
   const s = snap.peek(),
     r = graphics.peek(),
@@ -65,16 +75,7 @@ function draw(dt: number, time: number) {
     clearLabels();
     return r.frame({ mode: 'title', realm: menuRealms.frame(time, opt.reducedMotion), ...opts });
   }
-  const mission =
-    s &&
-    (screen === 'play' ||
-      screen === 'pause' ||
-      // Changing effects during play should preview the active mission, even
-      // when the world map is still the last saved menu scene.
-      screen === 'settings' ||
-      (screen === 'fortress' && !document.querySelector('.exhibitDecor')) ||
-      (!view.peek() && screen !== 'results'));
-  if (s && mission) {
+  if (s && showMission(screen)) {
     const info = party.peek()?.home;
     const frame = renderState(s, dt, camera.yaw, camera.pitch, motion, time);
     if (screen === 'play') movementSounds(frame, dt);
@@ -99,8 +100,10 @@ function draw(dt: number, time: number) {
       fixed: opt.fixed,
     };
     const submitted = r.frame(missionView);
-    // Markers belong to the new map. Keep them off the held picture.
-    if ((preparing.value = r.loading)) clearLabels();
+    // A skipped frame cannot release the arrival screen. Hold the controls
+    // and labels until the first frame of this battlefield has been submitted.
+    if (submitted || r.loading) preparing.value = r.loading;
+    if (preparing.peek()) clearLabels();
     else drawLabels(frame, drops);
     return submitted;
   } else {
@@ -146,7 +149,9 @@ export function frame(time: number) {
   }
   if (time - started >= 1000) {
     liveFPS.value = Math.round((frames * 1000) / (time - started));
-    if (settings.peek().showStats) stats.value = graphics.peek()?.stats();
+    const sample = graphics.peek()?.stats();
+    if (sample) telemetry.draws(sample.draws);
+    if (settings.peek().showStats) stats.value = sample;
     started = time;
     frames = 0;
   }

@@ -31,7 +31,7 @@ assert.equal(live.data.result[0]?.value[1], '1', 'The private game scrape is unh
 await get(proxy + 'tempo/ready', 12);
 await get(proxy + 'loki/ready', 12);
 let queries = 0;
-for (const name of ['rooms', 'server', 'client', 'network', 'errors', 'match', 'economy']) {
+for (const name of ['rooms', 'server', 'client', 'network', 'errors', 'match', 'economy', 'castles']) {
   const uid = 'relic-' + name;
   assert.ok(
     rows.some((row) => row.uid === uid),

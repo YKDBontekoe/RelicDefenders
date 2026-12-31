@@ -2,11 +2,11 @@ import { unpackPrivate, type PrivateFrame } from '../../packages/contracts/priva
 import { telemetry } from './telemetry';
 import { ServiceError } from './serviceError';
 import { ModeId, RegionId } from '../../packages/content/ids';
-import { isParty, isChat, isWeaponHits } from './validate';
+import { isParty, isChat, isWeaponHits, isFrontierReceipt } from './validate';
 import { countdown } from './maintenance';
 import type { Room, SeatReservation } from '@colyseus/sdk';
 import { retryable } from './retryable';
-import { batch } from '@preact/signals';
+import { batch, signal } from '@preact/signals';
 import {
   protocol,
   canTravel,
@@ -21,7 +21,7 @@ import {
 import { applyDelta, applyPrivateDelta, type PrivatePatch, type Patch } from '../../packages/contracts/patch';
 import { coreGrades, defenses, isUnique, twists } from '../../packages/content';
 import { coreGains, coreVault, economy, type Profile } from '../../packages/progression';
-import type { Snapshot, PrivateState, Input } from '../../packages/sim/types';
+import type { Snapshot, PrivateState, Input, FrontierIntent } from '../../packages/sim/types';
 import {
   apply,
   connected,
@@ -107,7 +107,7 @@ function publish(s: Snapshot) {
     status.value = '';
     go('play', true);
     events?.run();
-  } else notifyRoster(prev, s);
+  } else if (!s.frontier) notifyRoster(prev, s);
   if (prev && prev.wave !== s.wave) mapView.value = false;
   const secured = s.phase === 'postmatch' && prev?.phase !== s.phase;
   if (secured) notices.value = notices.peek().filter((n) => !staleCast(s.phase, n.text));
@@ -152,7 +152,8 @@ function receiveParty(data: Party) {
   party.value = { ...data, receivedAt: performance.now() };
   countdown(data.maintenance?.seconds);
   syncVoice(data.voice);
-  if (!destination.peek() || page.peek() !== 'world') destination.value = data.choice;
+  if ((!destination.peek() || page.peek() !== 'world') && data.choice.mode !== ModeId.Frontier)
+    destination.value = data.choice;
 }
 function subscribeFrames(client: Room, current: () => boolean, decode: Decode) {
   // Frames are ordered, but a client without a valid baseline must wait for a
@@ -261,6 +262,14 @@ async function connect(admission: Partial<Admission>, key: number) {
     }
   });
   resetPrediction();
+  fieldPending.value = undefined;
+  client.onMessage('frontier', (data: unknown) => {
+    const pending = fieldPending.peek();
+    if (!current() || !pending || !isFrontierReceipt(data) || data.request !== pending.request) return;
+    fieldPending.value = undefined;
+    toast(data.message, !data.ok);
+    if (data.ok) pending.success?.(data);
+  });
   client.onMessage('party', (data: unknown) => {
     if (current() && isParty(data)) receiveParty(data);
   });
@@ -383,8 +392,39 @@ export async function join(roomId?: string, token?: string, choice = destination
     }
   });
 }
+type FrontierSuccess = (reply: import('../../packages/contracts').FrontierReceipt) => void;
+export const fieldPending = signal<{ request: string; success?: FrontierSuccess } | undefined>(undefined);
+export function frontier(action: FrontierIntent, success?: FrontierSuccess) {
+  const view = pocket.peek()?.frontier;
+  if (!view || !connected.peek() || !room) return toast('Reconnect to the Open World.', true);
+  const prior = fieldPending.peek();
+  if (prior) return toast('Saving your last order…');
+  const request = id();
+  fieldPending.value = { request, success };
+  const revision =
+    action.type === 'reinforce'
+      ? snap.peek()?.frontier?.assaults.find((b) => b.id === action.siege)?.revision
+      : view.estate.revision;
+  room.send('frontier', { request, revision: revision ?? view.estate.revision, action });
+  window.setTimeout(() => {
+    if (fieldPending.peek()?.request !== request) return;
+    fieldPending.value = undefined;
+    room?.send('resync');
+    toast('Checking your latest layout. Review the order before trying again.', true);
+  }, 20000);
+}
 export function changeParty(update: PartySettings) {
   room?.send('privacy', update);
+}
+/** Only the guide’s conversation calls this party travel vote. */
+export function openWorld() {
+  propose({
+    mode: ModeId.Frontier,
+    map: RegionId.EmberfallKeep,
+    difficulty: 0,
+    modifiers: [],
+    scaling: 'open',
+  });
 }
 export function headquarters() {
   const choice: RunChoice = {
@@ -398,7 +438,7 @@ export function headquarters() {
 }
 export function propose(choice: RunChoice) {
   const group = party.peek();
-  if (group && group.leader !== profile.peek()?.id) {
+  if (choice.mode !== ModeId.Frontier && group && group.leader !== profile.peek()?.id) {
     choice = { ...choice, scaling: group.choice.scaling ?? 'open' };
   }
   room?.send('propose', choice);

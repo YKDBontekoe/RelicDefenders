@@ -1,3 +1,4 @@
+import { cancelSite, fieldKey } from './frontier';
 import { FacilityId } from '../../../packages/content/facilities';
 import { sealSound } from './sound';
 import { indoorSiege, masterySteps, techniques } from '../../../packages/content';
@@ -24,7 +25,7 @@ import {
 import { settings, adjust, padActive, listening, type Binding } from '../settings';
 import { touchAim } from './touchControls';
 import { holdAction } from './touch';
-import { send } from '../net';
+import { send, openWorld } from '../net';
 import { selectTarget } from './targeting';
 import { dismiss, visit } from './visits';
 import { greetPasserby } from './street';
@@ -60,6 +61,7 @@ import { cycleLoot } from './lootMap';
 import { setBuild, toggleMap, slot, operation, place, rotate, branch } from './building';
 export function pickWheel(i: number) {
   wheelOpen.value = false;
+  if (snap.peek()?.frontier && i === 0) return down('target');
   if (snap.peek()?.phase === 'postmatch' && i === 1) return go('inventory');
   if (i === 3) {
     const p = localPlayer();
@@ -162,6 +164,7 @@ const closeLayer: Record<ReturnType<typeof cancelTarget>, () => void> = {
   map: toggleMap,
 };
 export function cancel() {
+  if (snap.peek()?.frontier && allow() && cancelSite()) return;
   const target = cancelTarget({
     navigation: !!dialog.peek() || listening.peek() != null || page.peek() !== 'play',
     chat: chatOpen.peek(),
@@ -182,6 +185,10 @@ export function cancel() {
 }
 export function facility(n: number) {
   if (pocket.peek()?.talkingTo !== n) return;
+  if (n === FacilityId.Outskirts) {
+    openWorld();
+    return;
+  }
   if (n === FacilityId.TrainingGrounds || n === FacilityId.DefenseWorkshop) {
     dismiss();
     escapeToPlay();
@@ -280,6 +287,7 @@ const commands: Record<Command, (key: Binding, s: Snapshot) => void> = {
 export function down(key: Binding) {
   const s = snap.peek();
   if (!s || !allow()) return;
+  if (s.frontier && fieldKey(key, s)) return;
   const b = building.peek(),
     map = mapView.peek();
   if (

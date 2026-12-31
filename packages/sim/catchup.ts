@@ -8,6 +8,7 @@ const repayEvery = 30;
 
 function sameBody(a: Body, b: Body) {
   return (
+    a.riding === b.riding &&
     a.x === b.x &&
     a.y === b.y &&
     a.z === b.z &&

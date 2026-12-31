@@ -8,6 +8,7 @@ import {
   maps,
   npcs,
 } from '../../../packages/content';
+import { aimCenter } from './targeting';
 import { castle } from '../../../packages/content/castle';
 import { type Point } from '../../../packages/content/layout';
 import { visibleGear, markerFor, dropDistance, trackedLoot, selectedLoot } from './lootMap';
@@ -44,6 +45,7 @@ import { compass, type Cue } from './compass';
 import {
   LabelSpace,
   gateBadgeDiameter,
+  targetLabel,
   attentionOrder,
   radarFrame,
   combineHit,
@@ -150,7 +152,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
     clearLabels();
     return;
   }
-  if (hideForIntro(s)) {
+  if (hideForIntro(s) || (s.frontier && mapView.peek())) {
     clearLabels();
     return;
   }
@@ -185,7 +187,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
   drawSignalsAndObjectives(s, p, r, point, map, unit);
   drawResidents(p, point, map, hq, unit, layout);
   drawRoutes(s, point, W, H, map, unit, layout);
-  drawTargets(s, p, point, W, H, map, hq, unit);
+  drawTargets(s, p, r, point, W, H, map, hq, unit);
   drawPartyLabels(s, p, point, map, hq, unit);
 
   const tracked = markerFor(drops);
@@ -196,7 +198,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
   drawHitNumbers(s, p, point, map, unit, pref, cfg, now);
 
   if (!map) {
-    drawMini(s, W, H, unit, drops);
+    if (!s.frontier) drawMini(s, W, H, unit, drops);
     if (showReticle(s, p, hq))
       drawReticle(ctx, p, now, unit, pref.reducedMotion || pref.steady, cfg.motionNumbers);
     if (!building.peek()) {
@@ -522,6 +524,7 @@ function drawSignalsAndObjectives(
     }
   }
   for (const [index, o] of s.objectives.entries()) {
+    if (s.frontier && o.hp >= o.maxHp) continue;
     const a = point(o, map ? 0.45 : 3.85);
     if (!a.visible) continue;
     const dist = Math.sqrt(distance2(o, p));
@@ -529,7 +532,7 @@ function drawSignalsAndObjectives(
     const letter = s.objectives.length > 1 ? String.fromCharCode(index + 65) : '';
     const tint = o.hit > 0 ? red : teal;
     const sprite = nameplate({
-      title: map ? letter : 'Heartstone' + (letter && ' ' + letter),
+      title: map ? letter : (s.frontier ? 'Castle core' : 'Heartstone') + (letter && ' ' + letter),
       aside: map ? Math.ceil((o.hp / o.maxHp) * 100) + '%' : Math.round(dist) + ' m',
       color: tint,
       size: map ? Math.max(11, 12 * unit) : Math.max(12.5, 15 * unit),
@@ -666,6 +669,7 @@ function carrierMark(a: Projection, unit: number, map: boolean) {
 function drawTargets(
   s: Snapshot,
   p: Player,
+  renderer: Renderer,
   point: Project,
   W: number,
   H: number,
@@ -675,6 +679,8 @@ function drawTargets(
 ) {
   const targets = [];
   const selected = locked.peek();
+  const eye = s.frontier ? renderer.ray().origin : undefined;
+  const visible = eye ? (foe: Enemy) => renderer.lineOfSight(eye, aimCenter(foe)) : undefined;
   for (const enemy of s.enemies) {
     if (enemy.hidden || (hq && !map && enemy.kind === EnemyId.TrainingDummy && distance2(p, enemy) > 128))
       continue;
@@ -690,8 +696,7 @@ function drawTargets(
     const distance = Math.hypot(a.x - W / 2, a.y - H / 2);
     const focused = enemy.id === selected;
     const near = distance < Math.max(145, 164 * unit);
-    if (!boss && !near && !focused && !enemy.elite && enemy.hp >= enemy.maxHp && a.depth > 20 && !enemy.tell)
-      continue;
+    if (!targetLabel(enemy, focused, near, a.depth, !!s.frontier, visible)) continue;
     targets.push({
       enemy,
       boss,
@@ -1049,6 +1054,15 @@ function targetTint(e: Enemy) {
 }
 
 function showReticle(s: Snapshot, p: Player, hq: boolean) {
+  if (
+    s.frontier &&
+    s.phase !== 'combat' &&
+    !aiming() &&
+    locked.peek() == null &&
+    !pocket.peek()?.frontier?.combat &&
+    !p.deck[p.active].fire
+  )
+    return false;
   return (
     !building.peek() &&
     !decor.peek() &&

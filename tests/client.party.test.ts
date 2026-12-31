@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canTravel, type RoomInfo } from '../packages/contracts';
-import { indoorMaps, indoorSiege, maps } from '../packages/content';
-import { lockReason, matches, noFilters, roomLocation } from '../apps/client/ui/party/filters';
+import { indoorMaps, indoorSiege, maps, ModeId } from '../packages/content';
+import { lockReason, matches, noFilters, roomLocation, roomStatus } from '../apps/client/ui/party/filters';
 import { isParty } from '../apps/client/validate';
 
 const group: RoomInfo = {
@@ -39,6 +39,19 @@ void test('party browser combines case-insensitive leader or name search with ma
   const home = { ...group, choice: { ...group.choice, mode: 7, map: 10, difficulty: 0 } };
   assert.ok(matches(home, { ...noFilters, map: 'Headquarters' }));
   assert.ok(!matches(home, { ...noFilters, difficulty: 0 }));
+});
+
+void test('Open World parties have no mission difficulty or campaign map requirement', () => {
+  const field = { ...group, choice: { ...group.choice, mode: ModeId.Frontier, difficulty: 0 } };
+  assert.equal(roomLocation(field), 'Open World');
+  assert.equal(roomStatus(field), 'Open World · Exploring');
+  assert.equal(roomStatus({ ...field, phase: 'combat' }), 'Open World · Siege in progress');
+  assert.equal(roomStatus(group), 'Preparation · Wave 1');
+  assert.ok(matches(field, { ...noFilters, map: 'Open World' }));
+  assert.ok(matches(field, { ...noFilters, mode: ModeId.Frontier, search: 'Open World' }));
+  assert.ok(!matches(field, { ...noFilters, difficulty: 0 }));
+  assert.ok(!matches(field, { ...noFilters, map: maps[0].name }));
+  assert.equal(lockReason(field, { cleared: [], available: [0] }), undefined);
 });
 
 void test('a moving party shows the current region and checks campaign access before joining', () => {

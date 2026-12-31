@@ -4,6 +4,7 @@ import { wireProfile } from '../../packages/db/profiles';
 import type { Client } from '@colyseus/core';
 import { encode } from '@msgpack/msgpack';
 import { delta, privateDelta } from '../../packages/contracts/patch';
+import type { FrontierParty } from './frontier';
 import type { Mission } from '../../packages/sim';
 import type { Snapshot } from '../../packages/sim/types';
 import type { Member } from './registry';
@@ -30,6 +31,7 @@ export function sendMessage(client: Client, type: string, payload: unknown): boo
 
 /** Own keyframe requests and per-viewer replication for one room. Full frames reset the private baseline too. */
 export class Delivery {
+  private spatialFrames = new WeakMap<Client, Snapshot>();
   private full = new Set<Client>();
   private resync = new Set<Client>();
   private congested = new Set<Client>();
@@ -46,6 +48,7 @@ export class Delivery {
     this.full.add(c);
   }
   forget(c: Client) {
+    this.spatialFrames.delete(c);
     this.full.delete(c);
     this.resync.delete(c);
     this.congested.delete(c);
@@ -130,7 +133,29 @@ export class Delivery {
     }
     metrics.patches++;
   }
-  private privateFrame(id: string, m: Member, c: Client, sim: Mission) {
+  /** Shared land has no room-wide frame. Interest and visibility are evaluated per socket. */
+  spatial(tick: number, sim: FrontierParty) {
+    for (const [id, m] of this.members) {
+      const c = m.client;
+      if (!c || this.waiting(c)) continue;
+      if (this.resync.delete(c)) this.party(c);
+      if (!m.pending && !this.deliver(m)) {
+        this.full.add(c);
+        continue;
+      }
+      const prev = this.spatialFrames.get(c);
+      const full =
+        this.full.delete(c) || !prev || tick % 1800 === 0 || prev.config.runId !== sim.config.runId;
+      const frame = sim.frame(id, full ? undefined : prev);
+      if (!full && prev?.tick === frame.tick) continue;
+      if (!this.sendFrame(c, full ? 's' : 'd', encode(full ? frame : delta(prev, frame)))) continue;
+      if (full) m.previous = undefined;
+      this.spatialFrames.set(c, frame);
+      this.privateFrame(id, m, c, sim);
+    }
+    metrics.patches++;
+  }
+  private privateFrame(id: string, m: Member, c: Client, sim: Pick<Mission, 'privateState'>) {
     const state = sim.privateState(id, m.previous);
     // Keep movement, NPC prompts and ability costs live through an outage.
     // Only a committed roll can increase the recipient's secured totals.

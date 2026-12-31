@@ -84,6 +84,7 @@ type TowerOptions = {
   inspect?: boolean;
   scale?: number;
   ghost?: boolean;
+  ghostTint?: number;
   valid?: boolean;
   attack?: number;
 };
@@ -107,6 +108,18 @@ const idleMotion: readonly number[] = [
   DefenseId.PoisonVent,
   DefenseId.AcidBath,
 ];
+function towerTint(tower: Tower, options: TowerOptions) {
+  return options.ghost
+    ? options.valid !== false
+      ? (options.ghostTint ?? 0x73ffe1)
+      : 0xff4a4b
+    : tower.disabled
+      ? 0x81737d
+      : tower.temporary
+        ? 0xb395f9
+        : 0xffffff;
+}
+
 /** Chassis and turret aim are separate. One bounded recipe per tier and
  * specialization, with evolution tokens instanced across all families. */
 export function drawTower(
@@ -122,7 +135,6 @@ export function drawTower(
   const p = point(tower);
   const inspect = !!options.inspect;
   const ghost = !!options.ghost;
-  const valid = options.valid !== false;
   const distance = hypot(camera.eye[0] - p[0], camera.eye[1] - p[1], camera.eye[2] - p[2]);
   const detail = Number(inspect || ghost || distance < (e.low ? 6 : 17));
   const size = (options.scale ?? 1) * towerScale(tier);
@@ -132,15 +144,7 @@ export function drawTower(
   // Values over 1.9 select the depth-writing preview material in sceneSource.
   const visible = ghost ? 2 : tower.temporary ? 0.79 : 1;
   const layer = visible >= 1 ? 'opaque' : 'translucent';
-  const hue = ghost
-    ? valid
-      ? 0x73ffe1
-      : 0xff4a4b
-    : disabled
-      ? 0x81737d
-      : tower.temporary
-        ? 0xb395f9
-        : 0xffffff;
+  const hue = towerTint(tower, options);
   const fit = inspect ? undefined : footing(camera.layout, tower);
   if (fit) {
     mountBase(stage, p, fit, hue, visible, detail);

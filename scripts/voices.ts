@@ -90,7 +90,7 @@ let count = 0,
   total = 0,
   size = 0;
 for (const [id, take] of Object.entries(takes)) {
-  if (!/^(?:hero[0-3]|resident(?:[0-9]|1[012]))$/.test(id)) throw Error('Unrecognized speaker ' + id);
+  if (!/^(?:hero[0-3]|resident(?:[0-9]|1[0123]))$/.test(id)) throw Error('Unrecognized speaker ' + id);
   const npc = id.startsWith('resident') ? npcs[Number(id.slice(8))] : undefined;
   const lines = npc ? [...(npc.greetings ?? [npc.greeting]), ...npc.topics.map((t) => t.reply)] : heroLines;
   if (take.cues.length !== lines.length) throw Error('Missing spoken line for ' + id);

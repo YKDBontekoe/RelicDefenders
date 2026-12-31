@@ -1,0 +1,5 @@
+# Show a breach from the defender's point of view
+
+Use the [same eight sectors](../../packages/content/frontier/siege.ts) for the scouting fires, visible leaders, last enemies and collapsing walls. The [battle strip](../../apps/client/ui/castle/combat.tsx) prioritizes direct strikes against the core. [World signals](../../apps/client/render/world/siegeSignals.ts) mark it in amber and show a repair path from the owner to the nearest wall face. Critical cores remain lit. These effects use the defender's own visible battle and hold still with reduced motion.
+
+An accepted ability used to leave a repair running. Interrupt it only on a fresh successful action so a packet retry cannot stop new work. The [siege tests](../../tests/sim.frontier-siege.test.ts) exercise cast rejection, duplicate requests and hidden leaders. [Render tests](../../tests/art-frontier.test.ts) check the repair endpoint, observer exclusion, inactivity and reduced motion. The [interaction test](../../tests/client.frontier-focus.test.ts) looks away mid-repair.

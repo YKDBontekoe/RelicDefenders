@@ -135,7 +135,14 @@ setupAudio();
 setupRumble();
 setupControls();
 setupSoloPause();
-onMissionChange({ run: resetRun, wave: () => setBuild(false) });
+onMissionChange({
+  run: () => {
+    resetRun();
+    // The first HUD snapshot can arrive while the last camp frame is still on the GPU.
+    preparing.value = true;
+  },
+  wave: () => setBuild(false),
+});
 render(<App />, document.getElementById('app')!);
 void boot();
 requestAnimationFrame(frame);

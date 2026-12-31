@@ -287,4 +287,24 @@ export const npcs: Npc[] = [
       },
     ],
   },
+  {
+    name: 'Rowan',
+    role: 'Outskirts guide',
+    classId: 1,
+    color: '#236e62',
+    greeting: 'I can show you the road to Greenvale. Where it ends is up to you.',
+    action: 'Enter Open World',
+    topics: [
+      {
+        question: 'Where can I build?',
+        reply:
+          'Look for level ground with room to grow. Place your castle core there, and the land is yours.',
+      },
+      {
+        question: 'What happens in a siege?',
+        reply:
+          'Only you can call a siege. If the core falls, you lose your castle and every prize you haven’t claimed.',
+      },
+    ],
+  },
 ];

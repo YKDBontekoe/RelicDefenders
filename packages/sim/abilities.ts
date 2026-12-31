@@ -101,7 +101,9 @@ function pet(a: Arena, m: Member) {
   const target = aimPoint(a, m, 24);
   const pack = a.foes.filter((e) => e.view.hp > 0 && close(target, e.view, 8));
   const time = Math.round(150 * bonus(stats, 'duration'));
-  h.cooldowns[5] = Math.ceil((spec.cooldown * HZ) / bonus(stats, 'petCooldown'));
+  h.cooldowns[5] = Math.ceil(
+    (spec.cooldown * HZ * (a.frontier?.cooldown ?? 1)) / bonus(stats, 'petCooldown'),
+  );
   const command = a.fx(
     'summon',
     at(p, 1.8),
@@ -255,7 +257,9 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
   const cost = ult ? 100 : Math.max(1, Math.ceil(skill.cost / bonus(tool.stats ?? {}, 'resource')));
   if ((ult ? h.charge : h.resource) < cost)
     return ult ? 'Ultimate needs full charge.' : 'Insufficient resource.';
-  h.cooldowns[slot] = Math.ceil((skill.cooldown * HZ) / bonus(stats, 'cooldown'));
+  h.cooldowns[slot] = Math.ceil(
+    (skill.cooldown * HZ * (a.frontier?.cooldown ?? 1)) / bonus(stats, 'cooldown'),
+  );
   if (ult) h.charge = 0;
   else {
     h.resource -= cost;

@@ -629,7 +629,7 @@ export interface Playtime {
   /** Consecutive days up to today, or up to yesterday while today is still empty. */
   streak: number;
   longest?: { day: number; seconds: number };
-  /** Longest first. The map is an indoor map index in Indoor siege, as in a run choice. */
+  /** Longest first. The map is a biome in Open World or an indoor map index in Indoor siege. */
   places: { mode: number; map: number; seconds: number }[];
   /** Indexed by hero class. Earlier missions have no class, so these can add up to less. */
   classes: number[];
@@ -640,4 +640,26 @@ export interface PlaytimeReport {
   today: number;
   mine: Playtime;
   everyone: Playtime & { players: number; activeThisWeek: number };
+}
+
+/** Operations available to a frontier transaction. Simulation supplies validated amounts and
+ * the progression implementation resolves them against the locked Eternal profile. */
+export interface EstateAccount {
+  id: string;
+  realm: Realm;
+  gold: number;
+  regions: number;
+  spend(gold: number): void;
+  credit(value: {
+    gold?: number;
+    essence?: number;
+    crystals?: number;
+    region?: number;
+    quantity?: number;
+  }): void;
+  tool(owner: string, defense: number): { source: HeroBuild; tool: HeroBuild['defenses'][number] };
+  trade(region: number, buy: boolean, caravan: boolean): string;
+  trophy(boss: number): boolean;
+  material(region: number): string;
+  use(revision: number, action: Extract<Action, { type: 'store' | 'rune' }>): string;
 }

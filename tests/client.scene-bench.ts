@@ -11,6 +11,9 @@ import type { View } from '../apps/client/render/core/api';
 import { build, ID, type M } from '../apps/client/render/core/sculpt';
 import { indoorStyles, regionStyle } from '../apps/client/render/world/regions';
 import { initPhysics } from '../packages/sim';
+import { battlefield, type Load } from './frontier.load';
+import { fieldConfig, homestead } from './frontier.fixture';
+import { revision } from '../scripts/revision';
 import { raidFrames, testRoom } from './patch.fixture';
 
 type Mission = Extract<View, { mode: 'mission' }>;
@@ -177,10 +180,31 @@ function town() {
     game.dispose();
   }
 }
-console.log({ node: process.version, cpu: cpus()[0]?.model, frames });
-console.table([
-  measure('headquarters x8', town(), true),
-  measure('raid 25 foes', raid(25), true),
-  measure('raid 100 foes', raid(100), true),
-  measure('raid 200 foes', raid(200), true),
-]);
+function frontier(load?: Load) {
+  const { world } = load ? battlefield(load) : homestead(2);
+  try {
+    const id = world.explorers.keys().next().value!;
+    const snapshots: Snapshot[] = [];
+    for (let i = 0; i < steps; i++) {
+      for (let j = 0; j < 2; j++) world.step(world.now + 1000 / 30);
+      snapshots.push(world.frame(id, fieldConfig, snapshots.at(-1)));
+    }
+    return snapshots;
+  } finally {
+    world.dispose();
+  }
+}
+console.log({ node: process.version, cpu: cpus()[0]?.model, frames, revision: revision() });
+if (process.argv.includes('--frontier')) {
+  console.table([
+    measure('Greenvale', frontier(), true),
+    measure('128 pieces, 24 guns, 72 foes', frontier({ parts: 128, weapons: 24, foes: 72 }), true),
+    measure('2200 pieces, 180 guns, 360 foes', frontier({ parts: 2200, weapons: 180, foes: 360 }), true),
+  ]);
+} else
+  console.table([
+    measure('headquarters x8', town(), true),
+    measure('raid 25 foes', raid(25), true),
+    measure('raid 100 foes', raid(100), true),
+    measure('raid 200 foes', raid(200), true),
+  ]);

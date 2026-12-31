@@ -1,4 +1,5 @@
 import { battlefield, indoorSiege, modes } from '../../../../packages/content';
+import { biomes } from '../../../../packages/content/frontier/land';
 import { ModeId } from '../../../../packages/content/ids';
 import type { Playtime } from '../../../../packages/progression';
 
@@ -7,6 +8,14 @@ type Place = { key: string; name: string; map: number; mode: number; seconds: nu
 export function battlegrounds(time: Playtime): Place[] {
   const places = new Map<string, Place>();
   for (const { mode, map, seconds } of time.places) {
+    if (mode === ModeId.Frontier) {
+      const area = biomes[map];
+      if (!area) continue;
+      const key = 'frontier-' + map;
+      const prior = places.get(key)?.seconds ?? 0;
+      places.set(key, { key, name: area.name, map: area.region, mode, seconds: prior + seconds });
+      continue;
+    }
     const site = battlefield(map, mode);
     if (mode !== ModeId.Headquarters && !site) continue;
     const indoor = mode === indoorSiege;

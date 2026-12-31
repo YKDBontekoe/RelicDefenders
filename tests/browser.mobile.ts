@@ -118,6 +118,15 @@ await scenario('Mobile', async (create, step) => {
     await p.waitForTimeout(220);
     await p.screenshot({ path: join(output, 'mobile-' + label + '.jpg'), quality: 92, scale: 'css' });
   };
+  // Verify the first available controls and the next painted view. Loading
+  // must not return and intercept a gesture after the controls became usable.
+  async function arrival(label: string, margins: Insets) {
+    await control(p, 'move').waitFor();
+    await p.locator('.scrim.busy:visible').first().waitFor({ state: 'hidden' });
+    await usable(p, margins);
+    await shot(label);
+    await usable(p, margins);
+  }
   const pointers = (
     type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
     ...touchPoints: { x: number; y: number; id: number }[]
@@ -159,10 +168,9 @@ await scenario('Mobile', async (create, step) => {
   await tap('Inventory');
   await p.locator('.gearRack').waitFor({ state: 'attached' });
   await tap('Back');
+  step('checking the portrait controls after Headquarters finishes loading');
   await tap('Headquarters');
-  await control(p, 'move').waitFor();
-  await shot('plaza');
-  await usable(p, portrait);
+  await arrival('plaza', portrait);
 
   step('checking notches, both orientations, quick actions and touch cancellation');
   await rotate(wide, landscape);
@@ -272,8 +280,7 @@ await scenario('Mobile', async (create, step) => {
   await tap('Campaign');
   await tap('Start mission');
   await p.locator('.ready').waitFor();
-  await shot('prepare');
-  await usable(p, landscape);
+  await arrival('prepare', landscape);
   await action('map');
   await action('remote');
   const tray = p.locator('.buildTray');

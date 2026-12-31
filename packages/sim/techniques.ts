@@ -945,6 +945,17 @@ function drop(a: Arena, m: Member, key: string) {
   for (const h of m.view.deck) delete h.again;
   m.technique = blankState(key, held);
 }
+
+/** Leave charges and return targets behind when traveling or entering a new arena.
+ * A saved draw without its live technique would fire on the next neutral input. */
+export function lowerWeapons(a: Arena, m: Member) {
+  drop(a, m, '');
+  for (const h of m.view.deck) {
+    h.draw = 0;
+    h.block = false;
+  }
+}
+
 /** Keep a running move going. Return whether it occupies both hands. */
 function tend(a: Arena, m: Member, evolved: boolean, seq: number) {
   const state = m.technique;

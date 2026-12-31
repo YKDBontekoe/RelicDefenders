@@ -104,7 +104,7 @@ void test('walk from the plaza into the castle, cross both galleries to the Armo
   }
 });
 
-void test('all thirteen stewards offer private conversations with facing arrivals, local prompts and walkable doorways', () => {
+void test('all fourteen stewards offer private conversations with facing arrivals, local prompts and walkable doorways', () => {
   const { game, send, hero, frame } = headquarters();
   try {
     assert.equal(npcs.length, facilities.length);

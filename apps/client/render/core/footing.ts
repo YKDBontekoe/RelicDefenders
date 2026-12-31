@@ -19,6 +19,10 @@ const grids = new WeakMap<Layout, Grid>();
  * in place once its layout has been sampled.
  */
 export function nearby(scene: Layout, x: number, z: number): Layout {
+  if (scene.land) {
+    if (!scene.spatial || !scene.solids.length) return scene;
+    return { ...scene, solids: scene.spatial.unique({ x, z }, reach) };
+  }
   const i = Math.floor(x / tile) + half,
     j = Math.floor(z / tile) + half;
   // Written so that a missing coordinate also falls through to a full scan.

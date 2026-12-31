@@ -81,6 +81,7 @@ function palette(a: CastMember): Livery {
     0x855a3a,
     0x8c4c30,
     0x221429,
+    0xdbc294,
   ][id];
   return {
     id,
@@ -108,6 +109,7 @@ function palette(a: CastMember): Livery {
       0xcc7740,
       0x784426,
       0x382139,
+      0x8e532b,
     ][id],
     mantle: [
       0x283470,
@@ -123,6 +125,7 @@ function palette(a: CastMember): Livery {
       0x183e3c,
       0x357d81,
       0x241733,
+      0x205d51,
     ][id],
     shirt,
     slim,
@@ -562,6 +565,7 @@ function fullRobe(id: number) {
 }
 
 const leftPouch: readonly number[] = [
+  FacilityId.Outskirts,
   FacilityId.Blacksmith,
   FacilityId.ArcaneLibrary,
   FacilityId.PetSanctuary,
@@ -579,9 +583,9 @@ const rightPouch: readonly number[] = [
 function coatSkirt(s: Sculpt, p: Livery, w: number, chest: boolean) {
   const { id, trim, seam: dark } = p;
   const long = fullRobe(id);
-  const length = [0.444, 0.453, 0.802, 0.705, 0.291, 0.237, 0.738, 0.277, 0.813, 0.448, 0.321, 0.258, 0.819][
-    id
-  ];
+  const length = [
+    0.444, 0.453, 0.802, 0.705, 0.291, 0.237, 0.738, 0.277, 0.813, 0.448, 0.321, 0.258, 0.819, 0.535,
+  ][id];
   const c = chest ? hide : p.mantle;
   const n = s.detail ? (chest ? 20 : 48) : chest ? 9 : 20;
   const cut = (u: number, v: number): V => {

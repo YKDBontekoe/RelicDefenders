@@ -332,6 +332,25 @@ function castStage(target: Stage, c: number, gem: number, floor: boolean): Stage
     },
   };
 }
+/** Cast the existing boss model in brass at its true foot position, independent of combat. */
+export function bossTrophy(
+  stage: Stage,
+  lens: Director,
+  e: Environment,
+  boss: number,
+  pos: V,
+  yaw: number,
+  height: number,
+) {
+  const trophy = castStage(stage, 0xd78f43, 0xffdb94, false);
+  const mob = exhibitEnemy(boss, true, yaw);
+  [mob.x, mob.y, mob.z] = pos;
+  drawEnemy(trophy, mob, { ...e, still: true, time: 0 }, lens, {
+    inspect: true,
+    scale: height / (maps[boss]?.height ?? 4),
+  });
+}
+
 interface Options {
   scale?: number;
   ghost?: boolean;
@@ -378,15 +397,7 @@ export function decorate(
     actor(statue, multiply(root, T(0, 0.691, 0, 0, 0, 0, 0.771)), { classId: 0 }, { time: 0, detail });
   }
   if (kind === DecorationId.Trophy) {
-    const trophy = castStage(paint, 0xd78f43, 0xffdb94, false);
-    const mob = exhibitEnemy(variant, true, yaw);
-    mob.x = pos[0];
-    mob.y = pos[1] + 0.697 * size;
-    mob.z = pos[2];
-    drawEnemy(trophy, mob, { ...e, still: true, time: 0 }, lens, {
-      inspect: true,
-      scale: (1.048 * size) / (maps[variant]?.height ?? 4),
-    });
+    bossTrophy(paint, lens, e, variant, [pos[0], pos[1] + 0.697 * size, pos[2]], yaw, 1.048 * size);
   }
   if (kind === DecorationId.Crystal) {
     const p = at(root, [0, 1.432 + 0.116 * sin(e.time * 2), 0]);

@@ -40,14 +40,7 @@ function operator(a: Arena) {
 function flood(a: Arena, e: EnemyState) {
   return Number(e.view.x > 0) === (a.world.state & 1);
 }
-/** Map changes are authoritative. Re-anchor riders and recover each walking lane once. */
-export function setState(a: Arena, state: number) {
-  if (state === a.world.state) return;
-  if (a.world.map === RegionId.CrownOfChains) {
-    a.world.liftStep ??= liftStop(a.world.state);
-    a.world.state = state;
-    return;
-  }
+function changeGeometry(a: Arena, state: number) {
   const old = a.scene;
   a.world.state = state;
   a.newGeometry();
@@ -68,6 +61,20 @@ export function setState(a: Arena, state: number) {
         if (!s.approach && (s.kind === 'ice' || s.kind === 'bridge')) p.y = floorAt(s, p.x, p.z);
       }
   }
+}
+/** Map changes are authoritative. Re-anchor riders and recover each walking lane once. */
+export function setState(a: Arena, state: number) {
+  if (state === a.world.state) return;
+  if (a.scene.land) {
+    a.world.state = state;
+    return;
+  }
+  if (a.world.map === RegionId.CrownOfChains) {
+    a.world.liftStep ??= liftStop(a.world.state);
+    a.world.state = state;
+    return;
+  }
+  changeGeometry(a, state);
   for (const z of a.zones) if (z.kind !== 'gas') Object.assign(z.effect, a.nav.nearest(z.effect));
   for (const e of a.foes) {
     recoverLane(a.scene, e);
@@ -489,10 +496,10 @@ export function phases(a: Arena, e: EnemyState) {
         spawn(
           a,
           roster[(i + 1) % roster.length],
-          (v.lane + i) % a.scene.lanes.length,
+          a.scene.land ? 0 : (v.lane + i) % a.scene.lanes.length,
           -1,
           false,
-          undefined,
+          a.scene.land ? a.nav.nearest(plus(v, direction(i * 2.4), 3)) : undefined,
           true,
         );
     }

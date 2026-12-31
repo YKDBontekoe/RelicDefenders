@@ -3,7 +3,7 @@ import { RegionId } from '../../../../packages/content/ids';
 import { castle } from '../../../../packages/content/castle';
 import type { Layout, Solid } from '../../../../packages/content/layout';
 import type { Body } from '../../../../packages/sim/types';
-import { beneath, floorAt } from '../../../../packages/content/layout';
+import { beneath, floorAt, groundAt } from '../../../../packages/content/layout';
 import { nearby } from '../core/footing';
 import { TAU, PI, clamp, sin, cos, atan2, abs, min, max, hypot } from '../core/sculpt';
 import { roadDistance } from '../world/paving';
@@ -144,6 +144,8 @@ export function topOfStep(s: Solid, z: number) {
 }
 
 function courtyardSurface(scene: Layout, x: number, z: number) {
+  const guide = castle.pathfinder;
+  if (abs(x - guide.x) < 0.708 && z > guide.z - 0.1 && z < guide.z + 2.94) return 0.063;
   const booth = castle.merchant;
   if (abs(x - booth.x) < 0.729 && z > booth.z - 2.966 && z < booth.z - 0.08) return 0.058;
   if (z >= 24.7 && abs(x) < 1.28) return 0.077;
@@ -160,7 +162,7 @@ function courtyardSurface(scene: Layout, x: number, z: number) {
 }
 function alcoveSurface(scene: Layout, x: number, z: number) {
   for (const [i, p] of scene.facilities.entries()) {
-    if (i === FacilityId.CursedMerchant) continue;
+    if (i === FacilityId.CursedMerchant || i === FacilityId.Outskirts) continue;
     const wide = i < 3 || (i >= 6 && i < 9);
     const lateral = wide ? abs(x - p.x) : abs(z - p.z);
     const depth = 22 - (wide ? abs(z) : abs(x));
@@ -175,6 +177,7 @@ const meters = new WeakMap<Layout, ReturnType<typeof roadDistance>>();
  * Ignore floors higher than a stride or an unrelated bridge overhead.
  */
 export function walkSurface(scene: Layout, map: number, x: number, z: number, reference: number) {
+  if (scene.land) return groundAt(scene, x, z, reference + 0.397);
   let deck = 0;
   for (const s of nearby(scene, x, z).solids) {
     if (!beneath(s, x, z)) continue;

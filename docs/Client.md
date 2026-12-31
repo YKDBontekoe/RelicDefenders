@@ -80,6 +80,12 @@ For builds, community, HUD, journal, login, results and world, edit section styl
 
 Before removing a selector, check generated names. Lucide emits `.lucide-lock-keyhole` and marketplace art builds names such as `.style12` and `.style14` from product IDs.
 
+## Open World controls
+
+The standard resident conversation starts the trip through Rowan. [Field controls](../apps/client/play/frontier.ts) dispatch world actions through the same bindings and acknowledgement path for mouse, touch and controller. [Interaction priority](../apps/client/play/fieldKit.ts) favors what the player can use over nearby decorations. Shortcuts place the current action next to the view. The optional [records drawer](../apps/client/ui/castle/management.tsx) holds details and bulk operations.
+
+[Placement](../apps/client/play/fieldPlacement.ts) previews relative designs and server prices. The network sends a bounded command, an operation ID and an estate revision. A matching [receipt](../apps/client/validate.ts) releases the pending action. Only the server can settle an order. The private guide, construction ghosts, damaged masonry, [spectator view](../apps/client/play/fieldSpectator.ts) and light trail never write to snapshots or change gameplay. See [Open World checks](Frontier.md#local-playthroughs) for touch, controller and desktop coverage.
+
 ## Recovery limits
 
 - **Screen failure.** Each [screen boundary](../apps/client/recovery.tsx) covers one screen and its overlays, including the match HUD. It releases held controls. **Try again** remounts the screen and keeps the existing connection. The match clock continues. **Return to camp** leaves the room explicitly when a hero is available. Unhandled browser errors and rejected promises show a generic notice. No crash reports are sent.
