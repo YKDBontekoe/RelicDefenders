@@ -52,6 +52,14 @@ Colors, clouds and stars change. Fog distance and density stay as authored becau
 
 To compare stills, run `DEBUG_WEBGPU=swiftshader VFX_SINGLE=1 ART_SIZE=640x360 node --import tsx tests/art/spell-capture.ts sky-map0-low-foes40-calm@-6 sky-map0-low-foes40-boss2-wave5@-6`. The [scene key](../tests/art/skies.ts) chooses the region, wave, crowd, boss phase and outcome. `calm` shows the same crowd under the region's own light.
 
+## Weather that changes during a mission
+
+[Storm front](../apps/client/render/world/stormFront.ts) forecasts the weather from the mission seed, the wave and the boss. The first wave shows the region in its own light. Later waves bring rain, snow, dust, ash or showers of light by region, with some clearer waves in between, and the last wave or a boss brings the full storm. It clears when the mission ends. The forecast reads only the snapshot, so a party shares the same storm. Indoor sieges and Headquarters are left out. In the Open World a siege with a storm gets the wet ground, wind and lightning.
+
+[The scene](../apps/client/render/world/stormScene.ts) eases the front in, darkens the clouds and bends leaves and grass. Rain wets level ground within seconds and leaves puddles that dry slowly. The light floor of the battle sky still applies and fog does not thicken. Range previews and warnings are drawn over the wet ground. One draw carries sixteen drops, and the storm replaces most of the region's drifting particles, so a full storm submits fewer particles than calm weather. **Reduced effects** draws about a third of them.
+
+Lightning is one soft pulse, always more than three seconds after the last. It follows the **Screen flash** setting and is off with **Reduced motion**, which also hides the moving showers. [Thunder](../apps/client/play/sound.ts) answers the same strike 0.8 to 2.8 seconds later. The [storm tests](../tests/art-storm.test.ts) cover the forecast, spacing, drying, draw counts and settings. Add `tick2775` to a sky still of map 0 at wave 5 to capture a bolt.
+
 ## Terrain and travel
 
 - [The inner districts](../packages/content/missions.ts) and [strongholds](../packages/content/strongholds.ts) place cores, original gatehouses, crossings and switch variants. [Outskirts](../packages/content/outskirts.ts) extend every lane through its gatehouse. [Side routes](../packages/content/districts.ts) connect ridges, add shortcuts or open a second front. Use metre-scale doors and stairways throughout.

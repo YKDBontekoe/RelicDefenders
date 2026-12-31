@@ -106,6 +106,7 @@ fn deform(v:Vertex,m:Bone) -> vec3f {
     let wave=sin(w.x*2.5+t*2.+w.z*1.7)+0.4*sin(5.*t+w.y*7.5-w.x*2.);
     var force=select(0.028,0.036,kind==26u);
     if(kind==14u){force=0.052*clamp(1.0-v.p.y,0.,1.);}
+    force*=1.+2.4*u.sightCount.w;
     w+=vec3f(.7,.16,1.)*wave*force;
   }
   if(kind==31u){
@@ -352,6 +353,19 @@ const combatMaterials = /* wgsl */ `
     let liquid=albedo*(.62+sky*.7+lip*.71);
     let highlight=vec3f(.91,1.,.72)*(glint*1.72+lip*.31);
     return vec4f(liquid+highlight,f.tint.a*(.63+.34*lip)*clarity(eye,dep));
+  }
+`;
+
+/** Rain on level terrain. The uniform test skips it in dry weather. */
+const wetGround = /* wgsl */ `  if(u.sightCount.z>0.&&terrain&&viewNorm.y>.6){
+    // Rain darkens level ground and gathers in shallow, sky-lit puddles.
+    let level=u.sightCount.z*smoothstep(.6,.94,viewNorm.y);
+    let puddle=level*smoothstep(.56-.13*level,.63-.13*level,grain.x+.12*rough)*(1.-.6*smoothstep(14.,46.,dist));
+    c*=mix(vec3f(1.),vec3f(.47,.54,.63),level*.7+puddle*.3);
+    n=normalize(mix(n,viewNorm,puddle*.8));
+    emit+=mix(u.horizon.rgb,u.zenith.rgb,ndv)*puddle*(.07+.42*rim);
+    spec+=.12*level+.4*puddle;
+    glossy=mix(glossy,96.,puddle);
   }
 `;
 
@@ -1050,7 +1064,7 @@ ${wearables} else if(id==6u){
     c=mix(c,vec3f(.733,.418,.124),rule);
     spec+=.12*rule;
   }
-  let raw=dot(n,u.sun.xyz);
+${wetGround}  let raw=dot(n,u.sun.xyz);
   let lit=max(0.,raw);
   let diff=smoothstep(-.19,.84,raw)*.34+lit*.66;
   let shade=visibility(f.shadow,viewNorm);

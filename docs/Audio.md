@@ -73,7 +73,7 @@ Every place has a sound of its own. [surroundings.ts](../apps/client/play/surrou
 | Missions       | A different loop for each of the ten regions. Brasswater Mill adds rain.                                                                                                                  |
 | The Open World | The loop of the biome around you. The river gets louder within 24 metres of water in the Wetlands. A siege in a storm or at night brings its weather to everyone who can see it overhead. |
 
-A place is a 30-second stereo loop, plus short distant sounds such as an owl, a drip or a chain. These play after a random pause, with a random take, pitch, level and side, so the loop does not feel like one. During a fight the loop drops to 40 percent and the distant sounds stop, which keeps warnings clear.
+A place is a 30-second stereo loop, plus short distant sounds such as an owl, a drip or a chain. These play after a random pause, with a random take, pitch, level and side, so the loop does not feel like one. During a fight the loop drops to 40 percent and the distant sounds stop, which keeps warnings clear. Rain joins the loop as a [mission storm](Environment.md#weather-that-changes-during-a-mission) builds, and thunder follows its lightning during a fight too.
 
 Only the current place is downloaded, about 360 KB, and its loop takes about 12 MB once decoded. Moving fades the old loop out while the new one fades in over about two seconds. A failed download retries after 30 seconds. Mute, zero master or effects volume and a hidden page release everything. Each file holds 0.1 seconds more than the loop on either side, so browsers that keep MP3 padding still repeat without a gap.
 

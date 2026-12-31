@@ -19,7 +19,7 @@ const places = [...maps.slice(0, 10).map((_, i) => regionStyle(i)), ...indoorSty
 const base = places[0];
 const state = (change: Partial<Snapshot> = {}): Snapshot => ({ ...combatState(), ...change });
 const boss = (id: number, phase = 0) => target({ boss: id, phase });
-const same = { gloom: 0, boss: -1, fury: 0 };
+const same: Battle = { gloom: 0, boss: -1, fury: 0, storm: 0, fall: 'rain' };
 
 await test('Every fight keeps the ground light, the sight distance and the shadows of its region', () => {
   assert.equal(bossSkies.length, 10);
@@ -27,7 +27,15 @@ await test('Every fight keeps the ground light, the sight distance and the shado
     for (const gloom of [0, 0.5, 1])
       for (let id = -1; id < 10; id++)
         for (const outcome of [undefined, 'victory', 'defeat'] as const) {
-          const mood = battleMood(place, { gloom, boss: id, fury: id < 0 ? 0 : 1, outcome });
+          const storm = gloom;
+          const mood = battleMood(place, {
+            gloom,
+            boss: id,
+            fury: id < 0 ? 0 : 1,
+            outcome,
+            storm,
+            fall: 'ash',
+          });
           assert.ok(daylight(mood) >= daylight(place) * lightFloor - 1e-9);
           assert.ok(daylight(mood) <= daylight(place) * 1.4);
           for (const k of ['near', 'density', 'exposure', 'shafts'] as const) assert.equal(mood[k], place[k]);

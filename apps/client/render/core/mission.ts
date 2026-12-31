@@ -34,6 +34,7 @@ import { wayside } from '../world/verges';
 import { skyline } from '../world/skyline';
 import { heartstones, interactables } from '../world/shrines';
 import { contact, embers } from '../world/ambient';
+import { bolt, showers } from '../world/stormScene';
 import { groundAt, waterAt } from '../../../../packages/content/layout';
 import { nearby } from './footing';
 import { drawPet } from '../companions/companions';
@@ -276,6 +277,12 @@ export class MissionScene {
       b = scene.bounds;
     const overhead = !!view.overhead;
     sceneLighting(stage, camera, view, e);
+    if (e.weather) {
+      showers(stage, camera, e, e.weather);
+      bolt(stage, camera, e.weather, e.flash ?? 1);
+    }
+    // A storm replaces most of the region's drifting particles, so the total does not grow.
+    const calm = 1 - 0.7 * (e.weather?.front ?? 0);
     if (snap.frontier) {
       drawFrontier(stage, camera, snap.frontier, e, view.trail);
       estates(stage, camera, e, snap.frontier, this.buildings, view.site, view.threat);
@@ -291,7 +298,8 @@ export class MissionScene {
       siegeSignals(stage, camera, e, snap, view.me);
       if (view.caches) drawCaches(stage, camera, e, view.caches);
       heartstones(stage, camera, snap, e);
-      if (!overhead) embers(stage, camera, camera.eye, t, 14, e.low ? 67 : 188, r.weather, false);
+      if (!overhead)
+        embers(stage, camera, camera.eye, t, 14, Math.round((e.low ? 67 : 188) * calm), r.weather, false);
       return;
     }
     this.groundwork.draw(stage, this.ground(view, camera, r, e.low));
@@ -320,7 +328,7 @@ export class MissionScene {
         camera.eye,
         t,
         14,
-        e.low ? 124 : 437,
+        Math.round((e.low ? 124 : 437) * calm),
         r.weather,
         snap.map === RegionId.Headquarters,
       );

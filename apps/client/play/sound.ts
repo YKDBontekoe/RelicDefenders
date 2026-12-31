@@ -10,6 +10,7 @@ import { courtyardSound } from './courtyardSound';
 import { villageSound } from './villageSound';
 import { streetScene } from './street';
 import { heroLines, recorded } from './lines';
+import { forecast, lightning } from '../render/world/stormFront';
 import { battleHeat } from '../render/world/battleHeat';
 import { Ensemble, Momentum, soundtrack, transition, upcoming } from './soundtrack';
 import { soundFile } from './soundFile';
@@ -20,7 +21,7 @@ import { MovementSound } from './movementSound';
 import { passageSound, switchSounds } from './terrainSound';
 import { reloadCue } from './weaponTimbres';
 import { Atmosphere } from './atmosphere';
-import { landmarkCues, landscape, surroundings } from './surroundings';
+import { landmarkCues, landscape, siegeWeather, surroundings } from './surroundings';
 import { menuRealms, type RealmEvent } from './realms';
 
 const hasTake = new Set(recorded);
@@ -60,6 +61,7 @@ class Sound {
   private volumes = '';
   private plan = '';
   private inside = false;
+  private struck = -1;
   constructor() {
     this.limiter.threshold.value = -8;
     this.limiter.ratio.value = 7;
@@ -94,7 +96,7 @@ class Sound {
     const menu = !s && (screen === 'login' || screen === 'camp');
     if (silent || !opt.effects) this.atmosphere.update();
     else if (menu) this.atmosphere.update(landscape(menuRealms.selected));
-    else this.atmosphere.update(s && surroundings(s, localPlayer(s), home?.weather));
+    else this.outdoors(s, home?.weather);
     if (silent) {
       if (this.plan) {
         this.score.update({});
@@ -113,6 +115,20 @@ class Sound {
       this.plan = key;
     }
     if (opt.music) this.score.warm(upcoming(s));
+  }
+  private outdoors(s: Snapshot | undefined, weather?: number) {
+    this.atmosphere.update(s && surroundings(s, localPlayer(s), weather));
+    if (s) this.thunder(s);
+  }
+  /** Roll after the lightning in the sky. The gap grows with its distance. */
+  private thunder(s: Snapshot) {
+    const p = localPlayer(s);
+    const weather = forecast(s, s.frontier && p ? siegeWeather(s.frontier, p) : []);
+    const strike = lightning(s.config.seed, s.tick, weather);
+    if (!strike || strike.at === this.struck) return;
+    this.struck = strike.at;
+    // A player who has just arrived or unmuted missed the flash.
+    if (s.tick - strike.at < 15) void this.atmosphere.thunder(strike.delay, 0.95 - strike.delay * 0.2);
   }
   priority() {
     const now = this.c.currentTime;
