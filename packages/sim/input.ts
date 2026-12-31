@@ -8,6 +8,7 @@ import { interactions } from './interactions';
 import { heldButtons, move } from './move';
 import { clockMember } from './party';
 import { inputSchema, type Input } from './schemas';
+import { technique } from './techniques';
 import { fire } from './weapons';
 
 // Steering and aim are continuous. Keep the original frame for a button change
@@ -143,7 +144,7 @@ export function readInput(a: Arena, m: Member) {
   }
   if (!p.connected) return;
   if (a.world.phase !== 'postmatch' && m.data.talkingTo == null && !(a.training && interact))
-    fire(a, m, frame);
+    fire(a, m, technique(a, m, frame));
   if (alive(m)) interactions(a, m, interact);
 }
 

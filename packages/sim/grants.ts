@@ -53,6 +53,8 @@ export interface Reward {
   /** Incremental credit since last bank, keyed by zero-based catalog ID. */
   weapons: Record<number, number>;
   defenses: Record<number, number>;
+  /** Mastery earned per weapon. Follows waves fought and not damage. Absent from older grants. */
+  practice?: Record<number, number>;
   kills: Record<number, number>;
   bosses: number[];
   secrets: number[];

@@ -189,7 +189,14 @@ golden('complete indoor siege', (record) => {
   });
   assert.equal(run.result.phase, 'victory');
   assert.ok(run.rewards.some((r) => r.bosses.includes(0)));
-  record(run.rewards, run.pockets);
+  // Practice was added to grants later. Without it every reward must match its earlier digest.
+  record(
+    run.rewards.map(({ practice, ...reward }) => {
+      assert.ok(Object.values(practice ?? {}).every((n) => n > 0 && n <= 100));
+      return reward;
+    }),
+    run.pockets,
+  );
 });
 
 for (const id of classes.keys()) golden('spells ' + id, (record) => spells(record, id));

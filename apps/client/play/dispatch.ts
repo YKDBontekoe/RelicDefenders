@@ -1,6 +1,6 @@
 import { FacilityId } from '../../../packages/content/facilities';
 import { sealSound } from './sound';
-import { indoorSiege } from '../../../packages/content';
+import { indoorSiege, masterySteps, techniques } from '../../../packages/content';
 import { type Player, type Snapshot } from '../../../packages/sim/types';
 import {
   back,
@@ -19,6 +19,7 @@ import {
   toast,
   wheelOpen,
   type Screen,
+  profile,
 } from '../store';
 import { settings, adjust, padActive, listening, type Binding } from '../settings';
 import { touchAim } from './touchControls';
@@ -265,6 +266,15 @@ const commands: Record<Command, (key: Binding, s: Snapshot) => void> = {
     snapGrid.value = !snapGrid.peek();
   },
   rotate: () => rotate(1),
+  technique(_key, s) {
+    const h = localPlayer(s)?.deck[localPlayer(s)!.active];
+    if (!h || h.techniques?.[h.weapon]) return;
+    // A refused press must not wait for the next frame, where another weapon may be in hand.
+    pressed.delete('technique');
+    const weapon = h.weapons[h.weapon];
+    const ready = Math.floor(((profile.peek()?.practice?.[weapon] ?? 0) / masterySteps[0].practice) * 100);
+    toast(`Clear waves with this weapon to learn ${techniques[weapon].name}. You are ${ready}% there.`);
+  },
   operation,
 };
 export function down(key: Binding) {
@@ -280,7 +290,7 @@ export function down(key: Binding) {
     (castKeys.includes(key) ||
       slotKeys.includes(key) ||
       heroKeys.includes(key) ||
-      ['fire', 'alt', 'aim', 'reload'].includes(key))
+      ['fire', 'alt', 'technique', 'aim', 'reload'].includes(key))
   )
     practicingUntil.value = s.tick + 114;
 

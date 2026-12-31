@@ -11,11 +11,19 @@ import {
   skillPoints,
   styleReward,
 } from '../../../../packages/progression';
-import { classes, defenses, elements, companionOf, weapons } from '../../../../packages/content';
+import {
+  classes,
+  companionOf,
+  defenses,
+  elements,
+  stepText,
+  techniques,
+  weapons,
+} from '../../../../packages/content';
 import { settings } from '../../settings';
 import { go, me } from '../../store';
 import { Art, Bar, Button, fmt } from '../common';
-import { levels, masteryProgress, progressGains, type Progress } from './progress';
+import { levels, masteryProgress, newSteps, progressGains, type Progress } from './progress';
 import './progress.css';
 
 function useReveal(animate: boolean) {
@@ -128,9 +136,22 @@ function Unlocks({ p, prior }: { p: Profile; prior: Profile }) {
       const effect = styleReward(skin);
       return effect ? [armorSkins[skin], effect] : [armorSkins[skin]];
     });
-  if (!awards.length && !earned.length && !cosmetics.length) return null;
+  const moves = newSteps(prior, p);
+  if (!awards.length && !earned.length && !cosmetics.length && !moves.length) return null;
   return (
     <div class="stack">
+      {moves.length > 0 && <h3>New mastery steps</h3>}
+      {moves.map(({ weapon, rank, name }) => (
+        <div class="row" key={weapon + '-' + rank}>
+          <Art sheet="techniques" n={weapon} size={44} />
+          <div>
+            <b class="honey">
+              {techniques[weapon].name} · {name}
+            </b>
+            <small>{stepText(weapon, rank)}</small>
+          </div>
+        </div>
+      ))}
       {awards.length > 0 && <h3>Achievements</h3>}
       {awards.map((id) => (
         <div class="row honey" key={id}>
@@ -169,7 +190,7 @@ export function Progression({ s, p, prior, xp, animate }: ProgressProps) {
   const deck = s.players.find((player) => player.id === p.id)?.deck ?? [];
   const gains = useMemo(() => prior && progressGains(prior, p), [p, prior]);
   const mastery = masteryProgress(prior ?? p, p);
-  const hasProgress = !!gains && (xp > 0 || gains.tools.length > 0);
+  const hasProgress = !!gains && (xp > 0 || gains.tools.length > 0 || gains.moves.length > 0);
   const { fraction, skip } = useReveal(hasProgress && animate && !settings.value.reducedMotion);
   return (
     <section class="rdXp">
@@ -192,6 +213,16 @@ export function Progression({ s, p, prior, xp, animate }: ProgressProps) {
         </Track>
       )}
       {!prior && <small>Starting progress unavailable. Current levels shown.</small>}
+      {!!gains?.moves.length && (
+        <>
+          <h3>Weapon mastery</h3>
+          {gains.moves.map(({ weapon, progress }) => (
+            <Track key={weapon} progress={progress} name={techniques[weapon].name} fraction={fraction}>
+              <Art sheet="techniques" n={weapon} />
+            </Track>
+          ))}
+        </>
+      )}
       {!!gains?.tools.length && (
         <>
           <h3>Weapon &amp; defense proficiency</h3>

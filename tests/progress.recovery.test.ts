@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Pool } from 'pg';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { weapons } from '../packages/content';
 import { GameStore } from '../packages/db';
 import { wireProfile } from '../packages/db/profiles';
 import { fence, lockPlayers, readProfile } from '../packages/db/storage';
@@ -76,13 +77,16 @@ void test(
     await store.act(id, 'eternal', randomUUID(), { type: 'options', salvage: 3 });
     const item = drop(before, { seed: 7 });
     const a = {
-      ...reward(before, { key: 'first', gold: 21, loot: [item], protectedId: item.id }),
+      ...reward(before, { key: 'first', gold: 21, practice: { 1: 20 }, loot: [item], protectedId: item.id }),
       contentRevision,
     };
-    const b = { ...reward(before, { key: 'second', gold: 37, loot: [] }), contentRevision };
+    const b = {
+      ...reward(before, { key: 'second', gold: 37, practice: { 1: 17, 3: 5 }, loot: [] }),
+      contentRevision,
+    };
     const record = { realm: before.realm, season: before.season, reward: a };
     await store.stageRewards([record, { ...record, reward: b }]);
-    await store.stageRewards([{ ...record, reward: { ...a, gold: 9999 } }]);
+    await store.stageRewards([{ ...record, reward: { ...a, gold: 9999, practice: { 1: 9999 } } }]);
     await audit(pool, {
       statement: "UPDATE pending_rewards SET reward=reward-'key'",
       error: /Inconsistent pending settlement/,
@@ -110,6 +114,11 @@ void test(
     assert.deepEqual(await store.pendingRewards(), []);
     const after = await store.profile(id, 'eternal');
     assert.equal(after.money.gold, before.money.gold + 58);
+    // This save is older than weapon practice. Both grants must land once and survive the reload.
+    assert.equal(before.practice, undefined);
+    const practice = weapons.map((_, id) => ({ 1: 37, 3: 5 })[id] ?? 0);
+    assert.deepEqual(after.practice, practice);
+    assert.deepEqual(wireProfile(after).practice, practice);
     assert.equal(after.records[0].contentRevision, contentRevision);
     assert.equal(
       (
@@ -132,6 +141,7 @@ void test(
     await queue.recover();
     assert.deepEqual(await store.pendingRewards(), []);
     assert.deepEqual((await store.profile(id, 'eternal')).items, after.items);
+    assert.deepEqual((await store.profile(id, 'eternal')).practice, practice);
     assert.equal((await pool.query('select * from checkpoints')).rowCount, 2);
     assert.equal((await pool.query('select * from drop_claims')).rowCount, 1);
     await audit(pool);
@@ -149,6 +159,7 @@ void test(
     await assert.rejects(store.settle(id, 'seasonal', invalid), /another season/);
     assert.equal((await store.pendingRewards()).length, 1);
     assert.equal((await store.profile(id, 'seasonal')).money.gold, seasonal.money.gold);
+    assert.equal(seasonal.practice, undefined, 'each realm trains its own weapons');
     await assert.rejects(store.rollover(seasonal.season, 'Next'), /Settle all seasonal rewards/);
     await t.test('archived timelines stay private and are loaded without modifying the save', async () => {
       const original = await store.profile(id, 'eternal');

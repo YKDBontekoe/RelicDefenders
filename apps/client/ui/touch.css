@@ -284,6 +284,12 @@
   right: calc(var(--button) * 1.3);
   top: 0;
 }
+.touchCombat [data-touch='technique'] {
+  right: calc(var(--button) * 2.35);
+  top: 0;
+  padding: 0;
+  overflow: hidden;
+}
 .touchCombat [data-touch='lock'] {
   right: calc(var(--button) * 2.35);
   bottom: calc(var(--button) * 1.4);
