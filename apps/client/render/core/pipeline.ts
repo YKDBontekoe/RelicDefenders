@@ -75,6 +75,7 @@ import {
 } from './sculpt';
 import { bloomSource, postSource, sceneSource, shadowSource, skySource } from './shaders';
 import { TILE_SIZE } from './texture';
+import type { Weather } from '../world/stormScene';
 import type { Paving } from './terrain-shader';
 import { surfaces, fetchStone, type AnimatedStone } from './model-bank';
 import { DetailQueue, trimModels, type DetailRecipe } from './details';
@@ -155,6 +156,8 @@ export interface Environment {
   bloom?: number;
   dialogue?: number;
   paving?: Paving;
+  /** Moving weather over a mission. Its rain wets the ground and its wind bends the leaves. */
+  weather?: Weather;
   /** Signed menu transition. Undefined keeps the game post-process unchanged. */
   slide?: number;
 }
@@ -869,6 +872,8 @@ function createLighting(engine: EngineContext, { camera, uniforms, globals }: Re
     if (e.sightlines) uniforms.set(e.sightlines, sightlinesOffset);
     else uniforms[sightlinesOffset] = 0;
     uniforms[sightlinesOffset + 1] = e.bloom ?? 1;
+    uniforms[sightlinesOffset + 2] = e.weather?.wet ?? 0;
+    uniforms[sightlinesOffset + 3] = e.weather?.gust ?? 0;
     updateUniformBuffer(engine, globals, uniforms);
   }
   return {

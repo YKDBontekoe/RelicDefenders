@@ -1,11 +1,13 @@
 import { frontierStyle, siegeNear } from '../world/siegeWeather';
 import { BattleSky } from '../world/battleSky';
+import { flashLight, StormFront, type Weather } from '../world/stormScene';
+import type { AssaultView } from '../../../../packages/sim/types';
 import type { Renderer, View } from './api';
 import type { RealmTarget } from './realms';
 import { Director } from './camera';
-import { makePipeline, DAY, type Environment } from './pipeline';
+import { makePipeline, DAY, type Environment, type Mood } from './pipeline';
 import { prefetchSurfaces } from './model-bank';
-import { CAMP, NIGHT, indoorStyles, regionStyle } from '../world/regions';
+import { CAMP, NIGHT, indoorStyles, regionStyle, type Region } from '../world/regions';
 import { showCamp, showWorld, showHero, showTitle } from './menus';
 import { MissionScene } from './mission';
 import { clamp } from './sculpt';
@@ -40,6 +42,28 @@ const landscapes = () => import('../world/realms/scenery');
 export function prefetch() {
   prefetchSurfaces();
   void landscapes().catch(() => {});
+}
+
+type Mission = Extract<View, { mode: 'mission' }>;
+/** Menus have no region, siege or weather of their own. */
+const nowhere: { style?: Region; siege?: AssaultView; mood?: Mood; weather?: Weather } = {};
+function place(view: Mission, camera: Director): { style: Region; siege?: AssaultView } {
+  const { map, frontier } = view.snapshot;
+  if (camera.layout.indoor) return { style: indoorStyles[map] };
+  if (!frontier) return { style: regionStyle(map, view.home) };
+  const siege = siegeNear(frontier, view.me, camera.eye);
+  return { style: frontierStyle(frontier, camera.eye, siege), siege };
+}
+/** The sky and the weather of the current mission, with their transitions. */
+class Air {
+  private readonly sky = new BattleSky();
+  private readonly front = new StormFront();
+  update(view: Mission, base: Mood, dt: number, flash: number, siege?: AssaultView) {
+    const mood = this.sky.update(base, view.snapshot, dt, siege);
+    if (view.overhead) return { mood };
+    const weather = this.front.update(view.snapshot, dt, siege);
+    return { mood: flashLight(mood, weather, flash), weather };
+  }
 }
 
 /** One WebGPU surface shared by the lobby, inspection turntable and live arena. */
@@ -86,7 +110,7 @@ export function bindRenderer(
   let targets: RealmTarget[] = [];
   const touch = matchMedia('(any-pointer: coarse)');
   const camera = new Director();
-  const sky = new BattleSky();
+  const air = new Air();
   let inMission = false,
     loading = false;
   let last = clock(),
@@ -120,21 +144,14 @@ export function bindRenderer(
       low,
       multisample,
     );
-    const world = view.mode === 'mission' ? view.snapshot.frontier : undefined;
-    const siege = world && view.mode === 'mission' ? siegeNear(world, view.me, camera.eye) : undefined;
-    const style =
-      view.mode === 'mission'
-        ? camera.layout.indoor
-          ? indoorStyles[view.snapshot.map]
-          : world
-            ? frontierStyle(world, camera.eye, siege)
-            : regionStyle(view.snapshot.map, view.home)
-        : undefined;
+    const { style, siege } = view.mode === 'mission' ? place(view, camera) : nowhere;
     if (view.mode === 'mission' && !game.prepare(stage, view, camera, style!, low)) {
       loading = true;
       return false;
     }
-    const mood = view.mode === 'mission' ? sky.update(style!.mood, view.snapshot, dt, siege) : undefined;
+    const flash = view.reducedMotion ? 0 : clamp(view.screenFlash ?? 1);
+    const { mood, weather } =
+      view.mode === 'mission' ? air.update(view, style!.mood, dt, flash, siege) : nowhere;
     const focus =
       menu && view.mode !== 'world'
         ? Math.hypot(camera.eye[0], camera.eye[2])
@@ -150,7 +167,8 @@ export function bindRenderer(
       focus,
       dialogue: camera.dialogueBlend,
       still: view.reducedMotion,
-      flash: view.reducedMotion ? 0 : clamp(view.screenFlash ?? 1),
+      flash,
+      weather,
       bloom: clamp(view.bloom ?? 1),
       gpuFrameMs: stage.engine.gpuFrameTimeMs,
       touch: touch.matches,

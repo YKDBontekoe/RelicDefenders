@@ -3,6 +3,7 @@ import { biomeAt, shore, terrainSeed } from '../../../packages/content/frontier/
 import { cores } from '../../../packages/content/frontier/rules';
 import { siegeRules, type Risk } from '../../../packages/content/frontier/siege';
 import type { FrontierView, Player, Snapshot } from '../../../packages/sim/types';
+import { forecast } from '../render/world/stormFront';
 import type { Cue } from './audioEffects';
 
 /** Looped stereo recordings, one per kind of place. */
@@ -105,7 +106,7 @@ export function landscape(realm: number) {
 }
 
 /** Weather follows a siege for its defenders and for everyone near the castle, as in the sky. */
-function siegeWeather(world: FrontierView, p: Player): readonly Risk[] {
+export function siegeWeather(world: FrontierView, p: Player): readonly Risk[] {
   const siege =
     world.assaults.find((b) => b.participants.some((d) => d.id === p.id)) ??
     world.assaults.find((b) => {
@@ -140,8 +141,12 @@ function place(s: Snapshot, listener: Player | undefined, weather: number) {
   const known = regions[s.map];
   if (!known) return undefined;
   const result = at(known, 0.75);
+  const { fall, front } = forecast(s);
+  // Steps of a tenth, so an approaching storm changes the mix only a few times.
+  const rain = fall === 'rain' ? Math.round(front * 7) / 10 : 0;
+  if (rain > 0) result.beds.rain = rain;
   // It always rains at the mill.
-  if (s.map === RegionId.BrasswaterMill) result.beds.rain = 0.35;
+  if (s.map === RegionId.BrasswaterMill) result.beds.rain = Math.max(0.35, rain);
   return result;
 }
 

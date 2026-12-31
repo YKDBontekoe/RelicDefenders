@@ -319,7 +319,7 @@
     },
     {
       "path": "apps/client/render/core/index.ts",
-      "sha256": "1c4d0368892170a09f62da8ba3008cf4c603d480e052d480459f004210793a63"
+      "sha256": "63bfc72d2323f1545954b4a62cbeeda7294a6a24a906dd931f9535f967258a70"
     },
     {
       "path": "apps/client/render/core/indicators.ts",
@@ -335,7 +335,7 @@
     },
     {
       "path": "apps/client/render/core/mission.ts",
-      "sha256": "c07cbdf8e5522ebfbdc9fdfef7aba493435366195f5e969c649355a7b066a3e7"
+      "sha256": "c4c8e9c4d6351668eaccc7f39c942f08b48787eb1c5c4dd26278a7cad4071cce"
     },
     {
       "path": "apps/client/render/core/model-bank.ts",
@@ -343,7 +343,7 @@
     },
     {
       "path": "apps/client/render/core/pipeline.ts",
-      "sha256": "1eb50e5acec732b73a4a01f8a24dcde64450ffc2a117b9156bcf24315923e6be"
+      "sha256": "945c2d3f3a1c7565f9f9735834a915ce0e072fe894b783b97b07b4c87fc6f1c7"
     },
     {
       "path": "apps/client/render/core/realms.ts",
@@ -379,7 +379,7 @@
     },
     {
       "path": "apps/client/render/core/shaders.ts",
-      "sha256": "e9e3a34dcef1398497fb780fcab130f5a764107453c66e240a9a198ccb1038f6"
+      "sha256": "c6c5ff0e206ebe7965762b08c52c00fba50d36cf16848d910ab001de14b91bfc"
     },
     {
       "path": "apps/client/render/core/showcase.ts",
@@ -475,7 +475,7 @@
     },
     {
       "path": "apps/client/render/world/battleSky.ts",
-      "sha256": "52b1f741e59cb7db191a141d8db34b9ce60a9bd3d8dcb0a6385025c24b72b45d"
+      "sha256": "66d811ae8495d75dc634fbe1cb45c91e78d2d7f4b5d6e9edb848aa49b0db63a9"
     },
     {
       "path": "apps/client/render/world/cartography.ts",
@@ -840,6 +840,14 @@
     {
       "path": "apps/client/render/world/square.ts",
       "sha256": "4205fc031c740788beddf058daccf887698805412e63db4491d44658ea8ad7cc"
+    },
+    {
+      "path": "apps/client/render/world/stormFront.ts",
+      "sha256": "c228c7521b94912f3f70c31648dd825b95677c5d811893968ea0700de83c191d"
+    },
+    {
+      "path": "apps/client/render/world/stormScene.ts",
+      "sha256": "a015861184e7d4b3286a1a5267b2cc7fb98b3a71f222a4ad574ce052d9bc1f95"
     },
     {
       "path": "apps/client/render/world/terraces.ts",

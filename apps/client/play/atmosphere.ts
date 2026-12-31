@@ -126,6 +126,12 @@ export class Atmosphere {
     for (const id of this.clips.keys())
       if (!calls.includes(id.slice(0, id.lastIndexOf('-')) as Call)) this.clips.delete(id);
     const id = `${name}-${take}`;
+    const sound = await this.clip(id);
+    if (!sound || !this.plan.calls.includes(name)) return;
+    this.play(sound, 0.45 + Math.random() * 0.55);
+  }
+
+  private clip(id: string) {
     let clip = this.clips.get(id);
     if (!clip) {
       clip = this.load('calls/' + id).catch(() => {
@@ -134,15 +140,25 @@ export class Atmosphere {
       });
       this.clips.set(id, clip);
     }
-    const sound = await clip;
-    if (!sound || !this.plan.calls.includes(name)) return;
+    return clip;
+  }
+
+  /** Answer lightning after `delay` seconds. Unlike the distant calls it also sounds during a fight. */
+  async thunder(delay: number, volume: number) {
+    const due = this.context.currentTime + delay;
+    const sound = await this.clip(`thunder-${Math.floor(Math.random() * takes.thunder)}`);
+    const late = this.context.currentTime - due;
+    if (sound && late < 1.5) this.play(sound, volume, Math.max(due, this.context.currentTime));
+  }
+
+  private play(sound: AudioBuffer, volume: number, at = 0) {
     const c = this.context;
     const source = c.createBufferSource(),
       level = c.createGain(),
       side = c.createStereoPanner();
     source.buffer = sound;
     source.playbackRate.value = 0.94 + Math.random() * 0.12;
-    level.gain.value = 0.45 + Math.random() * 0.55;
+    level.gain.value = volume;
     side.pan.value = Math.random() * 1.7 - 0.85;
     source.connect(level).connect(side).connect(this.into);
     source.onended = () => {
@@ -150,6 +166,6 @@ export class Atmosphere {
       level.disconnect();
       side.disconnect();
     };
-    source.start();
+    source.start(at);
   }
 }
