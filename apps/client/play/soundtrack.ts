@@ -1,5 +1,6 @@
 import type { Snapshot } from '../../../packages/sim/types';
 import { bar, seconds, type Piece } from './scoreClock';
+import { soundFile } from './soundFile';
 export type Layer = Piece | 'breeze' | 'fire';
 type Mix = Partial<Record<Layer, number>>;
 
@@ -98,7 +99,7 @@ export class Ensemble {
     for (const key of layers) {
       if (this.warmed.has(key) || this.active.has(key)) continue;
       this.warmed.add(key);
-      fetch(`/audio/${key}.mp3`, { signal: AbortSignal.timeout(20000) })
+      fetch(soundFile(`audio/${key}.mp3`), { signal: AbortSignal.timeout(20000) })
         .then((r) => r.arrayBuffer())
         .catch(() => this.warmed.delete(key));
     }
@@ -152,7 +153,7 @@ export class Ensemble {
   }
   private async begin(key: Layer) {
     const c = this.context;
-    const response = await fetch(`/audio/${key}.mp3`, { signal: AbortSignal.timeout(20000) });
+    const response = await fetch(soundFile(`audio/${key}.mp3`), { signal: AbortSignal.timeout(20000) });
     if (!response.ok) throw Error('Missing audio');
     const data = await response.arrayBuffer();
     if (!this.desired[key]) return;

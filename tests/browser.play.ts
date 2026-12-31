@@ -7,7 +7,9 @@ const press = (s: string) => p.keyboard.press(s);
 const audio = new Set<string>();
 p.on('response', (response) => {
   const url = new URL(response.url());
-  if (url.pathname.startsWith('/audio/') && response.ok()) audio.add(url.pathname.split('/').at(-1)!);
+  // Built files carry a content hash between the name and the extension.
+  const name = /^(?:\/assets)?\/audio\/(\w+)\.(?:[\w-]+\.)?mp3$/.exec(url.pathname)?.[1];
+  if (name && response.ok()) audio.add(name);
 });
 declare global {
   interface Window {
@@ -126,7 +128,7 @@ try {
   const loaded = [...audio].sort();
   console.log('Loaded audio', loaded, 'muted RMS', quiet);
   for (const expected of ['fire', 'hearth', 'breeze', 'region0', 'region0-battle'])
-    assert.ok(audio.has(expected + '.mp3'), expected + ' should play in this journey');
+    assert.ok(audio.has(expected), expected + ' should play in this journey');
   assert.deepEqual(faults, []);
   console.log(
     'Hero recruitment, skill path, swaps, two tower choices, pointer lock, attack, ability, reload, captions and audio verified.',

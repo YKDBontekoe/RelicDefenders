@@ -42,7 +42,7 @@ NODE_EXTRA_CA_CERTS="$PWD/.data/hosted-ca.crt" TEST_ORIGIN=https://localhost:484
 4. Save the original session secret in the operator’s secret manager. Changing credentials in the environment does not alter passwords already stored in existing PostgreSQL and Grafana volumes. Rotate those credentials in the relevant services before replacing a stored value.
 5. Give each release a unique `RELIC_TAG`. Preserve the source revision, lockfile, both image IDs, migration files and recovery scripts for every supported release. Run `infra/ops.sh verify` after startup. It compares the release manifest in both images against the game content revision and protocol, downloads the static files internally and checks their sizes, hashes and cache policy.
 
-The gateway serves immutable versioned chunks under `/assets/`. Other resources, including `/release-manifest.json` and the page itself, are revalidated. At [room admission](../apps/server/routes/game.ts) the server checks the protocol and gameplay content revision. Use the manifest check above to catch mismatched static files.
+The gateway serves immutable versioned chunks and sounds under `/assets/`. Other resources, including `/release-manifest.json` and the page itself, are revalidated. At [room admission](../apps/server/routes/game.ts) the server checks the protocol and gameplay content revision. Use the manifest check above to catch mismatched static files.
 
 ### Check availability
 

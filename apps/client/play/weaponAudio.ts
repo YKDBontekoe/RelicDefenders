@@ -14,7 +14,7 @@ export interface SoundEvent {
   delay?: number;
   windup?: boolean;
 }
-/** A cast that is still unpacking after this many seconds is dropped instead of arriving late. */
+/** A cast or defense that is still unpacking after this many seconds is dropped instead of arriving late. */
 const patience = 0.12;
 const capacity = [7, 14, 20, 24] as const;
 

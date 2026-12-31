@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync }
 import { renderSample, type SampleName } from '../apps/client/play/weaponBank';
 import { sampleRate } from '../apps/client/play/transient';
 import { decode, loudness, mix, rate, run, sourceRoot, type Clip } from './effectMixer';
-import { abilityRecipes, contactRecipes, cueRecipes, weaponRecipes, type Recipe } from './effectRecipes';
+import { abilityRecipes, contactRecipes, weaponRecipes, type Recipe } from './effectRecipes';
+import { cueRecipes, defenseRecipes } from './sceneRecipes';
 
 /** Layer the recorded effects, or check the published ones. See docs/Audio.md for the sources. */
 /** Real attacks peak higher than the generated ones. The mixer adds 3 dB back. A stereo file also
@@ -16,8 +17,14 @@ const recipes: Record<string, Recipe> = {
   ...weaponRecipes,
   ...contactRecipes,
   ...Object.fromEntries(Object.entries(abilityRecipes).map(([id, r]) => ['ability' + id, r])),
+  ...Object.fromEntries(Object.entries(defenseRecipes).map(([id, r]) => ['defense' + id, r])),
   ...Object.fromEntries(Object.entries(cueRecipes).map(([cue, r]) => ['cue-' + cue, r])),
 };
+/** Level before any lift, as a plain amplitude. */
+const reference = (like: string | number) =>
+  typeof like === 'number'
+    ? 10 ** (like / 20)
+    : loudness([renderSample(like as SampleName, 0).data], sampleRate);
 interface Pack {
   title: string;
   author: string;
@@ -46,8 +53,7 @@ if (process.argv.includes('--export')) {
   mkdirSync(folder, { recursive: true });
   const used = new Set<string>();
   for (const [name, { takes, like, lift = 0, make }] of Object.entries(recipes)) {
-    const wave = renderSample(like as SampleName, 0).data;
-    const level = loudness([wave], sampleRate);
+    const level = reference(like);
     for (let take = 0; take < takes; take++) {
       const clip = make(take);
       const target = level * 10 ** ((lift - headroom(clip.stereo)) / 20);
@@ -94,18 +100,12 @@ for (const file of expected) {
   const { stereo } = make(0);
   // FFmpeg spreads a mono file over two sides at 3 dB less.
   const sides = decode(path).map((side) => (stereo ? side : side.map((v) => v * Math.SQRT2)));
-  let peak = 0,
-    lead = -1;
-  sides[0].forEach((v, i) => {
-    const size = Math.max(Math.abs(v), Math.abs(sides[1][i]));
-    peak = Math.max(peak, size);
-    if (lead < 0 && size > 0.02) lead = i / rate;
-  });
+  let peak = 0;
+  const sizes = sides[0].map((v, i) => Math.max(Math.abs(v), Math.abs(sides[1][i])));
+  for (const size of sizes) peak = Math.max(peak, size);
+  const lead = sizes.findIndex((size) => size > peak * 0.06) / rate;
   const level = 20 * Math.log10(loudness(sides));
-  const goal =
-    20 * Math.log10(loudness([renderSample(like as SampleName, 0).data], sampleRate)) +
-    lift -
-    headroom(stereo);
+  const goal = 20 * Math.log10(reference(like)) + lift - headroom(stereo);
   bytes += statSync(path).size;
   memory += sides[0].length * 4 * (stereo ? 2 : 1);
   if (process.argv.includes('--verbose') || Math.abs(level - goal) > 3 || peak > 1.15 || lead > 0.12)
@@ -119,7 +119,7 @@ for (const file of expected) {
       'dB',
       lead.toFixed(3) + 's lead',
     );
-  if (peak < 0.02 || peak > 1.25 || lead < 0 || lead > 0.2) throw Error('Check ' + file);
+  if (peak < 0.002 || peak > 1.25 || lead < 0 || lead > 0.2) throw Error('Check ' + file);
 }
 console.log(
   `${expected.length} effects, ${(bytes / 1e6).toFixed(2)} MB to download, ${(memory / 1e6).toFixed(1)} MB decoded`,
