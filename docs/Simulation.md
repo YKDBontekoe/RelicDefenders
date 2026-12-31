@@ -21,10 +21,10 @@ The [shared wave plan](../packages/content/assault.ts) powers the mission briefi
 
 | Difficulty     | Count | Troop HP | Troop damage | Extra troops per pack | Heartstone HP |
 | -------------- | ----: | -------: | -----------: | --------------------: | ------------: |
-| Normal         |    3× |    0.43× |        0.42× |                     0 |          100% |
-| Hard           | 3.55× |    0.56× |        0.51× |                     1 |           90% |
-| Nightmare      |  4.2× |    0.71× |        0.61× |                     2 |           80% |
-| Inferno        |  4.9× |    0.90× |        0.72× |                     3 |           70% |
+| Normal         |    3× |    0.50× |        0.48× |                     0 |          100% |
+| Hard           | 3.55× |    0.74× |        0.62× |                     2 |           90% |
+| Nightmare      |  4.2× |    0.94× |        0.73× |                     3 |           80% |
+| Inferno        |  4.9× |    1.07× |        0.80× |                     4 |           70% |
 | Chaos          | 5.75× |    1.14× |        0.83× |                     4 |           60% |
 | Apocalypse     |  6.5× |    1.40× |        0.94× |                     4 |           50% |
 | Numbered Rifts |  7.5× |    1.70× |        1.05× |                     5 |           45% |

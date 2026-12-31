@@ -47,6 +47,10 @@ A mission can now drop a [defense core](Simulation.md#defense-cores). Compared w
 
 Every rank now sends [more troops](Balance.md#bigger-waves) in larger packs. The same 21 mission, Campaign and Indoor siege traces as in the first denser waves changed, because their forecasts and counts differ. No combat, class, enemy or progression trace moved. The protocol 8, protocol 9 and effects lists record new digests for those 21.
 
+## Harder Normal to Inferno
+
+Troops have [more health and damage](Balance.md#harder-normal-to-inferno) on the first four ranks. The same 21 mission, Campaign and Indoor siege traces changed, because every one of them starts on Normal with troops on the field. Forecasts, counts and pack sizes on Normal are unchanged. No combat, class, enemy or progression trace moved. The protocol 8, protocol 9 and effects lists record new digests for those 21.
+
 ## Protocol 10 Expedition journey
 
 Expeditions now send a [journey](Replication.md#protocol-10-expedition-journey) in place of two route fields that every mode carried empty. The test puts those empty fields back before hashing. With that projection every earlier digest still matches except the Expedition opening, whose digest is recorded anew. No other mode changed a frame.
