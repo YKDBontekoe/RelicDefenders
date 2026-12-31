@@ -19,7 +19,7 @@ import { type Arena, type EnemyState, type Member, type Structure, at, close, in
 import { validateOperation } from './build';
 import { direction, dist2, plus } from './move';
 import { spawn } from './spawn';
-import { assault, rank } from '../content/assault';
+import { rank } from '../content/assault';
 import { EnemyId } from '../content/ids';
 import type { CoreGrant } from './grants';
 
@@ -124,8 +124,10 @@ const canFind = (a: Arena, m: Member) =>
 export function rollCore(a: Arena, m: Member, e: EnemyState, where: () => Point) {
   if (!canFind(a, m)) return;
   const { boss, elite, id } = e.view;
+  // A horde holds more elites, so each of its troops carries a smaller share of the usual finds.
+  const share = Math.min(1, e.credit * rank(a.config.difficulty).count);
   const chance =
-    boss >= 0 ? rules.boss : a.world.carrier === id ? rules.carrier : elite ? rules.eliteDrop : 0;
+    boss >= 0 ? rules.boss : a.world.carrier === id ? rules.carrier : elite ? rules.eliteDrop * share : 0;
   if (chance && a.streams.core('foe', m.view.id, e.serial) / 2 ** 32 < chance)
     dropCore(a, m, e.serial, where());
 }
@@ -231,7 +233,7 @@ export function openRifts(a: Arena) {
     const path = a.scene.lanes[lane];
     const near = path.reduce((x, y) => (gapTo(y, tower) < gapTo(x, tower) ? y : x));
     const pack = core.grade + (core.grade > 1 ? rules.riftExtra : 0);
-    for (let i = 0; i < pack && a.foes.length < assault.maxActive; i++) {
+    for (let i = 0; i < pack && a.foes.length < a.maxActive; i++) {
       const angle = toward(tower, near) + (i - (pack - 1) / 2) * 0.35;
       const where = a.nav.nearest(plus(tower, direction(angle), rules.riftGap));
       where.y = a.nav.height(where.x, where.z);

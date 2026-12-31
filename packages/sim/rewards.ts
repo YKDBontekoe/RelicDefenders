@@ -14,7 +14,7 @@ import {
 export { crownShards };
 import { clearPrompt } from './cues';
 import { feedCores, rollCore, rollUnique, rollWaveCore, shatterCore, surviveWave, takeCore } from './cores';
-import { assault } from '../content/assault';
+import { assault, horde } from '../content/assault';
 import { ModifierId } from '../content/ids';
 import {
   at,
@@ -317,6 +317,7 @@ function creditMissionKill(a: Arena, e: EnemyState, attacker: Attack) {
   const worth = boss ? 42 : foe.elite ? 5 : 1;
   // Preserve a modest co-op bonus while offsetting extra spawns in larger parties.
   const share = boss ? 1 : Math.pow(1 + assault.additionalSeat * (a.playersAtStart - 1), -0.72) * e.credit;
+  const crowd = !boss && a.surge ? horde.xp : 1;
   const mana = ((boss ? 40 : foe.elite ? 11 : 4) / group) * (a.has(ModifierId.Drought) ? 0.7 : 1);
   if (!a.activity.rules.weaponsOnly) a.fx('mana', at(foe, 0.7), 0.4, 11, { to: at(caster.view, 0.9) });
   for (const m of a.members.values()) {
@@ -324,7 +325,7 @@ function creditMissionKill(a: Arena, e: EnemyState, attacker: Attack) {
     if (!a.activity.rules.weaponsOnly) {
       grantMana(m, mana, e.credit);
     }
-    m.earn.xp += worth * share * (1 + Math.min(3, a.config.difficulty * 0.22));
+    m.earn.xp += worth * share * crowd * (1 + Math.min(3, a.config.difficulty * 0.22));
     m.earn.gold += killGold * modifiers(m).gold;
     m.earned = true;
     if (boss) {

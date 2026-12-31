@@ -1,3 +1,4 @@
+import { wavePlan } from '../../packages/content/assault';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { classes, ClassId, daily, ModeId, modes } from '../../packages/content';
 import { receive, rollItem, setEquipment, slots, toLoadout } from '../../packages/progression';
@@ -9,6 +10,8 @@ import { config, driver, play } from '../sim.fixture';
 export const output = '.artifacts/economy';
 
 export interface Wave {
+  /** Reward share of each troop, below one in a horde. */
+  worth: number;
   normal: number;
   elites: number;
   bosses: number;
@@ -101,6 +104,7 @@ function sample(spec: Scenario, rev: string): Trace {
   const waves: Wave[] = [];
   const wave = (n: number) =>
     (waves[n - 1] ??= {
+      worth: 1,
       normal: 0,
       elites: 0,
       bosses: 0,
@@ -123,6 +127,7 @@ function sample(spec: Scenario, rev: string): Trace {
       return;
     }
     const row = wave(s.wave);
+    row.worth = wavePlan(activity, s.map, s.wave, difficulty, size).worth;
     if (s.wave !== previousWave) {
       start = s.tick - 4;
       previousWave = s.wave;

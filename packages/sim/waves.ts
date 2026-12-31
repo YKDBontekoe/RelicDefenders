@@ -20,7 +20,7 @@ import {
   undecided,
 } from './route';
 import { settleStop } from './stops';
-import { assault, rank, wavePlan } from '../content/assault';
+import { assault, horde, hordeRank, hordeWave, rank, wavePlan } from '../content/assault';
 import { troops } from './density';
 
 const forecastSize = 1 + Math.max(...enemies.map((entry) => entry.kind));
@@ -77,17 +77,18 @@ export function prepare(a: Arena) {
   );
   // Fifteen raid waves share one time budget. Release the same packs
   // a little closer together to allow for their march from the new passes.
-  const { count, dispatch } = wavePlan(a.mode, w.map, w.wave, a.config.difficulty, size);
+  const { count, dispatch, worth } = wavePlan(a.mode, w.map, w.wave, a.config.difficulty, size);
+  const surging = hordeWave(a.mode, w.wave, w.waves);
+  a.surge = surging ? Math.round((dispatch - horde.dispatch) * HZ) : 0;
+  a.troop = surging ? hordeRank(a.config.difficulty, worth) : rank(a.config.difficulty);
+  a.maxActive = surging ? horde.maxActive : assault.maxActive;
   w.forecast = Array(forecastSize).fill(0);
-  const list = troops(a, {
-    size,
-    gates: scene.gates,
-    roster,
-    formation,
-    dispatch,
-    count,
-    rand,
-  });
+  const march = { size, gates: scene.gates, roster, formation, rand };
+  const vanguard = surging ? Math.round(count * horde.vanguard) : count;
+  const list = troops(a, { ...march, dispatch: dispatch - (surging ? horde.dispatch : 0), count: vanguard });
+  if (surging)
+    for (const troop of troops(a, { ...march, dispatch: horde.dispatch, count: count - vanguard }))
+      list.push({ ...troop, due: troop.due + a.surge });
   appendBosses(a, list, scene.gates, dispatch);
   a.queue = list.sort((x, y) => x.due - y.due);
   w.toSpawn = list.length;
@@ -136,6 +137,7 @@ function start(a: Arena) {
   a.announce(
     'Wave ' +
       w.wave +
+      (a.surge ? ' · Horde incoming' : '') +
       (w.bossCount ? ' · Boss incoming' : '') +
       (a.modifier >= 0 ? ' · ' + modifiers[a.modifier].name : ''),
   );
@@ -194,14 +196,11 @@ function showResults(a: Arena) {
 export function spawnWave(a: Arena) {
   a.waveTime++;
   a.battleTime++;
+  if (a.surge && a.waveTime === a.surge) a.announce('The horde breaks in!');
   a.peakParty = Math.max(a.peakParty, playerCount(a));
   const w = a.world;
   if (w.bossIntro > 0) w.bossIntro--;
-  while (
-    a.queue.length &&
-    a.queue[0].due <= a.waveTime &&
-    a.foes.length < assault.maxActive - assault.reserves
-  ) {
+  while (a.queue.length && a.queue[0].due <= a.waveTime && a.foes.length < a.maxActive - assault.reserves) {
     const event = a.queue.shift()!;
     const foe = spawn(
       a,
@@ -212,7 +211,7 @@ export function spawnWave(a: Arena) {
       undefined,
       false,
       !!event.echo,
-      event.boss < 0 ? rank(a.config.difficulty) : undefined,
+      event.boss < 0 ? a.troop : undefined,
     );
     if (event.carrier) {
       w.carrier = foe.view.id;
@@ -335,7 +334,9 @@ export function resolveWave(a: Arena) {
     a.announce(
       drafting
         ? (warband ? 'Warband broken' : 'Boss defeated') + ' · Choose a boon'
-        : 'Wave cleared · Prepare your defenses',
+        : a.surge
+          ? 'Horde defeated · Double XP earned'
+          : 'Wave cleared · Prepare your defenses',
     );
   }
   w.phase = 'prep';

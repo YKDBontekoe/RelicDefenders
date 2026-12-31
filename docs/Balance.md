@@ -159,6 +159,33 @@ XP only drops where battles are lost. The Normal class cell is the Guard plan wi
 
 A careful solo Expedition at level 30 won 12, 11, 8 and 6 of 12 from Normal to Inferno, against 12, 11, 9 and 6. Hunts at each region's level won 85 of 120 against 84. Campaign won 59 of 60 in both builds. Rift hunters are built from troop health, so their bonus was lowered to keep the risk of charging a core about the same.
 
+## Horde waves
+
+Every third wave ends with over 300 weaker enemies on the field at once. A horde that would meet a boss comes one wave earlier. The [balance script](../tests/hordes.balance.ts) played both builds on 31 December 2026 with level-scaled heroes, no gear and no cores. XP, items and Heartstone health are means, so lost battles lower them.
+
+| Battle                   | Difficulty | Hero level | Wins           | Most alive | Final Heartstone | XP             | Items    |
+| ------------------------ | ---------- | ---------: | -------------- | ---------- | ---------------- | -------------- | -------- |
+| Emberfall, Engineer      | Normal     |          1 | 16 to 16 of 16 | 38 to 311  | 100% to 100%     | 569 to 640     | 20 to 20 |
+| Emberfall, Engineer      | Hard       |         20 | 16 to 16 of 16 | 48 to 310  | 100% to 100%     | 755 to 861     | 24 to 24 |
+| Emberfall, Engineer      | Nightmare  |         40 | 16 to 16 of 16 | 59 to 309  | 99% to 99%       | 973 to 1,118   | 28 to 28 |
+| Emberfall, Engineer      | Inferno    |         55 | 16 to 16 of 16 | 67 to 317  | 94% to 94%       | 1,224 to 1,414 | 34 to 34 |
+| Emberfall, Engineer      | Chaos      |         70 | 15 to 15 of 16 | 83 to 320  | 88% to 89%       | 1,540 to 1,796 | 35 to 35 |
+| Emberfall, Engineer      | Apocalypse |         85 | 13 to 13 of 32 | 93 to 320  | 42% to 45%       | 936 to 1,088   | 15 to 15 |
+| Emberfall, other classes | Normal     |          1 | 47 to 46 of 60 | 53 to 385  | –                | –              | –        |
+| Emberfall, other classes | Nightmare  |         40 | 20 to 22 of 60 | 65 to 391  | –                | –              | –        |
+| Fifth region, Engineer   | Normal     |         60 | 8 to 8 of 8    | 51 to 372  | 88% to 88%       | 657 to 780     | 28 to 28 |
+| Fifth region, Engineer   | Inferno    |         60 | 8 to 8 of 8    | 84 to 377  | 41% to 41%       | 1,405 to 1,739 | 46 to 46 |
+| Expedition, Engineer     | Normal     |         30 | 24 to 21 of 24 | 66 to 394  | 95% to 98%       | 860 to 1,052   | 56 to 51 |
+| Expedition, Engineer     | Nightmare  |         30 | 15 to 17 of 24 | 98 to 400  | 90% to 96%       | 1,305 to 1,827 | 70 to 73 |
+| Survival to wave 7       | Normal     |         20 | 16 to 16 of 16 | 67 to 376  | –                | 364 to 449     | 25 to 26 |
+| Survival to wave 7       | Nightmare  |         60 | 2 to 4 of 16   | 168 to 374 | –                | 80 to 201      | 4 to 9   |
+
+On Normal the Reaper won 5 of 12 battles instead of 8, while the Vanguard and the Alchemist won more. The Normal Expedition lost three more of 24. Such differences are close to the noise of these samples, and the script does not dodge.
+
+Every kill in a horde wave pays twice its XP share, bosses excepted. A won five-wave Campaign pays 12% more XP on Normal, 14 to 16% more up to Inferno and 17% more on Chaos. Gold and items stay the same, and battles last about as long as before. The [estimated hours](#skill-point-pacing) to level 100 fall by 11 to 14%.
+
+An eight-seat Raid peaked at 400 enemies. Before the vanguard was added, its 99th percentile server tick took 2.2 ms on Normal and 3.2 ms on Apocalypse, no more than without hordes. No phone or real GPU was measured. Eight-seat Raids were not checked for win rates beyond one scripted victory.
+
 ## Skill point pacing
 
 Before this change a hero earned 105 points by level 100 and then stopped. A full tree cost 1,068, so nobody could complete it, and a keystone worth about four ordinary skills cost only two points. Keystones now cost four and a full tree costs 1,248. Points come from these sources.
@@ -170,17 +197,17 @@ Before this change a hero earned 105 points by level 100 and then stopped. A ful
 | Prestige        | 10 per rank for that hero                                                |
 | Account mastery | 2 per rank (2,500 XP) for heroes that have reached level 100 or prestige |
 
-The hours below are estimates. On 30 December 2026 the [pacing driver](../tests/skills.pacing.ts) measured XP and combat time in three solo Engineer wins per rank on Emberfall Keep (seeds 256, 42 and 1789 at levels 85, 50 and 55) on Linux x64 and Node 24.24.0. It adds an assumed 60 seconds between runs and extrapolates the rate to a single hero without prestige. All three Apocalypse runs were lost, so that rank has no estimate. Hero paths are the 21 paths that always affect the hero, without weapon, ability and defense paths.
+The hours below are estimates. On 31 December 2026, with [horde waves](#horde-waves), the [pacing driver](../tests/skills.pacing.ts) measured XP and combat time in three solo Engineer wins per rank on Emberfall Keep (seeds 256, 42 and 1789 at levels 85, 50 and 55) on Linux x64 and Node 24.24.0. It adds an assumed 60 seconds between runs and extrapolates the rate to a single hero without prestige. Two of three Apocalypse runs were lost, so that rank has no estimate. Hero paths are the 21 paths that always affect the hero, without weapon, ability and defense paths.
 
 | Difficulty | XP per hour | Level 100 | Hero paths | Full tree |
 | ---------- | ----------: | --------: | ---------: | --------: |
-| Normal     |       2,810 |    38.1 h |     97.2 h |   537.7 h |
-| Hard       |       3,775 |    28.3 h |     72.4 h |   400.1 h |
-| Nightmare  |       4,845 |    22.1 h |     56.4 h |   311.8 h |
-| Inferno    |       6,090 |    17.6 h |     44.9 h |   248.1 h |
-| Chaos      |       7,886 |    13.6 h |     34.6 h |   191.6 h |
+| Normal     |       3,175 |    33.7 h |     86.0 h |   475.8 h |
+| Hard       |       4,227 |    25.3 h |     64.6 h |   357.3 h |
+| Nightmare  |       5,514 |    19.4 h |     49.5 h |   274.0 h |
+| Inferno    |       6,888 |    15.5 h |     39.7 h |   219.3 h |
+| Chaos      |       9,257 |    11.6 h |     29.5 h |   163.2 h |
 
-The time to level 100 is unchanged. Extra points past level 100 mostly help in high Rifts. A one-off check gave a level 100 Engineer with starter gear 125 points, all hero paths or a full tree on the same three seeds. All three builds won every run from Chaos through Rift 10. At Rift 15 and Rift 20 the 125-point build won two of three, while the larger builds won all of them with the Heartstone undamaged. Other classes, party play and geared heroes were not measured. Reproduce the pacing table with `node --import tsx tests/skills.pacing.ts`.
+The skill point change left the time to level 100 alone. Without horde waves it was 37.9, 28.9, 22.1, 17.8 and 13.5 hours. Extra points past level 100 mostly help in high Rifts. A one-off check gave a level 100 Engineer with starter gear 125 points, all hero paths or a full tree on the same three seeds. All three builds won every run from Chaos through Rift 10. At Rift 15 and Rift 20 the 125-point build won two of three, while the larger builds won all of them with the Heartstone undamaged. Other classes, party play and geared heroes were not measured. Reproduce the pacing table with `node --import tsx tests/skills.pacing.ts`.
 
 ## Defense cores
 

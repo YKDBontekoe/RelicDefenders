@@ -197,6 +197,8 @@ On the world map, **Mission** shows the region's special mechanism, enemy roster
 
 Check **Wave 1** in the mission briefing for the opening troop count at the displayed party size. A solo player at Emberfall Keep faces 147 troops on Normal, 174 on Hard and 319 on Apocalypse. On Nightmare and above, watch for simultaneous attacks from three gates. Cover the side paths and save area attacks for the rush.
 
+**Every third wave ends in a horde.** After a small vanguard, hundreds of weaker enemies pour out of the gates at once. **Horde incoming** in the wave forecast warns you while you prepare. Bring area attacks and defenses that hit groups. Every kill in a horde wave pays double XP, bosses excepted. Gold and loot add up to those of an ordinary wave. When a boss is due on that wave, the horde comes one wave earlier. Boss hunts and Indoor sieges have no hordes.
+
 The briefing also shows the starting HP of each Heartstone. On **Hard** each stone has 90% of its Normal health. **Nightmare** has 80%, **Inferno** 70%, **Chaos** 60% and **Apocalypse** 50%. All **Rift** ranks have 45%. Enemy damage continues to rise in higher Rifts. More players bring more enemies without increasing Heartstone HP.
 
 **Normal** is a good starting point. **Hard** adds elites, **Nightmare** gives elites elemental resistance, **Inferno** adds boss attacks and **Chaos** changes conditions each wave. **Apocalypse** brings simultaneous bosses. Numbered **Rift** difficulties scale enemies and loot levels further. You can also choose individual modifiers. Read them before voting, especially **Hardcore**, which disables respawns during a wave.

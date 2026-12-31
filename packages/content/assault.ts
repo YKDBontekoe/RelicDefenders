@@ -50,9 +50,43 @@ export const assault = {
   reward: 1,
 } as const;
 
+/** Every third wave ends in a crowd. A vanguard share of its troops arrives over the usual time and
+ * the rest within the last dispatch seconds, so the wave takes as long as an ordinary one. Its health and damage are shares of what the same wave would bring as an ordinary one, because
+ * a crowd arrives together. Its gold and loot add up to those of the ordinary wave,
+ * and its XP to a multiple of it, because there is more to kill. */
+export const horde = {
+  every: 3,
+  troops: 540,
+  vanguard: 0.22,
+  maxActive: 420,
+  dispatch: 24,
+  health: 0.4,
+  damage: 0.3,
+  xp: 2,
+} as const;
+
+/** Whether this wave is a horde. One that would meet a boss comes a wave earlier. */
+export function hordeWave(mode: number, wave: number, waves: number) {
+  const { hordes, bossEvery } = modes[mode].rules;
+  const boss = (n: number) => n === waves || (bossEvery > 0 && n % bossEvery === 0);
+  const turn = (n: number) => n % horde.every === 0;
+  return hordes && !boss(wave) && (turn(wave) || (turn(wave + 1) && boss(wave + 1)));
+}
+
 /** Higher numbered Rifts grow in strength without inflating the active enemy budget. */
 export function rank(difficulty: number) {
   return ranks[Math.min(ranks.length - 1, difficulty)];
+}
+
+/** One troop of a horde wave. The larger count divides its kill rewards. */
+export function hordeRank(difficulty: number, worth: number): Rank {
+  const troop = rank(difficulty);
+  return {
+    ...troop,
+    count: troop.count / worth,
+    health: troop.health * worth * horde.health,
+    damage: troop.damage * worth * horde.damage,
+  };
 }
 
 /** Difficulty component of regular and elite toughness, used by scouting and live spawning. */
@@ -65,12 +99,18 @@ export function enemyPressure(d: number, scheduled: boolean) {
 /**
  * Regular troop forecast and dispatch duration in seconds for a resolved activity.
  * Party size is the number of participants at wave start. The simulation separately
- * schedules bosses and summons, which are excluded from the briefing.
+ * schedules bosses and summons, which are excluded from the briefing. Worth is the share of an
+ * ordinary troop's health and rewards that each one carries.
  */
 export function wavePlan(mode: number, map: number, wave: number, difficulty: number, size: number) {
   const { rules } = modes[mode];
   const duration = rules.duration(wave, battlefield(map, mode).waves);
   const pace = duration * rules.pace(wave, map);
   const base = Math.max(8, Math.round(pace * (1 + (size - 1) * assault.additionalSeat)));
-  return { count: Math.round(base * rank(difficulty).count), dispatch: duration - rules.dispatchLead };
+  const regular = Math.round(base * rank(difficulty).count);
+  const dispatch = duration - rules.dispatchLead;
+  if (!hordeWave(mode, wave, rules.waves ?? battlefield(map, mode).waves))
+    return { count: regular, dispatch, worth: 1 };
+  const count = Math.max(regular, horde.troops);
+  return { count, dispatch, worth: regular / count };
 }

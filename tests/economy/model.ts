@@ -151,7 +151,7 @@ function prepareWave(context: Scenario, t: Trace, w: Wave, index: number, bonus:
   const value = context.outcome === 'flawless' ? 2 : context.outcome === 'silver' ? 1 : grade;
   const chest = w.cleared && wave !== limit ? chestCounts(d, value) : [0, 0, 0];
   const pay = waveGold(t.activity, w.region, d, wave, limit, bonus);
-  const credit = 1 / rank(d).count;
+  const credit = w.worth / rank(d).count;
   const gold =
     ((w.normal + w.elites) * pay.kill * credit) / t.size ** cfg.kill.partyExponent +
     (w.cleared ? pay.clear : 0);
@@ -164,8 +164,8 @@ function prepareWave(context: Scenario, t: Trace, w: Wave, index: number, bonus:
     chest,
     gold: gold * effects.gold,
     isFinal: w.cleared && wave === limit,
-    normalDrops: binomial(w.normal, killChance(d, false, t.size)),
-    eliteDrops: binomial(w.elites, killChance(d, true, t.size)),
+    normalDrops: binomial(w.normal, killChance(d, false, t.size, credit)),
+    eliteDrops: binomial(w.elites, killChance(d, true, t.size, credit)),
     killEssence: binomial(w.normal + w.elites, cfg.kill.essence * credit),
     regular: rarity(d, bonus, twice),
     bossBonus,
