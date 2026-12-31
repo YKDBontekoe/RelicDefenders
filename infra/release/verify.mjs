@@ -41,7 +41,9 @@ async function check() {
   const html = await (await get('/')).text();
   const entry = html.match(/src="\/(assets\/index-[\w-]+\.js)"/)?.[1];
   if (!entry) throw Error('The game entrypoint is missing.');
-  for (const name of [entry, 'index.html', 'audio/hearth.mp3']) {
+  const theme = files.assets.find((v) => /^assets\/audio\/hearth\.[\w-]+\.mp3$/.test(v.file))?.file;
+  if (!theme) throw Error('The main theme is missing.');
+  for (const name of [entry, 'index.html', theme]) {
     const asset = files.assets.find((v) => v.file === name);
     const data = name === 'index.html' ? html : Buffer.from(await (await get('/' + name)).arrayBuffer());
     if (!asset || asset.sha256 !== createHash('sha256').update(data).digest('hex'))

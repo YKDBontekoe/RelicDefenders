@@ -67,7 +67,7 @@ try {
   await p.locator('.campnav').waitFor();
   assert.ok(sameOrigin);
   assert.ok(routes.has('/api/admit'));
-  assert.ok(routes.has('/audio/hearth.mp3'));
+  assert.ok([...routes].some((path) => /^\/assets\/audio\/hearth\.[\w-]+\.mp3$/.test(path)));
   assert.deepEqual([...errors], []);
   assert.deepEqual(faults, []);
   console.log('Guest, WebGPU, WSS, HQ, session persistence, campaign fire and return verified.', {

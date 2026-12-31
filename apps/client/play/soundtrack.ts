@@ -1,4 +1,5 @@
 import type { Snapshot } from '../../../packages/sim/types';
+import { soundFile } from './soundFile';
 export type Layer = 'hearth' | 'breeze' | 'fire' | 'siege' | 'omen' | `region${number}`;
 type Mix = Partial<Record<Layer, number>>;
 
@@ -88,7 +89,7 @@ export class Ensemble {
   }
   private async begin(key: Layer) {
     const c = this.context;
-    const response = await fetch(`/audio/${key}.mp3`, { signal: AbortSignal.timeout(20000) });
+    const response = await fetch(soundFile(`audio/${key}.mp3`), { signal: AbortSignal.timeout(20000) });
     if (!response.ok) throw Error('Missing audio');
     const data = await response.arrayBuffer();
     if (!this.desired[key]) return;
