@@ -80,7 +80,7 @@ export function regionalRuns(mode: 0 | 2) {
               : mode === 2 && region.objectives > 1
                 ? [0, 2, 0]
                 : [2, 0];
-        const seeds: Record<number, number> = hunt ? { 3: 257, 7: 1, 9: 4 } : { 9: 257 };
+        const seeds: Record<number, number> = hunt ? { 3: 257, 7: 256, 9: 263 } : { 9: 257 };
         const seed = seeds[map] ?? 256;
         const run = play(config({ map, mode, seed }), [
           {
