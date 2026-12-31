@@ -257,7 +257,7 @@ node --expose-gc --import tsx tests/art/spell-soak.ts
 node --import tsx tests/art/spell-load.ts
 ```
 
-The [roster tests](../tests/art-rollout.test.ts) exercise all 30 skills, 15 commands and six movement unlocks at high quality and with secondary effects disabled. Capture `spell0` through `spell29` or `pet0` through `pet14` in catalog order. Add `-form1` for a companion that leaves for its spot, as in `pet13-form1-far@32,62`. Use `move0` through `move5` for air dash, wall run, glide, grapple, slam and teleport. To inspect a grapple in flight and both phases of slam, run `node --import tsx tests/art/spell-capture.ts move3@4 move4@2,8`.
+The [roster tests](../tests/art-rollout.test.ts) exercise all 30 skills, 15 commands and six movement unlocks at high quality and with secondary effects disabled. Capture `spell0` through `spell29` or `pet0` through `pet14` in catalog order. Add `-form1` for a companion that leaves for its spot, as in `pet13-form1@30,33,36,40,46`. Use `move0` through `move5` for air dash, wall run, glide, grapple, slam and teleport. To inspect a grapple in flight and both phases of slam, run `node --import tsx tests/art/spell-capture.ts move3@4 move4@2,8`.
 
 In `ignition`, three players aim fire, poison and fire rockets into the same group. Compare the active clouds at tick 36 with the moment the third rocket ignites them at tick 51. The hostile ground warning stays visible throughout the chain.
 

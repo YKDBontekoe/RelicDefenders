@@ -232,7 +232,7 @@ export function spellFrames(key: string) {
         me: spectator?.view.id ?? party[0].view.id,
         distance: inside ? 1.8 : key.includes('near') ? 2.9 : key.includes('far') ? 8.6 : 4.7,
         fov: 61,
-        pitch: key.includes('far') ? -0.36 : -0.125,
+        pitch: key.includes('far') ? -0.36 : form ? -0.27 : -0.125,
         yaw: spectator?.view.yaw ?? (key.includes('side') ? 0.67 : -0.046),
         shoulder: inside ? 0 : undefined,
         smoothing: 0,

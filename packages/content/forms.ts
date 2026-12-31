@@ -140,19 +140,19 @@ export const formRules = {
   eat: { gap: 3.5, radius: 8, health: 0.22, elite: 0.12, mana: 6 },
   chest: { life: 5, radius: 12, targets: 12, bite: 4.5, power: 230 },
   trail: { gap: 6, radius: 4.5, pulses: 5, heal: 22 },
-  grove: { life: 10, radius: 8, heal: 26 },
+  grove: { life: 11, radius: 9, heal: 36 },
   foreman: { radius: 7, repair: 10 },
   rounds: { life: 12, gap: 0.8, reach: 32, repair: 75 },
   split: { gap: 0.4, share: 0.5, max: 200, targets: 2, range: 9 },
-  daze: { life: 9, radius: 7, gap: 2.5, targets: 5, time: 2, speed: 2.5 },
+  daze: { life: 10, radius: 7.5, gap: 2, targets: 6, time: 2, speed: 2.5 },
   bubble: { gap: 6, radius: 7, stun: 2, wet: 5 },
   wave: { life: 4, radius: 3.6, speed: 7, carry: 8, power: 70 },
   pounce: { gap: 2.5, range: 9, radius: 3, power: 115 },
   traps: { life: 14, count: 5, ring: 3, trigger: 1.6, radius: 3, power: 95 },
   chill: { gap: 4, freeze: 1.2, power: 40 },
   storm: { life: 8, radius: 6, gap: 0.8, power: 13 },
-  knot: { gap: 5, radius: 8, pull: 0.7 },
-  rift: { life: 7, radius: 6, pull: 0.25, share: 0.1, base: 60, max: 420 },
+  knot: { gap: 4, radius: 9, pull: 0.75 },
+  rift: { life: 7, radius: 6, pull: 0.25, share: 0.12, base: 80, max: 480 },
 } as const;
 /** Trap positions around the spot in metres. The server and the picture share them. */
 export const trapAt = (index: number) => {

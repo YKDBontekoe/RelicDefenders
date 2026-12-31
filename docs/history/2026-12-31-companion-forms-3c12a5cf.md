@@ -8,6 +8,6 @@ Forms change what a companion does and give no plain stat bonus. Changing is fre
 
 Each form has its own [outfit and palette](../../apps/client/render/companions/companion-forms.ts) in the existing geometry budget. To make room, a formed companion drops the plain mature trim and the scarf and goggles use fewer sides at normal and low detail. The [working area](../../apps/client/render/core/companion-posts.ts) of a companion is drawn from public state rather than a long effect, so it survives a late join and follows a moving wave.
 
-BALANCE
+A [scripted defender](../../tests/companions.balance.ts) played every species plain and in both forms on the same eight Chaos seeds. Together the plain companions won 87 of 120 battles, the stay-beside forms 97 and the go-to forms 99. No form won more than three battles over its plain companion. The four weakest, Elderwood, Mesmer, Riftknot and Singularity, were then given stronger numbers, but their repeat runs still won one or two battles fewer than the plain companion. Eight seeds cannot separate that from chance. The [full table](../Balance.md#companion-forms) lists what the script cannot show.
 
 [Simulation tests](../../tests/sim.companions.test.ts) cover every form, [form scenes](../../tests/art-forms.test.ts) follow each companion out and back, and [model tests](../../tests/art-companions.test.ts) check all outfits against the rig and budgets. The `--companions` HUD check covers choosing, changing and a companion that is still too young on desktop and phone. A real phone, GPU and controller were not tested.
