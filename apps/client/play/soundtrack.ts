@@ -1,23 +1,17 @@
 import type { Snapshot } from '../../../packages/sim/types';
 import { soundFile } from './soundFile';
-export type Layer = 'hearth' | 'breeze' | 'fire' | 'siege' | 'omen' | `region${number}`;
+export type Layer = 'hearth' | 'siege' | 'omen' | `region${number}`;
 type Mix = Partial<Record<Layer, number>>;
 
-/** Only the musical layers share the forty-second clock. The environmental
- * recordings have their own natural cycle to keep the two from repeating together. */
+/** All layers share the forty-second clock. Ambience has its own mixer in atmosphere.ts. */
 export function soundtrack(s?: Snapshot, home = 0): Mix {
   if (!s || s.phase === 'fortress') {
     const theme: Layer = home > 0 && home <= 10 ? (('region' + (home - 1)) as Layer) : 'hearth';
-    return {
-      [theme]: 0.85,
-      breeze: s?.phase === 'fortress' ? 0.53 : 0.23,
-      fire: s?.phase === 'fortress' ? 0.16 : 0.68,
-    };
+    return { [theme]: 0.85 };
   }
   const base: Layer = `region${s.map}`;
-  if (s.phase === 'victory' || s.phase === 'defeat' || s.phase === 'postmatch')
-    return { hearth: 0.77, breeze: 0.21 };
-  if (s.phase === 'prep') return { [base]: 0.92, breeze: 0.35 };
+  if (s.phase === 'victory' || s.phase === 'defeat' || s.phase === 'postmatch') return { hearth: 0.77 };
+  if (s.phase === 'prep') return { [base]: 0.92 };
   const boss = s.enemies.find((e) => e.boss >= 0);
   const phase = boss ? Math.min(3, boss.phase) : -1;
   const pressure = s.enemies.length > 19 || s.objectives.some((o) => o.hit > 0);
@@ -26,11 +20,9 @@ export function soundtrack(s?: Snapshot, home = 0): Mix {
     [base]: 0.86 - omen * 0.66,
     siege: Math.min(0.76, (pressure ? 0.63 : 0.45) + Math.max(0, phase) * 0.046),
     omen,
-    breeze: 0.12,
   };
 }
-const isAtmosphere = (layer: Layer) => layer === 'breeze' || layer === 'fire';
-export const period = (layer: Layer) => (isAtmosphere(layer) ? 25 : 40);
+const period = 40;
 export function transition(param: AudioParam, target: number, now: number, fade = 0.06) {
   // setTargetAtTime continues from the value at the cancellation timestamp.
   param.cancelScheduledValues(now);
@@ -50,7 +42,6 @@ export class Ensemble {
   constructor(
     private readonly context: AudioContext,
     private readonly music: GainNode,
-    private readonly ambience: GainNode,
   ) {
     this.origin = context.currentTime;
   }
@@ -101,8 +92,8 @@ export class Ensemble {
     level.gain.value = 0;
     source.buffer = buffer;
     source.loop = true;
-    source.loopEnd = Math.min(buffer.duration, period(key));
-    source.connect(level).connect(isAtmosphere(key) ? this.ambience : this.music);
+    source.loopEnd = Math.min(buffer.duration, period);
+    source.connect(level).connect(this.music);
     source.onended = () => {
       source.disconnect();
       level.disconnect();

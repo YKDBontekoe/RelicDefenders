@@ -8,7 +8,7 @@ const audio = new Set<string>();
 p.on('response', (response) => {
   const url = new URL(response.url());
   // Built files carry a content hash between the name and the extension.
-  const name = /^(?:\/assets)?\/audio\/(\w+)\.(?:[\w-]+\.)?mp3$/.exec(url.pathname)?.[1];
+  const name = /^(?:\/assets)?\/audio\/(?:places\/)?(\w+)\.(?:[\w-]+\.)?mp3$/.exec(url.pathname)?.[1];
   if (name && response.ok()) audio.add(name);
 });
 declare global {
@@ -127,7 +127,7 @@ try {
   await p.locator('.campnav').waitFor();
   const loaded = [...audio].sort();
   console.log('Loaded audio', loaded, 'muted RMS', quiet);
-  for (const expected of ['fire', 'hearth', 'breeze', 'siege', 'region0'])
+  for (const expected of ['hearth', 'siege', 'region0', 'meadow'])
     assert.ok(audio.has(expected), expected + ' should play in this journey');
   assert.deepEqual(faults, []);
   console.log(

@@ -59,7 +59,7 @@ export function decode(path: string, start = 0, seconds = 600): Stereo {
 }
 
 /** Second-order filter from the usual audio cookbook, applied in place. */
-function filter(data: Float32Array, frequency: number, kind: 'low' | 'high') {
+export function filter(data: Float32Array, frequency: number, kind: 'low' | 'high') {
   const w = (2 * Math.PI * frequency) / rate,
     cos = Math.cos(w),
     alpha = Math.sin(w) / Math.SQRT2,

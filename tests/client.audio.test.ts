@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { period, soundtrack, type Layer } from '../apps/client/play/soundtrack';
+import { soundtrack, type Layer } from '../apps/client/play/soundtrack';
 import { footfall, soundFor, spatial, weaponCue } from '../apps/client/play/audioEffects';
 import { recorded, heroLines } from '../apps/client/play/lines';
 import { courtyardSound } from '../apps/client/play/courtyardSound';
@@ -11,21 +11,13 @@ import { layout } from '../packages/content/layout';
 import { combatState, target } from './client.fixture';
 
 void test('music, atmosphere and dialogue have complete published audio coverage', () => {
-  const keys: Layer[] = [
-    'hearth',
-    'fire',
-    'breeze',
-    'siege',
-    'omen',
-    ...maps.map((_, i) => ('region' + i) as Layer),
-  ];
+  const keys: Layer[] = ['hearth', 'siege', 'omen', ...maps.map((_, i) => ('region' + i) as Layer)];
   assert.deepEqual(
     readdirSync('apps/client/public/audio')
       .filter((n) => n.endsWith('.mp3'))
       .sort(),
     keys.map((k) => k + '.mp3').sort(),
   );
-  for (const key of keys) assert.equal(period(key), key === 'breeze' || key === 'fire' ? 25 : 40);
   const names = [
     ...Array.from({ length: 4 }, (_, i) => heroLines.map((_, j) => 'hero' + i + '-' + j)).flat(),
     ...npcs.flatMap((npc, i) =>

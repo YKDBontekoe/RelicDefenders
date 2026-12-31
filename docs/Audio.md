@@ -9,7 +9,7 @@ Relic Defenders mixes music, ambience, speech and effects in the browser. The ga
 | Mute game audio | Off     | Silences the game mix and incoming party speech.                                                    |
 | Master          | 75      | Sets the overall playback level.                                                                    |
 | Music           | 36      | Adjusts themes, siege percussion and boss music.                                                    |
-| Sound effects   | 75      | Adjusts weapons, impacts, warnings, footsteps, interface sounds, fire and breeze.                   |
+| Sound effects   | 75      | Adjusts weapons, impacts, warnings, footsteps, interface sounds and the sound of each place.        |
 | Hero dialogue   | 74      | Adjusts the hero voice preview, battle calls and resident conversations.                            |
 | Party voice     | 75      | Adjusts how loudly you hear other players.                                                          |
 | Push to talk    | On      | Transmits while you hold **N** after enabling voice.                                                |
@@ -27,15 +27,15 @@ Voice starts off. Press **P**, open **Party & friends → Voice** and choose **E
 
 [sound.ts](../apps/client/play/sound.ts) owns the game audio context. Music, dialogue and effects have separate gain controls before the master gain and dynamics compressor. Speech and urgent warnings briefly lower the music and ordinary world effects. Urgent cues keep their own path to the effects control. Hiding the tab fades the game mix, stops speech and clears combat sources. Controls, aiming and local firing feedback continue to work with audio muted.
 
-| Game state            | Active layers                                                                                                                        |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Camp and headquarters | Hearth or the selected regional theme, with fire and breeze.                                                                         |
-| Preparation           | The map theme and breeze.                                                                                                            |
-| Combat                | The map theme, breeze and siege percussion. The percussion grows when an objective takes damage or more than 19 enemies are present. |
-| Boss encounter        | The boss layer enters on introduction and grows with the boss phase as the regional theme recedes.                                   |
-| Victory or defeat     | Hearth and breeze.                                                                                                                   |
+| Game state            | Active layers                                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Camp and headquarters | Hearth or the selected regional theme.                                                                                       |
+| Preparation           | The map theme.                                                                                                               |
+| Combat                | The map theme and siege percussion. The percussion grows when an objective takes damage or more than 19 enemies are present. |
+| Boss encounter        | The boss layer enters on introduction and grows with the boss phase as the regional theme recedes.                           |
+| Victory or defeat     | Hearth.                                                                                                                      |
 
-[soundtrack.ts](../apps/client/play/soundtrack.ts) selects the layers. The music shares a 40-second clock. Fire and breeze run on 25-second loops. The client fetches layers on demand, seeks late arrivals to the current position and fades them in. A failed layer retries after 30 seconds if still needed.
+[soundtrack.ts](../apps/client/play/soundtrack.ts) selects the layers. The music shares a 40-second clock. The client fetches layers on demand, seeks late arrivals to the current position and fades them in. A failed layer retries after 30 seconds if still needed.
 
 [lines.ts](../apps/client/play/lines.ts) lists reviewed recordings. Hero calls cover wave start, objective danger, revival, boss introduction, victory and defeat. A new line supersedes the old one, including a pending download. The [resident conversation](../apps/client/ui/residents.tsx) starts with the greeting, switches to the selected reply and stops speech on exit. The text remains available if a clip fails to load. Vesper has eight greetings and two replies. Rowan’s greeting and two replies use the same dialogue controls. One greeting is selected per conversation, using the same index for speech and text. The seal, crack and outcome cues use the effects mixer. Skipping and reduced motion play the outcome without waiting for intermediate stages.
 
@@ -60,27 +60,40 @@ In the Open World, your mount’s [stride](../apps/client/render/actors/mountStr
 
 [recordedBank.ts](../apps/client/play/recordedBank.ts) downloads 320 layered recordings after the first key press or pointer press, six at a time. Weapons, contacts and general cues decode as they arrive. The 30 ability casts and the reports of the 24 defenses stay compressed until first used. Repeated sounds rotate through their takes. If a sound is needed before its file arrives, the game synthesizes the older generated version. If a file fails to download, [weaponBank.worker.ts](../apps/client/play/weaponBank.worker.ts) prepares all 52 generated effects in the background. [defenseSound.ts](../apps/client/play/defenseSound.ts) plays each defense from where it stands. It keeps the loudest of each kind, at most three kinds per update, and rests a kind for four ticks. [weaponAudio.ts](../apps/client/play/weaponAudio.ts) varies pitch slightly and schedules each source with gain, stereo pan and a room send. New distant sounds stop entering the mix at seven active combat sources, textures at 14, contacts at 20 and trigger sounds at 24. General effects have a separate budget.
 
-## Menu ambience
+## Places
 
-The title and camp mix [six original soundscapes](../apps/client/play/realmSounds.ts) into the effects bus. Each 19-second mono loop combines filtered wind, gusts and irregular environmental sounds such as birds, cracking ice or distant artillery. On entry, [the ambience mixer](../apps/client/play/realmAudio.ts) asks a temporary worker for a fresh loop and keeps the previous sound playing until it arrives. A later selection cancels the request. Browsers without worker support synthesize the same loop locally. The mixer fades between scenes in about 0.7 seconds and disconnects the outgoing source after its tail. A short shimmer marks a crossing. Interactions use the same effects bus, including a struck bronze bell in the Kingdom. The existing music continues independently.
+Every place has a sound of its own. [surroundings.ts](../apps/client/play/surroundings.ts) chooses it and [atmosphere.ts](../apps/client/play/atmosphere.ts) plays it into the effects bus.
 
-Mute, zero master or effects volume and a hidden page release the scenery loop. [Menu tests](../tests/client.realms.test.ts) cover peak levels, silent loop boundaries, crossfades and source cleanup. These sounds ship as client code and require no asset export.
+| Where you are  | What you hear                                                                                                                                                                             |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title and camp | One of six landscapes: meadow birds, a burning citadel, frozen wind, crickets and owls, the rift, or distant cannon.                                                                      |
+| Headquarters   | Birds, the canal and a fire. The **Weather** setting changes this to rain, cold wind or a night with crickets.                                                                            |
+| Missions       | A different loop for each of the ten regions. Brasswater Mill adds rain.                                                                                                                  |
+| The Open World | The loop of the biome around you. The river gets louder within 24 metres of water in the Wetlands. A siege in a storm or at night brings its weather to everyone who can see it overhead. |
+
+A place is a 30-second stereo loop, plus short distant sounds such as an owl, a drip or a chain. These play after a random pause, with a random take, pitch, level and side, so the loop does not feel like one. During a fight the loop drops to 40 percent and the distant sounds stop, which keeps warnings clear.
+
+Only the current place is downloaded, about 360 KB, and its loop takes about 12 MB once decoded. Moving fades the old loop out while the new one fades in over about two seconds. A failed download retries after 30 seconds. Mute, zero master or effects volume and a hidden page release everything. Each file holds 0.1 seconds more than the loop on either side, so browsers that keep MP3 padding still repeat without a gap.
+
+Touching the landmark in a menu landscape plays the cue listed in `landmarkCues`, such as the bronze bell in the Kingdom.
 
 ## Sources and exports
 
 | Material                                 | Source record                                                                                                                                                                                                                  | Published files                                             |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| 13 music layers and two ambience loops   | [score.json](../assets/score.json) stores the Sound generation prompts and source filenames.                                                                                                                                   | [public/audio](../apps/client/public/audio)                 |
+| 13 music layers                          | [score.json](../assets/score.json) stores the Sound generation prompts and source filenames.                                                                                                                                   | [public/audio](../apps/client/public/audio)                 |
 | 24 hero calls and 49 resident lines      | [voices.json](../assets/voices.json) records speakers, text and cue boundaries for the original dry Sound recordings.                                                                                                          | [public/voices](../apps/client/public/voices)               |
 | Weapons, contacts, casts, defenses, cues | [effects.json](../assets/effects.json) lists each CC0 pack, its author and page, and a digest of every source file used.                                                                                                       | [public/audio/effects](../apps/client/public/audio/effects) |
-| Fallbacks and menu landscapes            | Original procedural synthesis in [transient.ts](../apps/client/play/transient.ts), [weaponTimbres.ts](../apps/client/play/weaponTimbres.ts), [contactTimbres.ts](../apps/client/play/contactTimbres.ts) and `audioEffects.ts`. | Included in the client and worker bundles.                  |
+| Loops and distant sounds of places       | [places.json](../assets/places.json) lists the recordists, licenses, pages and a digest of every source file.                                                                                                                  | [public/audio/places](../apps/client/public/audio/places)   |
+| Fallbacks                                | Original procedural synthesis in [transient.ts](../apps/client/play/transient.ts), [weaponTimbres.ts](../apps/client/play/weaponTimbres.ts), [contactTimbres.ts](../apps/client/play/contactTimbres.ts) and `audioEffects.ts`. | Included in the client and worker bundles.                  |
 
-The public MP3s are sufficient to build and validate the game. Keep source WAVs and companion files in the ignored `.data/audio` and `.data/voices` directories. Recorded effect sources go in `.data/effects`, in one folder per pack ID from `effects.json`. Only run an export when replacing published assets. The score exporter rewrites every loop. The voice exporter accepts speaker IDs to limit the scope.
+The public MP3s are sufficient to build and validate the game. Keep source WAVs and companion files in the ignored `.data/audio` and `.data/voices` directories. Recorded sources go in `.data/effects`, in one folder per pack ID from `effects.json` or `places.json`. Only run an export when replacing published assets. The score exporter rewrites every loop. The voice exporter accepts speaker IDs to limit the scope.
 
 ```sh
 node --import tsx scripts/score.ts --export
 node --import tsx scripts/voices.ts --export hero0 resident1
 node --import tsx scripts/effects.ts --export rifle ability4
+node --import tsx scripts/places.ts --export meadow owl
 ```
 
 [score.ts](../scripts/score.ts) uses FFmpeg to normalize, stretch and crossfade each loop at 48 kHz. [voices.ts](../scripts/voices.ts) cuts a mono clip at each cue, applies short fades and targets −20 dB RMS with peak headroom. It expects one WAV per speaker, such as `hero0.wav`. Vesper’s dry Sound recording uses `limitPeaks` to tame short peaks after gain matching. Existing speakers keep their original gain calculation. A cue with `separate` enabled uses its own file, such as `resident2-0.wav`.
@@ -90,6 +103,8 @@ The greetings for Vaelor, Pippa Moss and Mira Goldleaf and the first two Rugged 
 Listen to all of a speaker’s lines together before accepting a new recording. Compare the greeting with both replies, or the hero preview with every call. Check for changes in accent, vocal tone and microphone distance even within a single take. After review, update that speaker’s `sha256` in [voices.json](../assets/voices.json) with the digest of the published MP3 bytes concatenated in cue order. The [audio test](../tests/client.audio.test.ts) flags changed or swapped files. Listening is still needed to judge a new performance.
 
 [effects.ts](../scripts/effects.ts) builds the recorded effects from the recipes for [combat](../scripts/effectRecipes.ts) and for [defenses and scenery](../scripts/sceneRecipes.ts). Each recipe layers an attack, a body, the material and a tail. The [offline mixer](../scripts/effectMixer.ts) finds the onset of each source and matches the finished clip to the loudness of the generated effect named in `like`, or to a level in decibels, so the gains in the combat mix keep their meaning. Use `lift` to move a sound against that level. Run the script without `--export` to check the published files. Only add sources whose author released them as CC0, and record the pack in `effects.json` first.
+
+[places.ts](../scripts/places.ts) builds the places from [placeRecipes.ts](../scripts/placeRecipes.ts). It levels each long recording, adds them together, overlaps the end of the loop with its opening and sets the result to -24 LUFS. Distant sounds are cut from the same recordings, made duller and given echoes.
 
 ## Storage on the device
 
@@ -101,7 +116,8 @@ The [build](../scripts/soundFiles.ts) moves every file from `public/audio` and `
 - **Weapons.** Add a recipe in `weaponTimbres.ts` and map its weapon ID in both `primary` and `alternate`. Check `reloadCue`, `weaponCue`, trigger timing and `shotMix`. Match the authoritative rules in [weapons.ts](../packages/sim/weapons.ts). Keep each recipe under two seconds and leave room for other simultaneous sounds.
 - **Contacts.** Add a recipe in `contactTimbres.ts`, select it from confirmed data in `combatMix.ts` and cover it in the weapon sound tests. Keep simulation, HUD, rendering and audio aligned through the shared impact decoder.
 - **Dialogue.** Update the hero lines or resident content, cue text and timing, reviewed basenames and public clips together. A new speaker also needs a matching catalog entry and an update to the speaker ID check in `scripts/voices.ts`.
-- **Music and ambience.** Add the source record and published clip. Update `Layer`, `soundtrack`, `period` and `isAtmosphere` as needed, then check the layer list in the audio tests.
+- **Music.** Add the source record and published clip. Update `Layer` and `soundtrack`, then check the layer list in the audio tests.
+- **Places.** Add the name to `beds` or `calls` in `surroundings.ts`, a recipe to `placeRecipes.ts` and the source to `places.json`, then export it. The [place tests](../tests/client.places.test.ts) fail when a file is missing.
 
 ## Verification
 
@@ -109,7 +125,7 @@ Run the focused checks from the repository root.
 
 ```sh
 npm run check:audio
-node --import tsx --test tests/client.audio.test.ts tests/client.weaponsound.test.ts tests/client.recorded.test.ts
+node --import tsx --test tests/client.audio.test.ts tests/client.weaponsound.test.ts tests/client.recorded.test.ts tests/client.places.test.ts
 node --import tsx --test tests/client.village-sound.test.ts
 ```
 

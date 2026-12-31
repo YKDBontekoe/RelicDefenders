@@ -1,0 +1,77 @@
+{
+  "nature": {
+    "title": "Freesound field recordings 414098, 711106, 817075, 722875, 476672, 369547 and 466241, as looped by omarchy-ambient",
+    "author": "felix.blume, SecureSubset, IceVFX, Sheyvan and richwise",
+    "license": "CC0 1.0",
+    "page": "https://github.com/funcoder/omarchy-ambient/blob/HEAD/CREDITS.md",
+    "files": {
+      "birds.ogg": "d2eb38364801def2f0fbce78a8e1465208ece784c75c060fd26c8c9aaa4011ed",
+      "crickets.ogg": "e7b0e3b986e8039847827fd845330551f273c81b67f64862d01d803770bee697",
+      "rain.ogg": "b29bb359af8f9569e7b409bb025aac4dcee1a4c2ef491920ec0c4d9c2a378f3f",
+      "storm.ogg": "b14de1f267db4f6ee63186e487fc6ff00989fa8db9fdacae44edef7404b10749",
+      "stream.ogg": "511255b980efa5bcbb554492ab3c823f5e29df640ed213382d303f0c4bf91d0d",
+      "waves.ogg": "738c325c88a41dd544c7940b3b402c8d3a7bb5c59ec83b3e83600d3a0e59f82d",
+      "wind.ogg": "038aa5449ccfe210ca04c73234b02fbfa3a494c995751da60e6be6cb8f2b51ab"
+    }
+  },
+  "commons": {
+    "title": "Wikimedia Commons recordings, as looped by the Brown Noise sound library",
+    "author": "dbspin, nille, Juandev, NPS & MSU Acoustic Atlas / Peter Comley, kvgarlic and aldor",
+    "license": "CC0 1.0 or public domain, per file",
+    "page": "https://github.com/RinvalAi/brown-noise-library/blob/HEAD/LICENSES.md",
+    "files": {
+      "hot-spring.ogg": "3fc6c4e6f75feee85fac9a055959bcb35c9a49f1ea39b5f467d03c96fdd414e9",
+      "light-rain-woods.ogg": "3c436824bf10481b70f90b91e41ac9326816739249ac4e15e47dbb54e06bfd99",
+      "quiet-forest.ogg": "eee7680b9cd023fa74ae4e3ec3f50017e09e711954e3df3a95d5a48ebc2c6c64",
+      "rain-gutter.ogg": "a089bcad0fb642fb42141ee3cfa0ba225ee329d4237d9b22502568acb03a7ff6",
+      "river-weir.ogg": "f3f2e587d0d092cbde6f4c0e6cd10fcbc15a27aef57bc13dfea6b382ac3d93f2",
+      "wind-in-trees.ogg": "77422ad235f153c4436969af9fd39a0771dba041c55829f369a1be4561d3122f"
+    }
+  },
+  "park": {
+    "title": "Park ambiences",
+    "author": "Thimras",
+    "license": "CC0 1.0",
+    "page": "https://opengameart.org/content/park-ambiences",
+    "files": {
+      "park_ambience_birds.wav": "dc1a5ac34b89cab7f8f261b53a23da7c1c5e3cc895aae4cb6fb4a1a04001b2af",
+      "park_ambience_river.wav": "da0c0c9b1249a83a1611cc116d5737b0864a8db9f45f1ae8dcc079d0f7c0bbbf",
+      "park_ambience_wind.wav": "5c381856745b4706e7eba55eb9271a61a530e90c05df8126adb2db89ecfa6c5a"
+    }
+  },
+  "swamp": {
+    "title": "Swamp environment audio",
+    "author": "LokiF",
+    "license": "CC0 1.0",
+    "page": "https://opengameart.org/content/swamp-environment-audio",
+    "files": {
+      "swamp.ogg": "243eecd2437d57b6d5ea4ea3e0c74986d5ba88e3c9f4d0946d895ae8f6eeffdd"
+    }
+  },
+  "hearth": {
+    "title": "Fireplace Sound loop",
+    "author": "PagDev",
+    "license": "CC0 1.0",
+    "page": "https://opengameart.org/content/fireplace-sound-loop",
+    "files": {
+      "fire.wav": "85ca0cc60d0c037fff8b185e31ad1fcdbda6ce45eee17c3ee1318d1b8f59e330"
+    }
+  },
+  "animal": {
+    "title": "Freesound recordings 415153, 398734, 72718 (owls), 378334, 380156 (wolves), 371830, 259499, 433887 and 269343 (drips), as collected in FSD50K",
+    "author": "howebzar, Anthousai, nigelcoop, Kingcornz, taure, Iamgiorgio, Spring_Tide, jodybruchon and wshintani",
+    "license": "CC0 1.0",
+    "page": "https://zenodo.org/records/4060432",
+    "files": {
+      "drip-1.mp3": "40170fdbb2562bf978b086a3322dd1a039f67086aaec24b07d2681c3a8a7535d",
+      "drip-2.mp3": "f267aa4d4fcf902177ce847bfceae1534c766187c0e39c6c5485adaea369d77f",
+      "drip-3.mp3": "d4659a747c355fc633df649348e0e700426e49f20bdd3ec830809e706b1d335a",
+      "drip-4.mp3": "e4347aa62a75744c20d0b20e84a3cc18fc9474b9bbe307118997e71d06fe33ed",
+      "owl-1.mp3": "f692e1cecaac574c170672637f8379a558f34ae95bd21835c907644fb4012a03",
+      "owl-2.mp3": "3c28a4c1965d725bdf9f4e13fc2c7c775e590f35db6240adc1e9ab239125c8e3",
+      "owl-3.mp3": "446e0a2cff76c78bae5617c2c71c8a673b5b9b7558db30c5a56762efe160b8e7",
+      "wolf_howl-1.mp3": "27cf0d538307699f3da93ee8250cda7c4c20ddec386e1321524adf44148286ee",
+      "wolf_howl-2.mp3": "ae1f1e53fd3c89e7e5cc52acbf3748863087fe33895570ec617ac81cf7d2265b"
+    }
+  }
+}
