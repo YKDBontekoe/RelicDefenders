@@ -439,13 +439,15 @@ export function setupAudio() {
     try {
       player ??= new Sound();
       player.refresh();
-      if (player.c.state === 'suspended') void player.c.resume().catch(() => {});
+      // Safari reports 'interrupted' after a call or a locked screen.
+      if (player.c.state !== 'running') void player.c.resume().catch(() => {});
     } catch {
       /* Captions and controls keep working when no output device is available. */
     }
   };
-  window.addEventListener('keydown', resume, { capture: true });
-  window.addEventListener('pointerdown', resume, { capture: true });
+  // Browsers accept a touch as permission to play sound when the finger lifts, not when it lands.
+  for (const gesture of ['keydown', 'pointerdown', 'pointerup', 'touchend'])
+    window.addEventListener(gesture, resume, { capture: true, passive: true });
   document.addEventListener(
     'click',
     (e) => {

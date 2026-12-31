@@ -1,6 +1,6 @@
 # Audio
 
-Relic Defenders mixes music, ambience, speech and effects in the browser. The game starts Web Audio on a key press or pointer press. To hear combat in isolation, open **Settings → Audio**, turn down **Music** and **Hero dialogue**, then visit the training targets at headquarters.
+Relic Defenders mixes music, ambience, speech and effects in the browser. The game starts Web Audio on a key press or pointer press. Browsers accept a touch only when the finger lifts, so [sound.ts](../apps/client/play/sound.ts) also listens for that, and it resumes the audio after a phone call or a locked screen. On an iPhone, the silent switch mutes the game. To hear combat in isolation, open **Settings → Audio**, turn down **Music** and **Hero dialogue**, then visit the training targets at headquarters.
 
 ## Player controls
 
