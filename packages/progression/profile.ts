@@ -64,6 +64,7 @@ import {
   rollItem,
   socketOf,
 } from './loot';
+import { breakCores, fitCore, grantCores, openCore, rerollCore } from './cores';
 import { resetUnavailable, skillBudget, skillPreview, unlocked } from './skills';
 import type { Action, Appearance, Decoration, Hero, Pet, Profile, Realm, Rune } from './types';
 
@@ -77,6 +78,8 @@ export interface Source {
   rand: () => number;
   merchant: () => number;
   crafting: () => number;
+  /** Rolls for core bonuses, apart from every other draw. */
+  cores: () => number;
 }
 const zeros = (count: number): number[] => Array(count).fill(0);
 /** Companion kind granted to the first hero in a realm, indexed by that hero's class. */
@@ -538,6 +541,10 @@ const journal: Pick<Handlers, 'map' | 'track' | 'challenge' | 'options'> = {
 };
 
 const handlers: Handlers = {
+  openCore: (p, a, ctx) => openCore(p, a, ctx.cores),
+  rerollCore: (p, a, ctx) => rerollCore(p, a, ctx.cores),
+  breakCores,
+  fitCore,
   display,
   restock,
   pin,
@@ -719,5 +726,6 @@ export function applyReward(p: Profile, r: Reward & { contentRevision?: string }
       if (mode === ModeId.Raid) advance(p, 'raids');
     }
   }
+  grantCores(p, r.cores ?? [], r.shattered ?? [], ctx.uuid);
   updateCollection(p);
 }

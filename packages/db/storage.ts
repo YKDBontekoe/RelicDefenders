@@ -35,6 +35,7 @@ export const context = (): Source => ({
   rand: secureRoll,
   merchant: secureRoll,
   crafting: secureRoll,
+  cores: secureRoll,
 });
 /** Project a profile to the player ID, public display name and friend code used in social responses. */
 export const person = (p: Pick<Profile, 'id' | 'name' | 'code'>) => ({

@@ -3,6 +3,7 @@ import { tiers, previewLoot } from '../../../packages/progression';
 import type { Drop, Input, Player, Snapshot } from '../../../packages/sim/types';
 import { TriggerQueue } from './trigger';
 import { localPlayer, page, party, pocket, profile, snap } from '../store';
+import { defenses } from '../../../packages/content';
 import { settings } from '../settings';
 import { scene } from './prediction';
 import { courtyardSound } from './courtyardSound';
@@ -408,6 +409,7 @@ class Listener {
 }
 export function setupAudio() {
   const session = new Listener();
+  let core: 'none' | 'ground' | 'hand' = 'none';
   const resume = () => {
     if (!window.AudioContext || document.hidden) return;
     try {
@@ -440,4 +442,14 @@ export function setupAudio() {
     session.update(s);
   });
   effect(() => session.loot(pocket.value?.drops ?? []));
+  effect(() => {
+    const found = pocket.value?.core;
+    const next = found ? (found.at ? 'ground' : 'hand') : 'none';
+    if (next === core) return;
+    if (next === 'ground') {
+      activeFoley()?.play('treasure', 1, 0, 0.62);
+      subtitle('A sealed ' + defenses[found!.kind].name + ' core dropped', 3, true);
+    } else if (next === 'hand') activeFoley()?.play('treasure', 0.7, 0, 1.3);
+    core = next;
+  });
 }

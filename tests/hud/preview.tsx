@@ -8,6 +8,7 @@ import { Hud, Proposal } from '../../apps/client/ui/hud';
 import { World } from '../../apps/client/ui/world';
 import { Codex } from '../../apps/client/ui/journal';
 import { Rankings } from '../../apps/client/ui/rankings';
+import { Cores } from '../../apps/client/ui/cores';
 import { Playtime } from '../../apps/client/ui/playtime';
 import { Account } from '../../apps/client/ui/account';
 import { initializeCollection } from '../../apps/client/preferences';
@@ -70,6 +71,7 @@ function App() {
   if (page.value === 'codex') return <Codex />;
   if (page.value === 'rankings') return <Rankings />;
   if (page.value === 'playtime') return <Playtime />;
+  if (page.value === 'cores') return <Cores />;
   if (page.value === 'account') return <Account />;
   if (page.value === 'world') return <World />;
   if (page.value === 'inventory')
@@ -134,6 +136,7 @@ type Panel =
   | 'codex'
   | 'rankings'
   | 'playtime'
+  | 'cores'
   | 'account'
   | 'play'
   | 'build'

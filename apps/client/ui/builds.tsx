@@ -1,5 +1,5 @@
 import { DeckComparison } from './deckComparison';
-import { me, selectedHero, display, inventoryItem, go, act, ask, working } from '../store';
+import { me, selectedHero, display, inventoryItem, go, openCores, act, ask, working } from '../store';
 import { useScene, Shell, HeroChoice, Panel, Tabs, Button, GearDetails } from './common';
 import { useState } from 'preact/hooks';
 import {
@@ -222,6 +222,13 @@ function Inspector({
     </Panel>
   );
 }
+const InventoryTools = () => (
+  <>
+    <HeroChoice />
+    <Button onClick={() => openCores()}>Defense cores</Button>
+    <Training />
+  </>
+);
 export function Inventory() {
   const model = useInventory();
   const { p, h, g, setLeft, left, pick } = model;
@@ -251,12 +258,7 @@ export function Inventory() {
       panes={['Storage', 'Inspect gear']}
       gallery
       class="buildScreen"
-      tools={
-        <>
-          <HeroChoice />
-          <Training />
-        </>
-      }
+      tools={<InventoryTools />}
     >
       <Panel class={browsing ? 'buildRail gearStorage' : 'buildRail'}>
         {!clearing && (

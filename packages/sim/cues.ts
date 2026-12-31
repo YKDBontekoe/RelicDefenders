@@ -28,7 +28,7 @@ export type CueKind =
 export type BuffKind = keyof typeof buffNames;
 
 /** Identifies the action the server offers this seat. An absent key means no prompt. */
-export type PromptKind = 'revive' | 'loot' | 'lift' | 'control' | 'secret' | 'siege' | 'talk';
+export type PromptKind = 'revive' | 'loot' | 'lift' | 'control' | 'secret' | 'siege' | 'talk' | 'core';
 
 /** Reset both the offer and its optional resident when refreshing input or reconnecting. */
 export function clearPrompt(data: PrivateState) {

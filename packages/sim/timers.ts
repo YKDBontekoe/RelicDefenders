@@ -27,6 +27,10 @@ export function enemyTimers() {
     magnetic: 0,
     pulls: 0,
     taunt: 0,
+    /** Extra hero damage from a twist. */
+    spotted: 0,
+    /** Ticks before another twist can move or jolt this foe. */
+    resist: 0,
   };
 }
 
@@ -62,6 +66,8 @@ export function tickEnemy(e: EnemyState, tick: number) {
   e.magnetic = next(e.magnetic);
   e.pulls = next(e.pulls);
   e.taunt = next(e.taunt);
+  e.spotted = next(e.spotted);
+  e.resist = next(e.resist);
 
   if (!e.stunned) e.view.frozen = false;
   if (e.until < tick) e.chill = 0;

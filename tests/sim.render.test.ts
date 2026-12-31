@@ -18,8 +18,8 @@ import { Director } from '../apps/client/render/core/camera';
 import { build, at, ID, multiply, T, type M } from '../apps/client/render/core/sculpt';
 import { DAY, type Stage, type Environment } from '../apps/client/render/core/pipeline';
 import { layout, floorAt } from '../packages/content/layout';
-import { enemies, enemyById, EnemyId, maps, defenses } from '../packages/content';
-import { BossId } from '../packages/content/ids';
+import { coreCharge, enemies, enemyById, EnemyId, maps, defenses, TwistId } from '../packages/content';
+import { BossId, DefenseId } from '../packages/content/ids';
 import { sampleFrame, sampleImpact } from './sim.impact.fixture';
 
 // Exercise the same recipes and joint matrices that are submitted to WebGPU.
@@ -96,6 +96,57 @@ void test('enemy silhouettes, training dummy and boss rig heights follow hit vol
       }
       assert.equal(keys.size, ids.length);
     }
+});
+void test('a working core burns brighter with each grade and a perfect one has its own look', () => {
+  const t = { ...exhibitTower(DefenseId.Mortar, 0.2), twist: TwistId.ScorchedEarth };
+  const draw = (state: { core?: number; perfect?: true }, near = true) => {
+    const g = scene(near);
+    const { draw: record } = g.stage;
+    let light: number | undefined;
+    let shaft = false;
+    g.stage.draw = (...call) => {
+      if (call[0] === 'tower/core') [, , , light] = call;
+      shaft ||= call[0] === 'line';
+      record(...call);
+    };
+    drawTower(g.stage, { ...t, ...state }, g.env, g.camera);
+    return { ...g.stats(), light, shaft };
+  };
+  const sealed = draw({});
+  const grades = coreCharge.map((core) => draw({ core }));
+  for (const stats of grades) {
+    assert.ok(stats.keys.includes('tower/core'));
+    assert.ok(stats.triangles - sealed.triangles < 1500, 'a core stays inside its budget');
+  }
+  assert.deepEqual(
+    grades.map((stats) => stats.shaft),
+    [false, false, true, true, true],
+    'a shaft of light from Flame on',
+  );
+  assert.equal(
+    new Set(grades.map((stats) => stats.light)).size,
+    grades.length,
+    'each grade has its own color',
+  );
+  assert.ok(draw({ perfect: true }).keys.includes('tower/perfect'));
+  assert.ok(!sealed.keys.includes('tower/core') && !sealed.keys.includes('tower/perfect'));
+  assert.ok(draw({ core: 100 }, false).keys.includes('tower/core'), 'readable from afar');
+});
+void test('a twisted defense wears a small seal that names its variant on every surface', () => {
+  for (const [id, spec] of defenses.entries())
+    for (const near of [true, false])
+      for (const variant of [0, 1]) {
+        const plain = scene(near);
+        const sealed = scene(near);
+        const t = exhibitTower(id, 0.2, 1, 0);
+        t.surface = spec.surface === 'any' ? 'ground' : spec.surface;
+        drawTower(plain.stage, t, plain.env, plain.camera);
+        drawTower(sealed.stage, { ...t, twist: id * 2 + variant }, sealed.env, sealed.camera);
+        const added = sealed.stats().keys.filter((k) => !plain.stats().keys.includes(k));
+        assert.deepEqual(added, ['tower/twist/' + variant]);
+        assert.ok(sealed.stats().triangles - plain.stats().triangles < 700, spec.name + ' seal budget');
+        assert.ok(sealed.stats().top < 4.5 && sealed.stats().bottom > -4.5);
+      }
 });
 void test('all defense tiers and final branches generate bounded chassis and sockets on every surface', () => {
   const keys = new Set<string>();

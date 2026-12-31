@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { ArrowUpRight, CornerDownLeft, MessageCircle, MoveRight, Trophy } from 'lucide-preact';
+import { ArrowUpRight, CornerDownLeft, Hammer, MessageCircle, MoveRight, Trophy } from 'lucide-preact';
 import { facilities, npcs, FacilityId } from '../../../packages/content';
 import { type Prompt, compactPrompt, promptResident } from '../play/prompts';
 import { facility, interactOnce } from '../play/controls';
@@ -66,6 +66,12 @@ export function Conversation({ index }: { index: number }) {
             <span>{npc.action}</span>
             {padActive.value ? <kbd>{padKey(0)}</kbd> : <CornerDownLeft />}
           </button>
+          {index === FacilityId.DefenseWorkshop && (
+            <button class="serviceChoice" onClick={() => go('cores')}>
+              <Hammer />
+              <span>Open and tune cores</span>
+            </button>
+          )}
           {index === FacilityId.TrophyHall && (
             <button class="serviceChoice" onClick={() => go('rankings')}>
               <Trophy />

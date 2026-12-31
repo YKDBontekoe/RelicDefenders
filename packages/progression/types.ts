@@ -357,6 +357,23 @@ export interface Profile {
   /** Desired slot for targeted drops, -1 is any. */
   target: number;
   shop: string;
+  /** Defense cores. Absent until the first one comes home. */
+  cores?: CoreVault;
+}
+/** One saved defense core. It has no bonuses until it is opened at the Defense Workshop. */
+export interface Core {
+  id: string;
+  twist: number;
+  /** Grade from one through five. */
+  grade: number;
+  /** Bonus kind and quality in percent of its best value. */
+  rolls?: { kind: number; quality: number }[];
+}
+/** Account-wide cores. `fitted` names the core each defense ID uses. */
+export interface CoreVault {
+  list: Core[];
+  fitted: Record<number, string>;
+  shards: number;
 }
 /**
  * Supported forge verbs. Keep request validation, recipes, quotes and mutations aligned when adding
@@ -436,7 +453,11 @@ export type Action =
   | { type: 'lootRules'; rules: LootRules; confirmTier?: number }
   | { type: 'salvage'; items: string[]; revision: number }
   | { type: 'sell'; items: string[]; revision: number; confirmTier?: number }
-  | { type: 'shop'; name: string };
+  | { type: 'shop'; name: string }
+  | { type: 'openCore'; id: string }
+  | { type: 'breakCores'; ids: string[] }
+  | { type: 'rerollCore'; id: string; roll: number }
+  | { type: 'fitCore'; defense: number; id: string | null };
 /**
  * Public social identity. The player ID, display name and friend code are independent of sign-in
  * credentials.

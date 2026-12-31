@@ -3,7 +3,7 @@ import { clearPrompt } from './cues';
 import { memberTimers, tickMember } from './timers';
 import { BoonId, boonRules } from '../content/boons';
 import { ClassId, ModifierId } from '../content/ids';
-import { abilities, classes, defenses, pets, weapons } from '../content';
+import { abilities, classes, defenses, pets, twists, weapons } from '../content';
 import {
   at,
   type Arena,
@@ -58,7 +58,7 @@ function normalize(a: Arena, incoming: HeroBuild[]) {
       h.defenses.length !== 4 ||
       h.abilities.length !== 4 ||
       h.weapons.some((w) => !weapons[w.id]) ||
-      h.defenses.some((t) => !defenses[t.id]) ||
+      h.defenses.some((t) => !defenses[t.id] || (t.twist && twists[t.twist.id]?.defense !== t.id)) ||
       h.abilities.some((t) => abilities[t.id]?.ultimate !== false) ||
       (h.pet && !pets[h.pet.id]) ||
       !abilities[h.ultimate.id]?.ultimate
@@ -241,6 +241,8 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
     secrets: new Set(),
     pendingCaches: 0,
     boonsOwed: 0,
+    coreMisses: 0,
+    sealing: 0,
     wireAt: 0,
     charged: [0, 0, 0],
     budgetTick: -1,
@@ -406,6 +408,16 @@ export function mend(a: Arena, source: Member, t: Structure, power: number) {
   charge(a, source, 2, amount / 60);
   a.fx('heal', at(v, 1), 0.7, 15, { owner: source.view.id, amount });
   return amount;
+}
+/** Credit healing and repairs to the defense's report and proficiency. */
+export function creditService(structure: Structure, healing: number, repairs: number) {
+  if (healing + repairs <= 0) return;
+  const row = defenseReport(structure);
+  row.healing += healing;
+  row.repairs += repairs;
+  const xp = structure.owner.earn.defenses;
+  const { kind } = structure.view;
+  xp[kind] = (xp[kind] ?? 0) + (healing + repairs) / 20;
 }
 
 /**

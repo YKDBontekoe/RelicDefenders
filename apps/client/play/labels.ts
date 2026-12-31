@@ -1,5 +1,13 @@
 import { EnemyId, RegionId } from '../../../packages/content/ids';
-import { FacilityId, battlefield, enemyById, facilities, maps, npcs } from '../../../packages/content';
+import {
+  FacilityId,
+  battlefield,
+  defenses,
+  enemyById,
+  facilities,
+  maps,
+  npcs,
+} from '../../../packages/content';
 import { castle } from '../../../packages/content/castle';
 import { type Point } from '../../../packages/content/layout';
 import { visibleGear, markerFor, dropDistance, trackedLoot, selectedLoot } from './lootMap';
@@ -182,6 +190,7 @@ export function drawLabels(s: Snapshot, drops: RatedDrops) {
 
   const tracked = markerFor(drops);
   drawDrops(p, point, map, unit, drops, tracked);
+  drawCoreLabel(p, point, unit);
 
   if (map) pathMarkers(ctx, layout.lanes, point, touchUI.peek() || H < 600, space);
   drawHitNumbers(s, p, point, map, unit, pref, cfg, now);
@@ -799,6 +808,24 @@ function drawDrops(
   const focus = map ? undefined : drops.find((d) => d.targeted);
   if (focus) draw(focus);
   for (const d of drops) if (d !== focus) draw(d);
+}
+function drawCoreLabel(p: Player, point: Project, unit: number) {
+  const core = pocket.peek()?.core;
+  if (!core?.at) return;
+  const a = point(core.at, 2);
+  if (!a.visible) return;
+  plate(
+    {
+      title: 'Sealed ' + defenses[core.kind].name + ' core',
+      aside: dropDistance(p, core.at),
+      color: gold,
+      size: 14 * unit,
+      emblem: { kind: 'treasure' },
+      rank: 1,
+    },
+    a.x,
+    a.y - 14 * unit,
+  );
 }
 function drawHitNumbers(
   s: Snapshot,

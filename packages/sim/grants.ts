@@ -23,6 +23,12 @@ export interface Loot {
   /** Eligibility for restricted trades. */
   party: string[];
 }
+/** A core that came home. Its bonuses are rolled when it is opened. */
+export interface CoreGrant {
+  twist: number;
+  /** Grade from one through five. */
+  grade: number;
+}
 /**
  * One player’s grant for an idempotent settlement. Keep the key and original rolls on retry.
  * Currency and XP are incremental. The report spans the run. `seconds` is combat time rounded up.
@@ -50,6 +56,10 @@ export interface Reward {
   kills: Record<number, number>;
   bosses: number[];
   secrets: number[];
+  /** Cores sealed since the last bank. */
+  cores?: CoreGrant[];
+  /** Grades of the cores that shattered since the last bank. */
+  shattered?: number[];
   /** Hero IDs eligible for deck XP. */
   heroes: string[];
   /** Whole-run stats, for records at run end. */

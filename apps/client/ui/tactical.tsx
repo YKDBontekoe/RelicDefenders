@@ -1,4 +1,5 @@
 import { UpgradeStats, upgradeEffect } from './hud/upgrade';
+import { askToSeal, CoreCharge } from './hud/core';
 import { HeldBoons } from './hud/boons';
 import { Reconnecting } from './reconnecting';
 import type { ComponentChildren } from 'preact';
@@ -13,6 +14,7 @@ import {
   modes,
   pets,
   priorities,
+  twists,
   facilities,
   npcs,
 } from '../../../packages/content';
@@ -166,6 +168,32 @@ function NextTier({ t, quote, blocked }: { t: Tower; quote?: UpgradePreview; blo
   );
 }
 
+/** Slot, watch or seal the core of this defense. */
+function CoreActions({ t, p, s, blocked }: { t: Tower; p: Player; s: Snapshot; blocked: boolean }) {
+  const held = pocket.value?.core;
+  if (t.core !== undefined)
+    return (
+      <>
+        <CoreCharge t={t} difficulty={s.config.difficulty} />
+        {t.owner === p.id && (
+          <Button
+            accent="gold"
+            disabled={s.phase !== 'prep'}
+            title={s.phase !== 'prep' ? 'Seal it between waves' : undefined}
+            onClick={() => askToSeal(t)}
+          >
+            Seal core
+          </Button>
+        )}
+      </>
+    );
+  if (t.owner !== p.id || t.temporary || !held || held.at || held.kind !== t.kind) return null;
+  return (
+    <Button accent="gold" disabled={blocked} onClick={() => send({ type: 'slotCore', id: t.id })}>
+      Slot your core
+    </Button>
+  );
+}
 function TowerActions({ t, p, s }: { t: Tower; p: Player; s: Snapshot }) {
   const owner = s.players.find((player) => player.id === t.owner)?.name ?? t.ownerName;
   const upgrade = improveCost(t),
@@ -182,12 +210,18 @@ function TowerActions({ t, p, s }: { t: Tower; p: Player; s: Snapshot }) {
             {defenses[t.kind].name} · {t.tier}/5
           </h3>
           <div class="honey">Built by {owner ?? 'departed ally'}</div>
+          {t.twist !== undefined && (
+            <div class="towerTwist" title={twists[t.twist].description}>
+              {twists[t.twist].name}
+            </div>
+          )}
           <small>
             {fmt(t.damage)} damage · {t.kills} kills · {reachText(t)}
           </small>
           <Bar val={t.hp} max={t.maxHp} />
         </div>
       </div>
+      <CoreActions t={t} p={p} s={s} blocked={blocked} />
       <NextTier t={t} quote={s.upgrades?.[t.id]} blocked={blocked || low(upgrade)} />
       {!t.temporary && (
         <div class="row wrap tight">

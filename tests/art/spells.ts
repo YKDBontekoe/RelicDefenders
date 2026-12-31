@@ -13,7 +13,7 @@ import { addPlayer, clockMember } from '../../packages/sim/party';
 import { spawn } from '../../packages/sim/spawn';
 import { fire, projectiles } from '../../packages/sim/weapons';
 import { blastFrames } from './blasts';
-import { flightFrames } from './flight';
+import { coreFrames, flightFrames, sealFrames } from './flight';
 import { basicHero, commands, config } from '../sim.fixture';
 
 export type CombatView = Extract<View, { mode: 'mission' }>;
@@ -118,6 +118,8 @@ function travelFrames(key: string, skill: Mobility) {
 export function spellFrames(key: string) {
   if (key === 'battle') return fightFrames();
   if (key.startsWith('blast')) return blastFrames(key);
+  if (key.startsWith('flightcore')) return coreFrames(key);
+  if (key.startsWith('flightseals')) return sealFrames(key);
   if (key.startsWith('flight')) return flightFrames(key);
   const move = moves[Number(key.match(/move(\d+)/)?.[1])];
   if (move) return travelFrames(key, move);

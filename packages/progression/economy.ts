@@ -221,6 +221,9 @@ export const economy = {
     history: 520,
   },
   start: { money: { gold: 400, essence: 60, crystals: 2, valor: 8, shards: 0 }, material: 3 },
+  /** Most cores a player can keep, shards per grade for breaking one down or losing it in a fight, and
+   * the price of one reroll. */
+  cores: { limit: 120, scrap: [2, 4, 8, 15, 30], shatter: [1, 2, 4, 7, 12], reroll: [2, 3, 5, 8, 12] },
   rooms: { gold: 80, essence: 15, rune: 20, laboratory: 3 },
   vesper: {
     random: 0.75,

@@ -27,6 +27,11 @@ export function validateStation(
       throw new RuleError('Speak to the Cursed Merchant inside the castle first.');
     return;
   }
+  if (required === 'workshop') {
+    if (station !== FacilityId.DefenseWorkshop)
+      throw new RuleError('Speak to the engineer in the Defense Workshop first.');
+    return;
+  }
   const smith = required === 'smith';
   if (station !== (smith ? FacilityId.Blacksmith : FacilityId.Marketplace))
     throw new RuleError(

@@ -5,6 +5,7 @@ import { currencies } from '../progression/catalog';
 import { updateCollection } from '../progression/collection';
 import { requireRule } from '../progression/loot';
 import { freshProfile } from '../progression/profile';
+import { mergeCores } from '../progression/cores';
 import type { Profile } from '../progression/types';
 import { reclaimExpired } from './market';
 import * as db from './schema';
@@ -38,6 +39,7 @@ function merge(p: Profile, season: Profile) {
   p.masteryXp += season.masteryXp;
   p.mastery += season.mastery + Math.floor(p.masteryXp / masteryRequired);
   p.masteryXp %= masteryRequired;
+  mergeCores(p, season);
   p.pity = p.pity.map((failures, i) => Math.max(failures, season.pity[i]));
   p.discovered = union(p.discovered, season.discovered);
   p.achievements = union(p.achievements, season.achievements);
