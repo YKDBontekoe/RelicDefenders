@@ -11,6 +11,7 @@ import { villageSound } from './villageSound';
 import { streetScene } from './street';
 import { heroLines, recorded } from './lines';
 import { Ensemble, soundtrack, transition } from './soundtrack';
+import { soundFile } from './soundFile';
 import { Foley, footfall, soundFor, spatial, type Cue } from './audioEffects';
 import { contactMix, shotMix, triggerMix } from './combatMix';
 import { MovementSound } from './movementSound';
@@ -132,7 +133,7 @@ class Sound {
     )
       return;
     const token = this.generation;
-    const response = await fetch('/voices/' + id + '.mp3', { signal: AbortSignal.timeout(12000) });
+    const response = await fetch(soundFile(`voices/${id}.mp3`), { signal: AbortSignal.timeout(12000) });
     if (!response.ok || token !== this.generation) return;
     const sample = await this.c.decodeAudioData(await response.arrayBuffer());
     if (token !== this.generation) return;

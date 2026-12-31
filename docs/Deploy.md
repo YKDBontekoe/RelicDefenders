@@ -31,7 +31,7 @@ Inspect the release service journal for five-second JSON samples. The installer 
 
 The installer takes a PostgreSQL custom-format dump and checks its contents list before replacing the game. It runs the new client and server from one image, waits for health, and verifies the commit, protocol, shared content and every served file against the manifest. Only after these checks is `.production/current` replaced. The prior successful image and commit are recorded in `.production/previous`. An identical image that is already healthy is a no-op.
 
-The workflow polls for the exact run's completion, then verifies [the API](https://relicdefenders.ykdbonte.dev/api/release), the [manifest](https://relicdefenders.ykdbonte.dev/release-manifest.json), HTML, entry bundle, audio and private route exclusions. Keep Cloudflare HTML modification and forced caching off for this host. Let immutable `/assets/` chunks cache. Revalidate unversioned assets and HTML. Never cache API or release responses.
+The workflow polls for the exact run's completion, then verifies [the API](https://relicdefenders.ykdbonte.dev/api/release), the [manifest](https://relicdefenders.ykdbonte.dev/release-manifest.json), HTML, entry bundle, audio and private route exclusions. Keep Cloudflare HTML modification and forced caching off for this host. Let immutable `/assets/` chunks and sounds cache. Revalidate unversioned assets and HTML. Never cache API or release responses.
 
 ## Host preparation and maintenance
 

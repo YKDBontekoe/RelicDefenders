@@ -91,6 +91,10 @@ Listen to all of a speaker’s lines together before accepting a new recording. 
 
 [effects.ts](../scripts/effects.ts) builds the recorded effects from the [recipes](../scripts/effectRecipes.ts). Each recipe layers an attack, a body, the material and a tail. The [offline mixer](../scripts/effectMixer.ts) finds the onset of each source and matches the finished clip to the loudness of the generated effect named in `like`, so the gains in the combat mix keep their meaning. Use `lift` to move a sound against that level. Run the script without `--export` to check the published files. Only add sources whose author released them as CC0, and record the pack in `effects.json` first.
 
+## Storage on the device
+
+The [build](../scripts/soundFiles.ts) moves every file from `public/audio` and `public/voices` to `/assets/` and adds a hash of its contents to the name. Browsers keep those files and reuse them on later visits without asking the server. A changed sound gets a new name, so only that file downloads again. New files in either folder are included automatically. Always fetch a sound through [soundFile](../apps/client/play/soundFile.ts). The built game has no `/audio` or `/voices` folder, and [a test](../tests/client.soundfiles.test.ts) rejects direct addresses. Development serves the plain names.
+
 ## Extending the system
 
 - **Recordings.** Add a recipe to `effectRecipes.ts` for every new weapon, contact or ability and export it. The [recording tests](../tests/client.recorded.test.ts) fail when one is missing.

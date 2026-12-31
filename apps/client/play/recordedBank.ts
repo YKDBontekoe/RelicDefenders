@@ -1,4 +1,5 @@
 import { effectTakes } from './effectTakes';
+import { soundFile } from './soundFile';
 
 /** Real attacks peak higher than the generated effects, so the files carry 3 dB less. */
 export const recordedGain = 1.41;
@@ -35,7 +36,7 @@ export class RecordedBank {
   }
 
   private async load(name: string, take: number) {
-    const response = await fetch(`/audio/effects/${name}-${take}.mp3`, {
+    const response = await fetch(soundFile(`audio/effects/${name}-${take}.mp3`), {
       signal: AbortSignal.timeout(20000),
     });
     if (!response.ok) throw Error('Effect unavailable');
