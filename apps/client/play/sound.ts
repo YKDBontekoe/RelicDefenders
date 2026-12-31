@@ -13,6 +13,7 @@ import { heroLines, recorded } from './lines';
 import { Ensemble, soundtrack, transition } from './soundtrack';
 import { Foley, footfall, soundFor, spatial, type Cue } from './audioEffects';
 import { contactMix, shotMix, triggerMix } from './combatMix';
+import { DefenseSound } from './defenseSound';
 import { MovementSound } from './movementSound';
 import { passageSound, switchSounds } from './terrainSound';
 import { reloadCue } from './weaponTimbres';
@@ -233,6 +234,7 @@ class Listener {
   private lastTell = -150;
   private voiced = -300;
   private highest = 0;
+  private readonly defenses = new DefenseSound();
   update(s?: Snapshot) {
     const old = this.past;
     this.past = s;
@@ -246,6 +248,7 @@ class Listener {
       triggers.clear();
       player?.foley.weapons.clear();
       this.footsteps.clear();
+      this.defenses.reset();
       this.drops.clear();
       this.lastThreat = this.voiced = -400;
       this.lastTell = -150;
@@ -324,7 +327,11 @@ class Listener {
       }
     }
     if (weapons)
-      for (const layer of contactMix(listener, s.effects, this.highest, s.tick)) weapons.emit(layer);
+      for (const layer of [
+        ...contactMix(listener, s.effects, this.highest, s.tick),
+        ...this.defenses.sample(listener, s, this.highest),
+      ])
+        weapons.emit(layer);
     if (
       old.players.some((p) => p.state === 'down' && p.id !== listener.id) &&
       s.reports[listener.id]?.revives > old.reports[listener.id]?.revives
