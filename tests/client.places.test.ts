@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { test } from 'node:test';
-import { Atmosphere, loopSeconds, margin } from '../apps/client/play/atmosphere';
+import { Atmosphere, loopSeconds } from '../apps/client/play/atmosphere';
+import { margin } from '../apps/client/play/soundtrack';
 import {
   beds,
   calls,

@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync }
 import { spawnSync } from 'node:child_process';
 import ffmpeg from '@ffmpeg-installer/ffmpeg';
 import { calls, type Call } from '../apps/client/play/surroundings';
-import { loopSeconds, margin } from '../apps/client/play/atmosphere';
+import { loopSeconds } from '../apps/client/play/atmosphere';
+import { margin } from '../apps/client/play/soundtrack';
 import { decode, filter, loudness, mix, rate, run, sourceRoot, type Stereo } from './effectMixer';
 import { bedRecipes, callRecipes, type Strand } from './placeRecipes';
 

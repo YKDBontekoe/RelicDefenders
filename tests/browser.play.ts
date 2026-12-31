@@ -127,7 +127,7 @@ try {
   await p.locator('.campnav').waitFor();
   const loaded = [...audio].sort();
   console.log('Loaded audio', loaded, 'muted RMS', quiet);
-  for (const expected of ['hearth', 'siege', 'region0', 'meadow'])
+  for (const expected of ['hearth', 'meadow', 'region0', 'region0-battle'])
     assert.ok(audio.has(expected), expected + ' should play in this journey');
   assert.deepEqual(faults, []);
   console.log(

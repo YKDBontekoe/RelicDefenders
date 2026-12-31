@@ -1,10 +1,8 @@
 import { soundFile } from './soundFile';
-import { transition } from './soundtrack';
+import { margin, transition } from './soundtrack';
 import { calls as takes, type Bed, type Call, type Surroundings } from './surroundings';
 
-/** Every published loop starts and ends with a little of its neighbouring sound, so an MP3
- * decoder that keeps its padding still repeats inside the recording. */
-export const margin = 0.1;
+/** Published loops have the same margin on both sides as the music. */
 export const loopSeconds = 30;
 const nothing: Surroundings = { beds: {}, calls: [], every: 0 };
 

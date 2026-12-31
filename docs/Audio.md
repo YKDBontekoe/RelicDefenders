@@ -8,7 +8,7 @@ Relic Defenders mixes music, ambience, speech and effects in the browser. The ga
 | --------------- | ------- | --------------------------------------------------------------------------------------------------- |
 | Mute game audio | Off     | Silences the game mix and incoming party speech.                                                    |
 | Master          | 75      | Sets the overall playback level.                                                                    |
-| Music           | 36      | Adjusts themes, siege percussion and boss music.                                                    |
+| Music           | 36      | Adjusts every theme, the battle layers and the boss, victory and defeat music.                      |
 | Sound effects   | 75      | Adjusts weapons, impacts, warnings, footsteps, interface sounds and the sound of each place.        |
 | Hero dialogue   | 74      | Adjusts the hero voice preview, battle calls and resident conversations.                            |
 | Party voice     | 75      | Adjusts how loudly you hear other players.                                                          |
@@ -27,15 +27,17 @@ Voice starts off. Press **P**, open **Party & friends → Voice** and choose **E
 
 [sound.ts](../apps/client/play/sound.ts) owns the game audio context. Music, dialogue and effects have separate gain controls before the master gain and dynamics compressor. Speech and urgent warnings briefly lower the music and ordinary world effects. Urgent cues keep their own path to the effects control. Hiding the tab fades the game mix, stops speech and clears combat sources. Controls, aiming and local firing feedback continue to work with audio muted.
 
-| Game state            | Active layers                                                                                                                |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Camp and headquarters | Hearth or the selected regional theme.                                                                                       |
-| Preparation           | The map theme.                                                                                                               |
-| Combat                | The map theme and siege percussion. The percussion grows when an objective takes damage or more than 19 enemies are present. |
-| Boss encounter        | The boss layer enters on introduction and grows with the boss phase as the regional theme recedes.                           |
-| Victory or defeat     | Hearth.                                                                                                                      |
+| Game state            | Active layers                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Camp and headquarters | Hearth or the calm layer of the selected region.                                                           |
+| Preparation           | The calm layer of the map.                                                                                 |
+| Combat                | The calm layer and the battle layer. The peak layer joins in a harder fight.                               |
+| Boss encounter        | Boss music replaces the region from the introduction. The fury layer enters in the second phase and grows. |
+| Victory or defeat     | A short ending, then Hearth.                                                                               |
 
-[soundtrack.ts](../apps/client/play/soundtrack.ts) selects the layers. The music shares a 40-second clock. The client fetches layers on demand, seeks late arrivals to the current position and fades them in. A failed layer retries after 30 seconds if still needed.
+[soundtrack.ts](../apps/client/play/soundtrack.ts) selects the layers. `battleHeat` rates a fight from 0 to 3. More than 13 enemies add one step, more than 35 add two, and an objective that takes damage or has less than 35% health adds one. The battle layer grows with every step and the peak layer enters at 2. `Momentum` follows a rising fight at once and drops one step after each seven calmer seconds.
+
+Each region has a calm, a battle and a peak layer with its own key and tempo, listed in [scoreClock.ts](../apps/client/play/scoreClock.ts). A theme starts from its first bar. Later layers seek to its clock and enter on the next half bar. A change of theme fades at once. Every music file repeats 0.1 seconds of the loop on both sides, so decoder padding never opens a gap. The client decodes layers on demand and downloads the next ones early: the battle layer during preparation, the peak and boss layers during combat. A failed layer retries after 30 seconds if still needed.
 
 [lines.ts](../apps/client/play/lines.ts) lists reviewed recordings. Hero calls cover wave start, objective danger, revival, boss introduction, victory and defeat. A new line supersedes the old one, including a pending download. The [resident conversation](../apps/client/ui/residents.tsx) starts with the greeting, switches to the selected reply and stops speech on exit. The text remains available if a clip fails to load. Vesper has eight greetings and two replies. Rowan’s greeting and two replies use the same dialogue controls. One greeting is selected per conversation, using the same index for speech and text. The seal, crack and outcome cues use the effects mixer. Skipping and reduced motion play the outcome without waiting for intermediate stages.
 
@@ -81,22 +83,24 @@ Touching the landmark in a menu landscape plays the cue listed in `landmarkCues`
 
 | Material                                 | Source record                                                                                                                                                                                                                  | Published files                                             |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| 13 music layers                          | [score.json](../assets/score.json) stores the Sound generation prompts and source filenames.                                                                                                                                   | [public/audio](../apps/client/public/audio)                 |
+| Music, 35 layers                         | Composed in [scripts/score](../scripts/score) and played with VSCO 2 Community Edition. [orchestra.json](../assets/orchestra.json) records the CC0 pack and a digest of every recording used.                                  | [public/audio](../apps/client/public/audio)                 |
 | 24 hero calls and 49 resident lines      | [voices.json](../assets/voices.json) records speakers, text and cue boundaries for the original dry Sound recordings.                                                                                                          | [public/voices](../apps/client/public/voices)               |
 | Weapons, contacts, casts, defenses, cues | [effects.json](../assets/effects.json) lists each CC0 pack, its author and page, and a digest of every source file used.                                                                                                       | [public/audio/effects](../apps/client/public/audio/effects) |
 | Loops and distant sounds of places       | [places.json](../assets/places.json) lists the recordists, licenses, pages and a digest of every source file.                                                                                                                  | [public/audio/places](../apps/client/public/audio/places)   |
 | Fallbacks                                | Original procedural synthesis in [transient.ts](../apps/client/play/transient.ts), [weaponTimbres.ts](../apps/client/play/weaponTimbres.ts), [contactTimbres.ts](../apps/client/play/contactTimbres.ts) and `audioEffects.ts`. | Included in the client and worker bundles.                  |
 
-The public MP3s are sufficient to build and validate the game. Keep source WAVs and companion files in the ignored `.data/audio` and `.data/voices` directories. Recorded sources go in `.data/effects`, in one folder per pack ID from `effects.json` or `places.json`. Only run an export when replacing published assets. The score exporter rewrites every loop. The voice exporter accepts speaker IDs to limit the scope.
+The public MP3s are sufficient to build and validate the game. Keep source WAVs and companion files in the ignored `.data/audio` and `.data/voices` directories. Recorded sources go in `.data/effects`, in one folder per pack ID from `effects.json` or `places.json`. Only run an export when replacing published assets. The score exporter accepts theme names, such as `region3`, and rewrites every theme without them. The voice exporter accepts speaker IDs to limit the scope.
 
 ```sh
-node --import tsx scripts/score.ts --export
+node --import tsx scripts/score.ts --export region3
 node --import tsx scripts/voices.ts --export hero0 resident1
 node --import tsx scripts/effects.ts --export rifle ability4
 node --import tsx scripts/places.ts --export meadow owl
 ```
 
-[score.ts](../scripts/score.ts) uses FFmpeg to normalize, stretch and crossfade each loop at 48 kHz. [voices.ts](../scripts/voices.ts) cuts a mono clip at each cue, applies short fades and targets −20 dB RMS with peak headroom. It expects one WAV per speaker, such as `hero0.wav`. Vesper’s dry Sound recording uses `limitPeaks` to tame short peaks after gain matching. Existing speakers keep their original gain calculation. A cue with `separate` enabled uses its own file, such as `resident2-0.wav`.
+Music is rendered from notes. Clone [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) into `.data/audio/vsco-2-ce` first. [notation.ts](../scripts/score/notation.ts) turns written melodies, chords and patterns into notes and rejects a bar with the wrong length. [orchestra.ts](../scripts/score/orchestra.ts) plays them with the recordings, [seats.ts](../scripts/score/seats.ts) places the players and [mix.ts](../scripts/score/mix.ts) adds the hall. Everything wraps around the end of a loop, so the last bar rings into the first. Drums are retuned to the key. A part with a `role` is brought to the loudness of that role in [theme.ts](../scripts/score/theme.ts). To add or change a region, edit [regions.ts](../scripts/score/regions.ts), keep `scoreClock.ts` equal to its tempo and length, and export that theme.
+
+[score.ts](../scripts/score.ts) levels each layer and encodes it with FFmpeg. [voices.ts](../scripts/voices.ts) cuts a mono clip at each cue, applies short fades and targets −20 dB RMS with peak headroom. It expects one WAV per speaker, such as `hero0.wav`. Vesper’s dry Sound recording uses `limitPeaks` to tame short peaks after gain matching. Existing speakers keep their original gain calculation. A cue with `separate` enabled uses its own file, such as `resident2-0.wav`.
 
 The greetings for Vaelor, Pippa Moss and Mira Goldleaf and the first two Rugged calls use Sound continuations of their respective original recordings. Vaelor’s source for export has 1.44 seconds of silence removed between sentences. Both Rugged cues use the same two-line continuation.
 
@@ -116,7 +120,7 @@ The [build](../scripts/soundFiles.ts) moves every file from `public/audio` and `
 - **Weapons.** Add a recipe in `weaponTimbres.ts` and map its weapon ID in both `primary` and `alternate`. Check `reloadCue`, `weaponCue`, trigger timing and `shotMix`. Match the authoritative rules in [weapons.ts](../packages/sim/weapons.ts). Keep each recipe under two seconds and leave room for other simultaneous sounds.
 - **Contacts.** Add a recipe in `contactTimbres.ts`, select it from confirmed data in `combatMix.ts` and cover it in the weapon sound tests. Keep simulation, HUD, rendering and audio aligned through the shared impact decoder.
 - **Dialogue.** Update the hero lines or resident content, cue text and timing, reviewed basenames and public clips together. A new speaker also needs a matching catalog entry and an update to the speaker ID check in `scripts/voices.ts`.
-- **Music.** Add the source record and published clip. Update `Layer` and `soundtrack`, then check the layer list in the audio tests.
+- **Music.** Add the theme and the published clip. Update `scoreClock.ts`, `Layer` and `soundtrack` as needed, then check the layer list in the audio tests.
 - **Places.** Add the name to `beds` or `calls` in `surroundings.ts`, a recipe to `placeRecipes.ts` and the source to `places.json`, then export it. The [place tests](../tests/client.places.test.ts) fail when a file is missing.
 
 ## Verification
