@@ -1,8 +1,11 @@
 import { type SampleName, type Wave, renderSample, variations } from './weaponBank';
+import { type RecordedBank, recordedGain } from './recordedBank';
 import { sampleRate } from './transient';
 
 export interface SoundEvent {
   sample: SampleName;
+  /** Recording to prefer over the one named after the sample. */
+  recording?: string;
   gain: number;
   pan: number;
   rate: number;
@@ -11,6 +14,8 @@ export interface SoundEvent {
   delay?: number;
   windup?: boolean;
 }
+/** A cast that is still unpacking after this many seconds is dropped instead of arriving late. */
+const patience = 0.12;
 const capacity = [7, 14, 20, 24] as const;
 
 export class WeaponAudio {
@@ -24,7 +29,11 @@ export class WeaponAudio {
     private readonly ctx: BaseAudioContext,
     private readonly bus: AudioNode,
     private readonly room: AudioNode,
-  ) {
+    private readonly recorded: RecordedBank,
+  ) {}
+
+  /** Prepare the generated effects ahead of use when some recordings could not be downloaded. */
+  generate() {
     try {
       const worker = new Worker(new URL('./weaponBank.worker.ts', import.meta.url), {
         type: 'module',
@@ -69,20 +78,41 @@ export class WeaponAudio {
   /** Leave voices available for personal feedback in a crowded lane. A
    * distant turret can never prevent the player's own discharge. */
   emit(event: SoundEvent) {
-    const { sample, gain, pan, rate, priority, delay = 0 } = event;
-    const ctx = this.ctx;
+    const { sample, recording = sample, gain, priority } = event;
+    const { ctx, recorded } = this;
     if (ctx.state === 'closed' || gain < 0.015 || this.active.size >= capacity[priority]) return;
     if (event.windup) this.release();
+    if (recorded.holds(recording)) {
+      const asked = ctx.currentTime;
+      void recorded.unpack(recording).then(
+        (clip) => {
+          if (clip && ctx.currentTime - asked < patience) this.play(event, clip, recordedGain);
+        },
+        () => this.play(event, this.generated(sample), 1),
+      );
+      return;
+    }
+    const clip = recorded.take(recording) ?? recorded.take(sample);
+    if (clip) this.play(event, clip, recordedGain);
+    else this.play(event, this.generated(sample), 1);
+  }
+
+  private generated(sample: SampleName) {
     const variant = this.index.get(sample) ?? 0;
     this.index.set(sample, (variant + 1) % variations);
     const list = this.buffers.get(sample);
-    const clip = list?.[variant] ?? list?.[0] ?? this.cache(renderSample(sample, 0));
+    return list?.[variant] ?? list?.[0] ?? this.cache(renderSample(sample, 0));
+  }
+
+  private play(event: SoundEvent, clip: AudioBuffer, makeup: number) {
+    const { gain, pan, rate, priority, delay = 0 } = event;
+    const ctx = this.ctx;
     const source = ctx.createBufferSource(),
       level = ctx.createGain(),
       stereo = ctx.createStereoPanner();
     source.buffer = clip;
     source.playbackRate.value = rate * (0.952 + Math.random() * 0.096);
-    level.gain.value = gain;
+    level.gain.value = gain * makeup;
     stereo.pan.value = pan;
     source.connect(level).connect(stereo);
     stereo.connect(this.bus);

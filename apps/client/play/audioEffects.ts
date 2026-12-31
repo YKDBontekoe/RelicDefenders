@@ -2,6 +2,7 @@ import { clamp } from '../../../packages/sim/move';
 import { type Point, type Layout, beneath, floorAt, waterAt } from '../../../packages/content/layout';
 import type { Player, Effect } from '../../../packages/sim/types';
 import { transition } from './soundtrack';
+import { openAir, RecordedBank, recordedGain } from './recordedBank';
 import { WeaponAudio } from './weaponAudio';
 
 export type Cue =
@@ -429,6 +430,7 @@ export function soundFor(fx: Effect, listener?: string) {
 
 export class Foley {
   readonly weapons: WeaponAudio;
+  private readonly recorded: RecordedBank;
   private noise: AudioBuffer;
   private room: ConvolverNode;
   private wet: GainNode;
@@ -444,20 +446,15 @@ export class Foley {
     const samples = this.noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
     this.room = context.createConvolver();
-    const impulse = context.createBuffer(2, Math.floor(rate * 0.67), rate);
-    for (let side = 0; side < 2; side++) {
-      const data = impulse.getChannelData(side);
-      for (let i = Math.floor(0.019 * rate); i < data.length; i++)
-        data[i] = (2 * Math.random() - 1) * (1 - i / data.length) ** 3.6;
-    }
-    this.room.buffer = impulse;
+    this.room.buffer = openAir(context);
     this.wet = context.createGain();
-    this.wet.gain.value = 0.106;
+    this.wet.gain.value = 0.36;
     this.room.connect(this.wet).connect(bus);
-    this.weapons = new WeaponAudio(context, bus, this.room);
+    this.recorded = new RecordedBank(context, () => this.weapons.generate());
+    this.weapons = new WeaponAudio(context, bus, this.room, this.recorded);
   }
   reverb(enclosed: boolean) {
-    transition(this.wet.gain, enclosed ? 0.235 : 0.088, this.context.currentTime, 0.58);
+    transition(this.wet.gain, enclosed ? 0.5 : 0.36, this.context.currentTime, 0.58);
   }
   play(cue: Cue, volume = 1, pan = 0, rate = 1, urgent = false) {
     const ctx = this.context,
@@ -481,6 +478,23 @@ export class Foley {
     strip.connect(urgent ? this.priority : this.bus);
     strip.connect(this.room);
     const pitch = rate * (0.965 + Math.random() * 0.07);
+    const clip = this.recorded.take('cue-' + cue);
+    if (clip) {
+      const source = ctx.createBufferSource(),
+        level = ctx.createGain();
+      source.buffer = clip;
+      source.playbackRate.value = pitch;
+      level.gain.value = volume * recordedGain;
+      source.connect(level).connect(strip);
+      source.onended = () => {
+        source.disconnect();
+        level.disconnect();
+        strip.disconnect();
+        this.occupied--;
+      };
+      source.start(now);
+      return;
+    }
     let count = shapes[cue].length;
     for (const [kind, f0, f1, duration, loudness, after = 0, hold = 0] of shapes[cue]) {
       const begin = now + after,

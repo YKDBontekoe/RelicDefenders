@@ -1,0 +1,5 @@
+# Recorded combat sounds
+
+Weapons, hits and casts were built from filtered noise and tones, nearly in mono, and all 30 abilities shared five cast sounds. They now play [layered CC0 recordings](../../scripts/effectRecipes.ts), with one cast per ability, up to four rotating takes for weapons and a stereo echo of open air. Every clip is matched to the loudness of the generated effect it replaces, so the combat mix keeps its balance. Rendered through the game mixer, 12 short scenes stayed within 2 dB of the old level and stereo difference rose from about 0.2% to 2–8% of the energy.
+
+The trade-off is 180 small files, 1.87 MB in total, and up to 39 MB of decoded audio against 7 MB before. Casts stay compressed until first used to keep that lower in practice. The generated effects remain as a fallback for a slow or failed download. Packs whose origin could not be traced were left out, and [the source list](../../assets/effects.json) records every file. Nobody has judged the sounds by ear in a live battle or measured them on a phone. The [recording tests](../../tests/client.recorded.test.ts) cover the files, sources, rotation and fallback.
