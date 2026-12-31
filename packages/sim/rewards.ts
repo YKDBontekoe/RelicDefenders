@@ -12,6 +12,7 @@ import {
   waveGold,
 } from '../progression/economy';
 import { clearPrompt } from './cues';
+import { feedCores, rollCore, rollWaveCore, shatterCore, surviveWave, takeCore } from './cores';
 import { assault } from '../content/assault';
 import { ModifierId } from '../content/ids';
 import {
@@ -29,7 +30,7 @@ import {
   playerCount,
 } from './arena';
 import { groundAt, type Point } from '../content/layout';
-import { clamp, dist2, HZ } from './move';
+import { clamp, direction, dist2, HZ, plus } from './move';
 import type { Drop, Loot, Reward } from './types';
 
 /**
@@ -148,7 +149,13 @@ function waveChest(a: Arena, m: Member) {
   }
 }
 
-function bank(a: Arena, m: Member, result: Reward['result'], loot: Loot[]) {
+function bank(
+  a: Arena,
+  m: Member,
+  result: Reward['result'],
+  loot: Loot[],
+  extra?: Partial<Pick<Reward, 'cores'>>,
+) {
   // Pickup receipts avoid sharing pending earnings with the next checkpoint.
   const awards = result === 'pickup' ? earnings() : m.earn;
   if (result !== 'pickup') m.earn = earnings();
@@ -175,6 +182,7 @@ function bank(a: Arena, m: Member, result: Reward['result'], loot: Loot[]) {
       ? { protectedId: m.data.protectedId }
       : {}),
     ...awards,
+    ...extra,
     heroes: m.build.map((h) => h.id),
     stats: structuredClone(m.data.report),
     seconds: Math.ceil(a.battleTime / HZ),
@@ -290,6 +298,7 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
   const coord = (n: number) => Math.min(15, Math.max(0, Math.floor((n / a.scene.bounds + 1) * 8)));
   a.world.heat[coord(foe.z) * 16 + coord(foe.x)]++;
   // Summoned enemies are valid kill/assist targets but cannot farm more drops.
+  if (e.hunter) feedCores(a, e, attacker.tower);
   if (e.bonusSpawn) return;
   a.onKill?.(a.world.wave, foe.boss, foe.elite);
   const group = Math.pow(Math.max(1, a.playersAtStart), economy.kill.partyExponent);
@@ -319,7 +328,9 @@ export function creditKill(a: Arena, e: EnemyState, attacker: Attack) {
         m.earn.essence++;
     }
     groundRewards(a, m, e);
+    rollCore(a, m, e, () => landing(a, foe));
   }
+  feedCores(a, e, attacker.tower);
   if (a.world.carrier === foe.id) delete a.world.carrier;
 }
 
@@ -342,6 +353,8 @@ export function closeWave(a: Arena, m: Member) {
   const shards = m.foughtBoss ? crownShards(a.config.difficulty) : 0;
   if (shards) m.earn.shards = (m.earn.shards ?? 0) + shards;
   waveChest(a, m);
+  surviveWave(a, m);
+  rollWaveCore(a, m, landing(a, plus(m.view, direction(m.view.yaw), 2.6)));
   // Only defeating the echo and completing its wave opens a sealed cache.
   for (let n = 0; n < m.pendingCaches; n++) {
     m.earn.secrets.push(a.world.map);
@@ -355,6 +368,21 @@ export function closeWave(a: Arena, m: Member) {
   if (a.risk && a.world.wave % a.activity.rules.checkpointEvery !== 0) return;
   if (a.world.wave !== a.world.waves) settle(a, m, 'checkpoint');
 }
+/** Keep the core as it is. The choice is open between waves and banks at once, even in a risky run. */
+export function sealCore(a: Arena, m: Member): string | null {
+  if (a.world.phase !== 'prep') return 'Seal a core between waves.';
+  if (!m.core || m.core.at) return 'You have no core to seal.';
+  const core = takeCore(m)!;
+  a.fx('shield', at(m.view, 1), 1.2, 24, { owner: m.view.id });
+  bank(a, m, 'pickup', [], { cores: [core] });
+  return null;
+}
+/** A core comes home with its owner. A lost battle breaks it, and so does walking out of one. */
+function settleCore(a: Arena, m: Member, result: 'checkpoint' | 'extract' | 'victory' | 'defeat' | 'leave') {
+  if (!m.core || result === 'checkpoint') return;
+  if (result === 'defeat' || (result === 'leave' && a.inBattle)) shatterCore(m);
+  else (m.earn.cores ??= []).push(takeCore(m)!);
+}
 /**
  * Apply loss or success rules once to this seat’s outstanding earnings and enqueue a grant. A risky
  * loss preserves only the protected roll. Database staging and credit happen later.
@@ -367,7 +395,7 @@ export function settle(
   if (a.training || !inPlay(m)) return;
   const success = result === 'victory' || result === 'extract' || result === 'checkpoint';
   const loss = a.risk && !success;
-  if (result === 'leave' && !m.earned && m.data.drops.length + m.data.risk.length === 0) return;
+  if (result === 'leave' && !m.earned && !m.core && m.data.drops.length + m.data.risk.length === 0) return;
   const total = m.data.risk.length + m.data.drops.length;
   // Empty ground stays empty on defeat or extraction. Victory keeps the room
   // open so players can still choose equipment after the settlement commits.
@@ -376,8 +404,10 @@ export function settle(
     clearPrompt(m.data);
   }
   const loot = m.data.risk.splice(0).filter((l) => !loss || m.data.protectedId === l.id);
+  settleCore(a, m, result);
   if (loss) {
-    m.earn = earnings();
+    const { shattered } = m.earn;
+    m.earn = { ...earnings(), ...(shattered && { shattered }) };
     m.data.secured!.lost += total - loot.length;
   }
   if (result === 'victory') {

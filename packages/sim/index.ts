@@ -9,6 +9,7 @@ import { runDefenses, upgradePreview } from './defenses';
 import { tickMap, tickZones } from './encounters';
 import { enqueue, readInput } from './input';
 import { confirmedBody } from './catchup';
+import { collectCore } from './cores';
 import { canTalk } from './interactions';
 import { advanceLifts } from './lifts';
 import { addPlayer, processRecovery, reconnect, updateDeck } from './party';
@@ -184,7 +185,11 @@ export class Mission {
     if (a.inBattle) stage(a, 'spawn', spawnWave);
     for (const entry of a.delayed) if (entry.at <= a.tick) entry.run();
     if (a.delayed.length) a.delayed = a.delayed.filter((d) => d.at > a.tick);
-    for (const m of a.members.values()) if (inPlay(m)) readInput(a, m);
+    for (const m of a.members.values())
+      if (inPlay(m)) {
+        readInput(a, m);
+        collectCore(m);
+      }
     if (a.inBattle || a.training) {
       if (a.inBattle) {
         tickZones(a);

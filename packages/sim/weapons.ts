@@ -215,11 +215,21 @@ function detonate(a: Arena, s: Shell) {
   } else if (s.view.hostile) hostileArea(a, s.view, s.radius, s.damage);
   s.age = s.duration;
 }
+/** A rolling ball strikes each foe once and keeps going. */
+function rollOver(a: Arena, s: Shell, attack: Attack, foe: EnemyState, point: Point, direction: Point) {
+  if (s.pierced?.includes(foe.view.id)) return;
+  (s.pierced ??= []).push(foe.view.id);
+  hit(a, attack, foe, s.damage, 0, false, { point, direction });
+}
 /** Resolve the foes and hazards one step sweeps through, nearest first. */
 function collide(a: Arena, s: Shell, attack: Attack, d: Point, length: number) {
   const v = s.view;
-  for (const contact of contacts(a, v, d, length, s.land ? 0.25 : 0.12)) {
+  for (const contact of contacts(a, v, d, length, s.rolls ? 0.8 : s.land ? 0.25 : 0.12)) {
     if (s.land && contact.foe?.view.hidden) continue;
+    if (contact.foe && s.rolls) {
+      rollOver(a, s, attack, contact.foe, plus(v, d, contact.t), d);
+      continue;
+    }
     // A piercing round deals a direct hit as it passes through. Its
     // final detonation still owns the splash and any nearby hazards.
     if (contact.foe && attack.stats.pierce && !s.land) {
@@ -292,6 +302,10 @@ export function projectiles(a: Arena) {
         v.vz = (v.vz - k * n.z) * 0.66;
         Object.assign(v, plus(v, n, 0.07));
         s.bounces++;
+      } else if (s.rolls && terrain.normal.y > 0.6 && s.age + 1 < s.duration) {
+        // Level out along the floor. A wall still ends the run.
+        v.vy = 0;
+        v.y += 0.12;
       } else {
         detonate(a, s);
         continue;

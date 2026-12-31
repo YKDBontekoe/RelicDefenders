@@ -145,6 +145,12 @@ export interface Tower extends Point {
   spent: number;
   repair?: number;
   temporary: boolean;
+  /** Working twist, omitted on an ordinary defense. */
+  twist?: number;
+  /** Charge from 0 through 100 while a core is slotted. */
+  core?: number;
+  /** Built with a perfect core. */
+  perfect?: true;
 }
 /**
  * Public foe state. `kind` and `boss` select separate catalogs. `tell` counts windup ticks
@@ -376,6 +382,8 @@ export interface PrivateState {
   boonOffer?: number[];
   /** Boon catalog IDs taken this run, in order. */
   boons?: number[];
+  /** The core this player found and has not slotted. `at` is set while it lies on the ground. */
+  core?: { kind: number; charge: number; twist?: number; at?: Point };
   report: Report;
 }
 

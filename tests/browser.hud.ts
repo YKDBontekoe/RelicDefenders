@@ -11,6 +11,7 @@ import { checkReconnect } from './hud/reconnect';
 import { checkDefenseUpgrades } from './hud/defenseUpgrades';
 import { checkRoomUpgrades } from './hud/roomUpgrades';
 import { checkRankings } from './hud/rankings';
+import { checkCores } from './hud/cores';
 import { checkPlaytime } from './hud/playtime';
 import { checkBoons } from './hud/boons';
 import { checkAbilities } from './hud/abilities';
@@ -357,6 +358,7 @@ try {
       '--upgrades': checkDefenseUpgrades,
       '--rooms': checkRoomUpgrades,
       '--rankings': checkRankings,
+      '--cores': checkCores,
       '--playtime': checkPlaytime,
       '--boons': checkBoons,
       '--abilities': checkAbilities,

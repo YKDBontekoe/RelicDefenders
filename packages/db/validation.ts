@@ -25,7 +25,7 @@ import {
   weaponSkins,
   weather,
 } from '../progression/catalog';
-import { classes, maps, weapons, pets, abilities, defenses } from '../content';
+import { classes, maps, weapons, pets, abilities, defenses, coreRolls } from '../content';
 import { categories, seals } from '../progression/merchant';
 import { skillTree } from '../progression/skills';
 import { z } from 'zod';
@@ -71,7 +71,7 @@ const decor = z.strictObject({
   variant: integer(Math.max(maps.length, weapons.length, 4) - 1),
 });
 const kind = <T extends string>(type: T) => ({ type: z.literal(type) });
-type Station = 'portable' | 'smith' | 'forge' | 'market' | 'cursed';
+type Station = 'portable' | 'smith' | 'forge' | 'market' | 'cursed' | 'workshop';
 type Rules<A extends { type: string }> = {
   [K in A['type']]: {
     station: Station;
@@ -311,6 +311,30 @@ const actions = {
     station: 'market',
     schema: z.strictObject({ ...kind('shop'), name: z.union([name, z.literal('')]) }),
   },
+  openCore: { station: 'workshop', schema: z.strictObject({ ...kind('openCore'), id }) },
+  breakCores: {
+    station: 'workshop',
+    schema: z.strictObject({
+      ...kind('breakCores'),
+      ids: z
+        .array(id)
+        .min(1)
+        .max(economy.cores.limit)
+        .refine((list) => new Set(list).size === list.length),
+    }),
+  },
+  rerollCore: {
+    station: 'workshop',
+    schema: z.strictObject({ ...kind('rerollCore'), id, roll: integer(Math.max(...coreRolls) - 1) }),
+  },
+  fitCore: {
+    station: 'portable',
+    schema: z.strictObject({
+      ...kind('fitCore'),
+      defense: integer(defenses.length - 1),
+      id: id.nullable(),
+    }),
+  },
 } satisfies Rules<Action>;
 const price = integer(1_000_000_000, 1);
 const offer = z.strictObject({
@@ -429,7 +453,7 @@ const social = z.discriminatedUnion('type', nonempty(Object.values(interactions)
 export function requiredStation(
   route: 'act' | 'social',
   request: { type: string; op?: unknown },
-): 'smith' | 'market' | 'cursed' | undefined {
+): 'smith' | 'market' | 'cursed' | 'workshop' | undefined {
   const rules: Record<string, { station: Station }> = route === 'act' ? actions : interactions;
   if (!Object.hasOwn(rules, request.type)) return;
   const { station } = rules[request.type];

@@ -38,5 +38,6 @@ export function missionStreams(seed: number, run: string, draw = replayDraw(seed
     secondary: keyed('secondary'),
     carrier: keyed('carrier'),
     boon: keyed('boon'),
+    core: keyed('core'),
   };
 }

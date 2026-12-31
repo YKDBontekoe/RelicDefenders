@@ -15,6 +15,7 @@ import {
   toward,
   within,
 } from './arena';
+import { senseCore } from './cores';
 import { ageEnemy, hostileArea, hurtTower } from './damage';
 import { bossImpact, bossTell, hazard, phases } from './encounters';
 import { hurt } from './party';
@@ -461,6 +462,35 @@ function hunt(a: Arena, e: EnemyState, hero?: Member) {
   else advance(a, e, hero.view);
   return true;
 }
+// Elites leave their lane for a charging core. One that cannot reach it within ten seconds gives up.
+function huntCore(a: Arena, e: EnemyState) {
+  if (!e.view.elite || e.view.boss >= 0 || (e.chase ?? 0) > 10 * HZ) return false;
+  const prey = senseCore(a, e)?.view;
+  if (!prey) return false;
+  e.view.hidden = false;
+  if (within(e.view, prey, e.reach + 0.9) && clearShot(a, e, prey)) {
+    e.chase = 0;
+    strike(a, e, prey, prey.id);
+  } else {
+    e.chase = (e.chase ?? 0) + 1;
+    advance(a, e, prey);
+  }
+  return true;
+}
+// A taunt outranks the scent of a core, so a decoy can draw hunters away.
+function followLure(a: Arena, e: EnemyState) {
+  const v = e.view;
+  if (
+    !e.lure ||
+    e.taunt <= 0 ||
+    ('deck' in e.lure.view ? e.lure.view.state !== 'alive' : e.lure.view.hp <= 0)
+  )
+    return huntCore(a, e);
+  const target = e.lure.view;
+  if (within(v, target, e.reach + 0.8) && clearShot(a, e, target)) strike(a, e, target, target.id);
+  else advance(a, e, target);
+  return true;
+}
 function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structure[]) {
   const v = e.view;
   if (v.boss >= 0) {
@@ -491,12 +521,7 @@ function think(a: Arena, e: EnemyState, heroes: HeroTarget[], blockers: Structur
       return;
     }
   }
-  if (e.lure && e.taunt > 0 && ('deck' in e.lure.view ? e.lure.view.state === 'alive' : e.lure.view.hp > 0)) {
-    const target = e.lure.view;
-    if (within(v, target, reach + 0.8) && clearShot(a, e, target)) strike(a, e, target, target.id);
-    else advance(a, e, target);
-    return;
-  }
+  if (followLure(a, e)) return;
   if (a.activity.rules.weaponsOnly) {
     if (hero) pursuit(a, e, hero);
     return;

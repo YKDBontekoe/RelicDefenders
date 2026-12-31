@@ -14,11 +14,14 @@ import { pets } from './pets';
 import { enemies, enemyById } from './enemies';
 import { maxEnemyKind } from './impact';
 import { facilities } from './facilities';
+import { twists } from './twists';
 export * from './elements';
 export * from './classes';
 export * from './weapons';
 export * from './boons';
 export * from './defenses';
+export * from './twists';
+export * from './cores';
 export * from './pets';
 export * from './enemies';
 export * from './facilities';
@@ -66,6 +69,17 @@ function validateLimits() {
     if (!classes[tool.classId]) throw Error('Invalid class for ' + tool.name);
   for (const id of classes.keys()) if (ultimateFor(id) < 0) throw Error('Missing Ultimate');
 }
+function validateTwists() {
+  for (const [id, twist] of twists.entries()) {
+    const losses = Object.values(twist.drawback);
+    if (twist.id !== id || !defenses[twist.defense] || !losses.length)
+      throw Error('Invalid twist ' + twist.name);
+    // A better core may only soften the drawback.
+    if (losses.some(([spark, nova]) => nova <= 0 || nova >= spark || spark >= 100))
+      throw Error('Invalid drawback for ' + twist.name);
+  }
+  if (defenses.some((_, id) => !twists.some((t) => t.defense === id))) throw Error('Defense without a twist');
+}
 /**
  * Check catalog sizes, unique names within each table, loadouts, resident dialogue and combat
  * references. Throws on the first invalid entry during startup.
@@ -85,9 +99,11 @@ export function validateContent() {
     elements,
     modifiers,
     indoorMaps,
+    twists,
   ];
   validateLimits();
   validateEnemies();
+  validateTwists();
   for (const [index, table] of tables.entries()) {
     if (!table.length || new Set(table.map((x) => x.name)).size !== table.length)
       throw Error('Invalid catalog ' + index);

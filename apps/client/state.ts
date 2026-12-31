@@ -37,6 +37,7 @@ export type Screen =
   | 'pets'
   | 'challenges'
   | 'rankings'
+  | 'cores'
   | 'playtime'
   | 'fortress'
   | 'codex'
@@ -61,6 +62,8 @@ export const inventoryItem = signal('');
 // Explicit shortcuts, including "All equipment" (0), temporarily override saved filters.
 export const storageFilter = signal<number | undefined>(undefined);
 export const codexTarget = signal('');
+/** Defense to open on the next visit to the cores screen. */
+export const coreFocus = signal<number | undefined>(undefined);
 /** Board to open on the next visit to Daily rankings. */
 export const rankingBoard = signal<{ day?: number; difficulty: number; party: number } | undefined>(
   undefined,

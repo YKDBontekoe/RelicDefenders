@@ -8,7 +8,7 @@ import {
   regions,
   tiers,
 } from '../../../../packages/progression';
-import { pets } from '../../../../packages/content';
+import { coreGrades, defenses, pets, twists } from '../../../../packages/content';
 import { Button, fmt, GearDetails, IconButton, ItemArt, Tabs } from '../common';
 import { compareGear } from '../../play/pickups';
 import { EquipmentSummary } from '../equipmentSummary';
@@ -16,7 +16,8 @@ import { ClearOut } from '../economy/clear';
 import { Goal } from '../economy/quote';
 import { SalvageReport } from './salvage';
 import type { RunRewards } from './rewards';
-import { localPlayer, openInventory } from '../../store';
+import { localPlayer, openInventory, openCores } from '../../store';
+import { CoreArt } from '../cores/art';
 import './spoils.css';
 
 function Materials({ rewards }: { rewards: RunRewards }) {
@@ -93,6 +94,28 @@ function Gallery({ gear, item, select }: { gear: Gear[]; item: Gear; select: (id
   );
 }
 
+function SavedCores({ rewards: { cores } }: { rewards: RunRewards }) {
+  if (!cores.length) return null;
+  return (
+    <div class="rdCores">
+      {cores.map((core) => {
+        const { defense } = twists[core.twist];
+        return (
+          <button key={core.id} type="button" onClick={() => openCores(defense)}>
+            <CoreArt core={core} />
+            <span class="grow">
+              <b>
+                {coreGrades[core.grade - 1]} core · {defenses[defense].name}
+              </b>
+              <small>Sealed · Open it at the Defense Workshop</small>
+            </span>
+            <ChevronRight />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 type SpoilsProps = { p: Profile; hero: Hero; rewards: RunRewards };
 function Find({ p, hero, item, best }: { p: Profile; hero: Hero; item: Gear; best: boolean }) {
   const weapon = localPlayer()?.deck.find((h) => h.id === hero.id)?.weapon ?? 0;
@@ -147,6 +170,7 @@ export function Spoils({ p, hero, rewards }: SpoilsProps) {
           {fmt(count)} {count === 1 ? 'drop' : 'drops'}
         </span>
       </div>
+      <SavedCores rewards={rewards} />
       <Tabs
         tabs={['Kept (' + gear.length + ')', 'Salvaged (' + salvaged + ')', 'Materials']}
         value={tab}

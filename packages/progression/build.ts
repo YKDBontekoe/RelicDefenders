@@ -1,11 +1,11 @@
 import { economy } from './economy';
 import { curseStats } from './curses';
-import { classes } from '../content';
+import { bonusValue, classes, CoreBonusId, novaGrade, perfectQuality, type FittedTwist } from '../content';
 import type { HeroBuild, Mobility, Stats, Tool } from '../sim/types';
 import { addStats, availableAppearance, fits, gearFinish, petGear, petSkills, sets, RoomId } from './catalog';
 import { bagSpace, bindEquipped, findById, itemStats, requireRule, resolvedElement } from './loot';
 import { skillPoints, skillPreview, skillTree, unlocked } from './skills';
-import type { Hero, Inspection, Loadout, Pet, Profile } from './types';
+import type { Core, Hero, Inspection, Loadout, Pet, Profile } from './types';
 
 /** Hero XP spent to leave the current level. At level 100, settlement sends overflow to mastery. */
 export const xpRequired = (level: number) => 80 + 20 * level;
@@ -13,6 +13,29 @@ export const xpRequired = (level: number) => 80 + 20 * level;
 export const masteryRequired = 2500;
 /** Converts cumulative weapon or defense XP to a whole rank, capped at 50. */
 export const proficiency = (xp: number) => Math.min(50, Math.floor(Math.sqrt(xp / 16)));
+/** Core equipped on a defense. Every hero shares it. */
+export const fittedCore = (p: Profile, defense: number) => {
+  const id = p.cores?.fitted[defense];
+  return id === undefined ? undefined : p.cores!.list.find((c) => c.id === id && c.rolls);
+};
+/** Whether an opened core has the special look. */
+export const isPerfect = (core: Pick<Core, 'grade' | 'rolls'>) =>
+  core.grade === novaGrade && !!core.rolls?.every((r) => r.quality >= perfectQuality);
+/** Split an opened core into its twist and the ordinary stats of its bonuses. */
+export function coreTool(core: Core): { twist: FittedTwist; stats: Stats } {
+  const twist: FittedTwist = { id: core.twist, grade: core.grade };
+  const stats: Stats = {};
+  for (const { kind, quality } of core.rolls ?? []) {
+    const n = bonusValue(kind, quality);
+    if (kind === CoreBonusId.Steady) twist.steady = n;
+    else if (kind === CoreBonusId.Potent) twist.potent = n;
+    else if (kind === CoreBonusId.Sturdy) stats.towerHealth = n;
+    else if (kind === CoreBonusId.Thrifty) stats.towerCost = n;
+    else stats.repair = n;
+  }
+  if (isPerfect(core)) twist.perfect = true;
+  return { twist, stats };
+}
 /** Minimum cumulative XP for a weapon or defense rank from zero through 50. */
 export const proficiencyXP = (level: number) => 16 * level * level;
 /** XP spent on one rune level. Level 10 runes stop accumulating XP. */
@@ -77,7 +100,15 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
     if (type === 'weapon') id = gear?.weapon ?? classes[h.classId].weapons[slot];
     const part: Tool = { id, stats: power };
     if (type === 'weapon') power.damage = proficiency(p.weapons[id]) * 0.5;
-    if (type === 'defense') power.towerDamage = proficiency(p.defenses[id]) * 0.5;
+    if (type === 'defense') {
+      power.towerDamage = proficiency(p.defenses[id]) * 0.5;
+      const core = fittedCore(p, id);
+      if (core) {
+        const { twist, stats } = coreTool(core);
+        part.twist = twist;
+        addStats(power, stats);
+      }
+    }
     for (const n of skills)
       if (type === 'weapon' ? n.weapon === id : n.tree === type && n.subject === id) {
         addStats(power, n.stats);

@@ -43,8 +43,8 @@ import {
 } from './defense-motion';
 import { borePoint, drawBarrels, mantlet, type Chassis as Model } from './turret-forge';
 import type { Tower } from '../../../../packages/sim/types';
-import { defenses } from '../../../../packages/content';
-import type { Environment, Stage } from '../core/pipeline';
+import { coreGrade, defenses } from '../../../../packages/content';
+import type { Environment, Layer, Stage } from '../core/pipeline';
 import type { Director } from '../core/camera';
 import {
   type V,
@@ -64,7 +64,7 @@ import {
   abs,
   hypot,
 } from '../core/sculpt';
-import { contact, halo, mote } from '../world/ambient';
+import { band, contact, halo, line, mote } from '../world/ambient';
 import {
   brass,
   edge,
@@ -158,30 +158,8 @@ export function drawTower(
   if (wall) stage.draw('tower/bracket', bracket, base, hue, visible, layer, undefined, detail);
   const key = 'tower/' + id + '/' + tier + '/' + (tier >= 3 ? branch : 0);
   stage.draw(key, (s) => turretBody(s, { id, tier, branch }), root, hue, visible, layer, joints, detail);
-  if (tier === 5 && tower.evolution >= 0) {
-    const evo = tower.evolution;
-    for (const d of sides) {
-      const offset = T(
-        d * spec.radius * 0.824,
-        sockets[id],
-        0,
-        (d * PI) / 2,
-        0,
-        -0.287 * d,
-        flat.has(id) ? 0.623 : 0.87,
-      );
-      stage.draw(
-        'tower/evo/' + evo,
-        (s) => evolution(s, evo),
-        multiply(root, offset),
-        hue,
-        visible,
-        layer,
-        undefined,
-        detail,
-      );
-    }
-  }
+  drawEvolution(stage, tower, root, hue, visible, layer, detail);
+  if (!ghost) drawPower(stage, camera, tower, base, e, detail);
   if (!inspect && !ghost && !wall && !flip)
     contact(stage, [p[0], p[1] + 0.037, p[2]], spec.radius * 1.14, 0.702);
   if (ghost) return;
@@ -1474,6 +1452,122 @@ function turretBody(s: Sculpt, m: Model) {
         0.046,
         6,
       );
+  }
+}
+/** Tall models hide a seal at the usual height above their glow. */
+const sealHeights: Readonly<Partial<Record<number, number>>> = {
+  [DefenseId.IronWall]: 2.3,
+  [DefenseId.RallyStandard]: 2.85,
+  [DefenseId.DroneNest]: 1.95,
+  [DefenseId.Decoy]: 2.4,
+  [DefenseId.FrostAura]: 2.3,
+  [DefenseId.GraveGate]: 2.6,
+};
+const sealColors = [0xff9a4d, 0x6fd3ff];
+/** A turning seal over a twisted defense: amber for its first twist, blue for its second. */
+function twistSeal(s: Sculpt, variant: number) {
+  s.ring(O, 0.2, 0.026, brass, Mat.Brass, s.detail ? 20 : 8);
+  s.crystal([0, -0.12, 0], 0.085, 0.24, sealColors[variant], Mat.Light, 4);
+  if (!s.detail) return;
+  radial(s, 4, () => {
+    s.rod([0, 0, 0.2], [0, 0, 0.31], 0.032, edge, Mat.Brass, 0, 4);
+  });
+}
+/** Light of each core grade, from Spark to Nova. */
+const coreLights = [0xffc98a, 0xff9a4d, 0xff5a5f, 0xc06bff, 0x7df0ff];
+/** Show what powers a defense: the seal of an equipped core, or the growing light of a working one. */
+function drawPower(stage: Stage, lens: Director, tower: Tower, base: M, e: Environment, detail: number) {
+  if (tower.twist === undefined) return;
+  const time = e.still ? 0 : e.time;
+  const variant = tower.twist % 2;
+  const down = tower.surface === 'ceiling' ? -1 : 1;
+  const height = down * (sealHeights[tower.kind] ?? glowHeights[tower.kind] + 0.62);
+  const working = tower.core !== undefined;
+  const grade = working ? coreGrade(tower.core!) : 0;
+  const size = working ? 1.5 + grade * 0.28 : tower.perfect ? 1.9 : 1.35;
+  stage.draw(
+    'tower/twist/' + variant,
+    (s) => twistSeal(s, variant),
+    multiply(base, T(0, height, 0, time * (working ? 0.7 + grade * 0.35 : 0.7), 0, 0, size)),
+    0xffffff,
+    1,
+    'opaque',
+    undefined,
+    detail,
+  );
+  if (!working && !tower.perfect) return;
+  const color = working ? coreLights[grade - 1] : 0x7df0ff;
+  const p = at(base, [0, height, 0]);
+  const foot = at(base, [0, 0.05, 0]);
+  const reach = defenses[tower.kind].radius * 1.25;
+  if (working) {
+    const beat = 0.5 + 0.5 * sin(time * (1.6 + grade * 0.7));
+    halo(stage, lens, p, 0.9 + grade * 0.3 + 0.15 * beat, color, 0.42 + 0.07 * grade);
+    // The burning stone itself, and from Flame on a shaft of light that grows with it.
+    stage.draw(
+      'tower/core',
+      (s) => s.crystal([0, -0.24, 0], 0.15, 0.48, 0xffffff, Mat.Light, 6),
+      multiply(base, T(0, height, 0, -time * 1.4, 0, 0, 0.75 + grade * 0.16)),
+      color,
+    );
+    if (grade >= 3 && down > 0)
+      line(stage, p, [p[0], p[1] + grade, p[2]], 0.02 + grade * 0.016, color, 0.35 + 0.1 * beat);
+    band(stage, foot, reach + 0.1 * beat, color, 0.6 + 0.08 * grade, true, grade >= 3);
+    if (grade >= 4) band(stage, foot, reach * 1.18, color, 0.55, false);
+  } else {
+    // A perfect core wears a second, tilted ring and a pale crown.
+    stage.draw(
+      'tower/perfect',
+      (s) => {
+        s.ring(O, 0.5, 0.03, 0xf4fbff, Mat.Brass, 28);
+        radial(s, 6, () => s.crystal([0, -0.07, 0.5], 0.045, 0.16, 0xbdf6ff, Mat.Light, 4));
+      },
+      multiply(base, T(0, height, 0, -time * 0.9, 0.42, 0)),
+    );
+    halo(stage, lens, p, 0.95, color, 0.34);
+    band(stage, foot, reach, color, 0.6, true, true);
+  }
+  if (e.low || !detail) return;
+  const count = working ? grade + 1 : 4;
+  for (let i = 0; i < count; i++) {
+    const k = (time * 0.35 + i / count) % 1;
+    const a = (TAU * i) / count + time * 0.8;
+    const r = reach * (1 - k * 0.8);
+    mote(stage, at(base, [sin(a) * r, height * k, cos(a) * r]), 0.05, color, 1 - k * 0.6, 1.5);
+  }
+}
+/** The pair of evolution tokens mounted on a tier five defense. */
+function drawEvolution(
+  stage: Stage,
+  { kind, tier, evolution: evo }: Tower,
+  root: M,
+  hue: number,
+  visible: number,
+  layer: Layer,
+  detail: number,
+) {
+  if (tier !== 5 || evo < 0) return;
+  const { radius } = defenses[kind];
+  for (const d of sides) {
+    const offset = T(
+      d * radius * 0.824,
+      sockets[kind],
+      0,
+      (d * PI) / 2,
+      0,
+      -0.287 * d,
+      flat.has(kind) ? 0.623 : 0.87,
+    );
+    stage.draw(
+      'tower/evo/' + evo,
+      (s) => evolution(s, evo),
+      multiply(root, offset),
+      hue,
+      visible,
+      layer,
+      undefined,
+      detail,
+    );
   }
 }
 function evolution(s: Sculpt, id: number) {

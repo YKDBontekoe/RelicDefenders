@@ -19,6 +19,8 @@ import {
   type RunChoice,
 } from '../../packages/contracts';
 import { applyDelta, applyPrivateDelta, type PrivatePatch, type Patch } from '../../packages/contracts/patch';
+import { coreGrades, defenses, twists } from '../../packages/content';
+import { coreGains, type Profile } from '../../packages/progression';
 import type { Snapshot, PrivateState, Input } from '../../packages/sim/types';
 import {
   apply,
@@ -67,6 +69,16 @@ let pingTimer = 0;
 let departure: Promise<void> | undefined;
 type MissionEvents = { run: () => void; wave: () => void };
 let events: MissionEvents | undefined;
+/** Name every core a mission just sent home. */
+function announceCores(prior: Profile, p: Profile) {
+  for (const { twist, grade } of coreGains(prior, p))
+    toast(
+      coreGrades[grade - 1] +
+        ' core saved · ' +
+        defenses[twists[twist].defense].name +
+        ' · Open it at the Defense Workshop',
+    );
+}
 export function onMissionChange(callbacks: MissionEvents) {
   events = callbacks;
 }
@@ -252,7 +264,9 @@ async function connect(admission: Partial<Admission>, key: number) {
   });
   client.onMessage('profile', (p) => {
     if (!current()) return;
+    const prior = profile.peek();
     apply(p);
+    if (prior && prior.id === p.id && prior.realm === p.realm) announceCores(prior, p);
     captureResults(snap.peek());
   });
   subscribeFrames(client, current, decode);

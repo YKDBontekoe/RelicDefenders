@@ -135,6 +135,34 @@ The hours below are estimates. On 30 December 2026 the [pacing driver](../tests/
 
 The time to level 100 is unchanged. Extra points past level 100 mostly help in high Rifts. A one-off check gave a level 100 Engineer with starter gear 125 points, all hero paths or a full tree on the same three seeds. All three builds won every run from Chaos through Rift 10. At Rift 15 and Rift 20 the 125-point build won two of three, while the larger builds won all of them with the Heartstone undamaged. Other classes, party play and geared heroes were not measured. Reproduce the pacing table with `node --import tsx tests/skills.pacing.ts`.
 
+## Defense cores
+
+A core changes behavior and never adds direct damage. The [rules](../packages/content/cores.ts) and [powers](../packages/content/twists.ts) hold every number. These are scripted Apocalypse battles over 16 seeds with a level 85 builder and no gear. Six of the twelve or so placed defenses carry the core.
+
+| Defense     | Without a core | Power            | Nova core | Perfect Nova core |
+| ----------- | -------------: | ---------------- | --------: | ----------------: |
+| Mortar      |        9 of 16 | Scorched earth   |   9 of 16 |          11 of 16 |
+| Mortar      |        9 of 16 | Twin load        |   8 of 16 |          10 of 16 |
+| Bolt turret |        7 of 16 | Spotter          |   7 of 16 |           7 of 16 |
+| Bolt turret |        7 of 16 | Suppressing fire |   5 of 16 |          10 of 16 |
+
+Differences of two or three wins are within the noise of 16 battles. An earlier perfect Scorched earth won 14 of 16, so its burn was cut from 10% to 7% of the hit each second and its radius from 3.2 to 3 metres. Most other defenses do not carry this script through Apocalypse with or without a core, so their powers are checked for behavior but not for win rate.
+
+### Charging a core
+
+Holding out for Nova is meant to be a gamble. Each cell counts one script over 16 seeds on Emberfall Keep, with Mortars and Bolt turrets and no gear. It never guards the core or picks a safer spot for it. "Broken" counts cores lost in battles that were still won. Apocalypse lists every broken core, since its losses come with a lost battle.
+
+| Difficulty | Hero level | Wins, core ignored | Wins, holding for Nova | Blaze | Nova | Broken holding for Nova | Broken sealing at Flame |
+| ---------- | ---------: | -----------------: | ---------------------: | ----: | ---: | ----------------------: | ----------------------: |
+| Normal     |          1 |                 16 |                     16 |     – |    – |                       0 |                       0 |
+| Hard       |         20 |                 16 |                     16 |     7 |    – |                       0 |                       0 |
+| Nightmare  |         40 |                 16 |                     16 |     5 |    6 |                       2 |                       0 |
+| Inferno    |         55 |                 16 |                     16 |     5 |    3 |                       5 |                       0 |
+| Chaos      |         70 |                 16 |                     16 |     3 |    6 |                       4 |                       0 |
+| Apocalypse |         85 |                  9 |                      7 |     1 |    5 |                       9 |                       7 |
+
+In the first version no core broke below Apocalypse, and Nightmare and Inferno never reached Nova. Rift hunters now open closer, come three times per wave, are tougher and feed the core when they fall. Reproduce with `node --import tsx tests/twists.balance.ts 10 16 6` and `node --import tsx tests/cores.balance.ts <difficulty> 16 0 <level> 0,3,5`.
+
 ## Denser waves on Normal
 
 **Guard the Heartstone and spread damage across the approaching pack.** In Emberfall Keep, 17 of 18 fresh level-one heroes won with the original Guard plan. The Reaper lost the fourth wave on seed 256. Placing Spectral blades between Grave gate and Soul lantern in the build order gave the Reaper three wins with 57–73% Heartstone health. No character stats or equipment changed for that follow-up.

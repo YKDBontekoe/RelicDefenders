@@ -1,3 +1,4 @@
+import type { FittedTwist } from '../content';
 import type { Appearance, GearFinish } from '../progression/types';
 
 /** Percent modifiers, except flat counts multishot through echoes. All optional. */
@@ -58,6 +59,8 @@ export interface Tool {
   stats?: Stats;
   skin?: number;
   finish?: GearFinish;
+  /** Behavior twist fitted to a defense. */
+  twist?: FittedTwist;
 }
 /**
  * Server projection of one equipped hero. The order of weapons and defenses defines command slots.

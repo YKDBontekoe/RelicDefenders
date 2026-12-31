@@ -1,6 +1,7 @@
 import type { Receipt } from '../../../../packages/contracts';
 import type { PrivateState } from '../../../../packages/sim/types';
 import {
+  coreGains,
   currencies,
   dropExtras,
   portalBonus,
@@ -82,6 +83,7 @@ export function runRewards(
   return {
     entry,
     prior,
+    cores: prior ? coreGains(prior, p) : [],
     p,
     gear,
     recycled,

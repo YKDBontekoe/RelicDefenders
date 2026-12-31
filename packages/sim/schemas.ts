@@ -99,6 +99,8 @@ export const actionSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('route'), requestId, risk: z.boolean() }),
   z.strictObject({ type: z.literal('boon'), requestId, boon: i.max(boons.length - 1) }),
+  z.strictObject({ type: z.literal('slotCore'), requestId, id: i }),
+  z.strictObject({ type: z.literal('sealCore'), requestId }),
   z.strictObject({ type: z.literal('extract'), requestId }),
   z.strictObject({ type: z.literal('claim'), requestId, id: key, nearby: z.boolean().optional() }),
   z.strictObject({ type: z.literal('protect'), requestId, id: key }),
