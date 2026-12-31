@@ -24,6 +24,7 @@
     "assets:equipment": "node --import tsx scripts/equipment.ts",
     "assets:abilities": "node --import tsx scripts/abilities.ts",
     "assets:pets": "node --import tsx scripts/pets.ts",
+    "assets:techniques": "node --import tsx scripts/techniques.ts",
     "assets:defenses": "node --import tsx scripts/defenses.ts",
     "check:docs": "node scripts/quality/docs.mjs",
     "check:audio": "node --import tsx scripts/score.ts && node --import tsx scripts/voices.ts",

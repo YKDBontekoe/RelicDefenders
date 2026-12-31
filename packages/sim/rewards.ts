@@ -1,4 +1,4 @@
-import { BoonId, boonRules, EnemyId, ModeId } from '../content';
+import { BoonId, boonRules, EnemyId, MasteryRank, ModeId } from '../content';
 import {
   balance,
   chestCounts,
@@ -164,6 +164,8 @@ function bank(
   if (result !== 'pickup') m.earn = earnings();
   if (a.training) awards.secrets = m.earn.secrets.splice(0);
   const key = result + '-' + a.rewardId();
+  const { practice } = awards;
+  for (const id of Object.keys(practice ?? {})) practice![Number(id)] = Math.round(practice![Number(id)]);
   for (const table of [awards.weapons, awards.defenses]) {
     for (const id of Object.keys(table)) table[Number(id)] = Math.max(1, Math.round(table[Number(id)]));
   }
@@ -341,8 +343,38 @@ function creditMissionKill(a: Arena, e: EnemyState, attacker: Attack) {
     const unique = rollUnique(a, m, e);
     if (unique) bank(a, m, 'pickup', [], { cores: [unique] });
   }
+  gatherMomentum(attacker, boss, foe.elite);
   feedCores(a, e, attacker.tower);
   if (a.world.carrier === foe.id) delete a.world.carrier;
+}
+
+/** A kill with a trained weapon brings its own move back sooner. */
+function gatherMomentum({ owner, source, weapon, tower }: Attack, boss: boolean, elite: boolean) {
+  if (source !== 'weapon' || tower) return;
+  for (const h of owner.view.deck)
+    for (const [slot, id] of h.weapons.entries())
+      if (id === weapon && (h.techniques?.[slot] ?? 0) >= MasteryRank.Momentum)
+        h.rest![slot] = Math.max(0, h.rest![slot] - (boss || elite ? 3 : 0.5) * HZ);
+}
+/**
+ * Credit a cleared wave to the weapons that fought in it. A full mission is worth about 100 whatever
+ * the hero's damage, and a little more on harder ranks. Weapons that did under a fifth of a fair share
+ * of the damage earn less, so a bystander learns nothing. Call once before the wave is closed.
+ */
+export function practiceWeapons(a: Arena) {
+  const fair = a.waveDamage / Math.max(1, playerCount(a));
+  const worth = (100 / clamp(a.world.waves, 5, 15)) * (1 + Math.min(10, a.config.difficulty) / 10);
+  for (const m of a.members.values()) {
+    const total = Object.values(m.struck).reduce((sum, n) => sum + n, 0);
+    const effort = Math.min(1, total / (0.2 * fair || 1));
+    if (total && inPlay(m)) {
+      const practice = (m.earn.practice ??= {});
+      for (const [id, n] of Object.entries(m.struck))
+        practice[Number(id)] = (practice[Number(id)] ?? 0) + (worth * effort * n) / total;
+    }
+    m.struck = {};
+  }
+  a.waveDamage = 0;
 }
 
 /** Use the same body-to-item trace for the private prompt and both collection paths. */

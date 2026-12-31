@@ -66,6 +66,8 @@ export interface ActionPose extends AttackPose {
   sidestep?: number;
   battle?: boolean;
   riding?: number;
+  /** The weapon of this hand is in the air. */
+  empty?: 'main' | 'off';
   lowered?: number;
   pitch?: number;
   aim?: boolean;
@@ -1104,18 +1106,19 @@ class HeroRig {
     let secondary: M | undefined;
     if (!handsDown) {
       const element = hero.element ?? weapons[weapon]?.element ?? 0;
-      drawWeapon(
-        stage,
-        main,
-        weapon,
-        element,
-        hero.skin ?? 0,
-        opacity,
-        action.detail,
-        mechanism,
-        hero.finish,
-      );
-      if (pose.secondary && !raiseHand) {
+      if (action.empty !== 'main')
+        drawWeapon(
+          stage,
+          main,
+          weapon,
+          element,
+          hero.skin ?? 0,
+          opacity,
+          action.detail,
+          mechanism,
+          hero.finish,
+        );
+      if (pose.secondary && !raiseHand && action.empty !== 'off') {
         secondary = multiply(multiply(base, torso), pose.secondary);
         if (weapon === WeaponId.SwordAndShield)
           stage.draw(

@@ -134,6 +134,7 @@ const iconMaps = {
   equipment: [equipmentGrid, equipmentGrid],
   pets: [5, 3],
   abilities: [5, 6],
+  techniques: [5, 3],
   defenses: [4, 6],
   lands: [2, 5],
   interiors: [2, 2],

@@ -332,7 +332,8 @@ export function Settings() {
               />
               <p>
                 Choose an action and press a key or mouse button. Conflicting bindings swap places. Escape
-                cancels. Numpad 1–4 can also switch heroes. Side buttons dodge and aim.
+                cancels. Snap to grid and Mastery move can share a key. Numpad 1–4 can also switch heroes.
+                Side buttons dodge and aim.
               </p>
               <div class="grid bindingList">
                 {binds
@@ -368,7 +369,10 @@ export function Settings() {
                 stick to aim and {buttons[7]} to ping, draw or place. In the wheel, {buttons[7]} confirms and{' '}
                 {buttons[3]} pauses. Press {buttons[8]} and {buttons[9]} together to pause during play.
               </small>
-              <p>These assignments apply during play. Conflicting actions swap buttons.</p>
+              <p>
+                These assignments apply during play. Conflicting actions swap buttons. During a battle the
+                Ready button performs your mastery move unless you give the move its own button.
+              </p>
               <div class="grid">
                 {buttons.map((name, i) => (
                   <label class="padBinding">
@@ -551,6 +555,7 @@ export function Help() {
               [
                 'fire',
                 'alt',
+                'technique',
                 'aim',
                 'use',
                 'build',

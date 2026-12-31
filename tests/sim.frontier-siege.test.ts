@@ -269,6 +269,24 @@ void test('emergency repairs charge elapsed work, interrupt on movement and neve
   assert.equal(s.b.healing, undefined);
 });
 
+void test('mastery moves count as siege activity and interrupt emergency repairs', (t) => {
+  const { id, world, action } = setup(t, 0);
+  action(start());
+  const s = world.sieges.owners.get(id)!;
+  const m = s.a.members.get(id)!;
+  m.view.z = -3;
+  active(m).techniques = [1, 0];
+  active(m).rest = [0, 0];
+  hostileArea(s.a, s.c, 0.4, 500);
+  action({ type: 'emergency', part: 0 });
+  assert.ok(s.b.healing);
+  const before = s.b.defenders[0].active;
+  assert.ok(world.input(id, { seq: 1, x: 0, z: 0, pitch: 0, yaw: 0, technique: true }));
+  tick(world);
+  assert.equal(s.b.healing, undefined);
+  assert.equal(s.b.defenders[0].active, before + 1);
+});
+
 void test('spectators stay separate, late and idle helpers get no retroactive pay, future waves lock extra numbers only', (t) => {
   const { world, id, action, p, estate } = setup(t, 4);
   const visitor = randomUUID(),

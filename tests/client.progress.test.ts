@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { levels, masteryProgress, progressGains } from '../apps/client/ui/results/progress';
+import { levels, masteryProgress, newSteps, progressGains } from '../apps/client/ui/results/progress';
 import { applyReward, masteryRequired, proficiencyXP, runeXP, xpRequired } from '../packages/progression';
+import { weapons } from '../packages/content';
 import { fixture, reward } from './progress.fixture';
 
 void test('Results animate level crossings and report only trained tools and socketed runes', () => {
@@ -35,6 +36,32 @@ void test('Results animate level crossings and report only trained tools and soc
   assert.equal(companions[0].progress.earned, 625);
 });
 
+void test('Results track practice and announce every mastery step once', () => {
+  const { p, ctx } = fixture();
+  const at = (from: number, earned: number) => {
+    p.practice = weapons.map((_, id) => (id === 3 ? from : 0));
+    const prior = structuredClone(p);
+    applyReward(p, reward(p, { practice: { 3: earned } }), ctx);
+    const [move] = progressGains(prior, p).moves;
+    return [newSteps(prior, p).map(({ weapon, rank }) => [weapon, rank]), move?.progress.at(1)];
+  };
+  assert.deepEqual(at(100, 100), [[], { level: 0, xp: 200, goal: 400 }]);
+  assert.deepEqual(at(300, 100), [[[3, 1]], { level: 1, xp: 0, goal: 800 }]);
+  assert.deepEqual(at(390, 900)[0], [
+    [3, 1],
+    [3, 2],
+  ]);
+  assert.deepEqual(at(9950, 100), [[[3, 5]], { level: 5, xp: 0, goal: undefined }]);
+  assert.deepEqual(at(10000, 100), [[], undefined]);
+
+  // Saves from before the moves have no practice yet.
+  delete p.practice;
+  const prior = structuredClone(p);
+  applyReward(p, reward(p, { practice: { 0: 80 } }), ctx);
+  assert.equal(p.practice![0], 80);
+  assert.equal(progressGains(prior, p).moves[0].progress.earned, 80);
+});
+
 void test('A capped hero credits the remainder to mastery and capped tracks never advance past maximum', () => {
   const { p, h, ctx } = fixture();
   h.level = 99;
@@ -62,5 +89,5 @@ void test('A capped hero credits the remainder to mastery and capped tracks neve
   for (const track of [tools[0], companions[0], runes[0]]) {
     assert.equal(track.progress.at(1).goal, undefined);
   }
-  assert.deepEqual(progressGains(p, p), { tools: [], companions: [], runes: [] });
+  assert.deepEqual(progressGains(p, p), { moves: [], tools: [], companions: [], runes: [] });
 });

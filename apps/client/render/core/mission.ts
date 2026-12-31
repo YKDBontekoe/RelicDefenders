@@ -14,6 +14,7 @@ import { Groundwork } from '../world/groundwork';
 import { coverage, ground, markers } from './indicators';
 import { activationPhase } from '../defenses/defense-motion';
 import { EffectPass, enchantment, eventTime } from './effects';
+import { emptyHand } from './techniques';
 import { castLight } from './magic';
 import { weaponCue, Ejections, BladeTrails, type Anchor } from '../actors/arms';
 import { Discharge } from '../defenses/discharge';
@@ -743,6 +744,7 @@ function poseHero(
     aim: self && view.aiming,
     draw: !h.block && release.age > 0.104 ? h.draw : 0,
     block: h.block,
+    empty: emptyHand(p, snap.projectiles),
     down: p.state === 'down',
     detail: near && !e.low && !overhead ? 1 : 0,
   });

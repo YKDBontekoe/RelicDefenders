@@ -13,6 +13,7 @@ import { type Arena, type Member, at } from '../arena';
 import { dropLate } from '../catchup';
 import { recallPet } from '../companions';
 import { bodyAt } from '../move';
+import { lowerWeapons } from '../techniques';
 import type { FrontierIntent } from '../types';
 
 /** Session movement commands with no economic effects. */
@@ -41,6 +42,7 @@ export function takeRoad(a: Arena, member: Member, e: Estate, action: Travel, ar
     requireRule(mount && p.grounded && !p.dodgeTicks && !p.slideTicks, 'Find flat ground to mount.');
     requireRule(p.riding == null, 'Dismount before calling another mount.');
     recallPet(a, member);
+    lowerWeapons(a, member);
     p.riding = action.mount;
     dropLate(member);
     a.fx('spark', at(p, 0.6), 1, 14, { element: 2, owner: p.id });
@@ -50,6 +52,7 @@ export function takeRoad(a: Arena, member: Member, e: Estate, action: Travel, ar
   requireRule(stop, 'Discover the destination first.');
   const landing = arrive(stop);
   recallPet(a, member);
+  lowerWeapons(a, member);
   a.fx('portal', at(p, 0.45), 1.25, 24, { owner: p.id });
   dropLate(member);
   member.queue.length = 0;

@@ -71,6 +71,8 @@ export const inputSchema = z.strictObject({
   /** Explicit choice for one interaction, never authority over distance or ownership. */
   pickupId: key.optional(),
   reload: z.boolean().optional(),
+  /** Mastery move of the weapon in hand, held to charge or steer. */
+  technique: z.boolean().optional(),
   /** Special mobility skill held. */
   moveSkill: z.enum(['airDash', 'wallRun', 'glide', 'grapple', 'slam', 'teleport']).optional(),
 });

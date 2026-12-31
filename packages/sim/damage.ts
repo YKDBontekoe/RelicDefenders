@@ -430,11 +430,10 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
     if (wounded.length) mend(a, m, wounded[Math.floor(a.streams.combat() * wounded.length)], 8);
   }
 }
-function record(a: Arena, attack: Attack, e: EnemyState, amount: number, crit: boolean, uncapped: number) {
+/** Credit damage to the tool that dealt it. */
+function tally(attack: Attack, amount: number, index: number) {
   const m = attack.owner,
-    report = m.data.report;
-  const index = Math.min(3599, Math.floor(a.battleTime / (10 * HZ)));
-  while (report.timeline.length <= index) report.timeline.push([0, 0]);
+    { report } = m.data;
   if (attack.tower) {
     report.defenseDamage += amount;
     report.timeline[index][1] += amount;
@@ -445,9 +444,19 @@ function record(a: Arena, attack: Attack, e: EnemyState, amount: number, crit: b
   } else {
     report.damage += amount;
     report.timeline[index][0] += amount;
-    if (attack.source === 'weapon')
+    if (attack.source === 'weapon') {
       m.earn.weapons[attack.weapon] = (m.earn.weapons[attack.weapon] ?? 0) + amount / 20;
+      m.struck[attack.weapon] = (m.struck[attack.weapon] ?? 0) + amount;
+    }
   }
+}
+function record(a: Arena, attack: Attack, e: EnemyState, amount: number, crit: boolean, uncapped: number) {
+  const m = attack.owner,
+    report = m.data.report;
+  const index = Math.min(3599, Math.floor(a.battleTime / (10 * HZ)));
+  while (report.timeline.length <= index) report.timeline.push([0, 0]);
+  tally(attack, amount, index);
+  a.waveDamage += amount;
   if (e.view.boss >= 0) report.bossDamage += amount;
   // Attribute each contribution once, after overkill and boss phase caps.
   // A 1-HP target that would have died without a buff grants no damage assist.

@@ -71,28 +71,36 @@ export function resetRun() {
 function weaponsFree() {
   return !building.peek() && !decor.peek() && !construction.peek() && !scouting.peek() && !reviewOrder.peek();
 }
+/** The buttons that act through the weapon in hand. Placement takes them over. */
+function weaponButtons() {
+  const shoot = weaponsFree();
+  const technique = shoot && active('technique');
+  return {
+    fire: shoot && active('fire'),
+    alt: shoot && active('alt'),
+    reload: shoot && active('reload'),
+    ...(technique && { technique }),
+  };
+}
 function frameInput(live: boolean): Omit<Input, 'seq'> {
   const { yaw, pitch } = camera;
   if (!live || mapView.peek()) return { x: 0, z: 0, yaw, pitch };
-  const shoot = weaponsFree();
-  const fire = shoot && active('fire'),
-    alt = shoot && active('alt');
-  const aim = focusEnemy === undefined && (fire || alt || aiming()) ? graphics.peek()?.fireAim() : undefined;
+  const weapon = weaponButtons();
+  const attacking = weapon.fire || weapon.alt || weapon.technique || aiming();
+  const aim = focusEnemy === undefined && attacking ? graphics.peek()?.fireAim() : undefined;
   const options = settings.peek();
   const frame: Omit<Input, 'seq'> = {
     yaw: aim?.yaw ?? yaw,
     pitch: clamp(aim?.pitch ?? pitch, -1.56, 1.56),
     x: clamp(+active('right') - +active('left') + device.xAxis + touch.stick.x, -1, 1),
     z: clamp(+active('forward') - +active('back') + device.zAxis + touch.stick.z, -1, 1),
-    fire,
-    alt,
+    ...weapon,
     sprint: touch.stick.sprint || (options.toggleSprint ? device.sprintLatch : active('sprint')),
     aim: aiming(),
     slide: active('slide'),
     jump: active('jump'),
     dodge: active('dodge'),
     interact: !construction.peek() && active('use'),
-    reload: shoot && active('reload'),
   };
   if (frame.interact && pocket.peek()?.promptKind === 'loot') frame.pickupId = selectedLoot(pocket.peek());
   const move = pocket.peek()?.mobility.find((k) => active(k));

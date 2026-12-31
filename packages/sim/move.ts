@@ -304,7 +304,8 @@ export function heldButtons(frame: Input, active: Mobility | undefined) {
     (+!!active << 3) |
     (+!!frame.interact << 4) |
     (+!!frame.alt << 5) |
-    (+!!frame.fire << 6)
+    (+!!frame.fire << 6) |
+    (+!!frame.technique << 7)
   );
 }
 

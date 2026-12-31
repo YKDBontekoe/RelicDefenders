@@ -27,6 +27,7 @@ import './ui/merchant.css';
 import './ui/hud/boons.css';
 import './ui/hud/journey.css';
 import './ui/hud/core.css';
+import './ui/techniques.css';
 import './ui/residents.css';
 import './ui/hud.css';
 import './ui/frontier.css';

@@ -17,7 +17,7 @@ import {
   status,
   wheelOpen,
 } from '../store';
-import { settings, padActive, placementButtons, listening } from '../settings';
+import { settings, padActive, placementButtons, listening, type Binding } from '../settings';
 import { gateHeld, navigatePad, readPad, resetNavigation } from './pad';
 import { visit } from './visits';
 import {
@@ -212,6 +212,18 @@ function fieldControls(i: number, held: readonly boolean[], interval: boolean) {
   }
   return shortcut === 'next' && switchOption(1);
 }
+/** Nobody readies up in the middle of a fight, so the Ready button performs the mastery move there. */
+function battleKey(key: Binding | undefined) {
+  const s = snap.peek();
+  if (
+    s?.frontier &&
+    (construction.peek() || scouting.peek() || reviewOrder.peek() || localPlayer(s)?.riding != null)
+  )
+    return key;
+  const fighting = (s?.phase === 'combat' && !s.bossIntro) || s?.phase === 'fortress';
+  const spare = key === 'ready' && !settings.peek().pad.includes('technique');
+  return spare && fighting && !building.peek() && !decor.peek() ? 'technique' : key;
+}
 function playControls({ axes, pressed, held }: Pad, layer: string, dt: number) {
   const keys = settings.peek().pad;
   device.xAxis = axes[0];
@@ -256,7 +268,7 @@ function playControls({ axes, pressed, held }: Pad, layer: string, dt: number) {
         continue;
       }
     }
-    const key = keys[i];
+    const key = battleKey(keys[i]);
     if (key) {
       padHeld.set(i, key);
       press(key);

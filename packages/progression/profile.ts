@@ -14,6 +14,7 @@ import {
   defenses,
   formOf,
   formStage,
+  masterySteps,
   modes,
   pets,
   weapons,
@@ -671,6 +672,11 @@ function recordCombat(p: Profile, r: Reward) {
       p[field][id] = Math.min(proficiencyXP(50), p[field][id] + value);
       discover(p, field === 'weapons' ? 'Weapons' : 'Defenses', id);
     }
+  }
+  for (const [index, value] of Object.entries(r.practice ?? {})) {
+    if (!weapons[+index] || !(value > 0)) continue;
+    const practice = (p.practice ??= weapons.map(() => 0));
+    practice[+index] = Math.min(masterySteps.at(-1)!.practice, (practice[+index] ?? 0) + value);
   }
   for (const [index, value] of Object.entries(r.kills))
     if (value > 0) {

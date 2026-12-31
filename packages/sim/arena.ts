@@ -90,6 +90,7 @@ type Earnings = Pick<
   | 'shards'
   | 'valor'
   | 'weapons'
+  | 'practice'
   | 'defenses'
   | 'kills'
   | 'bosses'
@@ -112,6 +113,26 @@ export const earnings = (): Earnings => ({
 });
 /** Stop movement and release actions without changing the last acknowledged sequence or look angles. */
 export const still = (p: Player): Input => ({ seq: p.ack, x: 0, z: 0, pitch: p.pitch, yaw: p.yaw });
+/** What a hero's mastery move is doing. Swapping weapons or heroes starts it afresh. */
+export interface TechniqueState {
+  /** Hero and weapon slot this belongs to. */
+  key: string;
+  held: boolean;
+  /** Ticks a held move has been charging. */
+  charge: number;
+  /** Second press of the current move, open until a tick. */
+  again?: { until: number; run: () => void };
+  /** Runs when the button of a held move is let go. */
+  release?: () => void;
+  /** Runs when a flight ends on the ground. */
+  land?: { until: number; run: () => void };
+  /** Weapon in the air. It cannot be used until the shell is gone. */
+  away?: Shell;
+  tag?: { foe: EnemyState; until: number; effect: Effect };
+  curtain?: number;
+  focus?: { at: Point; until: number; effect: Effect };
+  leash?: { foes: EnemyState[]; until: number };
+}
 /**
  * Server state for one seat. Only `view` belongs in the public player list. The loot stream and
  * request history survive a temporary disconnect. Reconnecting clears queued inputs.
@@ -135,6 +156,8 @@ export interface Member extends ReturnType<typeof memberTimers> {
   seq: number;
   requests: Map<string, string | null>;
   earn: Earnings;
+  /** Damage dealt with each weapon this wave. */
+  struck: Record<number, number>;
   manaRemainder?: number;
   waveHurt?: boolean;
   foughtBoss?: boolean;
@@ -146,6 +169,7 @@ export interface Member extends ReturnType<typeof memberTimers> {
   cadence?: Cadence;
   combo: number;
   comboEnd: number;
+  technique: TechniqueState;
   slam: boolean;
   summon: number;
   lastPing: number;
@@ -416,6 +440,10 @@ export interface Shell {
   remote: boolean;
   /** A solid ball keeps going after each hit and never bursts. */
   rolls?: boolean;
+  /** Flies the shell itself instead of the shared ballistics. */
+  step?: (s: Shell) => void;
+  /** Runs where a grenade touches the ground before it stops. */
+  bounce?: (p: Point) => void;
   /** Resolve a defense's shell where it stops. Weapons and enemies use the shared blast. */
   land?: (p: Point) => void;
 }
@@ -428,6 +456,8 @@ export interface Zone {
   hp: number;
   due: number;
   lane: number;
+  /** Sets off a gas canister. Only its thrower's grenades do. */
+  burst?: () => void;
 }
 /** Queued wave entry. `due` counts ticks from the start of combat for this wave. */
 export interface Spawn {
@@ -560,6 +590,8 @@ export class Arena {
   delayed: { at: number; run: () => void }[] = [];
   waveTime = 0;
   battleTime = 0;
+  /** Damage every seat dealt this wave, from any source. */
+  waveDamage = 0;
   modifier = -1;
   playersAtStart = 1;
   /** Largest group in combat at any point in the run. Departures never lower it. */
@@ -692,6 +724,7 @@ export class Arena {
         | 'text'
         | 'ultimate'
         | 'weapon'
+        | 'technique'
         | 'ability'
         | 'pet'
         | 'casterSlot'

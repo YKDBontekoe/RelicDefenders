@@ -133,6 +133,16 @@ Sealing uses the pickup receipt path and banks at once, even in a risky run. Def
 
 A named core skips all of these states. `rollUnique` draws once per player when a boss falls and [rewards.ts](../packages/sim/rewards.ts) banks it through the pickup path in the same tick. The snapshot then carries `relic` with the finders and the spot for nine seconds, so every client can show the same reveal. The [named core tests](../tests/sim.uniques.test.ts) cover the odds and all ten powers.
 
+## Mastery moves
+
+[The catalog](../packages/content/techniques.ts) holds the name, text, cooldown and charge of one move per weapon. [The rules](../packages/sim/techniques.ts) hold what each does. `buildHero` turns the saved `practice` of each equipped weapon into a step from 1 to 5. The field is optional, so an old save needs no migration.
+
+`practiceWeapons` credits practice when a wave is cleared, split by the damage each weapon did. The amount depends on the wave count and rank, never on how much damage that was. Weapons that did under a fifth of a fair share earn less, so a bystander learns nothing. A risky run that is lost loses its unbanked practice with the rest of its earnings.
+
+`technique` runs once per input tick before the ordinary attack. It returns the same input with the buttons removed that the move has taken over, for example while a hammer is in the air. A press starts the move, a held move charges or steers until release, and `Hero.again` counts down while a second press is possible. `Hero.rest` is the cooldown of each weapon slot. A mastered move holds two uses, so its rest can run to twice the cooldown. `moveUses` reads how many are left. Swapping weapons, changing hero or going down ends whatever the move was doing.
+
+Damage is a multiple of one ordinary hit and keeps the weapon's element, critical chance and skills. Thrown weapons fly by their own `Shell.step`. The client gets `technique` with a weapon ID on effects and projectiles and draws them in [techniques.ts](../apps/client/render/core/techniques.ts). `lastShot.technique` keeps a move out of the client's prediction of the ordinary trigger.
+
 ## Movement handling
 
 The `handling` values in [move.ts](../packages/sim/move.ts) set how a hero speeds up, coasts and carries momentum. The server and local prediction share them, so change them in one place and rebuild both.

@@ -50,6 +50,11 @@ async function wall() {
   await p.keyboard.press('b');
   await position.filter({ hasText: 'Curtain wall' }).waitFor();
   await choose('Placement tools');
+  const snap = button(p, 'Change snap');
+  for (const mode of ['Free', 'Edge', 'Foundation', 'Grid']) {
+    await p.keyboard.press('g');
+    await snap.filter({ hasText: mode }).waitFor();
+  }
   await choose(/Continuous/);
   await choose(/Add/);
   await choose(/Add/);

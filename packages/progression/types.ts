@@ -338,6 +338,8 @@ export interface Profile {
   /** Arrays contain experience. See proficiency(xp). */
   weapons: number[];
   defenses: number[];
+  /** Mastery practice by weapon ID. Omitted before the first wave fought with one. */
+  practice?: number[];
   pity: number[];
   /** Shared account cosmetic IDs, armor indices. */
   cosmetics: number[];

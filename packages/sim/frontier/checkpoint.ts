@@ -1,6 +1,7 @@
 import { sequence } from '../../content/random';
 import { type Arena, type EnemyState, type Member, refreshPrivate, still } from '../arena';
 import { addPlayer, reconnect } from '../party';
+import { lowerWeapons } from '../techniques';
 import { memberTimers } from '../timers';
 import type { BattleSave, DefenderSave, FrontierSave, InvaderSave } from '../types';
 
@@ -146,6 +147,7 @@ export function bindDefender(a: Arena, d: DefenderSave, seat?: Member) {
   if (!m) {
     m = addPlayer(a, id, name, d.build);
     Object.assign(m.view, d.hero);
+    lowerWeapons(a, m);
     // Companion posts hold live references to their owner and targets. Recall on recovery.
     delete m.view.petPost;
     m.build = d.build;

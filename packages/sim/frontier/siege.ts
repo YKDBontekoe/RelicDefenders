@@ -29,7 +29,14 @@ import type { Settlements } from './settlements';
 function act(m: Member, d: DefenderSave) {
   const input = m.frame;
   if (!m.view.connected || m.view.state !== 'alive') return;
-  if (input.fire || input.alt || input.interact || input.dodge || Math.hypot(input.x, input.z) > 0.18)
+  if (
+    input.fire ||
+    input.alt ||
+    input.technique ||
+    input.interact ||
+    input.dodge ||
+    Math.hypot(input.x, input.z) > 0.18
+  )
     d.active++;
 }
 function fallen(d: DefenderSave, home: () => ReturnType<typeof bodyAt>) {

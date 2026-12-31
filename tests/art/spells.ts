@@ -15,6 +15,7 @@ import { addPlayer, clockMember } from '../../packages/sim/party';
 import { spawn } from '../../packages/sim/spawn';
 import { fire, projectiles } from '../../packages/sim/weapons';
 import { blastFrames } from './blasts';
+import { techniqueFrames } from './techniques';
 import { coreFrames, flightFrames, relicFrames, sealFrames } from './flight';
 import { basicHero, commands, config } from '../sim.fixture';
 
@@ -120,6 +121,7 @@ function travelFrames(key: string, skill: Mobility) {
 export function spellFrames(key: string) {
   if (key === 'battle') return fightFrames();
   if (key.startsWith('blast')) return blastFrames(key);
+  if (key.startsWith('mastery')) return techniqueFrames(key);
   if (key.startsWith('flightrelic')) return relicFrames(key);
   if (key.startsWith('flightcore')) return coreFrames(key);
   if (key.startsWith('flightseals')) return sealFrames(key);

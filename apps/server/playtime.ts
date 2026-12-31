@@ -9,7 +9,16 @@ const minute = 60_000;
 export const idleAfterMs = 5 * minute;
 /** Clients keep sending the same frame while a player is away. Only held controls show activity. */
 export const stirs = (input: Input) =>
-  !!(input.x || input.z || input.jump || input.dodge || input.fire || input.alt || input.interact);
+  !!(
+    input.x ||
+    input.z ||
+    input.jump ||
+    input.dodge ||
+    input.fire ||
+    input.alt ||
+    input.technique ||
+    input.interact
+  );
 
 type Place = Pick<PlayedTime, 'mode' | 'map' | 'hero'>;
 type Store = Pick<GameStore, 'addPlaytime' | 'ownPlaytime' | 'sharedPlaytime'>;

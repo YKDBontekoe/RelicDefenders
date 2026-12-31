@@ -8,7 +8,7 @@ import { clearPrompt } from './cues';
 import { openRifts, reclaimCore, stirHunters } from './cores';
 import { initialMana, resetHeroes, spawnPlayer } from './party';
 import { bodyAt, HZ } from './move';
-import { closeWave, markCarrier, settle } from './rewards';
+import { closeWave, markCarrier, practiceWeapons, settle } from './rewards';
 import { spawn } from './spawn';
 import {
   chosenGate,
@@ -303,6 +303,7 @@ export function resolveWave(a: Arena) {
   }
   if (a.queue.length || a.foes.length || a.zones.some((z) => z.kind === 'portal' || z.kind === 'corpse'))
     return;
+  practiceWeapons(a);
   for (const m of a.members.values())
     if (inPlay(m)) {
       closeWave(a, m);

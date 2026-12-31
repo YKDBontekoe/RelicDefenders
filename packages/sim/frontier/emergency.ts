@@ -50,7 +50,13 @@ export function channel(save: FrontierSave, m: Member, part: number | null, limi
 export function maintenance(b: BattleSave, c: Castle, m: Member) {
   const q = b.healing;
   if (!q) return false;
-  if (m.frame.fire || m.frame.alt || !close(q.origin, m.view, 0.55) || !eligible(b, c, m, q.part)) {
+  if (
+    m.frame.fire ||
+    m.frame.alt ||
+    m.frame.technique ||
+    !close(q.origin, m.view, 0.55) ||
+    !eligible(b, c, m, q.part)
+  ) {
     delete b.healing;
     return false;
   }

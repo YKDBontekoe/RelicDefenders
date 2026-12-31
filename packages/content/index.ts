@@ -18,6 +18,7 @@ import { twists, uniques } from './twists';
 export * from './elements';
 export * from './classes';
 export * from './weapons';
+export * from './techniques';
 export * from './boons';
 export * from './journey';
 export * from './defenses';

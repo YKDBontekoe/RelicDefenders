@@ -11,6 +11,7 @@ import { captured, go } from '../../store';
 import { AbilityTray, Supplies } from '../tactical';
 import { touchUI } from '../../play/touchViewport';
 import { TouchReload } from '../touch';
+import { MoveHud } from '../techniques';
 
 function HeroHud({ p }: { p: Player }) {
   const h = p.deck[p.active],
@@ -162,6 +163,7 @@ export function EquipmentHud({ s, p }: PlayerView) {
           )}
         </button>
         {touchUI.value && !b && !!capacity && <TouchReload />}
+        <MoveHud p={p} />
       </div>
     </>
   );
