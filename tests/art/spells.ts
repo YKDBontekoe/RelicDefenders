@@ -6,7 +6,9 @@ import { point } from '../../packages/content/layout';
 import { Mission } from '../../packages/sim';
 import { enqueue, readInput } from '../../packages/sim/input';
 import type { Mobility } from '../../packages/sim/types';
+import type { FormId } from '../../packages/content';
 import { cast } from '../../packages/sim/abilities';
+import { petOnDodge, tickPets } from '../../packages/sim/companions';
 import { active, Arena, still } from '../../packages/sim/arena';
 import { ageEnemy } from '../../packages/sim/damage';
 import { addPlayer, clockMember } from '../../packages/sim/party';
@@ -125,6 +127,7 @@ export function spellFrames(key: string) {
   const move = moves[Number(key.match(/move(\d+)/)?.[1])];
   if (move) return travelFrames(key, move);
   const pet = Number(key.match(/pet(\d+)/)?.[1] ?? -1);
+  const form = key.match(/form(\d)/)?.[1];
   const skill = Number(key.match(/spell(\d+)/)?.[1] ?? 4);
   const ignition = key.startsWith('ignition');
   const weapon = ignition ? WeaponId.RocketLauncher : Number(key.match(/weapon(\d+)/)?.[1] ?? -1);
@@ -149,13 +152,23 @@ export function spellFrames(key: string) {
   try {
     const party = ids.map((id, i) => {
       const hero = basicHero(weapon >= 0 ? 5 : id >= 24 ? id - 24 : Math.floor(id / 4));
-      if (pet >= 0) hero.pet = { id: pet, stage: 2, rare: false, accessory: 0 };
+      if (pet >= 0)
+        hero.pet = {
+          id: pet,
+          stage: 2,
+          rare: false,
+          accessory: 0,
+          form: form ? (Number(form) as FormId) : undefined,
+        };
       if (ignition) hero.weapons[0] = { id: weapon, element: i === 1 ? ElementId.Poison : ElementId.Fire };
       else if (weapon >= 0) hero.weapons[0] = { id: weapon };
       const m = addPlayer(a, 'p' + i, 'Defender ' + i, [hero]);
       const offset = [0, -2.2, 2.2, -4.4, 4.4, -3.4, 3.4, -1.2][i];
       const z = weapon >= 9 && weapon <= 13 && !(weapon === 10 && alt) ? -5.33 : i < 5 ? -10 : -8;
-      Object.assign(m.view, point(2 + offset, z), { yaw: Math.atan2(-offset, -3.4 - z), pitch: 0.008 });
+      Object.assign(m.view, point(2 + offset, z), {
+        yaw: Math.atan2(-offset, -3.4 - z),
+        pitch: form ? -0.2 : 0.008,
+      });
       active(m).resource = active(m).charge = 100;
       return m;
     });
@@ -180,17 +193,19 @@ export function spellFrames(key: string) {
         0,
         -1,
         false,
-        point(2 + x, z + (key.includes('lane') ? 2.8 : -3.4)),
+        point(2 + x * (form ? 1.7 : 1), z + (form ? -0.4 : key.includes('lane') ? 2.8 : -3.4)),
       );
       e.view.hp = e.view.maxHp = 30000;
       e.view.yaw = Math.PI + x * 0.11;
     }
     a.world.effects.length = 0;
     const frames: CombatView[] = [];
-    for (let t = -8; t <= (battery || mixed ? 70 : weapon === 14 ? 99 : 60); t++) {
+    for (let t = -8; t <= (form ? 150 : battery || mixed ? 70 : weapon === 14 ? 99 : 60); t++) {
       a.world.tick = 100 + t;
       for (const m of party) clockMember(a, m);
       for (const e of a.foes) ageEnemy(a, e);
+      if (form) tickPets(a);
+      if (form === '0' && t === 1) petOnDodge(a, party[0]);
       for (const entry of a.delayed) if (entry.at <= a.tick) entry.run();
       a.delayed = a.delayed.filter((d) => d.at > a.tick);
       if (t === 0 && ids.length > 1) a.fx('warn', point(4, -6), 1.8, 60, { hostile: true });
@@ -217,7 +232,7 @@ export function spellFrames(key: string) {
         me: spectator?.view.id ?? party[0].view.id,
         distance: inside ? 1.8 : key.includes('near') ? 2.9 : key.includes('far') ? 8.6 : 4.7,
         fov: 61,
-        pitch: key.includes('far') ? -0.36 : -0.125,
+        pitch: key.includes('far') ? -0.36 : form ? -0.27 : -0.125,
         yaw: spectator?.view.yaw ?? (key.includes('side') ? 0.67 : -0.046),
         shoulder: inside ? 0 : undefined,
         smoothing: 0,

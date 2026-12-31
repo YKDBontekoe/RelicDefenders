@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CompanionId } from '../packages/content/ids';
-import { pets } from '../packages/content';
+import { petForms, pets } from '../packages/content';
 import { petAccessories } from '../packages/progression/catalog';
 import { Director } from '../apps/client/render/core/camera';
 import { B, eyeLine, flying } from '../apps/client/render/companions/companion-kit';
@@ -39,13 +39,20 @@ await test('All growth stages, palettes and accessories fit the animated rig and
   for (const [kind, { name }] of pets.entries()) {
     const { matrices } = pose({ kind }, 1.275, { speed: 3, attention: 1, cast: 0.5 });
     const animated = matrices.map((m) => m?.every(Number.isFinite));
-    for (const stage of [0, 1, 2])
+    // The last two entries are the forms of a mature companion.
+    for (const [stage, form] of [[0], [1], [2], [2, 0], [2, 1]])
       for (const rare of [false, true])
         for (const accessory of petAccessories.keys())
           for (const detail of [0, 1, 2]) {
-            const spec = { kind, stage, rare, accessory };
+            const spec = { kind, stage, rare, accessory, form };
             const { vertices: v, indices, joints } = build((s) => petModel(s, spec), detail);
-            const label = [name, stage, rare, petAccessories[accessory], detail].join(' ');
+            const label = [
+              form === undefined ? name : petForms[kind][form].name,
+              stage,
+              rare,
+              petAccessories[accessory],
+              detail,
+            ].join(' ');
             // Includes the most elaborate grown model at each LOD.
             assert.ok(v.byteLength + indices.byteLength <= [185_000, 465_000, 820_000][detail], label);
             assert.ok(indices.length > 300 && indices.every((i) => i < v.length / 8), label);
@@ -65,6 +72,17 @@ await test('All growth stages, palettes and accessories fit the animated rig and
             }
             assert.ok(high > low && Math.abs(0.5 * (low + high) - eyeLine[kind]) < 0.006, label);
           }
+  }
+});
+
+await test('Every form has its own look', () => {
+  for (const kind of pets.keys()) {
+    const keys = [undefined, 0, 1].map((form) => pose({ kind, stage: 2, form }, 0).key);
+    assert.equal(new Set(keys).size, 3);
+    const [plain, ...forms] = [undefined, 0, 1].map((form) =>
+      build((s) => petModel(s, { kind, stage: 2, form }), 1),
+    );
+    for (const g of forms) assert.notDeepEqual(g.vertices, plain.vertices);
   }
 });
 
@@ -129,8 +147,8 @@ function lowestPoints(v: Float32Array, matrices: (M | undefined)[]) {
 
 await test('Moth streamers clear the plinth and walking companions plant their feet', () => {
   for (const [kind, { name }] of pets.entries()) {
-    const spec = { kind, accessory: 1, stage: 2 };
-    for (const detail of [0, 2]) {
+    for (const [detail, form] of [[0], [2], [0, 0], [0, 1]]) {
+      const spec = { kind, accessory: 1, stage: 2, form };
       const { vertices } = build((s) => petModel(s, spec), detail);
       for (let frame = 0; frame < 90; frame++) {
         const { matrices } = pose(spec, frame / 16, { hover: 0.153, speed: flying(kind) ? 0 : 4.3 });

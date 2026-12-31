@@ -113,7 +113,7 @@ export function displayBuild(h: HeroBuild): DisplayHero {
     skin: w?.skin,
     finish: w?.finish,
     pet: h.pet
-      ? { kind: h.pet.id, stage: h.pet.stage, rare: h.pet.rare, accessory: h.pet.accessory }
+      ? { kind: h.pet.id, stage: h.pet.stage, rare: h.pet.rare, accessory: h.pet.accessory, form: h.pet.form }
       : undefined,
   };
 }

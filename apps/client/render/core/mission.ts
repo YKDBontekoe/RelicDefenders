@@ -1,5 +1,5 @@
 import { arcanistSkill } from './arcanist';
-import { EnemyId, RegionId } from '../../../../packages/content/ids';
+import { CompanionId, EnemyId, RegionId } from '../../../../packages/content/ids';
 import type { GroundPlan } from '../world/ground';
 import { Groundwork } from '../world/groundwork';
 import { coverage, ground, markers } from './indicators';
@@ -26,6 +26,7 @@ import { contact, embers } from '../world/ambient';
 import { groundAt, waterAt } from '../../../../packages/content/layout';
 import { nearby } from './footing';
 import { drawPet } from '../companions/companions';
+import { drawPost, postPlace, postScale } from './companion-posts';
 import type { View } from './api';
 import type { Environment, Stage } from './pipeline';
 import type { Director } from './camera';
@@ -84,6 +85,8 @@ interface Motion extends Stride {
   pet?: V;
   petYaw?: number;
   petDistance?: number;
+  /** The companion works at a spot of its own, or is still on its way back. */
+  petAway?: boolean;
   casting: { ability: number; progress: number };
   ultimatePose: { id: number; progress: number };
 }
@@ -533,8 +536,10 @@ export class MissionScene {
       state.trails,
     );
     this.combat.pause();
-    if (p.state !== 'alive') return;
-    enchantment(body, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
+    if (p.state === 'alive')
+      enchantment(body, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
+    // A companion keeps working at its spot while its hero is down.
+    else if (!p.petPost) return;
 
     if (hero.pet) {
       const pet = hero.pet;
@@ -550,20 +555,27 @@ export class MissionScene {
       );
       model.petCast = p.connected ? command?.id : undefined;
       this.combat.resume();
-      model.pet = followHero(
-        stage,
-        view,
-        e,
-        camera,
-        index,
-        p,
-        state,
-        pet,
-        yaw,
-        near,
-        command && p.connected ? eventTime(command, tick) : undefined,
-        this.combat.source(0.35, 1, !self),
-      );
+      const cast = command && p.connected ? eventTime(command, tick) : undefined;
+      if (p.petPost) {
+        const { petPost: post } = p;
+        const spot = visitPost(stage, e, camera, p, post, state, pet, hero, cast, tick);
+        model.pet = spot;
+        if (tick >= post.start) drawPost(this.combat.traversal(self, post.start), pet.kind, post, tick, spot);
+      } else
+        model.pet = followHero(
+          stage,
+          view,
+          e,
+          camera,
+          index,
+          p,
+          state,
+          pet,
+          yaw,
+          near,
+          cast,
+          this.combat.source(0.35, 1, !self),
+        );
       this.combat.pause();
     }
   }
@@ -662,6 +674,14 @@ function poseHero(
     detail: near && !e.low && !overhead ? 1 : 0,
   });
 }
+/** Share of the gap to close this frame. A lost companion snaps back, one that was sent out travels. */
+function catchUp(state: Motion, p: Player, e: Environment) {
+  if (!state.pet || e.still) return 1;
+  const behind = hypot(...sub(state.pet, point(p)));
+  if (behind < 2.4 || behind > 60) state.petAway = false;
+  if (behind > 3.18 && !state.petAway) return 1;
+  return 1 - Math.exp(-e.dt * (state.petAway ? 5.2 : 10.4));
+}
 function followHero(
   stage: Stage,
   view: Mission,
@@ -682,8 +702,7 @@ function followHero(
   const side = self && view.shoulder === -1 ? 1 : -1;
   const x = clamp(p.x + side * 0.989 * cos(yaw) - 0.32 * sin(yaw), -b + 0.44, b - 0.44);
   const z = clamp(p.z - side * 0.989 * sin(yaw) - 0.32 * cos(yaw), -b + 0.44, b - 0.44);
-  const smooth =
-    !state.pet || e.still || hypot(...sub(state.pet, point(p))) > 3.18 ? 1 : 1 - Math.exp(-e.dt * 10.4);
+  const smooth = catchUp(state, p, e);
   const dest = lerp(state.pet ?? point(p), [x, p.y, z], smooth);
   const floor = groundAt(nearby(scene, dest[0], dest[2]), dest[0], dest[2], p.y + 0.683);
   const water = waterAt(nearby(scene, dest[0], dest[2]), dest[0], dest[2]);
@@ -716,6 +735,63 @@ function followHero(
       },
       accents,
     );
+}
+
+/** Bring a companion to the spot it was sent to and keep it at work there. */
+function visitPost(
+  stage: Stage,
+  e: Environment,
+  camera: Director,
+  p: Player,
+  post: NonNullable<Player['petPost']>,
+  state: Motion,
+  pet: NonNullable<DisplayHero['pet']>,
+  hero: DisplayHero,
+  cast: number | undefined,
+  tick: number,
+): V {
+  const goal = postPlace(pet.kind, post, e.time, !!e.still);
+  const from = state.pet;
+  const smooth = !from || e.still || !state.petAway ? 1 : 1 - Math.exp(-e.dt * 7.5);
+  // The first frame away starts from the hero's side.
+  const dest = from && !state.petAway && !e.still ? from : lerp(from ?? goal, goal, smooth);
+  const x = from ? dest[0] - from[0] : 0,
+    z = from ? dest[2] - from[2] : 0;
+  const travelled = hypot(x, z);
+  if (travelled > 0.004) {
+    const aim = atan2(x, z),
+      yaw = state.petYaw ?? aim;
+    state.petYaw = yaw + (1 - Math.exp(-e.dt * 11)) * atan2(sin(aim - yaw), cos(aim - yaw));
+  }
+  state.petAway = true;
+  state.pet = dest;
+  state.petDistance = (state.petDistance ?? 0) + travelled;
+  const yaw = state.petYaw ?? p.yaw;
+  if (hypot(...sub(camera.eye, dest)) < 1.514 || camera.coversEntrance(dest, 0.46, 1.22)) return dest;
+  const floor = groundAt(nearby(camera.layout, dest[0], dest[2]), dest[0], dest[2], post.y + 1);
+  // The trickster wears its hero's shape once it stands at the spot.
+  if (pet.kind === CompanionId.SpiritFox && hypot(...sub(dest, goal)) < 0.7 && tick < post.end - 4) {
+    const near = hypot(...sub(camera.eye, dest)) < 12;
+    actor(stage, T(...dest, yaw), hero, {
+      time: e.time,
+      battle: true,
+      reducedMotion: !!e.still,
+      detail: near && !e.low ? 1 : 0,
+    });
+    contact(stage, [dest[0], floor + 0.02, dest[2]], 0.593, 0.5, 0.387, yaw);
+    return dest;
+  }
+  drawPet(stage, camera, e, dest, yaw, pet, {
+    floor: [dest[0], floor, dest[2]],
+    // Grow on the way there, so a small companion fills its new role.
+    scale: 0.731 * postScale(pet.kind) ** clamp((tick - post.start) / 12),
+    hover: 0.784,
+    distance: state.petDistance,
+    speed: e.dt > 0 ? travelled / e.dt : 0,
+    cast: cast ?? 0.5 * clamp(1 - (post.end - tick) / 8),
+    detail: hypot(...sub(camera.eye, dest)) < 14 && !e.low ? 1 : 0,
+  });
+  return dest;
 }
 
 function attachSlam(p: Player, model: Anchor, release: Discharge) {

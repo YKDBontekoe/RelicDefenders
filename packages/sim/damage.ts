@@ -48,6 +48,7 @@ import {
 } from './arena';
 import { assist, charge, grantResource, heal, hurt, mend, revive } from './party';
 import { coreFury, towerLost } from './cores';
+import { petReactions } from './reactions';
 import { creditKill } from './rewards';
 import { clamp, dist2, HZ } from './move';
 import type { Tool } from './types';
@@ -407,6 +408,7 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
     a.zones.push({ kind: 'corpse', effect: fx, hp: 24, due: a.tick + 90, lane: v.lane });
   }
   mourn(a, e, attack);
+  petReactions.kill(a, m, e);
   creditKill(a, e, attack);
   if (!inPlay(m)) return;
   if (m.view.state === 'down') revive(a, m, m);
@@ -475,10 +477,18 @@ function record(a: Arena, attack: Attack, e: EnemyState, amount: number, crit: b
 
 /** Push a ground foe back along the route it walked. Return whether it moved. */
 export function shoveBack(a: Arena, e: EnemyState, metres: number) {
+  const v = e.view;
+  if (v.boss >= 0 || v.flying || v.kind === EnemyId.TrainingDummy || e.resist > 0) return false;
+  if (!retreat(a, e, v.elite ? metres / 2 : metres)) return false;
+  e.resist = twistRules.resist * HZ;
+  return true;
+}
+/** Move a foe back along its road without checking resistance. Return false without a road. */
+export function retreat(a: Arena, e: EnemyState, metres: number) {
   const v = e.view,
     lane = a.scene.lanes[v.lane];
-  if (!lane || v.boss >= 0 || v.flying || v.kind === EnemyId.TrainingDummy || e.resist > 0) return false;
-  let left = v.elite ? metres / 2 : metres;
+  if (!lane) return false;
+  let left = metres;
   let next = Math.min(e.waypoint, lane.length - 1);
   while (left > 0.05 && next > 0) {
     const back = lane[next - 1];
@@ -494,7 +504,6 @@ export function shoveBack(a: Arena, e: EnemyState, metres: number) {
     next--;
   }
   e.waypoint = Math.max(1, next);
-  e.resist = twistRules.resist * HZ;
   return true;
 }
 /** Every twist that moves or stuns shares one resistance, so no group of defenses can hold a foe. */
@@ -930,7 +939,12 @@ export function hit(
   contactEffects(a, attack, e, amount, crit, weak, depth, trace, guard, part, shield, casting);
   if (depth === 0 && attack.budget.left > 0) secondaryHits(a, attack, e, amount, crit);
   if (e.chained) shareChain(a, attack, e, amount);
+  alertPets(a, attack, e, amount, depth, crit || weak);
   return amount;
+}
+function alertPets(a: Arena, attack: Attack, e: EnemyState, amount: number, depth: number, sharp: boolean) {
+  if (attack.source === 'weapon' && depth === 0) petReactions.hit(a, attack.owner, e, amount, sharp);
+  if (a.posts.length) petReactions.damage(a, attack, e, amount);
 }
 
 /** Return the splash-adjusted radius in metres shared by area damage and its visible boundary. */

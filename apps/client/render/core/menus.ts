@@ -140,7 +140,7 @@ function showExhibit(
     return;
   }
   if (kind === 'pet') {
-    const spec = { kind: id, stage: view.stage, rare: view.rare, accessory: view.variant };
+    const spec = { kind: id, stage: view.stage, rare: view.rare, accessory: view.variant, form: view.form };
     const scale = petScale(id);
     drawPet(stage, camera, e, [0, 0.029, 0], yaw, spec, { scale, hover: 0.153, detail: e.low ? 1 : 2 });
     return;

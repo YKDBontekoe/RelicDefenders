@@ -38,7 +38,7 @@ The two sheets below use the game's WebGPU renderer. The first shows all 15 grow
 
 ## Repeat the checks
 
-The [companion tests](../tests/art-companions.test.ts) build 1,080 combinations across species, growth, palettes, [accessories](../apps/client/render/companions/companion-kit.ts) and detail levels. They also sample posed vertices, blinks and reduced motion. The [other model tests](../tests/art-models.test.ts) cover the robe, beacon, Burrower, raider packs, shotgun grips and both shoulder treatments.
+The [companion tests](../tests/art-companions.test.ts) build 1,800 combinations across species, growth, both mature forms, palettes, [accessories](../apps/client/render/companions/companion-kit.ts) and detail levels. They also sample posed vertices, blinks and reduced motion. The [other model tests](../tests/art-models.test.ts) cover the robe, beacon, Burrower, raider packs, shotgun grips and both shoulder treatments.
 
 ```sh
 node --import tsx --test tests/art*.test.ts tests/sim.render.test.ts

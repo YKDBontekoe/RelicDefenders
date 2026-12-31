@@ -490,7 +490,28 @@ Your first hero starts with a companion, two runes and an egg. Try these before 
 
 - **Runes** gain XP while socketed in equipped gear. Elemental runes need a weapon or relic. **Fuse** consumes a duplicate. At level 10, choose a specialization. Check **Reactions** for combinations. Ice and electricity create Magnetic to break shields, while fire and ice create an area Blast.
 - In **Companions → Eggs**, select **Hatch egg**, then assign the new companion to a hero. Each hero can have one. Earn XP to grow from Hatchling to Young to Mature. Plan a connected path under **Skills**. Check **Gear** and **Accessories** before replacing a collar or accessory. Find more eggs in drops or buy one from Mira.
+- A **Mature** companion can evolve. Open **Forms**, select a form to see it on the stage, then choose **Evolve**. The first form stays beside you, adds a new habit and keeps its command. The second leaves when you command it and works for a while at the spot you aim at. Changing between the two is free. Younger companions show their two forms in advance. See the [list of forms](#companion-forms).
 - Search the **Codex** by name, source or map. Read **Source** and track up to 12 entries. A discovery remains in the collection even after you part with the item. In **Challenges**, pin up to three goals and use **Claim reward** when complete. Rerolling a daily spends the reroll and clears progress on that challenge.
+
+### Companion forms
+
+| Companion        | Stays beside you                                                                             | Goes where you aim                                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Baby Dragon      | **Hearthdrake.** Breathes fire at whatever you hit, every few seconds.                       | **Cloudscourge.** Circles the spot and drops fire on foes below.                         |
+| Mechanical Owl   | **Deadeye.** Marks a foe you hit. When a marked foe falls, the mark jumps to two more.       | **Watchtower.** Perches there, exposes hidden foes and speeds up defenses nearby.        |
+| Spirit Fox       | **Dreamtail.** Every third ability you cast is free and comes straight back.                 | **Trickster.** Poses as you. Foes chase the fox instead.                                 |
+| Stone Golem      | **Guardian.** Steps in front of a blow that would nearly kill you and throws foes back.      | **Rampart.** Stands in the road and holds the foes that reach it.                        |
+| Phoenix          | **Everflame.** Catches you when you fall, in a burst of fire. This uses the Revive cooldown. | **Sunpyre.** Burns foes around its nest. Each foe that dies there heals your side.       |
+| Slime            | **Mirror Jelly.** Swallows a shot aimed at you every few seconds and spits it back.          | **Bog King.** Spreads into a bog that slows foes and grows as they die in it.            |
+| Thunder Wolf     | **Stormfang.** Leaps at a foe when you land a critical or weak-point hit.                    | **Packrunner.** Runs from foe to foe and strikes each with lightning.                    |
+| Mimic            | **Glutton.** Eats weakened foes near you whole and burps up a little mana.                   | **Treasure Trap.** Lures foes close as a treasure chest, then bites them all.            |
+| Moss Stag        | **Wildheart.** Leaves a healing grove where you dodge.                                       | **Elderwood.** Heals heroes and repairs defenses around it.                              |
+| Clockwork Beetle | **Foreman.** Defenses you stand beside repair themselves and fire faster.                    | **Fieldwright.** Hurries between your most damaged defenses and repairs them.            |
+| Glass Moth       | **Prismwing.** Splits your hits on marked foes onto two others.                              | **Mesmer.** Dazes foes, who turn around and walk back up the road.                       |
+| Tide Otter       | **Bubbleguard.** Traps a foe that hurts you in a bubble.                                     | **Tidecaller.** Rides a wave up the road and carries foes with it.                       |
+| Ember Lynx       | **Shadowpaw.** Pounces on the nearest foe when you dodge.                                    | **Trapper.** Lays five fire traps around the spot.                                       |
+| Frost Finch      | **Frostfeather.** Freezes the foe you are hitting every few seconds.                         | **Blizzard.** Holds a storm over the spot that slows and freezes foes.                   |
+| Rift Ray         | **Riftknot.** Drags nearby foes onto the one you hit, every few seconds.                     | **Singularity.** Stores part of the damage your party deals there, then releases it all. |
 
 ## Trading and the Marketplace
 

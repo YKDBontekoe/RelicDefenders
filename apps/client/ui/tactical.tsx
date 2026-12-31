@@ -13,7 +13,7 @@ import {
   battlefield,
   maps,
   modes,
-  pets,
+  companionOf,
   priorities,
   twists,
   facilities,
@@ -100,7 +100,7 @@ export function AbilityTray({ player: p }: { player: Player }) {
             );
           })
         : [...h.abilities, h.ultimate, h.pet].map((id, i) => {
-            const item = i === 5 ? pets[id] : abilities[id];
+            const item = i === 5 ? companionOf(id, h.form) : abilities[id];
             if (!item) return null;
             const price = 'cost' in item ? item.cost : 0;
             const remaining = h.cooldowns[i];

@@ -1,3 +1,4 @@
+import type { FormId } from '../content/forms';
 import type { HeroBuild, Mobility, Stat, Stats, Report } from '../sim/types';
 
 /** Saved choice of one deck-wide treasure speciality. */
@@ -65,6 +66,8 @@ export interface Pet {
   gear: number;
   accessory: number;
   rare: boolean;
+  /** Form chosen once mature. Omitted before the first choice. */
+  form?: FormId;
 }
 /**
  * Reusable build of item and companion references plus catalog IDs. Restoring it requires current
@@ -435,6 +438,7 @@ export type Action =
   | { type: 'hatch'; kind: number }
   | { type: 'pet'; hero: string; pet: string | null }
   | { type: 'petSkill'; pet: string; skills: number[] }
+  | { type: 'petForm'; pet: string; form: FormId }
   | { type: 'petGear'; pet: string; gear?: number; accessory?: number }
   | { type: 'buy'; kind: 'egg' | 'weapon' | 'cosmetic' | 'armor'; id: number }
   | { type: 'home'; theme?: number; light?: number; weather?: number; music?: number }
@@ -491,7 +495,7 @@ export interface Inspection extends Person {
   >[][];
   home: Home;
   /** For roaming inactive companions. */
-  pets: Pick<Pet, 'kind' | 'stage' | 'rare' | 'accessory'>[];
+  pets: Pick<Pet, 'kind' | 'stage' | 'rare' | 'accessory' | 'form'>[];
   display: HeroBuild[];
   shop: string;
 }

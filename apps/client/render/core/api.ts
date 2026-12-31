@@ -11,7 +11,7 @@ export interface DisplayHero {
   element?: number;
   skin?: number;
   finish?: GearFinish;
-  pet?: { kind: number; stage?: number; rare?: boolean; accessory?: number };
+  pet?: { kind: number; stage?: number; rare?: boolean; accessory?: number; form?: number };
 }
 export interface Quality {
   /** Optional fixed combat detail. Low Effects always takes priority. */
@@ -100,6 +100,8 @@ export type View = Quality &
         hero?: DisplayHero;
         stage?: number;
         rare?: boolean;
+        /** Companion form, for a mature pet. */
+        form?: number;
         tier?: number;
         element?: number;
         variant?: number;
