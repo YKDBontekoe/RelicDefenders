@@ -6,7 +6,18 @@ import { registerActions } from './dispatch';
 import { DecorationId } from '../content/props';
 import { ArmorSkinId, RoomId, SlotId } from './catalog';
 import { RegionId, ModeId } from '../content/ids';
-import { ultimateFor, nativeTools, abilities, classes, defenses, modes, pets, weapons } from '../content';
+import {
+  ultimateFor,
+  nativeTools,
+  abilities,
+  classes,
+  defenses,
+  formOf,
+  formStage,
+  modes,
+  pets,
+  weapons,
+} from '../content';
 import { inField } from '../content/footprint';
 import { beneath, floorAt, layout } from '../content/layout';
 import { random } from '../content/random';
@@ -459,7 +470,7 @@ const inventory: Pick<
   }),
 };
 
-const companions: Pick<Handlers, 'hatch' | 'pet' | 'petSkill' | 'petGear'> = {
+const companions: Pick<Handlers, 'hatch' | 'pet' | 'petSkill' | 'petForm' | 'petGear'> = {
   hatch: on(self, (p, a, _p, ctx) => {
     requireRule(p.eggs[a.kind] > 0, 'Find or buy this egg first.');
     p.eggs[a.kind]--;
@@ -470,6 +481,11 @@ const companions: Pick<Handlers, 'hatch' | 'pet' | 'petSkill' | 'petGear'> = {
   }),
   petSkill: on(companion, (pet, a) => {
     petTalent(pet, a.skills);
+  }),
+  petForm: on(companion, (pet, a) => {
+    requireRule(pet.stage >= formStage, 'Raise this companion to Mature first.');
+    requireRule(formOf(pet.kind, a.form), 'Unknown companion form.');
+    pet.form = a.form;
   }),
   petGear: on(companion, (pet, a, p) => {
     if (a.gear !== undefined && a.gear !== pet.gear) {

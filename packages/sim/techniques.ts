@@ -18,7 +18,7 @@ import {
   toward,
   within,
 } from './arena';
-import { attract, provoke } from './abilities';
+import { attract, provoke } from './crowd';
 import { area, areaRadius, controlWindow, creditControl, damageZone, hit } from './damage';
 import { clamp, direction, dist2, handling, HZ, plus } from './move';
 import type { Input, Projectile } from './types';

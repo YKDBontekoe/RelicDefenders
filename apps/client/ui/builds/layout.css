@@ -171,3 +171,17 @@
 .runeGlyph svg {
   filter: drop-shadow(0 1px 5px currentColor);
 }
+.petForm {
+  align-items: flex-start;
+}
+.petForm b {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.petForm b svg {
+  color: var(--arc);
+}
+.petForm small {
+  display: block;
+}

@@ -14,7 +14,7 @@ import {
   UnlockKeyhole,
   X,
 } from 'lucide-preact';
-import { elements, pets, reactions } from '../../../packages/content';
+import { companionOf, elements, formStage, pets, reactions } from '../../../packages/content';
 import {
   accessoryCost,
   buyCost,
@@ -53,6 +53,7 @@ import {
   Tabs,
   useScene,
 } from './common';
+import { formTab, PetForms, useFormStudy, type FormStudy } from './companionForms';
 import { GearRow, NoItems, SearchFilter, useSource, visitSource } from './buildsCommon';
 
 function RuneSlot({ g, r, p }: { g: Gear; r?: Rune; p: Profile }) {
@@ -376,8 +377,7 @@ export function Runes() {
   );
 }
 const stageNames = ['Hatchling', 'Young', 'Mature'];
-function PetTraining({ pet, p }: { pet: Pet; p: Profile }) {
-  const [tab, change] = useState(0);
+function PetSkills({ pet }: { pet: Pet }) {
   const skills = pet.skills;
   const toggle = (id: number) => {
     const active = skills.includes(id);
@@ -387,6 +387,48 @@ function PetTraining({ pet, p }: { pet: Pet; p: Profile }) {
         next = next.filter((n) => petSkills[n].parent === -1 || next.includes(petSkills[n].parent));
     void act({ type: 'petSkill', pet: pet.id, skills: next });
   };
+  return (
+    <>
+      <Head
+        extra={
+          <small>
+            {petPoints(pet) - skills.length} {petPoints(pet) - skills.length === 1 ? 'point' : 'points'} free
+          </small>
+        }
+      >
+        Companion bond
+      </Head>
+      <small>Choose a connected path. Removing a skill refunds its branch.</small>
+      {petSkills.map((s, i) => {
+        const on = skills.includes(i),
+          parent = s.parent;
+        return (
+          <button
+            type="button"
+            class="buildItem"
+            aria-pressed={on}
+            disabled={
+              working.value ||
+              (!on && (skills.length >= petPoints(pet) || (parent >= 0 && !skills.includes(parent))))
+            }
+            onClick={() => toggle(i)}
+          >
+            {on ? <Check /> : <Plus />}
+            <div class="grow">
+              <b>{s.name}</b>
+              <small>
+                {formatStats(s.stats)}
+                {parent >= 0 ? ' · After ' + petSkills[Number(parent)].name : ''}
+              </small>
+            </div>
+          </button>
+        );
+      })}
+    </>
+  );
+}
+function PetTraining({ pet, p, study }: { pet: Pet; p: Profile; study: FormStudy }) {
+  const { tab } = study;
   const equip = (accessory: boolean, n: number) => {
     const cost = accessory ? accessoryCost : petGearCost(p);
     const label = accessory ? petAccessories[n] : petGear[n].name;
@@ -407,48 +449,13 @@ function PetTraining({ pet, p }: { pet: Pet; p: Profile }) {
   };
   return (
     <>
-      <Tabs tabs={['Skills', 'Gear', 'Accessories']} value={tab} onChange={change} />
+      <Tabs tabs={['Skills', 'Forms', 'Gear', 'Accessories']} value={tab} onChange={study.change} />
       <div class="scroll grow stack">
         {tab === 0 ? (
-          <>
-            <Head
-              extra={
-                <small>
-                  {petPoints(pet) - skills.length} {petPoints(pet) - skills.length === 1 ? 'point' : 'points'}{' '}
-                  free
-                </small>
-              }
-            >
-              Companion bond
-            </Head>
-            <small>Choose a connected path. Removing a skill refunds its branch.</small>
-            {petSkills.map((s, i) => {
-              const on = skills.includes(i),
-                parent = s.parent;
-              return (
-                <button
-                  type="button"
-                  class="buildItem"
-                  aria-pressed={on}
-                  disabled={
-                    working.value ||
-                    (!on && (skills.length >= petPoints(pet) || (parent >= 0 && !skills.includes(parent))))
-                  }
-                  onClick={() => toggle(i)}
-                >
-                  {on ? <Check /> : <Plus />}
-                  <div class="grow">
-                    <b>{s.name}</b>
-                    <small>
-                      {formatStats(s.stats)}
-                      {parent >= 0 ? ' · After ' + petSkills[Number(parent)].name : ''}
-                    </small>
-                  </div>
-                </button>
-              );
-            })}
-          </>
-        ) : tab === 1 ? (
+          <PetSkills pet={pet} />
+        ) : tab === formTab ? (
+          <PetForms pet={pet} study={study} />
+        ) : tab === 2 ? (
           <>
             <CostLine cost={petGearCost(p)} />
             {petGear.map((g, i) => (
@@ -487,6 +494,138 @@ function PetTraining({ pet, p }: { pet: Pet; p: Profile }) {
     </>
   );
 }
+function CompanionList({ p, chosen, select }: { p: Profile; chosen?: string; select: (id: string) => void }) {
+  return (
+    <>
+      {p.pets.map((v) => (
+        <button
+          type="button"
+          class="buildItem"
+          data-open-pane="1"
+          aria-pressed={v.id === chosen}
+          onClick={() => select(v.id)}
+        >
+          <Art sheet="pets" n={v.kind} />
+          <div class="grow">
+            <b>{companionOf(v.kind, v.form).name}</b>
+            <small>
+              {v.stage >= formStage && v.form === undefined ? (
+                <span class="honey">Ready to evolve</span>
+              ) : (
+                stageNames[v.stage]
+              )}{' '}
+              · {p.heroes.find((t) => t.pet === v.id)?.name ?? 'Resting'}
+            </small>
+          </div>
+          {v.rare && <Sparkles class="honey" />}
+        </button>
+      ))}
+    </>
+  );
+}
+function EggList({ p, chosen, select }: { p: Profile; chosen: number; select: (kind: number) => void }) {
+  return (
+    <>
+      {pets.map((v, i) => (
+        <button
+          type="button"
+          class="buildItem"
+          data-open-pane="1"
+          aria-pressed={chosen === i}
+          onClick={() => select(i)}
+        >
+          <Art sheet="pets" n={i} />
+          <div class="grow">
+            <b>{v.name}</b>
+            <small>{v.ability}</small>
+          </div>
+          {!!p.eggs[i] && (
+            <b class="honey">
+              <Egg /> × {p.eggs[i]}
+            </b>
+          )}
+        </button>
+      ))}
+    </>
+  );
+}
+function EggHatch({
+  p,
+  kind,
+  shop,
+  hatched,
+}: {
+  p: Profile;
+  kind: number;
+  shop: () => void;
+  hatched: (id: string) => void;
+}) {
+  const cost = buyCost(p, 'egg', kind);
+  return (
+    <div class="scroll stack grow">
+      <p>
+        Find eggs in mission drops and boss chests, or buy from Mira at the Marketplace. Each egg has an 8%
+        chance of a rare color.
+      </p>
+      <h3>
+        <Egg /> {p.eggs[kind]} {p.eggs[kind] === 1 ? 'egg' : 'eggs'} available
+      </h3>
+      <Button
+        accent="gold"
+        disabled={working.value || !p.eggs[kind]}
+        onClick={() =>
+          void act({ type: 'hatch', kind }, 'Companion hatched').then((v) => {
+            if (v) {
+              hatched(v.pets.at(-1)!.id);
+            }
+          })
+        }
+      >
+        Hatch egg
+      </Button>
+      <Rule />
+      <CostLine cost={cost} />
+      <Button onClick={shop}>Visit Mira for eggs</Button>
+    </div>
+  );
+}
+function CompanionDetails({
+  p,
+  pet,
+  hero,
+  form,
+  study,
+  assign,
+}: {
+  p: Profile;
+  pet: Pet;
+  hero: Profile['heroes'][number];
+  form?: number;
+  study: FormStudy;
+  assign: () => void;
+}) {
+  return (
+    <>
+      <div class="row between">
+        <b>
+          {form === undefined ? stageNames[pet.stage] : pets[pet.kind].name + ' · ' + stageNames[pet.stage]}
+          {pet.rare ? ' · Rare color' : ''}
+        </b>
+        <small>{pet.xp} XP</small>
+      </div>
+      {pet.stage < 2 && (
+        <>
+          <Bar val={pet.xp} max={pet.stage ? 3600 : 700} />
+          <small>Next growth at {pet.stage ? '3,600' : '700'} XP</small>
+        </>
+      )}
+      <Button accent={pet.id === hero.pet ? 'teal' : 'gold'} disabled={working.value} onClick={assign}>
+        {pet.id === hero.pet ? 'Return to sanctuary' : 'Assign to ' + hero.name}
+      </Button>
+      <PetTraining key={pet.id} pet={pet} p={p} study={study} />
+    </>
+  );
+}
 export function Pets() {
   const p = me(),
     h = selectedHero(p),
@@ -495,16 +634,20 @@ export function Pets() {
     [kind, pick] = useState(entry?.kind ?? 0),
     [tab, change] = useState(entry ? 1 : 0);
   const pet = p.pets.find((v) => v.id === id) ?? p.pets.find((v) => v.id === h.pet) ?? p.pets[0];
-  const n = tab === 0 && pet ? pet.kind : kind,
-    spec = pets[n],
+  const { study, form } = useFormStudy(pet);
+  const mine = tab === 0 ? pet : undefined,
+    look = mine && form;
+  const n = mine?.kind ?? kind,
+    spec = companionOf(n, look),
     owner = pet ? p.heroes.find((v) => v.pet === pet.id) : undefined;
   useScene({
     mode: 'inspect',
     kind: 'pet',
     id: n,
-    stage: tab === 0 ? (pet?.stage ?? 0) : 0,
-    rare: tab === 0 && pet?.rare,
-    variant: tab === 0 ? pet?.accessory : 0,
+    stage: look !== undefined ? formStage : (mine?.stage ?? 0),
+    form: look,
+    rare: mine?.rare,
+    variant: mine?.accessory ?? 0,
   });
   const assign = () => {
     if (!pet) return;
@@ -519,7 +662,6 @@ export function Pets() {
       );
     else action();
   };
-  const cost = buyCost(p, 'egg', kind);
   const shop = () =>
     visitSource(
       'market',
@@ -536,45 +678,18 @@ export function Pets() {
       <Panel class="buildRail">
         <Tabs value={tab} onChange={change} tabs={['Companions', 'Eggs']} />
         <div class="scroll grow stack tight">
-          {!tab
-            ? p.pets.map((v) => (
-                <button
-                  type="button"
-                  class="buildItem"
-                  data-open-pane="1"
-                  aria-pressed={v === pet}
-                  onClick={() => select(v.id)}
-                >
-                  <Art sheet="pets" n={v.kind} />
-                  <div class="grow">
-                    <b>{pets[v.kind].name}</b>
-                    <small>
-                      {stageNames[v.stage]} · {p.heroes.find((t) => t.pet === v.id)?.name ?? 'Resting'}
-                    </small>
-                  </div>
-                  {v.rare && <Sparkles class="honey" />}
-                </button>
-              ))
-            : pets.map((v, i) => (
-                <button
-                  type="button"
-                  class="buildItem"
-                  data-open-pane="1"
-                  aria-pressed={kind === i}
-                  onClick={() => pick(i)}
-                >
-                  <Art sheet="pets" n={i} />
-                  <div class="grow">
-                    <b>{v.name}</b>
-                    <small>{v.ability}</small>
-                  </div>
-                  {!!p.eggs[i] && (
-                    <b class="honey">
-                      <Egg /> × {p.eggs[i]}
-                    </b>
-                  )}
-                </button>
-              ))}
+          {tab ? (
+            <EggList p={p} chosen={kind} select={pick} />
+          ) : (
+            <CompanionList
+              p={p}
+              chosen={pet?.id}
+              select={(next) => {
+                select(next);
+                study.reset();
+              }}
+            />
+          )}
         </div>
         <Button onClick={shop}>
           <ShoppingBag />
@@ -595,52 +710,17 @@ export function Pets() {
           </div>
         </div>
         {tab === 0 && pet ? (
-          <>
-            <div class="row between">
-              <b>
-                {stageNames[pet.stage]}
-                {pet.rare ? ' · Rare color' : ''}
-              </b>
-              <small>{pet.xp} XP</small>
-            </div>
-            {pet.stage < 2 && (
-              <>
-                <Bar val={pet.xp} max={pet.stage ? 3600 : 700} />
-                <small>Next growth at {pet.stage ? '3,600' : '700'} XP</small>
-              </>
-            )}
-            <Button accent={owner === h ? 'teal' : 'gold'} disabled={working.value} onClick={assign}>
-              {owner === h ? 'Return to sanctuary' : 'Assign to ' + h.name}
-            </Button>
-            <PetTraining key={pet.id} pet={pet} p={p} />
-          </>
+          <CompanionDetails key={pet.id} p={p} pet={pet} hero={h} form={form} study={study} assign={assign} />
         ) : (
-          <div class="scroll stack grow">
-            <p>
-              Find eggs in mission drops and boss chests, or buy from Mira at the Marketplace. Each egg has an
-              8% chance of a rare color.
-            </p>
-            <h3>
-              <Egg /> {p.eggs[n]} {p.eggs[n] === 1 ? 'egg' : 'eggs'} available
-            </h3>
-            <Button
-              accent="gold"
-              disabled={working.value || !p.eggs[n]}
-              onClick={() =>
-                void act({ type: 'hatch', kind: n }, 'Companion hatched').then((v) => {
-                  if (v) {
-                    select(v.pets.at(-1)!.id);
-                    change(0);
-                  }
-                })
-              }
-            >
-              Hatch egg
-            </Button>
-            <Rule />
-            <CostLine cost={cost} />
-            <Button onClick={shop}>Visit Mira for eggs</Button>
-          </div>
+          <EggHatch
+            p={p}
+            kind={n}
+            shop={shop}
+            hatched={(next) => {
+              select(next);
+              change(0);
+            }}
+          />
         )}
       </Panel>
     </Shell>

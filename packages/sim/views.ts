@@ -55,6 +55,8 @@ export interface Hero {
   stage: number;
   rare: boolean;
   accessory: number;
+  /** Chosen form of a mature companion. */
+  form?: number;
   hp: number;
   maxHp: number;
   resource: number;
@@ -97,6 +99,8 @@ export interface Player extends Body {
   /** Status IDs and their display labels share the same order. */
   buffKinds: BuffKind[];
   buffs: string[];
+  /** Where a companion works away from its hero. Omitted while it follows. */
+  petPost?: PetPost;
   /** A successful movement skill. The start and end are absolute ticks.
    * A held skill has no end until released. World endpoints use XYZ order. */
   traversal?: {
@@ -118,6 +122,14 @@ export interface Player extends Body {
     /** Made by a mastery move, so it says nothing about the pace of the ordinary trigger. */
     technique?: true;
   };
+}
+/** Spot held by a companion in metres, with absolute start and expiration ticks. */
+export interface PetPost extends Point {
+  radius: number;
+  start: number;
+  end: number;
+  /** Bit mask of fire traps still set. */
+  traps?: number;
 }
 /**
  * Placed defense in world metres. `owner` identifies the player and `hero` the original builder.

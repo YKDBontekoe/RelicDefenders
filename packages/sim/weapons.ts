@@ -24,6 +24,7 @@ import {
   toward,
   within,
 } from './arena';
+import { petSpits, petSwallows } from './companions';
 import { area, areaRadius, control, damageZone, hit, hostileArea, originAttack } from './damage';
 import { clamp, direction, dist2, HZ, plus, slideBody } from './move';
 import { charge as chargeUltimate, haste } from './party';
@@ -304,11 +305,14 @@ export function projectiles(a: Arena) {
       collide(a, s, s.attack, d, length);
       if (s.age >= s.duration) continue;
     } else {
-      const ward = [...a.members.values()].find((m) => alive(m) && m.ward > 0 && close(v, m.view, 5));
+      const ward =
+        [...a.members.values()].find((m) => alive(m) && m.ward > 0 && close(v, m.view, 5)) ??
+        petSwallows(a, v);
       if (ward) {
         a.fx('shield', v, 0.8, 10, { owner: ward.view.id });
         ward.data.report.support += Math.round(s.damage);
         chargeUltimate(a, ward, 2, s.damage / 48);
+        petSpits(a, ward, s);
         s.age = s.duration;
         continue;
       }

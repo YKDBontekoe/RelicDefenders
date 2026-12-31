@@ -5,7 +5,7 @@ import { impactOf, packImpact } from '../packages/content/impact';
 import { point, floorAt } from '../packages/content/layout';
 import { initPhysics } from '../packages/sim';
 import { runEnemies } from '../packages/sim/ai';
-import { reveal } from '../packages/sim/abilities';
+import { reveal } from '../packages/sim/crowd';
 import { active, Arena, at, centerOf, type Member } from '../packages/sim/arena';
 import { mountPoint, validatePlacement } from '../packages/sim/build';
 import { control, damageZone, expose, hit, originAttack } from '../packages/sim/damage';

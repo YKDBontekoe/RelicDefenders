@@ -25,6 +25,7 @@ export * from './defenses';
 export * from './twists';
 export * from './cores';
 export * from './pets';
+export * from './forms';
 export * from './enemies';
 export * from './facilities';
 export * from './maps';

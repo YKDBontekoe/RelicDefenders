@@ -31,6 +31,7 @@ import type {
   HeroBuild,
   Input,
   Loot,
+  PetPost,
   Player,
   PrivateState,
   Projectile,
@@ -186,6 +187,10 @@ export interface Member extends ReturnType<typeof memberTimers> {
   sealing: number;
   /** First tick at which Live Wire can fire again. */
   wireAt: number;
+  /** First tick at which the companion can act by itself again. */
+  petReady: number;
+  /** Abilities cast since the last free one. */
+  petCasts: number;
   /** Second Wind already spent this wave. */
   risen?: boolean;
   /** Charge already earned this second from gun, towers and support. */
@@ -270,6 +275,30 @@ export interface Structure {
   /** First tick at which another mine may set this one off early. */
   sparkAt?: number;
 }
+/** A companion posing as its hero. Foes chase it but cannot hurt it. */
+export interface Double {
+  view: Point & { id: string; hp: number };
+}
+/** Work a companion does away from its hero. */
+export interface Post {
+  owner: Member;
+  /** Active deck slot when it left. Switching heroes calls it back. */
+  hero: number;
+  kind: number;
+  view: PetPost;
+  /** Confirmed command, so every pulse keeps its origin. */
+  cast: number;
+  power: number;
+  due: number;
+  /** Damage or hops kept between pulses. */
+  tally: number;
+  /** Foes the post has met, with ticks held or metres carried. */
+  met: Map<EnemyState, number>;
+  double?: Double;
+  /** Lane and next waypoint of a companion travelling up a road, and its exact place. */
+  route?: { lane: number; next: number };
+  road?: Point;
+}
 /** An assist can credit a player directly or a permanent defense and its owner. */
 export type Supporter = Member | Structure;
 /** A faster cooldown is an assist only if the next attack actually fires early. */
@@ -344,7 +373,7 @@ export interface EnemyState extends ReturnType<typeof enemyTimers> {
   started: number;
   air: number;
   chill: number;
-  lure?: Member | Structure;
+  lure?: Member | Structure | Double;
   /** Ticks spent walking to a core without landing a blow. */
   chase?: number;
   burning?: Attack;
@@ -535,6 +564,8 @@ export class Arena {
   readonly structures = this.towers.entries;
   readonly shells = this.projectiles.entries;
   readonly zones: Zone[] = [];
+  /** Companions working away from their heroes. */
+  readonly posts: Post[] = [];
   readonly rewards: Reward[] = [];
   scene: Layout;
   nav: Navigation;

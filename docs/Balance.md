@@ -385,6 +385,31 @@ On 31 December 2026 a [scripted Engineer](../tests/expedition.balance.ts) played
 
 Careful runs held about three boons and bold runs four to six. A won run still takes about 20 simulated minutes. Inferno and Chaos became somewhat easier for a careful player. The samples are small, one class was tested and people were not measured.
 
+### Companion forms
+
+On 31 December 2026 a [scripted defender](../tests/companions.balance.ts) played each mature companion plain and in both [forms](Players.md#companion-forms) on the same eight Chaos seeds. Numbers are wins out of eight. The build predates the harder Normal to Inferno waves, which leave Chaos alone. Elderwood, Mesmer, Riftknot and Singularity were remeasured after their numbers were raised.
+
+| Companion        | Plain | Stays beside you | Goes where you aim |
+| ---------------- | ----: | ---------------: | -----------------: |
+| Baby Dragon      |     5 |    Hearthdrake 7 |     Cloudscourge 7 |
+| Mechanical Owl   |     6 |        Deadeye 8 |       Watchtower 7 |
+| Spirit Fox       |     6 |      Dreamtail 8 |        Trickster 7 |
+| Stone Golem      |     5 |       Guardian 5 |          Rampart 7 |
+| Phoenix          |     5 |      Everflame 5 |          Sunpyre 8 |
+| Slime            |     5 |   Mirror Jelly 5 |         Bog King 6 |
+| Thunder Wolf     |     7 |      Stormfang 8 |       Packrunner 7 |
+| Mimic            |     6 |        Glutton 6 |    Treasure Trap 7 |
+| Moss Stag        |     6 |      Wildheart 6 |        Elderwood 4 |
+| Clockwork Beetle |     7 |        Foreman 7 |      Fieldwright 7 |
+| Glass Moth       |     6 |      Prismwing 8 |           Mesmer 5 |
+| Tide Otter       |     7 |    Bubbleguard 7 |       Tidecaller 8 |
+| Ember Lynx       |     5 |      Shadowpaw 5 |          Trapper 7 |
+| Frost Finch      |     5 |   Frostfeather 7 |         Blizzard 7 |
+| Rift Ray         |     6 |       Riftknot 5 |      Singularity 5 |
+| **Total of 120** |    87 |               97 |                 99 |
+
+The script never dodges and rarely comes close to dying, so Shadowpaw, Wildheart, Everflame, Mirror Jelly and Bubbleguard played exactly like the plain companion. It also aims every command at troops, which wastes a grove meant for heroes and defenses. A difference of one or two wins is within chance at this sample size. Party play and human choices were not measured.
+
 ## Indoor siege
 
 Six starting classes fought four [indoor battles](Players.md#indoor-siege) on each of the same three seeds. These 72 solo trials used fresh level-one profiles on Normal, no modifiers and the full kit strategy. The Vanguard, Reaper and Alchemist targeted attackers closest to the Heartstone. The other classes targeted the foe closest to the hero. All used their own defenses and weapons. The driver readied immediately and left the room switch at its starting position.

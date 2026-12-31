@@ -1,4 +1,4 @@
-import type { FittedTwist } from '../content';
+import type { FittedTwist, FormId } from '../content';
 import type { Appearance, GearFinish } from '../progression/types';
 
 /** Percent modifiers, except flat counts multishot through echoes. All optional. */
@@ -78,7 +78,7 @@ export interface HeroBuild {
   defenses: Tool[];
   abilities: Tool[];
   ultimate: Tool;
-  pet?: Tool & { stage: number; rare: boolean; accessory: number };
+  pet?: Tool & { stage: number; rare: boolean; accessory: number; form?: FormId };
   stats?: Stats;
   mobility?: Mobility[];
 }

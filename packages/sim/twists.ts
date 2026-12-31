@@ -16,7 +16,7 @@ import {
   toward,
   within,
 } from './arena';
-import { attract } from './abilities';
+import { attract } from './crowd';
 import { area, chain, control, controlWindow, creditControl, hit, shoveBack } from './damage';
 import { clamp, direction, dist2, HZ, plus } from './move';
 import { creditService, fortify, heal, mend } from './party';

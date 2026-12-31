@@ -2,6 +2,7 @@ import type { Point } from '../content/layout';
 import type { Mobility, Player } from './types';
 import { type Arena, type Member, alive, buildOf, inPlay, movementStats, still } from './arena';
 import { afterGuess, beforeGuess, forgive, rewind } from './catchup';
+import { petOnDodge } from './companions';
 import { area, areaRadius, originAttack } from './damage';
 import { interactions } from './interactions';
 import { heldButtons, move } from './move';
@@ -171,6 +172,7 @@ function advanceMovement(a: Arena, m: Member, frame: Input) {
   }
   if (!wasGrounded && p.grounded) a.fx('jump', p, 0.5, 8, { owner: p.id });
   if (p.dodgeTicks === 8) {
+    if (a.inBattle || a.training) petOnDodge(a, m);
     const dash = a.fx('dash', p, 0.5, 10, { owner: p.id });
     if (p.traversal?.skill === 'airDash' || p.traversal?.skill === 'grapple')
       dash.mobility = p.traversal.skill;

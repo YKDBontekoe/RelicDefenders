@@ -572,10 +572,10 @@ function legs(s: Sculpt, p: Coat) {
                 );
             }
         }
-        if ((age === 2 && j) || id === CompanionId.ThunderWolf || id === CompanionId.TideOtter)
+        if ((age === 2 && j && !p.formed) || id === CompanionId.ThunderWolf || id === CompanionId.TideOtter)
           s.group(T(...lerp(knee, foot, 0.713), 0, arm ? PI / 2 : -0.216), () => {
             s.hoop(O, r * 0.88, 0.013, brass, Mat.Brass, 12, 4);
-            if (age === 2) s.hoop([0, 0.017, 0], r * 0.931, 0.008, accent, Mat.Light, 12, 4);
+            if (age === 2 && !p.formed) s.hoop([0, 0.017, 0], r * 0.931, 0.008, accent, Mat.Light, 12, 4);
           });
       });
     }

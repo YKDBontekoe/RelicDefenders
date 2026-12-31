@@ -55,7 +55,7 @@ export function displayHero(hero: Hero): DisplayHero {
     element: hero.elements[hero.weapon],
     pet:
       hero.pet >= 0
-        ? { kind: hero.pet, stage: hero.stage, rare: hero.rare, accessory: hero.accessory }
+        ? { kind: hero.pet, stage: hero.stage, rare: hero.rare, accessory: hero.accessory, form: hero.form }
         : undefined,
   };
 }

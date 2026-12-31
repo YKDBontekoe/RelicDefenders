@@ -38,7 +38,7 @@ import {
   validateOperation,
   validatePlacement,
 } from './build';
-import { attract, provoke } from './abilities';
+import { attract, provoke } from './crowd';
 import { reclaimCore } from './cores';
 import { type DefenseHandler, idleTwist, netted, withTwist } from './twists';
 import { normalize } from './weapons';

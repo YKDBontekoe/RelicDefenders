@@ -435,6 +435,32 @@ void test('all companions grow in three stages, unlock branches and wear gear', 
   assert.equal(p.discovered.filter((k) => k.startsWith('Pets-')).length, pets.length);
 });
 
+void test('a mature companion takes a form and changes it freely', () => {
+  const { p, act, h } = fixture();
+  const pet = p.pets[0];
+  act({ type: 'pet', hero: h.id, pet: pet.id });
+  pet.stage = 1;
+  assert.throws(() => act({ type: 'petForm', pet: pet.id, form: 0 }), /Mature/);
+  assert.equal('form' in buildHero(p, h).pet!, false);
+  pet.stage = 2;
+  const before = structuredClone(p.money);
+  for (const form of [1, 0] as const) {
+    act({ type: 'petForm', pet: pet.id, form });
+    assert.equal(buildHero(p, h).pet?.form, form);
+  }
+  assert.deepEqual(p.money, before);
+  assert.throws(() => parseAction({ type: 'petForm', pet: pet.id, form: 2 }));
+  assert.deepEqual(parseAction({ type: 'petForm', pet: pet.id, form: 1 }), {
+    type: 'petForm',
+    pet: pet.id,
+    form: 1,
+  });
+  assert.throws(() => act({ type: 'petForm', pet: 'someone-elses', form: 1 }));
+  // Visitors see the form of a companion that roams the castle.
+  act({ type: 'pet', hero: h.id, pet: null });
+  assert.equal(inspection(p).pets.find((roaming) => roaming.kind === pet.kind)?.form, 0);
+});
+
 void test('explicit protection overrides automatic salvage for that drop only', () => {
   const { p, act, ctx } = fixture();
   act({ type: 'options', salvage: 3 });
