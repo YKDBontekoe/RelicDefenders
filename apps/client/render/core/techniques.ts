@@ -26,7 +26,7 @@ import {
 } from './sculpt';
 import { scale, type V } from './sculpt';
 import { base, fracture, strength } from './spell-kit';
-import { boundary, cracks, contactAt, displace } from './surface-response';
+import { boundary, cracks, contactAt, displace, surfaceHeight } from './surface-response';
 
 type Paint = (pass: CombatBudget, f: Effect, k: number, tone: number, anchor?: Anchor) => void;
 const pale = 0xfff6e2;
@@ -242,12 +242,14 @@ const crack: Paint = (pass, f, k, tone) => {
     if (along > front) break;
     const x = f.x + dx * along,
       z = f.z + dz * along;
-    const hit = contactAt(pass, x, f.y + 0.5, z);
-    if (!hit.supported) continue;
+    // Contact only counts right at the surface, so find the floor before asking what it is.
+    const floor = surfaceHeight(pass.lens.layout, pass.map, x, z, f.y + 0.5);
+    const hit = contactAt(pass, x, floor, z);
+    if (!hit.supported || abs(floor - f.y) > 1.5) continue;
     const { point: p } = hit;
     const wobble = (noise(f.id, i) - 0.5) * 0.5;
     cracks(pass, hit, yaw + wobble, 2.4, tone, a);
-    const age = clamp((front - along) * 2.4);
+    const age = pass.quiet ? 0.25 : clamp((front - along) * 2.4);
     const h = (1.1 + 0.9 * noise(f.id, i + 30)) * sin(PI * min(1, 0.25 + age)) * (1 - 0.6 * k);
     if (h > 0.05)
       pass.put(
