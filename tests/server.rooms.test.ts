@@ -779,6 +779,37 @@ void test('a slow connection skips stale updates and resumes from one full frame
   assert.equal(quick.all('d').length, 4);
 });
 
+void test('a full frame larger than the limit does not count as falling behind', async (t) => {
+  const { a, join, tick } = harness(t, 7);
+  const { client, reset, all } = await join(a);
+  const ref = { bufferedAmount: 0, on() {}, off() {} };
+  Object.assign(client, { ref });
+  // Pretend the crowd's full frame weighs 150 KB and leaves over several updates.
+  const send = client.sendBytes.bind(client);
+  t.mock.method(client, 'sendBytes', (type: string, bytes: Uint8Array) => {
+    send(type, bytes);
+    if (type === 's') Object.defineProperty(bytes, 'byteLength', { value: 150_000 });
+  });
+  tick(2);
+  ref.bufferedAmount = 300_000;
+  tick(4);
+  ref.bufferedAmount = 0;
+  reset();
+  tick(6);
+  assert.equal(all('s').length, 1);
+  ref.bufferedAmount = 145_000;
+  tick(8);
+  ref.bufferedAmount = 75_000;
+  tick(10);
+  assert.equal(all('d').length, 2, 'updates keep following the full frame');
+  assert.equal(all('s').length, 1);
+  ref.bufferedAmount = 0;
+  tick(12);
+  ref.bufferedAmount = 100_000;
+  tick(14);
+  assert.equal(all('d').length, 3, 'a later queue is lag again');
+});
+
 void test('shutdown finalizes connected and reserved seats once, then waits for their writes', async (t) => {
   let release!: () => void;
   const wait = new Promise<void>((resolve) => {
