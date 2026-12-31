@@ -1,9 +1,10 @@
 /**
  * CPU cost of presenting a mission: first-frame geometry and the steady
  * per-frame pose, cull and instance packing work. No GPU, HUD or network.
- * node --import tsx tests/client.scene-bench.ts [frames]
+ * node --import tsx tests/client.scene-bench.ts [frames] [--crowd]
  */
 import { cpus } from 'node:os';
+import { loadSimplifier } from '../apps/client/render/core/crowd';
 import { Director } from '../apps/client/render/core/camera';
 import { MissionScene } from '../apps/client/render/core/mission';
 import type { Environment, Model, Stage } from '../apps/client/render/core/pipeline';
@@ -21,8 +22,10 @@ type Snapshot = Mission['snapshot'];
 const frames = Number(process.argv[2] ?? 240);
 const verbose = process.argv.includes('--models');
 await initPhysics();
+await loadSimplifier();
 
 interface Batch {
+  shadow: boolean;
   joints: number;
   stream: Float32Array;
   length: number;
@@ -65,6 +68,7 @@ class Recorder implements Stage {
       this.buildMs += ms;
       this.bytes += size;
       b = {
+        shadow: layer === 'opaque',
         joints: g.joints,
         stream: new Float32Array(16 * g.joints),
         length: 0,
@@ -88,10 +92,11 @@ class Recorder implements Stage {
     this.rows += b.joints;
     b.length += inc;
   }
-  get triangles() {
+  triangles(shadow = false) {
     let n = 0;
-    for (const b of this.cache.values()) n += (b.length / 16 / b.joints) * b.triangles;
-    return Math.round(n);
+    for (const b of this.cache.values())
+      if (b.shadow || !shadow) n += (b.length / 16 / b.joints) * b.triangles;
+    return n;
   }
   get draws() {
     let n = 0;
@@ -112,6 +117,8 @@ function measure(name: string, worlds: Snapshot[], turn: boolean) {
     later = 0,
     worst = 0;
   const costs: number[] = [];
+  let seen = 0,
+    cast = 0;
   // The first pass compiles code and geometry. Only the second pass is timed.
   for (let i = 0; i < frames * 2; i++) {
     const snapshot = worlds[Math.min(worlds.length - 1, Math.floor((i % frames) / 4))];
@@ -144,7 +151,11 @@ function measure(name: string, worlds: Snapshot[], turn: boolean) {
     } else if (i < frames) {
       later += stage.buildMs;
       worst = Math.max(worst, ms);
-    } else costs.push(ms);
+    } else {
+      costs.push(ms);
+      seen += stage.triangles();
+      cast += stage.triangles(true);
+    }
   }
   costs.sort((a, b) => a - b);
   if (verbose)
@@ -165,7 +176,9 @@ function measure(name: string, worlds: Snapshot[], turn: boolean) {
     draws: stage.draws,
     calls: stage.calls,
     joints: stage.rows,
-    kTris: Math.round(stage.triangles / 1000),
+    // Averaged over a full turn. The shadow pass draws its casters again.
+    kTris: Math.round(seen / frames / 1000),
+    kShadow: Math.round(cast / frames / 1000),
     MB: Math.round(stage.bytes / 1e6),
   };
 }
@@ -201,7 +214,9 @@ if (process.argv.includes('--frontier')) {
     measure('128 pieces, 24 guns, 72 foes', frontier({ parts: 128, weapons: 24, foes: 72 }), true),
     measure('2200 pieces, 180 guns, 360 foes', frontier({ parts: 2200, weapons: 180, foes: 360 }), true),
   ]);
-} else
+} else if (process.argv.includes('--crowd'))
+  console.table([200, 350, 500, 1000].map((foes) => measure('raid ' + foes + ' foes', raid(foes), true)));
+else
   console.table([
     measure('headquarters x8', town(), true),
     measure('raid 25 foes', raid(25), true),

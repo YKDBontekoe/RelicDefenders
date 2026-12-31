@@ -1,5 +1,5 @@
 /**
- * Run with node --import tsx tests/patch.bench.ts [seconds per scene].
+ * Run with node --import tsx tests/patch.bench.ts [seconds per scene] [--crowd].
  * Compare full and delta payload on the same sequence of snapshots.
  * CPU timers exclude simulation, cloning, transport and the full-frame
  * comparator. The observer decodes and applies packets like the game client.
@@ -32,6 +32,7 @@ const scenarios = [
   [8, 200, 0],
   [8, 200, 96],
 ];
+const crowds = [350, 500, 1000].map((foes) => [8, foes, 0]);
 
 function bench(players: number, foes: number, receipts: number) {
   let previous: Frame | undefined, client: Snapshot | undefined, pocket: PrivateState | undefined;
@@ -142,5 +143,7 @@ console.log({
   heroesPerPlayer: 4,
   units: 'milliseconds, KiB/s per viewer, peak KiB per update',
 });
-const data = scenarios.map(([players, foes, receipts]) => bench(players, foes, receipts));
+const data = (process.argv.includes('--crowd') ? crowds : scenarios).map(([players, foes, receipts]) =>
+  bench(players, foes, receipts),
+);
 console.table(data);

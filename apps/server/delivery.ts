@@ -3,7 +3,7 @@ import { packPrivate } from '../../packages/contracts/private';
 import { wireProfile } from '../../packages/db/profiles';
 import type { Client } from '@colyseus/core';
 import { encode } from '@msgpack/msgpack';
-import { delta, privateDelta } from '../../packages/contracts/patch';
+import { delta, gridEnemies, privateDelta } from '../../packages/contracts/patch';
 import type { FrontierParty } from './frontier';
 import type { Mission } from '../../packages/sim';
 import type { Snapshot } from '../../packages/sim/types';
@@ -35,6 +35,8 @@ export class Delivery {
   private full = new Set<Client>();
   private resync = new Set<Client>();
   private congested = new Set<Client>();
+  /** Bytes of a full frame that may still be on their way to a viewer. */
+  private catchingUp = new Map<Client, number>();
 
   constructor(
     private readonly members: Map<string, Member>,
@@ -52,12 +54,17 @@ export class Delivery {
     this.full.delete(c);
     this.resync.delete(c);
     this.congested.delete(c);
+    this.catchingUp.delete(c);
   }
   /** An ordered socket shows old updates before new ones, so a queue on a slow
-   * connection becomes lag that never clears. Let it drain, then send one full frame. */
+   * connection becomes lag that never clears. Let it drain, then send one full frame.
+   * With hundreds of enemies that frame alone exceeds the limit. Leave room for it, or
+   * a slow viewer would trade every later update for yet another full frame. */
   private waiting(c: Client) {
     const unsent = (c.ref as { bufferedAmount?: number } | undefined)?.bufferedAmount ?? 0;
-    if (unsent <= (this.congested.has(c) ? drainedAt : congestedAt)) {
+    if (unsent <= drainedAt) this.catchingUp.delete(c);
+    const limit = congestedAt + (this.catchingUp.get(c) ?? 0);
+    if (unsent <= (this.congested.has(c) ? drainedAt : limit)) {
       this.congested.delete(c);
       return false;
     }
@@ -78,6 +85,7 @@ export class Delivery {
   private sendFrame(client: Client, type: 's' | 'd' | 'p' | 'q', bytes: Uint8Array) {
     try {
       client.sendBytes(type, bytes);
+      if (type === 's') this.catchingUp.set(client, bytes.byteLength);
       sentTraffic(client, bytes.byteLength);
       metrics.sent(type === 's' || type === 'd' ? 'public' : 'private', bytes.byteLength);
       return true;
@@ -146,7 +154,7 @@ export class Delivery {
       const prev = this.spatialFrames.get(c);
       const full =
         this.full.delete(c) || !prev || tick % 1800 === 0 || prev.config.runId !== sim.config.runId;
-      const frame = sim.frame(id, full ? undefined : prev);
+      const frame = gridEnemies(sim.frame(id, full ? undefined : prev));
       if (!full && prev?.tick === frame.tick) continue;
       if (!this.sendFrame(c, full ? 's' : 'd', encode(full ? frame : delta(prev, frame)))) continue;
       if (full) m.previous = undefined;

@@ -30,7 +30,7 @@ The [lockfile](../package-lock.json) records the package versions. The following
 | ------------------------------------------------------------- | ---------------------------------------------- | ---------- |
 | `@babylonjs/lite` 1.48.0                                      | WebGPU engine, render tasks and glTF animation | Apache-2.0 |
 | `@gltf-transform/core` and `@gltf-transform/extensions` 4.5.1 | GLB serialization and compression extension    | MIT        |
-| `meshoptimizer` 1.3.0                                         | Local mesh stream encoder and decoder          | MIT        |
+| `meshoptimizer` 1.3.0                                         | Mesh stream encoder, decoder and simplifier    | MIT        |
 | `ktx-parse` 2.0.0                                             | KTX2 reader and writer                         | MIT        |
 | `sharp` 0.35.6                                                | Offline WebP atlas export                      | Apache-2.0 |
 

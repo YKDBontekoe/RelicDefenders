@@ -242,6 +242,16 @@ export class Sculpt {
   private nJoints = 1;
   private paint = 0xffffff;
   constructor(public detail = 1) {}
+  /** Replace everything modelled so far with a reworked version of the same mesh. */
+  remodel(f: (mesh: Geometry) => Geometry): void {
+    const { vertices, indices, joints } = f(this.finish());
+    this.vertices = vertices.slice();
+    this.bits = new Uint32Array(this.vertices.buffer);
+    this.indices = indices.slice();
+    this.v = vertices.length;
+    this.i = indices.length;
+    this.nJoints = joints;
+  }
   finish(): Geometry {
     return {
       vertices: this.vertices.slice(0, this.v),
