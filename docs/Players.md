@@ -57,6 +57,8 @@ On the second jump, your hero flips in the direction you are moving. A diagonal 
 
 The view widens in a fast slide or dodge, dips when you land and leans a little as you move sideways. Lower **Camera shake** to soften this, or turn on **Disable recoil shake** or **Reduced motion** to stop it. Aiming always keeps the view level.
 
+A heavy hit from a slow weapon, a broken shield or a boss kill stops your swing and the enemy for about a tenth of a second, then the enemy staggers. This is a visual effect. Enemies keep moving and attacking on the same schedule, and only your own hits cause it. **Reduced motion** turns the pause off.
+
 Unlocked movement skills have their own cues. Air dash leaves two feather trails, wall run puts golden footholds under your boots and glide unfolds a pair of sails. A grapple line anchors to the ledge you caught. Teleport marks where you left and where you arrived. Slam throws up fragments when you land.
 
 ### Keyboard and mouse
@@ -123,6 +125,7 @@ Press a button with the game in focus. Choose **Auto**, **Xbox** or **PlayStatio
 - **On the map**, use **X / Square** to build and the right stick to point. **RT / R2** pings or places. Select **Draw route** and hold the trigger to draw.
 - **In the radial menu**, choose with a stick or the D-pad and confirm with **A / Cross** or **RT / R2**. Use **Hero deck** to cycle heroes. The wheel also has **Ultimate** and **Pet**. Press **Y / Triangle** here to open the pause menu, or press both map and menu buttons together during play.
 - **In menus**, navigate with the left stick, D-pad or bumpers. Left and right adjust sliders and lists. Confirm with **A / Cross** or go back with **B / Circle**. In **Controller**, preview a new button assignment, then confirm or cancel. Conflicting actions swap. These assignments affect gameplay. Menu navigation keeps its own controls.
+- **Vibration** answers your own heavy hits, shield breaks and boss kills, and any real damage you take. Rapid weapons do not buzz. Set the strength in **Settings → Controller**, or lower it to 0% to turn it off. Your browser and controller must support vibration.
 
 ## Choosing a mission
 

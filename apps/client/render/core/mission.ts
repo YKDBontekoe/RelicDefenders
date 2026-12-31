@@ -14,7 +14,7 @@ import { machines } from '../world/machinery';
 import { chamber } from '../world/chamber';
 import { fortress } from '../world/fortress';
 import { canals } from '../world/crossings';
-import { drawEnemy, prepareBestiary, drawFallen } from '../bestiary/bestiary';
+import { drawEnemy, prepareBestiary, drawFallen, heldEnemy } from '../bestiary/bestiary';
 import { drawTower, type TowerSockets } from '../defenses/fortifications';
 import { exhibitTower } from '../world/exhibits';
 import { suspenders } from '../world/architecture';
@@ -286,7 +286,7 @@ export class MissionScene {
   }
   private drawEnemies(stage: Stage, view: Mission, e: Environment, camera: Director, tick: number) {
     const snap = view.snapshot;
-    prepareBestiary(snap, camera, tick);
+    prepareBestiary(snap, camera, tick, view.me, !!e.still || !!view.overhead);
     const inFrame = crowdBounds(camera);
     for (const mob of snap.enemies) {
       if (mob.boss < 0 && !mob.flying && mob.id !== view.focusEnemy && !inFrame(mob)) continue;
@@ -313,7 +313,9 @@ export class MissionScene {
         def.height,
         mob.id === view.focusEnemy ? 'target' : 'foe',
       );
-      drawEnemy(cutaway(stage, visible), mob, e, camera, { gilded: mob.id === snap.carrier });
+      drawEnemy(cutaway(stage, visible), heldEnemy(camera, mob), e, camera, {
+        gilded: mob.id === snap.carrier,
+      });
     }
     drawFallen(stage, snap, e, camera);
   }

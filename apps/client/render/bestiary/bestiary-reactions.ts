@@ -1,6 +1,7 @@
 import { WeaponId, EnemyId, BossId } from '../../../../packages/content/ids';
 import type { Effect, Enemy, Snapshot } from '../../../../packages/sim/types';
 import { impactOf, type Impact } from '../../../../packages/content/impact';
+import { EnemyHolds, hitWeight } from '../core/heavyHit';
 import { groundAt } from '../../../../packages/content/layout';
 import { nearby } from '../core/footing';
 import type { Director } from '../core/camera';
@@ -12,6 +13,9 @@ import { limb } from './bestiary-raiders';
 import { beastLeg, onFourLegs } from './bestiary-hounds';
 
 interface Pose {
+  x: number;
+  y: number;
+  z: number;
   root: M;
   joints: (M | undefined)[];
   yaw: number;
@@ -28,6 +32,8 @@ interface Contact {
   effect: Effect;
   impact: Impact;
   value: number;
+  /** How heavy the local player's own hit should feel. Zero for everyone else's. */
+  weight: number;
 }
 interface Reactions {
   run: string;
@@ -38,13 +44,17 @@ interface Reactions {
   poses: Map<number, Pose>;
   hits: Map<number, Contact>;
   deaths: Contact[];
+  holds: EnemyHolds;
 }
+
+/** The longest a stagger can play, including the freeze before it. */
+const staggerTicks = 16;
 
 const scenes = new WeakMap<Director, Reactions>();
 
 /** One pass per simulation sample. Volley pellets on one tick flinch the
  * target once, choosing a guard break or weak point over a glancing blow. */
-export function prepareBestiary(snapshot: Snapshot, camera: Director, tick: number) {
+export function prepareBestiary(snapshot: Snapshot, camera: Director, tick: number, me = '', still = false) {
   let scene = scenes.get(camera);
   if (
     !scene ||
@@ -61,6 +71,7 @@ export function prepareBestiary(snapshot: Snapshot, camera: Director, tick: numb
       poses: new Map(),
       hits: new Map(),
       deaths: [],
+      holds: new EnemyHolds(),
     };
     scenes.set(camera, scene);
   }
@@ -68,14 +79,21 @@ export function prepareBestiary(snapshot: Snapshot, camera: Director, tick: numb
   scene.frame++;
   if (scene.sample === snapshot.tick) return;
   scene.sample = snapshot.tick;
-  scene.hits.clear();
+  // A heavy stagger outlasts the replicated effect. Keep it until it has played out.
+  for (const [id, c] of scene.hits) if (tick - c.effect.start > staggerTicks) scene.hits.delete(id);
   scene.deaths.length = 0;
+  scene.holds.prune(tick);
   for (const [id, pose] of scene.poses) if (tick - pose.tick > 22) scene.poses.delete(id);
   for (const effect of snapshot.effects) {
     if (effect.victim == null || effect.impact == null) continue;
     const impact = impactOf(effect)!;
+    const weight = me ? hitWeight(effect, me) : 0;
+    if (weight && !still && tick - effect.start <= 6) {
+      const pose = scene.poses.get(effect.victim);
+      if (pose) scene.holds.strike(effect.victim, weight, tick, pose);
+    }
     if (effect.kind === 'death') {
-      scene.deaths.push({ effect, impact, value: 0 });
+      scene.deaths.push({ effect, impact, value: 0, weight });
       continue;
     }
     const value =
@@ -85,7 +103,7 @@ export function prepareBestiary(snapshot: Snapshot, camera: Director, tick: numb
       min(0.9, (effect.amount ?? 0) * 0.003);
     const old = scene.hits.get(effect.victim);
     if (!old || old.effect.start + old.value <= effect.start + value) {
-      scene.hits.set(effect.victim, { effect, impact, value });
+      scene.hits.set(effect.victim, { effect, impact, value, weight });
     }
   }
 }
@@ -94,11 +112,12 @@ export function reactionFor(camera: Director, mob: Enemy) {
   const scene = scenes.get(camera);
   const c = scene?.hits.get(mob.id);
   if (!scene || !c) return;
-  const age = scene.tick - c.effect.start;
-  if (age < 0 || age > 10) return;
-  const { impact: hit, effect } = c;
+  const { impact: hit, effect, weight: force } = c;
+  const span = 8 + 4 * force;
+  const age = scene.tick - c.effect.start - scene.holds.delay(mob.id, scene.tick);
+  if (age < 0 || age > max(10, span)) return;
   const strong = hit.broken || hit.interrupt;
-  const heavy = ([WeaponId.Shotgun, WeaponId.Greatsword, WeaponId.Hammer] as number[]).includes(hit.weapon);
+  const bulky = ([WeaponId.Shotgun, WeaponId.Greatsword, WeaponId.Hammer] as number[]).includes(hit.weapon);
   const weight =
     mob.boss >= 0
       ? 0.45
@@ -110,11 +129,13 @@ export function reactionFor(camera: Director, mob: Enemy) {
     ? 0.395
     : hit.guard
       ? 0.076
-      : 0.117 + (heavy ? 0.041 : 0) + (effect.crit || hit.weak ? 0.063 : 0) + amount * 0.072;
+      : 0.117 + (bulky ? 0.041 : 0) + (effect.crit || hit.weak ? 0.063 : 0) + amount * 0.072 + 0.24 * force;
   // A sharp impulse followed by a much smaller correcting movement.
-  const k = clamp((age + 0.38) / (strong ? 10 : 8));
+  const k = clamp((age + 0.38) / max(strong ? 10 : 8, span));
   const pulse = sin(PI * (k * 1.26 + 0.04)) * (1 - k) * 1.52;
-  const power = weight * strength * pulse;
+  // Shiver at the point of impact while the blow holds the enemy in place.
+  const shiver = scene.holds.frozen(mob.id, scene.tick) ? 0.035 * force * sin(scene.tick * 8.4) : 0;
+  const power = weight * strength * (pulse + shiver);
   const dir = hit.yaw - mob.yaw;
   const reach = 0.45 + cos(hit.pitch) * 0.55;
   return {
@@ -127,6 +148,12 @@ export function reactionFor(camera: Director, mob: Enemy) {
     head: hit.weak ? 1.28 : 0.39,
     flash: clamp(1 - age / 4.7) * (strong ? 0.5 : hit.guard ? 0.135 : effect.crit ? 0.435 : 0.312),
   };
+}
+
+/** Where to draw an enemy that a heavy hit may be holding in place. Never use it for aim or damage. */
+export function heldEnemy(camera: Director, mob: Enemy) {
+  const scene = scenes.get(camera);
+  return scene && mob.hp > 0 ? scene.holds.place(mob, scene.tick) : mob;
 }
 
 /** Retain references to rendered matrices, without rebuilding a pose at death.
@@ -148,6 +175,7 @@ export function rememberPose(
   const old = scene.poses.get(mob.id);
   if (!old) {
     scene.poses.set(mob.id, {
+      ...{ x: mob.x, y: mob.y, z: mob.z },
       root,
       joints,
       yaw: mob.yaw,
@@ -163,6 +191,9 @@ export function rememberPose(
     return;
   }
   old.root = root;
+  old.x = mob.x;
+  old.y = mob.y;
+  old.z = mob.z;
   old.joints = joints;
   old.yaw = mob.yaw;
   old.key = key;
@@ -261,8 +292,11 @@ export function drawFallen(stage: Stage, _snapshot: Snapshot, e: Environment, ca
     if (!p || p.frame === scene.frame || p.tick < f.start - 6) continue;
     const boss = hit.boss >= 0;
     const life = boss ? 20.5 : e.low || e.still ? 10.1 : f.crit ? 16.8 : 14.8;
-    const age = scene.tick - f.start;
-    if (age < 0 || age >= life || age >= f.end - f.start) continue;
+    const elapsed = scene.tick - f.start;
+    if (elapsed < 0 || elapsed >= life || elapsed >= f.end - f.start) continue;
+    // After a freeze the body falls a little faster, so it still fades out in time.
+    const wait = scene.holds.delay(f.victim!, scene.tick);
+    const age = max(0, elapsed - wait) * (life / (life - wait));
     const distance = (camera.eye[0] - f.x) ** 2 + (camera.eye[2] - f.z) ** 2;
     if (!boss && (distance > (e.low ? 324 : 900) || budget <= 0)) continue;
     if (camera.entrance && camera.coversEntrance([f.x, f.y, f.z], p.radius, p.height * 2)) continue;

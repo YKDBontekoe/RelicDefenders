@@ -5,11 +5,12 @@ import { npcs } from '../packages/content';
 import { button, click, field, origin, scenario, text } from './browser.session';
 
 type State = { down: number[]; axes: number[]; connected: boolean };
-type ControllerWindow = Window & { fixturePad: State };
+type ControllerWindow = Window & { fixturePad: State; pulses: number };
 async function controller(page: Page) {
   await page.addInitScript(() => {
     const target = window as unknown as ControllerWindow;
     target.fixturePad = { down: [], axes: [0, 0, 0, 0], connected: true };
+    target.pulses = 0;
     Object.defineProperty(navigator, 'getGamepads', {
       value() {
         const { down, axes, connected } = target.fixturePad;
@@ -21,6 +22,11 @@ async function controller(page: Page) {
             index: 0,
             connected,
             axes,
+            vibrationActuator: {
+              async playEffect() {
+                target.pulses++;
+              },
+            },
             buttons: Array.from({ length: 17 }, (_, i) => ({
               pressed: down.includes(i),
               value: Number(down.includes(i)),
@@ -121,6 +127,13 @@ await scenario('Controller', async (create, step) => {
   assert.equal(await cross.inputValue(), 'dodge');
   assert.equal(await field(p, 'Circle').inputValue(), 'jump');
   assert.deepEqual((await stored()).pad.slice(0, 2), ['dodge', 'jump']);
+  step('feeling the vibration strength while moving its slider');
+  const pulses = () => p.evaluate(() => (window as unknown as ControllerWindow).pulses);
+  assert.equal(await pulses(), 0);
+  await seek(field(p, 'Vibration'));
+  await tap(14);
+  assert.ok((await stored()).rumble < 100);
+  assert.ok((await pulses()) > 0);
   step('switching to keyboard and cancelling a destructive modal without changing settings');
   await click(p, 'Keyboard & mouse');
   assert.equal(await active(), false);
