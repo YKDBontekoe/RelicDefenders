@@ -1,3 +1,5 @@
-# Composed music sample
+# Composed layered music
 
-[The score tools](../../scripts/score/) play written music with the CC0 recordings of VSCO 2 Community Edition. A theme is split into stems that share a tempo, so calm, battle and peak layers can be added as a fight grows. Tails wrap around the end of each loop and drums are tuned to the key. The first themes are Emberfall Keep, a boss fight and the mission outcome. The game does not use them yet. Loudness, spectrum, harmony and timing were measured, and a listening check is still needed.
+The old themes stayed almost level through a mission. Every region now has a calm, a battle and a peak layer written on one harmony, with its own key and tempo. Bosses have separate music and missions end with a short victory or defeat piece. [The score tools](../../scripts/score/) play the written notes with CC0 orchestra recordings, so a theme can be changed and rendered again. [soundtrack.ts](../../apps/client/play/soundtrack.ts) rates the fight, adds layers on the next half bar and lets them leave slowly.
+
+The trade-off is size. Three region layers hold about 60 MB of decoded audio at the peak of a fight, up from about 30 MB, and a region downloads about 2.6 MB instead of 2 MB. The music was measured for loudness, spectrum, harmony and timing. The [audio tests](../../tests/client.audio.test.ts) compare the client clock with the score and cover the reactions.

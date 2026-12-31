@@ -160,3 +160,21 @@ export function swell(notes: Note[], shape: number[], length: number): Note[] {
     return { ...n, force: Math.min(1, n.force * factor) };
   });
 }
+
+/** A slow second voice on chord tones. It avoids the note the melody is playing and moves by small steps. */
+export function descant(spans: Span[], tune: Note[], center: number, step: number, force = 0.55): Note[] {
+  const notes: Note[] = [];
+  let previous = center;
+  for (const span of spans)
+    for (let at = span.at; at < span.at + span.length - 1e-6; at += step) {
+      const sung = tune.findLast((n) => n.at <= at + 1e-6)?.pitch ?? -1;
+      const target = previous * 0.6 + center * 0.4;
+      const choice = span.tones.map((pc) => near(pc % 12, target)).sort((a, b) => cost(a) - cost(b))[0];
+      function cost(p: number) {
+        return Math.abs(p - target) + (p % 12 === sung % 12 ? 6 : 0) + (p === previous ? 2.5 : 0);
+      }
+      notes.push({ at, pitch: choice, length: Math.min(step, span.at + span.length - at), force });
+      previous = choice;
+    }
+  return notes;
+}
