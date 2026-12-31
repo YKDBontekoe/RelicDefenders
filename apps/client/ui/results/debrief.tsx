@@ -11,11 +11,11 @@ import {
   skillPoints,
   styleReward,
 } from '../../../../packages/progression';
-import { classes, defenses, elements, pets, weapons } from '../../../../packages/content';
+import { classes, defenses, elements, pets, techniques, weapons } from '../../../../packages/content';
 import { settings } from '../../settings';
 import { go, me } from '../../store';
 import { Art, Bar, Button, fmt } from '../common';
-import { levels, masteryProgress, progressGains, type Progress } from './progress';
+import { levels, masteryProgress, newMoves, progressGains, type Progress } from './progress';
 import './progress.css';
 
 function useReveal(animate: boolean) {
@@ -128,9 +128,22 @@ function Unlocks({ p, prior }: { p: Profile; prior: Profile }) {
       const effect = styleReward(skin);
       return effect ? [armorSkins[skin], effect] : [armorSkins[skin]];
     });
-  if (!awards.length && !earned.length && !cosmetics.length) return null;
+  const moves = newMoves(prior, p);
+  if (!awards.length && !earned.length && !cosmetics.length && !moves.length) return null;
   return (
     <div class="stack">
+      {moves.length > 0 && <h3>Mastery moves</h3>}
+      {moves.map(({ weapon, rank }) => (
+        <div class="row" key={weapon}>
+          <Art sheet="techniques" n={weapon} size={44} />
+          <div>
+            <b class="honey">
+              {techniques[weapon].name} {rank === 2 ? 'mastered' : 'learned'} · {weapons[weapon].name}
+            </b>
+            <small>{rank === 2 ? techniques[weapon].mastered : techniques[weapon].description}</small>
+          </div>
+        </div>
+      ))}
       {awards.length > 0 && <h3>Achievements</h3>}
       {awards.map((id) => (
         <div class="row honey" key={id}>

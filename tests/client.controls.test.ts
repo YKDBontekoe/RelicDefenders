@@ -43,6 +43,8 @@ void test('Placing a defense or decoration takes priority over pinging the map',
   assert.equal(commandFor('skill1', false, false, false, false), 'cast');
   assert.equal(commandFor('hero2', false, false, true, false), 'hero');
   assert.equal(commandFor('one', true, false, true, false), 'slot');
+  assert.equal(commandFor('technique', false, false, false, false), 'technique');
+  assert.equal(commandFor('technique', true, false, false, false), undefined);
 });
 void test('Only a fresh use in unobstructed headquarters triggers the prompt handler', () => {
   assert.equal(commandFor('use', false, false, false, true), 'use');

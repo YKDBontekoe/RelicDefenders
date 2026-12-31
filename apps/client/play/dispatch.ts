@@ -1,6 +1,6 @@
 import { FacilityId } from '../../../packages/content/facilities';
 import { sealSound } from './sound';
-import { indoorSiege } from '../../../packages/content';
+import { indoorSiege, techniqueRanks, techniques } from '../../../packages/content';
 import { type Player, type Snapshot } from '../../../packages/sim/types';
 import {
   back,
@@ -265,6 +265,14 @@ const commands: Record<Command, (key: Binding, s: Snapshot) => void> = {
     snapGrid.value = !snapGrid.peek();
   },
   rotate: () => rotate(1),
+  technique(_key, s) {
+    const h = localPlayer(s)?.deck[localPlayer(s)!.active];
+    if (!h || h.techniques?.[h.weapon]) return;
+    // A refused press must not wait for the next frame, where another weapon may be in hand.
+    pressed.delete('technique');
+    const weapon = h.weapons[h.weapon];
+    toast(`Reach proficiency ${techniqueRanks[0]} with this weapon to learn ${techniques[weapon].name}.`);
+  },
   operation,
 };
 export function down(key: Binding) {
@@ -280,7 +288,7 @@ export function down(key: Binding) {
     (castKeys.includes(key) ||
       slotKeys.includes(key) ||
       heroKeys.includes(key) ||
-      ['fire', 'alt', 'aim', 'reload'].includes(key))
+      ['fire', 'alt', 'technique', 'aim', 'reload'].includes(key))
   )
     practicingUntil.value = s.tick + 114;
 

@@ -48,8 +48,8 @@ import {
   view,
 } from '../../apps/client/store';
 import { setupViewport } from '../../apps/client/play/touchViewport';
-import { transitionMenu } from '../../apps/client/play/dispatch';
-import { building, selectTower } from '../../apps/client/play/inputState';
+import { press, transitionMenu } from '../../apps/client/play/dispatch';
+import { building, holds, pressed, selectTower } from '../../apps/client/play/inputState';
 import { chosenLoot } from '../../apps/client/play/lootMap';
 import { clearLabels, drawLabels, ratedDrops } from '../../apps/client/play/labels';
 import { miniLayout } from '../../apps/client/play/labelSpace';
@@ -391,6 +391,12 @@ async function paint(scale: number, lowEffects: boolean, multisample = false) {
 }
 
 const checks = {
+  /** Tap the mastery move and report whether the press would reach the next input frame. */
+  tapMove: () => {
+    press('technique');
+    holds.delete('technique');
+    return pressed.delete('technique');
+  },
   /** Route a mapped key as the keyboard and controller do, without installing global listeners. */
   menuKey: transitionMenu,
   async showRooms(fixture: Fixture, host = fixture.owner) {

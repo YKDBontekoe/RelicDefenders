@@ -14,6 +14,11 @@
     "source": "Original vector drawings in scripts/abilityArt.ts",
     "export": "npm run assets:abilities, 5 × 6 cells at 192 px, WebP quality 90"
   },
+  "apps/client/public/art/techniques.webp": {
+    "generator": "Relic Defenders project with Claude Code, scripts/techniques.ts",
+    "source": "Original vector drawings in scripts/techniqueArt.ts",
+    "export": "npm run assets:techniques, 5 × 3 cells at 192 px, WebP quality 90"
+  },
   "apps/client/public/art/defenses.webp": {
     "generator": "Relic Defenders project with Claude Code, scripts/defenses.ts",
     "source": "Original vector drawings in scripts/defenseArt.ts",

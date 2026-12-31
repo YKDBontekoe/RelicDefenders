@@ -1,3 +1,4 @@
+import { techniqueRank } from '../../../../packages/content';
 import {
   masteryRequired,
   petStage,
@@ -81,6 +82,14 @@ function training(before: number[], after: number[], sheet: 'equipment' | 'defen
       level > 50 ? undefined : proficiencyXP(level),
     );
     return [{ sheet, id, progress }];
+  });
+}
+
+/** Mastery moves learned or mastered in this run. */
+export function newMoves(prior: Profile, p: Profile) {
+  return p.weapons.flatMap((xp, weapon) => {
+    const rank = techniqueRank(proficiency(xp));
+    return rank > techniqueRank(proficiency(prior.weapons[weapon])) ? [{ weapon, rank }] : [];
   });
 }
 

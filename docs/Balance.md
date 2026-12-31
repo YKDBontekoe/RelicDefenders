@@ -207,6 +207,32 @@ Holding out for Nova is meant to be a gamble. Each cell counts one script over 1
 
 In the first version no core broke below Apocalypse, and Nightmare and Inferno never reached Nova. Rift hunters now open closer, come three times per wave, are tougher and feed the core when they fall. Reproduce with `node --import tsx tests/twists.balance.ts 10 16 6` and `node --import tsx tests/cores.balance.ts <difficulty> 16 0 <level> 0,3,5`.
 
+## Mastery moves
+
+Extra damage over one simulated minute, against holding the trigger alone. The targets do not move, every move is used the moment it is ready and the hero returns to the starting point after it. Real fights will differ: this leaves out what the moves do to enemies and to the hero's position, which is most of their value. Moves that take the weapon out of your hands can cost damage against one target.
+
+| Weapon           | One target, learned | One target, mastered | Five targets, learned | Five targets, mastered |
+| ---------------- | ------------------- | -------------------- | --------------------- | ---------------------- |
+| Assault rifle    | 3%                  | 3%                   | 3%                    | 3%                     |
+| Shotgun          | 3%                  | 3%                   | 22%                   | 20%                    |
+| Sniper rifle     | 22%                 | 22%                  | 22%                   | 22%                    |
+| Minigun          | -14%                | -14%                 | 39%                   | 39%                    |
+| Rocket launcher  | 16%                 | 16%                  | 15%                   | 15%                    |
+| Bow              | 2%                  | 2%                   | 17%                   | 23%                    |
+| Crossbow         | 5%                  | 13%                  | 5%                    | 45%                    |
+| Staff            | 26%                 | 25%                  | 44%                   | 33%                    |
+| Wand             | 14%                 | 14%                  | 45%                   | 60%                    |
+| Greatsword       | 9%                  | 18%                  | 9%                    | 15%                    |
+| Dual daggers     | -3%                 | 10%                  | 0%                    | 15%                    |
+| Scythe           | 6%                  | 6%                   | 6%                    | 6%                     |
+| Hammer           | 21%                 | 32%                  | 7%                    | 19%                    |
+| Sword and shield | 7%                  | 7%                   | 4%                    | 6%                     |
+| Grenade launcher | 10%                 | 10%                  | 12%                   | 12%                    |
+
+Reproduce with `node --import tsx tests/techniques.balance.ts`.
+
+A Normal mission earned 1,200 to 4,000 proficiency XP with the main weapon in three simulated solo runs. Proficiency 10 takes 1,600 XP, so about one or two missions. Proficiency 25 takes 10,000 XP, so an estimated three to eight.
+
 ## Denser waves on Normal
 
 **Guard the Heartstone and spread damage across the approaching pack.** In Emberfall Keep, 17 of 18 fresh level-one heroes won with the original Guard plan. The Reaper lost the fourth wave on seed 256. Placing Spectral blades between Grave gate and Soul lantern in the build order gave the Reaper three wins with 57–73% Heartstone health. No character stats or equipment changed for that follow-up.

@@ -16,6 +16,7 @@ import { checkPlaytime } from './hud/playtime';
 import { checkBoons } from './hud/boons';
 import { checkJourney } from './hud/journey';
 import { checkAbilities } from './hud/abilities';
+import { checkTechniques } from './hud/techniques';
 import { hudControls } from './hud/controls';
 import { checkEquipment } from './hud/equipment';
 import { chromeOptions, configureDebugGraphics } from './browser.chrome';
@@ -364,6 +365,7 @@ try {
       '--boons': checkBoons,
       '--journey': checkJourney,
       '--abilities': checkAbilities,
+      '--moves': checkTechniques,
     }).filter(([flag]) => process.argv.includes(flag));
     if (checks.length) {
       const controls = await hudControls(p, out, mobile);

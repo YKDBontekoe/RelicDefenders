@@ -55,6 +55,7 @@ type Command =
   | 'slot'
   | 'cast'
   | 'snap'
+  | 'technique'
   | 'rotate'
   | 'operation';
 const direct: Partial<Record<Binding, Command>> = bindings;
@@ -67,6 +68,7 @@ const rules: [Command, (context: Context) => boolean][] = [
   ['slot', (c) => slotKeys.includes(c.key)],
   ['cast', (c) => !c.map && castKeys.includes(c.key)],
   ['snap', (c) => c.placing && c.key === 'snap'],
+  ['technique', (c) => !c.placing && !c.map && c.key === 'technique'],
   ['rotate', (c) => c.placing && c.key === 'rotate'],
   ['operation', (c) => c.building && ['upgrade', 'target', 'sell', 'reload', 'relocate'].includes(c.key)],
 ];

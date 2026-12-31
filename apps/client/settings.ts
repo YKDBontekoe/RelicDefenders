@@ -11,6 +11,7 @@ export const defaults = {
   dodge: 'AltLeft',
   fire: 'Mouse0',
   alt: 'Mouse2',
+  technique: 'KeyG',
   aim: 'KeyY',
   reload: 'KeyR',
   use: 'KeyF',
@@ -66,6 +67,8 @@ export const names: Partial<Record<Binding, string>> = {
   four: 'Defense 4',
   fire: 'Fire / place',
   alt: 'Alternate / cancel',
+  technique: 'Mastery move',
+  snap: 'Snap to grid',
   aim: 'Precision aim',
   lock: 'Lock target',
   map: 'Tactical map',
@@ -82,6 +85,12 @@ export const names: Partial<Record<Binding, string>> = {
   reload: 'Reload / repair',
   help: 'Field guide',
 };
+/** Mastery moves are off while placing and grid snapping is off while fighting, so one key can serve both. */
+const shared = (a: Binding, b: Binding) =>
+  (a === 'technique' && b === 'snap') || (a === 'snap' && b === 'technique');
+const clashing = (bindings: Record<Binding, string>) =>
+  new Set(Object.values(bindings)).size <
+  Object.keys(bindings).length - +(bindings.technique === bindings.snap);
 export const padDefaults = [
   'jump',
   'dodge',
@@ -181,8 +190,9 @@ function read(): typeof defaultSettings {
       if (typeof code === 'string' && /^[A-Za-z][A-Za-z0-9]{0,40}$/.test(code) && code !== 'Escape')
         config.bindings[key] = code;
     }
-    if (new Set(Object.values(config.bindings)).size !== Object.keys(defaults).length)
-      config.bindings = { ...defaults };
+    // Settings saved before mastery moves existed keep every key. The move joins the player's snap key.
+    if (!saved?.bindings?.technique) config.bindings.technique = config.bindings.snap;
+    if (clashing(config.bindings)) config.bindings = { ...defaults };
     if (
       Array.isArray(saved?.pad) &&
       saved.pad.length === padDefaults.length &&
@@ -264,14 +274,20 @@ export function padKey(index: number) {
 }
 export function key(action: Binding) {
   const current = settings.value;
-  const pad = padActive.value ? current.pad.indexOf(action) : -1;
+  let pad = padActive.value ? current.pad.indexOf(action) : -1;
+  if (pad < 0 && padActive.value && action === 'technique') pad = current.pad.indexOf('ready');
   return pad >= 0 ? padKey(pad) : pretty(current.bindings[action] || '—');
 }
 export const cancelKey = () => (padActive.value ? padKey(1) : 'Esc');
 export function bind(action: Binding, code: string) {
   const bindings = { ...settings.peek().bindings };
   const prior = bindings[action];
-  for (const k of Object.keys(bindings) as Binding[]) if (bindings[k] === code) bindings[k] = prior;
+  const partner = (Object.keys(bindings) as Binding[]).find((k) => shared(k, action));
+  const taken = (Object.keys(bindings) as Binding[]).some((k) => bindings[k] === code && k !== partner);
+  // The displaced action needs a key of its own, so a pair that shares one moves together.
+  if (partner && taken && bindings[partner] === prior) bindings[partner] = code;
+  for (const k of Object.keys(bindings) as Binding[])
+    if (bindings[k] === code && k !== partner) bindings[k] = prior;
   bindings[action] = code;
   adjust({ bindings });
   listening.value = undefined;

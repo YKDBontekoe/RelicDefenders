@@ -61,6 +61,30 @@ A heavy hit from a slow weapon, a broken shield or a boss kill stops your swing 
 
 Unlocked movement skills have their own cues. Air dash leaves two feather trails, wall run puts golden footholds under your boots and glide unfolds a pair of sails. A grapple line anchors to the ledge you caught. Teleport marks where you left and where you arrived. Slam throws up fragments when you land.
 
+### Weapon mastery moves
+
+Every weapon has one move of its own. Using the weapon raises its proficiency. **Proficiency 10** teaches you the move and **proficiency 25** masters it. The panel beside your weapon shows its icon, cooldown and key, or how far you still have to go. Each weapon keeps its own cooldown, so swapping weapons gives you a second move. The moves also work in Survival and at the training grounds.
+
+| Weapon           | Move           | Proficiency 10                                                                                                    | Proficiency 25                                                                   |
+| ---------------- | -------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Assault rifle    | Tracer round   | Tag an enemy for 6 seconds. Your bullets bend toward it wherever you aim. 12s cooldown.                           | When the target falls, the tag jumps to the nearest enemy.                       |
+| Shotgun          | Blast jump     | Fire both barrels. Enemies in front are thrown back and you are launched the other way. 9s cooldown.              | Fire a second blast within 3 seconds, even in midair.                            |
+| Sniper rifle     | Wallbreaker    | Hold to charge, then fire through walls and every enemy in line. 14s cooldown.                                    | Hit a weak point to have it ready again in 2 seconds.                            |
+| Minigun          | Lead curtain   | For 4 seconds, shoot enemy projectiles out of the air and slow anyone who walks in. 16s cooldown.                 | The curtain covers every side instead of only the front.                         |
+| Rocket launcher  | Guided rocket  | Hold to steer a heavy rocket with your aim. Release to detonate it. 13s cooldown.                                 | Releasing it also splits off four homing rockets.                                |
+| Bow              | Skewer         | One arrow drags up to three ground enemies along its path and pins them together. 12s cooldown.                   | Catches six. Pinned enemies share a part of every hit for 5 seconds.             |
+| Crossbow         | Harpoon        | Yank a small enemy to your feet, or reel yourself in to a wall or a larger one. 8s cooldown.                      | Arriving, or landing your catch, stuns everything nearby.                        |
+| Staff            | Mirror focus   | Leave a floating focus for 8 seconds. It repeats your orbs at half strength from where it stands. 15s cooldown.   | Press again to trade places with the focus.                                      |
+| Wand             | Arc leash      | Tie lightning to an enemy for 6 seconds. It burns everyone who touches the line between you. 13s cooldown.        | Ties a second enemy, and a loose end jumps to someone new.                       |
+| Greatsword       | Falling cleave | Leap up to 13 meters to where you aim and bring the blade down on landing. 10s cooldown.                          | The landing sends a crack 14 meters straight ahead.                              |
+| Dual daggers     | Knife step     | Throw a knife that sticks. Press again to appear beside it and cut everyone around you. 10s cooldown.             | Press a third time to slip back to where you came from.                          |
+| Scythe           | Reap           | Hook every enemy in front of you and drag them to your feet. 11s cooldown.                                        | Enemies below 30% health do not survive the pull. Bosses are immune.             |
+| Hammer           | Hammer throw   | Hold for distance, then throw. It hits on the way out and back. Press again to call it early. 10s cooldown.       | Catching it sends a shockwave out around you.                                    |
+| Sword and shield | Shield throw   | Your shield bounces between four enemies and interrupts each one. You cannot block until it returns. 9s cooldown. | Bounces to six, and everyone it hits turns on you.                               |
+| Grenade launcher | Gas canister   | Leaves a poison cloud for 8 seconds. Any grenade of yours that bursts inside sets it off. 14s cooldown.           | The canister leaves another cloud at each bounce, and clouds set each other off. |
+
+Open a weapon in the **Codex** or in **Skills** to read its move again.
+
 ### Keyboard and mouse
 
 | Action                                    | Controls                                                              |
@@ -68,6 +92,7 @@ Unlocked movement skills have their own cues. Air dash leaves two feather trails
 | Move, sprint, slide                       | **W A S D**, **Left Shift**, **Left Ctrl**                            |
 | Jump, double jump, dodge                  | **Space**, press again in the air, **Left Alt** or double-tap forward |
 | Fire, alternate attack, reload            | Left click, right click, **R**                                        |
+| Mastery move of the weapon in hand        | **G**, hold it for moves that charge or steer                         |
 | Precision aim, swap shoulder, lock target | **Y**, **H**, **L**                                                   |
 | Switch weapon, switch hero                | **1** or **2**, **F1–F4** or **Numpad 1–4**                           |
 | Abilities, ultimate, pet command          | **Q E C V**, **Z**, **X**                                             |
@@ -84,7 +109,7 @@ Unlocked movement skills have their own cues. Air dash leaves two feather trails
 
 Movement skills have their own keys once unlocked. Use **5** for air dash, **Right Shift** for wall run, **6** for glide, **7** for grapple, **8** for heavy slam and **9** for teleport.
 
-In **Settings → Keyboard & mouse**, select an action and press the new key or mouse button. Assigning a control already in use swaps the two bindings. **Esc** cancels the change. If a browser shortcut takes priority, assign that action to another key.
+In **Settings → Keyboard & mouse**, select an action and press the new key or mouse button. Assigning a control already in use swaps the two bindings. **Snap to grid** and **Mastery move** may share a key, because snapping only works while you place a defense. **Esc** cancels the change. If a browser shortcut takes priority, assign that action to another key.
 
 ### Touch controls
 
@@ -96,6 +121,7 @@ Play in either orientation. Landscape gives your thumbs more room around the act
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Move and sprint                 | Drag the left stick. Push it to the outer ring to sprint.                                                                                                                                                                                             |
 | Look, fire and alternate attack | Swipe the world to look. Hold the large crosshair or swords to attack and drag it to aim while firing. Hold the shield for your weapon's alternate action.                                                                                            |
+| Mastery move                    | Tap the move's icon above the target button, or hold it to charge or steer. It appears once you learn the move.                                                                                                                                       |
 | Precision aim and target lock   | Tap the four corners to toggle precision aim. Tap the target beside the fire button to lock an enemy. Drag to look away and release the lock.                                                                                                         |
 | Jump, dodge and slide           | Tap the up arrow to jump, then tap it again in the air. Use the double arrow to dodge and the down arrow near the stick to slide. Unlocked movement skills appear beside it.                                                                          |
 | Weapons and abilities           | Tap the weapon picture to swap and the circular arrow to reload. Tap the ability, ultimate or pet icon along the bottom, even while moving.                                                                                                           |
@@ -119,6 +145,7 @@ Press a button with the game in focus. Choose **Auto**, **Xbox** or **PlayStatio
 | Fire, alternate attack        | **RT / R2**, **LT / L2**                                                   |
 | Abilities 1–4                 | **LB / L1**, **RB / R1**, D-pad down, D-pad left                           |
 | Build, ready                  | D-pad up, D-pad right                                                      |
+| Mastery move                  | D-pad right during a battle, or give it a button of its own                |
 | Map, radial menu              | **View / Share**, **Menu / Options**                                       |
 
 - **While placing**, the four ability buttons select defenses. Rotate with **LT / L2**, place with **RT / R2** and cancel with **B / Circle**.

@@ -36,7 +36,7 @@ import {
   Zap,
 } from 'lucide-preact';
 import { compactPrompt } from '../play/prompts';
-import { weapons } from '../../../packages/content';
+import { techniques, weapons } from '../../../packages/content';
 import type { Mobility, Player, Snapshot } from '../../../packages/sim/types';
 import { go, pocket } from '../store';
 import { settings } from '../settings';
@@ -60,6 +60,7 @@ import type { HoldAction } from '../play/touch';
 import { canFullscreen, fullscreen, toggleFullscreen } from '../play/touchViewport';
 import { voiceActive } from '../play/voice';
 import { Art } from './common';
+import { MoveTouch } from './techniques';
 
 type ControlProps = {
   label: string;
@@ -214,6 +215,15 @@ function Combat({ p, finished }: { p: Player; finished: boolean }) {
           <Control hold action="alt" label={'Alternate attack · ' + gun.alternate}>
             <Shield />
           </Control>
+          {!!hero.techniques?.[hero.weapon] && (
+            <Control
+              hold
+              action="technique"
+              label={'Mastery move · ' + techniques[hero.weapons[hero.weapon]].name}
+            >
+              <MoveTouch p={p} />
+            </Control>
+          )}
           <Control
             action="aim"
             label="Precision aim"

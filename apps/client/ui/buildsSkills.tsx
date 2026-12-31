@@ -46,6 +46,7 @@ import {
 import { SkillEffect, SkillPrice, points } from './skillDetails';
 import { SkillTree } from './skillMap';
 import { glyph } from './skillIcons';
+import { MoveInfo } from './techniques';
 import './skillWeb.css';
 
 function Assign({ h, b }: { h: Hero; b: Branch }) {
@@ -385,10 +386,13 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
               {b.tree === 'ability' || b.tree === 'defense' ? (
                 <Assign h={h} b={b} key={b.name} />
               ) : b.tree === 'weapon' ? (
-                <small>
-                  {buildHero(p, h).weapons.some((w) => w.id === b.subject) ? 'Equipped' : 'Not equipped'} ·
-                  Proficiency {proficiency(p.weapons[b.subject])} / 50
-                </small>
+                <>
+                  <small>
+                    {buildHero(p, h).weapons.some((w) => w.id === b.subject) ? 'Equipped' : 'Not equipped'} ·
+                    Proficiency {proficiency(p.weapons[b.subject])} / 50
+                  </small>
+                  <MoveInfo weapon={b.subject} trained={proficiency(p.weapons[b.subject])} />
+                </>
               ) : null}
             </div>
           )}

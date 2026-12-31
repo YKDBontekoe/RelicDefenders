@@ -1,5 +1,6 @@
 import { landing, travel } from './traversal';
 import { wake } from './wake';
+import { techniqueEffect, thrownWeapon } from './techniques';
 import { commandEffect } from './companion-commands';
 import { pets } from '../../../../packages/content/pets';
 import { shellLoft } from '../../../../packages/content/defenses';
@@ -18,13 +19,14 @@ import type { TowerSockets } from '../defenses/fortifications';
 import type { Director } from './camera';
 import type { Stage, Environment } from './pipeline';
 import type { View, DisplayHero } from './api';
-import type { Effect, Projectile } from '../../../../packages/sim/types';
+import type { Effect, Player, Projectile } from '../../../../packages/sim/types';
 import { ultimateEffect } from './ultimates';
 import { confirmedContacts, surfaceDust } from './impacts';
 import { type Anchor, shotTone, haze } from '../actors/arms';
 import { drawCoreDrop, drawEquipment, drawRelic } from './drops';
 import { type Point } from '../../../../packages/content/layout';
 import {
+  type M,
   type V,
   type Sculpt,
   Mat,
@@ -229,23 +231,10 @@ function heavyShot(stage: Stage, lens: Director, p: V, dir: V, c: number, t: num
     haze(stage, lens, q, 0.2 + 0.36 * k, 0x8d7a6e, 0.85 * (1 - k));
   }
 }
-function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low: boolean) {
-  const p = point(s),
-    dir = unit([s.vx, s.vy, s.vz]);
-  if (s.kind === 'shell' && !s.hostile) {
-    heavyShot(stage, lens, p, dir, elements[s.element] || ember, t, low || !near(lens, p, 38));
-    return;
-  }
-  const c = s.hostile ? warning : elements[s.element] || arc;
-  const yaw = atan2(dir[0], dir[2]),
-    pitch = -atan2(dir[1], hypot(dir[0], dir[2]));
-  const depth = dot(sub(p, lens.eye), lens.forward);
-  if (depth <= 0.169) return;
-  const size = clamp(depth * 0.667, 0.153, 1);
-  const q = T(...p, yaw, pitch, s.kind === 'arrow' ? 0 : t * 4.187, size);
-  if (s.kind === 'arrow') {
+function missile(stage: Stage, kind: Projectile['kind'], q: M, c: number) {
+  if (kind === 'arrow') {
     stage.draw('arrow-flight', arrow, q);
-  } else if (s.kind === 'rocket') {
+  } else if (kind === 'rocket') {
     stage.draw(
       'rocket-flight',
       (s) => {
@@ -259,7 +248,7 @@ function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low:
       },
       q,
     );
-  } else if (s.kind === 'grenade') {
+  } else if (kind === 'grenade') {
     stage.draw(
       'grenade-flight',
       (s) => {
@@ -269,7 +258,7 @@ function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low:
       },
       q,
     );
-  } else if (s.kind === 'orb') {
+  } else if (kind === 'orb') {
     stage.draw(
       'spell core',
       (s) => {
@@ -284,6 +273,52 @@ function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low:
   } else {
     stage.draw('orb-flight', (s) => s.oval(O, [0.146, 0.146, 0.146], white, Mat.Hot, 10, 7), q, c);
   }
+}
+function embersBehind(
+  stage: Stage,
+  lens: Director,
+  kind: Projectile['kind'],
+  p: V,
+  dir: V,
+  tail: V,
+  c: number,
+  t: number,
+) {
+  for (let i = 0; i < 3; i++) {
+    const k = (i * 0.318 + t * 2.675) % 1;
+    if (kind === 'rocket') {
+      const q = sum(p, scale(dir, -0.46 - 1.277 * k));
+      q[1] += k * 0.202;
+      haze(stage, lens, q, 0.124 + 0.262 * k, 0x80675c, 0.749 * (1 - k));
+    } else if (kind === 'orb') {
+      const ang = TAU * k + t * 4.835;
+      const radius = 0.211 * (1 - k);
+      const swirl = sum(scale(lens.right, radius * cos(ang)), scale(lens.up, radius * sin(ang)));
+      mote(stage, sum(lerp(p, tail, k), swirl), 0.047, c, 1 - k, 1.547, 0.569, ang);
+    } else
+      mote(stage, sum(lerp(p, tail, k), [0.049 * cos(i), 0.123 * k * sin(t * 6 + i), 0]), 0.024, c, 1 - k);
+  }
+}
+function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low: boolean, thrower?: Player) {
+  const thrown = s.technique != null && thrownWeapon(stage, s, thrower, t, low);
+  if (thrown && hypot(s.vx, s.vy, s.vz) < 1) return;
+  const guided = s.technique === WeaponId.RocketLauncher;
+  const kind = guided ? 'rocket' : s.kind;
+  const p = point(s),
+    dir = unit([s.vx, s.vy, s.vz]);
+  if (s.kind === 'shell' && !s.hostile) {
+    heavyShot(stage, lens, p, dir, elements[s.element] || ember, t, low || !near(lens, p, 38));
+    return;
+  }
+  const c = s.hostile ? warning : elements[s.element] || arc;
+  const yaw = atan2(dir[0], dir[2]),
+    pitch = -atan2(dir[1], hypot(dir[0], dir[2]));
+  const depth = dot(sub(p, lens.eye), lens.forward);
+  if (depth <= 0.169) return;
+  const size = clamp(depth * 0.667, 0.153, 1) * (guided ? 1.9 : s.technique != null ? 1.4 : 1);
+  const q = T(...p, yaw, pitch, s.kind === 'arrow' ? 0 : t * 4.187, size);
+  // A thrown weapon is drawn already and only needs the trail below.
+  if (!thrown) missile(stage, kind, q, c);
   const tail = sum(p, scale(dir, s.kind === 'arrow' ? -1.251 : -0.843));
   tracer(
     stage,
@@ -296,22 +331,8 @@ function projectile(stage: Stage, lens: Director, s: Projectile, t: number, low:
     s.hostile,
   );
   halo(stage, lens, p, size * (s.hostile ? 0.601 : s.kind === 'arrow' ? 0.169 : 0.437), c, 0.673);
-  if (!low && near(lens, p) && depth > 1.3) {
-    for (let i = 0; i < 3; i++) {
-      const k = (i * 0.318 + t * 2.675) % 1;
-      if (s.kind === 'rocket') {
-        const q = sum(p, scale(dir, -0.46 - 1.277 * k));
-        q[1] += k * 0.202;
-        haze(stage, lens, q, 0.124 + 0.262 * k, 0x80675c, 0.749 * (1 - k));
-      } else if (s.kind === 'orb') {
-        const ang = TAU * k + t * 4.835;
-        const radius = 0.211 * (1 - k);
-        const swirl = sum(scale(lens.right, radius * cos(ang)), scale(lens.up, radius * sin(ang)));
-        mote(stage, sum(lerp(p, tail, k), swirl), 0.047, c, 1 - k, 1.547, 0.569, ang);
-      } else
-        mote(stage, sum(lerp(p, tail, k), [0.049 * cos(i), 0.123 * k * sin(t * 6 + i), 0]), 0.024, c, 1 - k);
-    }
-  }
+  if (!low && near(lens, p) && depth > 1.3)
+    embersBehind(stage, lens, thrown ? 'arrow' : kind, p, dir, tail, c, t);
 }
 function anchor(stage: Stage, lens: Director, q: V, f: Effect, _k: number, t: number, low: boolean) {
   const c = elements[f.element] || 0xb068ff;
@@ -506,6 +527,7 @@ function confirmedHit(f: Effect) {
 function directed(f: Effect) {
   if (f.hostile) return blastCue(f);
   return (
+    f.technique != null ||
     f.kind === 'explosion' ||
     broken(f) ||
     f.kind === 'gas' ||
@@ -518,6 +540,14 @@ function directed(f: Effect) {
     (f.kind === 'shock' && f.cueKind != null) ||
     (f.weapon != null && (f.kind === 'shield' || f.kind === 'mark'))
   );
+}
+/** Clouds and mastery moves need nothing but their own event. */
+function standalone(pass: CombatBudget, f: Effect, k: number, anchors: Map<string, Anchor>) {
+  if (f.kind === 'gas') gasCloud(pass.source(0.5), f, k);
+  else if (f.technique != null)
+    techniqueEffect(pass.source(0.5), f, k, f.owner ? anchors.get(f.owner) : undefined);
+  else return false;
+  return true;
 }
 function critical(f: Effect) {
   return (
@@ -609,14 +639,7 @@ export class EffectPass {
     travel(pass, view, anchors, false);
     wake(pass, view, false);
     sustained(pass, view);
-    for (const s of snap.projectiles)
-      projectile(
-        s.hostile ? stage : pass.source(s.owner === view.me ? 0.5 : 0.25, 1, s.owner !== view.me),
-        lens,
-        s,
-        time,
-        low || !!e.still,
-      );
+    this.projectiles(pass, stage);
     confirmedContacts(pass, lens, e, tick, snap.effects, view.me, !!view.overhead);
     for (let i = 0; i < remaining; i++) {
       const f = snap.effects[i];
@@ -638,6 +661,19 @@ export class EffectPass {
     if (view.coreDrop) drawCoreDrop(stage, lens, e, view.coreDrop);
     if (view.snapshot.relic) drawRelic(stage, lens, e, view.snapshot.relic, tick);
   }
+  private projectiles(pass: CombatBudget, parent: Stage) {
+    const { lens, view, e, time, low } = this;
+    const snap = view.snapshot;
+    for (const s of snap.projectiles)
+      projectile(
+        s.hostile ? parent : pass.source(s.owner === view.me ? 0.5 : 0.25, 1, s.owner !== view.me),
+        lens,
+        s,
+        time,
+        low || !!e.still,
+        s.technique == null ? undefined : snap.players.find((p) => p.id === s.owner),
+      );
+  }
   private drawPrioritized(pass: CombatBudget, tick: number) {
     const { view, anchors } = this;
     const count = pass.sort();
@@ -645,10 +681,7 @@ export class EffectPass {
       const f = pass.select(i);
       if (!f) continue;
       const k = eventTime(f, tick);
-      if (f.kind === 'gas') {
-        gasCloud(pass.source(0.5), f, k);
-        continue;
-      }
+      if (standalone(pass, f, k, anchors)) continue;
       const ability = f.ultimate ?? f.ability;
       const root = f.kind === 'summon' ? f.id : f.cast;
       const owner = f.owner && (root != null || f.pet != null) ? anchors.get(f.owner) : undefined;

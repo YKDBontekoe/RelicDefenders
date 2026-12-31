@@ -25,6 +25,7 @@ import {
 } from '../../../../packages/content';
 import { Head, Button, Bar, fmt, Purse } from '../common';
 import { openMap } from '../../store';
+import { MoveInfo } from '../techniques';
 import { ArrowRight } from 'lucide-preact';
 import { serviceNotes, title } from './entries';
 import { secret } from './filter';
@@ -56,6 +57,7 @@ function EquipmentFacts({ d, p }: { d: Discovery; p: Profile }) {
           {element(w.element)}
           {w.ammo > 0 && field('Magazine', w.ammo)}
           {field('Proficiency', proficiency(p.weapons[n]) + ' / 50')}
+          <MoveInfo weapon={n} trained={proficiency(p.weapons[n])} />
         </>
       );
     }

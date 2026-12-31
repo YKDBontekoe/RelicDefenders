@@ -67,6 +67,12 @@ export interface Hero {
   reload: number;
   fire: number;
   draw: number;
+  /** Rank of each weapon's mastery move, in weapon slot order. Omitted while both are locked. */
+  techniques?: number[];
+  /** Ticks until each mastery move is ready. Present together with `techniques`. */
+  rest?: number[];
+  /** Ticks left to press the mastery move again for its second half. */
+  again?: number;
   block: boolean;
 }
 /**
@@ -109,6 +115,8 @@ export interface Player extends Body {
     alt: boolean;
     charge: number;
     interval: number;
+    /** Made by a mastery move, so it says nothing about the pace of the ordinary trigger. */
+    technique?: true;
   };
 }
 /**
@@ -234,6 +242,8 @@ export interface Effect extends Point {
   width?: number;
   /** A landing or takeoff that belongs to a movement skill. */
   mobility?: Mobility;
+  /** Weapon whose mastery move made this cue. */
+  technique?: number;
   /** Weapon that produced this trail. Confirmed impacts use impactOf instead. */
   weapon?: number;
   /** Direct activation only. Ricochets and secondary effects keep their own origins. */
@@ -254,6 +264,8 @@ export interface Projectile extends Point {
   vz: number;
   element: number;
   hostile: boolean;
+  /** Weapon whose mastery move threw this. */
+  technique?: number;
 }
 /** A Heartstone in the current region. A hit starts a flash in ticks. Zero HP ends the defense. */
 export interface Objective extends Point {

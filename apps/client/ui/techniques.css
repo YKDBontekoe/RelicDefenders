@@ -1,0 +1,91 @@
+.move {
+  display: flex;
+  align-items: center;
+  gap: 0.57em;
+  padding-top: 0.5em;
+  border-top: 1px solid var(--line);
+}
+.moveArt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.95em;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid #f6d69d8c;
+  border-radius: 1px;
+}
+.moveArt .art {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.moveArt i {
+  position: absolute;
+  inset: auto 0 0;
+  transition: height 65ms linear;
+}
+.moveArt .cooling {
+  background: #041023a6;
+  border-top: 1px solid #facc92;
+}
+.moveArt .charging {
+  background: #ffd98a73;
+  border-top: 2px solid #fff3bd;
+}
+.moveArt b {
+  position: absolute;
+  font: 650 1.35em var(--cond);
+  color: #fff;
+  text-shadow: 0 2px 6px var(--black);
+}
+.move .grow > b {
+  display: block;
+  font: 600 1.1em/1.15 var(--cond);
+}
+.move.locked .art,
+.moveInfo .art.locked {
+  filter: grayscale(0.85) brightness(0.55);
+}
+.move.locked .grow {
+  opacity: 0.74;
+}
+:is(.move, .moveTouch).resting .art {
+  filter: grayscale(0.45) brightness(0.6);
+}
+:is(.move, .moveTouch):is(.again, .full) .moveArt {
+  border-color: #fff3bd;
+  box-shadow:
+    0 0 0 1px #fff3bd,
+    0 0 16px #fcb048bd;
+}
+.move.again small {
+  color: var(--gold);
+}
+.moveTouch,
+.moveTouch .moveArt {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.moveTouch .moveArt {
+  font-size: 0.95em;
+}
+.moveInfo {
+  display: grid;
+  gap: 0.55em;
+}
+.moveInfo .art {
+  width: 3.2em;
+  height: 3.2em;
+  flex: none;
+}
+.moveInfo p {
+  margin: 0;
+  font-size: 0.94em;
+}
+.moveInfo p b {
+  display: block;
+  font-size: 0.92em;
+}

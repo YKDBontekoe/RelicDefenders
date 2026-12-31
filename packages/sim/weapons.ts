@@ -58,7 +58,8 @@ function contact(origin: Point, d: Point, p: Point, r: number, h: number) {
   }
   return { t, weak: origin.y + t * d.y > p.y + h * 0.77 };
 }
-function contacts(a: Arena, from: Point, d: Point, range: number, padding = 0) {
+/** Foes and breakable hazards along a ray, nearest first. Padding widens the ray in metres. */
+export function contacts(a: Arena, from: Point, d: Point, range: number, padding = 0) {
   const hits: Contact[] = [];
   for (const foe of a.foes) {
     const e = foe.view;
@@ -82,7 +83,8 @@ export function normalize(from: Point, to: Point) {
   const len = Math.max(0.001, Math.sqrt(dist2(from, to)));
   return { x: (to.x - from.x) / len, y: (to.y - from.y) / len, z: (to.z - from.z) / len };
 }
-function seek(a: Arena, origin: Point, d: Point, range: number, angle = 0.12) {
+/** Best visible foe within an angle of the aim, in radians. */
+export function seek(a: Arena, origin: Point, d: Point, range: number, angle = 0.12) {
   let best = Math.cos(angle);
   let result: EnemyState | undefined;
   for (const e of a.foes) {
@@ -115,7 +117,25 @@ export function aimPoint(a: Arena, m: Member, range: number, ground = true) {
   if (ground && !lock && !inField(a.scene, dest.x, dest.z)) return a.nav.nearest(dest);
   return dest;
 }
-function weaponBlast(a: Arena, attack: Attack, p: Point, radius: number, life: number, x: number, z: number) {
+/** Where the hero is really looking: a foe near the sight, the first solid, or the end of the range. */
+export function sight(a: Arena, m: Member, range: number) {
+  const p = m.view;
+  const origin = at(p, 1.35),
+    d = direction(p.yaw, p.pitch);
+  const lock = seek(a, origin, d, range, 0.08);
+  if (lock) return centerOf(lock.view);
+  return a.physics.trace(origin, d, range)?.point ?? plus(origin, d, range);
+}
+/** Show a weapon's explosion. It deals no damage by itself. */
+export function weaponBlast(
+  a: Arena,
+  attack: Attack,
+  p: Point,
+  radius: number,
+  life: number,
+  x: number,
+  z: number,
+) {
   a.fx('explosion', p, areaRadius(attack, radius), life, {
     owner: attack.owner.view.id,
     element: attack.element || 1,
@@ -170,7 +190,8 @@ export function shoot(
     area(a, attack, dest, radius, damage * 0.7);
   }
 }
-function launch(
+/** Fire a shell along a unit direction. Speed uses metres per second and radius is the splash. */
+export function launch(
   a: Arena,
   attack: Attack,
   d: Point,
@@ -212,6 +233,9 @@ function detonate(a: Arena, s: Shell) {
   else if (s.attack && s.radius > 0) {
     weaponBlast(a, s.attack, s.view, s.radius, 16, s.view.vx, s.view.vz);
     area(a, s.attack, s.view, s.radius, s.damage);
+    for (const z of a.zones)
+      if (z.burst && z.attack?.owner === s.attack.owner && within(z.effect, s.view, z.effect.radius))
+        z.burst();
   } else if (s.view.hostile) hostileArea(a, s.view, s.radius, s.damage);
   s.age = s.duration;
 }
@@ -259,6 +283,11 @@ export function projectiles(a: Arena) {
   for (const s of a.shells) {
     const v = s.view;
     if (s.age >= s.duration) continue;
+    if (s.step) {
+      s.step(s);
+      s.age++;
+      continue;
+    }
     if (v.kind === 'grenade') v.vy -= 17 / HZ;
     if (s.target && s.target.view.hp > 0) {
       const d = normalize(v, centerOf(s.target.view)),
@@ -302,6 +331,7 @@ export function projectiles(a: Arena) {
         v.vz = (v.vz - k * n.z) * 0.66;
         Object.assign(v, plus(v, n, 0.07));
         s.bounces++;
+        if (n.y > 0.6) s.bounce?.(at(v));
       } else if (s.rolls && terrain.normal.y > 0.6 && s.age + 1 < s.duration) {
         // Level out along the floor. A wall still ends the run.
         v.vy = 0;
@@ -434,20 +464,32 @@ export function fire(a: Arena, m: Member, frame: Input) {
   discharge(a, m, frame.seq, useAlt, charge);
 }
 
-function discharge(a: Arena, m: Member, seq: number, useAlt: boolean, charge: number) {
+/** Prepare one attack with the weapon in hand and the damage of an ordinary hit. */
+export function wield(a: Arena, m: Member) {
   const tool = equipped(m),
-    id = tool.id,
-    w = weapons[id],
-    p = m.view,
-    h = active(m);
+    w = weapons[tool.id],
+    p = m.view;
   const attack = originAttack(m, 'weapon', tool, w.element, at(p, p.state === 'down' ? 0.65 : 1.35));
-  const stats = attack.stats;
-  const aff = classes[h.classId].affinity.includes(id) ? 1.25 : 1;
+  const aff = classes[active(m).classId].affinity.includes(tool.id) ? 1.25 : 1;
   let power =
-    w.damage * bonus(stats, 'damage') * aff * (m.power > 0 ? 1.32 : 1) * (p.state === 'down' ? 0.52 : 1);
+    w.damage *
+    bonus(attack.stats, 'damage') *
+    aff *
+    (m.power > 0 ? 1.32 : 1) *
+    (p.state === 'down' ? 0.52 : 1);
   attack.rally = rallyAt(a, p, 0.16);
   if (m.power) attack.powerFrom = m.powerFrom;
   if (attack.rally) power *= 1 + attack.rally.bonus;
+  return { attack, power };
+}
+
+function discharge(a: Arena, m: Member, seq: number, useAlt: boolean, charge: number) {
+  const p = m.view,
+    h = active(m);
+  const { attack, power: base } = wield(a, m);
+  const { stats, weapon: id } = attack;
+  const w = weapons[id];
+  let power = base;
   const range = w.range * bonus(stats, 'range');
   if (id === WeaponId.Minigun && useAlt) power *= 1.08;
   if (id === WeaponId.Minigun && !useAlt) {
@@ -486,6 +528,24 @@ function ranged(
   }
 }
 
+/** Bend a bullet toward the foe tagged by Tracer round, unless something solid is in the way. */
+function tracked(a: Arena, attack: Attack, d: Point, range: number) {
+  const { tag } = attack.owner.technique;
+  if (!tag || tag.until <= a.tick || tag.foe.view.hp <= 0 || tag.foe.view.hidden) return d;
+  const dest = centerOf(tag.foe.view);
+  return close(attack.origin, dest, range) && a.physics.clear(attack.origin, dest)
+    ? normalize(attack.origin, dest)
+    : d;
+}
+/** Repeat a staff orb from the focus left behind by Mirror focus, toward the same spot. */
+function mirror(a: Arena, attack: Attack, range: number, damage: number) {
+  const { focus } = attack.owner.technique;
+  if (!focus || focus.until <= a.tick) return;
+  const dest = sight(a, attack.owner, range);
+  const copy: Attack = { ...attack, origin: at(focus.at), haste: undefined, budget: { left: 24 } };
+  launch(a, copy, normalize(focus.at, dest), damage * 0.5, 'orb', 32, 2.2);
+}
+
 type ProjectileHandler = (
   a: Arena,
   attack: Attack,
@@ -496,7 +556,8 @@ type ProjectileHandler = (
   charge: number,
 ) => void;
 const projectilesByWeapon: CatalogTable<typeof WeaponId, ProjectileHandler | null> = {
-  [WeaponId.AssaultRifle]: (a, attack, d, range, damage, useAlt, charge) => {
+  [WeaponId.AssaultRifle]: (a, attack, aim, range, damage, useAlt, charge) => {
+    const d = tracked(a, attack, aim, range);
     if (useAlt) {
       const hits = 2 + Math.min(4, Math.floor(charge / 4));
       for (let n = 0; n < hits; n++) shoot(a, attack, d, range, damage * 1.25);
@@ -549,7 +610,10 @@ const projectilesByWeapon: CatalogTable<typeof WeaponId, ProjectileHandler | nul
   },
   [WeaponId.Staff]: (a, attack, d, range, damage, useAlt) => {
     if (useAlt) shoot(a, attack, d, range, damage * 0.22, 1, 0, true);
-    else launch(a, attack, d, damage, 'orb', 32, 2.2);
+    else {
+      launch(a, attack, d, damage, 'orb', 32, 2.2);
+      mirror(a, attack, range, damage);
+    }
   },
   [WeaponId.Wand]: (a, attack, d, range, damage, useAlt) => {
     if (useAlt) {

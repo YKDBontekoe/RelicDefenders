@@ -148,6 +148,10 @@ function publicHero(h: HeroBuild): Hero {
     fire: 0,
     draw: 0,
     block: false,
+    ...(h.weapons.some((w) => w.technique) && {
+      techniques: h.weapons.map((w) => w.technique ?? 0),
+      rest: [0, 0],
+    }),
   };
 }
 function synergies(deck: HeroBuild[]) {
@@ -234,6 +238,7 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
     deaths: 0,
     combo: 0,
     comboEnd: 0,
+    technique: { key: '', held: false, charge: 0 },
     slam: false,
     lastVisit: -99,
     summon: 0,
@@ -569,6 +574,7 @@ export function clockMember(a: Arena, m: Member) {
     if (h.fire > 0) h.fire--;
     if (h.reload > 0 && --h.reload === 0) h.ammo[h.weapon] = h.capacity[h.weapon];
     for (let n = 0; n < h.cooldowns.length; n++) if (h.cooldowns[n] > 0) h.cooldowns[n]--;
+    if (h.rest) h.rest = h.rest.map((n) => Math.max(0, n - 1));
     if (a.tick % HZ !== 0) continue;
     const stats = m.build[i].stats ?? {};
     const regen =

@@ -3,6 +3,7 @@ import type { Binding } from '../settings';
 const holdActions = [
   'fire',
   'alt',
+  'technique',
   'jump',
   'dodge',
   'slide',

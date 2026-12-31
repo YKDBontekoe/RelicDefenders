@@ -4,6 +4,7 @@ import {
   drawTicks,
   weaponDelay,
   shotInterval,
+  techniques,
   ammoCost,
   reloadTicks,
 } from '../../../packages/content';
@@ -25,7 +26,7 @@ interface Chamber {
 
 function delay(weapon: number, alt: boolean, p: Player, speed: number) {
   const prior = p.lastShot;
-  if (prior?.weapon === weapon && prior.alt === alt) return prior.interval;
+  if (prior?.weapon === weapon && prior.alt === alt && !prior.technique) return prior.interval;
   return shotInterval(weaponDelay(weapon, alt, speed), p.buffKinds.includes('overclock'));
 }
 
@@ -82,7 +83,41 @@ function advance(
   return { kind: 'shot', seq: frame.seq, weapon, alt: alternate, charge, interval: chamber.fire };
 }
 
+/** The draw of a held mastery move is not the weapon's own. */
+function chargingMove(p: Player) {
+  const h = p.deck[p.active];
+  const { charge } = techniques[h.weapons[h.weapon]];
+  return !!charge && !!h.techniques?.[h.weapon] && !h.rest?.[h.weapon] && !!(p.held & 128) && h.draw > 0;
+}
+/** Take the buttons away from the ordinary trigger while a mastery move has the weapon. */
+function movesFirst(s: Snapshot, p: Player) {
+  const h = p.deck[p.active],
+    weapon = h.weapons[h.weapon];
+  if (!h.techniques?.[h.weapon]) return (frame: Input) => frame;
+  const { cooldown, charge, busy = 0 } = techniques[weapon];
+  let rest = h.rest?.[h.weapon] ?? 0,
+    held = !!(p.held & 128),
+    hands = 0;
+  const away =
+    (weapon === WeaponId.Hammer || weapon === WeaponId.RocketLauncher) &&
+    s.projectiles.some((v) => v.owner === p.id && v.technique === weapon);
+  return (frame: Input): Input => {
+    const pressed = !!frame.technique;
+    const ready = !rest && !away;
+    const running = away || rest > cooldown * 30 - busy;
+    if (ready && (charge ? held && !pressed : pressed && !held)) {
+      rest = cooldown * 30;
+      hands = 8;
+    } else if (rest) rest--;
+    const taken = running || hands > 0 || (pressed && (!held || (!!charge && ready)));
+    held = pressed;
+    if (hands) hands--;
+    return taken ? { ...frame, fire: false, alt: false, reload: false } : frame;
+  };
+}
+
 function predictTrigger(
+  s: Snapshot,
   p: Player,
   queue: readonly Input[],
   data: PrivateState | undefined,
@@ -91,7 +126,7 @@ function predictTrigger(
   const h = p.deck[p.active],
     weapon = h.weapons[h.weapon];
   const chamber: Chamber = {
-    draw: h.draw,
+    draw: chargingMove(p) ? 0 : h.draw,
     fire: h.fire,
     reload: h.reload,
     reloadBonus: (data?.stats.reload ?? 0) + (data?.weaponReload?.[h.weapon] ?? 0),
@@ -102,7 +137,8 @@ function predictTrigger(
   };
   const speed = data?.stats.speed ?? 0;
   let event: Trigger | undefined;
-  for (const cmd of queue) event = advance(chamber, cmd, p, weapon, speed);
+  const ordinary = movesFirst(s, p);
+  for (const cmd of queue) event = advance(chamber, ordinary(cmd), p, weapon, speed);
   return event;
 }
 
@@ -140,7 +176,7 @@ export class TriggerQueue {
     }
     if (s.phase === 'fortress' && input.interact && !(p.held & 16)) return;
     this.frames.push(input);
-    const trigger = predictTrigger(p, this.frames, data, this.remote);
+    const trigger = predictTrigger(s, p, this.frames, data, this.remote);
     if (trigger?.kind === 'shot') {
       this.launches.push(trigger);
       if (this.launches.length > 45) this.launches.shift();
@@ -150,6 +186,7 @@ export class TriggerQueue {
   /** Match the exact input or a near neighbour if the server held a frame
    * while a packet was late. Each prediction can satisfy only one receipt. */
   consume(shot: Shot) {
+    if (shot.technique) return false;
     const tolerance = Math.min(2, Math.floor(shot.interval / 2));
     const i = this.launches.findIndex(
       (l) => l.seq === shot.seq && l.weapon === shot.weapon && l.alt === shot.alt,

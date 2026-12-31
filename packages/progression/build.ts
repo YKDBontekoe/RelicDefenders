@@ -1,6 +1,14 @@
 import { economy } from './economy';
 import { curseStats } from './curses';
-import { bonusValue, classes, CoreBonusId, novaGrade, perfectQuality, type FittedTwist } from '../content';
+import {
+  bonusValue,
+  classes,
+  CoreBonusId,
+  novaGrade,
+  perfectQuality,
+  techniqueRank,
+  type FittedTwist,
+} from '../content';
 import type { HeroBuild, Mobility, Stats, Tool } from '../sim/types';
 import { addStats, availableAppearance, fits, gearFinish, petGear, petSkills, sets, RoomId } from './catalog';
 import { bagSpace, bindEquipped, findById, itemStats, requireRule, resolvedElement } from './loot';
@@ -99,7 +107,12 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
     const gear = p.items.find((item) => item.id === h.gear[slot]);
     if (type === 'weapon') id = gear?.weapon ?? classes[h.classId].weapons[slot];
     const part: Tool = { id, stats: power };
-    if (type === 'weapon') power.damage = proficiency(p.weapons[id]) * 0.5;
+    if (type === 'weapon') {
+      const level = proficiency(p.weapons[id]);
+      power.damage = level * 0.5;
+      const rank = techniqueRank(level);
+      if (rank) part.technique = rank;
+    }
     if (type === 'defense') {
       power.towerDamage = proficiency(p.defenses[id]) * 0.5;
       const core = fittedCore(p, id);

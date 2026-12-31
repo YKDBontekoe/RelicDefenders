@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { levels, masteryProgress, progressGains } from '../apps/client/ui/results/progress';
+import { levels, masteryProgress, newMoves, progressGains } from '../apps/client/ui/results/progress';
 import { applyReward, masteryRequired, proficiencyXP, runeXP, xpRequired } from '../packages/progression';
 import { fixture, reward } from './progress.fixture';
 
@@ -33,6 +33,20 @@ void test('Results animate level crossings and report only trained tools and soc
   assert.deepEqual(runes[0].progress.at(1), { level: 2, xp: 57, goal: 120 });
   assert.deepEqual(companions[0].progress.at(1), { level: 1, xp: 25, goal: 2900 });
   assert.equal(companions[0].progress.earned, 625);
+});
+
+void test('Results announce a mastery move once when it is learned and once when it is mastered', () => {
+  const { p } = fixture();
+  const prior = structuredClone(p);
+  const at = (from: number, to: number) => {
+    prior.weapons[3] = proficiencyXP(from);
+    p.weapons[3] = proficiencyXP(to);
+    return newMoves(prior, p);
+  };
+  assert.deepEqual(at(8, 9), []);
+  assert.deepEqual(at(9, 11), [{ weapon: 3, rank: 1 }]);
+  assert.deepEqual(at(11, 24), []);
+  assert.deepEqual(at(4, 26), [{ weapon: 3, rank: 2 }]);
 });
 
 void test('A capped hero credits the remainder to mastery and capped tracks never advance past maximum', () => {

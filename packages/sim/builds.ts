@@ -59,6 +59,8 @@ export interface Tool {
   stats?: Stats;
   skin?: number;
   finish?: GearFinish;
+  /** Mastery move of a weapon. Omitted while it is locked. */
+  technique?: 1 | 2;
   /** Behavior twist fitted to a defense. */
   twist?: FittedTwist;
 }

@@ -49,13 +49,22 @@ import { setBuild, rotate } from './building';
 import { cancel, ping, down, press, transitionMenu } from './dispatch';
 function keyFor(code: string): Binding | undefined {
   const bindings = settings.peek().bindings;
-  const key = (Object.keys(bindings) as Binding[]).find((k) => bindings[k] === code);
-  if (key) return key;
+  const placing = building.peek() || !!decor.peek();
+  const matches = (Object.keys(bindings) as Binding[]).filter((k) => bindings[k] === code);
+  // Only grid snapping and mastery moves may share a key.
+  if (matches.length) return matches.find((k) => k === (placing ? 'snap' : 'technique')) ?? matches[0];
   if (code === 'Mouse3') return 'dodge';
   if (code === 'Mouse4') return 'aim';
   if (code === 'KeyN') return undefined;
   if (/^Numpad[1-4]$/.test(code)) return heroKeys[+code.slice(-1) - 1];
   return undefined;
+}
+/** Placement can start while a shared key is down, so release everything the key could have pressed. */
+function letGo(code: string) {
+  const { bindings } = settings.peek();
+  for (const k of [...holds]) if (bindings[k] === code) holds.delete(k);
+  const key = keyFor(code);
+  if (key) holds.delete(key);
 }
 function listen(code: string) {
   const key = listening.peek();
@@ -130,8 +139,7 @@ export function setupControls() {
     press(key);
   });
   window.addEventListener('keyup', (e) => {
-    const key = keyFor(e.code);
-    if (key) holds.delete(key);
+    letGo(e.code);
   });
   effect(() => {
     const focus = visit.value || pocket.value?.talkingTo != null;
@@ -250,8 +258,7 @@ function setupMouse() {
   window.addEventListener('mouseup', (e) => {
     if (touchUI.peek()) return;
     device.dragging = false;
-    const b = keyFor('Mouse' + e.button);
-    if (b) holds.delete(b);
+    letGo('Mouse' + e.button);
     finishStroke();
   });
   window.addEventListener('mousemove', (e) => {
