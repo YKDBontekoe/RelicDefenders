@@ -11,10 +11,10 @@ interface Rank {
 // The first playable difficulty is Normal. Scale the marching troops, leaving
 // bosses, their phase thresholds and their guaranteed loot untouched.
 const ranks: readonly Rank[] = [
-  { count: 3, health: 0.43, damage: 0.42, pressure: 1, packBonus: 0 },
-  { count: 3.55, health: 0.56, damage: 0.51, pressure: 1.36, packBonus: 1 },
-  { count: 4.2, health: 0.71, damage: 0.61, pressure: 1.89, packBonus: 2 },
-  { count: 4.9, health: 0.9, damage: 0.72, pressure: 2.52, packBonus: 3 },
+  { count: 3, health: 0.5, damage: 0.48, pressure: 1, packBonus: 0 },
+  { count: 3.55, health: 0.74, damage: 0.62, pressure: 1.36, packBonus: 2 },
+  { count: 4.2, health: 0.94, damage: 0.73, pressure: 1.89, packBonus: 3 },
+  { count: 4.9, health: 1.07, damage: 0.8, pressure: 2.52, packBonus: 4 },
   { count: 5.75, health: 1.14, damage: 0.83, pressure: 3.38, packBonus: 4 },
   { count: 6.5, health: 1.4, damage: 0.94, pressure: 4.35, packBonus: 4 },
   { count: 7.5, health: 1.7, damage: 1.05, pressure: 5, packBonus: 5 },
