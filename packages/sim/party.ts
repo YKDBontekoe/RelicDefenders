@@ -3,7 +3,8 @@ import { clearPrompt } from './cues';
 import { memberTimers, tickMember } from './timers';
 import { BoonId, boonRules } from '../content/boons';
 import { ClassId, ModifierId } from '../content/ids';
-import { abilities, classes, defenses, pets, twists, weapons } from '../content';
+import { abilities, classes, defenses, formOf, formStage, pets, twists, weapons } from '../content';
+import { petReactions } from './reactions';
 import {
   at,
   type Arena,
@@ -42,6 +43,12 @@ export function initialMana(a: Arena, build: HeroBuild) {
       bonus(build.stats ?? {}, 'mana'),
   );
 }
+/** An evolved companion must be grown and know its form. */
+function validPet(pet: HeroBuild['pet']) {
+  if (!pet) return true;
+  if (!pets[pet.id]) return false;
+  return pet.form === undefined || (pet.stage >= formStage && !!formOf(pet.id, pet.form));
+}
 function normalize(a: Arena, incoming: HeroBuild[]) {
   if (!incoming.length || incoming.length > 4) throw Error('Select between one and four heroes.');
   if (new Set(incoming.map((h) => h.id)).size !== incoming.length)
@@ -60,7 +67,7 @@ function normalize(a: Arena, incoming: HeroBuild[]) {
       h.weapons.some((w) => !weapons[w.id]) ||
       h.defenses.some((t) => !defenses[t.id] || (t.twist && twists[t.twist.id]?.defense !== t.id)) ||
       h.abilities.some((t) => abilities[t.id]?.ultimate !== false) ||
-      (h.pet && !pets[h.pet.id]) ||
+      !validPet(h.pet) ||
       !abilities[h.ultimate.id]?.ultimate
     )
       throw Error('Invalid loadout.');
@@ -136,6 +143,7 @@ function publicHero(h: HeroBuild): Hero {
     stage: h.pet?.stage ?? 0,
     rare: !!h.pet?.rare,
     accessory: h.pet?.accessory ?? 0,
+    ...(h.pet?.form !== undefined && { form: h.pet.form }),
     hp: maxHp,
     maxHp,
     resource: 70,
@@ -244,6 +252,8 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
     coreMisses: 0,
     sealing: 0,
     wireAt: 0,
+    petReady: 0,
+    petCasts: 0,
     charged: [0, 0, 0],
     budgetTick: -1,
     earned: false,
@@ -262,6 +272,7 @@ export function updateDeck(a: Arena, m: Member, incoming: HeroBuild[]) {
   if (!a.training && (a.world.phase !== 'postmatch' || !inPlay(m))) return;
   const previous = active(m);
   const deck = normalize(a, incoming);
+  petReactions.recall(a, m);
   m.build = deck;
   m.data.bonuses = synergies(deck);
   m.view.deck = deck.map(publicHero);
@@ -305,6 +316,7 @@ export function changeHero(a: Arena, m: Member, slot: number) {
   const hero = active(m);
   hero.block = false;
   hero.draw = 0;
+  petReactions.recall(a, m);
   p.active = slot;
   delete p.traversal;
   p.swap = a.inBattle ? 30 * HZ : 0;
@@ -466,11 +478,12 @@ export function hurt(a: Arena, m: Member, damage: number, origin: Point) {
     damage = reduced;
   }
   damage = Math.round(damage);
-  if (!damage) return;
+  if (!damage || petReactions.guard(a, m, damage)) return;
   m.waveHurt = true;
   h.hp = Math.max(0, h.hp - damage);
   m.hit = 90;
   a.fx('spark', at(p, 1.1), 0.54, 10, { hostile: true, owner: p.id, amount: damage });
+  if (h.hp > 0) petReactions.hurt(a, m, origin);
   if (h.hp === 0) {
     if (hasBoon(m, BoonId.SecondWind) && !m.risen) {
       m.risen = true;
@@ -479,6 +492,7 @@ export function hurt(a: Arena, m: Member, damage: number, origin: Point) {
       empower(m, m, boonRules.wind * HZ);
       return;
     }
+    if (petReactions.fall(a, m)) return;
     p.state = 'down';
     p.timer = 20 * HZ;
     p.revive = 0;
@@ -527,6 +541,8 @@ export function processRecovery(a: Arena, m: Member) {
  * solo recovery. Preserve accumulated Ultimate charge and ability cooldowns.
  */
 export function resetHeroes(a: Arena, m: Member) {
+  petReactions.recall(a, m);
+  m.petReady = 0;
   if (!alive(m)) revive(a, m, undefined, true);
   for (const h of m.view.deck) {
     h.hp = h.maxHp;

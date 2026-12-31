@@ -12,6 +12,7 @@ import { checkDefenseUpgrades } from './hud/defenseUpgrades';
 import { checkRoomUpgrades } from './hud/roomUpgrades';
 import { checkRankings } from './hud/rankings';
 import { checkCores } from './hud/cores';
+import { checkCompanions } from './hud/companions';
 import { checkPlaytime } from './hud/playtime';
 import { checkBoons } from './hud/boons';
 import { checkJourney } from './hud/journey';
@@ -360,6 +361,7 @@ try {
       '--rooms': checkRoomUpgrades,
       '--rankings': checkRankings,
       '--cores': checkCores,
+      '--companions': checkCompanions,
       '--playtime': checkPlaytime,
       '--boons': checkBoons,
       '--journey': checkJourney,

@@ -140,6 +140,7 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
   const pet = p.pets.find((x) => x.id === h.pet);
   if (pet) {
     result.pet = { id: pet.kind, stage: pet.stage, rare: pet.rare, accessory: pet.accessory };
+    if (pet.form !== undefined) result.pet.form = pet.form;
     addStats(
       stats,
       { petDamage: pet.stage * 8 },
@@ -177,7 +178,13 @@ export function inspection(p: Profile): Inspection {
     ),
     pets: p.pets
       .filter((pet) => !p.deck.some((id) => p.heroes.find((h) => h.id === id)?.pet === pet.id))
-      .map(({ kind, stage, rare, accessory }) => ({ kind, stage, rare, accessory })),
+      .map(({ kind, stage, rare, accessory, form }) => ({
+        kind,
+        stage,
+        rare,
+        accessory,
+        ...(form !== undefined && { form }),
+      })),
     display: p.heroes.filter((h) => !p.deck.includes(h.id)).map((h) => buildHero(p, h)),
   };
 }

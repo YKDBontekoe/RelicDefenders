@@ -27,6 +27,8 @@ import { palette, lightning, infuse } from './elemental';
 import { sin, cos, clamp, min, PI, TAU, type V, sides } from './sculpt';
 import { contactAt, displace, rangeStroke, boundary } from './surface-response';
 import { out, noise, polar, glow } from './combat-motion';
+import { formTones } from '../companions/companion-tones';
+import { drawGrove } from './companion-posts';
 import type { CombatBudget } from './combat-budget';
 import type { Effect } from '../../../../packages/sim/types';
 
@@ -181,6 +183,10 @@ const mimic: Spell = (pass, f, k, _view, anchor) => {
 };
 
 const stag: Spell = (pass, f, k, view, anchor) => {
+  if (f.kind === 'soak') {
+    drawGrove(pass, base(pass, f), f.radius, f.id, (pass.tick - f.start) / 30, strength(pass, k));
+    return;
+  }
   const p = mouth(pass, f, anchor),
     t = phase(pass, k),
     a = strength(pass, k);
@@ -333,5 +339,22 @@ export const commandEffect: Spell = (pass, f, k, view, owner) => {
     if (!player?.connected || player.active !== f.casterSlot || player.deck[player.active]?.pet !== f.pet)
       return;
   }
+  const player = f.kind === 'summon' ? view.snapshot.players.find((p) => p.id === f.owner) : undefined;
+  if (player?.petPost?.start === f.start) {
+    depart(pass, f, k, anchor);
+    return;
+  }
   handler?.(pass, f, k, view, anchor);
+};
+/** A companion that leaves for its spot springs off in a swirl of its own color. */
+const depart = (pass: CombatBudget, f: Effect, k: number, anchor?: Parameters<Spell>[4]) => {
+  const p = anchor?.pet ?? center(pass, f),
+    t = phase(pass, k),
+    a = strength(pass, k);
+  const color = formTones[f.pet!][1][3];
+  for (let i = 0; i < 6; i++) {
+    const q = polar(pass, p, (i * TAU) / 6 + t * 3, 0.3 + 0.7 * out(t * 2), 0.2 + 0.6 * t);
+    pass.put(eddy, pass.pose(...q, t * 4 + i, 0.6, 0, 0.36), color, a * (1 - 0.6 * t));
+  }
+  glow(pass, p, 0.9, color, a * (1 - t));
 };

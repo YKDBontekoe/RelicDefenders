@@ -11,7 +11,7 @@ import {
   skillPoints,
   styleReward,
 } from '../../../../packages/progression';
-import { classes, defenses, elements, pets, weapons } from '../../../../packages/content';
+import { classes, defenses, elements, companionOf, weapons } from '../../../../packages/content';
 import { settings } from '../../settings';
 import { go, me } from '../../store';
 import { Art, Bar, Button, fmt } from '../common';
@@ -220,7 +220,13 @@ export function Progression({ s, p, prior, xp, animate }: ProgressProps) {
         <>
           <h3>Companions &amp; runes</h3>
           {gains.companions.map(({ id, kind, progress }) => (
-            <Track key={id} kind="pet" name={pets[kind].name} progress={progress} fraction={fraction}>
+            <Track
+              key={id}
+              kind="pet"
+              name={companionOf(kind, p.pets.find((v) => v.id === id)?.form).name}
+              progress={progress}
+              fraction={fraction}
+            >
               <Art sheet="pets" n={kind} />
             </Track>
           ))}

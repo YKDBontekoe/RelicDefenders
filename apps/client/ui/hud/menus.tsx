@@ -1,5 +1,5 @@
 import { party, me, snap, back, go, ask } from '../../store';
-import { battlefield, modes, difficultyName, abilities, pets } from '../../../../packages/content';
+import { battlefield, modes, difficultyName, abilities, companionOf } from '../../../../packages/content';
 import { ModeId } from '../../../../packages/content/ids';
 import { Button, Art, IconButton, Panel } from '../common';
 import { vote, leave } from '../../net';
@@ -61,7 +61,7 @@ export function CommandWheel({ player, match }: { player: Player; match: Snapsho
     'Plan your route',
     player.deck.length > 1 ? 'Switch to ' + next.name : 'One hero in deck',
     abilities[hero.ultimate].name,
-    pets[hero.pet]?.name ?? 'No companion equipped',
+    companionOf(hero.pet, hero.form)?.name ?? 'No companion equipped',
     'Manage your group',
     'Game preferences',
   ];

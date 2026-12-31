@@ -8,6 +8,7 @@ import { type Companion, B, coat } from './companion-kit';
 import { type PetPose, companionMotion } from './companion-motion';
 export type { PetPose } from './companion-motion';
 import { body, face } from './companion-beasts';
+import { dressForm } from './companion-forms';
 import { wings, bird, spirit } from './companion-fliers';
 import { golem, slime, mimic, beetle } from './companion-constructs';
 export type { Companion } from './companion-kit';
@@ -30,6 +31,7 @@ export function petModel(s: Sculpt, spec: Companion) {
     face(s, p, acc);
     if (i === CompanionId.BabyDragon) wings(s, p);
   }
+  dressForm(s, p, spec.form, acc);
 }
 /** Keep the lowest support point on the ground through the stance phase.
  * A hoof has a flat sole while rounded paw pads sit just below the toes. */
@@ -154,7 +156,8 @@ export function drawPet(
     }
   }
   const detail = pose.detail ?? (e.low ? 0 : 1);
-  const key = 'pet/' + id + '/' + age + '/' + Number(rare) + '/' + (spec.accessory ?? 0);
+  const key =
+    'pet/' + id + '/' + age + '/' + Number(rare) + '/' + (spec.accessory ?? 0) + '/' + (spec.form ?? '');
   stage.draw(key, (s) => petModel(s, spec), root, 0xffffff, 1, 'opaque', joints, detail);
   const shadow = pose.floor ?? point;
   contact(

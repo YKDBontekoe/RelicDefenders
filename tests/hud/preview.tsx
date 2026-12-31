@@ -9,6 +9,7 @@ import { World } from '../../apps/client/ui/world';
 import { Codex } from '../../apps/client/ui/journal';
 import { Rankings } from '../../apps/client/ui/rankings';
 import { Cores } from '../../apps/client/ui/cores';
+import { Pets } from '../../apps/client/ui/buildsCompanions';
 import { Playtime } from '../../apps/client/ui/playtime';
 import { Account } from '../../apps/client/ui/account';
 import { initializeCollection } from '../../apps/client/preferences';
@@ -72,6 +73,7 @@ function App() {
   if (page.value === 'rankings') return <Rankings />;
   if (page.value === 'playtime') return <Playtime />;
   if (page.value === 'cores') return <Cores />;
+  if (page.value === 'pets') return <Pets />;
   if (page.value === 'account') return <Account />;
   if (page.value === 'world') return <World />;
   if (page.value === 'inventory')
@@ -137,6 +139,7 @@ type Panel =
   | 'rankings'
   | 'playtime'
   | 'cores'
+  | 'pets'
   | 'account'
   | 'play'
   | 'build'

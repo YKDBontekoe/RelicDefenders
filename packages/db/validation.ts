@@ -25,7 +25,7 @@ import {
   weaponSkins,
   weather,
 } from '../progression/catalog';
-import { classes, maps, weapons, pets, abilities, defenses, coreRolls } from '../content';
+import { classes, maps, weapons, pets, abilities, defenses, coreRolls, FormId } from '../content';
 import { categories, seals } from '../progression/merchant';
 import { skillTree } from '../progression/skills';
 import { z } from 'zod';
@@ -256,6 +256,14 @@ const actions = {
       ...kind('petSkill'),
       pet: id,
       skills: z.array(integer(petSkills.length - 1)).max(5),
+    }),
+  },
+  petForm: {
+    station: 'portable',
+    schema: z.strictObject({
+      ...kind('petForm'),
+      pet: id,
+      form: z.union([z.literal(FormId.Partner), z.literal(FormId.Ranger)]),
     }),
   },
   petGear: {

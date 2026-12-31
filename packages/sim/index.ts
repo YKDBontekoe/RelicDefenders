@@ -9,6 +9,7 @@ import { runDefenses, upgradePreview } from './defenses';
 import { tickMap, tickZones } from './encounters';
 import { enqueue, readInput } from './input';
 import { confirmedBody } from './catchup';
+import { recallPet, tickPets } from './companions';
 import { collectCore } from './cores';
 import { canTalk } from './interactions';
 import { advanceLifts } from './lifts';
@@ -128,6 +129,7 @@ export class Mission {
       m = a.members.get(id);
     if (!m) return;
     if (a.world.phase === 'prep' || a.inBattle) settle(a, m, 'leave');
+    recallPet(a, m);
     a.members.delete(id);
     m.view.state = 'extracted';
     if (!a.training) a.departed.add(id);
@@ -206,6 +208,7 @@ export class Mission {
         tickMap(a);
       }
       stage(a, 'towers', runDefenses);
+      tickPets(a);
       stage(a, 'projectiles', projectiles);
       stage(a, 'ai', runEnemies);
       for (const m of a.members.values())

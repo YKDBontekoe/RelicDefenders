@@ -1,11 +1,12 @@
-import { type CatalogTable, ClassId, AbilityId, CompanionId, EnemyId } from '../content/ids';
-import { abilities, BoonId, boonRules, pets } from '../content';
+import { type CatalogTable, ClassId, AbilityId, CompanionId } from '../content/ids';
+import { abilities, BoonId, boonRules, companionOf, FormId } from '../content';
+import { attract, provoke, reveal } from './crowd';
+import { dispatchPet, petOnCast } from './companions';
 import type { Point } from '../content/layout';
 import {
   type Arena,
   type Member,
   type Attack,
-  type Structure,
   type EnemyState,
   at,
   active,
@@ -17,39 +18,11 @@ import {
   hasBoon,
   inPlay,
 } from './arena';
-import { area, areaRadius, chain, controlWindow, creditControl, hit, ignite, originAttack } from './damage';
+import { area, areaRadius, chain, hit, ignite, originAttack } from './damage';
 import { accelerate, charge, empower, fortify, grantResource, heal, mend, revive } from './party';
 import { direction, HZ, plus, slideBody } from './move';
 import { aimPoint, shoot } from './weapons';
 
-/**
- * Pull an eligible ground enemy partway toward a point when the path is clear. Bosses, flying
- * targets and training dummies ignore the displacement.
- */
-export function attract(a: Arena, e: EnemyState, dest: Point, fraction = 0.6) {
-  if (e.view.boss >= 0 || e.view.flying || e.view.kind === EnemyId.TrainingDummy) return;
-  const to = {
-    x: e.view.x + (dest.x - e.view.x) * fraction,
-    y: e.view.y,
-    z: e.view.z + (dest.z - e.view.z) * fraction,
-  };
-  if (!a.physics.clear(at(e.view, 0.7), at(to, 0.7))) return;
-  a.nav.displace(e.view, to.x, to.z);
-  e.pulls = 25;
-}
-/** Taunt for the given ticks and credit extra control time. The same lure can only extend a taunt. */
-export function provoke(a: Arena, enemy: EnemyState, lure: Member | Structure, ticks: number) {
-  const previous = controlWindow(enemy);
-  if (enemy.lure === lure) ticks = Math.max(enemy.taunt, ticks);
-  enemy.lure = lure;
-  enemy.taunt = ticks;
-  creditControl(a, lure, enemy, previous);
-}
-/** Clear concealment immediately and replace the reveal countdown with the supplied tick count. */
-export function reveal(e: EnemyState, ticks: number) {
-  e.reveal = ticks;
-  e.view.hidden = false;
-}
 function line(a: Arena, attack: Attack, range: number, width: number, damage: number) {
   const p = attack.owner.view,
     dir = direction(p.yaw);
@@ -120,7 +93,7 @@ function pet(a: Arena, m: Member) {
   if (!tool) return 'Equip a companion first.';
   const p = m.view,
     h = active(m);
-  const spec = pets[tool.id];
+  const spec = companionOf(tool.id, tool.form);
   if (!spec) return 'Unknown companion.';
   const attack = originAttack(m, 'pet', tool, spec.element, at(p, 1.3));
   const stats = attack.stats;
@@ -145,6 +118,10 @@ function pet(a: Arena, m: Member) {
     true,
   );
   attack.cast = command.id;
+  if (tool.form === FormId.Ranger) {
+    dispatchPet(a, m, target, command.id, attack);
+    return null;
+  }
   companions[tool.id]({ a, m, p, attack, power, target, pack, time, stats, command });
   return null;
 }
@@ -251,8 +228,8 @@ const companions: CatalogTable<typeof CompanionId, PetCommandHandler> = {
 const CastSlot = { Ultimate: 4, Companion: 5 } as const;
 function unavailable(m: Member, slot: number) {
   const h = active(m);
-  if (!alive(m) && !(slot === CastSlot.Companion && h.pet === CompanionId.Phoenix && m.view.state === 'down'))
-    return 'Recover before casting.';
+  const rises = slot === CastSlot.Companion && h.pet === CompanionId.Phoenix && h.form !== FormId.Ranger;
+  if (!alive(m) && !(rises && m.view.state === 'down')) return 'Recover before casting.';
   if (h.cooldowns[slot] > 0) return 'Recharging.';
   return null;
 }
@@ -286,6 +263,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
     if (h.classId === ClassId.Arcanist) grantResource(m, 7);
   }
   casts[tool.id](prepareCast(a, m, attack, skill, tool.id, ult));
+  if (!ult) petOnCast(a, m, slot, cost);
   // Reward the next shot, not the cast that triggered it.
   if (hasBoon(m, BoonId.BattleRhythm)) {
     h.ammo[h.weapon] = h.capacity[h.weapon];

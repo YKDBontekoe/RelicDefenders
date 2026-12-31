@@ -1,6 +1,7 @@
 import { AccessoryId } from '../../../../packages/progression/catalog';
 import { CompanionId } from '../../../../packages/content/ids';
 import type { DisplayHero } from '../core/api';
+import { formTones } from './companion-tones';
 import {
   type V,
   type Material,
@@ -54,6 +55,8 @@ export type Coat = {
   age: number;
   id: number;
   rare: boolean;
+  /** Its form's outfit takes the place of the plain mature trim. */
+  formed: boolean;
 };
 /** The lid edges and clockwork shutters meet at this height in bind space.
  * Heights follow content order, including the offset of the head group. */
@@ -98,12 +101,14 @@ const fourLegged: readonly number[] = [
   CompanionId.EmberLynx,
 ];
 export const quadruped = (id: number) => fourLegged.includes(id);
-export function coat({ kind, stage = 0, rare = false }: Companion): Coat {
-  const [main, dark, light, accent, eye] = colors[kind] ?? colors[0];
+export function coat({ kind, stage = 0, rare = false, form }: Companion): Coat {
+  const [main, dark, light, accent, eye] =
+    (form === undefined ? undefined : formTones[kind]?.[form]) ?? colors[kind] ?? colors[0];
   return {
     id: kind,
     age: stage,
     rare,
+    formed: form !== undefined,
     main: rare ? blend(0xf4f8ff, rareTones[kind] ?? main, 0.351) : main,
     dark: rare ? blend(0x132344, rareTones[kind] ?? dark, 0.407) : dark,
     light: rare ? 0xffddb5 : light,
@@ -224,9 +229,11 @@ export function accessory(s: Sculpt, id: number, p: Coat, y: number, z: number, 
         s.box([0, 0.057, 0], [0.427, 0.046, 0.468], tint(color, 1.26), Mat.Cloth, 0.019);
         if (s.detail) s.box([0, 0.026, 0], [0.438, 0.007, 0.474], brass, Mat.Brass);
       } else {
-        s.hoop([0, 0.021, 0], 0.192, 0.046, color, Mat.Cloth, 20);
-        s.hoop([0, 0.059, 0], 0.198, 0.032, tint(color, 1.28), Mat.Cloth, 20);
-        if (s.detail) s.hoop([0, 0.028, 0], 0.239, 0.0045, brass, Mat.Brass, 20, 3);
+        const n = [10, 13, 20][s.detail] ?? 20,
+          round = [4, 4, 6][s.detail] ?? 6;
+        s.hoop([0, 0.021, 0], 0.192, 0.046, color, Mat.Cloth, n, round);
+        s.hoop([0, 0.059, 0], 0.198, 0.032, tint(color, 1.28), Mat.Cloth, n, round);
+        if (s.detail) s.hoop([0, 0.028, 0], 0.239, 0.0045, brass, Mat.Brass, n, 3);
       }
       if (s.detail) {
         s.crystal([0, 0.019, 0.241], 0.035, 0.096, brass, Mat.Brass, 4);
@@ -277,7 +284,15 @@ export function accessory(s: Sculpt, id: number, p: Coat, y: number, z: number, 
     s.group(
       T(0, y + (p.id === CompanionId.Mimic ? 0.167 : 0.141), z + 0.008, 0, -0.478, 0, r / 0.236),
       () => {
-        s.hoop([0, -0.024, 0], 0.228, 0.028, 0x532e29, Mat.Cloth);
+        s.hoop(
+          [0, -0.024, 0],
+          0.228,
+          0.028,
+          0x532e29,
+          Mat.Cloth,
+          s.detail > 1 ? 16 : 13,
+          s.detail > 1 ? 6 : 4,
+        );
         for (const d of sides)
           s.group(T(0.089 * d, -0.019, 0.211, 0.272 * d, PI / 2), () => {
             s.cylinder(O, 0.092, 0.057, iron, Mat.Metal, 14);
