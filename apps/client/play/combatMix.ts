@@ -113,6 +113,21 @@ function destructionSound(fx: Effect, gain: number, pan: number): SoundEvent {
   const sample = (fx.element > ElementId.Fire && elements[fx.element]) || 'blast';
   return { sample, gain, pan, rate: fx.radius < 3 ? 1.19 : 0.97, priority: 1 };
 }
+/** Every ability has its own recording. Companions and lightning bolts share the elemental ones. */
+function castSound(listener: Player, fx: Effect): SoundEvent {
+  const { volume, pan } = spatial(listener, fx);
+  const local = fx.kind === 'summon' && fx.owner === listener.id;
+  const ability = fx.kind === 'bolt' ? undefined : (fx.ability ?? fx.ultimate);
+  const recording = ability == null ? undefined : 'ability' + ability;
+  return {
+    sample: fx.kind === 'bolt' ? 'lightning' : (elements[fx.element] ?? 'orb'),
+    recording,
+    gain: local ? 0.76 : 0.43 * volume,
+    pan,
+    rate: recording ? 1 : local ? 0.89 : 1.04,
+    priority: local ? 2 : 0,
+  };
+}
 export function contactMix(
   listener: Player,
   effects: readonly Effect[],
@@ -125,13 +140,8 @@ export function contactMix(
   for (const fx of effects) {
     if (fx.id <= after || tick - fx.start > 6 || fx.start > tick) continue;
     if (spellCast(fx)) {
-      const { volume, pan } = spatial(listener, fx);
-      const local = fx.kind === 'summon' && fx.owner === listener.id;
-      const gain = local ? 0.76 : 0.43 * volume;
-      if (gain > 0.035 && gain > (cast?.gain ?? 0)) {
-        const sample = fx.kind === 'bolt' ? 'lightning' : (elements[fx.element] ?? 'orb');
-        cast = { sample, gain, pan, rate: local ? 0.89 : 1.04, priority: local ? 2 : 0 };
-      }
+      const sound = castSound(listener, fx);
+      if (sound.gain > 0.035 && sound.gain > (cast?.gain ?? 0)) cast = sound;
       continue;
     }
     if (fx.kind === 'explosion') {
@@ -180,7 +190,9 @@ export function contactMix(
   // version of a given texture so identical layers cannot add up.
   for (const event of [cast, blast]) {
     if (!event) continue;
-    const index = out.findIndex((sound) => sound.sample === event.sample);
+    const index = out.findIndex(
+      (sound) => sound.sample === event.sample && sound.recording === event.recording,
+    );
     if (index < 0) out.push(event);
     else if (out[index].gain < event.gain) out[index] = event;
   }
