@@ -160,7 +160,17 @@ type Motion = {
   release: number;
   hit: number;
 };
-const tracked = new WeakMap<Director, Map<number, Motion>>();
+// Clear out motions of enemies that left once the cache outgrows a usual wave.
+// Never drop one still on the field, or it restarts its stride on every frame.
+const crowdSize = 520,
+  retired = 0.6;
+const tracked = new WeakMap<Director, { motions: Map<number, Motion>; swept: number }>();
+function retire(cache: { motions: Map<number, Motion>; swept: number }, now: number) {
+  if (cache.motions.size <= crowdSize || Math.abs(now - cache.swept) < retired) return;
+  cache.swept = now;
+  for (const [id, motion] of cache.motions)
+    if (Math.abs(now - motion.time) > retired) cache.motions.delete(id);
+}
 function track(
   camera: Director,
   m: Enemy,
@@ -173,10 +183,10 @@ function track(
   const idle = options.inspect || m.kind === EnemyId.TrainingDummy;
   let cache = tracked.get(camera);
   if (!cache) {
-    cache = new Map();
+    cache = { motions: new Map(), swept: e.time };
     tracked.set(camera, cache);
   }
-  let s = cache.get(m.id);
+  let s = cache.motions.get(m.id);
   if (!s || s.time > e.time || e.time - s.time > 0.55 || idle) {
     s = {
       time: e.time,
@@ -196,10 +206,8 @@ function track(
       hit: 0,
     };
     if (!idle) {
-      if (cache.size > 520)
-        for (const [id, motion] of cache) if (e.time - motion.time > 0.6) cache.delete(id);
-      if (cache.size > 520) cache.delete(cache.keys().next().value!);
-      cache.set(m.id, s);
+      retire(cache, e.time);
+      cache.motions.set(m.id, s);
     }
   }
   const dt = e.still ? e.dt : max(0, e.time - s.time);
