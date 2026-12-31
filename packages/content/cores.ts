@@ -61,10 +61,10 @@ export const coreRules = {
   /** Charge for a rift hunter that falls near the core, whoever defeats it, by difficulty. */
   hunterCharge: [1, 1.1, 2, 1.8, 1.6, 1.5],
   /** Extra health of a rift hunter per grade, by difficulty. */
-  hunterHealth: [4, 2.9, 2.1, 1.5, 1.25, 0.15],
+  hunterHealth: [3.4, 1.7, 1.5, 1.2, 1.25, 0.15],
   /** Extra damage an elite deals to the defense that holds the core, per grade, by difficulty. Troops
    * are weaker on the lower difficulties, so their hunters make up for it. */
-  fury: [2.2, 1.7, 1.4, 1, 0.7, 0.2],
+  fury: [1.9, 1.1, 1.1, 0.85, 0.7, 0.2],
 } as const;
 
 /** A core rule for one difficulty. Rifts beyond Apocalypse use its value. */
