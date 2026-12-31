@@ -47,6 +47,10 @@ A mission can now drop a [defense core](Simulation.md#defense-cores). Compared w
 
 Every rank now sends [more troops](Balance.md#bigger-waves) in larger packs. The same 21 mission, Campaign and Indoor siege traces as in the first denser waves changed, because their forecasts and counts differ. No combat, class, enemy or progression trace moved. The protocol 8, protocol 9 and effects lists record new digests for those 21.
 
+## Protocol 10 Expedition journey
+
+Expeditions now send a [journey](Replication.md#protocol-10-expedition-journey) in place of two route fields that every mode carried empty. The test puts those empty fields back before hashing. With that projection every earlier digest still matches except the Expedition opening, whose digest is recorded anew. No other mode changed a frame.
+
 ## Inspecting a difference
 
 The [digest list](../tests/golden.hashes.json) starts at revision `445bb96`. Each scenario streams JSON arrays followed by a newline into SHA-256. Serialize in the original order, before the next step can mutate a view. Changing field order can change a digest even if the numeric values are equal.

@@ -70,7 +70,17 @@ After a successful final wave, the simulation enters `postmatch` and queues one 
 
 Modes with a `boonEvery` [rule](../packages/content/modes.ts) owe each remaining member one draft when a matching wave closes. [Boons](../packages/sim/boons.ts) uses a keyed stream with the member, the number of boons held and the boon ID, so a draft consumes no combat or spawning draws. The offer and the boons held live in private state. A `boon` action is accepted only in preparation and only for an ID in the sender's open offer. Stat boons are merged into every hero in the deck and that member's standing defenses. Other effects run where the event resolves, such as `hurt`, `cast`, `hit` and the wave close. Nothing is written to a profile.
 
+Boons marked `journey` enter the pool only on an Expedition, so Endless Rift drafts keep their odds.
+
 `rotateBosses` replaces the local boss with a seeded schedule built from the mission seed. Rebuilding a forecast repeats the same boss. `waveBoss` is sent only when the coming boss is foreign to the map. A cache echo is marked explicitly on its spawn event, so a scheduled visitor keeps full health and full boss credit.
+
+## Expedition routes
+
+The [route](../packages/sim/route.ts) of a mode with `route: 'journey'` draws one region at a time from its own seeded stream. The public `journey` field holds the stops, the path taken, the finished regions, live votes and the tick at which voting closes. A stop lists the stops it leads to. Boss gates carry the next region and use the same danger and reward as Raid routes.
+
+A `route` action votes and carries the wave number, so a late vote cannot move the party twice. One voter alone commits at once. A party commits when everybody has voted or readied, or 20 seconds after the first vote. Ready flags are cleared on arrival so nobody misses the shop. A forced start without votes takes the leftmost stop. The last region has a single gate, taken without a vote.
+
+[Stops](../packages/sim/stops.ts) settle shared effects once on arrival and give each member a private `stop` with wares or an encounter. A `deal` action answers it during preparation only. The server rolls every chance and rechecks the price. Merchant stock, wagers and burdens use keyed draws per member, so one player's answer cannot change another's. Burdens are stat penalties merged beside boons. Nothing is written to a profile. The numbers and wording live in the [journey catalog](../packages/content/journey.ts). See the [journey tests](../tests/sim.journey.test.ts).
 
 ## Shared defenses
 

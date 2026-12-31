@@ -113,6 +113,7 @@ export interface Outcome {
   boon?: 'choose' | 'random';
   burden?: true;
 }
+/** One answer to an encounter, with its price in mana. */
 export interface Offer {
   label: string;
   cost?: number;
