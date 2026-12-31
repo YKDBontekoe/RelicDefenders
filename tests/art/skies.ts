@@ -47,7 +47,7 @@ export function skyFrames(key: string): CombatView[] {
           : 'combat';
     if (key.includes('danger')) for (const o of s.objectives) o.hp = o.maxHp * 0.3;
     if (key.includes('fallen')) s.enemies = [];
-    s.tick = 83;
+    s.tick = number(key, 'tick', 83);
     const view: CombatView = {
       mode: 'mission',
       snapshot: structuredClone(s),
@@ -59,7 +59,7 @@ export function skyFrames(key: string): CombatView[] {
       smoothing: 0,
       lowEffects: key.includes('loweffects'),
     };
-    return Array.from({ length: 4 }, () => view);
+    return Array.from({ length: number(key, 'frames', 4) }, () => view);
   } finally {
     game.dispose();
   }

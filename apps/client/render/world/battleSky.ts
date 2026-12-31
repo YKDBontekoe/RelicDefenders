@@ -2,6 +2,7 @@ import type { AssaultView, Snapshot } from '../../../../packages/sim/types';
 import type { Mood } from '../core/pipeline';
 import { clamp, lerp, mix, scale, type V } from '../core/sculpt';
 import { battleHeat } from './battleHeat';
+import { fair, type Fall, forecast } from './stormFront';
 
 /** What the fight asks of the sky. Weights run from 0 to 1. */
 export interface Battle {
@@ -11,6 +12,9 @@ export interface Battle {
   boss: number;
   fury: number;
   outcome?: 'victory' | 'defeat';
+  /** How far the weather has closed the sky, and with what. */
+  storm: number;
+  fall: Fall;
 }
 interface Tone {
   horizon: V;
@@ -19,7 +23,14 @@ interface Tone {
   clouds: number;
   stars: number;
 }
-const calm: Battle = { gloom: 0, boss: -1, fury: 0 };
+const calm: Battle = { gloom: 0, boss: -1, fury: 0, storm: 0, fall: 'rain' };
+/** Hue of the overcast. Stars and rift showers fall from an open sky. */
+const overcast: Partial<Record<Fall, V>> = {
+  rain: [0.3, 0.38, 0.5],
+  snow: [0.5, 0.58, 0.7],
+  dust: [0.62, 0.44, 0.33],
+  ash: [0.55, 0.27, 0.2],
+};
 const tone = (horizon: V, zenith: V, key: V, clouds = 1, stars = 0): Tone => ({
   horizon,
   zenith,
@@ -58,7 +69,10 @@ export function readBattle(s: Snapshot, siege?: AssaultView): Battle {
   const wave = siege?.wave ?? s.wave;
   const last = siege ? 0 : s.waves;
   const progress = clamp((wave - 1) / (last > 1 ? last - 1 : 20));
-  if (s.phase === 'prep') return { ...calm, gloom: progress * 0.12 };
+  // Siege weather is already part of the Open World style.
+  const { fall, front } = siege ? fair : forecast(s);
+  const weather = { fall, storm: overcast[fall] ? front : 0 };
+  if (s.phase === 'prep') return { ...calm, ...weather, gloom: progress * 0.12 };
   const foe = siege ? siege.leader : s.enemies.find((e) => e.boss >= 0);
   const boss = foe?.boss ?? (s.bossIntro > 0 ? (s.waveBoss ?? s.map) : -1);
   const phase = s.enemies.find((e) => e.boss >= 0)?.phase ?? 0;
@@ -66,12 +80,13 @@ export function readBattle(s: Snapshot, siege?: AssaultView): Battle {
     gloom: clamp(0.2 + progress * 0.35 + battleHeat(s) * 0.15),
     boss,
     fury: boss < 0 ? 0 : 0.7 + 0.1 * Math.min(3, phase),
+    ...weather,
   };
 }
 
 /** Repaint a region for the battle. Only colors, clouds and stars change: fog distance and density
  * decide how far a player can see, and the sun's direction would drag every shadow along. */
-export function battleMood(base: Mood, { gloom, boss, fury, outcome }: Battle): Mood {
+export function battleMood(base: Mood, { gloom, boss, fury, outcome, storm, fall }: Battle): Mood {
   if (outcome === 'victory')
     return {
       ...base,
@@ -87,7 +102,7 @@ export function battleMood(base: Mood, { gloom, boss, fury, outcome }: Battle): 
       stars: base.stars * 0.3,
     };
   const sky = bossSkies[boss] as Tone | undefined;
-  if (!gloom && !sky) return base;
+  if (!gloom && !sky && !storm) return base;
   const defeat = outcome === 'defeat';
   const mood: Mood = {
     ...base,
@@ -104,6 +119,15 @@ export function battleMood(base: Mood, { gloom, boss, fury, outcome }: Battle): 
     clouds: mix(base.clouds, Math.max(base.clouds, 0.95), gloom),
     stars: base.stars * (1 - 0.6 * gloom),
   };
+  const hue = overcast[fall];
+  if (storm && hue) {
+    mood.strength *= 1 - 0.22 * storm;
+    mood.horizon = lerp(mood.horizon, tinted(hue, base.horizon, 0.36), storm * 0.75);
+    mood.zenith = lerp(mood.zenith, tinted(hue, base.zenith, 0.4), storm * 0.75);
+    mood.fog = lerp(mood.fog, tinted(hue, base.fog, 0.85), storm * 0.5);
+    mood.clouds = mix(mood.clouds, 1, storm);
+    mood.stars *= 1 - storm;
+  }
   if (sky) {
     mood.horizon = lerp(mood.horizon, sky.horizon, fury);
     mood.zenith = lerp(mood.zenith, sky.zenith, fury);
@@ -141,13 +165,15 @@ export class BattleSky {
 
   update(base: Mood, s: Snapshot, dt: number, siege?: AssaultView): Mood {
     const battle = readBattle(s, siege);
-    const { gloom, boss, fury, outcome } = this.battle;
+    const { gloom, boss, fury, outcome, storm, fall } = this.battle;
     if (
       base !== this.base ||
       battle.gloom !== gloom ||
       battle.boss !== boss ||
       battle.fury !== fury ||
-      battle.outcome !== outcome
+      battle.outcome !== outcome ||
+      battle.storm !== storm ||
+      battle.fall !== fall
     ) {
       this.base = base;
       this.battle = battle;
