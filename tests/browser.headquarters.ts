@@ -51,7 +51,7 @@ try {
   await button(p, 'Residents & rooms').waitFor();
   for (const i of [9, 0, 2, 3, 4, 5, 6, 7, 8, 10, 11, FacilityId.CursedMerchant, FacilityId.Outskirts]) {
     await click('Residents & rooms');
-    await p.locator('.roomsList .listrow').nth(i).click();
+    await p.locator('.roomsList .listrow').filter({ hasText: npcs[i].name }).click();
     if (i === 9) await shot(p, 'directory');
     await click('Visit ' + npcs[i].name);
     await talk(i);

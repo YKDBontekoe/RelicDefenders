@@ -12,9 +12,9 @@ import { Preview } from './preview';
 import { cancelKey } from '../settings';
 import { ChevronLeft, ChevronRight, Coins, LockKeyhole, Settings, Star, Users, X } from 'lucide-preact';
 import { currencies, CurrencyMark, RarityMark } from './insignia';
+import { residentPortraits } from '../play/emblems';
 import { equipmentGrid, equipmentIcon, equipmentSheet } from './equipmentArt';
 import {
-  FacilityId,
   abilities,
   classes,
   defenses,
@@ -158,6 +158,7 @@ export function Art({
   class?: string;
 }) {
   const [x, y] = iconMaps[sheet];
+  const portrait = sheet === 'residents' ? residentPortraits.get(n) : undefined;
   if (sheet === 'abilities') n = abilities[n].icon;
   const image = {
     backgroundImage: 'url(/art/' + (sheet === 'equipment' ? equipmentSheet(finish) : sheet + '.webp') + ')',
@@ -176,13 +177,11 @@ export function Art({
       style={{
         width: size ? size + 'px' : undefined,
         height: size ? size + 'px' : undefined,
-        ...(sheet === 'residents' && n === FacilityId.Outskirts
-          ? { backgroundImage: 'url(/art/trailhead.svg)', backgroundSize: 'cover' }
-          : sheet === 'residents' && n === FacilityId.CursedMerchant
-            ? { backgroundImage: 'url(/art/vesper.svg)', backgroundSize: 'cover' }
-            : cover
-              ? {}
-              : image),
+        ...(portrait
+          ? { backgroundImage: 'url(' + portrait.src + ')', backgroundSize: 'cover' }
+          : cover
+            ? {}
+            : image),
       }}
     >
       {cover && <i style={image} />}

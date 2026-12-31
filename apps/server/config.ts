@@ -19,14 +19,19 @@ if (!countdown.success) throw Error('Set READY_COUNTDOWN_SECONDS to a whole numb
 export const readySeconds = countdown.data;
 /** Enable public-host security requirements only for the production Node environment. */
 export const prod = env.NODE_ENV === 'production';
-/** Opt in on public hosts after capacity and recovery checks. Local development defaults on. */
-export const openWorld = env.OPEN_WORLD === '1' || (!prod && env.OPEN_WORLD !== '0');
 /** Serve the client distribution instead of Vite. Local integration tests can use built files without public credentials. */
 export const built = prod || process.argv.includes('--production');
 /** Canonical origin for cookies, WebAuthn and room connections. Public hosts require HTTPS without a path. */
 export const origin = env.ORIGIN || 'http://localhost:' + port;
 if (prod && (!origin.startsWith('https://') || new URL(origin).origin !== origin))
   throw Error('Use an HTTPS ORIGIN with no path or trailing slash.');
+/** Older production hosts receive only the game image and may omit the switch entirely. */
+export function openWorldEnabled(production: boolean, gameOrigin: string, setting?: string) {
+  if (setting !== undefined) return setting === '1';
+  return !production || gameOrigin === 'https://relicdefenders.ykdbonte.dev';
+}
+/** The public release status and frontier host use the same startup decision. */
+export const openWorld = openWorldEnabled(prod, origin, env.OPEN_WORLD);
 /** Shared rules revision used alongside the protocol number to reject incompatible clients. */
 export const content = revision();
 /** Compare the supplied Origin with this server. Production POST and room callers must keep the required flag enabled. */

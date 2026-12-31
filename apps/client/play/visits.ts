@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { npcs } from '../../../packages/content';
+import { FacilityId, npcs } from '../../../packages/content';
 import type { Snapshot } from '../../../packages/sim/types';
 import { distance2 } from '../../../packages/sim/move';
 import {
@@ -26,6 +26,11 @@ interface Visit {
 }
 export const visit = signal<Visit | undefined>(undefined);
 export const directoryRoom = signal(0);
+/** List the two Portal Chamber guides together without changing their service IDs. */
+export const residentDirectory = npcs.flatMap((_, id) => {
+  if (id === FacilityId.PortalChamber) return [id, FacilityId.Outskirts];
+  return id === FacilityId.Outskirts ? [] : [id];
+});
 export function openDirectory(index = 0) {
   directoryRoom.value = index;
   go('fortress');

@@ -47,6 +47,9 @@ const oak = 0x5d3525,
 const paper = 0xffefcb;
 const colors = [0xd93658, 0xffac37, 0x33a092, 0x4788c1, 0x7f5aaf, 0xffca88];
 
+// Keep the prism stands and their suspended crystals behind the guides' carpets.
+const prismBase = (side: number, y: number): V => [side * 4.5, y, -0.86];
+
 function steam(stage: Stage, lens: Director, e: Environment, p: V, c: number, force: number, seed = 0) {
   const count = e.low ? 4 : 9;
   for (let i = 0; i < count; i++) {
@@ -592,7 +595,7 @@ function sundries(s: Sculpt, id: number, dye: number) {
       break;
     case FacilityId.PortalChamber:
       for (const d of sides) {
-        s.group(T(d * 3.974, 0.052, 1.248), () => {
+        s.group(T(...prismBase(d, 0.052)), () => {
           s.lathe(
             O,
             [
@@ -854,7 +857,7 @@ export function activity(
     }
     case FacilityId.PortalChamber: {
       for (const d of sides) {
-        const base = at(root, [d * 3.974, 1.324, 1.248]);
+        const base = at(root, prismBase(d, 1.324));
         const pos = sum(base, [0, 0.703 + 0.111 * sin(1.862 * t + d), 0]);
         stage.draw(
           'waygate/prism',

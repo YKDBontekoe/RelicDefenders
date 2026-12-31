@@ -78,19 +78,42 @@ function shape(d: string) {
   return path;
 }
 
-let portraits: { cast: HTMLImageElement; merchant: HTMLImageElement } | undefined;
+type Portrait = { src: string; badge?: string; left: number; top: number; side: number };
+/** Portraits outside the original four-by-three sheet. The directory uses
+ * the whole image and overhead badges crop around the face. */
+export const residentPortraits: ReadonlyMap<number, Portrait> = new Map<number, Portrait>([
+  [
+    FacilityId.CursedMerchant,
+    { src: '/art/vesper.webp', badge: '/art/vesper-badge.webp', left: 0.18, top: 0, side: 0.8 },
+  ],
+  [FacilityId.Outskirts, { src: '/art/rowan.webp', left: 0.19, top: 0, side: 0.66 }],
+]);
+const portraits = new Map<string, HTMLImageElement>();
 const loaded = (art: HTMLImageElement) => art.complete && art.naturalWidth > 0;
-function portrait(id: number, ready: () => void) {
-  if (!portraits) {
-    const load = (src: string) => {
-      const art = new Image();
-      art.onload = ready;
-      art.src = src;
-      return art;
-    };
-    portraits = { cast: load('/art/residents.webp'), merchant: load('/art/vesper.svg') };
+function portrait(src: string, ready: () => void) {
+  let art = portraits.get(src);
+  if (!art) {
+    art = new Image();
+    art.onload = ready;
+    art.src = src;
+    portraits.set(src, art);
   }
-  return id === FacilityId.CursedMerchant ? portraits.merchant : portraits.cast;
+  return art;
+}
+
+function badge(c: Paint, id: number, radius: number, ready: () => void) {
+  const single = residentPortraits.get(id);
+  const art = portrait(single?.badge ?? single?.src ?? '/art/residents.webp', ready);
+  if (!loaded(art)) return;
+  c.beginPath();
+  c.arc(0, 0, radius, 0, 2 * Math.PI);
+  c.clip();
+  c.imageSmoothingQuality = 'high';
+  const cell = single ? art.naturalWidth : art.naturalWidth / 4;
+  const side = cell * (single?.side ?? 0.78);
+  const x = cell * (single?.left ?? (id % 4) + 0.17);
+  const y = cell * (single?.top ?? Math.floor(id / 4) + 0.01);
+  c.drawImage(art, x, y, side, side, -radius, -radius, radius * 2, radius * 2);
 }
 
 /** Paint inside a round setting centered on the origin. `ready` runs once if
@@ -98,20 +121,7 @@ function portrait(id: number, ready: () => void) {
 export function drawEmblem(c: Paint, emblem: Emblem, radius: number, color: string, ready: () => void) {
   c.save();
   if (emblem.kind === 'resident') {
-    const art = portrait(emblem.id, ready);
-    if (loaded(art)) {
-      c.beginPath();
-      c.arc(0, 0, radius, 0, 2 * Math.PI);
-      c.clip();
-      const single = emblem.id === FacilityId.CursedMerchant;
-      const cell = single ? art.naturalWidth : art.naturalWidth / 4;
-      // Crop toward the face. Shoulders are lost at this size.
-      const side = cell * (single ? 1 : 0.78);
-      const x = single ? 0 : (emblem.id % 4) * cell + cell * 0.17;
-      const y = single ? 0 : Math.floor(emblem.id / 4) * cell + cell * 0.01;
-      c.imageSmoothingQuality = 'high';
-      c.drawImage(art, x, y, side, side, -radius, -radius, radius * 2, radius * 2);
-    }
+    badge(c, emblem.id, radius, ready);
   } else if (emblem.kind === 'rarity') {
     const k = (radius * 1.42) / 16;
     c.scale(k, k);

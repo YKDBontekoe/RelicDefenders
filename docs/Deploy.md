@@ -95,7 +95,7 @@ On the test server, run `npm run test:campaign` before release to exercise a fir
 
 ## Open World rollout
 
-The [game service](../infra/compose.yaml) defaults to a closed Outskirts route. Only an operator’s explicit `OPEN_WORLD=1` in the private host environment enables Rowan’s travel option for Eternal. Keep the existing review, drain and backup steps. Release the built client and server together. The game applies [migration 0005](../packages/db/migrations/0005_frontier.sql) at startup even if the route stays closed.
+The [official host](../infra/release/host.yaml) opens Rowan’s route for Eternal by default. Older hosts that receive only the game image may omit the switch entirely. In that case the [server](../apps/server/config.ts) enables travel in development and at the exact production origin `https://relicdefenders.ykdbonte.dev`. The [standalone Compose template](../infra/compose.yaml) defaults to closed. Set `OPEN_WORLD=1` in the private host environment to opt in or `OPEN_WORLD=0` to close the route. Release the built client and server together through the review, drain and backup steps. The game applies [migration 0005](../packages/db/migrations/0005_frontier.sql) at startup even if the route stays closed.
 
 On Linux with Docker Compose v2, run `node infra/check-open-world.mjs` to [check both templates](../infra/check-open-world.mjs) with disposable settings. Check `openWorld` on `/api/release` against the intended setting. Exercise the [local scenarios](Frontier.md#local-playthroughs) with disposable data before enabling the route. An enabled process resumes interrupted sieges, including battles whose owners are offline. Disabling the route leaves checkpoints in storage until the next enabled startup. Keep that data across a rollback.
 

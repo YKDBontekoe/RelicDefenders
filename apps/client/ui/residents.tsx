@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ArrowUpRight, CornerDownLeft, Hammer, MessageCircle, MoveRight, Trophy } from 'lucide-preact';
-import { facilities, npcs, FacilityId } from '../../../packages/content';
+import { npcs, FacilityId, residentRoomName } from '../../../packages/content';
 import { type Prompt, compactPrompt, promptResident } from '../play/prompts';
 import { facility, interactOnce } from '../play/controls';
 import { dismiss, visit } from '../play/visits';
@@ -61,9 +61,9 @@ export function Conversation({ index }: { index: number }) {
       <Preview />
       <div class="speech">
         <div class="speakerTitle">
-          <span>{facilities[index].name}</span>
+          <span>{residentRoomName(index)}</span>
           <h1>{npc.name}</h1>
-          {npc.role !== facilities[index].name && <small>{npc.role}</small>}
+          {npc.role !== residentRoomName(index) && <small>{npc.role}</small>}
         </div>
         <blockquote key={topic} aria-live="polite">
           {line}
@@ -111,7 +111,7 @@ export function VisitFade() {
   const trip = visit.value;
   return trip ? (
     <div class="visitFade" role="status">
-      <span>{facilities[trip.index].name}</span>
+      <span>{residentRoomName(trip.index)}</span>
     </div>
   ) : null;
 }

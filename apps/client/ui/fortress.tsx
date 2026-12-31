@@ -20,7 +20,7 @@ import {
   Vault,
   Wrench,
 } from 'lucide-preact';
-import { FacilityId, facilities, maps, weapons, npcs } from '../../../packages/content';
+import { FacilityId, facilities, maps, weapons, npcs, residentRoomName } from '../../../packages/content';
 import {
   canPay,
   economy,
@@ -35,7 +35,7 @@ import {
 } from '../../../packages/progression';
 import { act, ask, copy, escapeToPlay, go, link, me, party, working } from '../store';
 import { placeDecoration } from '../play/controls';
-import { approachResident, directoryRoom } from '../play/visits';
+import { approachResident, directoryRoom, residentDirectory } from '../play/visits';
 import { key, padActive, padKey } from '../settings';
 import { Art, Bar, Button, CostLine, Head, IconButton, Panel, Rule, Shell, Tabs, useScene } from './common';
 import { roomUpgrade } from './roomUpgrade';
@@ -221,8 +221,8 @@ function RoomDetails({ room, levels, own }: { room: number; levels: number[]; ow
   if (room === FacilityId.Outskirts)
     return (
       <p>
-        Meet Rowan between the Great Hall and the Blacksmith. Bring your Eternal heroes through the Outskirts
-        to explore, build a castle and defend it with friends.
+        Find Rowan beside Vaelor in the Portal Chamber. Take your Eternal heroes to Greenvale to explore,
+        build a castle and defend it with friends.
       </p>
     );
   if (room === FacilityId.CursedMerchant)
@@ -316,7 +316,7 @@ export function Fortress() {
         kicker={own ? 'Your headquarters' : 'Visiting headquarters'}
       >
         <div class="scroll stack grow roomsList">
-          {facilities.map(({ name }, i) => {
+          {residentDirectory.map((i) => {
             return (
               <button
                 class="listrow"
@@ -330,7 +330,7 @@ export function Fortress() {
                 <Art sheet="residents" n={i} />
                 <div class="grow">
                   <h3>{npcs[i].name}</h3>
-                  <small>{name}</small>
+                  <small>{residentRoomName(i)}</small>
                 </div>
                 <span class="honey">
                   {i === FacilityId.Outskirts ? (
@@ -375,7 +375,7 @@ export function Fortress() {
             <div class="roomTitle">
               <Art sheet="residents" n={room} />
               <div class="kicker">
-                <Icon /> {facilities[room].name}
+                <Icon /> {residentRoomName(room)}
               </div>
               <h2>{npcs[room].name}</h2>
               <p>{facilities[room].description}</p>

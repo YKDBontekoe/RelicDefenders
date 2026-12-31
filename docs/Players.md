@@ -405,17 +405,17 @@ Choose **Headquarters** at camp. If you disconnected from Headquarters, this but
 | Trophy Hall      | Orin Bell        | Claim challenges and view Daily rankings.    |
 | Armory           | Sera Flint       | Compare equipment and manage builds.         |
 | Portal Chamber   | Vaelor           | Choose a destination.                        |
+| Portal Chamber   | Rowan            | Travel to the Open World in Eternal.         |
 | Marketplace      | Mira Goldleaf    | Buy supplies, list gear and bid on auctions. |
 | Vault            | Ledger           | Manage stored items.                         |
 | Defense Workshop | Tamsin Bolt      | Test defenses, open and reroll cores.        |
 | Veiled Alcove    | Vesper           | Purchase sealed gear and sell it back.       |
-| Outskirts        | Rowan            | Travel to the Open World in Eternal.         |
 
 Brann and Mira handle forge work and market transactions in person. If a shortcut takes you to the workshop or stall, press **F** and select **Work the forge** or **Browse the market**.
 
 ### The Outskirts
 
-In **Eternal**, choose **Headquarters → Residents & rooms → Outskirts → Visit Rowan**. You can also walk to the compass banner between the Great Hall and the Blacksmith. Talk to Rowan with **F** or tap the prompt, then choose **Enter Open World**. Your party votes on the trip. In the **Party browser**, look for **Open World** to see who is exploring or defending a castle. The cursor unlocks while a vote is open. Use **Tab** to move between available answers and **Enter** to choose. The road opens on servers that have enabled the Open World. Vaelor continues to offer the mission map.
+In **Eternal**, choose **Headquarters → Residents & rooms → Rowan → Visit Rowan**. On foot, look for the compass banner in the Portal Chamber. Rowan stands to the left of Vaelor, who offers the mission map. Talk to Rowan with **F** or tap the prompt, then choose **Enter Open World**. Your party votes on the trip. The cursor unlocks during the vote. Use **Tab** to move between answers and **Enter** to choose. In the **Party browser**, look for **Open World** to see who is exploring or defending a castle. If Rowan says the road is closed, the server has disabled Open World travel.
 
 Use **Tab** for the Local map. Look for tents at raider camps, shields at keeps and chests at roadside treasures. The arrow beside each place points toward its pin, with north at the top. Pick a place name to follow the lights with the map closed. The first light stays close for sharp turns. If your walls block the route, look for a light at a door, gate or raised drawbridge. Use **F** to open the way. Select the destination again to dismiss the guide. Routes follow a moving caravan while it remains in sight. Other parties can meet you in Greenvale. Their members have separate party chat and loot. **Esc → Return to camp** leaves the field. Return through Rowan to continue your journey.
 

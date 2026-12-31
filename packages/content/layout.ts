@@ -1,4 +1,5 @@
 import { ModeId, RegionId } from './ids';
+import { FacilityId } from './facilities';
 import { elevation, field, ford } from './frontier/land';
 import { towerContact } from './frontier/rules';
 import type { FieldGrid } from './frontier/grid';
@@ -280,11 +281,15 @@ export function layout(map: number, seed = 0, state = 0, mode = 0): Layout {
       for (const z of [-9.51, 9.51])
         solids.push({ ...point(x, z), kind: 'wall', w: 0.54, d: 0.54, h: 2.45, alcove: true });
     addStall(scene);
-    // The south trailhead fits between the Great Hall and the smith. No new room level.
-    const guide = point(castle.pathfinder.x, castle.pathfinder.z);
-    facilities.push(guide);
-    scene.npcs.push({ ...guide, yaw: 0 });
-    scene.visits.push({ ...point(guide.x, guide.z + 2.2), yaw: Math.PI });
+    // Both guides share the Portal Chamber and its approach. Give Rowan his own
+    // station on the left, away from the courtyard launch pad on the right.
+    const portal = FacilityId.PortalChamber;
+    facilities.push(facilities[portal]);
+    const keeper = scene.npcs[portal],
+      arrival = scene.visits[portal];
+    const guide = { ...keeper, x: keeper.x - 3 };
+    scene.npcs.push(guide);
+    scene.visits.push({ ...arrival, x: guide.x });
     extendCastle(scene);
     springs([-16, -17], [16, 17]);
     secrets.push(point(-26, 24, 4.85), point(26, -24, 4.85));

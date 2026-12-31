@@ -32,3 +32,8 @@ export const facilities = [
   { name: 'Veiled Alcove', description: 'Unidentified equipment' },
   { name: 'Outskirts', description: 'Open World · Castle Defense' },
 ];
+
+/** Multiple services can share a room while keeping their own catalog names. */
+export function residentRoomName(id: number) {
+  return facilities[id === FacilityId.Outskirts ? FacilityId.PortalChamber : id].name;
+}

@@ -29,6 +29,7 @@ async function check() {
   }
   const release = await (await get('/api/release')).json();
   if (release.build !== expected) throw Error('Waiting for build ' + expected);
+  if (typeof release.openWorld !== 'boolean') throw Error('Missing Open World status.');
   const files = await (await get('/release-manifest.json?build=' + expected)).json();
   if (
     process.env.RELIC_VERSION &&
@@ -56,6 +57,8 @@ async function check() {
     files.content,
     'assets',
     files.assets.length,
+    'openWorld',
+    release.openWorld,
   );
 }
 const deadline = Date.now() + (process.argv.includes('--wait') ? 55 * 60 * 1000 : 0);
