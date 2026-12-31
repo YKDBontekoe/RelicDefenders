@@ -2,7 +2,7 @@ import { estateAccount } from '../packages/progression/estate';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { frontierStyle } from '../apps/client/render/world/siegeWeather';
+import { frontierStyle, siegeNear } from '../apps/client/render/world/siegeWeather';
 import { DefenseId, ClassId, maps } from '../packages/content';
 import { anchor } from '../packages/content/frontier/placement';
 import { siegeRules, scout } from '../packages/content/frontier/siege';
@@ -91,7 +91,8 @@ void test('all ten bosses progress their phases and resolve telegraphs on the op
   const a = s.a,
     c = s.c;
   const m = a.members.get(id)!;
-  const sky = frontierStyle(world.frame(id, fieldConfig).frontier!, id, [0, 4, 0]);
+  const land = world.frame(id, fieldConfig).frontier!;
+  const sky = frontierStyle(land, [0, 4, 0], siegeNear(land, id, [0, 4, 0]));
   assert.equal(sky.weather, 'storm');
   assert.ok(sky.mood.density > 0.06);
   for (let boss = 0; boss < maps.length; boss++) {

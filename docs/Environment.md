@@ -44,6 +44,14 @@ The [castle](../packages/content/castle.ts) extends north from the Armory. The e
 
 Approach the throne to see **Plan an indoor siege**. The simulation tests range and line of sight to the seat's front edge and sends the prompt privately. Interacting opens the usual mission picker with Crown Hall selected. Pressing Back returns to the hall. Starting a mission follows the existing party vote. The [controller test](../tests/browser.controller.ts) exercises remapped controls and the [mobile test](../tests/browser.mobile.ts) checks that the original tap cannot also submit the proposal.
 
+## The sky follows the battle
+
+[Battle sky](../apps/client/render/world/battleSky.ts) repaints the region's light as a mission unfolds. It reads the same [battle heat](../apps/client/render/world/battleHeat.ts) as the music. Later waves, large crowds and an objective in danger bring darker, heavier clouds. Preparation between waves clears most of it. Each of the ten bosses has its own colors, which deepen with its phases. The sun breaks through after a victory, and a defeat leaves the sky red. Headquarters keeps its chosen light. In the Open World only a siege that is under way changes the sky, on top of its weather.
+
+Colors, clouds and stars change. Fog distance and density stay as authored because they decide how far a player can see, and the sun keeps its direction so shadows do not swing. At least 76% of the region's daylight always reaches the ground. Every quality setting shows the same sky. Changes ease in over a few seconds, also with Reduced motion, and an arrival starts on the right sky. The [sky tests](../tests/art-battle-sky.test.ts) check all regions, bosses and outcomes.
+
+To compare stills, run `DEBUG_WEBGPU=swiftshader VFX_SINGLE=1 ART_SIZE=640x360 node --import tsx tests/art/spell-capture.ts sky-map0-low-foes40-calm@-6 sky-map0-low-foes40-boss2-wave5@-6`. The [scene key](../tests/art/skies.ts) chooses the region, wave, crowd, boss phase and outcome. `calm` shows the same crowd under the region's own light.
+
 ## Terrain and travel
 
 - [The inner districts](../packages/content/missions.ts) and [strongholds](../packages/content/strongholds.ts) place cores, original gatehouses, crossings and switch variants. [Outskirts](../packages/content/outskirts.ts) extend every lane through its gatehouse. [Side routes](../packages/content/districts.ts) connect ridges, add shortcuts or open a second front. Use metre-scale doors and stairways throughout.

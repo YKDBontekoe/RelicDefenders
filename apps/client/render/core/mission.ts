@@ -249,7 +249,7 @@ export class MissionScene {
       camera.shadowExtent = Math.min(camera.shadowExtent, [14, 19, 23][pass.level]);
     this.drawWorld(stage, view, landscape, camera, r);
     this.anchors.clear();
-    this.drawParty(stage, view, e, camera, r, tick);
+    this.drawParty(stage, view, e, camera, tick);
     this.drawEnemies(stage, view, landscape, camera, tick);
     this.mounts.clear();
     this.drawDefenses(stage, view, landscape, camera, tick);
@@ -380,7 +380,7 @@ export class MissionScene {
       if (focus || (view.showCoverage && !overhead)) coverage(stage, camera, tower, focus);
     }
   }
-  private drawParty(stage: Stage, view: Mission, e: Environment, camera: Director, r: Region, tick: number) {
+  private drawParty(stage: Stage, view: Mission, e: Environment, camera: Director, tick: number) {
     const snap = view.snapshot,
       overhead = !!view.overhead;
     // The authoritative cooldown can be a few ticks behind the input.
@@ -395,7 +395,7 @@ export class MissionScene {
         continue;
       }
 
-      this.drawPlayer(stage, view, e, camera, r, tick, index, p);
+      this.drawPlayer(stage, view, e, camera, tick, index, p);
     }
     this.combat.resume();
     this.ejections.draw(
@@ -413,7 +413,6 @@ export class MissionScene {
     state: Motion,
     hero: DisplayHero,
     e: Environment,
-    r: Region,
   ) {
     const summon = view.snapshot.effects.findLast(
       (f) =>
@@ -428,7 +427,7 @@ export class MissionScene {
     if (!summon || view.overhead || e.still || p.state !== 'alive') return summon;
     const skill = summon.ultimate ?? summon.ability;
     const ultimate = summon.ultimate != null && summon.ultimate === p.deck[p.active].ultimate;
-    if (p.id === view.me && ultimate) e.mood = castLight(r.mood, eventTime(summon, tick), e.flash);
+    if (p.id === view.me && ultimate) e.mood = castLight(e.mood, eventTime(summon, tick), e.flash);
     const progress = clamp((tick - summon.start) / (summon.ultimate == null ? 15 : 24));
     if (
       skill != null &&
@@ -448,7 +447,6 @@ export class MissionScene {
     view: Mission,
     e: Environment,
     camera: Director,
-    r: Region,
     tick: number,
     index: number,
     p: Player,
@@ -486,7 +484,7 @@ export class MissionScene {
       yaw,
     );
     const body = cutaway(stage, visible);
-    const summon = this.activeCast(view, p, tick, state, hero, e, r);
+    const summon = this.activeCast(view, p, tick, state, hero, e);
     const model = poseHero(
       body,
       view,
