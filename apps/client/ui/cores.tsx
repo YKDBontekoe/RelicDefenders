@@ -6,11 +6,16 @@ import {
   coreBonuses,
   coreGrades,
   defenses,
+  difficulties,
   drawbackText,
+  isUnique,
+  maps,
   perfectQuality,
   twistForce,
   twists,
   twistsOf,
+  uniqueFrom,
+  uniques,
 } from '../../../packages/content';
 import {
   coreDefense,
@@ -19,6 +24,7 @@ import {
   coreTool,
   coreVault,
   isPerfect,
+  ownedUnique,
   rankCores,
   rerollCost,
   rollCap,
@@ -28,10 +34,15 @@ import {
 import { approachResident } from '../play/visits';
 import { act, ask, coreFocus, go, me, pocket, working } from '../store';
 import { Art, Button, Head, Panel, Shell } from './common';
-import { CoreArt, gradeTint, TwistGlyph } from './cores/art';
+import { CoreArt, coreTint, TwistGlyph } from './cores/art';
 import './cores.css';
 
-const gradeName = (core: Core) => (isPerfect(core) ? 'Perfect ' : '') + coreGrades[core.grade - 1];
+const gradeName = (core: Core) => {
+  const name = isUnique(core.twist) ? 'Named core' : coreGrades[core.grade - 1];
+  return isPerfect(core) ? 'Perfect ' + name.toLowerCase() : name;
+};
+/** Harder difficulties also count, so name the easiest one that has them. */
+const uniqueRank = () => difficulties[uniqueFrom].name;
 const atWorkshop = () => pocket.value?.talkingTo === FacilityId.DefenseWorkshop;
 const coresOf = (p: Profile, defense: number) =>
   coreVault(p)
@@ -94,8 +105,8 @@ function CoreRow({
     >
       <CoreArt core={core} />
       <div class="grow">
-        <h3>{core.rolls ? twists[core.twist].name : 'Sealed core'}</h3>
-        <small style={{ color: gradeTint[core.grade - 1] }}>{gradeName(core)}</small>
+        <h3>{core.rolls || isUnique(core.twist) ? twists[core.twist].name : 'Sealed core'}</h3>
+        <small style={{ color: coreTint(core) }}>{gradeName(core)}</small>
       </div>
       {coreFitted(p, core) && <b class="honey">Equipped</b>}
     </button>
@@ -160,10 +171,17 @@ function Rolls({ p, core }: { p: Profile; core: Core }) {
 function OpenRow({ core }: { core: Core }) {
   return (
     <>
-      <p>
-        It charged to <b style={{ color: gradeTint[core.grade - 1] }}>{coreGrades[core.grade - 1]}</b> in your{' '}
-        {defenses[coreDefense(core)].name}. Crack it open to see its bonuses.
-      </p>
+      {isUnique(core.twist) ? (
+        <p>
+          {maps[twists[core.twist].boss!].boss} left it behind. There is only one, and it is yours. Crack it
+          open to see its bonuses.
+        </p>
+      ) : (
+        <p>
+          It charged to <b style={{ color: coreTint(core) }}>{coreGrades[core.grade - 1]}</b> in your{' '}
+          {defenses[coreDefense(core)].name}. Crack it open to see its bonuses.
+        </p>
+      )}
       {atWorkshop() ? (
         <Button
           accent="gold"
@@ -185,9 +203,10 @@ function CoreDetail({ p, core }: { p: Profile; core: Core }) {
   const worn = coreFitted(p, core);
   if (!core.rolls)
     return (
-      <article class="coreCard" data-state="sealed" style={{ '--grade': gradeTint[core.grade - 1] }}>
+      <article class="coreCard" data-state="sealed" style={{ '--grade': coreTint(core) }}>
         <CoreArt core={core} />
-        <h2>Sealed {defenses[twist.defense].name} core</h2>
+        <h2>{isUnique(core.twist) ? twist.name : 'Sealed ' + defenses[twist.defense].name + ' core'}</h2>
+        {isUnique(core.twist) && <p>{twist.description}</p>}
         <OpenRow core={core} />
       </article>
     );
@@ -197,7 +216,7 @@ function CoreDetail({ p, core }: { p: Profile; core: Core }) {
       key={core.id}
       class={'coreCard' + (isPerfect(core) ? ' perfect' : '')}
       data-state="open"
-      style={{ '--grade': gradeTint[core.grade - 1] }}
+      style={{ '--grade': coreTint(core) }}
     >
       <CoreArt core={core} />
       <h2>{twist.name}</h2>
@@ -233,7 +252,7 @@ function CoreDetail({ p, core }: { p: Profile; core: Core }) {
       >
         {worn ? <Unplug /> : <Check />} {worn ? 'Remove' : 'Equip'} core
       </Button>
-      {atWorkshop() && !worn && (
+      {atWorkshop() && !worn && !isUnique(core.twist) && (
         <Button
           disabled={working.value}
           onClick={() =>
@@ -251,8 +270,38 @@ function CoreDetail({ p, core }: { p: Profile; core: Core }) {
     </article>
   );
 }
+/** Every named core, who carries it and which ones are already home. */
+function NamedCores({ p, defense }: { p: Profile; defense: number }) {
+  const vault = coreVault(p);
+  const found = uniques.filter((t) => ownedUnique(vault, t.id)).length;
+  // The one for this defense leads the list.
+  const list = [...uniques].sort((a, b) => Number(b.defense === defense) - Number(a.defense === defense));
+  return (
+    <>
+      <Head extra={<small>{found + ' of ' + uniques.length}</small>}>Named cores</Head>
+      <small>
+        One of a kind. A boss can leave its own on {uniqueRank()} and harder, fully charged and yours at once.
+      </small>
+      {list.map((t) => (
+        <div key={t.id} class={'corePower named' + (ownedUnique(vault, t.id) ? ' found' : '')}>
+          <TwistGlyph id={t.id} />
+          <span>
+            <b>{t.name}</b>
+            {ownedUnique(vault, t.id) && <Check aria-label="Found" />}
+            <small class="honey">
+              {defenses[t.defense].name} · {maps[t.boss!].boss}
+            </small>
+            <small>
+              {t.description} {drawbackText(t.id, 5)}.
+            </small>
+          </span>
+        </div>
+      ))}
+    </>
+  );
+}
 /** What the cores of one defense can do, and how to charge one. */
-function Guide({ defense }: { defense: number }) {
+function Guide({ p, defense }: { p: Profile; defense: number }) {
   return (
     <div class="scroll grow stack">
       <Head>Powers of the {defenses[defense].name}</Head>
@@ -279,6 +328,7 @@ function Guide({ defense }: { defense: number }) {
         Flame is the best grade on Normal, Blaze on Hard and Nova from Nightmare up. A Nova core whose bonuses
         all reach {perfectQuality}% quality is perfect and changes how the defense looks.
       </small>
+      <NamedCores p={p} defense={defense} />
     </div>
   );
 }
@@ -348,7 +398,7 @@ export function Cores() {
               <CoreDetail p={p} core={core} />
             </div>
           ) : (
-            <Guide defense={defense} />
+            <Guide p={p} defense={defense} />
           )}
         </Panel>
       </div>

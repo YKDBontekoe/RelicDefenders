@@ -174,3 +174,48 @@ void test('a season ends with every core and shard in Eternal, keeping its equip
   );
   assert.deepEqual([p.cores.fitted, p.cores.shards], [{ 10: 'a', 12: 'c' }, 10]);
 });
+void test('a named core is owned once: a second copy becomes shards and no list can break it down', () => {
+  const { p, ctx, act } = fixture();
+  const found = { twist: TwistId.LastStar, grade: 5 };
+  applyReward(p, reward(p, { key: 'one', result: 'pickup', loot: [], cores: [found] }), ctx);
+  applyReward(p, reward(p, { key: 'two', result: 'pickup', loot: [], cores: [found] }), ctx);
+  assert.equal(p.cores!.list.length, 1);
+  assert.equal(p.cores!.shards, economy.cores.echo);
+  const [star] = p.cores!.list;
+  assert.throws(() => act({ type: 'breakCores', ids: [star.id] }), /named core/);
+  act({ type: 'openCore', id: star.id });
+  assert.equal(star.rolls!.length, coreRolls[4]);
+  act({ type: 'fitCore', defense: DefenseId.Ballista, id: star.id });
+  assert.equal(p.cores!.fitted[DefenseId.Ballista], star.id);
+  // A full shelf never gives it up either.
+  act({ type: 'fitCore', defense: DefenseId.Ballista, id: null });
+  const flood = Array.from({ length: economy.cores.limit + 5 }, () => ({ twist: TwistId.Harpoon, grade: 5 }));
+  grantCores(p, flood, [], ctx.uuid);
+  assert.equal(p.cores!.list.length, economy.cores.limit);
+  assert.ok(p.cores!.list.includes(star));
+});
+void test('a season brings its named cores home without a second copy', () => {
+  const { p } = fixture();
+  const unique = (id: string, rolls = true): Core => ({
+    ...scorched(id, 5, rolls ? [70, 70, 70] : undefined),
+    twist: TwistId.LastStar,
+  });
+  for (const opened of [true, false]) {
+    const season = structuredClone(p);
+    const own = structuredClone(p);
+    own.cores = { list: [unique(ids[0], opened)], fitted: {}, shards: 1 };
+    season.cores = {
+      list: [unique(ids[1]), scorched(ids[2])],
+      fitted: { [DefenseId.Ballista]: ids[1] },
+      shards: 2,
+    };
+    mergeCores(own, season);
+    assert.deepEqual(
+      own.cores.list.map((c) => c.id),
+      [ids[0], ids[2]],
+    );
+    assert.equal(own.cores.shards, 3 + economy.cores.echo);
+    // The copy that stays takes the slot, unless it still has to be opened.
+    assert.equal(own.cores.fitted[DefenseId.Ballista], opened ? ids[0] : undefined);
+  }
+});

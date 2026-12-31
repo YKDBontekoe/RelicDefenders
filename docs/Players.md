@@ -434,6 +434,23 @@ A defense core changes how one kind of defense behaves. A Mortar core can leave 
 
 You can keep 120 cores. When the shelf is full, the weakest spare is broken down for shards.
 
+**Hunt the named cores.** Every boss carries one core that exists nowhere else, each for a different defense. On Chaos a fallen boss leaves it 8% of the time, on Apocalypse 14% and in Rifts 18%. Every player in the battle has their own chance. When one drops, a rose pillar of light rises from the boss and the whole party sees its name and who found it. It is fully charged and yours at once, even if you lose the battle, and it does not use your core slot. Open it at the Defense Workshop for three bonuses. You can only own one of each, so a second copy becomes 60 core shards. A named core is never broken down.
+
+| Boss            | Named core            | Defense         | Power                                                                        |
+| --------------- | --------------------- | --------------- | ---------------------------------------------------------------------------- |
+| Cinder Marshal  | Marshal's Oath        | Iron wall       | Takes half of every blow aimed at your party's defenses within 7 m           |
+| Thorn Regent    | Regent's Garden       | Spike trench    | Enemies that fall on it burst into roots that hold others                    |
+| Millbreaker     | Breaker Wheel         | Bolt turret     | Spins up to twice its attack speed, then stops to cool                       |
+| Quartz Maw      | Maw's Teeth           | Spectral blades | Enemies it kills shatter into quartz that cuts others                        |
+| Rime Matron     | Matron's Winter       | Frost aura      | Every eighth pulse freezes everything in its reach solid                     |
+| Molten Colossus | Heart of the Colossus | Volatile mine   | The ground erupts a second time across a wider circle                        |
+| Tempest Roc     | Roc's Brood           | Drone nest      | Every sixth launch calls lightning on up to five enemies                     |
+| Pale Astronomer | The Last Star         | Ballista        | Every fifth bolt pulls a star down on the strongest enemy, even behind walls |
+| Chain Sovereign | Sovereign's Chain     | Soul lantern    | Chains four enemies together, so damage to one also hurts the others         |
+| Rift Architect  | The Architect's Door  | Gravity well    | Every sixth pull drops the leading enemy 14 m back up its lane               |
+
+The **Defense cores** screen lists all ten and marks the ones you own.
+
 ### Runes, companions and collections
 
 Your first hero starts with a companion, two runes and an egg. Try these before spending gold.

@@ -6,13 +6,16 @@ import {
   coreRules as rules,
   defenses,
   helperDefenses,
+  novaGrade,
   topGrade,
   twistScale,
   twistsOf,
+  uniqueDrop,
+  uniques,
   type FittedTwist,
 } from '../content';
 import type { Point } from '../content/layout';
-import { type Arena, type EnemyState, type Member, type Structure, close, inPlay, toward } from './arena';
+import { type Arena, type EnemyState, type Member, type Structure, at, close, inPlay, toward } from './arena';
 import { validateOperation } from './build';
 import { direction, dist2, plus } from './move';
 import { spawn } from './spawn';
@@ -125,6 +128,27 @@ export function rollCore(a: Arena, m: Member, e: EnemyState, where: () => Point)
     boss >= 0 ? rules.boss : a.world.carrier === id ? rules.carrier : elite ? rules.eliteDrop : 0;
   if (chance && a.streams.core('foe', m.view.id, e.serial) / 2 ** 32 < chance)
     dropCore(a, m, e.serial, where());
+}
+/**
+ * Roll the named core of a fallen boss for one player. It needs no slot and no charging, and it banks at
+ * once, so nothing in the battle can take it away. Everyone sees who found it.
+ */
+export function rollUnique(a: Arena, m: Member, e: EnemyState): CoreGrant | undefined {
+  const { boss } = e.view;
+  const chance = byDifficulty(uniqueDrop, a.config.difficulty);
+  if (boss < 0 || !chance || a.training || a.activity.rules.weaponsOnly || !inPlay(m)) return;
+  if (a.streams.core('unique', m.view.id, e.serial) / 2 ** 32 >= chance) return;
+  const { id } = uniques[boss];
+  const { relic } = a.world;
+  const together = relic?.start === a.tick && relic.twist === id ? relic.finders : [];
+  a.world.relic = {
+    twist: id,
+    finders: [...together, { id: m.view.id, name: m.view.name }],
+    at: at(e.view),
+    start: a.tick,
+    end: a.tick + rules.reveal,
+  };
+  return { twist: id, grade: novaGrade };
 }
 /** A cleared wave without a core makes the next one likelier. */
 export function rollWaveCore(a: Arena, m: Member, where: Point) {

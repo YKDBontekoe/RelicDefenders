@@ -19,8 +19,8 @@ import {
   type RunChoice,
 } from '../../packages/contracts';
 import { applyDelta, applyPrivateDelta, type PrivatePatch, type Patch } from '../../packages/contracts/patch';
-import { coreGrades, defenses, twists } from '../../packages/content';
-import { coreGains, type Profile } from '../../packages/progression';
+import { coreGrades, defenses, isUnique, twists } from '../../packages/content';
+import { coreGains, coreVault, economy, type Profile } from '../../packages/progression';
 import type { Snapshot, PrivateState, Input } from '../../packages/sim/types';
 import {
   apply,
@@ -73,11 +73,13 @@ let events: MissionEvents | undefined;
 function announceCores(prior: Profile, p: Profile) {
   for (const { twist, grade } of coreGains(prior, p))
     toast(
-      coreGrades[grade - 1] +
-        ' core saved · ' +
+      (isUnique(twist) ? twists[twist].name + ' is yours · ' : coreGrades[grade - 1] + ' core saved · ') +
         defenses[twists[twist].defense].name +
         ' · Open it at the Defense Workshop',
     );
+  // Broken cores are worth far less than this, so only a second copy of a named core can explain it.
+  const echoes = Math.floor((coreVault(p).shards - coreVault(prior).shards) / economy.cores.echo);
+  if (echoes > 0) toast('You already own this named core · ' + economy.cores.echo + ' core shards instead');
 }
 export function onMissionChange(callbacks: MissionEvents) {
   events = callbacks;

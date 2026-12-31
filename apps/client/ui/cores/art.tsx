@@ -5,11 +5,14 @@ import {
   ArrowUpFromLine,
   BatteryCharging,
   Biohazard,
+  Bird,
   Bomb,
   Circle,
   CloudFog,
   CloudHail,
+  Cog,
   Copy,
+  DoorOpen,
   Crosshair,
   Droplet,
   Droplets,
@@ -20,8 +23,10 @@ import {
   FlaskRound,
   Focus,
   Footprints,
+  Gem,
   Grab,
   Hammer,
+  Heart,
   HeartHandshake,
   Hourglass,
   Lightbulb,
@@ -32,25 +37,30 @@ import {
   Network,
   Orbit,
   ShieldCheck,
+  ShieldHalf,
   ShieldPlus,
   Siren,
   Skull,
   Snowflake,
   Split,
+  Sprout,
+  Star,
   Sun,
   Sword,
   Swords,
   Telescope,
+  ThermometerSnowflake,
   Tornado,
   TrendingUp,
   Undo2,
+  Unlink2,
   Users,
   Waves,
   Wind,
   Wrench,
   Zap,
 } from 'lucide-preact';
-import { TwistId, twists } from '../../../../packages/content';
+import { TwistId, isUnique, twists } from '../../../../packages/content';
 import type { CatalogTable } from '../../../../packages/content/ids';
 import { isPerfect, type Core } from '../../../../packages/progression';
 import { Art } from '../common';
@@ -104,6 +114,16 @@ const glyphs: CatalogTable<typeof TwistId, ComponentType<{ size?: number }>> = {
   [TwistId.Geyser]: Droplets,
   [TwistId.Implosion]: Magnet,
   [TwistId.DaisyChain]: Link,
+  [TwistId.MarshalsOath]: ShieldHalf,
+  [TwistId.RegentsGarden]: Sprout,
+  [TwistId.BreakerWheel]: Cog,
+  [TwistId.MawsTeeth]: Gem,
+  [TwistId.MatronsWinter]: ThermometerSnowflake,
+  [TwistId.ColossusHeart]: Heart,
+  [TwistId.RocsBrood]: Bird,
+  [TwistId.LastStar]: Star,
+  [TwistId.SovereignsChain]: Unlink2,
+  [TwistId.ArchitectsDoor]: DoorOpen,
 };
 /** Mark of a twist on its own. */
 export function TwistGlyph({ id }: { id: number }) {
@@ -112,16 +132,23 @@ export function TwistGlyph({ id }: { id: number }) {
 }
 /** Light of each core grade, shared by the cards and the fight HUD. */
 export const gradeTint = ['#ffc98a', '#ff9a4d', '#ff6a6f', '#c58bff', '#7df0ff'];
+/** Light of a named core. No grade shares it. */
+const uniqueTint = '#ff7ad1';
+/** Color a core is shown in. */
+export const coreTint = (core: Pick<Core, 'twist' | 'grade'>) =>
+  isUnique(core.twist) ? uniqueTint : gradeTint[core.grade - 1];
 /** A core as a cut stone in the color of its grade. The defense shows behind it, and the mark of the
- * twist stays hidden until the core is opened. */
+ * twist stays hidden until the core is opened. A named core never hides what it is. */
 export function CoreArt({ core }: { core: Pick<Core, 'twist' | 'grade' | 'rolls'> }) {
   return (
     <span
-      class={'coreArt' + (isPerfect(core) ? ' perfect' : '')}
-      style={{ '--grade': gradeTint[core.grade - 1] }}
+      class={'coreArt' + (isPerfect(core) ? ' perfect' : '') + (isUnique(core.twist) ? ' unique' : '')}
+      style={{ '--grade': coreTint(core) }}
     >
       <Art sheet="defenses" n={twists[core.twist].defense} />
-      <span class="coreGem">{core.rolls ? <TwistGlyph id={core.twist} /> : <LockKeyhole />}</span>
+      <span class="coreGem">
+        {core.rolls || isUnique(core.twist) ? <TwistGlyph id={core.twist} /> : <LockKeyhole />}
+      </span>
     </span>
   );
 }

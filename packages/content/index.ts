@@ -1,4 +1,4 @@
-import { EnemyId, RegionId, ModeId } from './ids';
+import { BossId, EnemyId, RegionId, ModeId } from './ids';
 import { random } from './random';
 import { npcs } from './npcs';
 import { indoorMaps, maps } from './maps';
@@ -14,7 +14,7 @@ import { pets } from './pets';
 import { enemies, enemyById } from './enemies';
 import { maxEnemyKind } from './impact';
 import { facilities } from './facilities';
-import { twists } from './twists';
+import { twists, uniques } from './twists';
 export * from './elements';
 export * from './classes';
 export * from './weapons';
@@ -74,11 +74,18 @@ function validateTwists() {
     const losses = Object.values(twist.drawback);
     if (twist.id !== id || !defenses[twist.defense] || !losses.length)
       throw Error('Invalid twist ' + twist.name);
+    if (twist.boss !== undefined && uniques[twist.boss] !== twist)
+      throw Error('Unique core on the wrong boss ' + twist.name);
     // A better core may only soften the drawback.
     if (losses.some(([spark, nova]) => nova <= 0 || nova >= spark || spark >= 100))
       throw Error('Invalid drawback for ' + twist.name);
   }
   if (defenses.some((_, id) => !twists.some((t) => t.defense === id))) throw Error('Defense without a twist');
+  if (
+    uniques.length !== Object.keys(BossId).length ||
+    new Set(uniques.map((t) => t.defense)).size !== uniques.length
+  )
+    throw Error('Every boss needs one named core for its own defense');
 }
 /**
  * Check catalog sizes, unique names within each table, loadouts, resident dialogue and combat
