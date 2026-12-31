@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decode, encode } from '@msgpack/msgpack';
-import { applyDelta, applyPrivateDelta, delta, privateDelta } from '../packages/contracts/patch';
+import {
+  applyDelta,
+  applyPrivateDelta,
+  delta,
+  gridEnemies,
+  privateDelta,
+  type Patch,
+} from '../packages/contracts/patch';
 import { random } from '../packages/content/random';
 import { impactOf } from '../packages/content/impact';
 import { displayHero } from '../apps/client/render/actors/actors';
@@ -561,6 +568,60 @@ void test('protocol 7 carries stable cues through label changes and clears them 
     const expired = publicStep(translated, { ...before, tick: translated.tick + 1 }, renamed);
     assert.ok(!Object.hasOwn(expired, 'noticeBoss'));
     assert.deepEqual(expired.players[0].buffKinds, []);
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('enemy steps on the wire grid replay exactly and never drift', () => {
+  const { game, arena } = testRoom(false, 1);
+  try {
+    for (let i = 0; i < 200; i++) spawn(arena, i % 20, i % 3, -1, false, { x: i % 13, y: 0, z: -(i % 17) });
+    let raw = game.snapshot();
+    let sent = gridEnemies(structuredClone(raw));
+    let received = decode(encode(sent)) as Snapshot;
+    let steps = 0;
+    for (let tick = 0; tick < 300; tick++) {
+      raw = structuredClone(raw);
+      raw.tick += 2;
+      for (const e of raw.enemies) {
+        if (e.id % 7 === 0) continue;
+        e.x += Math.sin(e.id + tick * 0.1) * 0.13;
+        e.z -= 0.117;
+        e.yaw = Math.sin(e.id * 3 + tick) * Math.PI;
+      }
+      if (tick === 100) raw.enemies.splice(20, 60);
+      if (tick === 150) raw.enemies.reverse();
+      if (tick === 200) Object.assign(raw.enemies[3], { x: -4000.123, z: 4000.777 });
+      const next = gridEnemies(structuredClone(raw));
+      const packet = encode(delta(sent, next));
+      if (tick === 50) steps = packet.byteLength / raw.enemies.length;
+      received = applyDelta(received, decode(packet) as Patch)!;
+      assert.deepEqual(received.enemies, next.enemies);
+      for (const [i, e] of received.enemies.entries()) {
+        const { x, z, yaw } = raw.enemies[i];
+        assert.ok(Math.max(Math.abs(e.x - x), Math.abs(e.z - z), Math.abs(e.yaw - yaw)) < 0.0026);
+      }
+      sent = next;
+    }
+    assert.ok(steps < 7, `${steps} bytes for each moving enemy`);
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('a malformed enemy step is rejected', () => {
+  const { game, arena } = testRoom(false, 1);
+  try {
+    spawn(arena, 0, 0);
+    const s = gridEnemies(game.snapshot());
+    for (const rows of [
+      [0.5, 1, 2],
+      [0, 1, 0.5],
+      [9, 1, 2],
+      [0, 1],
+    ])
+      assert.throws(() => applyDelta(s, { from: s.tick, fields: { sub: { enemies: { rows } } } }), /Invalid/);
   } finally {
     game.dispose();
   }

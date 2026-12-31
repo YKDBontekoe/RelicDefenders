@@ -3,7 +3,7 @@ import { packPrivate } from '../../packages/contracts/private';
 import { wireProfile } from '../../packages/db/profiles';
 import type { Client } from '@colyseus/core';
 import { encode } from '@msgpack/msgpack';
-import { delta, privateDelta } from '../../packages/contracts/patch';
+import { delta, gridEnemies, privateDelta } from '../../packages/contracts/patch';
 import type { FrontierParty } from './frontier';
 import type { Mission } from '../../packages/sim';
 import type { Snapshot } from '../../packages/sim/types';
@@ -146,7 +146,7 @@ export class Delivery {
       const prev = this.spatialFrames.get(c);
       const full =
         this.full.delete(c) || !prev || tick % 1800 === 0 || prev.config.runId !== sim.config.runId;
-      const frame = sim.frame(id, full ? undefined : prev);
+      const frame = gridEnemies(sim.frame(id, full ? undefined : prev));
       if (!full && prev?.tick === frame.tick) continue;
       if (!this.sendFrame(c, full ? 's' : 'd', encode(full ? frame : delta(prev, frame)))) continue;
       if (full) m.previous = undefined;

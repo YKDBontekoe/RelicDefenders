@@ -1,6 +1,7 @@
 import { applyAction, freshProfile, toLoadout } from '../packages/progression';
 import { Mission, type PrivateState, type Snapshot } from '../packages/sim';
 import { type Arena, at } from '../packages/sim/arena';
+import { gridEnemies } from '../packages/contracts/patch';
 import { point } from '../packages/content/layout';
 import { spawn } from '../packages/sim/spawn';
 import { rollLoot, settle } from '../packages/sim/rewards';
@@ -46,7 +47,7 @@ export interface Frame {
 }
 
 function sample(game: Mission): Frame {
-  const world = game.snapshot();
+  const world = gridEnemies(game.snapshot());
   const pockets = new Map<string, PrivateState>();
   for (const p of world.players) if (p.connected) pockets.set(p.id, game.privateState(p.id));
   return { world, pockets };

@@ -11,8 +11,9 @@ interface Edit {
   // index if insertion, removal or reordering changed the list's order.
   size?: number;
   reuse?: number[];
-  // Changed enemy rows. Each index and bitmask is followed by the exact
-  // changed values in field order. Positions retain their full precision.
+  // Changed enemy rows. Each gap since the previous changed row and bitmask is
+  // followed by the changed values in field order. Positions already on the
+  // wire grid travel as small steps. A complemented gap marks full values.
   rows?: (number | boolean)[];
 }
 /**
@@ -51,7 +52,7 @@ function indices(before: unknown[], after: unknown[]) {
   return undefined;
 }
 
-// Protocol 8. Give the most frequently changing fields one-byte masks.
+// Give the most frequently changing fields one-byte masks.
 // A new Enemy field must be represented before it can enter the wire.
 const enemyColumns = {
   x: 0,
@@ -75,6 +76,31 @@ const enemyColumns = {
   maxHp: 18,
   maxPart: 19,
 } as const satisfies Record<Exclude<keyof Enemy, 'id'>, number>;
+/** x, z, y and yaw. Room frames place them on this grid, five millimetres apart. */
+const placeColumns = 4;
+const gridSteps = 200;
+const onGrid = (value: number) => Math.round(value * gridSteps);
+/** Adding zero turns negative zero into zero, which survives the trip. */
+const snap = (value: number) => onGrid(value) / gridSteps + 0;
+/** Move the enemies in a frame bound for players onto the wire grid. The rows are
+ * the frame's own copies, so the simulation keeps its full precision. */
+export function gridEnemies(frame: Snapshot) {
+  for (const e of frame.enemies) {
+    e.x = snap(e.x);
+    e.y = snap(e.y);
+    e.z = snap(e.z);
+    e.yaw = snap(e.yaw);
+  }
+  return frame;
+}
+const placed = (e: Enemy) =>
+  Object.is(e.x, snap(e.x)) &&
+  Object.is(e.y, snap(e.y)) &&
+  Object.is(e.z, snap(e.z)) &&
+  Object.is(e.yaw, snap(e.yaw));
+// Keep short steps in either direction to a single MessagePack byte.
+const fold = (step: number) => (step < 0 ? -2 * step - 1 : 2 * step);
+const unfold = (value: number) => (value % 2 ? -(value + 1) / 2 : value / 2);
 const columns = (Object.keys(enemyColumns) as (keyof typeof enemyColumns)[]).sort(
   (a, b) => enemyColumns[a] - enemyColumns[b],
 );
@@ -84,6 +110,7 @@ function enemyEdits(before: Enemy[], after: Enemy[]) {
   const edit: Edit = {};
   if (reuse) edit.reuse = reuse;
   else if (before.length !== after.length) edit.size = after.length;
+  let last = -1;
   for (let i = 0; i < after.length; i++) {
     const old = before[reuse ? reuse[i] : i],
       current = after[i];
@@ -99,21 +126,30 @@ function enemyEdits(before: Enemy[], after: Enemy[]) {
     }
     if (!mask) continue;
     const rows = (edit.rows ??= []);
-    rows.push(i, mask);
+    const gap = i - last - 1;
+    last = i;
+    const steps = placed(old) && placed(current);
+    rows.push(steps ? gap : ~gap, mask);
     for (let j = 0; mask; mask >>>= 1, j++) {
-      if (mask & 1) rows.push(current[columns[j]]);
+      if (!(mask & 1)) continue;
+      const value = current[columns[j]];
+      rows.push(
+        steps && j < placeColumns ? fold(onGrid(value as number) - onGrid(old[columns[j]] as number)) : value,
+      );
     }
   }
   return edit.rows || edit.reuse || edit.set || edit.size !== undefined ? edit : undefined;
 }
 
 function applyRows(list: Enemy[], rows: (number | boolean)[]) {
+  let index = -1;
   for (let pos = 0; pos < rows.length;) {
-    const index = rows[pos++],
+    const gap = rows[pos++],
       bits = rows[pos++];
+    if (typeof gap !== 'number' || !Number.isInteger(gap)) throw Error('Invalid enemy patch');
+    const steps = gap >= 0;
+    index += 1 + (steps ? gap : ~gap);
     if (
-      typeof index !== 'number' ||
-      !Number.isInteger(index) ||
       !list[index] ||
       typeof bits !== 'number' ||
       !Number.isInteger(bits) ||
@@ -125,7 +161,11 @@ function applyRows(list: Enemy[], rows: (number | boolean)[]) {
     for (let mask = bits, j = 0; mask; mask >>>= 1, j++) {
       if (!(mask & 1)) continue;
       const field = columns[j];
-      const value = rows[pos++];
+      let value = rows[pos++];
+      if (steps && j < placeColumns) {
+        if (typeof value !== 'number' || !Number.isInteger(value)) throw Error('Invalid enemy step');
+        value = (onGrid(changed[field] as number) + unfold(value)) / gridSteps;
+      }
       if (typeof value !== typeof changed[field]) throw Error('Invalid enemy field');
       (changed as Record<keyof Enemy, number | boolean>)[field] = value;
     }

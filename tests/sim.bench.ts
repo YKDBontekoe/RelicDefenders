@@ -1,5 +1,5 @@
 /**
- * Run with node --import tsx tests/sim.bench.ts [seconds per scene].
+ * Run with node --import tsx tests/sim.bench.ts [seconds per scene] [--crowd].
  * Local CPU workload. Byte counts are encoded payload, excluding socket headers.
  * The fixture injects a dense horde and keeps it near the requested size.
  * Admission, physics initialization, database and real sockets are outside the timer.
@@ -10,7 +10,7 @@ import { initPhysics, Mission, HZ, type PrivateState } from '../packages/sim';
 import type { Arena } from '../packages/sim/arena';
 import { spawn } from '../packages/sim/spawn';
 import { point } from '../packages/content/layout';
-import { delta, privateDelta } from '../packages/contracts/patch';
+import { delta, gridEnemies, privateDelta } from '../packages/contracts/patch';
 import { revision } from '../scripts/revision';
 import { config, commands } from './sim.fixture';
 import { participants } from './patch.fixture';
@@ -62,7 +62,7 @@ function run(count: number, size: number) {
     arena.queue = [{ kind: 0, due: steps + warm + 900, lane: 0, boss: -1, elite: false }];
     for (const objective of arena.world.objectives) objective.hp = objective.maxHp = 1e9;
     let serial = 0;
-    let prev = m.snapshot();
+    let prev = gridEnemies(m.snapshot());
     const cached = new Map<string, PrivateState>();
     const delivered = Array<number>(count).fill(0);
     const total: number[] = [],
@@ -110,7 +110,7 @@ function run(count: number, size: number) {
         ticks.push(simulated - tickStart);
       }
       if (i % 2 === 0) {
-        const current = m.snapshot();
+        const current = gridEnemies(m.snapshot());
         const complete = i % 300 === 0;
         const update = complete ? undefined : encode(delta(prev, current));
         let frame: Uint8Array | undefined;
@@ -173,5 +173,6 @@ console.log({
   units: 'milliseconds',
 });
 const data = [];
-for (const players of [1, 4, 8]) for (const foes of [25, 50, 100, 200]) data.push(run(players, foes));
+const crowds = process.argv.includes('--crowd') ? [200, 350, 500, 1000] : [25, 50, 100, 200];
+for (const players of [1, 4, 8]) for (const foes of crowds) data.push(run(players, foes));
 console.table(data);

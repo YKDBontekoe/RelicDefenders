@@ -1,3 +1,4 @@
+import { gridEnemies } from '../../packages/contracts/patch';
 import { overflowLock } from '../../packages/progression/recycle';
 import { publicError } from './security';
 import { Battle } from './observability/battle';
@@ -894,7 +895,7 @@ export class Siege extends Room {
     if (tick % 2 === 0 && (!this.phaseEnded || this.delivery.needsFrame)) this.patch(tick, sim);
   }
   private patch(tick: number, sim: Mission) {
-    const current = sim.roomSnapshot(),
+    const current = gridEnemies(sim.roomSnapshot()),
       prev = this.last;
     const end = current.phase === 'defeat' || current.phase === 'victory';
     if (end && this.commits.size) return;

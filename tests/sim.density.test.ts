@@ -298,7 +298,8 @@ void test('packed enemy fields survive exact wire roundtrips, reorder and remova
     const patch = decode(encode(delta(before, after))) as Patch;
     assert.deepEqual(applyDelta(before, patch), after);
     for (const rows of [
-      [-1, 1, 1],
+      [100, 1, 2],
+      [-101, 1, 1],
       [0, 0],
       [0, 1],
       [0, 1, true],

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { arch, cpus, platform } from 'node:os';
 import { encode } from '@msgpack/msgpack';
 import { ModeId } from '../packages/content';
-import { delta, privateDelta } from '../packages/contracts/patch';
+import { delta, gridEnemies, privateDelta } from '../packages/contracts/patch';
 import { HZ, initPhysics, Mission, type PrivateState, type Snapshot } from '../packages/sim';
 import type { Arena } from '../packages/sim/arena';
 import { revision } from '../scripts/revision';
@@ -86,7 +86,7 @@ function measure(count: number, seed: number) {
         }
       }
       if (ticks.length % 2 === 1) {
-        s = m.snapshot();
+        s = gridEnemies(m.snapshot());
         const key = !previous || s.tick % 300 === 0 || s.map !== previous.map;
         bytes += count * encode(!key && previous ? delta(previous, s) : s).byteLength;
         previous = s;
