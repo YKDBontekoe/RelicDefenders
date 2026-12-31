@@ -13,7 +13,7 @@ await initPhysics();
 const seconds = 60;
 
 /** Foes and hero return to their places between ticks, so only the damage of the move is compared. */
-function minute(weapon: number, rank: 0 | 1 | 2, foes: number) {
+function minute(weapon: number, rank: 0 | 1 | 3, foes: number) {
   const a = new Arena(config({ seed: 7 }));
   const hero = basicHero();
   hero.weapons[0] = { id: weapon, ...(rank && { technique: rank }) };
@@ -50,11 +50,11 @@ function minute(weapon: number, rank: 0 | 1 | 2, foes: number) {
   a.dispose();
   return total;
 }
-const gain = (weapon: number, rank: 1 | 2, foes: number) =>
+const gain = (weapon: number, rank: 1 | 3, foes: number) =>
   Math.round((minute(weapon, rank, foes) / minute(weapon, 0, foes) - 1) * 100) + '%';
 console.log(
-  '| Weapon | One target, learned | One target, mastered | Five targets, learned | Five targets, mastered |',
+  '| Weapon | One target, learned | One target, evolved | Five targets, learned | Five targets, evolved |',
 );
 console.log('| --- | --- | --- | --- | --- |');
 for (const [id, w] of weapons.entries())
-  console.log(`| ${[w.name, gain(id, 1, 1), gain(id, 2, 1), gain(id, 1, 5), gain(id, 2, 5)].join(' | ')} |`);
+  console.log(`| ${[w.name, gain(id, 1, 1), gain(id, 3, 1), gain(id, 1, 5), gain(id, 3, 5)].join(' | ')} |`);

@@ -57,7 +57,7 @@ function EquipmentFacts({ d, p }: { d: Discovery; p: Profile }) {
           {element(w.element)}
           {w.ammo > 0 && field('Magazine', w.ammo)}
           {field('Proficiency', proficiency(p.weapons[n]) + ' / 50')}
-          <MoveInfo weapon={n} trained={proficiency(p.weapons[n])} />
+          <MoveInfo weapon={n} p={p} />
         </>
       );
     }

@@ -1,6 +1,6 @@
 import { FacilityId } from '../../../packages/content/facilities';
 import { sealSound } from './sound';
-import { indoorSiege, techniqueRanks, techniques } from '../../../packages/content';
+import { indoorSiege, masterySteps, techniques } from '../../../packages/content';
 import { type Player, type Snapshot } from '../../../packages/sim/types';
 import {
   back,
@@ -19,6 +19,7 @@ import {
   toast,
   wheelOpen,
   type Screen,
+  profile,
 } from '../store';
 import { settings, adjust, padActive, listening, type Binding } from '../settings';
 import { touchAim } from './touchControls';
@@ -271,7 +272,8 @@ const commands: Record<Command, (key: Binding, s: Snapshot) => void> = {
     // A refused press must not wait for the next frame, where another weapon may be in hand.
     pressed.delete('technique');
     const weapon = h.weapons[h.weapon];
-    toast(`Reach proficiency ${techniqueRanks[0]} with this weapon to learn ${techniques[weapon].name}.`);
+    const ready = Math.floor(((profile.peek()?.practice?.[weapon] ?? 0) / masterySteps[0].practice) * 100);
+    toast(`Clear waves with this weapon to learn ${techniques[weapon].name}. You are ${ready}% there.`);
   },
   operation,
 };

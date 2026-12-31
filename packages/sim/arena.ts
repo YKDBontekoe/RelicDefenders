@@ -90,6 +90,7 @@ type Earnings = Pick<
   | 'shards'
   | 'valor'
   | 'weapons'
+  | 'practice'
   | 'defenses'
   | 'kills'
   | 'bosses'
@@ -155,6 +156,8 @@ export interface Member extends ReturnType<typeof memberTimers> {
   seq: number;
   requests: Map<string, string | null>;
   earn: Earnings;
+  /** Damage dealt with each weapon this wave. */
+  struck: Record<number, number>;
   manaRemainder?: number;
   waveHurt?: boolean;
   foughtBoss?: boolean;
@@ -574,6 +577,8 @@ export class Arena {
   delayed: { at: number; run: () => void }[] = [];
   waveTime = 0;
   battleTime = 0;
+  /** Damage every seat dealt this wave, from any source. */
+  waveDamage = 0;
   modifier = -1;
   playersAtStart = 1;
   /** Largest group in combat at any point in the run. Departures never lower it. */

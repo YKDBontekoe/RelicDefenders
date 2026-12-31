@@ -1,4 +1,4 @@
-import { techniqueRank } from '../../../../packages/content';
+import { masterySteps, techniqueRank } from '../../../../packages/content';
 import {
   masteryRequired,
   petStage,
@@ -85,18 +85,29 @@ function training(before: number[], after: number[], sheet: 'equipment' | 'defen
   });
 }
 
-/** Mastery moves learned or mastered in this run. */
-export function newMoves(prior: Profile, p: Profile) {
-  return p.weapons.flatMap((xp, weapon) => {
-    const rank = techniqueRank(proficiency(xp));
-    return rank > techniqueRank(proficiency(prior.weapons[weapon])) ? [{ weapon, rank }] : [];
+/** Weapons that practiced their mastery move in this run. */
+function practiced(prior: Profile, p: Profile) {
+  return (p.practice ?? []).flatMap((points, weapon) => {
+    const before = prior.practice?.[weapon] ?? 0;
+    if (points <= before) return [];
+    const progress = cumulative(before, points, techniqueRank, (rank) =>
+      rank ? masterySteps[rank - 1]?.practice : 0,
+    );
+    return [{ weapon, progress }];
   });
+}
+/** Every mastery step reached in this run, in order. */
+export function newSteps(prior: Profile, p: Profile) {
+  return practiced(prior, p).flatMap(({ weapon, progress }) =>
+    masterySteps.slice(progress.from, progress.at(1).level).map(({ rank, name }) => ({ weapon, rank, name })),
+  );
 }
 
 export function progressGains(prior: Profile, p: Profile) {
   const oldRunes = new Map(prior.runes.map((r) => [r.id, r]));
   const oldPets = new Map(prior.pets.map((pet) => [pet.id, pet.xp]));
   return {
+    moves: practiced(prior, p),
     tools: [
       ...training(prior.weapons, p.weapons, 'equipment'),
       ...training(prior.defenses, p.defenses, 'defenses'),

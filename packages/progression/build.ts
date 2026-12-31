@@ -110,7 +110,7 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
     if (type === 'weapon') {
       const level = proficiency(p.weapons[id]);
       power.damage = level * 0.5;
-      const rank = techniqueRank(level);
+      const rank = techniqueRank(p.practice?.[id] ?? 0);
       if (rank) part.technique = rank;
     }
     if (type === 'defense') {

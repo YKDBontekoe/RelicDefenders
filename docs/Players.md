@@ -63,9 +63,19 @@ Unlocked movement skills have their own cues. Air dash leaves two feather trails
 
 ### Weapon mastery moves
 
-Every weapon has one move of its own. Using the weapon raises its proficiency. **Proficiency 10** teaches you the move and **proficiency 25** masters it. The panel beside your weapon shows its icon, cooldown and key, or how far you still have to go. Each weapon keeps its own cooldown, so swapping weapons gives you a second move. The moves also work in Survival and at the training grounds.
+Every weapon has one move of its own. Clearing waves while you fight with a weapon earns **practice** for it. A full mission earns about 100, a little more on harder ranks, split between the weapons you used. Your damage does not change it, but a weapon you barely fire earns less. Practice is separate from proficiency.
 
-| Weapon           | Move           | Proficiency 10                                                                                                    | Proficiency 25                                                                   |
+| Step             | Practice | What you get                                                                                     |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| 1. Learned       | 400      | The move itself.                                                                                 |
+| 2. Momentum      | 1,200    | Each enemy you defeat with the weapon takes half a second off the wait, elites and bosses three. |
+| 3. Evolved       | 3,000    | The stronger form in the table below.                                                            |
+| 4. Quick holster | 6,000    | The move comes back twice as fast while you use another weapon or hero.                          |
+| 5. Mastered      | 10,000   | Hold two uses of the move at once.                                                               |
+
+The results screen shows the practice each weapon earned. The panel beside your weapon shows the move's icon, cooldown, step and key, or how close you are to learning it. Each weapon keeps its own cooldown, so swapping weapons gives you a second move. The moves also work in Survival and at the training grounds.
+
+| Weapon           | Move           | Learned                                                                                                           | Evolved                                                                          |
 | ---------------- | -------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Assault rifle    | Tracer round   | Tag an enemy for 6 seconds. Your bullets bend toward it wherever you aim. 12s cooldown.                           | When the target falls, the tag jumps to the nearest enemy.                       |
 | Shotgun          | Blast jump     | Fire both barrels. Enemies in front are thrown back and you are launched the other way. 9s cooldown.              | Fire a second blast within 3 seconds, even in midair.                            |
@@ -83,7 +93,7 @@ Every weapon has one move of its own. Using the weapon raises its proficiency. *
 | Sword and shield | Shield throw   | Your shield bounces between four enemies and interrupts each one. You cannot block until it returns. 9s cooldown. | Bounces to six, and everyone it hits turns on you.                               |
 | Grenade launcher | Gas canister   | Leaves a poison cloud for 8 seconds. Any grenade of yours that bursts inside sets it off. 14s cooldown.           | The canister leaves another cloud at each bounce, and clouds set each other off. |
 
-Open a weapon in the **Codex** or in **Skills** to read its move again.
+Open a weapon in the **Codex** or in **Skills** to see its steps and progress.
 
 ### Keyboard and mouse
 

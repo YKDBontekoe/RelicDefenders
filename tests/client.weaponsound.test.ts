@@ -61,11 +61,11 @@ void test('all weapon triggers match live 30 Hz discharges with delayed 15 Hz sn
 });
 
 void test('a mastery move takes over the trigger without predicting shots that never happen', () => {
-  for (const [weapon, w] of weapons.entries()) {
+  for (const [weapon, w, rank] of weapons.flatMap((w, id) => [[id, w, 3] as const, [id, w, 5] as const])) {
     const m = new Mission(config({ map: 10, mode: 7 }));
     try {
       const hero = basicHero();
-      hero.weapons[0] = { id: weapon, technique: 2 };
+      hero.weapons[0] = { id: weapon, technique: rank };
       m.join('a', 'Vale', [hero]);
       const local = new TriggerQueue();
       let previous = m.snapshot();
@@ -73,9 +73,12 @@ void test('a mastery move takes over the trigger without predicting shots that n
       let phantom = 0,
         moves = 0,
         shots = 0;
-      for (let seq = 1; seq <= 240; seq++) {
+      for (let seq = 1; seq <= 300; seq++) {
         // Hold the trigger down through a held move, its flight and the return to ordinary fire.
-        const input = cmd(seq, { fire: seq > 4, technique: seq >= 60 && seq < 95 });
+        const input = cmd(seq, {
+          fire: seq > 4,
+          technique: (seq >= 60 && seq < 95) || (seq >= 130 && seq < 165),
+        });
         const pred = local.submit(now, now.players[0], input);
         m.input('a', input);
         m.step();
@@ -93,7 +96,7 @@ void test('a mastery move takes over the trigger without predicting shots that n
       }
       assert.ok(shots > 0, w.name);
       assert.ok(moves, w.name);
-      assert.ok(phantom <= 1, w.name + ' predicted ' + phantom + ' shots that never happened');
+      assert.ok(phantom <= 2, w.name + ' predicted ' + phantom + ' shots that never happened');
     } finally {
       m.dispose();
     }

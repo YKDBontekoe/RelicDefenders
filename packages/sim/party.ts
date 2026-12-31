@@ -3,7 +3,17 @@ import { clearPrompt } from './cues';
 import { memberTimers, tickMember } from './timers';
 import { BoonId, boonRules } from '../content/boons';
 import { ClassId, ModifierId } from '../content/ids';
-import { abilities, classes, defenses, formOf, formStage, pets, twists, weapons } from '../content';
+import {
+  abilities,
+  classes,
+  defenses,
+  formOf,
+  formStage,
+  MasteryRank,
+  pets,
+  twists,
+  weapons,
+} from '../content';
 import { petReactions } from './reactions';
 import {
   at,
@@ -227,6 +237,7 @@ export function addPlayer(a: Arena, id: string, name: string, incoming: HeroBuil
     seq: 0,
     requests: new Map(),
     earn: earnings(),
+    struck: {},
     data: {
       secured: { xp: 0, gold: 0, essence: 0, crystals: 0, valor: 0, count: 0, lost: 0 },
       drops: [],
@@ -590,7 +601,11 @@ export function clockMember(a: Arena, m: Member) {
     if (h.fire > 0) h.fire--;
     if (h.reload > 0 && --h.reload === 0) h.ammo[h.weapon] = h.capacity[h.weapon];
     for (let n = 0; n < h.cooldowns.length; n++) if (h.cooldowns[n] > 0) h.cooldowns[n]--;
-    if (h.rest) h.rest = h.rest.map((n) => Math.max(0, n - 1));
+    if (h.rest)
+      h.rest = h.rest.map((n, slot) => {
+        const holstered = i !== p.active || slot !== h.weapon;
+        return Math.max(0, n - (holstered && h.techniques![slot] >= MasteryRank.Holster ? 2 : 1));
+      });
     if (a.tick % HZ !== 0) continue;
     const stats = m.build[i].stats ?? {};
     const regen =

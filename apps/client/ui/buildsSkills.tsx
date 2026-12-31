@@ -391,7 +391,7 @@ function SkillEditor({ hero: h }: { hero: Hero }) {
                     {buildHero(p, h).weapons.some((w) => w.id === b.subject) ? 'Equipped' : 'Not equipped'} ·
                     Proficiency {proficiency(p.weapons[b.subject])} / 50
                   </small>
-                  <MoveInfo weapon={b.subject} trained={proficiency(p.weapons[b.subject])} />
+                  <MoveInfo weapon={b.subject} p={p} />
                 </>
               ) : null}
             </div>

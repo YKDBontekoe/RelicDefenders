@@ -24,7 +24,7 @@ export function techniqueFrames(key: string) {
   const a = new Arena(config({ runId: 'vfx-' + key }));
   try {
     const hero = basicHero(weapon % 6);
-    hero.weapons[0] = { id: weapon, technique: key.includes('basic') ? 1 : 2 };
+    hero.weapons[0] = { id: weapon, technique: key.includes('basic') ? 1 : 3 };
     const m = addPlayer(a, 'p0', 'Defender', [hero]);
     Object.assign(m.view, point(2, -8.6), { yaw: 0, pitch: -0.05 });
     a.world.phase = 'combat';

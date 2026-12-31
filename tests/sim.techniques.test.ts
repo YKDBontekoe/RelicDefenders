@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { techniqueRank, techniques, weapons, WeaponId } from '../packages/content';
+import {
+  masterySteps,
+  techniqueRank,
+  type TechniqueRank,
+  techniques,
+  weapons,
+  WeaponId,
+} from '../packages/content';
+import { practiceWeapons } from '../packages/sim/rewards';
 import { point, type Point } from '../packages/content/layout';
 import { proficiencyXP, toLoadout } from '../packages/progression';
 import { initPhysics, type Input } from '../packages/sim';
@@ -22,7 +30,7 @@ class Yard {
   private seq = 0;
   constructor(
     readonly weapon: number,
-    rank: 0 | 1 | 2 = 1,
+    rank: TechniqueRank = 1,
     mode = 0,
   ) {
     this.a = new Arena(config({ mode }));
@@ -61,7 +69,7 @@ class Yard {
     return active(this.m).rest?.[0];
   }
 }
-function yard(weapon: number, rank: 0 | 1 | 2, run: (y: Yard) => void) {
+function yard(weapon: number, rank: TechniqueRank, run: (y: Yard) => void) {
   const y = new Yard(weapon, rank);
   try {
     run(y);
@@ -72,15 +80,83 @@ function yard(weapon: number, rank: 0 | 1 | 2, run: (y: Yard) => void) {
 const lost = (e: EnemyState) => e.view.maxHp - e.view.hp;
 const gap = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.z - q.z);
 
-void test('proficiency unlocks a move at rank 10 and masters it at rank 25', () => {
-  assert.deepEqual([0, 9, 10, 24, 25, 50].map(techniqueRank), [0, 0, 1, 1, 2, 2]);
+void test('practice unlocks each step of a move', () => {
+  assert.deepEqual(
+    [0, 399, 400, 1199, 1200, 3000, 6000, 9999, 10000].map(techniqueRank),
+    [0, 0, 1, 1, 2, 3, 4, 4, 5],
+  );
   const { p } = fixture();
   const [weapon] = toLoadout(p)[0].weapons;
-  assert.equal(weapon.technique, undefined);
-  p.weapons[weapon.id] = proficiencyXP(10);
-  assert.equal(toLoadout(p)[0].weapons[0].technique, 1);
-  p.weapons[weapon.id] = proficiencyXP(25);
-  assert.equal(toLoadout(p)[0].weapons[0].technique, 2);
+  p.weapons[weapon.id] = proficiencyXP(50);
+  assert.equal(toLoadout(p)[0].weapons[0].technique, undefined, 'damage alone teaches nothing');
+  p.practice = weapons.map(() => 0);
+  for (const { rank, practice } of masterySteps) {
+    p.practice[weapon.id] = practice;
+    assert.equal(toLoadout(p)[0].weapons[0].technique, rank);
+  }
+});
+
+void test('a full mission is worth about 100 practice whatever the damage, split by weapon', () => {
+  for (const [waves, difficulty] of [
+    [5, 0],
+    [7, 0],
+    [15, 0],
+    [7, 4],
+  ]) {
+    const y = new Yard(WeaponId.Scythe, 0);
+    y.a.world.waves = waves;
+    y.a.config.difficulty = difficulty;
+    for (let n = 0; n < waves; n++) {
+      y.m.struck = { 11: 3e6, 8: 1e6 };
+      y.a.waveDamage = 1e7;
+      practiceWeapons(y.a);
+    }
+    const { practice } = y.m.earn;
+    const full = 100 * (1 + difficulty / 10);
+    assert.ok(Math.abs(practice![11] - full * 0.75) < 1e-6 && Math.abs(practice![8] - full * 0.25) < 1e-6);
+    // One stray shot in a battle that others fought.
+    y.m.struck = { 11: 100 };
+    y.a.waveDamage = 1e7;
+    practiceWeapons(y.a);
+    assert.ok(practice![11] < full * 0.75 + 0.1);
+    practiceWeapons(y.a);
+    assert.deepEqual([y.m.struck, y.a.waveDamage], [{}, 0]);
+    y.a.dispose();
+  }
+});
+
+void test('kills, the holster and a second use each shorten the wait at their own step', () => {
+  const rested = (rank: TechniqueRank) => {
+    let rest = 0;
+    yard(WeaponId.Scythe, rank, (y) => {
+      const e = y.foe(0, -11);
+      e.view.hp = 1;
+      active(y.m).rest![0] = 300;
+      y.hold(20, { fire: true });
+      assert.equal(e.view.hp <= 0, true);
+      rest = y.rest!;
+    });
+    return rest;
+  };
+  assert.equal(rested(1), 280);
+  assert.equal(rested(2), 265);
+  for (const rank of [3, 4] as const)
+    yard(WeaponId.Scythe, rank, (y) => {
+      y.press(1);
+      const rest = y.rest!;
+      submitAction(y.a, 'hero', { type: 'weapon', requestId: 'swap', slot: 1 });
+      y.hold(30);
+      assert.equal(rest - y.rest!, rank === 4 ? 60 : 30);
+    });
+  yard(WeaponId.Scythe, 5, (y) => {
+    const { cooldown } = techniques[WeaponId.Scythe];
+    y.press(20);
+    y.press(20);
+    const rest = y.rest!;
+    assert.ok(rest > cooldown * 30 && rest < cooldown * 60, 'two uses are resting');
+    y.press(5);
+    assert.ok(y.rest! < rest, 'there is no third');
+  });
 });
 
 void test('a locked weapon ignores the button and sends nothing extra to the client', () => {
@@ -96,7 +172,7 @@ void test('a locked weapon ignores the button and sends nothing extra to the cli
 
 void test('every move acts, rests and cannot be used again until it is ready', () => {
   for (const id of weapons.keys())
-    for (const rank of [1, 2] as const)
+    for (const rank of [1, 3] as const)
       yard(id, rank, (y) => {
         const label = weapons[id].name + ' rank ' + rank;
         y.foe(0, -9);
@@ -137,7 +213,7 @@ void test('moves work in Survival, stay idle while down and stop when the weapon
 });
 
 void test('Tracer round bends bullets to the tagged foe and moves on once mastered', () => {
-  for (const rank of [1, 2] as const)
+  for (const rank of [1, 3] as const)
     yard(WeaponId.AssaultRifle, rank, (y) => {
       const e = y.foe(0, -4),
         other = y.foe(3, -4);
@@ -150,7 +226,7 @@ void test('Tracer round bends bullets to the tagged foe and moves on once master
       assert.equal(lost(other), 0);
       e.view.hp = 0;
       y.hold(30, { fire: true });
-      assert.equal(lost(other) > 0, rank === 2);
+      assert.equal(lost(other) > 0, rank === 3);
     });
 });
 
@@ -164,7 +240,7 @@ void test('Blast jump throws the hero away from the shot and grants a second one
     y.press(1);
     assert.equal(y.m.technique.again, undefined);
   });
-  yard(WeaponId.Shotgun, 2, (y) => {
+  yard(WeaponId.Shotgun, 3, (y) => {
     y.m.view.pitch = -1.5;
     y.press(8);
     const first = y.m.view.y;
@@ -187,7 +263,7 @@ void test('Wallbreaker needs a charge, reaches everyone in line and rewards a we
     y.hold(1);
     assert.ok(lost(near) > 0 && lost(far) > 0);
   });
-  yard(WeaponId.SniperRifle, 2, (y) => {
+  yard(WeaponId.SniperRifle, 3, (y) => {
     const e = y.foe(0, -8);
     const head = centerOf(e.view).y - e.view.y;
     y.m.view.pitch = Math.atan2(head * 1.75 - 1.35, 6);
@@ -205,20 +281,20 @@ void test('Lead curtain destroys incoming projectiles in front, and on every sid
     y.a.addShot({ ...shell, view: { ...view, ...velocity, element: 0, hostile: true } });
     return y.a.shells.at(-1)!;
   };
-  for (const rank of [1, 2] as const)
+  for (const rank of [1, 3] as const)
     yard(WeaponId.Minigun, rank, (y) => {
       const front = shot(y, -8),
         behind = shot(y, -19);
       const e = y.foe(0, -9);
       y.press(8);
       assert.equal(front.age, front.duration);
-      assert.equal(behind.age === behind.duration, rank === 2);
+      assert.equal(behind.age === behind.duration, rank === 3);
       assert.ok(e.slow > 0 && lost(e) > 0);
     });
 });
 
 void test('Guided rocket follows the aim, bursts on release and splits once mastered', () => {
-  for (const rank of [1, 2] as const)
+  for (const rank of [1, 3] as const)
     yard(WeaponId.RocketLauncher, rank, (y) => {
       y.m.view.pitch = 0.3;
       y.hold(10, { technique: true });
@@ -232,12 +308,12 @@ void test('Guided rocket follows the aim, bursts on release and splits once mast
       y.hold(1);
       assert.ok(rocket.age >= rocket.duration);
       assert.ok(lost(e) > 0);
-      assert.equal(y.a.shells.length, rank === 2 ? 4 : 0);
+      assert.equal(y.a.shells.length, rank === 3 ? 4 : 0);
     });
 });
 
 void test('Skewer drags foes along and pins them, and the mastered pin shares damage', () => {
-  yard(WeaponId.Bow, 2, (y) => {
+  yard(WeaponId.Bow, 3, (y) => {
     const [a, b] = [y.foe(0, -10), y.foe(0.2, -8)];
     const elite = y.foe(0, -7, 20000, true);
     y.press(1);
@@ -259,7 +335,7 @@ void test('Harpoon brings a small foe in, carries the hero to a large one and st
     assert.ok(gap(e.view, y.m.view) < 3.2);
     assert.ok(gap(y.m.view, point(0, -14)) < 0.5);
   });
-  yard(WeaponId.Crossbow, 2, (y) => {
+  yard(WeaponId.Crossbow, 3, (y) => {
     const e = y.foe(0, 0, 20000, true),
       beside = y.foe(2.5, -1);
     y.press(30);
@@ -275,7 +351,7 @@ void test('Harpoon brings a small foe in, carries the hero to a large one and st
 });
 
 void test('Mirror focus repeats staff orbs and trades places once mastered', () => {
-  for (const rank of [1, 2] as const)
+  for (const rank of [1, 3] as const)
     yard(WeaponId.Staff, rank, (y) => {
       y.press(2);
       const { focus } = y.m.technique;
@@ -284,30 +360,30 @@ void test('Mirror focus repeats staff orbs and trades places once mastered', () 
       assert.equal(y.a.shells.length, 2);
       assert.ok(gap(y.a.shells[1].view, spot) < 2);
       y.press(1);
-      assert.equal(gap(y.m.view, spot) < 0.5, rank === 2);
-      if (rank === 2) assert.ok(gap(focus!.at, point(0, -14)) < 0.5);
+      assert.equal(gap(y.m.view, spot) < 0.5, rank === 3);
+      if (rank === 3) assert.ok(gap(focus!.at, point(0, -14)) < 0.5);
       y.hold(250);
       assert.equal(y.m.technique.focus, undefined);
     });
 });
 
 void test('Arc leash burns foes on the line and finds a new end once mastered', () => {
-  for (const rank of [1, 2] as const)
+  for (const rank of [1, 3] as const)
     yard(WeaponId.Wand, rank, (y) => {
       const e = y.foe(0, -3),
         between = y.foe(0, -8),
         aside = y.foe(5, -3);
       y.press(20);
       assert.ok(lost(e) > 0 && lost(between) > 0);
-      assert.equal(lost(aside) > 0, rank === 2 && y.m.technique.leash!.foes.includes(aside));
+      assert.equal(lost(aside) > 0, rank === 3 && y.m.technique.leash!.foes.includes(aside));
       for (const f of y.m.technique.leash!.foes) f.view.hp = 0;
       y.hold(10);
-      assert.equal(!!y.m.technique.leash, rank === 2);
+      assert.equal(!!y.m.technique.leash, rank === 3);
     });
 });
 
 void test('Falling cleave lands on the aimed spot and cracks the ground once mastered', () => {
-  for (const rank of [1, 2] as const)
+  for (const rank of [1, 3] as const)
     yard(WeaponId.Greatsword, rank, (y) => {
       const e = y.foe(0, -4),
         ahead = y.foe(0, 5);
@@ -318,12 +394,12 @@ void test('Falling cleave lands on the aimed spot and cracks the ground once mas
       assert.equal(active(y.m).hp, hp, 'nothing hits a hero in flight');
       y.hold(40);
       assert.ok(gap(y.m.view, e.view) < 5 && lost(e) > 0);
-      assert.equal(lost(ahead) > 0, rank === 2);
+      assert.equal(lost(ahead) > 0, rank === 3);
     });
 });
 
 void test('Knife step appears behind the struck foe and returns once mastered', () => {
-  for (const rank of [1, 2] as const)
+  for (const rank of [1, 3] as const)
     yard(WeaponId.DualDaggers, rank, (y) => {
       const e = y.foe(0, -4);
       y.press(12);
@@ -334,12 +410,12 @@ void test('Knife step appears behind the struck foe and returns once mastered', 
       assert.ok(lost(e) > thrown);
       assert.equal(y.a.shells.length, 0);
       y.press(2);
-      assert.equal(gap(y.m.view, point(0, -14)) < 1, rank === 2);
+      assert.equal(gap(y.m.view, point(0, -14)) < 1, rank === 3);
     });
 });
 
 void test('Reap gathers foes at the hero and finishes weak ones once mastered', () => {
-  for (const rank of [1, 2] as const)
+  for (const rank of [1, 3] as const)
     yard(WeaponId.Scythe, rank, (y) => {
       const e = y.foe(3, -8),
         weak = y.foe(-3, -8),
@@ -347,13 +423,13 @@ void test('Reap gathers foes at the hero and finishes weak ones once mastered', 
       weak.view.hp = 5000;
       y.press(8);
       assert.ok(gap(e.view, y.m.view) < 3.6 && lost(e) > 0);
-      assert.equal(weak.view.hp <= 0, rank === 2);
+      assert.equal(weak.view.hp <= 0, rank === 3);
       assert.equal(lost(behind), 0);
     });
 });
 
 void test('Hammer throw hits out and back, leaves empty hands and shakes the ground when caught', () => {
-  for (const rank of [1, 2] as const)
+  for (const rank of [1, 3] as const)
     yard(WeaponId.Hammer, rank, (y) => {
       const e = y.foe(0, -5),
         beside = y.foe(4, -14);
@@ -365,7 +441,7 @@ void test('Hammer throw hits out and back, leaves empty hands and shakes the gro
       y.hold(60);
       assert.ok(lost(e) > once);
       assert.equal(y.m.technique.away, undefined);
-      assert.equal(lost(beside) > 0, rank === 2);
+      assert.equal(lost(beside) > 0, rank === 3);
     });
   yard(WeaponId.Hammer, 1, (y) => {
     y.hold(24, { technique: true });
@@ -376,17 +452,17 @@ void test('Hammer throw hits out and back, leaves empty hands and shakes the gro
 });
 
 void test('Shield throw bounces between foes, stops the block and draws attention once mastered', () => {
-  for (const rank of [1, 2] as const)
+  for (const rank of [1, 3] as const)
     yard(WeaponId.SwordAndShield, rank, (y) => {
       const foes = [0, 1, 2, 3, 4, 5].map((i) => y.foe(i % 2 ? 2.5 : -2.5, -9 + i * 2));
       y.press();
       y.hold(5, { alt: true });
       assert.equal(active(y.m).block, false);
       y.hold(90);
-      assert.equal(foes.filter((e) => lost(e) > 0).length, rank === 2 ? 6 : 4);
+      assert.equal(foes.filter((e) => lost(e) > 0).length, rank === 3 ? 6 : 4);
       assert.equal(
         foes.some((e) => e.lure === y.m),
-        rank === 2,
+        rank === 3,
       );
       y.hold(2, { alt: true });
       assert.equal(active(y.m).block, true);
@@ -394,12 +470,12 @@ void test('Shield throw bounces between foes, stops the block and draws attentio
 });
 
 void test('Gas canister poisons, waits for a grenade and chains once mastered', () => {
-  for (const rank of [1, 2] as const)
+  for (const rank of [1, 3] as const)
     yard(WeaponId.GrenadeLauncher, rank, (y) => {
       y.m.view.pitch = -0.5;
       y.press(88);
       const clouds = y.a.zones.filter((z) => z.burst);
-      assert.equal(clouds.length > 1, rank === 2);
+      assert.equal(clouds.length > 1, rank === 3);
       const e = y.foe(clouds[0].effect.x, clouds[0].effect.z);
       y.hold(16);
       const poisoned = lost(e);

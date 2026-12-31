@@ -1,1 +1,1 @@
-Every weapon now has a mastery move. Reach proficiency 10 to learn it and 25 to master it, then press G, D-pad right in battle, or its icon on touch.
+Every weapon now has a mastery move with five steps to earn. Clear waves with a weapon to learn it, then press G, D-pad right in battle, or its icon on touch.

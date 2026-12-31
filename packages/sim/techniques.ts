@@ -1,5 +1,5 @@
 import { EnemyId, WeaponId, type CatalogTable } from '../content/ids';
-import { techniques, weapons, type TechniqueRank } from '../content';
+import { MasteryRank, moveUses, techniques, weapons, type TechniqueRank } from '../content';
 import type { Point } from '../content/layout';
 import {
   type Arena,
@@ -52,7 +52,7 @@ type Act = {
   attack: Attack;
   /** Damage of one ordinary hit. */
   power: number;
-  mastered: boolean;
+  evolved: boolean;
   /** Fraction of a full charge for a held move. */
   charge: number;
   d: Point;
@@ -210,15 +210,15 @@ function tag(a: Arena, m: Member, foe: EnemyState, until: number) {
   );
   m.technique.tag = { foe, until, effect };
 }
-/** The mastered tag moves on from a fallen target. */
-function followTag(a: Arena, m: Member, mastered: boolean) {
+/** The evolved tag moves on from a fallen target. */
+function followTag(a: Arena, m: Member, evolved: boolean) {
   const { tag: mark } = m.technique;
   if (!mark) return;
   Object.assign(mark.effect, at(centerOf(mark.foe.view)));
   if (mark.until <= a.tick) delete m.technique.tag;
   else if (mark.foe.view.hp <= 0) {
     mark.effect.end = a.tick;
-    const next = mastered && nearest(a, mark.foe.view, rules.tag.jump);
+    const next = evolved && nearest(a, mark.foe.view, rules.tag.jump);
     if (next) {
       a.fx('bolt', centerOf(mark.foe.view), 0.1, 8, { to: centerOf(next.view), owner: m.view.id });
       tag(a, m, next, mark.until);
@@ -237,7 +237,7 @@ function nearest(a: Arena, from: Point, range: number, skip?: (e: EnemyState) =>
   return best;
 }
 
-const blastJump: Move = ({ a, m, attack, power, d, seq, mastered }) => {
+const blastJump: Move = ({ a, m, attack, power, d, seq, evolved }) => {
   const { reach, arc, damage, speed, again } = rules.blast;
   const blast = (attack: Attack, power: number, d: Point, seq: number) => {
     perform(a, m, seq, 12, true);
@@ -267,7 +267,7 @@ const blastJump: Move = ({ a, m, attack, power, d, seq, mastered }) => {
     fling(m, -d.x * speed, clamp(-d.y * speed, -6, 14) + 4, -d.z * speed, 6);
   };
   blast(attack, power, d, seq);
-  if (mastered)
+  if (evolved)
     m.technique.again = {
       until: a.tick + again,
       run: () => {
@@ -277,7 +277,7 @@ const blastJump: Move = ({ a, m, attack, power, d, seq, mastered }) => {
     };
 };
 
-const wallbreaker: Move = ({ a, m, attack, power, d, seq, charge, mastered }) => {
+const wallbreaker: Move = ({ a, m, attack, power, d, seq, charge, evolved }) => {
   const { least, damage, charged, again } = rules.wall;
   if (charge * techniques[WeaponId.SniperRifle].charge! < least) return 0;
   perform(a, m, seq, 20, true);
@@ -307,14 +307,14 @@ const wallbreaker: Move = ({ a, m, attack, power, d, seq, charge, mastered }) =>
     },
     true,
   );
-  if (weak && mastered) return again;
+  if (weak && evolved) return again;
 };
 
 const leadCurtain: Move = ({ a, m }) => {
   m.technique.curtain = a.tick + techniques[WeaponId.Minigun].busy!;
 };
 /** Fire without aiming: everything hostile that flies or walks into the curtain is caught. */
-function holdCurtain(a: Arena, m: Member, mastered: boolean, seq: number) {
+function holdCurtain(a: Arena, m: Member, evolved: boolean, seq: number) {
   const { curtain } = m.technique;
   if (!curtain) return false;
   if (curtain <= a.tick) {
@@ -325,14 +325,14 @@ function holdCurtain(a: Arena, m: Member, mastered: boolean, seq: number) {
   const p = m.view,
     origin = at(p, 1.35),
     left = curtain - a.tick;
-  const spread = mastered ? Math.PI : arc;
+  const spread = evolved ? Math.PI : arc;
   const covered = (q: Point) =>
     close(origin, q, reach) && Math.abs(deltaAngle(toward(p, q), p.yaw)) <= spread;
   active(m).fire = Math.max(active(m).fire, 2);
   if (left % 3 === 0) perform(a, m, seq, 3);
   // Two streams sweep the arc in opposite directions, so the whole of it stays visibly full.
   for (const side of [-1, 1]) {
-    const sweep = mastered ? left * 0.53 * side : arc * Math.sin(left * 0.47 * side);
+    const sweep = evolved ? left * 0.53 * side : arc * Math.sin(left * 0.47 * side);
     const dir = direction(p.yaw + sweep, 0.06 * Math.sin(left * 1.7));
     const range = a.physics.trace(origin, dir, reach)?.t ?? reach;
     a.fx('shot', origin, 0.055, 4, {
@@ -358,7 +358,7 @@ function holdCurtain(a: Arena, m: Member, mastered: boolean, seq: number) {
   return true;
 }
 
-const guidedRocket: Move = ({ a, m, attack, power, d, seq, mastered }) => {
+const guidedRocket: Move = ({ a, m, attack, power, d, seq, evolved }) => {
   const { speed, turn, ticks, least, radius, damage, split } = rules.guided;
   perform(a, m, seq, 31);
   let dir = d,
@@ -368,7 +368,7 @@ const guidedRocket: Move = ({ a, m, attack, power, d, seq, mastered }) => {
     s.age = s.duration;
     weaponBlast(a, attack, v, radius, 18, dir.x, dir.z);
     area(a, attack, v, radius, power * damage);
-    if (!released || !mastered) return;
+    if (!released || !evolved) return;
     const yaw = Math.atan2(dir.x, dir.z);
     for (const side of [-1.5, -0.5, 0.5, 1.5])
       launch(
@@ -416,7 +416,7 @@ const guidedRocket: Move = ({ a, m, attack, power, d, seq, mastered }) => {
   };
 };
 
-const skewer: Move = ({ a, m, attack, power, d, seq, mastered }) => {
+const skewer: Move = ({ a, m, attack, power, d, seq, evolved }) => {
   const { reach, drag, damage, pin, share } = rules.skewer;
   perform(a, m, seq, 18);
   const { origin } = attack;
@@ -435,7 +435,7 @@ const skewer: Move = ({ a, m, attack, power, d, seq, mastered }) => {
     }
     if (foe.view.flying || foe.view.hp <= 0) continue;
     caught.push(foe);
-    if (caught.length >= (mastered ? 6 : 3)) break;
+    if (caught.length >= (evolved ? 6 : 3)) break;
   }
   const flat = Math.hypot(d.x, d.z);
   if (flat < 0.1) caught.length = 0;
@@ -462,12 +462,12 @@ const skewer: Move = ({ a, m, attack, power, d, seq, mastered }) => {
     },
     true,
   );
-  if (mastered && caught.length > 1)
+  if (evolved && caught.length > 1)
     for (const e of caught)
       e.chained = { foes: caught, until: a.tick + share, attack: fresh(attack, origin) };
 };
 
-const harpoon: Move = ({ a, m, attack, power, d, seq, mastered }) => {
+const harpoon: Move = ({ a, m, attack, power, d, seq, evolved }) => {
   const { reach, damage, radius, burst } = rules.harpoon;
   const p = m.view,
     { origin } = attack;
@@ -477,7 +477,7 @@ const harpoon: Move = ({ a, m, attack, power, d, seq, mastered }) => {
   const rope = (to: Point, life: number) =>
     a.fx('beam', origin, 0.1, life, { to, owner: p.id, technique: attack.weapon }, true);
   const arrive = (where: Point) => {
-    if (!mastered) return;
+    if (!evolved) return;
     const stomp = wield(a, m);
     stomp.attack.stun = 18;
     strikeAround(a, stomp.attack, where, radius, stomp.power * burst);
@@ -507,7 +507,7 @@ const harpoon: Move = ({ a, m, attack, power, d, seq, mastered }) => {
   m.technique.land = { until: a.tick + ticks + 4, run: () => arrive(p) };
 };
 
-const mirrorFocus: Move = ({ a, m, mastered }) => {
+const mirrorFocus: Move = ({ a, m, evolved }) => {
   const { reach, ticks, height } = rules.focus;
   const p = m.view;
   const spot = aimPoint(a, m, reach);
@@ -526,7 +526,7 @@ const mirrorFocus: Move = ({ a, m, mastered }) => {
   );
   const focus = { at: at(spot, height), until, effect };
   m.technique.focus = focus;
-  if (!mastered) return;
+  if (!evolved) return;
   const swap = () => {
     const from = at(p);
     appear(a, m, at(focus.at, -height));
@@ -537,15 +537,15 @@ const mirrorFocus: Move = ({ a, m, mastered }) => {
   m.technique.again = { until, run: swap };
 };
 
-const arcLeash: Move = ({ a, m, attack, d, seq, mastered }) => {
+const arcLeash: Move = ({ a, m, attack, d, seq, evolved }) => {
   const { reach, ticks, jump } = rules.leash;
   perform(a, m, seq, 8);
   const first = seek(a, attack.origin, d, reach, 0.35);
   if (!first) return HZ;
-  const second = mastered && nearest(a, first.view, jump, (e) => e === first);
+  const second = evolved && nearest(a, first.view, jump, (e) => e === first);
   m.technique.leash = { foes: second ? [first, second] : [first], until: a.tick + ticks };
 };
-function burnLeash(a: Arena, m: Member, mastered: boolean) {
+function burnLeash(a: Arena, m: Member, evolved: boolean) {
   const { leash } = m.technique;
   if (!leash) return;
   const { reach, damage, pulse, width, jump } = rules.leash;
@@ -557,7 +557,7 @@ function burnLeash(a: Arena, m: Member, mastered: boolean) {
   const origin = at(m.view, 1.2);
   leash.foes = leash.foes.flatMap((e) => {
     if (living(e)) return close(origin, e.view, reach + 2) ? [e] : [];
-    return (mastered && nearest(a, e.view, jump, (n) => leash.foes.includes(n))) || [];
+    return (evolved && nearest(a, e.view, jump, (n) => leash.foes.includes(n))) || [];
   });
   if (!leash.foes.length) {
     delete m.technique.leash;
@@ -585,7 +585,7 @@ function burnLeash(a: Arena, m: Member, mastered: boolean) {
   }
 }
 
-const fallingCleave: Move = ({ a, m, seq, mastered }) => {
+const fallingCleave: Move = ({ a, m, seq, evolved }) => {
   const { reach, radius, damage, crack, width, cracked } = rules.leap;
   const p = m.view;
   const dest = aimPoint(a, m, reach);
@@ -616,7 +616,7 @@ const fallingCleave: Move = ({ a, m, seq, mastered }) => {
         true,
       );
       area(a, attack, p, radius, power * damage);
-      if (!mastered) return;
+      if (!evolved) return;
       const from = at(p);
       const length = a.physics.trace(at(from, 1), dir, crack)?.t ?? crack;
       a.fx(
@@ -642,7 +642,7 @@ const fallingCleave: Move = ({ a, m, seq, mastered }) => {
   };
 };
 
-const knifeStep: Move = ({ a, m, attack, power, d, seq, mastered }) => {
+const knifeStep: Move = ({ a, m, attack, power, d, seq, evolved }) => {
   const { speed, reach, damage, stuck, radius, cut, back } = rules.knife;
   perform(a, m, seq, 8);
   const struck = new Set<EnemyState>();
@@ -684,7 +684,7 @@ const knifeStep: Move = ({ a, m, attack, power, d, seq, mastered }) => {
       shell.age = shell.duration;
       appear(a, m, a.nav.nearest(spot));
       slash(cut);
-      if (!mastered) return;
+      if (!evolved) return;
       m.technique.again = {
         until: a.tick + back,
         run() {
@@ -697,12 +697,12 @@ const knifeStep: Move = ({ a, m, attack, power, d, seq, mastered }) => {
   m.technique.again = again;
 };
 
-const reap: Move = ({ a, m, attack, power, seq, mastered }) => {
+const reap: Move = ({ a, m, attack, power, seq, evolved }) => {
   const { reach, arc, damage, execute } = rules.reap;
   const p = m.view;
   perform(a, m, seq, 20, true);
   attack.stun = 12;
-  if (mastered) attack.execute = execute;
+  if (evolved) attack.execute = execute;
   a.fx(
     'pull',
     at(p, 0.2),
@@ -733,7 +733,7 @@ const reap: Move = ({ a, m, attack, power, seq, mastered }) => {
   });
 };
 
-const hammerThrow: Move = ({ a, m, attack, power, d, seq, charge, mastered }) => {
+const hammerThrow: Move = ({ a, m, attack, power, d, seq, charge, evolved }) => {
   const { speed, near, far, damage, charged, radius, caught } = rules.hammer;
   perform(a, m, seq, 14);
   attack.heavy = true;
@@ -772,7 +772,7 @@ const hammerThrow: Move = ({ a, m, attack, power, d, seq, charge, mastered }) =>
         return;
       }
       s.age = s.duration;
-      if (!mastered || !alive(m) || equipped(m).id !== WeaponId.Hammer) return;
+      if (!evolved || !alive(m) || equipped(m).id !== WeaponId.Hammer) return;
       const next = wield(a, m);
       next.attack.heavy = true;
       next.attack.stun = 12;
@@ -783,7 +783,7 @@ const hammerThrow: Move = ({ a, m, attack, power, d, seq, charge, mastered }) =>
   m.technique.again = { until: a.tick + 2 * HZ, run: () => !back && turn() };
 };
 
-const shieldThrow: Move = ({ a, m, attack, power, d, seq, mastered }) => {
+const shieldThrow: Move = ({ a, m, attack, power, d, seq, evolved }) => {
   const { speed, reach, jump, damage } = rules.shield;
   perform(a, m, seq, 12);
   active(m).block = false;
@@ -791,7 +791,7 @@ const shieldThrow: Move = ({ a, m, attack, power, d, seq, mastered }) => {
   const struck = new Set<EnemyState>();
   const from = at(attack.origin);
   let target = seek(a, from, d, reach, 0.3),
-    left = mastered ? 6 : 4,
+    left = evolved ? 6 : 4,
     back = false;
   m.technique.away = toss(a, m, attack, d, {
     speed,
@@ -814,7 +814,7 @@ const shieldThrow: Move = ({ a, m, attack, power, d, seq, mastered }) => {
         const met = sweep(a, s, attack, power * damage, struck, 0.35);
         if (met?.first) {
           left--;
-          if (mastered) provoke(a, met.first, m, 4 * HZ);
+          if (evolved) provoke(a, met.first, m, 4 * HZ);
           next();
         } else if (met?.solid || !close(v, from, reach)) back = true;
         return;
@@ -833,13 +833,13 @@ const shieldThrow: Move = ({ a, m, attack, power, d, seq, mastered }) => {
         point: at(v),
         direction: normalize({ x: 0, y: 0, z: 0 }, { x: v.vx, y: v.vy, z: v.vz }),
       });
-      if (mastered && target.view.hp > 0) provoke(a, target, m, 4 * HZ);
+      if (evolved && target.view.hp > 0) provoke(a, target, m, 4 * HZ);
       next();
     },
   });
 };
 
-const gasCanister: Move = ({ a, m, attack, power, d, seq, mastered }) => {
+const gasCanister: Move = ({ a, m, attack, power, d, seq, evolved }) => {
   perform(a, m, seq, 24);
   const speed = 18;
   const view: Projectile = {
@@ -863,8 +863,8 @@ const gasCanister: Move = ({ a, m, attack, power, d, seq, mastered }) => {
     duration: 83,
     bounces: 0,
     remote: true,
-    land: (p) => leaveGas(a, attack, p, power, mastered),
-    ...(mastered && { bounce: (p: Point) => leaveGas(a, attack, p, power, true) }),
+    land: (p) => leaveGas(a, attack, p, power, evolved),
+    ...(evolved && { bounce: (p: Point) => leaveGas(a, attack, p, power, true) }),
   });
 };
 function leaveGas(a: Arena, attack: Attack, p: Point, power: number, linked: boolean) {
@@ -932,8 +932,9 @@ function use(a: Arena, m: Member, rank: TechniqueRank, seq: number, charge: numb
   delete m.technique.again;
   const { attack, power } = wield(a, m);
   const d = direction(m.view.yaw, m.view.pitch);
-  const rest = moves[id]({ a, m, attack, power, d, seq, charge, mastered: rank === 2 });
-  h.rest![slot] = rest ?? techniques[id].cooldown * HZ;
+  const rest = moves[id]({ a, m, attack, power, d, seq, charge, evolved: rank >= MasteryRank.Evolved });
+  // A mastered move can start while an earlier use is still resting. Both rests are then served in turn.
+  h.rest![slot] += rest ?? techniques[id].cooldown * HZ;
 }
 /** End the parts of a move that belong to a weapon no longer in hand. */
 function drop(a: Arena, m: Member, key: string) {
@@ -945,7 +946,7 @@ function drop(a: Arena, m: Member, key: string) {
   m.technique = blankState(key, held);
 }
 /** Keep a running move going. Return whether it occupies both hands. */
-function tend(a: Arena, m: Member, mastered: boolean, seq: number) {
+function tend(a: Arena, m: Member, evolved: boolean, seq: number) {
   const state = m.technique;
   if (state.away && (state.away.age >= state.away.duration || !a.shells.includes(state.away)))
     delete state.away;
@@ -955,9 +956,9 @@ function tend(a: Arena, m: Member, mastered: boolean, seq: number) {
     run();
   }
   if (state.focus && state.focus.until <= a.tick) delete state.focus;
-  followTag(a, m, mastered);
-  burnLeash(a, m, mastered);
-  return holdCurtain(a, m, mastered, seq);
+  followTag(a, m, evolved);
+  burnLeash(a, m, evolved);
+  return holdCurtain(a, m, evolved, seq);
 }
 
 /** The button went down: answer with the second half of a move, or start a new one. */
@@ -968,7 +969,7 @@ function press(a: Arena, m: Member, rank: TechniqueRank, seq: number, busy: bool
     const { run } = state.again;
     delete state.again;
     run();
-  } else if (!h.rest![h.weapon] && !state.away && !busy) {
+  } else if (moveUses(equipped(m).id, rank, h.rest![h.weapon]) && !state.away && !busy) {
     if (techniques[equipped(m).id].charge) state.charge = 1;
     else use(a, m, rank, seq, 0);
   }
@@ -1022,7 +1023,7 @@ export function technique(a: Arena, m: Member, frame: Input): Input {
   const state = m.technique;
   const before = state.held;
   state.held = pressed;
-  let busy = tend(a, m, rank === 2, frame.seq);
+  let busy = tend(a, m, rank >= MasteryRank.Evolved, frame.seq);
   if (pressed && !before) {
     press(a, m, rank, frame.seq, busy);
     busy = true;

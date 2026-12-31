@@ -5,6 +5,7 @@ import {
   weaponDelay,
   shotInterval,
   techniques,
+  moveUses,
   ammoCost,
   reloadTicks,
 } from '../../../packages/content';
@@ -83,19 +84,28 @@ function advance(
   return { kind: 'shot', seq: frame.seq, weapon, alt: alternate, charge, interval: chamber.fire };
 }
 
+function usesLeft(p: Player) {
+  const h = p.deck[p.active],
+    slot = h.weapon;
+  return moveUses(h.weapons[slot], h.techniques?.[slot] ?? 0, h.rest?.[slot] ?? 0);
+}
 /** The draw of a held mastery move is not the weapon's own. */
 function chargingMove(p: Player) {
   const h = p.deck[p.active];
   const { charge } = techniques[h.weapons[h.weapon]];
-  return !!charge && !!h.techniques?.[h.weapon] && !h.rest?.[h.weapon] && !!(p.held & 128) && h.draw > 0;
+  return !!charge && !!usesLeft(p) && !!(p.held & 128) && h.draw > 0;
 }
 /** Take the buttons away from the ordinary trigger while a mastery move has the weapon. */
 function movesFirst(s: Snapshot, p: Player) {
   const h = p.deck[p.active],
     weapon = h.weapons[h.weapon];
   if (!h.techniques?.[h.weapon]) return (frame: Input) => frame;
-  const { cooldown, charge, busy = 0 } = techniques[weapon];
-  let rest = h.rest?.[h.weapon] ?? 0,
+  const { charge, busy = 0 } = techniques[weapon];
+  // A move that keeps the weapon busy repeats its own shot while it lasts.
+  const { lastShot } = p;
+  const sustained =
+    !!busy && !!lastShot?.technique && lastShot.weapon === weapon && s.tick - lastShot.tick < 6;
+  let uses = usesLeft(p),
     held = !!(p.held & 128),
     hands = 0;
   const away =
@@ -103,12 +113,12 @@ function movesFirst(s: Snapshot, p: Player) {
     s.projectiles.some((v) => v.owner === p.id && v.technique === weapon);
   return (frame: Input): Input => {
     const pressed = !!frame.technique;
-    const ready = !rest && !away;
-    const running = away || rest > cooldown * 30 - busy;
+    const running = away || sustained;
+    const ready = uses > 0 && !running;
     if (ready && (charge ? held && !pressed : pressed && !held)) {
-      rest = cooldown * 30;
-      hands = 8;
-    } else if (rest) rest--;
+      uses--;
+      hands = Math.max(8, busy);
+    }
     const taken = running || hands > 0 || (pressed && (!held || (!!charge && ready)));
     held = pressed;
     if (hands) hands--;

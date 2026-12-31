@@ -1,4 +1,4 @@
-import type { FittedTwist, FormId } from '../content';
+import type { FittedTwist, FormId, TechniqueRank } from '../content';
 import type { Appearance, GearFinish } from '../progression/types';
 
 /** Percent modifiers, except flat counts multishot through echoes. All optional. */
@@ -59,8 +59,8 @@ export interface Tool {
   stats?: Stats;
   skin?: number;
   finish?: GearFinish;
-  /** Mastery move of a weapon. Omitted while it is locked. */
-  technique?: 1 | 2;
+  /** Mastery step of a weapon. Omitted until its move is learned. */
+  technique?: TechniqueRank;
   /** Behavior twist fitted to a defense. */
   twist?: FittedTwist;
 }

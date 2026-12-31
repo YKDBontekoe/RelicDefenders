@@ -238,27 +238,29 @@ In the first version no core broke below Apocalypse, and Nightmare and Inferno n
 
 Extra damage over one simulated minute, against holding the trigger alone. The targets do not move, every move is used the moment it is ready and the hero returns to the starting point after it. Real fights will differ: this leaves out what the moves do to enemies and to the hero's position, which is most of their value. Moves that take the weapon out of your hands can cost damage against one target.
 
-| Weapon           | One target, learned | One target, mastered | Five targets, learned | Five targets, mastered |
-| ---------------- | ------------------- | -------------------- | --------------------- | ---------------------- |
-| Assault rifle    | 3%                  | 3%                   | 3%                    | 3%                     |
-| Shotgun          | 3%                  | 3%                   | 22%                   | 20%                    |
-| Sniper rifle     | 22%                 | 22%                  | 22%                   | 22%                    |
-| Minigun          | -14%                | -14%                 | 39%                   | 39%                    |
-| Rocket launcher  | 16%                 | 16%                  | 15%                   | 15%                    |
-| Bow              | 2%                  | 2%                   | 17%                   | 23%                    |
-| Crossbow         | 5%                  | 13%                  | 5%                    | 45%                    |
-| Staff            | 26%                 | 25%                  | 44%                   | 33%                    |
-| Wand             | 14%                 | 14%                  | 45%                   | 60%                    |
-| Greatsword       | 9%                  | 18%                  | 9%                    | 15%                    |
-| Dual daggers     | -3%                 | 10%                  | 0%                    | 15%                    |
-| Scythe           | 6%                  | 6%                   | 6%                    | 6%                     |
-| Hammer           | 21%                 | 32%                  | 7%                    | 19%                    |
-| Sword and shield | 7%                  | 7%                   | 4%                    | 6%                     |
-| Grenade launcher | 10%                 | 10%                  | 12%                   | 12%                    |
+| Weapon           | One target, learned | One target, evolved | Five targets, learned | Five targets, evolved |
+| ---------------- | ------------------- | ------------------- | --------------------- | --------------------- |
+| Assault rifle    | 3%                  | 3%                  | 3%                    | 3%                    |
+| Shotgun          | 3%                  | 3%                  | 22%                   | 20%                   |
+| Sniper rifle     | 22%                 | 22%                 | 22%                   | 22%                   |
+| Minigun          | -14%                | -14%                | 39%                   | 39%                   |
+| Rocket launcher  | 16%                 | 16%                 | 15%                   | 15%                   |
+| Bow              | 2%                  | 2%                  | 17%                   | 23%                   |
+| Crossbow         | 5%                  | 13%                 | 5%                    | 45%                   |
+| Staff            | 26%                 | 25%                 | 44%                   | 33%                   |
+| Wand             | 14%                 | 14%                 | 45%                   | 60%                   |
+| Greatsword       | 9%                  | 18%                 | 9%                    | 15%                   |
+| Dual daggers     | -3%                 | 10%                 | 0%                    | 15%                   |
+| Scythe           | 6%                  | 6%                  | 6%                    | 6%                    |
+| Hammer           | 21%                 | 32%                 | 7%                    | 19%                   |
+| Sword and shield | 7%                  | 7%                  | 4%                    | 6%                    |
+| Grenade launcher | 10%                 | 10%                 | 12%                   | 12%                   |
 
 Reproduce with `node --import tsx tests/techniques.balance.ts`.
 
-A Normal mission earned 1,200 to 4,000 proficiency XP with the main weapon in three simulated solo runs. Proficiency 10 takes 1,600 XP, so about one or two missions. Proficiency 25 takes 10,000 XP, so an estimated three to eight.
+The table leaves out the other steps. Momentum needs kills, Quick holster needs a second weapon, and the second use of a mastered move only adds one more at the start.
+
+Practice pays 100 per mission, divided over its waves, plus 10% per rank above Normal. Three simulated solo wins on Normal earned 79, 79 and 86 because the hero also built defenses. That makes about 5 missions to learn a move and an estimated 115 to 130 to master it. Proficiency would have been a poor measure: it follows damage and earned 798 to 1,411 in the same three runs, and up to 5,464 in others.
 
 ## Denser waves on Normal
 
