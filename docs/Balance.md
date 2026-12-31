@@ -155,7 +155,7 @@ Both builds played the same scripts on 31 December 2026, without gear. The Engin
 | Inferno    |         25 | 16 to 14      | 98% to 85%      | –              | 1,224 to 1,077 |
 | Inferno    |         55 | 16 to 14      | 99% to 86%      | 12 to 9 of 24  | 1,224 to 1,088 |
 
-XP only drops where battles are lost. The Normal class cell is the Guard plan with fresh heroes from `sim.balance.ts`. Reaper and Alchemist without gear already lost most scripted battles from Hard up, and the script does not dodge or use melee well, so a person should do better than these rows. The Engineer with Mortars and Bolt turrets still holds Hard and Nightmare in every run. Making those harder for that build alone would need troops stronger than on Chaos, which would shut out the weaker classes.
+XP only drops where battles are lost. The Normal class cell is the Guard plan with fresh heroes from `sim.balance.ts`. Reaper and Alchemist without gear already lost most scripted battles from Hard up, and the script does not dodge or use melee well, so a person should do better than these rows. The Engineer with Mortars and Bolt turrets still holds Hard and Nightmare in every run. Going further would bring those ranks close to Chaos and cost the weaker classes more wins.
 
 A careful solo Expedition at level 30 won 12, 11, 8 and 6 of 12 from Normal to Inferno, against 12, 11, 9 and 6. Hunts at each region's level won 85 of 120 against 84. Campaign won 59 of 60 in both builds. Rift hunters are built from troop health, so their bonus was lowered to keep the risk of charging a core about the same.
 
@@ -221,7 +221,7 @@ The Last Star first reached 39,916 and the Heart of the Colossus 134,948, so bot
 
 ### Charging a core
 
-Holding out for Nova is meant to be a gamble. Each cell counts one script over 16 seeds on Emberfall Keep, with Mortars and Bolt turrets and no gear. It never guards the core or picks a safer spot for it. "Broken" counts cores lost in battles that were still won. Apocalypse lists every broken core, since its losses come with a lost battle. Normal to Inferno were measured again with the [harder troops](#harder-normal-to-inferno). Chaos and Apocalypse are from before the bigger waves.
+Holding out for Nova is meant to be a gamble. Each cell counts one script over 16 seeds on Emberfall Keep, with Mortars and Bolt turrets and no gear. It never guards the core or picks a safer spot for it. "Broken" counts cores lost in battles that were still won. Apocalypse lists every broken core, since its losses come with a lost battle. All rows were measured again after the [harder troops](#harder-normal-to-inferno).
 
 | Difficulty | Hero level | Wins, core ignored | Wins, holding for Nova | Blaze | Nova | Broken holding for Nova | Broken sealing at Flame |
 | ---------- | ---------: | -----------------: | ---------------------: | ----: | ---: | ----------------------: | ----------------------: |
@@ -229,8 +229,8 @@ Holding out for Nova is meant to be a gamble. Each cell counts one script over 1
 | Hard       |         20 |                 16 |                     16 |     9 |    – |                       0 |                       0 |
 | Nightmare  |         40 |                 16 |                     16 |     4 |    3 |                       4 |                       0 |
 | Inferno    |         55 |                 14 |                     14 |     3 |    5 |                       2 |                       0 |
-| Chaos      |         70 |                 16 |                     16 |     3 |    6 |                       4 |                       0 |
-| Apocalypse |         85 |                  9 |                      7 |     1 |    5 |                       9 |                       7 |
+| Chaos      |         70 |                 16 |                     16 |     5 |    7 |                       1 |                       0 |
+| Apocalypse |         85 |                  7 |                      5 |     1 |    8 |                      11 |                      10 |
 
 In the first version no core broke below Apocalypse, and Nightmare and Inferno never reached Nova. Rift hunters now open closer, come three times per wave, are tougher and feed the core when they fall. Reproduce with `node --import tsx tests/twists.balance.ts 10 16 6` and `node --import tsx tests/cores.balance.ts <difficulty> 16 0 <level> 0,3,5`.
 
