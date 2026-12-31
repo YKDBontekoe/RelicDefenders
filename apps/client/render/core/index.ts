@@ -1,4 +1,5 @@
-import { frontierStyle } from '../world/siegeWeather';
+import { frontierStyle, siegeNear } from '../world/siegeWeather';
+import { BattleSky } from '../world/battleSky';
 import type { Renderer, View } from './api';
 import type { RealmTarget } from './realms';
 import { Director } from './camera';
@@ -85,6 +86,7 @@ export function bindRenderer(
   let targets: RealmTarget[] = [];
   const touch = matchMedia('(any-pointer: coarse)');
   const camera = new Director();
+  const sky = new BattleSky();
   let inMission = false,
     loading = false;
   let last = clock(),
@@ -118,18 +120,21 @@ export function bindRenderer(
       low,
       multisample,
     );
+    const world = view.mode === 'mission' ? view.snapshot.frontier : undefined;
+    const siege = world && view.mode === 'mission' ? siegeNear(world, view.me, camera.eye) : undefined;
     const style =
       view.mode === 'mission'
         ? camera.layout.indoor
           ? indoorStyles[view.snapshot.map]
-          : view.snapshot.frontier
-            ? frontierStyle(view.snapshot.frontier, view.me, camera.eye)
+          : world
+            ? frontierStyle(world, camera.eye, siege)
             : regionStyle(view.snapshot.map, view.home)
         : undefined;
     if (view.mode === 'mission' && !game.prepare(stage, view, camera, style!, low)) {
       loading = true;
       return false;
     }
+    const mood = view.mode === 'mission' ? sky.update(style!.mood, view.snapshot, dt, siege) : undefined;
     const focus =
       menu && view.mode !== 'world'
         ? Math.hypot(camera.eye[0], camera.eye[2])
@@ -139,7 +144,7 @@ export function bindRenderer(
       time,
       dt,
       low,
-      mood: initialMood(view, style?.mood),
+      mood: initialMood(view, mood),
       paving: pavingFor(view),
       resolution: res,
       focus,

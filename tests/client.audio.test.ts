@@ -2,15 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import {
-  battleHeat,
-  margin,
-  Momentum,
-  period,
-  soundtrack,
-  upcoming,
-  type Layer,
-} from '../apps/client/play/soundtrack';
+import { margin, Momentum, period, soundtrack, upcoming, type Layer } from '../apps/client/play/soundtrack';
+import { battleHeat } from '../apps/client/render/world/battleHeat';
 import { bar, type Piece } from '../apps/client/play/scoreClock';
 import { themes } from '../scripts/score/themes';
 import { footfall, soundFor, spatial, weaponCue } from '../apps/client/play/audioEffects';
