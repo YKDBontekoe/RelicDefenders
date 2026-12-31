@@ -4,34 +4,35 @@ import type { Clip, Layer, Weight } from './effectMixer';
 /** Each recipe layers a few recordings: the attack, the body, the material and a tail. */
 export interface Recipe {
   takes: number;
-  /** Generated effect whose level the combat mix was balanced around. */
-  like: string;
+  /** Generated effect whose level the combat mix was balanced around, or a level in decibels. */
+  like: string | number;
   /** Extra level against that effect, in decibels. */
   lift?: number;
   make: (take: number) => Clip;
 }
 type Options = Omit<Layer, 'file' | 'gain'>;
-const l = (file: string, gain: number, options: Options = {}): Layer => ({ file, gain, ...options });
-const pick = <T>(list: readonly T[], take: number) => list[take % list.length];
-const sub = (first: number, last: number, seconds: number, gain: number, at = 0): Weight => ({
+export const l = (file: string, gain: number, options: Options = {}): Layer => ({ file, gain, ...options });
+export const pick = <T>(list: readonly T[], take: number) => list[take % list.length];
+export const sub = (first: number, last: number, seconds: number, gain: number, at = 0): Weight => ({
   first,
   last,
   seconds,
   gain,
   at,
 });
-const clip = (seconds: number, layers: Layer[], weight?: Weight, stereo = false): Clip => ({
+export const clip = (seconds: number, layers: Layer[], weight?: Weight, stereo = false): Clip => ({
   seconds,
   layers,
   weight,
   stereo,
 });
-const wide = (seconds: number, layers: Layer[], weight?: Weight) => clip(seconds, layers, weight, true);
+export const wide = (seconds: number, layers: Layer[], weight?: Weight) =>
+  clip(seconds, layers, weight, true);
 
 type Shot = readonly [file: string, from: number];
-const gun = ([file, from]: Shot, gain: number, options: Options = {}) =>
+export const gun = ([file, from]: Shot, gain: number, options: Options = {}) =>
   l('gun/' + file + '.wav', gain, { from, ...options });
-const near = {
+export const near = {
   rifle: [
     ['D_32P', 0.7],
     ['D_32P', 5.645],
@@ -94,35 +95,36 @@ const swish: Record<'dagger' | 'sword' | 'heavy', Shot[]> = {
   sword: [3.335, 4.07, 6.97].map((from) => ['medieval/Seax Swing.wav', from]),
   heavy: [1.63, 2.55, 3.515].map((from) => ['medieval/Axe Swing.wav', from]),
 };
-const swing = (kind: keyof typeof swish, take: number, gain: number, options: Options = {}) => {
+export const swing = (kind: keyof typeof swish, take: number, gain: number, options: Options = {}) => {
   const [file, from] = pick(swish[kind], take);
   return l(file, gain, { from: from - 0.1, loose: true, seconds: 0.4, fadeIn: 0.03, ...options });
 };
-const clash = (n: number, gain: number, options: Options = {}) =>
+export const clash = (n: number, gain: number, options: Options = {}) =>
   l(`sword/sword_clash.${n}.ogg`, gain, {
     from: [0, 0.16, 0.03, 0.11, 0.04, 0.125, 0.215, 0.12, 0.145, 0.175, 0.205][n],
     ...options,
   });
-const punch = (n: number, gain: number, options: Options = {}) =>
+export const punch = (n: number, gain: number, options: Options = {}) =>
   l(`impact/impactPunch_heavy_00${n % 5}.mp3`, gain, options);
-const crackle = (gain: number, options: Options = {}) =>
+export const crackle = (gain: number, options: Options = {}) =>
   l('fire/fire-1_0.ogg', gain, { from: 0.25, loose: true, seconds: 1, high: 500, fadeIn: 0.05, ...options });
-const spark = (from: number, gain: number, options: Options = {}) =>
+export const spark = (from: number, gain: number, options: Options = {}) =>
   l('spell/electricspell.ogg', gain, { from, loose: true, seconds: 0.5, high: 250, drive: 2, ...options });
-const glass = (n: number, gain: number, options: Options = {}) =>
+export const glass = (n: number, gain: number, options: Options = {}) =>
   l(`impact/impactGlass_medium_00${n % 5}.mp3`, gain, options);
-const ice = (name: string, gain: number, options: Options = {}) =>
+export const ice = (name: string, gain: number, options: Options = {}) =>
   l(`ice/LedasLuzta${name}.ogg`, gain, options);
-const kit = (name: string, gain: number, options: Options = {}) => l(`kit/${name}.wav`, gain, options);
-const bang = (name: string, gain: number, options: Options = {}) => l(`bang/${name}.ogg`, gain, options);
-const slime = (n: number, gain: number, options: Options = {}) =>
+export const kit = (name: string, gain: number, options: Options = {}) => l(`kit/${name}.wav`, gain, options);
+export const bang = (name: string, gain: number, options: Options = {}) =>
+  l(`bang/${name}.ogg`, gain, options);
+export const slime = (n: number, gain: number, options: Options = {}) =>
   l(`slime/slime_${String(n).padStart(2, '0')}.ogg`, gain, options);
-const air = (gain: number, options: Options = {}) =>
+export const air = (gain: number, options: Options = {}) =>
   l('sfx2/sfx100v2_air_01.ogg', gain, { from: 0.35, loose: true, seconds: 0.8, fadeIn: 0.15, ...options });
-const stones = (n: number, gain: number, options: Options = {}) =>
+export const stones = (n: number, gain: number, options: Options = {}) =>
   l(`rpg/stones_0${(n % 4) + 1}.ogg`, gain, options);
-const latch = (gain: number, options: Options = {}) => l('foley/metalLatch.mp3', gain, options);
-const thunder = (gain: number, options: Options = {}) =>
+export const latch = (gain: number, options: Options = {}) => l('foley/metalLatch.mp3', gain, options);
+export const thunder = (gain: number, options: Options = {}) =>
   l('sfx2/sfx100v2_thunder_01.ogg', gain, {
     from: 0.75,
     loose: true,
@@ -130,12 +132,13 @@ const thunder = (gain: number, options: Options = {}) =>
     fadeIn: 0.02,
     ...options,
   });
-const bell = (gain: number, options: Options = {}) => l('impact/impactBell_heavy_001.mp3', gain, options);
+export const bell = (gain: number, options: Options = {}) =>
+  l('impact/impactBell_heavy_001.mp3', gain, options);
 
-const bowShot = [0.235, 0.94, 1.93];
-const boltShot = [0.335, 0.85, 1.94];
+export const bowShot = [0.235, 0.94, 1.93];
+export const boltShot = [0.335, 0.85, 1.94];
 
-function explosion(take: number, seconds = 1.5): Clip {
+export function explosion(take: number, seconds = 1.5): Clip {
   return wide(
     seconds,
     [
@@ -1182,71 +1185,3 @@ export const abilityRecipes: Record<number, Recipe> = {
 };
 
 /** General cues that can use a recording. The rest stay generated. */
-export const cueRecipes: Record<string, Recipe> = {
-  hit: {
-    takes: 3,
-    like: 'flesh',
-    lift: -16,
-    make: (i) =>
-      clip(0.26, [punch(i, 0.8, { seconds: 0.22 }), l(`foley/cloth${i + 1}.mp3`, 0.2, { seconds: 0.2 })]),
-  },
-  shatter: {
-    takes: 2,
-    like: 'frost',
-    lift: -9,
-    make: (i) => clip(0.5, [ice(pick(['2', ''], i), 0.6, { speed: 1.15 }), glass(i, 0.5, { speed: 1.3 })]),
-  },
-  burst: { takes: 2, like: 'blast', lift: -7.5, make: (i) => clip(1, explosion(i, 1).layers.slice(0, 4)) },
-  rifle: {
-    takes: 3,
-    like: 'burstRound',
-    lift: -5.5,
-    make: (i) =>
-      clip(0.36, [gun(near.small[i], 0.9, { seconds: 0.3, drive: 1.4 }), punch(i, 0.3, { seconds: 0.12 })]),
-  },
-  blade: {
-    takes: 3,
-    like: 'sword',
-    lift: -16.5,
-    make: (i) => clip(0.36, [swing('sword', i, 0.9), l(`rpg/blade_0${i + 1}.ogg`, 0.25)]),
-  },
-  build: {
-    takes: 2,
-    like: 'wood',
-    lift: -8,
-    make: (i) =>
-      clip(0.62, [
-        l(`metal/wood_slam_0${i + 1}.ogg`, 0.7),
-        l('metal/wood_hammer_01.ogg', 0.5, { at: 0.12 }),
-        l('metal/hammer_03.ogg', 0.4, { at: 0.24 }),
-        stones(i, 0.24, { at: 0.03 }),
-      ]),
-  },
-  step: {
-    takes: 5,
-    like: 'flesh',
-    lift: -19,
-    make: (i) => clip(0.22, [l(`impact/footstep_concrete_00${i}.mp3`, 0.9, { seconds: 0.2 })]),
-  },
-  plank: {
-    takes: 5,
-    like: 'wood',
-    lift: -12.5,
-    make: (i) => clip(0.24, [l(`impact/footstep_wood_00${i}.mp3`, 0.9, { seconds: 0.22 })]),
-  },
-  land: {
-    takes: 2,
-    like: 'flesh',
-    lift: -11,
-    make: (i) =>
-      clip(
-        0.32,
-        [
-          l(`impact/impactSoft_heavy_00${i}.mp3`, 0.8),
-          l(`impact/footstep_concrete_00${i + 2}.mp3`, 0.5),
-          l(`foley/cloth${i + 2}.mp3`, 0.18),
-        ],
-        sub(96, 46, 0.12, 0.3),
-      ),
-  },
-};

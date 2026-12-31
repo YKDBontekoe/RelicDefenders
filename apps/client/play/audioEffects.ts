@@ -63,8 +63,8 @@ type Part = [
   delay?: number,
   hold?: number,
 ];
-// Short, aperiodic impact envelopes. Noise, material resonances and pitch
-// sweeps provide fast audio feedback without downloading banks of variations.
+// Generated stand-ins for recordings that have not arrived. Noise, material
+// resonances and pitch sweeps shape each short, aperiodic envelope.
 const shapes: Record<Cue, Part[]> = {
   seal: [
     ['noise', 129, 1173, 0.88, 0.114, 0, 0.49],
@@ -412,7 +412,8 @@ const events: Partial<Record<Effect['kind'], Cue>> = {
 // Construction and ordinary hero swaps use the ambient summon effect instead.
 export function spellCast(fx: Effect) {
   return (
-    fx.kind === 'bolt' || (fx.kind === 'summon' && (fx.cueKind === 'ability' || fx.cueKind === 'companion'))
+    (fx.kind === 'bolt' && fx.tower == null) ||
+    (fx.kind === 'summon' && (fx.cueKind === 'ability' || fx.cueKind === 'companion'))
   );
 }
 /** Choose the sound of an effect. The listener's own jumps, landings and dodges already sounded
@@ -423,6 +424,8 @@ export function soundFor(fx: Effect, listener?: string) {
   // Player trails can include pellets, chain beams or delayed volleys. The
   // actual discharge is keyed to the input sequence in the weapons mixer.
   const discharge = fx.weapon != null && fx.kind !== 'shield' && fx.kind !== 'dash';
+  // DefenseSound plays the reports of defenses. Only a rolling shell is left to this mixer.
+  if (fx.tower != null && fx.kind !== 'shock') return;
   if (discharge || fx.impact != null || fx.kind === 'explosion' || spellCast(fx)) return;
   if (fx.hostile && (fx.kind === 'ring' || fx.kind === 'wedge' || fx.kind === 'mark')) return 'telegraph';
   return fx.crit ? 'shatter' : events[fx.kind];

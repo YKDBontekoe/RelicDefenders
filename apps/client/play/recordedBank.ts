@@ -4,14 +4,15 @@ import { soundFile } from './soundFile';
 /** Real attacks peak higher than the generated effects, so the files carry 3 dB less. */
 export const recordedGain = 1.41;
 const parallel = 6;
-/** Casts decode when first used, because one party only ever hears a few of them. */
-const waits = (name: string) => name.startsWith('ability');
+/** Casts and defenses decode when first used, because one battle only ever has a few of them. */
+const waits = (name: string) => name.startsWith('ability') || name.startsWith('defense');
 
-/** Layered recordings for weapons, contacts, casts and the busiest general cues. The generated
+/** Layered recordings for weapons, contacts, casts, defenses and general cues. The generated
  * effects still cover a sound whose file has not arrived. */
 export class RecordedBank {
   private readonly ready = new Map<string, AudioBuffer[]>();
-  private readonly packed = new Map<string, ArrayBuffer>();
+  private readonly packed = new Map<string, ArrayBuffer[]>();
+  private readonly unpacking = new Map<string, Promise<void>>();
   private readonly turn = new Map<string, number>();
   private failed = false;
 
@@ -41,7 +42,7 @@ export class RecordedBank {
     });
     if (!response.ok) throw Error('Effect unavailable');
     const bytes = await response.arrayBuffer();
-    if (waits(name)) this.packed.set(name, bytes);
+    if (waits(name)) this.packed.set(name, [...(this.packed.get(name) ?? []), bytes]);
     else this.add(name, await this.context.decodeAudioData(bytes));
   }
   private add(name: string, buffer: AudioBuffer) {
@@ -58,16 +59,22 @@ export class RecordedBank {
     this.turn.set(name, turn + 1);
     return list[turn % list.length];
   }
-  /** Unpack a cast on its first use. This takes a few milliseconds and never repeats. */
+  /** Unpack every take of a sound on its first use. This takes a few milliseconds and never repeats. */
   async unpack(name: string): Promise<AudioBuffer | undefined> {
-    const bytes = this.packed.get(name);
-    if (!bytes) return;
-    this.packed.delete(name);
-    this.add(name, await this.context.decodeAudioData(bytes));
+    const packed = this.packed.get(name);
+    if (packed) {
+      this.packed.delete(name);
+      const decoded = Promise.all(packed.map((bytes) => this.context.decodeAudioData(bytes)))
+        .then((takes) => takes.forEach((take) => this.add(name, take)))
+        .finally(() => this.unpacking.delete(name));
+      this.unpacking.set(name, decoded);
+    }
+    await this.unpacking.get(name);
     return this.take(name);
   }
+  /** Whether a sound still has takes to unpack. */
   holds(name: string) {
-    return this.packed.has(name);
+    return this.packed.has(name) || this.unpacking.has(name);
   }
 }
 
