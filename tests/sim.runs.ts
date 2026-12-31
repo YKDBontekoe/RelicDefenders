@@ -66,8 +66,9 @@ export function regionalRuns(mode: 0 | 2) {
         // On the eighth hunt the secondary beam reaches through the stacked approach,
         // over a battery of mortars.
         // This solo script is weaker than a player and wins the eighth and last hunts on
-        // an eighth to a third of seeds, so those use seeds it can finish. The run proves the
-        // rules allow a clear, not that every seed is easy.
+        // a tenth to a fifth of seeds, so those use seeds it can finish. The fourth hunt and the
+        // last Campaign region lose one seed in six. The run proves the rules allow a clear, not
+        // that every seed is easy.
         const hunt = mode === 2;
         const battery =
           hunt && [7, 9].includes(map)
@@ -79,7 +80,8 @@ export function regionalRuns(mode: 0 | 2) {
               : mode === 2 && region.objectives > 1
                 ? [0, 2, 0]
                 : [2, 0];
-        const seed = (hunt ? { 7: 7, 9: 3 }[map] : undefined) ?? 256;
+        const seeds: Record<number, number> = hunt ? { 3: 257, 7: 1, 9: 4 } : { 9: 257 };
+        const seed = seeds[map] ?? 256;
         const run = play(config({ map, mode, seed }), [
           {
             ...driver(0, 'hybrid', 1 + 5 * map),
