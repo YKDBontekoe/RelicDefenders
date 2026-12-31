@@ -7,6 +7,7 @@ services:
     pull_policy: never
     environment:
       RELIC_GATE: /run/release/state
+      OPEN_WORLD: '${OPEN_WORLD:-1}'
     volumes:
       - ../.production/admission:/run/release:ro
     mem_limit: 1800m

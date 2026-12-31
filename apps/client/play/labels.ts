@@ -4,7 +4,7 @@ import {
   battlefield,
   defenses,
   enemyById,
-  facilities,
+  residentRoomName,
   maps,
   npcs,
 } from '../../../packages/content';
@@ -579,7 +579,9 @@ function drawResidents(
     const pins = map ? document.querySelectorAll<HTMLElement>('.residentPin') : null;
     drawCastleName(p, point, map, unit);
     for (const [i, q] of layout.npcs.entries()) {
-      const a = point(q, map ? 0.6 : residentHeight(i));
+      // The map presents the two Portal Chamber portraits as a pair over the doorway.
+      const anchor = map && i === FacilityId.Outskirts ? layout.npcs[FacilityId.PortalChamber] : q;
+      const a = point(anchor, map ? 0.6 : residentHeight(i));
       const pin = pins?.[i];
       if (pin) {
         positionPin(pin, a);
@@ -593,7 +595,7 @@ function drawResidents(
       const size = map ? 14 : clamp(20 - a.depth * 0.28, 13, 18) * unit;
       plate(
         {
-          title: map ? facilities[i].name : npcs[i].name,
+          title: map ? residentRoomName(i) : npcs[i].name,
           line: !map && a.depth < 16 ? npcs[i].role : '',
           color: '#ffe1a0',
           size,

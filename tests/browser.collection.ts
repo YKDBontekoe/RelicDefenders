@@ -51,7 +51,7 @@ const service = async (p: Page, n: number) => {
 };
 async function visit(p: Page, n: number) {
   await click(p, 'Residents & rooms');
-  await p.locator('.roomsList .listrow').nth(n).click();
+  await p.locator('.roomsList .listrow').filter({ hasText: npcs[n].name }).click();
   await click(p, 'Visit ' + npcs[n].name);
   await service(p, n);
 }

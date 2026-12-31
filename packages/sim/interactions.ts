@@ -2,7 +2,7 @@ import { clearPrompt, type PromptKind } from './cues';
 import { castle } from '../content/castle';
 import { coreGrades, defenses, npcs } from '../content';
 import { coreStation, slotCore } from './cores';
-import { HZ } from './move';
+import { dist2, HZ } from './move';
 import { type Arena, type Member, active, at, close } from './arena';
 import { controlText, useControl } from './encounters';
 import { cageAt } from './lifts';
@@ -77,7 +77,18 @@ function headquarters(a: Arena, m: Member, pressed: boolean) {
     offer(data, 'siege', castle.siegePrompt);
     return;
   }
-  const facility = a.scene.npcs.findIndex((_, n) => canTalk(a, m, n, 3.2));
+  // Neighbours can share a doorway. Use the same nearest visible resident
+  // for both the prompt and the interaction, with stable order on a tie.
+  let facility = -1,
+    nearest = Infinity;
+  for (const [i, npc] of a.scene.npcs.entries()) {
+    if (!canTalk(a, m, i, 3.2)) continue;
+    const distance = dist2(p, npc);
+    if (distance < nearest) {
+      nearest = distance;
+      facility = i;
+    }
+  }
   if (facility >= 0) {
     const npc = npcs[facility];
     if (pressed) {

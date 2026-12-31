@@ -29,9 +29,9 @@ for (const host of [false, true]) {
     assert.equal(config.status, 0, 'Check the Compose template with Docker Compose v2 on Linux.');
     const { services } = JSON.parse(config.stdout);
     assert.equal(services.game.environment.NODE_ENV, 'production');
-    assert.equal(services.game.environment.OPEN_WORLD, flag ?? '0', 'Incorrect game switch');
+    assert.equal(services.game.environment.OPEN_WORLD, flag ?? (host ? '1' : '0'), 'Incorrect game switch');
     for (const [name, service] of Object.entries(services))
       if (name !== 'game') assert.equal(service.environment?.OPEN_WORLD, undefined);
   }
 }
-console.log('Open World stays closed by default. Both Compose configurations pass the switch to the game.');
+console.log('Open World defaults on for the dedicated host. Both templates honor explicit settings.');

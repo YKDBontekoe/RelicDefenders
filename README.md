@@ -48,7 +48,7 @@ The forge and marketplace are run by **Brann Copperhand** and **Mira Goldleaf**.
 
 ## Open World and Castle Defense
 
-In Eternal, open **Headquarters → Residents & rooms → Outskirts**. Visit Rowan, talk to him and choose **Enter Open World**. From the Greenvale crossroads, follow the sign to Hearthcross for a village quest or ride out to find a plot. Press **M** to mount or dismount and **B** on foot to preview your first castle core.
+In Eternal, open **Headquarters → Residents & rooms → Rowan → Visit Rowan**. He stands beside Vaelor in the Portal Chamber. Talk to Rowan and choose **Enter Open World**. From the Greenvale crossroads, follow the sign to Hearthcross for a village quest or ride out to find a plot. Press **M** to mount or dismount and **B** on foot to preview your first castle core.
 
 Your castle stays in the world while you are away. Start a siege at the core when you are ready. Other players can defend it with you. **Cash out after a wave to secure rewards. Losing the core destroys your castle and all unclaimed spoils.** Saved designs survive.
 

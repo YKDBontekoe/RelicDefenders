@@ -30,7 +30,7 @@ async function meet(p: Page, index: number, host: boolean) {
   await click(p, 'Residents & rooms');
   await text(p, host ? 'Your headquarters' : 'Visiting headquarters');
   await text(p.locator('.directory'), 'Sunwarden');
-  await p.locator('.roomsList .listrow').nth(index).click();
+  await p.locator('.roomsList .listrow').filter({ hasText: npc.name }).click();
   await click(p, 'Visit ' + npc.name);
   await button(p, 'Talk to ' + npc.name).waitFor();
   await p.keyboard.press('f');

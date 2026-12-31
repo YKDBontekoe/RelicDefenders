@@ -144,8 +144,8 @@ export function topOfStep(s: Solid, z: number) {
 }
 
 function courtyardSurface(scene: Layout, x: number, z: number) {
-  const guide = castle.pathfinder;
-  if (abs(x - guide.x) < 0.708 && z > guide.z - 0.1 && z < guide.z + 2.94) return 0.063;
+  const guide = scene.npcs[FacilityId.Outskirts];
+  if (guide && abs(x - guide.x) < 0.708 && z > guide.z - 2.94 && z < guide.z + 0.1) return 0.063;
   const booth = castle.merchant;
   if (abs(x - booth.x) < 0.729 && z > booth.z - 2.966 && z < booth.z - 0.08) return 0.058;
   if (z >= 24.7 && abs(x) < 1.28) return 0.077;

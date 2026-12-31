@@ -16,7 +16,8 @@ import {
   companionOf,
   priorities,
   twists,
-  facilities,
+  FacilityId,
+  residentRoomName,
   npcs,
 } from '../../../packages/content';
 import { decorations, previewLoot } from '../../../packages/progression';
@@ -48,7 +49,7 @@ import {
 } from '../play/controls';
 import { send } from '../net';
 import { FloorLoot } from './pickup';
-import { approachResident, openDirectory } from '../play/visits';
+import { approachResident, openDirectory, residentDirectory } from '../play/visits';
 import { Art, Bar, Button, Head, ItemArt, Panel, Purse, fmt } from './common';
 import { placementProfile, reachText, upgrades } from '../play/defensePlacement';
 import { touchUI } from '../play/touchViewport';
@@ -549,12 +550,19 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
           {npcs.map((person, i) => (
             <button
               class="residentPin"
+              data-chamber={
+                i === FacilityId.Outskirts ? 'left' : i === FacilityId.PortalChamber ? 'right' : undefined
+              }
               aria-label={'Visit ' + person.name}
               title={person.name + ' · ' + person.role}
               onClick={() => approachResident(i)}
             >
               <Art sheet="residents" n={i} />
-              <span>{facilities[i].name}</span>
+              <span>
+                {i === FacilityId.Outskirts || i === FacilityId.PortalChamber
+                  ? person.name
+                  : residentRoomName(i)}
+              </span>
             </button>
           ))}
         </div>
@@ -570,12 +578,12 @@ export function Tactical({ s, p, children }: { s: Snapshot; p: Player; children:
         <Panel class="mapPanel mapRight" title={browsing ? 'Residents' : 'Party'}>
           {browsing ? (
             <div class="scroll stack quickVisits">
-              {npcs.map((person, i) => (
+              {residentDirectory.map((i) => (
                 <button class="row" onClick={() => approachResident(i)}>
                   <Art sheet="residents" n={i} />
                   <div class="grow">
-                    <b>{person.name}</b>
-                    <small>{facilities[i].name}</small>
+                    <b>{npcs[i].name}</b>
+                    <small>{residentRoomName(i)}</small>
                   </div>
                 </button>
               ))}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { castle } from '../packages/content/castle';
-import { facilities, npcs } from '../packages/content';
+import { facilities, FacilityId, npcs } from '../packages/content';
 import { layout } from '../packages/content/layout';
 import { initPhysics, Mission, actionSchema, type Input } from '../packages/sim';
 import { config, basicHero, commands } from './sim.fixture';
@@ -99,6 +99,44 @@ void test('walk from the plaza into the castle, cross both galleries to the Armo
       walk('x', 0);
     }
     walk('z', scene.spawn.z);
+  } finally {
+    game.dispose();
+  }
+});
+
+void test('Rowan and Vaelor share the Portal Chamber and answer on their own side of the doorway', () => {
+  const { game, send, hero, frame } = headquarters();
+  const portal = FacilityId.PortalChamber,
+    rowan = FacilityId.Outskirts;
+  const keeper = scene.npcs[portal],
+    guide = scene.npcs[rowan];
+  try {
+    assert.equal(guide.z, keeper.z);
+    assert.equal(guide.yaw, keeper.yaw);
+    assert.ok(keeper.x - guide.x > 2 && keeper.x - guide.x < 4);
+    const sharedRoof = scene.solids.find(
+      (s) =>
+        s.kind === 'roof' &&
+        [keeper, guide, scene.visits[portal], scene.visits[rowan]].every(
+          (p) => Math.abs(p.x - s.x) < s.w / 2 && Math.abs(p.z - s.z) < s.d / 2,
+        ),
+    );
+    assert.ok(sharedRoof);
+    for (const [id, direction] of [
+      [rowan, 1],
+      [portal, -1],
+    ]) {
+      assert.equal(send('p', { type: 'visit', facility: id }), null);
+      assert.equal(game.privateState('p').promptResident, id);
+      const start = hero().x;
+      for (let i = 0; i < 10 && Math.abs(hero().x - start) < 0.9; i++) frame({ x: direction });
+      for (const npc of [keeper, guide]) assert.ok(Math.hypot(npc.x - hero().x, npc.z - hero().z) < 3.2);
+      assert.equal(game.privateState('p').promptResident, id);
+      frame({ interact: true });
+      assert.equal(game.talkingTo('p'), id);
+      assert.equal(send('p', { type: 'dismiss' }), null);
+      frame();
+    }
   } finally {
     game.dispose();
   }

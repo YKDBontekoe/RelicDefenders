@@ -368,6 +368,12 @@
   outline-offset: 2px;
   box-shadow: 0 0 12px #ecb85590;
 }
+.residentPins .residentPin[data-chamber='left'] {
+  transform: translate(calc(-100% - 2px), -110%);
+}
+.residentPins .residentPin[data-chamber='right'] {
+  transform: translate(2px, -110%);
+}
 .quickVisits {
   gap: 0.15em;
 }

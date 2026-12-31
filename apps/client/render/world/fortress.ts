@@ -1024,12 +1024,14 @@ export function fortress(stage: Stage, lens: Director, e: Environment, r: Region
   for (const [i, p] of lens.layout.facilities.entries()) {
     if (i === FacilityId.Outskirts) {
       if (!overhead) {
-        const pos = point(p);
+        const guide = lens.layout.npcs[i];
+        const pos = point(guide);
         if (onScreen(lens, pos, 4.2) || hypot(...sub(lens.eye, pos)) < 9) {
-          stage.draw('outskirts/trailhead', trailhead, T(...pos));
+          const post = T(...pos, guide.yaw);
+          stage.draw('outskirts/trailhead', trailhead, post);
           attendant(stage, lens, residentFrame, i, false, visitor ? point(visitor) : undefined);
-          if (lens.dialogueBlend < 0.26) band(stage, [p.x, 0.13, p.z], 1.22, 0x68f9cf, 0.64);
-          halo(stage, lens, [p.x - 0.8, 2.1, p.z - 0.53], 0.44, 0xffdb86, 0.86);
+          if (lens.dialogueBlend < 0.26) band(stage, at(post, [0, 0.13, 0]), 1.22, 0x68f9cf, 0.64);
+          halo(stage, lens, at(post, [-0.8, 2.1, -0.53]), 0.44, 0xffdb86, 0.86);
         }
       }
       continue;
@@ -1117,7 +1119,7 @@ function drawAlcove(
   }
 }
 
-/** A waypost, rolled bed and brass lantern fill the narrow southern opening. */
+/** Rowan's compass banner and travel gear face the courtyard beside the portal. */
 function trailhead(s: Sculpt) {
   s.box([0, 0.04, 1.42], [1.416, 0.046, 3.04], 0x246e65, Mat.Cloth);
   for (const d of sides) s.box([d * 0.644, 0.064, 1.42], [0.036, 0.005, 3.04], 0xfed48a, Mat.Cloth);

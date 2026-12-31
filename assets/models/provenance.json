@@ -43,7 +43,7 @@
   "sources": [
     {
       "path": "apps/client/render/actors/actors.ts",
-      "sha256": "a5b69e0ee4f6eca06bcd0c2a13d8a5711f3479269adf37878b0643a0265e1bcd"
+      "sha256": "cf6ba806e8c0c6930f0c5c1092e9d6f0650591c557bf689218be80bf49e17d1d"
     },
     {
       "path": "apps/client/render/actors/arms.ts",
@@ -79,7 +79,7 @@
     },
     {
       "path": "apps/client/render/actors/locomotion.ts",
-      "sha256": "ac7744cc64755695f553d744a7e9159c38ef94b5a11312d9844e76e8de0dc718"
+      "sha256": "6747020230e7d8c62cb247ab2e5173bbad3aa137093155a2e1c1139b9c96e21e"
     },
     {
       "path": "apps/client/render/actors/melee-motion.ts",
@@ -279,7 +279,7 @@
     },
     {
       "path": "apps/client/render/core/effects.ts",
-      "sha256": "b55b23f87ba592ecb65de8e9f78b817609d487c85fd9b1dc814cf0f34512250e"
+      "sha256": "65dbc5834a8ab8fe3b86aee3e6fb8c5de54750353592457d1cb6feec2fe64b40"
     },
     {
       "path": "apps/client/render/core/elemental.ts",
@@ -335,7 +335,7 @@
     },
     {
       "path": "apps/client/render/core/mission.ts",
-      "sha256": "bd5fd8016b9fe1d9dc865e9538c4abf8014dca1ece86e130164fcdc930ee37bf"
+      "sha256": "694a0c10eec2413c04bd7f2451b1cae5b5bcca40cdfb9fd7ef03ed6b621039cd"
     },
     {
       "path": "apps/client/render/core/model-bank.ts",
@@ -400,6 +400,10 @@
     {
       "path": "apps/client/render/core/surface-response.ts",
       "sha256": "425dd1234e18f32809a3176daa2c550941c5b2d5cdd24677f88588cf66283a0e"
+    },
+    {
+      "path": "apps/client/render/core/techniques.ts",
+      "sha256": "9284a1a9a559d598bf34f1a879bcd7849c7419cafa6b9cafc24a9fc8c7045345"
     },
     {
       "path": "apps/client/render/core/terrain-shader.ts",
@@ -615,7 +619,7 @@
     },
     {
       "path": "apps/client/render/world/fortress.ts",
-      "sha256": "0a93d594fe5a6cbd25b188c5e45b084746109946786c69a2bc45c0fe0c76e71d"
+      "sha256": "337356098ba6c9a7affb93c28a11fc44a2e70b5fc5418c07bde5a1d9b1088ca5"
     },
     {
       "path": "apps/client/render/world/foundations.ts",
@@ -947,7 +951,7 @@
     },
     {
       "path": "apps/client/render/world/workdays.ts",
-      "sha256": "bea1bb354ab1b79dd83bd792814e83eac1b2c7207eccd2e2016598b06b18df05"
+      "sha256": "4df37375e30fbdcb6a0824ef930043e4ab09c98b70e64e21dae34ee51629d3a9"
     }
   ]
 }

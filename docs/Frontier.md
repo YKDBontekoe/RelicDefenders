@@ -50,7 +50,7 @@ The second run still had one tick over 33 ms in the two-siege case, with a 114.3
 - [x] **8. Exploration.** Ride, discover destinations, fast travel, visit settlements and face roaming encounters.
 - [x] **9. Local readiness checks.** Exercise the field and castles under load, measure network and display costs, inspect the HUD, review telemetry and run regression tests.
 
-The local checks use a software WebGPU adapter, emulated touch and a simulated controller. Physical phone, tablet and desktop GPU checks remain open before a production rollout. The production flag defaults to off.
+The local checks use a software WebGPU adapter, emulated touch and a simulated controller. Physical phone, tablet and desktop GPU checks remain open. The [official release](Deploy.md#open-world-rollout) enables Eternal travel by default. The release check reports the running server’s `openWorld` value.
 
 ## Recovery checks
 
