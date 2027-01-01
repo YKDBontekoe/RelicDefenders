@@ -13,7 +13,7 @@ import type { Stat } from '../../../packages/sim/types';
 import { ElementId } from '../../../packages/content/ids';
 import { elements } from '../../../packages/content';
 import { type compareGear } from '../play/pickups';
-import { GearPower } from './powers';
+import { GearPower, PowerName } from './powers';
 import { CurseDetails } from './curseDetails';
 import { ItemArt } from './common';
 
@@ -81,7 +81,7 @@ export function EquipmentSummary({
           {gear.discovery && <small class="aqua">{gear.discovery}</small>}
         </div>
       </div>
-      <GearPower gear={gear} />
+      {report ? <GearPower gear={gear} /> : <PowerName gear={gear} />}
       <div class="lootStats">
         <CompareDrop p={profile} gear={gear} />
         {!report && (

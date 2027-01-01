@@ -30,6 +30,17 @@ export function PowerInfo({ boss, brief }: { boss: number; brief?: boolean }) {
   );
 }
 export const GearPower = ({ gear }: { gear: Pick<Gear, 'unique'> }) => <PowerInfo boss={gear.unique} />;
+/** One line for the pickup card, which needs its room for the comparison. */
+export function PowerName({ gear }: { gear: Pick<Gear, 'unique'> }) {
+  const power = powerOf(gear.unique);
+  if (!power) return null;
+  return (
+    <div class="powerInfo powerName" title={power.description}>
+      <Art sheet="powers" n={gear.unique} />
+      <b>{power.name}</b>
+    </div>
+  );
+}
 
 /** The powers of the hero in play: what is ready, what is resting and what is stored up. */
 export function PowerHud({ s }: { s: Snapshot }) {

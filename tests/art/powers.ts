@@ -24,7 +24,7 @@ const scenes: Record<number, Scene> = {
   [BossId.CinderMarshal]: {
     weapon: WeaponId.SwordAndShield,
     input: (t) => ({ fire: t >= 0 && t < 4 }),
-    act: (a, m, t) => {
+    act: (_a, m, t) => {
       if (t === -1) m.data.powers![0].stacks = 5;
     },
   },

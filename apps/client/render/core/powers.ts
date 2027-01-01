@@ -8,6 +8,7 @@ import {
   eddy,
   fallingStar,
   flame,
+  foam,
   gleam,
   prism,
   ray,
@@ -126,22 +127,15 @@ const floodgate: Paint = (pass, f, k) => {
     a = strength(pass, k),
     t = pass.quiet ? 0.6 : out(k * 1.5);
   const r = max(0.8, f.radius * t);
-  const n = pass.detailed ? 20 : 10;
-  let last: V | undefined;
-  for (let i = 0; i <= n; i++) {
+  const n = pass.detailed ? 26 : 12;
+  for (let i = 0; i < n; i++) {
     const angle = ((i + noise(f.id, 3)) * TAU) / n;
     const at = ground(pass, p[0] + sin(angle) * r, p[2] + cos(angle) * r, p[1]);
-    if (abs(at[1] - p[1]) > 1.8) {
-      last = undefined;
-      continue;
-    }
+    if (abs(at[1] - p[1]) > 1.8) continue;
     const high = (1.3 + 0.35 * sin(((i % n) * TAU * 3) / n)) * sin(PI * min(1, 0.22 + 0.78 * k));
     const foot = polar(pass, at, angle + 0.12, -1.7, 0.15),
       crest = polar(pass, at, angle, 0.25, high);
     pass.put(splash, pass.between(foot, crest, 0.95), i % 2 ? 0x5acaff : 0x8fe4ff, a);
-    // White water joins the crests into one wave.
-    if (last) pass.put(ray, pass.between(last, crest, 0.12), 0xe2f6ff, 0.9 * a);
-    last = crest;
     if (i % 2) puff(pass, crest, 0.8, 0xe2f6ff, 0.4 * a, 0.5);
     if (pass.detailed && i % 2)
       pass.put(
@@ -151,6 +145,12 @@ const floodgate: Paint = (pass, f, k) => {
         a,
       );
   }
+  // White water runs along the front of the wave.
+  for (const [size, y] of [
+    [1, 0.3],
+    [0.94, 0.55],
+  ])
+    pass.put(foam, pass.pose(p[0], p[1] + y, p[2], k * 2 * y, 0, 0, r * size, 1, r * size), 0xe2f6ff, a);
   for (const back of [1, 0.82, 0.6]) ring(pass, p, r * back, water, f.id + back, back * a);
   boundary(pass, p, r, 0xbfeaff, 0.8 * a);
 };
