@@ -11,6 +11,8 @@ export interface DisplayHero {
   element?: number;
   skin?: number;
   finish?: GearFinish;
+  /** Decides how much sunlight surrounds the hero. */
+  prestige?: number;
   pet?: { kind: number; stage?: number; rare?: boolean; accessory?: number; form?: number };
 }
 export interface Quality {

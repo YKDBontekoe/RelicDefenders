@@ -23,6 +23,7 @@ import {
 import { settings } from '../../settings';
 import { go, me } from '../../store';
 import { Art, Bar, Button, fmt } from '../common';
+import { PrestigeMark } from '../insignia';
 import { levels, masteryProgress, newSteps, progressGains, type Progress } from './progress';
 import './progress.css';
 
@@ -65,7 +66,7 @@ function HeroProgress({ p, prior, hero, fraction }: HeroProps) {
       <div class="grow stack tight">
         <div class="row">
           <strong class="grow truncate" title={hero.name}>
-            {hero.name} · {classes[hero.classId].name}
+            <PrestigeMark rank={hero.prestige} /> {hero.name} · {classes[hero.classId].name}
           </strong>
           <span>
             Lv. {track.from}

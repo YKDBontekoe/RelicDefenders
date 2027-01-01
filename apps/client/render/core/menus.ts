@@ -45,7 +45,7 @@ export function showCamp(stage: Stage, view: Camp, e: Environment, camera: Direc
       if (wake > 0) band(stage, [p[0], 0.02, p[2]], 0.518 - wake * 0.047, accent, light * wake * 0.78);
     }
     contact(stage, [p[0], 0.018, p[2]], 0.575, 0.744, 0.363);
-    enchantment(stage, camera, hero, p, t, e.low);
+    enchantment(stage, camera, hero, p, t, e.low, false, 0, PI, e.still);
     const side = p[0] < 0 ? -1 : 1;
     const left = hero.classId === ClassId.Vanguard || hero.classId === ClassId.Reaper;
     const offset = camera.solo ? -0.812 : i >= 2 ? -side * 0.19 : left ? 0.087 : side * 0.357;
@@ -225,7 +225,7 @@ export function showHero(stage: Stage, view: Inspect, e: Environment, camera: Di
     stage.light([-0.36, h + 0.561, 0.402], 0xb0bbff, 1.547, 0.717 * close);
   }
   if (close < 0.995) {
-    enchantment(stage, camera, worn, center, e.time, e.low, true);
+    enchantment(stage, camera, worn, center, e.time, e.low, true, 0, yaw, e.still);
     if (worn.pet)
       drawPet(
         stage,

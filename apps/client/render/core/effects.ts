@@ -1,5 +1,6 @@
 import { landing, travel } from './traversal';
 import { wake } from './wake';
+import { glory } from './glory';
 import { techniqueEffect, thrownWeapon } from './techniques';
 import { commandEffect } from './companion-commands';
 import { pets } from '../../../../packages/content/pets';
@@ -76,7 +77,10 @@ export function enchantment(
   preview = false,
   speed = 0,
   yaw = 0,
+  still = false,
+  clear = false,
 ) {
+  if (hero.prestige) glory(stage, lens, hero.prestige, p, t, low, yaw, still, clear);
   const a = hero.appearance;
   if (!a) return;
   const aura = glows[a.aura ?? 0],

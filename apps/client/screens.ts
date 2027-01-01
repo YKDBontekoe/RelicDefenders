@@ -6,6 +6,7 @@ import { Codex, Challenges } from './ui/journal';
 import { Rankings } from './ui/rankings';
 import { Cores } from './ui/cores';
 import { Playtime } from './ui/playtime';
+import { Prestige } from './ui/prestige';
 import { Account } from './ui/account';
 import { Settings, Help } from './ui/settings';
 import { Camp, CreateHero, Roster } from './ui/camp';
@@ -26,6 +27,7 @@ export const pages: Record<Exclude<Screen, 'login'>, ComponentType> = {
   rankings: Rankings,
   cores: Cores,
   playtime: Playtime,
+  prestige: Prestige,
   codex: Codex,
   settings: Settings,
   help: Help,

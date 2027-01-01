@@ -12,6 +12,7 @@ import {
 import type { HeroBuild, Mobility, Stats, Tool } from '../sim/types';
 import { addStats, availableAppearance, fits, gearFinish, petGear, petSkills, sets, RoomId } from './catalog';
 import { bagSpace, bindEquipped, findById, itemStats, requireRule, resolvedElement } from './loot';
+import { attributeStats } from './attributes';
 import { skillPoints, skillPreview, skillTree, unlocked } from './skills';
 import type { Core, Hero, Inspection, Loadout, Pet, Profile } from './types';
 
@@ -88,6 +89,7 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
     if (n.mobility) mobility.push(n.mobility);
     if (n.tree === 'class' || (n.tree === 'shared' && n.weapon === undefined)) addStats(stats, n.stats);
   }
+  addStats(stats, ...attributeStats(h));
   // Curses always affect the wearer, even when carried by a weapon or
   // a relic. Aggregate separately so swapping hands cannot hide a cost.
   const sealed = p.items.filter((item) => item.merchant?.curses.length && h.gear.includes(item.id));
@@ -150,6 +152,7 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
     abilities: h.abilities.map((id) => tool('ability', id)),
     ultimate: tool('ability', h.ultimate),
   };
+  if (h.prestige) result.prestige = h.prestige;
   const pet = p.pets.find((x) => x.id === h.pet);
   if (pet) {
     result.pet = { id: pet.kind, stage: pet.stage, rare: pet.rare, accessory: pet.accessory };

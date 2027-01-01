@@ -19,6 +19,7 @@ import {
   Check,
   BookMarked,
   ShieldHalf,
+  Sparkles,
 } from 'lucide-preact';
 import {
   nativeTools,
@@ -33,6 +34,7 @@ import {
 import { ModeId } from '../../../packages/content/ids';
 import {
   armorSkins,
+  attributeChoices,
   availableAppearance,
   bodyTypes,
   celebrations,
@@ -90,7 +92,7 @@ import {
   Tool,
   useScene,
 } from './common';
-import { Insignia, type Hall } from './insignia';
+import { Insignia, PrestigeMark, type Hall } from './insignia';
 import './camp.css';
 import { RealmWindow } from './realmWindow';
 import { Preview, previewBounds } from './preview';
@@ -564,6 +566,26 @@ function CampJournal() {
     </aside>
   );
 }
+function CampIdentity({ hero }: { hero: Hero }) {
+  const heroClass = classes[hero.classId].name;
+  return (
+    <>
+      <div class="campName">
+        <span class="heroName" key={hero.id}>
+          {hero.name}
+        </span>
+        <span class="degree">
+          <PrestigeMark rank={hero.prestige} /> {hero.name !== heroClass && heroClass + ' · '}Level{' '}
+          {hero.level}
+        </span>
+      </div>
+      {(hero.level === 100 || attributeChoices(hero) > 0) && <PrestigeEntry hero={hero} />}
+      <div class="deckRule" title={hero.xp + ' / ' + xpRequired(hero.level) + ' XP'}>
+        <Bar val={hero.xp} max={xpRequired(hero.level)} color="gold" />
+      </div>
+    </>
+  );
+}
 function CampFooter() {
   return (
     <footer class="campFooter">
@@ -664,18 +686,7 @@ export function Camp() {
           ))}
         </div>
         <div class="deckStrip">
-          <div class="campName">
-            <span class="heroName" key={hero.id}>
-              {hero.name}
-            </span>
-            <span class="degree">
-              {hero.name !== classes[hero.classId].name && classes[hero.classId].name + ' · '}Level{' '}
-              {hero.level}
-            </span>
-          </div>
-          <div class="deckRule" title={hero.xp + ' / ' + xpRequired(hero.level) + ' XP'}>
-            <Bar val={hero.xp} max={xpRequired(hero.level)} color="gold" />
-          </div>
+          <CampIdentity hero={hero} />
           <div class="row" role="group" aria-label="Hero deck">
             {deck.length > 1 &&
               deck.map((h, i) => (
@@ -701,6 +712,29 @@ export function Camp() {
       </div>
       <CampFooter />
     </main>
+  );
+}
+/** Open the prestige screen. It glows while there is something to claim. */
+function PrestigeEntry({ hero }: { hero: Hero }) {
+  const waiting = attributeChoices(hero);
+  const ready = hero.level === 100 || waiting > 0;
+  return (
+    <Button
+      class={'prestigeEntry' + (ready ? ' ready' : '')}
+      onClick={() => {
+        selected.value = hero.id;
+        go('prestige');
+      }}
+    >
+      {hero.prestige ? <PrestigeMark rank={hero.prestige} plain /> : <Sparkles />}
+      {waiting
+        ? 'Choose ' + (waiting === 1 ? 'an attribute' : waiting + ' attributes')
+        : hero.level === 100
+          ? 'Ready to prestige'
+          : hero.prestige
+            ? 'Prestige ' + hero.prestige
+            : 'Prestige'}
+    </Button>
   );
 }
 function RosterKit({ hero }: { hero: Hero }) {
@@ -749,7 +783,9 @@ export function Roster() {
             >
               <Art sheet="heroes" n={hero.classId} />
               <div class="grow truncate">
-                <h3>{hero.name}</h3>
+                <h3>
+                  <PrestigeMark rank={hero.prestige} /> {hero.name}
+                </h3>
                 <small>
                   {classes[hero.classId].name} · Lv. {hero.level}
                 </small>
@@ -773,9 +809,10 @@ export function Roster() {
       </div>
       <Panel class="wide" title={h.name} kicker={classes[h.classId].name + ' · Level ' + h.level}>
         <small>
-          {h.xp} / {xpRequired(h.level)} XP · Prestige {h.prestige}
+          {h.xp} / {xpRequired(h.level)} XP
         </small>
         <Bar val={h.xp} max={xpRequired(h.level)} />
+        <PrestigeEntry hero={h} />
         <div class="scroll stack">
           <Rule>Deck · {p.deck.length} / 4</Rule>
           {p.deck.map((id, i) => {

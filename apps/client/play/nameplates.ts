@@ -1,4 +1,4 @@
-import { drawEmblem, emblemKey, type Emblem } from './emblems';
+import { drawCrest, drawEmblem, emblemKey, type Emblem } from './emblems';
 
 type Paint = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export interface Plate {
@@ -211,16 +211,19 @@ export function nameplate(plate: Plate): Sprite {
   });
 }
 
-/** Fighters keep open lettering so a fight is never covered in panels. */
-export function caption(str: string, color: string, size: number, serif = false): Sprite {
+/** Fighters keep open lettering so a fight is never covered in panels. A prestiged hero's crest
+ * stands before the name. */
+export function caption(str: string, color: string, size: number, serif = false, prestige = 0): Sprite {
   size = step(size);
-  return cached(['name', str, color, size, serif].join('|'), () => {
+  return cached(['name', str, color, size, serif, prestige].join('|'), () => {
     const font = serif
       ? '700 ' + size * 1.22 + 'px "EB Garamond", Georgia, serif'
       : '700 ' + Math.max(11, size * 0.87) + 'px Manrope, sans-serif';
     pen.font = font;
-    const width = pen.measureText(str).width,
-      height = size * 1.1,
+    const mark = prestige ? size * 1.62 : 0,
+      inset = mark && mark + size * 0.24;
+    const width = inset + pen.measureText(str).width,
+      height = Math.max(size * 1.1, mark),
       pad = 7;
     const { board, c } = sheet(width, height, pad);
     c.font = font;
@@ -228,14 +231,20 @@ export function caption(str: string, color: string, size: number, serif = false)
     c.strokeStyle = '#050916c8';
     c.shadowColor = '#02060f';
     c.shadowBlur = 4 * density;
-    c.strokeText(str, 0, height / 2);
+    c.strokeText(str, inset, height / 2);
     c.shadowBlur = 0;
     // Light the upper half of each letter.
-    const light = c.createLinearGradient(0, 0, 0, height);
+    const top = (height - size * 1.1) / 2;
+    const light = c.createLinearGradient(0, top, 0, height - top);
     light.addColorStop(0.2, '#ffffff');
     light.addColorStop(0.62, color);
     c.fillStyle = light;
-    c.fillText(str, 0, height / 2);
+    c.fillText(str, inset, height / 2);
+    if (prestige) {
+      c.shadowBlur = 3 * density;
+      c.translate(mark / 2, height / 2);
+      drawCrest(c, prestige, mark / 2);
+    }
     return { image: board.transferToImageBitmap(), width, height, pad };
   });
 }

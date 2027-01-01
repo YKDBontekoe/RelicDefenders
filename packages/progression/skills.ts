@@ -872,4 +872,4 @@ export function skillDelta(previous: number[], next: number[]) {
 }
 /** Confirmation text enumerating what resets, what survives and what prestige awards. */
 export const prestigePreview =
-  'Reset this level 100 hero to level 1 and zero XP, refund all skills and restore native tools. Saved loadouts remain, but require enough points to apply. Keep equipped items, names, appearance, pets, mastery and its skill points, proficiencies and all other progress. Gain one prestige rank, 10 permanent skill points for this hero and the Sunfire skin.';
+  'Reset this level 100 hero to level 1 and zero XP, refund all skills and restore native tools. Saved loadouts remain, but require enough points to apply. Keep equipped items, names, appearance, pets, attributes, mastery and its skill points, proficiencies and all other progress. Gain one prestige rank, one permanent attribute, 10 permanent skill points for this hero and the Sunfire skin.';

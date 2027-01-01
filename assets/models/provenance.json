@@ -43,7 +43,7 @@
   "sources": [
     {
       "path": "apps/client/render/actors/actors.ts",
-      "sha256": "cf6ba806e8c0c6930f0c5c1092e9d6f0650591c557bf689218be80bf49e17d1d"
+      "sha256": "c35abec949c358f55eaafa4b7aab8f30b65e3c5439756975b8563ef996676477"
     },
     {
       "path": "apps/client/render/actors/arms.ts",
@@ -211,7 +211,7 @@
     },
     {
       "path": "apps/client/render/core/api.ts",
-      "sha256": "d5344fedfa19e077aae56891c161b84f24c2be9500e5812a8287b6ff724b81c3"
+      "sha256": "52a76f769383ad936ccd7a9fbae05b033d35fd1fdcab01dce8f211d13712c7f1"
     },
     {
       "path": "apps/client/render/core/arcanist.ts",
@@ -287,7 +287,7 @@
     },
     {
       "path": "apps/client/render/core/effects.ts",
-      "sha256": "65dbc5834a8ab8fe3b86aee3e6fb8c5de54750353592457d1cb6feec2fe64b40"
+      "sha256": "9097def91f8288138542e92b85f24ec4fc7fe5654df713379dc5c1240880877f"
     },
     {
       "path": "apps/client/render/core/elemental.ts",
@@ -308,6 +308,10 @@
     {
       "path": "apps/client/render/core/footing.ts",
       "sha256": "2492756a87cf97b4cba5613542b636b542fcb34a92975606f26d3b61d395e4bb"
+    },
+    {
+      "path": "apps/client/render/core/glory.ts",
+      "sha256": "c42d307af10bdf2fccd8e3c1648bc656bece534ed62ecf2df7272da075fae83f"
     },
     {
       "path": "apps/client/render/core/heavyHit.ts",
@@ -343,11 +347,11 @@
     },
     {
       "path": "apps/client/render/core/menus.ts",
-      "sha256": "8837cbfa18d6a3d48673e3f47bfd273632fcbb5098178024f227503c720e2953"
+      "sha256": "a3e3886bce375058211d8d01147b5c54a7a4695c7f95e4652c39add2335003e9"
     },
     {
       "path": "apps/client/render/core/mission.ts",
-      "sha256": "9fe76f023889986017a4bf542d80367bdd5c80a81e56e4c2fc9a2ae6a2c915aa"
+      "sha256": "9c02d44a9ab45290bd58660fe4d8d434238e9080d6c3187c9dd285da975afa9f"
     },
     {
       "path": "apps/client/render/core/model-bank.ts",

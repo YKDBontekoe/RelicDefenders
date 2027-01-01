@@ -35,7 +35,7 @@ export interface AssaultView {
 export interface FrontierView {
   land: Land;
   group: (Pick<Player, 'id' | 'name' | 'ready' | 'connected' | 'state' | 'active'> & {
-    deck: Pick<Player['deck'][number], 'classId' | 'name' | 'level'>[];
+    deck: Pick<Player['deck'][number], 'classId' | 'name' | 'level' | 'prestige'>[];
   })[];
   now: number;
   holdings: Holding[];

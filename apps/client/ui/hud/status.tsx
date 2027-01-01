@@ -1,6 +1,7 @@
 import { CoreStatus } from './core';
 import { Emblem } from './boonArt';
 import { JourneyControls } from './journey';
+import { PrestigeMark } from '../insignia';
 import { Reconnecting } from '../reconnecting';
 import type { Snapshot, Player } from '../../../../packages/sim/types';
 import { pocket, party, go } from '../../store';
@@ -167,6 +168,7 @@ function Ally({ player, prep }: { player: Player; prep: boolean }) {
       <div class="grow">
         <div class="allyName">
           {speaking.value.includes(player.id) && <Mic />}
+          <PrestigeMark rank={hero.prestige} />
           <b class="truncate">{player.name}</b>
           {prep && !status && player.ready && <Check aria-label="Ready" />}
           <span class="heroLevel">Lv. {hero.level}</span>

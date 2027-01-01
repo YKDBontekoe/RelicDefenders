@@ -1,12 +1,36 @@
+import { useMemo } from 'preact/hooks';
 import type { Money } from '../../../packages/progression';
 import { tiers } from '../../../packages/progression/catalog';
 import { rarityShapes } from '../play/emblems';
+import { crest, numeral } from '../play/crests';
 
 export function RarityMark({ tier }: { tier: number }) {
   return (
     <svg class="rarityMark" role="img" aria-label={tiers[tier].name} viewBox="0 0 16 16" fill="currentColor">
       <path d={rarityShapes[tier]} fill-rule="evenodd" />
     </svg>
+  );
+}
+
+const Crest = ({ rank }: { rank: number }) => (
+  <svg viewBox="-12 -12 24 24" aria-hidden="true" stroke-linejoin="round">
+    {crest(rank).layers.map(({ path, fill = 'none', stroke = 'none', width = 0 }, i) => (
+      <path key={i} d={path} fill={fill} stroke={stroke} stroke-width={width} />
+    ))}
+  </svg>
+);
+/** Crest of a prestige rank, with its number unless it stands beside one. Draws nothing below rank 1. */
+export function PrestigeMark({ rank = 0, plain }: { rank?: number; plain?: boolean }) {
+  // Names redraw with every snapshot, so keep the finished drawing.
+  const art = useMemo(() => rank > 0 && <Crest rank={rank} />, [rank]);
+  if (!rank) return null;
+  const { name, color } = crest(rank);
+  const label = 'Prestige ' + rank + ' · ' + name;
+  return (
+    <span class="prestigeMark" role="img" aria-label={label} title={label} style={{ '--crest': color }}>
+      {art}
+      {!plain && <i>{numeral(rank)}</i>}
+    </span>
   );
 }
 
