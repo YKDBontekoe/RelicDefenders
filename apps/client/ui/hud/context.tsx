@@ -2,6 +2,7 @@ import { RelicReveal } from './relic';
 import type { Snapshot, Player } from '../../../../packages/sim/types';
 import { building, decor, training, locked, practicingUntil, ready } from '../../play/controls';
 import { mapView, chatOpen } from '../../store';
+import { levelUp } from '../../play/levelUps';
 import { touchAim } from '../../play/touchControls';
 import { settings, key } from '../../settings';
 import { maps } from '../../../../packages/content';
@@ -67,7 +68,7 @@ export function MainHud({ s, p, exploring }: Context) {
           <TopHud s={s} p={p} />
           {hq && training.value && <Training s={s} p={p} />}
           <RelicReveal s={s} p={p} />
-          {s.notice && !s.relic && !s.enemies.some((e) => e.boss === s.noticeBoss) && (
+          {s.notice && !s.relic && !levelUp.value && !s.enemies.some((e) => e.boss === s.noticeBoss) && (
             <div class="notice glass" key={s.notice} role="status">
               {s.notice}
             </div>

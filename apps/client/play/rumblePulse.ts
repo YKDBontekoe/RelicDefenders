@@ -15,6 +15,7 @@ export class RumbleReader {
   private readonly hits = new HitReader();
   private hero = '';
   private hp = 0;
+  private risen = -1;
   read(s: Snapshot, me: string): Pulse | undefined {
     const weight = this.hits.read(s, me);
     const p = s.players.find((q) => q.id === me);
@@ -25,6 +26,10 @@ export class RumbleReader {
     this.hp = hero?.hp ?? 0;
     // Ignore scratches, so standing in poison does not buzz without end.
     const hurt = lost > 0.03 ? clamp(0.25 + lost * 2.2, 0, 1) : 0;
+    const rise = p?.rise?.tick ?? -1;
+    const raised = rise !== this.risen && s.tick - rise < 30;
+    this.risen = rise;
+    if (raised) return { strong: 0.45, weak: 0.8, length: 420 };
     if (weight < heavy && !hurt) return;
     if (hurt > weight) return { strong: 0.35 * hurt, weak: 0.9 * hurt, length: 90 + 130 * hurt };
     return { strong: weight, weak: 0.25 + 0.4 * weight, length: 55 + 110 * weight };

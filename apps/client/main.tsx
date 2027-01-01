@@ -12,6 +12,7 @@ import { setupSoloPause } from './play/soloPause';
 import { settings } from './settings';
 import { setupAudio, caption } from './play/sound';
 import { setupRumble } from './play/rumble';
+import { setupLevelUps } from './play/levelUps';
 import { ScreenBoundary } from './recovery';
 import { toast, go } from './store';
 import { leave, onMissionChange } from './net';
@@ -133,6 +134,7 @@ window.addEventListener('unhandledrejection', unexpectedError);
 startTelemetry(() => settings.peek());
 setupAudio();
 setupRumble();
+setupLevelUps();
 setupControls();
 setupSoloPause();
 onMissionChange({

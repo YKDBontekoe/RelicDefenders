@@ -779,6 +779,9 @@ const treeCosts = webs.map(({ rings }) =>
 export const treeCost = (classId: number) => treeCosts[classId];
 /** Skill point awards. Every source is derived from saved progress, so no balance is stored. */
 export const pointRules = { start: 6, milestoneLevels: 10, milestone: 2, prestige: 10, mastery: 2 } as const;
+/** Milestones passed between two levels. Each one gives extra points. */
+export const milestonesBetween = (from: number, to: number) =>
+  Math.floor(to / pointRules.milestoneLevels) - Math.floor(from / pointRules.milestoneLevels);
 type Account = Pick<Profile, 'mastery'>;
 /**
  * Splits a hero's points by source. Mastery points belong to heroes that have reached level 100.

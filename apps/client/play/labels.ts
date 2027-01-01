@@ -41,6 +41,7 @@ import type { Emblem } from './emblems';
 import { drawReticle, shotNumber } from './reticle';
 import { scene } from './prediction';
 import { allyStatus, lowHealth } from './ally';
+import { risen } from './rises';
 import { compass, type Cue } from './compass';
 import {
   LabelSpace,
@@ -711,6 +712,10 @@ function drawTargets(
   targets.sort((a, b) => a.priority - b.priority);
   drawRankedTargets(targets, unit, H);
 }
+function allyTitle(ally: Player, compact: boolean, raised: boolean) {
+  if (compact) return (ally.connected ? '' : '↺ ') + ally.name;
+  return (raised ? 'Level up! ' : 'Lv. ') + ally.deck[ally.active].level + ' · ' + ally.name;
+}
 function drawPartyLabels(s: Snapshot, p: Player, point: Project, map: boolean, hq: boolean, unit: number) {
   for (const ally of s.players) {
     const a = point(ally, map ? 0 : 2.62);
@@ -720,11 +725,12 @@ function drawPartyLabels(s: Snapshot, p: Player, point: Project, map: boolean, h
     const hero = ally.deck[ally.active],
       down = ally.state === 'down';
     const compact = map || hq;
-    const name = compact ? (ally.connected ? '' : '↺ ') + ally.name : 'Lv. ' + hero.level + ' · ' + ally.name;
+    const raised = !compact && !down && risen(ally, s.tick);
+    const name = allyTitle(ally, compact, raised);
     const size = compact ? unit : Math.max(0.9, unit);
     const font = (compact ? 16 : 17) * size;
     const width = (compact ? 58 : 116) * size;
-    const tint = down ? red : teal;
+    const tint = down ? red : raised ? gold : teal;
     const label = caption(name, tint, font);
     const y = space.place(
       a.x,
