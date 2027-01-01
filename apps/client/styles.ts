@@ -12,6 +12,7 @@ import './ui/journal.css';
 import './ui/rankings.css';
 import './ui/cores.css';
 import './ui/playtime.css';
+import './ui/prestige.css';
 import './ui/camp.css';
 import './ui/realmWindow.css';
 import './ui/accountAccess.css';

@@ -11,6 +11,9 @@ import { Rankings } from '../../apps/client/ui/rankings';
 import { Cores } from '../../apps/client/ui/cores';
 import { Pets } from '../../apps/client/ui/buildsCompanions';
 import { Playtime } from '../../apps/client/ui/playtime';
+import { Prestige } from '../../apps/client/ui/prestige';
+import { herald } from '../../apps/client/play/herald';
+import type { Ascent } from '../../apps/client/play/ascents';
 import { Account } from '../../apps/client/ui/account';
 import { initializeCollection } from '../../apps/client/preferences';
 import { Inventory } from '../../apps/client/ui/builds';
@@ -73,6 +76,13 @@ function App() {
   if (page.value === 'rankings') return <Rankings />;
   if (page.value === 'playtime') return <Playtime />;
   if (page.value === 'cores') return <Cores />;
+  if (page.value === 'prestige')
+    return (
+      <>
+        <Prestige />
+        <Overlay />
+      </>
+    );
   if (page.value === 'pets') return <Pets />;
   if (page.value === 'account') return <Account />;
   if (page.value === 'world') return <World />;
@@ -135,9 +145,11 @@ function hudBox() {
   return { ...bounds, mini: { left: cx - r, right: cx + r, top: cy - r, bottom: cy + r } };
 }
 type Panel =
+  | 'camp'
   | 'codex'
   | 'rankings'
   | 'playtime'
+  | 'prestige'
   | 'cores'
   | 'pets'
   | 'account'
@@ -394,6 +406,7 @@ async function paint(scale: number, lowEffects: boolean, multisample = false) {
 }
 
 const checks = {
+  herald: (news: Ascent) => (herald.value = news),
   /** Tap the mastery move and report whether the press would reach the next input frame. */
   tapMove: () => {
     press('technique');

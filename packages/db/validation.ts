@@ -27,11 +27,13 @@ import {
 } from '../progression/catalog';
 import { classes, maps, weapons, pets, abilities, defenses, coreRolls, FormId } from '../content';
 import { categories, seals } from '../progression/merchant';
+import { attributes } from '../progression/attributes';
 import { skillTree } from '../progression/skills';
 import { z } from 'zod';
 import type { Action, SocialAction, Sense } from '../progression/types';
 const integer = (max: number, min = 0) => z.int().min(min).max(max);
 const id = z.uuid();
+const attribute = integer(attributes.length - 1);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const name = z
   .string()
@@ -198,7 +200,16 @@ const actions = {
   },
   prestige: {
     station: 'portable',
-    schema: z.strictObject({ ...kind('prestige'), hero: id, confirm: z.literal(true) }),
+    schema: z.strictObject({
+      ...kind('prestige'),
+      hero: id,
+      confirm: z.literal(true),
+      attribute: attribute.optional(),
+    }),
+  },
+  attribute: {
+    station: 'portable',
+    schema: z.strictObject({ ...kind('attribute'), hero: id, attribute }),
   },
   favorite: { station: 'portable', schema: z.strictObject({ ...kind('favorite'), item: id }) },
   store: {

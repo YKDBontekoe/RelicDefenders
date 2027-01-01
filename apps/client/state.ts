@@ -39,6 +39,7 @@ export type Screen =
   | 'rankings'
   | 'cores'
   | 'playtime'
+  | 'prestige'
   | 'fortress'
   | 'codex'
   | 'party'
@@ -108,6 +109,7 @@ export function displayBuild(h: HeroBuild): DisplayHero {
   return {
     classId: h.classId,
     appearance: h.appearance,
+    prestige: h.prestige,
     weapon: w?.id,
     element: w?.element,
     skin: w?.skin,
@@ -122,6 +124,7 @@ export function display(p: Profile, h: Hero): DisplayHero {
   return {
     classId: h.classId,
     appearance: availableAppearance(p, h.appearance),
+    prestige: h.prestige,
     weapon: w?.weapon,
     element: w ? resolvedElement(p, w) || undefined : undefined,
     skin: w?.skin,

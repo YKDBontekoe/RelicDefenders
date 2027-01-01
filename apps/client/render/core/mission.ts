@@ -591,7 +591,19 @@ export class MissionScene {
     );
     this.combat.pause();
     if (p.state === 'alive')
-      enchantment(body, camera, hero, point(p), t, e.low, false, speed, yaw + state.strafe);
+      enchantment(
+        body,
+        camera,
+        hero,
+        point(p),
+        t,
+        e.low,
+        false,
+        speed,
+        yaw + state.strafe,
+        e.still,
+        self && !!view.aiming,
+      );
     // A companion keeps working at its spot while its hero is down.
     else if (!p.petPost) return;
 

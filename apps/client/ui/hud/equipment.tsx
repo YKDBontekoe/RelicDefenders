@@ -10,6 +10,7 @@ import type { PlayerView } from './status';
 import { captured, go } from '../../store';
 import { AbilityTray, Supplies } from '../tactical';
 import { touchUI } from '../../play/touchViewport';
+import { PrestigeMark } from '../insignia';
 import { TouchReload } from '../touch';
 import { MoveHud } from '../techniques';
 
@@ -33,6 +34,7 @@ function HeroHud({ p }: { p: Player }) {
       </div>
       <div class="heroBar glass" key={h.id}>
         <div class="row between">
+          <PrestigeMark rank={h.prestige} />
           <h3>{h.name}</h3>
           <span class="heroLevel">Lv. {h.level}</span>
           <span class="grow" />

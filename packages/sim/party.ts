@@ -145,6 +145,7 @@ function publicHero(h: HeroBuild): Hero {
     name: h.name,
     classId: h.classId,
     level: h.level,
+    ...(h.prestige && { prestige: h.prestige }),
     appearance: h.appearance,
     weapons: h.weapons.map((w) => w.id),
     skins: h.weapons.map((w) => w.skin ?? 0),

@@ -1,4 +1,5 @@
 import { FacilityId } from '../../../packages/content/facilities';
+import { crest, type Layer } from './crests';
 
 /** The eight catalog rarity glyphs on a 16-unit grid. Menus and field labels
  * share them so neither relies on a device's symbol fonts. */
@@ -21,7 +22,6 @@ export const emblemKey = (e: Emblem) =>
   e.kind + (e.kind === 'rarity' ? e.tier : e.kind === 'resident' ? e.id : '');
 
 type Paint = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-type Layer = { path: string; fill?: string; stroke?: string; width?: number };
 // Drawn in a box from -10 to 10. The Heartstone repeats the cut gem and gold
 // setting of the crest on the title screen. Gates repeat the vortex inside the arch.
 const drawings: Record<Exclude<Emblem['kind'], 'rarity' | 'resident'>, Layer[]> = {
@@ -116,6 +116,28 @@ function badge(c: Paint, id: number, radius: number, ready: () => void) {
   c.drawImage(art, x, y, side, side, -radius, -radius, radius * 2, radius * 2);
 }
 
+function layers(c: Paint, drawing: Layer[]) {
+  c.lineCap = c.lineJoin = 'round';
+  for (const { path, fill, stroke, width } of drawing) {
+    if (stroke) {
+      c.strokeStyle = stroke;
+      c.lineWidth = width ?? 1;
+      c.stroke(shape(path));
+    }
+    if (fill) {
+      c.fillStyle = fill;
+      c.fill(shape(path));
+    }
+  }
+}
+/** Paint a prestige crest centered on the origin. */
+export function drawCrest(c: Paint, rank: number, radius: number) {
+  c.save();
+  c.scale(radius / 11, radius / 11);
+  layers(c, crest(rank).layers);
+  c.restore();
+}
+
 /** Paint inside a round setting centered on the origin. `ready` runs once if
  * the portrait sheet arrives later, so a cached label can be drawn again. */
 export function drawEmblem(c: Paint, emblem: Emblem, radius: number, color: string, ready: () => void) {
@@ -133,18 +155,7 @@ export function drawEmblem(c: Paint, emblem: Emblem, radius: number, color: stri
   } else {
     const k = (radius * (emblem.kind === 'heartstone' ? 1.12 : 0.87)) / 10;
     c.scale(k, k);
-    c.lineCap = c.lineJoin = 'round';
-    for (const { path, fill, stroke, width } of drawings[emblem.kind]) {
-      if (stroke) {
-        c.strokeStyle = stroke;
-        c.lineWidth = width ?? 1;
-        c.stroke(shape(path));
-      }
-      if (fill) {
-        c.fillStyle = fill;
-        c.fill(shape(path));
-      }
-    }
+    layers(c, drawings[emblem.kind]);
   }
   c.restore();
 }

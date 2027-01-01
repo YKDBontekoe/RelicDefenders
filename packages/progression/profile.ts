@@ -78,6 +78,7 @@ import {
   socketOf,
 } from './loot';
 import { breakCores, fitCore, grantCores, openCore, rerollCore } from './cores';
+import { chooseAttribute, heroXp } from './attributes';
 import { resetUnavailable, skillBudget, skillPreview, unlocked } from './skills';
 import type { Action, Appearance, Decoration, Hero, Pet, Profile, Realm, Rune } from './types';
 
@@ -371,7 +372,16 @@ const rune = (p: Profile, a: { rune: string }) => findById(p.runes, a.rune, 'run
 
 const roster: Pick<
   Handlers,
-  'name' | 'create' | 'appearance' | 'deck' | 'equip' | 'loadout' | 'skills' | 'tool' | 'prestige'
+  | 'name'
+  | 'create'
+  | 'appearance'
+  | 'deck'
+  | 'equip'
+  | 'loadout'
+  | 'skills'
+  | 'tool'
+  | 'prestige'
+  | 'attribute'
 > = {
   name: on(self, (p, a) => {
     p.name = a.name;
@@ -416,11 +426,16 @@ const roster: Pick<
     h.level = 1;
     h.xp = 0;
     h.prestige++;
+    // The choice stays open when a request leaves it out.
+    if (a.attribute !== undefined) chooseAttribute(h, a.attribute);
     h.abilities = nativeTools('ability', h.classId);
     h.defenses = nativeTools('defense', h.classId);
     h.ultimate = ultimateFor(h.classId);
     changeSkills(p, h, []);
-    unlockSkin(p, 12);
+    unlockSkin(p, ArmorSkinId.Sunfire);
+  }),
+  attribute: on(hero, (h, a) => {
+    chooseAttribute(h, a.attribute);
   }),
 };
 
@@ -604,7 +619,7 @@ function progressDeck(p: Profile, r: Reward) {
   const heroes = p.heroes.filter((h) => r.heroes.includes(h.id));
   let overflow = 0;
   for (const h of heroes) {
-    h.xp += r.xp;
+    h.xp += heroXp(h, r.xp);
     while (h.level < 100 && h.xp >= xpRequired(h.level)) {
       h.xp -= xpRequired(h.level);
       h.level++;

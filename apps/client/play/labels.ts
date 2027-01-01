@@ -725,7 +725,7 @@ function drawPartyLabels(s: Snapshot, p: Player, point: Project, map: boolean, h
     const font = (compact ? 16 : 17) * size;
     const width = (compact ? 58 : 116) * size;
     const tint = down ? red : teal;
-    const label = caption(name, tint, font);
+    const label = caption(name, tint, font, false, hero.prestige);
     const y = space.place(
       a.x,
       a.y - 9 * size,

@@ -23,7 +23,8 @@ function menuRealm(key: string) {
 }
 async function scene(key: string): Promise<View> {
   const id = Number(key.match(/\d+/)?.[0] ?? 0);
-  const hero: DisplayHero = { classId: id % 6 };
+  const prestige = Number(key.match(/prestige(\d+)/)?.[1] ?? 0);
+  const hero: DisplayHero = { classId: id % 6, ...(prestige && { prestige }) };
   if (key.startsWith('field')) return (await import('./field')).fieldScene(key, id);
   if (key.startsWith('arena') || key.startsWith('top') || key.startsWith('build') || key.startsWith('aim')) {
     const { initPhysics, Mission } = await import('../../packages/sim');
@@ -359,6 +360,8 @@ async function scene(key: string): Promise<View> {
       me.deck[0].pet = Number(key.match(/pet(\d+)/)?.[1] ?? 0);
       me.deck[0].stage = 2;
     }
+    const rank = key.match(/prestige(\d+)/)?.[1];
+    if (rank) for (const p of snapshot.players) p.deck[0].prestige = Number(rank);
     if (key.includes('run')) me.vz = 8.23;
     if (key.includes('walk')) me.vz = 5.5;
     if (key.includes('attack')) me.deck[0].fire = 5;
@@ -743,6 +746,8 @@ async function preview() {
         throw Error('Missing local asset fallback');
       if (!key.includes('fallback') && (result.model !== 'meshopt' || result.surface !== 'ktx2'))
         throw Error('Compressed assets failed to load');
+      // A software adapter leaves the page's own screenshot black.
+      (window as { plate?: string }).plate = canvas.toDataURL('image/png').split(',')[1];
       console.log('READY', JSON.stringify(result));
       if (fire || plate) return;
       const pins = view.mode === 'camp' ? p.campPins() : view.mode === 'world' ? p.worldPins() : null;

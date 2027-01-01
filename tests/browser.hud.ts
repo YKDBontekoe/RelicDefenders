@@ -14,6 +14,7 @@ import { checkRankings } from './hud/rankings';
 import { checkCores } from './hud/cores';
 import { checkCompanions } from './hud/companions';
 import { checkPlaytime } from './hud/playtime';
+import { checkPrestige } from './hud/prestige';
 import { checkBoons } from './hud/boons';
 import { checkJourney } from './hud/journey';
 import { checkAbilities } from './hud/abilities';
@@ -364,6 +365,7 @@ try {
       '--cores': checkCores,
       '--companions': checkCompanions,
       '--playtime': checkPlaytime,
+      '--prestige': checkPrestige,
       '--boons': checkBoons,
       '--journey': checkJourney,
       '--abilities': checkAbilities,

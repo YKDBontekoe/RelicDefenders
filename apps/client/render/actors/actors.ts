@@ -49,6 +49,7 @@ export function displayHero(hero: Hero): DisplayHero {
   return {
     classId: hero.classId,
     appearance: hero.appearance,
+    prestige: hero.prestige,
     weapon: hero.weapons[hero.weapon],
     skin: hero.skins[hero.weapon],
     finish: hero.finishes?.[hero.weapon],

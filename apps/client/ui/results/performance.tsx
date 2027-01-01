@@ -5,6 +5,7 @@ import { useState } from 'preact/hooks';
 import { timelineBars } from './timeline';
 import { combatTotals, standings, sortBy, type Order, type SortColumn } from './scoreboard';
 import { TowerTable } from './towers';
+import { PrestigeMark } from '../insignia';
 import { me } from '../../store';
 import { classes } from '../../../../packages/content';
 import { ChevronDown, ChevronUp, Gem } from 'lucide-preact';
@@ -173,6 +174,7 @@ function Standings({ s, player, change }: PlayerSelection) {
                     onClick={() => change(p.id)}
                   >
                     <Art sheet="heroes" n={hero.classId} />
+                    <PrestigeMark rank={hero.prestige} />
                     <span class="truncate">{p.name}</span>
                     {self && <small class="aqua">You</small>}
                   </button>
@@ -222,7 +224,9 @@ function Comparison({ s, player, change }: PlayerSelection) {
           aria-pressed={player.id === p.id}
           onClick={() => change(p.id)}
         >
-          <span class="truncate">{p.name}</span>
+          <span class="truncate">
+            <PrestigeMark rank={p.deck[p.active].prestige} /> {p.name}
+          </span>
           <Bar val={values[index]} max={max} color={player.id === p.id ? 'gold' : ''} />
           <span>
             {fmt(values[index])}
