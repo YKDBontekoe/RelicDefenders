@@ -304,6 +304,21 @@ export function updateDeck(a: Arena, m: Member, incoming: HeroBuild[]) {
   refreshPrivate(m);
 }
 /**
+ * Show the levels a committed reward gave to this deck. Combat stats stay as they were at the start
+ * of the run, so a level never changes the balance of a battle in progress.
+ */
+export function raiseLevels(m: Member, saved: readonly { id: string; level: number }[], tick: number) {
+  const gains = [];
+  for (const hero of m.view.deck) {
+    const from = hero.level,
+      to = saved.find((h) => h.id === hero.id)?.level ?? from;
+    if (to <= from) continue;
+    hero.level = to;
+    gains.push({ hero: hero.id, from, to });
+  }
+  if (gains.length) m.view.rise = { tick, gains };
+}
+/**
  * Update connection status and clear the input sequence, held frame, last shot and conversation.
  * Disconnecting also withdraws readiness. Preserve the member’s build and private loot.
  */

@@ -9,6 +9,7 @@ import { BoonDraft } from './hud/boons';
 import { RouteMap } from './hud/journey';
 import { Roadside } from './hud/roadside';
 import { CommandWheel } from './hud/menus';
+import { LevelUpBanner } from './hud/levelUp';
 import { FrontierHud } from './frontier';
 import './hud.css';
 
@@ -41,6 +42,7 @@ export function Hud() {
       {s.frontier ? <FrontierHud s={s} p={p} /> : <MainHud s={s} p={p} exploring={exploring} />}
       <Interaction s={s} p={p} exploring={exploring} />
       <Chat />
+      {!map && <LevelUpBanner />}
       <Evolution />
       <BoonDraft />
       <RouteMap />

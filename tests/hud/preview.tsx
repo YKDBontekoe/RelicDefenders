@@ -23,6 +23,7 @@ import { ModeId, RegionId } from '../../packages/content/ids';
 import { Settings } from '../../apps/client/ui/settings';
 import { Merchant } from '../../apps/client/ui/merchant';
 import { Overlay } from '../../apps/client/ui/common';
+import { setupLevelUps } from '../../apps/client/play/levelUps';
 import { previewBounds, setPins } from '../../apps/client/ui/preview';
 import { adjust, hudBounds, settings } from '../../apps/client/settings';
 import {
@@ -61,6 +62,7 @@ import '../../apps/client/ui/mobile-menus.css';
 import '../../apps/client/ui/touch.css';
 
 setupViewport(() => {});
+setupLevelUps();
 function App() {
   if (page.value === 'login' || page.value === 'camp')
     return (
@@ -467,6 +469,11 @@ const checks = {
   paint,
   measureFloor,
   preferences: () => settings.peek(),
+  /** Deliver the next frame of a running mission. */
+  deliver(state: Snapshot) {
+    notices.value = [];
+    snap.value = state;
+  },
 };
 declare global {
   interface Window {

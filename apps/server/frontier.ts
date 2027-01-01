@@ -12,6 +12,7 @@ import { castleRules } from '../../packages/content/frontier/rules';
 import { FrontierWorld } from '../../packages/sim/frontier/world';
 import type { Siege } from '../../packages/sim/frontier/siege';
 import type { Member } from '../../packages/sim/arena';
+import { raiseLevels } from '../../packages/sim/party';
 import type {
   Action,
   Config,
@@ -295,6 +296,10 @@ export class FrontierParty {
     if (seat) seat.member.view.name = name;
     const save = this.world.estates.get(id);
     if (save) save.name = name;
+  }
+  raiseLevels(id: string, heroes: readonly { id: string; level: number }[]) {
+    const seat = this.world.explorers.get(id);
+    if (seat) raiseLevels(seat.member, heroes, seat.arena.tick);
   }
   leave(id: string) {
     this.roster.delete(id);

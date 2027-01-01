@@ -124,6 +124,14 @@ export interface Player extends Body {
     /** Made by a mastery move, so it says nothing about the pace of the ordinary trigger. */
     technique?: true;
   };
+  /** Latest level gain of this run. Omitted until a hero levels up. */
+  rise?: Rise;
+}
+/** Levels that committed rewards gave to a deck, with the tick at which the party saw it. */
+export interface Rise {
+  tick: number;
+  /** Hero IDs with the level before and after. */
+  gains: { hero: string; from: number; to: number }[];
 }
 /** Spot held by a companion in metres, with absolute start and expiration ticks. */
 export interface PetPost extends Point {
