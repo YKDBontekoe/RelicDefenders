@@ -272,7 +272,8 @@ export function runTowerPowers(a: Arena) {
   const { trigger, crowd, radius } = rules.rift;
   for (const t of a.structures) {
     const v = t.view;
-    if (t.power !== BossId.RiftArchitect || v.hp <= 0 || v.disabled > 0 || (t.powerAt ?? 0) > a.tick) continue;
+    if (t.power !== BossId.RiftArchitect || v.hp <= 0 || v.disabled > 0 || (t.powerAt ?? 0) > a.tick)
+      continue;
     const near = a.foes.filter((e) => living(e) && !e.view.flying && close(e.view, v, trigger));
     if (near.length < crowd) continue;
     // A horde needs no search: any few of its members already stand in a crowd.
