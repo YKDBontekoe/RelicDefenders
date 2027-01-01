@@ -184,11 +184,11 @@
   background: #ffe1a066;
 }
 /* Wide screens keep one prestige button, in the rank panel. */
-.besideChoice {
+.buildSide .besideChoice {
   display: none;
 }
 @media (pointer: coarse), (max-width: 899px), (max-height: 640px) {
-  .btn.besideChoice {
+  .buildSide .besideChoice {
     display: flex;
   }
   .prestigeCrest > .prestigeMark svg,
