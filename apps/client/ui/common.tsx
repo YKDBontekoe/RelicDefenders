@@ -2,32 +2,25 @@ import './economy/economy.css';
 import { type ComponentChildren, type JSX } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { openResources } from './economy/links';
+import { GearPower } from './powers';
 import { CurseDetails } from './curseDetails';
 import { PatchNotes, VersionLink } from './patchNotes';
 import { Dialog } from './common/dialog';
 import { TabButtons } from './common/tabs';
 export { Rule } from './common/list';
 export { Tabs } from './common/tabs';
+import { Art } from './art';
+export { Art, RegionArt } from './art';
 import { Preview } from './preview';
 import { cancelKey } from '../settings';
 import { ChevronLeft, ChevronRight, Coins, LockKeyhole, Settings, Star, Users, X } from 'lucide-preact';
 import { currencies, CurrencyMark, RarityMark } from './insignia';
-import { residentPortraits } from '../play/emblems';
-import { equipmentGrid, equipmentIcon, equipmentSheet } from './equipmentArt';
-import {
-  abilities,
-  classes,
-  defenses,
-  elements,
-  indoorSiege,
-  pets,
-  weapons,
-} from '../../../packages/content';
+import { equipmentIcon } from './equipmentArt';
+import { abilities, classes, defenses, elements, pets, weapons } from '../../../packages/content';
 import {
   affixText,
   baseStats,
   gearFinish,
-  type GearFinish,
   currencyNames,
   effects,
   formatStats,
@@ -127,66 +120,6 @@ export const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 export function timer(s: number) {
   const n = Math.max(0, Math.ceil(s));
   return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
-}
-const iconMaps = {
-  heroes: [3, 2],
-  residents: [4, 3],
-  equipment: [equipmentGrid, equipmentGrid],
-  pets: [5, 3],
-  abilities: [5, 6],
-  techniques: [5, 3],
-  defenses: [4, 6],
-  lands: [2, 5],
-  interiors: [2, 2],
-};
-export function RegionArt({ map, mode, size }: { map: number; mode: number; size?: number }) {
-  return <Art sheet={mode === indoorSiege ? 'interiors' : 'lands'} n={map} size={size} />;
-}
-export function Art({
-  sheet,
-  n,
-  finish,
-  size,
-  title,
-  class: cls = '',
-}: {
-  sheet: keyof typeof iconMaps;
-  finish?: GearFinish;
-  n: number;
-  size?: number;
-  title?: string;
-  class?: string;
-}) {
-  const [x, y] = iconMaps[sheet];
-  const portrait = sheet === 'residents' ? residentPortraits.get(n) : undefined;
-  if (sheet === 'abilities') n = abilities[n].icon;
-  const image = {
-    backgroundImage: 'url(/art/' + (sheet === 'equipment' ? equipmentSheet(finish) : sheet + '.webp') + ')',
-    backgroundSize: x * 100 + '% ' + y * 100 + '%',
-    backgroundPosition: `${((n % x) / (x - 1)) * 100}% ${(Math.floor(n / x) / (y - 1)) * 100}%`,
-  };
-  // Region cards have different aspect ratios. Crop the selected cell inside a
-  // cover-sized frame so resizing a panel can never expose its neighboring cell.
-  const cover = sheet === 'lands' || sheet === 'interiors';
-  return (
-    <span
-      role={title ? 'img' : undefined}
-      aria-label={title}
-      title={title}
-      class={'art ' + sheet + (sheet === 'interiors' ? ' lands ' : ' ') + cls}
-      style={{
-        width: size ? size + 'px' : undefined,
-        height: size ? size + 'px' : undefined,
-        ...(portrait
-          ? { backgroundImage: 'url(' + portrait.src + ')', backgroundSize: 'cover' }
-          : cover
-            ? {}
-            : image),
-      }}
-    >
-      {cover && <i style={image} />}
-    </span>
-  );
 }
 export function Tool({ kind, n }: { kind: 'abilities' | 'defenses' | 'pets'; n: number }) {
   const item = { abilities, defenses, pets }[kind][n];
@@ -495,6 +428,7 @@ export function GearDetails({ g, p = me(), compact = false }: { g: Gear; p?: Pro
               : 'Bound'}
         </small>
       </div>
+      <GearPower gear={g} />
       {g.weapon >= 0 && !compact && (
         <p>
           {weapons[g.weapon].primary} / {weapons[g.weapon].alternate}

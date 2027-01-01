@@ -17,6 +17,7 @@ import { fire, projectiles } from '../../packages/sim/weapons';
 import { skyFrames } from './skies';
 import { blastFrames } from './blasts';
 import { techniqueFrames } from './techniques';
+import { powerFrames } from './powers';
 import { levelFrames } from './levels';
 import { coreFrames, flightFrames, relicFrames, sealFrames } from './flight';
 import { basicHero, commands, config } from '../sim.fixture';
@@ -125,6 +126,7 @@ export function spellFrames(key: string) {
   if (key.startsWith('sky')) return skyFrames(key);
   if (key.startsWith('blast')) return blastFrames(key);
   if (key.startsWith('mastery')) return techniqueFrames(key);
+  if (key.startsWith('power')) return powerFrames(key);
   if (key.startsWith('levelup')) return levelFrames(key);
   if (key.startsWith('flightrelic')) return relicFrames(key);
   if (key.startsWith('flightcore')) return coreFrames(key);

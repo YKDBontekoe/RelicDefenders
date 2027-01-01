@@ -18,7 +18,7 @@ Use the [player handbook](Players.md) for what to do in the game and [Architectu
 - **Realm.** Eternal and Seasonal separate rosters, balances, trade and Campaign progress on one server. They share collection and cosmetic unlocks. At [season rollover](Players.md#protect-your-account), Seasonal heroes and owned items move to Eternal.
 - **Roster, deck and loadout.** The roster contains the player's heroes. The deck selects up to four for play. A [loadout](../packages/progression/types.ts) records one hero's gear, pet, skills, abilities, defenses and Ultimate. Applying a saved loadout can move gear between heroes.
 - **Catalog ID and instance ID.** The catalog ID names a kind of content, such as a weapon category. An instance ID identifies a particular owned item. Two shotguns can share a catalog ID while having different owners, affixes and instance IDs. See [stable IDs](decisions/stable-ids.md).
-- **Signature item.** A boss-specific unique drop. Some trades require the recipient to have been in the party that earned the item. See [trading rules](Players.md#trading-and-the-marketplace).
+- **Signature item.** A boss-specific unique drop with a [power](Players.md#powers-of-signature-items) of its own. Some trades require the recipient to have been in the party that earned the item. See [trading rules](Players.md#trading-and-the-marketplace).
 
 ## Parties and network state
 

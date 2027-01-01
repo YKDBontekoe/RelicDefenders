@@ -17,6 +17,7 @@ import {
   UserPlus,
 } from 'lucide-preact';
 import { classes } from '../../../packages/content';
+import { PowerInfo } from './powers';
 import { affixText, effects, slotNames, tiers } from '../../../packages/progression';
 import { canTravel } from '../../../packages/contracts';
 import { PartyBrowser, PartySettings, VisibilityPicker } from './party/browser';
@@ -356,6 +357,7 @@ export function Inspect() {
                   {g.affixes.map((a) => (
                     <small>{affixText(a)}</small>
                   ))}
+                  <PowerInfo boss={g.unique} brief />
                   {g.effects.map((i) => (
                     <p>{effects[i].name}</p>
                   ))}

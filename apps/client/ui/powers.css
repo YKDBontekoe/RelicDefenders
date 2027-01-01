@@ -1,0 +1,108 @@
+.powerInfo {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75em;
+  padding: 0.6em 0.7em;
+  border-left: 3px solid var(--gold);
+  border-radius: var(--radius);
+  background: linear-gradient(100deg, #fcb04824, transparent);
+}
+.powerInfo .art {
+  flex: none;
+  width: 3.2em;
+  height: 3.2em;
+  border-radius: var(--radius);
+}
+.powerInfo p {
+  margin: 0.1em 0 0.25em;
+}
+.powerInfo b {
+  color: var(--gold);
+}
+.powerHud {
+  display: flex;
+  gap: 0.35em;
+  margin-bottom: 0.4em;
+}
+.powerChip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.5em;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 1.5px var(--brass),
+    0 2px 8px #0009;
+  transition: box-shadow 0.2s;
+}
+.hud .powerChip .art {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.powerChip.resting {
+  box-shadow: 0 0 0 1.5px #5d6b80;
+}
+.powerChip.resting .art {
+  filter: grayscale(0.7) brightness(0.45);
+}
+.powerChip.full {
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 0 0.9em #fcb048d9;
+}
+.powerChip b {
+  position: absolute;
+  font: 650 1.25em var(--cond);
+  color: #fff;
+  text-shadow: 0 1px 5px var(--black);
+}
+.powerChip em {
+  position: absolute;
+  right: 0.12em;
+  bottom: -0.1em;
+  font: 650 1.15em var(--cond);
+  color: #fff3bd;
+  text-shadow:
+    0 0 3px var(--black),
+    0 1px 4px var(--black);
+}
+/* The gold twin of a named core's reveal. */
+.hud .powerReveal.relicReveal {
+  top: 18.5%;
+  background: radial-gradient(closest-side, #1e1206f2 35%, #1e1206b0 70%, transparent);
+}
+.powerReveal.relicReveal small,
+.powerReveal.relicReveal b {
+  color: #ffd98a;
+}
+.powerReveal.relicReveal h2 {
+  text-shadow: 0 0 1.4rem #ff9d2e;
+}
+.powerReveal .coreArt .art {
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 0 1.6rem #ff9d2ecc;
+}
+[data-touch-ui] .hud .powerReveal.relicReveal {
+  top: 18.5%;
+  background: linear-gradient(90deg, #33200af5, #1e1206e0);
+}
+@media (orientation: portrait) {
+  [data-touch-ui] .hud .powerReveal.relicReveal {
+    top: 12.4rem;
+  }
+}
+[data-touch-ui] .powerHud {
+  gap: 0.28em;
+  margin-block: 0.3em 0;
+}
+[data-touch-ui] .powerChip {
+  width: 1.95em;
+}
+.trailVitals .powerHud {
+  width: 100%;
+  margin: 0;
+}

@@ -14,6 +14,7 @@ import { setupAudio, caption } from './play/sound';
 import { setupRumble } from './play/rumble';
 import { setupHerald } from './play/herald';
 import { setupLevelUps } from './play/levelUps';
+import { setupSignatures } from './play/signatures';
 import { ScreenBoundary } from './recovery';
 import { toast, go } from './store';
 import { leave, onMissionChange } from './net';
@@ -146,6 +147,7 @@ setupAudio();
 setupRumble();
 setupHerald();
 setupLevelUps();
+setupSignatures();
 setupControls();
 setupSoloPause();
 onMissionChange({

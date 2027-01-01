@@ -12,7 +12,6 @@ import { basicHero, config, driver, play } from './sim.fixture';
 const [tier = '4:25', count = '16', picks = '*', script = ''] = process.argv.slice(2);
 const [difficulty, level] = tier.split(':').map(Number);
 await initPhysics();
-type PowerId = keyof typeof powers;
 const arms: Record<number, number> = {
   [BossId.CinderMarshal]: WeaponId.SwordAndShield,
   [BossId.QuartzMaw]: WeaponId.SniperRifle,
@@ -21,7 +20,7 @@ const arms: Record<number, number> = {
 };
 function battle(seed: number, ids: number[], weapon?: number) {
   const hero = basicHero(2, 'hero-0', level);
-  const of = (source: string) => ids.filter((id) => powers[id as PowerId].source === source);
+  const of = (source: string) => ids.filter((id) => powers[id].source === source);
   const [held] = of('weapon');
   const [relic] = of('defense');
   if (weapon !== undefined) hero.weapons = [{ id: weapon, power: held }, hero.weapons[1]];
@@ -66,7 +65,7 @@ const sets =
 if (picks === '*' || picks === 'none') report('none', []);
 for (const ids of sets) {
   const weapon = arms[ids.find((id) => arms[id] !== undefined) ?? -1];
-  const label = ids.map((id) => powers[id as PowerId].name).join(', ');
+  const label = ids.map((id) => powers[id].name).join(', ');
   if (weapon !== undefined) report('same weapon, no power', [], weapon);
   report(label, ids, weapon);
 }

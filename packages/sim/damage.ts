@@ -955,9 +955,11 @@ export function hit(
   if (!amount) return 0;
   if (crit && attack.source === 'weapon' && hasBoon(attack.owner, BoonId.LiveWire)) conduct(a, attack.owner);
   contactEffects(a, attack, e, amount, crit, weak, depth, trace, guard, part, shield, casting);
-  if (depth === 0 && attack.budget.left > 0) secondaryHits(a, attack, e, amount, crit);
+  if (depth === 0) {
+    if (attack.budget.left > 0) secondaryHits(a, attack, e, amount, crit);
+    if (weak) powerReactions.weakPoint(a, attack, e, power);
+  }
   if (e.chained) shareChain(a, attack, e, amount);
-  if (weak && depth === 0 && attack.power !== undefined) powerReactions.weakPoint(a, attack, e, power);
   alertPets(a, attack, e, amount, depth, crit || weak);
   return amount;
 }

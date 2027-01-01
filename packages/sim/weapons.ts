@@ -358,6 +358,7 @@ function reload(m: Member) {
   h.draw = 0;
 }
 const heavyWeapons: readonly number[] = [WeaponId.Greatsword, WeaponId.Hammer];
+/** Strike everyone in reach. Return the force of the swing with its place in the combo. */
 function melee(a: Arena, attack: Attack, power: number, range: number, alt: boolean) {
   const m = attack.owner,
     p = m.view,
@@ -402,7 +403,7 @@ function melee(a: Arena, attack: Attack, power: number, range: number, alt: bool
     element: attack.element,
     to: plus(p, direction(p.yaw), range),
   });
-  if (attack.power !== undefined) powerReactions.swing(a, attack, power, !alt && m.combo === 3);
+  return power;
 }
 
 function guard(a: Arena, m: Member) {
@@ -509,7 +510,8 @@ function discharge(a: Arena, m: Member, seq: number, useAlt: boolean, charge: nu
   attack.haste = haste(a, m, shotInterval(delay, false), h.fire);
   const project = projectilesByWeapon[id];
   if (!project) {
-    melee(a, attack, power, range, useAlt);
+    const swung = melee(a, attack, power, range, useAlt);
+    powerReactions.swing(a, attack, swung, !useAlt && m.combo === 3);
     return;
   }
   ranged(a, attack, power, range, useAlt, charge, project);

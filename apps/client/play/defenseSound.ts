@@ -42,7 +42,7 @@ export class DefenseSound {
   sample(listener: Player, s: Snapshot, after: number): SoundEvent[] {
     const heard = new Map<number, SoundEvent>();
     for (const fx of s.effects) {
-      if (fx.tower == null || fx.id <= after || s.tick - fx.start > 6) continue;
+      if (fx.tower == null || fx.power != null || fx.id <= after || s.tick - fx.start > 6) continue;
       const tower = s.towers.find((t) => t.id === fx.tower);
       if (!tower || !activation(fx, tower.kind)) continue;
       const own = tower.owner === listener.id;

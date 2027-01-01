@@ -1,3 +1,4 @@
+import { BossId } from '../../../packages/content/ids';
 import { clamp } from '../../../packages/sim/move';
 import { type Point, type Layout, beneath, floorAt, waterAt } from '../../../packages/content/layout';
 import type { Player, Effect } from '../../../packages/sim/types';
@@ -409,6 +410,19 @@ const events: Partial<Record<Effect['kind'], Cue>> = {
   dash: 'dash',
   revive: 'restore',
 };
+/** Boss powers sound like what they throw. A mark is only the star on its way down. */
+const powerCues: Record<number, Cue> = {
+  [BossId.CinderMarshal]: 'burst',
+  [BossId.ThornRegent]: 'blade',
+  [BossId.Millbreaker]: 'water',
+  [BossId.QuartzMaw]: 'shatter',
+  [BossId.RimeMatron]: 'wind',
+  [BossId.MoltenColossus]: 'fissure',
+  [BossId.TempestRoc]: 'heavy',
+  [BossId.PaleAstronomer]: 'burst',
+  [BossId.ChainSovereign]: 'metal',
+  [BossId.RiftArchitect]: 'burst',
+};
 // Construction and ordinary hero swaps use the ambient summon effect instead.
 export function spellCast(fx: Effect) {
   return (
@@ -419,6 +433,7 @@ export function spellCast(fx: Effect) {
 /** Choose the sound of an effect. The listener's own jumps, landings and dodges already sounded
  * from the predicted body, so name the listener to leave those out. */
 export function soundFor(fx: Effect, listener?: string) {
+  if (fx.power !== undefined) return fx.kind === 'mark' || fx.kind === 'pull' ? 'wind' : powerCues[fx.power];
   const travel = (fx.kind === 'jump' || fx.kind === 'dash') && fx.weapon == null && fx.ability == null;
   if (travel && fx.owner === listener) return;
   // Player trails can include pellets, chain beams or delayed volleys. The

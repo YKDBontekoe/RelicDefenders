@@ -1,3 +1,4 @@
+import { PowerHud, SignatureReveal } from './powers';
 import { useRef } from 'preact/hooks';
 import {
   Castle,
@@ -313,7 +314,7 @@ function Context({ s, p }: FieldProps) {
     </div>
   );
 }
-function Vitals({ p }: Pick<FieldProps, 'p'>) {
+function Vitals({ s, p }: Pick<FieldProps, 's' | 'p'>) {
   const h = p.deck[p.active];
   const fighting =
     !!pocket.value?.frontier?.active ||
@@ -334,6 +335,7 @@ function Vitals({ p }: Pick<FieldProps, 'p'>) {
       )}
       <div class="trailVitals">
         <span>{Math.ceil(h.hp)} HP</span>
+        <PowerHud s={s} />
         <div>
           <meter min={0} max={h.maxHp} value={h.hp} aria-label="Health" />
           <meter min={0} max={100} value={h.resource} aria-label="Energy" />
@@ -398,7 +400,8 @@ export function FrontierHud({ s, p }: FieldProps) {
       {info?.circuit && <RaceClock s={s} run={info.circuit} />}
       <Context s={s} p={p} />
       <SiegeHud p={p} s={s} info={info} />
-      <Vitals p={p} />
+      <Vitals s={s} p={p} />
+      <SignatureReveal s={s} />
     </div>
   );
 }
