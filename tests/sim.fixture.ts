@@ -1,5 +1,5 @@
 import type { RewardInputs } from '../packages/sim/streams';
-import { classes, coreGrade, journeyRules, WareId, weapons } from '../packages/content';
+import { classes, coreGrade, journeyRules, WareId, WeaponId, weapons } from '../packages/content';
 import { approachHeight, layout } from '../packages/content/layout';
 import {
   type Config,
@@ -56,6 +56,8 @@ export interface Driver {
   blueprint?: number[];
   guardCore?: boolean;
   kite?: boolean;
+  /** Also jump twice, dodge beside enemies and block with a shield, as a player would. */
+  brave?: boolean;
   alternate?: boolean;
   /** Charge found cores and seal each once it reaches this grade. */
   greed?: number;
@@ -185,6 +187,16 @@ function survivalMotion(s: Snapshot, index: number, yaw: number) {
     dodge,
   };
 }
+/** The moves a careful player adds to a fight. Equal for every hero, so only what they set off differs. */
+function bravado(tick: number, near: boolean, weapon: number, alt: boolean) {
+  const block = near && weapon === WeaponId.SwordAndShield && tick % 60 < 28;
+  return {
+    jump: tick % 180 === 0 || tick % 180 === 8,
+    dodge: near && tick % 200 === 100,
+    alt: alt || block,
+    ...(block && { fire: false }),
+  };
+}
 export function drive(
   s: Snapshot,
   pilot: Driver,
@@ -247,6 +259,7 @@ export function drive(
   const alt = pilot.alternate ?? (pilot.style === 'gun' && weaponId === 7);
   return {
     seq: s.tick + 1,
+    alt,
     ...(survival && (pilot.kite ?? !gun.melee)
       ? survivalMotion(s, index, yaw)
       : { x: 0, z, jump: !!z && s.tick % 48 === 0 }),
@@ -254,7 +267,7 @@ export function drive(
     yaw,
     pitch,
     fire: pilot.style !== 'support',
-    alt,
+    ...(pilot.brave && bravado(s.tick, Math.hypot(dx, dz) < 6, weaponId, alt)),
   };
 }
 export type Trial = {

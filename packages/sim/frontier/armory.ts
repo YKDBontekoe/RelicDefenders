@@ -23,13 +23,15 @@ export function blueprintTool(profile: EstateAccount, link: DefenseLink, deck: H
 /** Freeze the placement contribution, then replay the same upgrade path as a mission tower. */
 export function weaponAt(c: Castle, p: Component, id: number) {
   const link = p.defense!;
-  const { stats, element, twist } = p.imprint!;
+  const { stats, element, twist, power } = p.imprint!;
   const point = { ...absolute(c, p), yaw: p.yaw, surface: link.surface };
   const weapon = {
     view: towerForm(id, c.owner, link.hero, point, p.cost, link.kind, stats, element, twist),
     stats: { ...stats },
     ...(twist && { twist: { ...twist } }),
+    ...(power !== undefined && { power }),
   };
+  if (power !== undefined) weapon.view.power = power;
   for (let tier = 1; tier < p.tier; tier++)
     evolve(weapon, tier === 2 ? link.branch : tier === 4 ? link.evolution : undefined);
   weapon.view.priority = link.priority;

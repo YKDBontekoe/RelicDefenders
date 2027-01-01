@@ -61,6 +61,8 @@ export interface Tool {
   finish?: GearFinish;
   /** Mastery step of a weapon. Omitted until its move is learned. */
   technique?: TechniqueRank;
+  /** Boss whose power the weapon or relic in this slot carries. */
+  power?: number;
   /** Behavior twist fitted to a defense. */
   twist?: FittedTwist;
 }
@@ -83,4 +85,6 @@ export interface HeroBuild {
   pet?: Tool & { stage: number; rare: boolean; accessory: number; form?: FormId };
   stats?: Stats;
   mobility?: Mobility[];
+  /** Bosses whose powers come with worn equipment. */
+  powers?: number[];
 }

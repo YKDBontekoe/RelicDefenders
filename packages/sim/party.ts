@@ -9,12 +9,13 @@ import {
   defenses,
   formOf,
   formStage,
+  powers,
   MasteryRank,
   pets,
   twists,
   weapons,
 } from '../content';
-import { petReactions } from './reactions';
+import { petReactions, powerReactions } from './reactions';
 import {
   at,
   type Arena,
@@ -53,6 +54,15 @@ export function initialMana(a: Arena, build: HeroBuild) {
       bonus(build.stats ?? {}, 'mana'),
   );
 }
+/** Boss powers arrive with the build. A tool can only carry one that works from its slot. */
+function validPowers(h: HeroBuild) {
+  const fits = (id: number | undefined, source: string) => id === undefined || powers[id]?.source === source;
+  return (
+    h.weapons.every((t) => fits(t.power, 'weapon')) &&
+    h.defenses.every((t) => fits(t.power, 'defense')) &&
+    (h.powers ?? []).every((id) => fits(id, 'worn'))
+  );
+}
 /** An evolved companion must be grown and know its form. */
 function validPet(pet: HeroBuild['pet']) {
   if (!pet) return true;
@@ -78,6 +88,7 @@ function normalize(a: Arena, incoming: HeroBuild[]) {
       h.defenses.some((t) => !defenses[t.id] || (t.twist && twists[t.twist.id]?.defense !== t.id)) ||
       h.abilities.some((t) => abilities[t.id]?.ultimate !== false) ||
       !validPet(h.pet) ||
+      !validPowers(h) ||
       !abilities[h.ultimate.id]?.ultimate
     )
       throw Error('Invalid loadout.');
@@ -499,8 +510,11 @@ export function hurt(a: Arena, m: Member, damage: number, origin: Point) {
   const h = active(m);
   const stats = buildOf(m).stats ?? {};
   if (m.guard > 0) damage *= 0.4;
-  if (h.block && (origin.x - p.x) * Math.sin(p.yaw) + (origin.z - p.z) * Math.cos(p.yaw) > 0)
-    damage *= h.draw <= 10 ? 0 : 0.18;
+  if (h.block && (origin.x - p.x) * Math.sin(p.yaw) + (origin.z - p.z) * Math.cos(p.yaw) > 0) {
+    const perfect = h.draw <= 10;
+    powerReactions.block(a, m, perfect);
+    damage *= perfect ? 0 : 0.18;
+  }
   if (h.classId === ClassId.Vanguard) {
     grantResource(m, damage * 0.3);
     if (h.hp <= h.maxHp * 0.3) damage *= 0.6;
@@ -521,8 +535,10 @@ export function hurt(a: Arena, m: Member, damage: number, origin: Point) {
   h.hp = Math.max(0, h.hp - damage);
   m.hit = 90;
   a.fx('spark', at(p, 1.1), 0.54, 10, { hostile: true, owner: p.id, amount: damage });
-  if (h.hp > 0) petReactions.hurt(a, m, origin);
-  else fall(a, m);
+  if (h.hp > 0) {
+    petReactions.hurt(a, m, origin);
+    powerReactions.hurt(a, m);
+  } else fall(a, m);
 }
 function fall(a: Arena, m: Member) {
   const p = m.view;

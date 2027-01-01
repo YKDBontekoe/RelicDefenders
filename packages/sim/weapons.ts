@@ -28,6 +28,7 @@ import { petSpits, petSwallows } from './companions';
 import { area, areaRadius, control, damageZone, hit, hostileArea, originAttack } from './damage';
 import { clamp, direction, dist2, HZ, plus, slideBody } from './move';
 import { charge as chargeUltimate, haste } from './party';
+import { powerReactions } from './reactions';
 import type { Input, Projectile } from './types';
 
 interface Contact {
@@ -401,6 +402,7 @@ function melee(a: Arena, attack: Attack, power: number, range: number, alt: bool
     element: attack.element,
     to: plus(p, direction(p.yaw), range),
   });
+  if (attack.power !== undefined) powerReactions.swing(a, attack, power, !alt && m.combo === 3);
 }
 
 function guard(a: Arena, m: Member) {

@@ -95,10 +95,12 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
   const sealed = p.items.filter((item) => item.merchant?.curses.length && h.gear.includes(item.id));
   if (sealed.length) addStats(stats, curseStats(sealed));
   const appearance = availableAppearance(p, h.appearance);
+  const worn: number[] = [];
   for (let i = 2; i < 12; i++) {
     const gear = p.items.find((g) => g.id === h.gear[i]);
     if (!gear) continue;
     addStats(stats, itemStats(p, gear, false));
+    if (gear.unique >= 0) worn.push(gear.unique);
     if (gear.skin && (!appearance.armor || i === 3)) appearance.armor = gear.skin;
   }
   setCounts(p, h).forEach((pieces, i) => {
@@ -136,6 +138,7 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
       part.skin = gear.skin;
       const finish = gearFinish(gear.tier);
       if (type === 'weapon' && finish) part.finish = finish;
+      if (gear.unique >= 0) part.power = gear.unique;
     }
     return part;
   };
@@ -153,6 +156,7 @@ export function buildHero(p: Profile, h: Hero): HeroBuild {
     ultimate: tool('ability', h.ultimate),
   };
   if (h.prestige) result.prestige = h.prestige;
+  if (worn.length) result.powers = worn;
   const pet = p.pets.find((x) => x.id === h.pet);
   if (pet) {
     result.pet = { id: pet.kind, stage: pet.stage, rare: pet.rare, accessory: pet.accessory };

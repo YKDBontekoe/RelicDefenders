@@ -28,3 +28,22 @@ export const petReactions: PetReactions = {
   fall: () => false,
   recall() {},
 };
+
+/** Moments a boss power can answer, for the same reason. */
+interface PowerReactions {
+  kill(a: Arena, attack: Attack, e: EnemyState): void;
+  /** A weapon hit on a weak point, with the damage before the target's own modifiers. */
+  weakPoint(a: Arena, attack: Attack, e: EnemyState, power: number): void;
+  hurt(a: Arena, m: Member): void;
+  block(a: Arena, m: Member, perfect: boolean): void;
+  /** A melee swing. A finisher is the third in a row. */
+  swing(a: Arena, attack: Attack, power: number, finisher: boolean): void;
+}
+/** The boss powers fill these in when the simulation loads. */
+export const powerReactions: PowerReactions = {
+  kill() {},
+  weakPoint() {},
+  hurt() {},
+  block() {},
+  swing() {},
+};
