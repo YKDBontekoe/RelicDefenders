@@ -12,6 +12,7 @@ import {
   graphics,
   localPlayer,
   mapView,
+  openCampaign,
   openMap,
   storageFilter,
   page,
@@ -213,7 +214,8 @@ export function facility(n: number) {
     'cursed',
   ];
   if (n === FacilityId.Vault || n === FacilityId.Armory) storageFilter.value = n === FacilityId.Vault ? 3 : 2;
-  if (route[n]) go(route[n]);
+  if (route[n] === 'world') openCampaign();
+  else if (route[n]) go(route[n]);
 }
 export function ping() {
   const hit = pointAtCursor();

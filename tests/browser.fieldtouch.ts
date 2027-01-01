@@ -121,7 +121,7 @@ await scenario('Open world touch', async (create, step) => {
     await tap('Enter camp');
     await p.locator('.campnav').waitFor();
     await firstPatch(p, () => tap('Close'));
-    await tap('Headquarters');
+    await tap('Play');
     await tap('Residents & rooms');
     await p.locator('.roomsList .listrow').filter({ hasText: 'Rowan' }).tap();
     await tap('Visit Rowan');

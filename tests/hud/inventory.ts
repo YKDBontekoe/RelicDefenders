@@ -22,6 +22,10 @@ export async function checkInventory(controls: HudControls) {
   owner.items.push({ ...items[0], id: ctx.uuid(), sourceDrop: undefined, name: 'Trade delivery' });
   const inventory = () => page.evaluate((scene) => window.hudChecks.show('inventory', scene), data);
   await inventory();
+  assert.ok(
+    await button('Settings').evaluate((node) => node.getBoundingClientRect().right <= innerWidth),
+    'Inventory must leave room for Settings beside Defense cores and Train',
+  );
   await press(button('Filter and sort'));
   await page.getByLabel('Sort gear').selectOption('2');
   await page.getByLabel('Storage', { exact: true }).selectOption('2');

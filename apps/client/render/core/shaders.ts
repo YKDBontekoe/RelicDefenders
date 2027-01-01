@@ -1,5 +1,6 @@
 import { FIELD_LEVELS, Mat } from './sculpt';
 import { fieldSource } from './field-shader';
+import { densitySource } from './density-shader';
 import { Paving, terrainSource } from './terrain-shader';
 
 /**
@@ -39,6 +40,8 @@ struct Uniforms {
   passage: vec4f,
   sightCount: vec4f,
   sightlines: array<vec4f, 8>,
+  report: vec4f,
+  kills: array<vec4u, 16>,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 fn shadowPosition(p:vec3f) -> vec3f {
@@ -492,8 +495,8 @@ fn fog(p:vec3f,eye:vec3f,d:f32,c:vec3f)->vec3f {
 // across a channel exactly as a distance check does in the simulation. The
 // arc itself uses the horizontal direction, including for hanging towers.
 fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
-  if(!terrain || n.y<.497 || u.fieldCount.x<.5){return rgb;}
-  var painted=rgb;
+  if(!terrain || n.y<.497 || (u.fieldCount.x<.5 && u.report.x<=0.)){return rgb;}
+  var painted=killDensity(rgb,p.xz);
   let t=u.eye.w;
   let aa=clamp(dist*.00197,.016,.091);
   for(var i=0u;i<u32(u.fieldCount.x);i++){
@@ -544,7 +547,7 @@ fn fields(rgb:vec3f,terrain:bool,p:vec3f,n:vec3f,dist:f32)->vec3f {
   }
   return painted;
 }
-${terrainSource}
+${densitySource + terrainSource}
 ${fieldSource}
 // A projected patch for each prioritized silhouette. Only the fragment in
 // front of the subject softens. Neither actors nor the depth pass change.

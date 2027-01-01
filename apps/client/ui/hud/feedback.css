@@ -5,29 +5,14 @@
   letter-spacing: 0.01em;
   max-width: 43%;
   padding: 0.36em 2.4em;
-  color: #ffe8b7;
-  border: none;
-  background: linear-gradient(90deg, transparent, #081524c2 18% 82%, transparent);
+  color: var(--gold);
+  background: radial-gradient(ellipse closest-side, #081524dc 32%, transparent);
   text-shadow:
     0 1px 5px #061121,
     0 1px 2px #07111f;
   box-shadow: none;
   backdrop-filter: none;
   animation: announce 0.32s var(--ease);
-}
-.hud .notice::before,
-.hud .notice::after {
-  content: '';
-  position: absolute;
-  height: 1px;
-  top: 0;
-  inset-inline: 8%;
-  background: linear-gradient(90deg, transparent, #ffdb9dcf, transparent);
-  animation: etch 0.52s var(--ease);
-}
-.hud .notice::after {
-  top: auto;
-  bottom: 0;
 }
 @keyframes announce {
   from {
@@ -45,7 +30,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.54em;
-  border-left: 2px solid var(--loot);
+  background:
+    radial-gradient(ellipse at top left, color-mix(in srgb, var(--loot) 12%, transparent), transparent 58%),
+    var(--pane);
   font-size: 0.98em;
 }
 .pickup .itemart {
@@ -53,7 +40,7 @@
 }
 .pickup .row > div small,
 .pickup h3 {
-  color: var(--loot);
+  color: color-mix(in srgb, var(--loot) 72%, var(--paper));
 }
 .hud .pickup h3 {
   font: 600 1.34em/1.1 var(--serif);
@@ -61,7 +48,6 @@
 .pickup button {
   gap: 0.8em;
   padding: 0.36em 0;
-  border-top: 1px solid var(--line);
   color: var(--gold);
 }
 .flip .pickup {
@@ -171,7 +157,6 @@
   text-align: right;
   font-size: 0.94em;
   gap: 0.22em 0.55em;
-  border-top: 1px solid var(--line);
   padding-top: 0.35em;
 }
 .lootChange > :nth-child(3n + 1) {
@@ -188,12 +173,10 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.18em;
-  border-top: 1px solid var(--line);
 }
 .pickup .lootButtons button {
   font-size: 0.94em;
   gap: 0.36em;
-  border: 0;
 }
 .hud .pickup .bagNotice {
   font-size: 0.92em;

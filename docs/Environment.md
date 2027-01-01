@@ -4,7 +4,7 @@ The [shared layout](../packages/content/layout.ts) defines playable bounds, lane
 
 ## The ten outdoor battlefields
 
-Use **Play → Scout map** to trace any of the 55 gate routes before a run. The world view shows the starting formation. Each preview uses the same [opening switch state](../packages/content/layout.ts) as combat. Activate **Preview switches** to inspect another formation without changing the saved mission. The [handbook](Players.md#choosing-a-mission) explains Campaign access.
+Use **Play → World map → Scout map** to trace any of the 55 gate routes before a run. The world view shows the starting formation. Each preview uses the same [opening switch state](../packages/content/layout.ts) as combat. Activate **Preview switches** to inspect another formation without changing the saved mission. The [handbook](Players.md#choosing-a-mission) explains Campaign access.
 
 ![The streets and new western approaches as seen from an Emberfall outpost](images/emberfall-outpost.jpg)
 
@@ -27,7 +27,7 @@ The span is the width of the bounding frame. The area comparison counts unblocke
 
 ## Indoor siege
 
-Each [interior](../packages/content/indoor.ts) has its own enclosure, gates, secrets, switch, approach geometry and pack formations. Open **Play → Indoor siege** for a roofless [Scout](../apps/client/render/world/scout.ts) view and use **Trace gate** to follow any of the fourteen routes. In the mission, the roof and the crypt gallery block normal sightlines. Overhead targeting ignores the surfaces removed by the cutaway.
+Each [interior](../packages/content/indoor.ts) has its own enclosure, gates, secrets, switch, approach geometry and pack formations. Open **Play → World map → Indoor siege** for a roofless [Scout](../apps/client/render/world/scout.ts) view and use **Trace gate** to follow any of the fourteen routes. In the mission, the roof and the crypt gallery block normal sightlines. Overhead targeting ignores the surfaces removed by the cutaway.
 
 | Site              | Floor     | Ceiling | Gates / stones | Attack pattern                                                                                                 |
 | ----------------- | --------- | ------: | -------------: | -------------------------------------------------------------------------------------------------------------- |

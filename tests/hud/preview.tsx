@@ -4,7 +4,7 @@ import { render } from 'preact';
 import { batch } from '@preact/signals';
 import { Login } from '../../apps/client/ui/login';
 import { Camp } from '../../apps/client/ui/camp';
-import { Hud, Proposal } from '../../apps/client/ui/hud';
+import { Hud, Pause, Proposal } from '../../apps/client/ui/hud';
 import { World } from '../../apps/client/ui/world';
 import { Codex } from '../../apps/client/ui/journal';
 import { Rankings } from '../../apps/client/ui/rankings';
@@ -23,6 +23,8 @@ import { History, Results } from '../../apps/client/ui/results';
 import { PartyBrowser } from '../../apps/client/ui/party/browser';
 import '../../apps/client/ui/party.css';
 import { ModeId, RegionId } from '../../packages/content/ids';
+import { facilities } from '../../packages/content/facilities';
+import { drawEmblem } from '../../apps/client/play/emblems';
 import { Settings } from '../../apps/client/ui/settings';
 import { Merchant } from '../../apps/client/ui/merchant';
 import { Overlay } from '../../apps/client/ui/common';
@@ -87,6 +89,7 @@ function App() {
     );
   if (page.value === 'pets') return <Pets />;
   if (page.value === 'account') return <Account />;
+  if (page.value === 'pause') return <Pause />;
   if (page.value === 'world') return <World />;
   if (page.value === 'inventory')
     return (
@@ -408,6 +411,17 @@ async function paint(scale: number, lowEffects: boolean, multisample = false) {
 }
 
 const checks = {
+  /** The inner square of each circular portrait should be filled, including portraits outside the atlas. */
+  missingPortraits() {
+    const c = new OffscreenCanvas(48, 48).getContext('2d')!;
+    c.translate(24, 24);
+    return facilities.flatMap(({ name }, id) => {
+      c.clearRect(-24, -24, 48, 48);
+      drawEmblem(c, { kind: 'resident', id }, 24, '#ffe1a0', () => {});
+      const { data } = c.getImageData(9, 9, 30, 30);
+      return data.some((value, i) => i % 4 === 3 && !value) ? [name] : [];
+    });
+  },
   herald: (news: Ascent) => (herald.value = news),
   /** Tap the mastery move and report whether the press would reach the next input frame. */
   tapMove: () => {

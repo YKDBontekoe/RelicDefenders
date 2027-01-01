@@ -206,6 +206,7 @@ function read(): typeof defaultSettings {
   }
 }
 export const settings = signal(read());
+export const settingsSaved = signal(false);
 const viewport = signal({ width: 0, height: 0 });
 export function measureHud() {
   viewport.value = { width: innerWidth, height: innerHeight };
@@ -296,8 +297,9 @@ effect(() => {
   const prefs = settings.value;
   try {
     localStorage.setItem('rd.settings.2', JSON.stringify(prefs));
+    settingsSaved.value = true;
   } catch {
-    /* A full or disabled store should not interrupt an active match. */
+    settingsSaved.value = false;
   }
   document.documentElement.classList.toggle('still', prefs.reducedMotion);
   document.documentElement.style.setProperty('--hud', String(prefs.hud));

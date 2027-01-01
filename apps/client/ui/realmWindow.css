@@ -46,16 +46,6 @@
   gap: 0.36em;
   margin-bottom: 0.35em;
 }
-.realmDots::before,
-.realmDots::after {
-  content: '';
-  width: 1.75em;
-  height: 1px;
-  background: linear-gradient(to right, transparent, #f5c984);
-}
-.realmDots::after {
-  transform: rotate(180deg);
-}
 .realmDots i {
   width: 0.17em;
   height: 0.17em;
@@ -64,10 +54,11 @@
   box-shadow: 0 1px 3px #0e1020;
 }
 .realmDots .current {
+  width: 0.44em;
+  height: 0.44em;
   border-radius: 0;
-  transform: rotate(45deg) scale(1.48);
+  clip-path: var(--star);
   background: #ffdf98;
-  box-shadow: 0 0 6px #f7bd4c;
 }
 @keyframes realmFade {
   0%,

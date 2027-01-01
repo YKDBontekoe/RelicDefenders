@@ -47,8 +47,7 @@
     font-size: var(--text-small);
   }
   .creation .originClass {
-    background: linear-gradient(145deg, #162839d1, #081421e8);
-    border-block: 1px solid #ecc8887e;
+    background: var(--pane);
     backdrop-filter: var(--frost);
   }
   .creation .originClass .scroll {
@@ -149,9 +148,6 @@
   }
   .heroFit .heroBuildTitle h2 {
     font-size: 1.38rem;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow: hidden;
   }
   .galleryStage:has(.heroFit) .sceneWindow {
     margin-block: 30px 12px;
@@ -291,6 +287,7 @@
     gap: 6px;
     margin: 0;
     overflow-y: auto;
+    border-radius: var(--radius);
     background: var(--frosted-panel);
   }
   .worldPage .sceneCard .lands {
@@ -515,7 +512,8 @@
   .worldPage .details .level {
     min-width: 0;
     gap: 4px;
-    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-control);
   }
   .worldPage .level .icon {
     display: none;

@@ -29,6 +29,9 @@
 :root:not([data-touch-ui]) .hud .statusLeft:has(.ally:nth-child(4)) {
   font-size: min(var(--side-font), calc(var(--hud-height) / 51));
 }
+:root:not([data-touch-ui]) .hud.flip .statusLeft:has(.ally:nth-child(4)) .ally {
+  padding-block: 0.1em;
+}
 :root:not([data-touch-ui]) .hud .statusLeft:has(.ally:nth-child(4)) .context {
   padding-block: 0.4em;
 }
@@ -43,7 +46,8 @@
 }
 :root:not([data-touch-ui]) .hud :is(.pickup, .buildInfo):not(.mapDock *) {
   top: 31%;
-  max-height: 46%;
+  /* The weapon panel grows with the side font, including its equipped move. */
+  max-height: min(46%, 69% - var(--space) - 11.6 * var(--side-font));
   font-size: min(var(--side-font), calc(var(--hud-height) / 51));
   transform: none;
   overflow: auto;
@@ -63,6 +67,12 @@
 }
 :root:not([data-touch-ui]) .hud .cross {
   scale: var(--hud);
+}
+/* Leave room beside the build prompt for up to three mission notifications. */
+:root:not([data-touch-ui]) .hud.placement > .interact {
+  max-width: 14%;
+  font-size: var(--side-font);
+  padding: 0.5em 0.8em;
 }
 :root:not([data-touch-ui]) body:has(.hud) .notices {
   font-size: min(calc(var(--text-body) * var(--hud)), calc(var(--hud-width) / 79));
@@ -84,4 +94,8 @@
   top: auto;
   bottom: calc(var(--hud-top) + var(--hud-height) * 0.315);
   width: calc(var(--hud-width) * 0.36);
+}
+:root:not([data-touch-ui]) body:has(.hud.placement > .interact) .notices {
+  left: calc(50% + var(--hud-width) * 0.15);
+  width: calc(var(--hud-width) * 0.155);
 }

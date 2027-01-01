@@ -34,7 +34,7 @@ try {
   });
   const click = (label: string | RegExp) => button(p, label).click();
   await start(p, base, 'FieldTest');
-  await click('Headquarters');
+  await click('Play');
   await p.locator('.hud').waitFor();
   await button(p, 'Residents & rooms').waitFor();
   await p.keyboard.down('w');
@@ -46,11 +46,11 @@ try {
   await click('Return to camp');
   await p.locator('.campnav').waitFor();
   await p.reload();
-  await click(/^Continue/);
   await p.locator('.campnav').waitFor();
   await click('Play');
+  await click('World map');
   await click('Start mission');
-  await p.locator('.hud').waitFor();
+  await p.locator('.waveTitle').waitFor();
   await p.keyboard.press('Enter');
   await p.locator('.waveTitle').getByText(/left/).waitFor();
   await p.locator('.capture').click();

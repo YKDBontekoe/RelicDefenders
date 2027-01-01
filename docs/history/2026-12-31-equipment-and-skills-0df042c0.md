@@ -1,0 +1,7 @@
+# World map and equipment menus
+
+The [World map](../../apps/client/ui/world/rail.css) and [Codex](../../apps/client/ui/journal/preview.css) use translucent side panels and mark the selected row with a gold star. On the [skill tree](../../apps/client/ui/skillWeb.css), subdued connections make the planned route stand out. [Inventory](../../apps/client/ui/builds/inventory.css) keeps each rarity symbol beside the item level. [Defense cores](../../apps/client/ui/cores.css) keep their grade colors. Strong outlines still identify focus, selected items and valid drop targets.
+
+On narrow desktops, [storage tabs](../../apps/client/ui/economy/economy.css) use two rows so their labels fit. A long hero name stays on one line over the preview and wraps next to the lock in the item details. Removing the frame from a [mastery move](../../apps/client/ui/techniques.css) exposed a size conflict with other HUD icons. The artwork now fills its own square and the charge indicator fits inside the round touch control.
+
+Local Chromium fixtures checked [inventory actions](../../tests/hud/inventory.ts), [Codex discoveries](../../tests/hud/codex.ts), [cores](../../tests/hud/cores.ts) and [mastery states](../../tests/hud/techniques.ts) with mouse and emulated touch. The [equipment gallery](../../tests/hud/equipment.ts) and [mission briefing](../../tests/browser.hud.ts) each passed at seven sizes. A separate local fixture exercised Skills search, zoom, hover details and keyboard navigation. These checks cover the interface without rendering a 3D scene.

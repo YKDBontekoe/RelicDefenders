@@ -1,4 +1,4 @@
-import { party, me, snap, back, go, ask } from '../../store';
+import { party, me, snap, back, go, ask, openCampaign } from '../../store';
 import { battlefield, modes, difficultyName, abilities, companionOf } from '../../../../packages/content';
 import { ModeId } from '../../../../packages/content/ids';
 import { Button, Art, IconButton, Panel } from '../common';
@@ -153,8 +153,13 @@ export function Pause() {
             <Users />
             Party & friends
           </Button>
-          {s?.phase === 'fortress' && <Button onClick={() => openDirectory()}>Residents & rooms</Button>}
           <div class="grid">
+            {s?.phase === 'fortress' && (
+              <>
+                <Button onClick={openCampaign}>World map</Button>
+                <Button onClick={() => openDirectory()}>Residents & rooms</Button>
+              </>
+            )}
             <Button onClick={() => go('inventory')}>Inventory</Button>
             <Button onClick={() => go('skills')}>Skills</Button>
             <Button onClick={() => go('help')}>Field guide</Button>

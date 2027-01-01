@@ -157,18 +157,18 @@
     scrollbar-width: none;
     pointer-events: auto;
   }
-  .campStage .journey {
-    min-height: 40px;
-    font-size: clamp(21px, 3.2vw, 30px);
-  }
   .campStage .journey.primary {
-    min-height: 44px;
+    min-height: 48px;
     font-size: clamp(33px, 5vw, 48px);
-    padding: 0;
+    padding: 6px 12px;
     margin-bottom: 0;
     gap: 10px;
   }
-  .campStage .campl button::after,
+  .campStage .journey small {
+    font-size: 11px;
+    margin-top: 0.32em;
+    letter-spacing: 0;
+  }
   .campStage .campl kbd {
     display: none;
   }
@@ -209,7 +209,7 @@
     font-size: 0.7rem;
     letter-spacing: 0.09em;
   }
-  .campJournal .eventCopy .row {
+  .campJournal .eventCopy .honey {
     font-size: 0.88rem;
   }
   .campJournal .campTasks {
@@ -217,8 +217,10 @@
     gap: 0.58rem;
   }
   .campTasks .taskTitle {
-    letter-spacing: 0.065em;
+    letter-spacing: 0.02em;
     min-height: 35px;
+    text-transform: none;
+    gap: 0.4rem;
   }
   .campTasks .challenge {
     gap: 0.45rem;
@@ -355,28 +357,19 @@
   }
   .campStage .campl,
   .campStage .campr,
-  .campStage .campJournal,
-  .campStage .campTasks {
+  .campStage .campJournal {
     display: contents;
     pointer-events: none;
   }
-  .camp .campl .journeyList {
-    grid-area: journey;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding-inline: 5px;
-    gap: 8px;
-    background: linear-gradient(90deg, transparent, #06111ebd 15% 85%, transparent);
-  }
-  .campStage .journey {
-    justify-content: center;
-    white-space: nowrap;
-    font-size: clamp(20px, 5.5vw, 29px);
-    min-height: clamp(46px, 7dvh, 68px);
-  }
   .campStage .journey.primary {
-    height: 100%;
-    font-size: clamp(32px, 9.8vw, 50px);
+    grid-area: journey;
+    justify-content: center;
+    min-height: clamp(50px, 7dvh, 68px);
+    font-size: clamp(29px, 8.5vw, 42px);
+    gap: 0.6em;
+  }
+  .campStage .playCopy {
+    text-align: center;
   }
   .camp .campStage .campnav {
     grid-area: hall;
@@ -399,27 +392,22 @@
     width: clamp(20px, 6vw, 32px);
     height: clamp(20px, 6vw, 32px);
   }
-  .campStage .campnav::before,
-  .campStage .campnav::after {
-    right: 0;
-    background: linear-gradient(90deg, transparent, #d7bc808f 20% 80%, transparent);
-  }
-  .campStage .campr > .btn {
-    grid-area: invite;
-  }
   .campStage .friendsButton,
-  .campStage .taskTitle {
+  .campStage .campTasks {
     justify-content: center;
     min-height: 41px;
-    border: 1px solid #e8c9913d;
-    border-radius: 2px;
+    border-radius: 0.62rem;
     background: linear-gradient(130deg, #8ec6e623, #94b8d407);
   }
   .campStage .friendsButton {
     grid-area: social;
   }
-  .campStage .campJournal .taskTitle {
+  .campStage .campTasks {
     grid-area: journal;
+    padding: 0;
+  }
+  .campStage .campJournal .taskTitle {
+    justify-content: center;
     font-size: clamp(11px, 3vw, 16px);
     line-height: 1.25;
     text-transform: none;
@@ -431,7 +419,7 @@
   }
   .campStage .eventTile {
     grid-area: event;
-    border: 1px solid #f4d29354;
+    border-radius: 0.72rem;
   }
   .campStage .eventTile .art {
     position: absolute;
@@ -439,11 +427,11 @@
     height: 100%;
     aspect-ratio: auto;
   }
-  .campJournal:before,
-  .campJournal:after,
-  .campTasks:before,
-  .campStage .challenge {
+  .campStage .taskList {
     display: none;
+  }
+  .campStage .taskTitle .aqua {
+    display: inline;
   }
   .campStage .eventCopy h3 {
     font-size: clamp(17px, 4.7vw, 23px);
@@ -483,7 +471,8 @@
   .campStage .deckStrip .addHero {
     min-height: 40px;
     padding-inline: 10px;
-    border-left: 1px solid #dcbe7847;
+    border-radius: 0.62rem;
+    background: #e0ecff17;
   }
   .campStage .deckStrip .deckPortrait {
     width: clamp(32px, 9vw, 43px);
@@ -498,19 +487,44 @@
   }
   .campFooter button {
     padding: 3px;
-    font-size: clamp(10px, 3vw, 14px);
+    font-size: clamp(11px, 3.2vw, 14px);
     white-space: nowrap;
   }
 }
 
 @media (max-width: 440px) {
-  .camp .accountBadge > span:first-child,
-  .campFooter .campPlaytime,
-  .campFooter svg {
+  .camp .accountBadge > span:first-child {
     display: none;
+  }
+  .camp .compactAccount {
+    display: block;
+    font-size: 12px;
+  }
+  .camp .accountBadge {
+    gap: 3px;
+  }
+}
+@media (min-width: 520px) and (max-width: 819px) and (orientation: landscape) {
+  .campStage .journey.primary {
+    gap: 3px;
+    padding-inline: 8px;
   }
 }
 
+@media (max-height: 480px) and (min-width: 520px) {
+  .campStage .taskList {
+    display: none;
+  }
+  .campStage .taskTitle .aqua {
+    display: inline;
+  }
+  .campStage .campTasks {
+    padding: var(--space-2);
+  }
+  .campStage .eventTile .art {
+    height: clamp(72px, 30vh, 118px);
+  }
+}
 @media (max-height: 415px) {
   .login:has(.authForm, .callout) .brand {
     display: none;
@@ -533,18 +547,11 @@
   .campStage .campnav button:last-child {
     grid-column: span 2;
   }
-  .campStage .campTasks {
-    padding-top: var(--space-2);
-  }
-  .campTasks .challenge {
-    font-size: 0.81rem;
-  }
   .campStage .heroName {
     font-size: 1.46rem;
   }
 }
 @media (max-height: 350px) and (min-width: 520px) {
-  .campStage .journey,
   .campStage .journey.primary,
   .campStage .campnav button,
   .campStage .friendsButton {

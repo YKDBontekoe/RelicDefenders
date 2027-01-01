@@ -58,7 +58,7 @@
 .accountPasskeys {
   padding: var(--space-4);
   background: linear-gradient(110deg, #6eadae19, #0b1c2b54);
-  border-left: 2px solid #82eddd99;
+  border-radius: var(--radius);
 }
 .accountPasskeys h3 svg {
   vertical-align: text-bottom;
@@ -70,7 +70,6 @@
   text-wrap: pretty;
 }
 .passkeyRow {
-  border-top: 1px solid var(--line);
   padding-top: 0.65rem;
   margin-top: 0.7rem;
   gap: var(--space-1);

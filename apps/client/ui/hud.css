@@ -64,18 +64,17 @@
   width: 100%;
   padding: 0.56em 0.5em;
   text-align: left;
-  border-top: 1px solid var(--line);
+  border-radius: var(--radius);
   color: var(--soft);
 }
 .lootTrack[aria-pressed='true'] {
-  color: var(--paper);
-  background: #ffe0a012;
-  box-shadow: inset 2px 0 var(--gold);
+  color: var(--gold);
+  background: var(--surface-active);
 }
 .lootTrack small {
   display: block;
 }
 .lootTrack:hover {
   color: var(--paper);
-  background: #f6dfa817;
+  background-color: var(--surface-hover);
 }

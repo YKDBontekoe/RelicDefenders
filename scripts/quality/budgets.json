@@ -248,17 +248,13 @@
     "complexity: Function 'SkillEditor'": [45]
   },
   "apps/client/ui/camp.tsx": {
-    "max-lines-per-function: Function 'CreateHero'": [278],
-    "max-lines-per-function: Function 'Camp'": [187]
+    "max-lines-per-function: Function 'CreateHero'": [278]
   },
   "apps/client/ui/fortress.tsx": {
     "max-lines-per-function: Function 'Fortress'": [124]
   },
   "apps/client/ui/party.tsx": {
     "max-lines-per-function: Function 'ActiveParty'": [132]
-  },
-  "apps/client/ui/settings.tsx": {
-    "max-lines-per-function: Function 'Settings'": [237]
   },
   "apps/client/ui/skillCamera.ts": {
     "max-lines-per-function: Function 'useSkillCamera'": [125]

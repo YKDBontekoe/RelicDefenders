@@ -133,7 +133,7 @@ function preferred(items: HTMLElement[], root: ParentNode) {
   return (
     items.find((el) =>
       el.matches(
-        '.settingsNav nav [aria-pressed="true"],.serviceChoice,.loginActions .enter,.mapLeft button,.campnav button',
+        '.settingsNav nav [aria-pressed="true"],.serviceChoice,.loginActions .enter,.mapLeft button,.journey.primary',
       ),
     ) ?? items[0]
   );

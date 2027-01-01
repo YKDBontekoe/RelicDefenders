@@ -83,7 +83,7 @@ try {
   await click('Menu');
   await click('Return to camp');
   await p.locator('.campnav').waitFor();
-  await click('Headquarters');
+  await click('Play');
   await p.locator('.hud').waitFor();
   await shot(p, 'courtyard', 900);
   assert.equal(await p.locator('.hud .tray').count(), 0);

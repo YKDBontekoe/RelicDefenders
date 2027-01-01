@@ -5,7 +5,7 @@ import { base, browser, button, createPage, faults, start } from './browser.driv
 const page = await createPage('motion');
 try {
   await start(page, base, 'Vale');
-  await button(page, 'Headquarters').click();
+  await button(page, 'Play').click();
   await page.locator('.hud').waitFor();
   // The HUD can mount while the terrain is still loading and labels are suppressed.
   await page.locator('.scrim.busy:visible').first().waitFor({ state: 'hidden' });

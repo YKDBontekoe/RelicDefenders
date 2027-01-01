@@ -55,9 +55,8 @@
   display: inline-block;
   margin-left: 0.35em;
   padding: 0.08em 0.4em;
-  background: var(--gold);
-  color: #152034;
-  font: 800 0.85em var(--cond);
-  letter-spacing: 0.06em;
-  border-radius: 0.25em;
+  color: var(--gold);
+  text-shadow: 0 0 0.7rem #ffc5659e;
+  font: 700 0.85em var(--cond);
+  letter-spacing: 0.1em;
 }

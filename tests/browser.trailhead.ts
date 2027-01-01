@@ -27,7 +27,7 @@ async function visitChamber(p: Page) {
 
 export async function trailhead(p: Page, pictures = false) {
   assert.equal(await button(p, 'Open World').count(), 0);
-  await button(p, 'Headquarters').click();
+  await button(p, 'Play').click();
   await button(p, 'Residents & rooms').click();
   const wide = (p.viewportSize()?.width ?? 0) >= 1100;
   if (pictures && wide) {

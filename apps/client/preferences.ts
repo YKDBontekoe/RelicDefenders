@@ -1,7 +1,24 @@
 import type { RunChoice } from '../../packages/contracts';
 import { indoorMaps, indoorSiege, maps, modes, modifiers } from '../../packages/content';
 import { ModeId } from '../../packages/content/ids';
-import { codex, type Profile } from '../../packages/progression';
+import { codex, type Profile, type Realm } from '../../packages/progression';
+
+// The original realm preference is plain text. A browser can block local
+// storage even when the session cookie and server-side save are available.
+export function preferredRealm(): Realm {
+  try {
+    return localStorage.getItem('rd.realm') === 'seasonal' ? 'seasonal' : 'eternal';
+  } catch {
+    return 'eternal';
+  }
+}
+export function rememberRealm(realm: Realm) {
+  try {
+    localStorage.setItem('rd.realm', realm);
+  } catch {
+    // The active realm remains valid in this tab.
+  }
+}
 
 // Browser preferences are optional. A blocked or full storage area must never
 // prevent the player from opening a screen or receiving an updated profile.

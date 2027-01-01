@@ -42,8 +42,10 @@ async function meet(p: Page, index: number, host: boolean) {
 }
 
 async function propose(p: Page, leader: boolean) {
-  await click(p, 'Party');
-  await click(p, 'Choose mission');
+  if (leader) {
+    await click(p, 'Party');
+    await click(p, 'Choose mission');
+  } else await click(p, 'World map');
   await click(p, 'Campaign');
   await click(p.locator('.worldPage .tabs'), 'Party');
   const scaling = p.getByRole('combobox', { name: /Hero scaling/ });
@@ -150,7 +152,7 @@ async function exerciseResidents(p: Page, step: (label: string) => void) {
     'Open World',
   ];
   assert.equal(screens.length, npcs.length);
-  await click(p, 'Headquarters');
+  await click(p, 'Play');
   for (const [index, npc] of npcs.entries()) {
     step('checking the tactical shortcut and service for ' + npc.name);
     await button(p, 'Residents & rooms').waitFor();
@@ -202,14 +204,17 @@ async function exerciseResidents(p: Page, step: (label: string) => void) {
 await scenario('Headquarters recovery', async (create, step) => {
   const page = await create();
   await guest(page, 'Hazel');
-  await click(page, 'Headquarters');
+  await click(page, 'Play');
   await button(page, 'Residents & rooms').waitFor();
   step('opening a reserved headquarters from camp after a reload');
   await page.reload();
-  await click(page, 'Continue');
-  await button(page, /^Rejoin /).waitFor();
+  await button(page, 'Play')
+    .getByText(/^Rejoin /)
+    .waitFor();
+  assert.equal(await button(page, 'Headquarters').count(), 0);
+  assert.equal(await button(page, /^Rejoin /).count(), 0, 'Play is the only way back to this seat in camp');
   const admission = page.waitForRequest((req) => req.url() === origin + '/api/admit');
-  await click(page, 'Headquarters');
+  await click(page, 'Play');
   assert.ok((await admission).postDataJSON().room, 'Headquarters must reclaim the reserved seat');
   await button(page, 'Residents & rooms').waitFor();
   await leave(page);
@@ -234,12 +239,12 @@ await scenario('Party departure', async (create, step) => {
     if (release && req.url() === origin + '/api/admit') early = true;
   });
   await guest(page, 'Fern');
-  await click(page, 'Headquarters');
+  await click(page, 'Play');
   await page.locator('.hud').waitFor();
   step('opening a new headquarters from camp before a delayed departure arrives');
   await leave(page);
   assert.ok(release);
-  await click(page, 'Headquarters');
+  await click(page, 'Play');
   await page.waitForTimeout(200);
   release();
   release = undefined;
@@ -323,6 +328,10 @@ await scenario('Party', async (create, step) => {
   await text(b.locator('.residence'), 'Sunwarden');
   await click(b, 'Party');
   await text(b.locator('.partyMain'), 'Sunwarden');
+  await click(b, 'Voice');
+  await click(b, 'Audio settings');
+  await field(b, 'Party voice').waitFor();
+  await click(b, 'Back');
   await click(b, 'Return');
   await click(a, 'Return');
 
@@ -390,13 +399,11 @@ await scenario('Party', async (create, step) => {
 
   step('rejoining through camp after a complete page reload');
   const reload = Date.now();
-  await b.reload();
-  await button(b, 'Continue').waitFor();
-  step('checking that the server kept the visiting player’s seat');
   const [session] = await Promise.all([
     b.waitForResponse((response) => response.url() === origin + '/api/session'),
-    activateDuringReload(b, 'Continue'),
+    b.reload(),
   ]);
+  step('checking that the server kept the visiting player’s seat');
   assert.equal(session.status(), 200);
   const saved = (await session.json()) as { active?: { host: string; id: string } };
   assert.ok(saved.active?.id, 'The returning guest must have a reserved seat.');

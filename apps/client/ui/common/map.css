@@ -33,10 +33,10 @@
   display: flex;
   align-items: center;
   color: var(--soft);
-  background: #091320f2;
-  border: 1px solid #c3aa766b;
-  border-radius: 3px;
-  box-shadow: 0 5px 25px #0409148c;
+  background: var(--pane);
+  backdrop-filter: var(--frost);
+  border-radius: var(--radius);
+  box-shadow: var(--glass-light);
 }
 .mapControls {
   bottom: var(--gap);
@@ -57,13 +57,9 @@
   }
 }
 .mapControls {
-  display: flex;
-  align-items: center;
   gap: 1.1rem;
   padding: 0.34rem;
-  background: linear-gradient(90deg, #06111f45, #06111fa8, #06111f45);
-  backdrop-filter: var(--frost);
-  border-block: 1px solid #cead7257;
+  background: var(--glass-fill);
   color: var(--gold);
 }
 .mapControls span {

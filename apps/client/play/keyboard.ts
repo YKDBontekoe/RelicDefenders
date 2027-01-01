@@ -92,10 +92,9 @@ function isFormControl(e: KeyboardEvent) {
   )
     return true;
   return (
-    mapView.peek() &&
-    pocket.peek()?.frontier &&
     e.target instanceof HTMLButtonElement &&
-    (e.code === 'Enter' || e.code === 'Space')
+    (e.code === 'Enter' || e.code === 'Space') &&
+    (e.target.matches('.roomLink') || (mapView.peek() && pocket.peek()?.frontier))
   );
 }
 function voteKeys(e: KeyboardEvent) {

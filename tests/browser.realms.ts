@@ -4,6 +4,12 @@ import type { CDPSession, Page } from 'playwright-core';
 async function firstDiscovery(page: Page) {
   const notice = page.locator('.realmName');
   await notice.filter({ hasText: 'A new perspective...' }).waitFor({ state: 'attached' });
+  // The notice mounts before the swipe settles. Chromium can consume the
+  // next tap as part of that gesture. Wait until the discovery is readable.
+  await page.waitForFunction(() => {
+    const name = document.querySelector('.realmName');
+    return name && getComputedStyle(name).opacity === '1';
+  });
   assert.ok((await notice.innerText()).includes('The Ember Citadel'));
   assert.equal(await notice.locator('.realmDots i').count(), 6);
   assert.equal(await notice.locator('.realmDots i.current').count(), 1);
@@ -28,7 +34,6 @@ export async function desktopRealms(page: Page) {
   assert.ok(await play.isVisible());
   await drag(width * 0.64, height * 0.21, width * 0.35);
   await firstDiscovery(page);
-  await page.waitForTimeout(800);
   await page.mouse.wheel(-114, 3);
   await page.locator('.realmName').filter({ hasText: 'The Kingdom' }).waitFor({ state: 'attached' });
 }

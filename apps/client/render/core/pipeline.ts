@@ -158,6 +158,8 @@ export interface Environment {
   paving?: Paving;
   /** Moving weather over a mission. Its rain wets the ground and its wind bends the leaves. */
   weather?: Weather;
+  /** Report only. One byte per kill-density sample, in miniature table units. */
+  density?: { levels: Uint8Array; cellSize: number };
   /** Signed menu transition. Undefined keeps the game post-process unchanged. */
   slide?: number;
 }
@@ -371,12 +373,13 @@ async function configure(
 }
 
 const sightlinesOffset = 144 + 12 * MAX_FIELDS;
+const reportOffset = sightlinesOffset + 4 + 8 * 4;
 async function allocateTargets(engine: EngineContext, multisample: boolean) {
   const maps = surfaces();
   const scene = createSceneContext(engine, { defaultRenderTask: false });
   const camera = createBankedFreeCamera({ x: 0, y: 2, z: -4 }, { x: 0, y: 1, z: 0 });
   addToScene(scene, camera);
-  const uniforms = new Float32Array(sightlinesOffset + 4 + 8 * 4);
+  const uniforms = new Float32Array(reportOffset + 4 + 16 * 4);
   const bones = new Float32Array(16 * MAX_JOINTS),
     pages = new Uint32Array(2 * MAX_BATCHES);
   const globals = createUniformBuffer(engine, uniforms);
@@ -777,6 +780,8 @@ function maskBits(coverage: number, half?: Half) {
   return half === 'departing' ? 510 : half === 'arriving' ? 765 : Math.round(clamp(coverage) * 255);
 }
 function createLighting(engine: EngineContext, { camera, uniforms, globals }: Resources) {
+  const common = uniforms.subarray(0, reportOffset + 4);
+  const levels = new Uint8Array(uniforms.buffer, common.byteLength);
   let lights = 0,
     fields = 0;
   function light(p: V, c: number, radius: number, brightness = 1) {
@@ -874,7 +879,11 @@ function createLighting(engine: EngineContext, { camera, uniforms, globals }: Re
     uniforms[sightlinesOffset + 1] = e.bloom ?? 1;
     uniforms[sightlinesOffset + 2] = e.weather?.wet ?? 0;
     uniforms[sightlinesOffset + 3] = e.weather?.gust ?? 0;
-    updateUniformBuffer(engine, globals, uniforms);
+    // The map shares the terrain pass and only uploads its grid during a report.
+    const density = e.density;
+    uniforms[reportOffset] = density ? 1 / density.cellSize : 0;
+    if (density) levels.set(density.levels);
+    updateUniformBuffer(engine, globals, density ? uniforms : common);
   }
   return {
     light,

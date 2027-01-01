@@ -1,5 +1,4 @@
 .worldPins .pin {
-  border: 0;
   background: none;
   backdrop-filter: none;
   box-shadow: none;
@@ -13,14 +12,13 @@
 }
 .worldPins .pin span {
   background: linear-gradient(145deg, #243951e3, #0d1727f0);
-  color: #fff3d4;
-  border: 1px solid #f5d399;
+  color: var(--paper);
   width: 100%;
   height: 100%;
   border-radius: 50%;
   box-shadow:
-    0 0 0 2px #151c2d75,
-    0 3px 12px #081632;
+    inset 0 2px 8px #fff3d42b,
+    0 3px 12px #081632c9;
   display: grid;
   place-items: center;
   transition:
@@ -28,12 +26,11 @@
     box-shadow 0.24s;
 }
 .worldPins .pin[aria-pressed='true'] span {
-  background: #ffdf9a;
+  background: var(--gold);
   color: #261c21;
   text-shadow: none;
   box-shadow:
-    0 0 0 2px #30201a,
-    0 0 0 3px #fff0c1,
+    0 2px 9px #30201aca,
     0 0 21px 5px #f7bd4b90;
   transform: scale(1.13);
 }
@@ -52,14 +49,14 @@
 .worldPins .pin b {
   position: absolute;
   top: 164%;
-  background: linear-gradient(90deg, #101a29de, #061320f2, #101a29de);
-  color: #fff1ca;
-  padding: 0.44rem 1.6rem;
-  border-block: 1px solid #e6ce93bb;
-  clip-path: polygon(0 50%, 0.75em 0, calc(100% - 0.75em) 0, 100% 50%, calc(100% - 0.75em) 100%, 0.75em 100%);
+  background: var(--pane);
+  backdrop-filter: var(--frost);
+  color: var(--paper);
+  padding: 0.42rem 1.1rem;
+  border-radius: 2rem;
   max-width: none;
   pointer-events: none;
-  box-shadow: 0 4px 11px #0308176b;
+  box-shadow: var(--glass-light);
   opacity: 0;
   transition:
     opacity 0.2s,

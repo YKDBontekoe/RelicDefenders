@@ -18,7 +18,7 @@
   gap: var(--space-3);
   min-height: 2.9rem;
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 .rankingPlace b,
 .rankingPlace time {
@@ -40,8 +40,8 @@
   color: var(--gold);
 }
 .rankingPlace.you {
-  background: linear-gradient(90deg, #dbb37638, transparent);
-  box-shadow: inset 2px 0 var(--gold);
+  background: var(--surface-active);
+  color: var(--gold);
 }
 .rankingScreen .buildBand .btn {
   flex: none;

@@ -44,9 +44,12 @@ async function effectSettings(page: Page) {
   assert.deepEqual(saved, [0, 11, 22, 33, 44]);
   for (const name of selectors) await field(page, name).fill('100');
   const still = field(page, 'Reduced motion');
+  const shake = field(page, 'Camera shake');
   await still.check();
   assert.ok(await page.locator('html.still').count());
+  assert.ok(await shake.isDisabled());
   await still.uncheck();
+  assert.ok(await shake.isEnabled());
 }
 
 await scenario('WebGPU edges', async (create, step) => {
@@ -77,8 +80,9 @@ await scenario('WebGPU edges', async (create, step) => {
   const observed = () => page.evaluate(() => (window as unknown as Evidence).gpuEvidence);
   await guest(page, 'Argent');
   await click(page, 'Play');
+  await click(page, 'World map');
   await click(page, 'Start mission');
-  await page.locator('.hud').waitFor();
+  await page.locator('.waveTitle').waitFor();
   const start = await observed();
   assert.ok(start.hdrSamples.includes(4));
   assert.ok(start.brushLevels.includes(9));
@@ -113,7 +117,7 @@ await scenario('WebGPU edges', async (create, step) => {
   }
   step('checking independent effects controls and switching quality in the same room');
   await effectSettings(page);
-  await click(page, 'Done');
+  await click(page, 'Back');
   await click(page, 'Resume');
   await page.locator('.hud').waitFor();
   await page.keyboard.press('Tab');

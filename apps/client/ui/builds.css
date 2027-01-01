@@ -1,6 +1,14 @@
 @import './builds/layout.css';
 @import './builds/inventory.css';
 
+@media (pointer: fine) and (min-width: 900px) and (min-height: 641px) {
+  .buildScreen:has(.galleryStage) {
+    background: linear-gradient(90deg, #040b18c9, transparent 40% 60%, #040b18c9);
+  }
+  .buildScreen .galleryStage > .panel {
+    background: var(--glass-fill);
+  }
+}
 .buildScreen .forgeMenu {
   gap: 0.4rem;
 }
@@ -8,7 +16,6 @@
   padding: 0.48rem;
 }
 .buildScreen .forgeAction {
-  border-top: 0;
   gap: 0.85rem;
 }
 .buildScreen .socketList {

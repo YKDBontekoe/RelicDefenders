@@ -57,10 +57,50 @@ type Fixture = typeof raid.prep;
 const show = (p: Page, fixture: Fixture, panel: 'play' | 'build' | 'settings' | 'cursed' = 'play') =>
   p.evaluate(([panel, data]) => window.hudChecks.show(panel, data), [panel, fixture] as const);
 
+async function controllerReset(p: Page) {
+  await p.getByRole('button', { name: 'Controller', exact: true }).click();
+  const layout = p.getByLabel('Button layout');
+  await layout.selectOption('PlayStation');
+  const vibration = p.getByLabel('Vibration', { exact: true });
+  await vibration.fill('63');
+  const button = p.getByLabel('Cross', { exact: true });
+  await button.selectOption('dodge');
+  await p.getByRole('button', { name: 'Reset bindings' }).click();
+  assert.equal(await layout.inputValue(), 'PlayStation');
+  assert.equal(await vibration.inputValue(), '63');
+  assert.equal(await button.inputValue(), 'jump');
+}
+async function localSaveStatus(p: Page) {
+  await p.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key !== 'rd.settings.2') return save.call(this, key, value);
+      Storage.prototype.setItem = save;
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    };
+  });
+  const captions = p.getByLabel('Captions', { exact: true });
+  await captions.click();
+  await p.getByText('Storage unavailable.', { exact: false }).waitFor();
+  await captions.click();
+  await p.getByText('Saved automatically on this device.').waitFor();
+}
+
 async function preferenceChecks(p: Page) {
   await show(p, raid.prep, 'settings');
+  const categories = p.getByRole('navigation', { name: 'Settings categories' });
+  assert.equal(await categories.getByRole('button').count(), 6);
+  assert.equal(await p.getByRole('button', { name: 'Back' }).count(), 1);
+  assert.equal(await p.getByRole('button', { name: /^(Done|Account|Field guide|Balances)$/ }).count(), 0);
+  await shot(p, 'settings-graphics');
+  const captions = p.getByLabel('Captions', { exact: true });
+  const audio = categories.getByRole('button', { name: 'Audio' });
+  await audio.click();
+  const enabled = await captions.isChecked();
+  await captions.setChecked(!enabled);
   const menu = p.getByRole('button', { name: 'Interface', exact: true });
   await menu.click();
+  assert.equal(await captions.count(), 0, 'Caption preferences belong to Audio only');
   const range = (name: string, value: string) => p.getByLabel(name, { exact: true }).fill(value);
   await range('HUD scale', '1.4');
   await p.getByLabel('HUD aspect ratio').selectOption({ label: 'Native' });
@@ -77,8 +117,28 @@ async function preferenceChecks(p: Page) {
   };
   await check({ hud: 1.4, hudAspect: 'Native', safeX: 9, safeY: 7, minimapLeft: true });
   await show(p, raid.prep, 'settings');
+  await audio.click();
+  assert.equal(await captions.isChecked(), !enabled);
+  await captions.setChecked(enabled);
+  await localSaveStatus(p);
+  await categories.getByRole('button', { name: 'Keyboard & mouse' }).click();
+  const find = p.getByRole('searchbox', { name: 'Find action' });
+  await find.fill('  inTERact ');
+  assert.equal(await p.locator('.bindingList button').count(), 1);
+  await find.fill('no matching action');
+  await p.getByText('No matching actions.', { exact: false }).waitFor();
+  await controllerReset(p);
   await menu.click();
   await p.getByRole('button', { name: 'Reset HUD' }).click();
+  await check(defaultHud);
+  const reset = p.getByRole('button', { name: 'Reset all' });
+  const confirmation = p.getByRole('dialog', { name: 'Reset settings?' });
+  await range('HUD scale', '1.3');
+  await reset.click();
+  await confirmation.getByText('Cancel', { exact: true }).click();
+  await check({ ...defaultHud, hud: 1.3 });
+  await reset.click();
+  await confirmation.getByRole('button', { name: 'Reset all' }).click();
   await check(defaultHud);
   await show(p, raid.prep);
   const heading = p.locator('.pickup h3');
@@ -108,6 +168,13 @@ function inspectHud() {
     Math.abs(root.height - height) > 0.1
   )
     failures.push('frame');
+  const dot = document.querySelector('.cross b')?.getBoundingClientRect();
+  if (
+    dot &&
+    (Math.abs(dot.left + dot.width / 2 - innerWidth / 2) > 1 ||
+      Math.abs(dot.top + dot.height / 2 - innerHeight / 2) > 1)
+  )
+    failures.push('reticle off center');
   const elements = [
     '.quick',
     '.statusLeft',
@@ -117,9 +184,11 @@ function inspectHud() {
     '.weaponHud',
     '.pickup',
     '.buildInfo',
+    '.interact',
     '.notices>div',
     '.notice',
-    '.cross',
+    // The reticle wrapper has zero size. Its lower arm is closest to the build prompt.
+    '.cross i:nth-child(3)',
   ];
   const rects: [string, Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>][] = [['minimap', mini]];
   for (const name of elements) {
@@ -309,6 +378,7 @@ const server = await createServer({
       '@babylonjs/lite',
       '@gltf-transform/core',
       'meshoptimizer/decoder',
+      'meshoptimizer/simplifier',
       'ktx-parse',
       'zod',
     ],
@@ -377,8 +447,12 @@ try {
       const controls = await hudControls(p, out, mobile);
       for (const [, check] of checks) await check(controls);
     } else if (process.argv.includes('--patches')) await checkPatchNotes(p, out, mobile);
-    else if (process.argv.includes('--labels')) await captureLabels(p, out, mobile);
-    else if (process.argv.includes('--floor')) await equipment(p, mobile);
+    else if (process.argv.includes('--labels')) {
+      await p.evaluate(() => window.hudChecks.missingPortraits());
+      await p.waitForLoadState('networkidle');
+      assert.deepEqual(await p.evaluate(() => window.hudChecks.missingPortraits()), []);
+      await captureLabels(p, out, mobile);
+    } else if (process.argv.includes('--floor')) await equipment(p, mobile);
     else if (process.argv.includes('--economy')) await economyScreens(p, out, process.argv.includes('--gpu'));
     else if (process.argv.includes('--equipment'))
       await checkEquipment(p, raid.prep, out, mobile, process.argv.includes('--gpu'));
@@ -386,7 +460,7 @@ try {
     else if (process.argv.includes('--results'))
       await checkResults(p, raid.postmatch, out, process.argv.includes('--gpu'));
     else if (process.argv.includes('--gpu')) await webgpu(p);
-    else if (mobile) await checkTouch(p, raid, out);
+    else if (mobile) await checkTouch(p, raid, castle.approach, out);
     else {
       await preferenceChecks(p);
       await matrix(p);

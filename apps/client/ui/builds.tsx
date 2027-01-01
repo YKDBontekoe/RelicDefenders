@@ -225,7 +225,10 @@ function Inspector({
 const InventoryTools = () => (
   <>
     <HeroChoice />
-    <Button onClick={() => openCores()}>Defense cores</Button>
+    <Button title="Defense cores" onClick={() => openCores()}>
+      <Gem />
+      Defense cores
+    </Button>
     <Training />
   </>
 );

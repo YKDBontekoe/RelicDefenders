@@ -15,7 +15,7 @@
 }
 .marketBanner {
   position: relative;
-  border: 1px solid var(--line);
+  border-radius: var(--radius);
   overflow: hidden;
   margin: -0.5rem -0.5rem 0.3rem;
   display: grid;
@@ -38,7 +38,7 @@
 }
 .marketTab {
   min-height: 3.5rem;
-  border-left: 3px solid transparent;
+  border-radius: var(--radius);
   padding: 0.7em 0.5em;
   color: var(--soft);
   justify-content: flex-start;
@@ -48,12 +48,11 @@
 }
 .marketTab:hover {
   color: var(--paper);
-  background: #d6dfff0c;
+  background: var(--surface-hover);
 }
 .marketTab[aria-pressed='true'] {
-  border-color: var(--gold);
   color: var(--gold);
-  background: linear-gradient(90deg, #d192411e, #eec5750a);
+  background: var(--surface-active);
 }
 .marketFoot {
   line-height: 1.75;
@@ -120,9 +119,8 @@
   grid-template-columns: repeat(auto-fill, minmax(min(14.5rem, 100%), 1fr));
 }
 .marketCard {
-  background: linear-gradient(110deg, #223050bd, #14213b88);
-  border: 1px solid #667d9a52;
-  border-radius: 4px;
+  background: var(--surface-control);
+  border-radius: var(--radius);
   min-height: 4.65rem;
   display: flex;
   align-items: center;
@@ -137,12 +135,11 @@
   min-height: 6rem;
 }
 .marketCard:hover {
-  border-color: #f7ce8578;
+  background: var(--surface-hover);
 }
 .marketCard[aria-pressed='true'] {
-  border-color: var(--brass);
-  background: linear-gradient(105deg, #61493980, #292848);
-  box-shadow: inset 3px 0 var(--gold);
+  background: var(--surface-active);
+  color: var(--gold);
 }
 .marketCard h3 {
   font-size: 1.14rem;
@@ -162,8 +159,7 @@
 }
 .marketGlyph {
   background: radial-gradient(ellipse at 30% 0%, #9375ace6, #422f68 56%, #150e2c);
-  border: 1px solid #bd8edfba;
-  border-radius: 5px;
+  border-radius: var(--radius);
   display: inline-grid;
   place-items: center;
   color: #e4c2ff;
@@ -177,17 +173,14 @@
 .marketGlyph.material {
   color: var(--paper);
   background: linear-gradient(145deg, #8e785b, #3e3024);
-  border-color: #e3c18ba8;
 }
 .marketGlyph.style12 {
   background: linear-gradient(145deg, #99412b, #451c11);
   color: #ffc585;
-  border-color: #e57865;
 }
 .marketGlyph.style14 {
   background: linear-gradient(145deg, #b99a45, #665121);
   color: #ffe598;
-  border-color: #e5ca65;
 }
 .marketSide > .btn {
   width: 100%;
@@ -199,18 +192,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.marketPortrait::before {
-  content: '';
-  position: absolute;
-  width: 7.85rem;
-  height: 7.85rem;
-  transform: rotate(45deg);
-  border: 1px solid #dfb36488;
-  box-shadow:
-    inset 0 0 0 5px #0f172b,
-    0 0 0 5px #181d36,
-    0 0 0 6px #a782545a;
 }
 .marketPortrait > * {
   position: relative;
@@ -254,8 +235,7 @@
   height: 11rem;
   gap: 0.16rem;
   padding: 0.3rem 0.6rem 0;
-  background: repeating-linear-gradient(#dfa96124 0 1px, transparent 1px 2.75rem);
-  border-bottom: 1px solid var(--line);
+  background: repeating-linear-gradient(transparent 0 2.75rem, #d2e3ff06 2.75rem 5.5rem);
 }
 .marketBars i {
   display: block;

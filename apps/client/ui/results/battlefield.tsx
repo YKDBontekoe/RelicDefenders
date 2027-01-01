@@ -6,9 +6,11 @@ import { layout } from '../../../../packages/content/layout';
 import { battlefield, defenses } from '../../../../packages/content';
 import { ModeId } from '../../../../packages/content/ids';
 import type { View } from '../../render/core/api';
+import { killDensity } from '../../render/world/killDensity';
 import { view } from '../../store';
 import { fmt, useScene } from '../common';
 import { Preview } from '../preview';
+import { HeatLegend, useHeatProbe } from './heat';
 import './battlefield.css';
 
 const home = { yaw: -0.235, pitch: 0.1, zoom: 1 };
@@ -85,18 +87,19 @@ function Legend({
   toggle,
   survival,
   final,
+  peak,
 }: {
   shown: typeof layers;
   toggle: (key: Layer) => void;
   survival: boolean;
   final: boolean;
+  peak: number;
 }) {
   const items = [
     ['gates', 'Gate', Diamond],
     ['routes', 'Routes', Route],
     ['hearts', 'Heartstone', Diamond],
     ['defenses', 'Defense', ChessRook],
-    ['heat', 'Kill density', null],
   ] as const;
   return (
     <div class="rdMapLegend" role="group" aria-label="Battlefield layers">
@@ -112,11 +115,11 @@ function Legend({
             aria-pressed={shown[key]}
             onClick={() => toggle(key)}
           >
-            {Icon && <Icon />} <span>{name}</span>
-            {!Icon && <i />}
+            <Icon /> <span>{name}</span>
           </button>
         );
       })}
+      <HeatLegend peak={peak} shown={shown.heat} toggle={() => toggle('heat')} />
     </div>
   );
 }
@@ -201,6 +204,8 @@ export function Battlefield({ s, player, kind }: BattlefieldProps) {
   const { seed } = s.config;
   const { map, state } = stage;
   const scene = useMemo(() => layout(map, seed, state, activity), [map, seed, state, activity]);
+  const density = useMemo(() => killDensity(stage.heat), [stage.heat]);
+  const probe = useHeatProbe(shown.heat && density.peak ? stage.heat : undefined);
   const towers = final && shown.defenses ? s.towers.filter((t) => !t.temporary) : [];
   const tower = towers.find((t) => t.id === selected);
   const coverage = tower
@@ -224,7 +229,7 @@ export function Battlefield({ s, player, kind }: BattlefieldProps) {
         liftStep: final ? s.liftStep : undefined,
         routes: shown.routes,
         hearts,
-        heat: shown.heat ? stage.heat : undefined,
+        heat: shown.heat ? density.levels : undefined,
         towers,
         coverage,
       },
@@ -237,8 +242,9 @@ export function Battlefield({ s, player, kind }: BattlefieldProps) {
   };
   return (
     <div class="rdFieldHolder">
-      <div class="rdMapViewport" {...camera.events}>
+      <div class="rdMapViewport" {...camera.events} {...probe.events}>
         <Preview />
+        {probe.readout}
         {scene.lanes.map((_, i) => (
           <button
             key={i}
@@ -300,7 +306,7 @@ export function Battlefield({ s, player, kind }: BattlefieldProps) {
           </div>
         )}
       </div>
-      <Legend shown={shown} final={final} survival={survival} toggle={toggle} />
+      <Legend shown={shown} final={final} survival={survival} toggle={toggle} peak={density.peak} />
     </div>
   );
 }

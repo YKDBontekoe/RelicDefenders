@@ -142,7 +142,13 @@ async function collectInBrowser(player: string) {
       (count) => Number(document.querySelector('.lootCount')?.textContent ?? 0) < count,
       before - i,
     );
-    await delay(110);
+    // Two presses need a released input in between. The next display frame
+    // can take longer than a fixed pause on a software adapter.
+    const collected = host.s!.tick;
+    await waitFor(
+      () => host.s!.tick > collected && host.s!.players.some((m) => m.id === player && m.held === 0),
+      'loot key release',
+    );
   }
   await page.keyboard.press('i');
   await button(page, 'Loot rules').waitFor();
@@ -211,7 +217,7 @@ try {
   const link = new URL(base);
   link.search = new URLSearchParams({ party: room, invite, realm: 'eternal' }).toString();
   await page.goto(link.href);
-  await button(page, 'Join party').click();
+  await button(page, 'Accept party invitation').click();
   await page.locator('.weaponHud').waitFor();
   await waitFor(() => lead.s!.players.length === 4, 'four active seats');
   const ours = lead.s!.players.find((p) => !allies.some((a) => a.profile.id === p.id))!;
@@ -330,7 +336,6 @@ try {
   await button(page, 'Return to camp').click();
   await page.locator('.campnav').waitFor();
   await page.reload();
-  await button(page, /^Continue/).click();
   await page.locator('.campnav').waitFor();
   await button(page, 'Run history').click();
   await page.locator('.rdRecord').first().waitFor();
@@ -353,6 +358,7 @@ try {
   if (campaign) {
     await button(page, 'Back').click();
     await button(page, 'Play').click();
+    await button(page, 'World map').click();
     await page.getByRole('heading', { name: 'Verdant Ruins' }).waitFor();
     await button(page, 'Previous map').click();
     await button(page, 'Boss hunt').click();

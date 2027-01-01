@@ -33,6 +33,8 @@ import {
   link,
   me,
   messages,
+  openCampaign,
+  openSettings,
   party,
   presence,
   previousRoom,
@@ -194,7 +196,7 @@ function ActiveParty() {
               </>
             )}
           </Button>
-          <Button onClick={() => go('settings')}>Audio settings</Button>
+          <Button onClick={() => openSettings('audio')}>Audio settings</Button>
           <small>{g.voice.length} voice participants</small>
           {g.voice.map((id) => (
             <b class={speaking.value.includes(id) ? 'aqua' : ''}>
@@ -205,7 +207,7 @@ function ActiveParty() {
       )}
       {open && tab !== 3 && (
         <div class="row">
-          <Button class="grow" onClick={() => go('world')}>
+          <Button class="grow" onClick={hq ? openCampaign : () => go('world')}>
             <Swords />
             Choose mission
           </Button>
@@ -255,16 +257,10 @@ function Lobby() {
             />
             <VisibilityPicker />
           </div>
-          <div class="grid">
-            <Button accent="gold" class="cta" onClick={() => go('world')}>
-              <Swords />
-              World map
-            </Button>
-            <Button class="cta" onClick={() => void headquarters()}>
-              <Castle />
-              Headquarters
-            </Button>
-          </div>
+          <Button accent="gold" class="cta" onClick={() => void headquarters()}>
+            <Castle />
+            Headquarters
+          </Button>
         </>
       )}
       <Rule />

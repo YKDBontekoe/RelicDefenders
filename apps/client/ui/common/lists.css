@@ -1,21 +1,18 @@
-.listrow[aria-pressed='true'],
-.selectable[aria-pressed='true'] {
-  border-color: #f6d3958a;
-  color: var(--gold);
-  background: linear-gradient(115deg, #dbb37638, #efcf9314);
-  box-shadow: inset 0 1px #fff1;
-}
 .listrow,
 .selectable {
-  border: 1px solid #ecf2ff1e;
-  background: #adcbf00a;
+  background: none;
   text-align: left;
   justify-content: flex-start;
   padding: var(--space-3);
   gap: var(--space-3);
-  border-radius: 2px;
+  border-radius: var(--radius);
 }
 .listrow:hover,
 .selectable:hover {
-  background: #abc1ed16;
+  background: var(--surface-hover);
+}
+.listrow[aria-pressed='true'],
+.selectable[aria-pressed='true'] {
+  color: var(--gold);
+  background: var(--surface-active);
 }

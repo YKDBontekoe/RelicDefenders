@@ -50,12 +50,10 @@
 .trailArrival strong:before,
 .trailArrival strong:after {
   content: '';
-  background: linear-gradient(to right, transparent, #ffda98);
-  height: 1px;
-  width: 2em;
-}
-.trailArrival strong:after {
-  transform: rotate(180deg);
+  clip-path: var(--star);
+  background: var(--gold);
+  width: 0.44em;
+  aspect-ratio: 1;
 }
 @keyframes landName {
   0% {
@@ -147,9 +145,7 @@
   color: #fff7e2;
   min-width: 1.72em;
   line-height: 1.55;
-  border: 1px solid #fff3cc8c;
-  box-shadow: none;
-  background: #07141e4d;
+  background: #14243ab5;
 }
 .trailExtras {
   font-size: 0.94em;
@@ -219,7 +215,9 @@
   gap: 2em;
   width: min(32em, 44%, 68vh);
   padding: 2em;
-  background: linear-gradient(95deg, #071524c9, #0c1d2df0);
+  background: var(--pane);
+  backdrop-filter: var(--frost);
+  border-radius: var(--radius);
   pointer-events: auto;
 }
 .fieldChart {
@@ -309,7 +307,6 @@
   flex: none;
   justify-content: space-between;
   text-align: left;
-  border-bottom: 1px solid #bba47154;
   padding-block: 0.48em;
 }
 .fieldLegend .scroll .row b {
@@ -460,7 +457,7 @@
   align-items: center;
   padding: 0.45em 0.7em;
   background: #061323ae;
-  border-block: 1px solid #f3d9ae75;
+  border-radius: var(--radius);
   top: var(--top);
 }
 [data-touch-ui] .hud:has(.fieldScene) .touchRadar span {

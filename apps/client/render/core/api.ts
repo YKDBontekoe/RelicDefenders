@@ -46,7 +46,8 @@ export interface Scout {
     zoom: number;
     routes: boolean;
     hearts: boolean;
-    heat?: number[];
+    /** One normalized byte per cell of the completed region's 16 × 16 grid. */
+    heat?: Uint8Array;
     towers: Snapshot['towers'];
     coverage: number[];
   };
@@ -212,6 +213,8 @@ export interface Renderer {
   project(x: number, y: number, z: number): Projection;
   /** Screen positions of world map nodes in index order. */
   worldPins(): Projection[];
+  /** Inspect a measured cell on the results table by screen point or grid index. */
+  reportSpot(target: number | { x: number; y: number }): { cell: number; x: number; y: number } | undefined;
   /** Screen positions of camp slots in deck order. */
   campPins(): Projection[];
   /** Projected scenery targets, empty during a transition or outside the menu. */

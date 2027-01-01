@@ -59,9 +59,7 @@
   }
   .worldPage .details {
     margin: 2vh 6vw 2vh 0;
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: 2px;
+    border-radius: 1rem;
   }
   .worldPage .centerTrack {
     margin-left: 0;
@@ -81,8 +79,7 @@
   width: min(13rem, 42vw);
   min-height: 38px;
   color: var(--paper);
-  background-color: #111f31e8;
-  border: 1px solid #dcb87585;
+  background: var(--surface-control);
   font: 550 var(--text-body) var(--cond);
   cursor: pointer;
 }
@@ -94,13 +91,14 @@
   min-height: 38px;
   pointer-events: auto;
   color: var(--gold);
-  border: 1px solid #dcb87552;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #fbd68b17, #81552f0b);
+  border-radius: var(--radius);
 }
-.mapControls .scoutToggle:is(:hover, :focus-visible, [aria-pressed='true']) {
-  border-color: #ebc0739c;
-  background: #dca95e25;
+.mapControls .scoutToggle:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+}
+.mapControls .scoutToggle[aria-pressed='true'] {
+  background: var(--surface-active);
+  color: var(--paper);
 }
 .mapControls .scoutToggle svg {
   width: 1.16em;
@@ -127,14 +125,13 @@
   text-shadow: none;
 }
 .scouting .worldPins .pin span {
-  border-color: #ffc199;
   background: radial-gradient(ellipse at 60% 10%, #933f39, #351a2b 82%);
-  color: #fff1d2;
+  color: var(--paper);
   font: 570 0.87rem var(--cond);
 }
 .scouting .worldPins .pin[aria-pressed='true'] span {
   color: #35221a;
-  background: #ffe0a2;
+  background: var(--gold);
 }
 .scouting .worldPins .pin[aria-pressed='true']:before {
   inset: -25%;
@@ -145,11 +142,9 @@
 .scoutLine {
   display: flex;
   gap: 0.55rem;
-  padding: 0.29rem var(--padX);
+  padding: 0.29rem 0;
   align-items: center;
   flex: none;
-  background: linear-gradient(90deg, #12273c, #111c2c);
-  border-block: 1px solid #eac57c38;
   color: var(--gold);
 }
 .scoutLine svg {
@@ -158,11 +153,10 @@
 }
 .scoutLine select {
   font: 540 var(--text-body) var(--cond);
-  background: #0d1d2a;
+  background: var(--surface-control);
   color: var(--gold);
   min-height: 2.375rem;
   max-width: 50%;
-  border-color: #cda55562;
 }
 .scoutLine small {
   line-height: 1.16;
@@ -203,24 +197,23 @@
   padding-top: 0.35rem;
 }
 .scoutLevers small {
-  color: var(--text-soft, #bcccd6);
+  color: var(--soft);
   margin-right: auto;
 }
 .scoutLevers button {
   font: 540 var(--text-body) var(--cond);
-  border: 1px solid #deb97066;
-  color: #ffd390;
-  background: #e7bc5510;
+  border-radius: var(--radius);
+  color: var(--gold);
+  background: var(--surface-control);
   padding: 0.36rem 0.62rem;
   min-height: 34px;
 }
-.scoutLevers button[aria-pressed='true'] {
-  border-color: #e7a6ff66;
-  color: #efcefc;
-  background: #9e3bff10;
-}
 .scoutLevers button:hover {
-  border-color: currentColor;
+  background: var(--surface-hover);
+}
+.scoutLevers button[aria-pressed='true'] {
+  color: #efcefc;
+  background: #a06deb36;
 }
 
 .campaignCount,
@@ -237,12 +230,10 @@
 .worldPins .pin[data-chapter='locked']:not([aria-pressed='true']) span {
   background: linear-gradient(145deg, #293448eb, #0e1321f5);
   color: #b5c3d6;
-  border-color: #aebbdc91;
 }
 .worldPins .pin[data-chapter='cleared']:not([aria-pressed='true']) span {
-  color: #a0f4e3;
+  color: var(--arc);
   background: #103c40e8;
-  border-color: #83dacc;
 }
 .worldPins .pin[data-chapter] span svg {
   width: 53%;

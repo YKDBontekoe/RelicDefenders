@@ -64,7 +64,7 @@ async function usable(p: Page, margins: Insets) {
       report.push('canvas');
     if (canvas.width * canvas.height > 2103000) report.push('pixel budget');
     for (const element of document.querySelectorAll<HTMLElement>(
-      '.hud [data-touch],.hud .tray .slot,.hud .ready',
+      '.hud [data-touch],.hud .tray .slot,.hud .ready,.hud .roomLink',
     )) {
       const r = element.getBoundingClientRect();
       if (!r.width || !r.height || getComputedStyle(element).visibility === 'hidden') continue;
@@ -169,7 +169,7 @@ await scenario('Mobile', async (create, step) => {
   await p.locator('.gearRack').waitFor({ state: 'attached' });
   await tap('Back');
   step('checking the portrait controls after Headquarters finishes loading');
-  await tap('Headquarters');
+  await tap('Play');
   await arrival('plaza', portrait);
 
   step('checking notches, both orientations, quick actions and touch cancellation');
@@ -192,7 +192,7 @@ await scenario('Mobile', async (create, step) => {
   await usable(p, tablet);
   await shot('tablet');
 
-  step('opening Indoor siege at the throne without tapping through to Propose mission');
+  step('opening Indoor siege at the throne without tapping through to Start mission');
   const flush = { top: 0, bottom: 0, left: 0, right: 0 };
   await rotate({ width: 320, height: 568 }, flush);
   await usable(p, flush);
@@ -201,7 +201,7 @@ await scenario('Mobile', async (create, step) => {
   await throneRoom.waitFor();
   assert.equal(await throneRoom.inputValue(), '0');
   await throneRoom.selectOption('2');
-  await button(p, 'Propose mission').waitFor();
+  await button(p, 'Start mission').waitFor();
   await tap('Choose activity');
   await tap('Campaign');
   await tap('Back');
@@ -214,6 +214,9 @@ await scenario('Mobile', async (create, step) => {
 
   step('choosing a mission and placing a tower on the tactical map');
   await tap('Play');
+  await button(p, 'World map').waitFor();
+  await p.locator('.scrim.busy:visible').first().waitFor({ state: 'hidden' });
+  await tap('World map');
   await shot('world');
   await tap('Scout map');
   const gate = p.getByLabel('Trace gate');
@@ -408,7 +411,7 @@ await scenario('Mobile', async (create, step) => {
   await rotate({ width: 1280, height: 720 }, { top: 0, left: 0, right: 0, bottom: 0 });
   await button(p, 'Settings').click();
   await p.locator('html:not([data-touch-ui])').waitFor();
-  await tap('Done');
+  await tap('Back');
   await p.locator('html[data-touch-ui]').waitFor();
   await p.locator('.campnav').waitFor();
 });

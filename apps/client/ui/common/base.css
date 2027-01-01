@@ -100,19 +100,19 @@ input,
 select,
 textarea {
   min-width: 0;
-  background: #030e1c61;
+  background: #030c1a70;
   padding: 0.65em 0.88em;
-  border: 1px solid #cad7e036;
-  border-bottom-color: #cfdeed64;
-  border-radius: 2px;
+  border: none;
+  border-radius: var(--radius);
 }
 select option {
   background: #0e1926;
 }
 select:hover,
-input:hover,
+input[type='search']:hover,
+input[type='text']:hover,
 textarea:hover {
-  border-bottom-color: #f1ce86b5;
+  background-color: #182b4299;
 }
 select {
   max-width: 100%;
@@ -190,9 +190,8 @@ small,
   line-height: 1.3;
 }
 hr {
-  height: 1px;
+  height: 0.18rem;
   border: 0;
-  background: var(--line);
   margin: 0.3rem 0;
   width: 100%;
   flex: none;
@@ -203,11 +202,9 @@ kbd {
   align-items: center;
   justify-content: center;
   min-width: 1.45em;
-  padding: 1px 0.36em;
-  background: #1b26379e;
+  padding: 0.15em 0.42em;
+  background: #304158a6;
   color: #fff4db;
-  border: 1px solid #c9d6eb62;
-  border-bottom-width: 2px;
   border-radius: 4px;
   text-transform: uppercase;
   white-space: nowrap;

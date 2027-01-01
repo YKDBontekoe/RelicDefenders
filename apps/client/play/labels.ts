@@ -545,8 +545,7 @@ function drawSignalsAndObjectives(
     if (mid == null) continue;
     stamp(ctx, sprite, a.x, mid);
     const { meter } = sprite;
-    if (meter)
-      gauge(ctx, a.x + meter.x, mid + meter.y, meter.width, meter.height, o.hp / o.maxHp, tint, '#00000000');
+    if (meter) gauge(ctx, a.x + meter.x, mid + meter.y, meter.width, meter.height, o.hp / o.maxHp, tint);
   }
 }
 function drawCastleName(p: Player, point: Project, map: boolean, unit: number) {

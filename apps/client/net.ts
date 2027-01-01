@@ -1,6 +1,7 @@
 import { unpackPrivate, type PrivateFrame } from '../../packages/contracts/private';
 import { telemetry } from './telemetry';
 import { ServiceError } from './serviceError';
+import { rememberRealm } from './preferences';
 import { ModeId, RegionId } from '../../packages/content/ids';
 import { isParty, isChat, isWeaponHits, isFrontierReceipt } from './validate';
 import { countdown } from './maintenance';
@@ -311,7 +312,10 @@ async function connect(admission: Partial<Admission>, key: number) {
   client.send('resync');
   connected.value = true;
   status.value = '';
-  if (invitation().room) history.replaceState(null, '', '/');
+  if (invitation().room) {
+    rememberRealm(realm.peek());
+    history.replaceState(null, '', '/');
+  }
 }
 async function restore(roomId: string, key: number) {
   if (reconnecting) return;

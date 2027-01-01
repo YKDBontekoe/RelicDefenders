@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   initializeCollection,
   lastMission,
+  preferredRealm,
+  rememberRealm,
   rememberMission,
   markDiscovery,
   readPreference,
@@ -24,6 +26,8 @@ void test('blocked browser storage retains unseen discoveries and inventory choi
     else Reflect.deleteProperty(globalThis, 'localStorage');
   });
   const { p } = fixture();
+  assert.equal(preferredRealm(), 'eternal');
+  assert.doesNotThrow(() => rememberRealm('seasonal'));
   p.collection = ['Weapons-1'];
   initializeCollection(p);
   p.collection.push('Weapons-2', 'Weapons-3');
@@ -52,6 +56,9 @@ void test('the last mission belongs to one player and realm, and unusable record
   });
   const { p } = fixture();
   assert.equal(lastMission(p), undefined);
+  rememberRealm('seasonal');
+  assert.equal(saved.get('rd.realm'), 'seasonal');
+  assert.equal(preferredRealm(), 'seasonal');
   const run = { mode: 4, map: 3, difficulty: 2, modifiers: [1, 3] };
   rememberMission(p, { ...run, scaling: 'sync' });
   assert.deepEqual(lastMission(p), run);
@@ -64,5 +71,6 @@ void test('the last mission belongs to one player and realm, and unusable record
   rememberMission(p, { ...run, modifiers: [99] });
   assert.equal(lastMission(p), undefined);
   for (const key of saved.keys()) saved.set(key, '"broken"');
+  assert.equal(preferredRealm(), 'eternal');
   assert.equal(lastMission(p), undefined);
 });

@@ -3,7 +3,6 @@
   align-items: center;
   gap: 0.57em;
   padding-top: 0.5em;
-  border-top: 1px solid var(--line);
 }
 .moveArt {
   position: relative;
@@ -13,13 +12,12 @@
   width: 2.95em;
   aspect-ratio: 1;
   overflow: hidden;
-  border: 1px solid #f6d69d8c;
-  border-radius: 1px;
+  border-radius: var(--radius);
 }
-.moveArt .art {
+.hud .moveArt .art {
   width: 100%;
   height: 100%;
-  border: 0;
+  border-radius: inherit;
 }
 .moveArt i {
   position: absolute;
@@ -28,7 +26,7 @@
 }
 .moveArt .cooling {
   background: #041023a6;
-  border-top: 1px solid #facc92;
+  border-top: 2px solid var(--brass);
 }
 .moveArt .charging {
   background: #ffd98a73;
@@ -62,11 +60,15 @@
 :is(.move, .moveTouch).resting .art {
   filter: grayscale(0.45) brightness(0.6);
 }
-:is(.move, .moveTouch):is(.again, .full) .moveArt {
-  border-color: #fff3bd;
-  box-shadow:
-    0 0 0 1px #fff3bd,
-    0 0 16px #fcb048bd;
+.move:is(.again, .full) .moveArt {
+  box-shadow: 0 0 1em #fcb048c9;
+}
+:is(.move, .moveTouch):is(.again, .full) .moveArt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--gold);
 }
 .move.again small {
   color: var(--gold);

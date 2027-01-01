@@ -21,12 +21,9 @@
   inset: 0 0 auto;
   height: 5.7vh;
   background: #050914;
-  border-bottom: 1px solid #d6bd8733;
 }
 .conversation:after {
   inset: auto 0 0;
-  border-bottom: none;
-  border-top: 1px solid #d6bd8733;
 }
 .speech {
   position: relative;
@@ -58,11 +55,12 @@
   text-transform: uppercase;
   color: #e5c494;
 }
-.speakerTitle > span:after {
+.speakerTitle > span:before {
   content: '';
-  height: 1px;
-  flex: 1;
-  background: linear-gradient(90deg, #f9db9dba, transparent);
+  width: 1.2em;
+  aspect-ratio: 1;
+  clip-path: var(--star);
+  background: var(--gold);
 }
 .speakerTitle h1 {
   font: 500 clamp(38px, 4vw, 86px)/1.07 var(--serif);
@@ -102,7 +100,7 @@
   text-shadow: 0 1px 5px var(--black);
   font-weight: 510;
   padding: 0.76rem 1.3rem;
-  border-block: 1px solid transparent;
+  border-radius: var(--radius);
 }
 .answers button span {
   flex: 1;
@@ -113,8 +111,7 @@
 .answers .serviceChoice {
   color: var(--gold);
   font: 500 1.76rem/1.22 var(--serif);
-  border-image: linear-gradient(90deg, #e1bc7699, transparent) 1;
-  background: linear-gradient(90deg, #cb9e5326, transparent);
+  background: var(--surface-active);
   margin-bottom: 0.55rem;
 }
 .answers button:focus-visible,
@@ -124,15 +121,13 @@
   background: linear-gradient(90deg, #f4c76930, transparent);
 }
 .answers button:focus-visible {
-  outline: none;
-  box-shadow: inset 2px 0 #f4cb85;
+  outline-color: var(--gold);
 }
 .answers .serviceChoice svg {
   width: 1.5rem;
   height: 1.5rem;
 }
 .answers .goodbye {
-  border-top-color: var(--line);
   margin-top: 0.62rem;
   color: #c3cbd7;
 }
@@ -146,11 +141,10 @@
   font: 500 2.45rem var(--serif);
 }
 .meet {
-  background: linear-gradient(110deg, #0b1528c7, #142237a8);
+  background: var(--pane);
   color: #ffebc1;
   display: flex;
   gap: 0.93em;
-  border: 1px solid #dbc39369;
   padding: 0.74em 1.26em 0.85em;
   border-radius: 0.68em;
   backdrop-filter: var(--frost);
@@ -249,13 +243,22 @@
   padding: 0.66em 0.91em;
   position: relative;
   backdrop-filter: var(--frost);
-  background: linear-gradient(108deg, #0d1828ae, #0d182859);
-  border-block: 1px solid #e6d3ad60;
-  box-shadow: inset 2px 0 #f6db9c;
+  background: linear-gradient(108deg, #0d1828ba, #0d182886);
+  border-radius: 0.62em;
+  box-shadow: var(--glass-light);
+}
+.roomLink:is(:hover, :focus-visible) {
+  color: var(--gold);
 }
 .roomLink svg,
 .lookHint svg {
   color: var(--gold);
+}
+.residence .missionLink {
+  gap: 0.65em;
+  margin-bottom: 0.4em;
+  color: var(--gold);
+  background: linear-gradient(108deg, #5e4023e6, #261e18b0);
 }
 .guests {
   display: flex;
@@ -292,10 +295,7 @@
 .courtyardControls kbd {
   font-size: 0.91em;
   padding: 0.12em 0.49em;
-  border-color: #fcf1d59e;
-  border-bottom-width: 1px;
-  border-radius: 3px;
-  background: #0e17286b;
+  background: #14243ab5;
 }
 .lookHint {
   right: calc(var(--space) * 2);
@@ -313,10 +313,8 @@
 }
 .exploring .interact {
   bottom: 15%;
-  border-radius: 0.1em;
+  border-radius: var(--radius);
   box-shadow: var(--shine);
-  border-inline: 0;
-  border-block: 1px solid #ffe4ab9e;
 }
 .exploring .meet {
   padding: 1.1em 2.3em;
@@ -327,9 +325,8 @@
   font-size: 1.2em;
   min-width: 2em;
   aspect-ratio: 1;
-  border: 1px solid #eacc8b;
-  border-radius: 2px;
-  background: #ddc68821;
+  border-radius: 0.36em;
+  background: var(--surface-active);
 }
 .exploring .meet span {
   font-size: 1.5em;
@@ -352,15 +349,13 @@
 .residentPin span:not(.art) {
   background: linear-gradient(90deg, #050e1d96, #0b1325df, #050e1d96);
   padding: 0.25em 0.6em;
-  border-block: 1px solid #efcc8850;
+  border-radius: 0.5em;
   white-space: nowrap;
   box-shadow: 0 1px 8px #0f17265c;
 }
 .residentPin .art {
   width: clamp(29px, 5.75vh, 86px);
-  border: 1px solid #f6d29a;
   border-radius: 50%;
-  outline: 1px solid #04101daa;
   box-shadow: 0 4px 11px #050a17ad;
 }
 .residentPin:is(:hover, :focus-visible) .art {
@@ -385,7 +380,6 @@
 }
 .quickVisits .art {
   width: 2.72em;
-  border: 1px solid #efcf964a;
   border-radius: 50%;
 }
 .quickVisits b {

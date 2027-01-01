@@ -11,13 +11,15 @@
 }
 .rdValues > div {
   padding: 0.63rem 0 0.54rem;
-  border-top: 1px solid var(--line);
 }
 .rdValues b {
-  font: 600 1.56rem/1.26 var(--cond);
+  display: block;
+  font: 610 1.5rem/1.3 var(--cond);
+  color: var(--paper);
 }
 .rdValues small {
-  font-size: 0.96rem;
+  font-size: var(--text-small);
+  color: var(--soft);
 }
 .rdReport .rdEmpty,
 .rdHistory .rdEmpty {
@@ -51,7 +53,6 @@
 .rdHealth {
   padding-block: 0.94rem;
   gap: 1.12rem;
-  border-bottom: 1px solid var(--line);
   font-weight: 600;
 }
 .rdHealth > div {
@@ -61,11 +62,12 @@
 .rdHealth > div:not(:empty) {
   flex-basis: 18rem;
   padding-right: 1.12rem;
-  border-right: 1px solid var(--line);
 }
 .rdHealth .bar {
   height: 0.54rem;
   background: #29455a;
+  border: none;
+  border-radius: 1em;
 }
 .rdHealth .row {
   white-space: nowrap;
@@ -75,8 +77,9 @@
   padding-block: 0.76rem 0.4rem;
 }
 .rdStatTitle h2,
-.rdStats .rdTimeline h3 {
-  font: 560 1.74rem/1.05 var(--serif);
+.rdTimeline h3 {
+  font: 540 1.74rem/1.05 var(--serif);
+  color: var(--paper);
 }
 .rdStatTitle button {
   color: var(--brass);
@@ -106,7 +109,9 @@
 .rdTable th,
 .rdTable td {
   padding: 0 0.44em;
-  border-bottom: 1px solid var(--line);
+}
+.rdTable tbody tr:nth-child(even) {
+  background-color: #e3f2ff06;
 }
 .rdTable td {
   white-space: nowrap;
@@ -116,7 +121,6 @@
   height: 2.4em;
   font-size: 0.9em;
   font-weight: 600;
-  border-color: #b7cde95c;
 }
 .rdTable thead th[aria-sort],
 .rdTable thead button:hover {
@@ -138,8 +142,7 @@
   justify-content: flex-start;
 }
 .rdTable tr:has(.rdChoose[aria-pressed='true']) {
-  background: linear-gradient(90deg, #1d5e538c, #16433e7d);
-  box-shadow: inset 3px 0 var(--arc);
+  background: linear-gradient(90deg, #1d665b94, #16433e5e);
 }
 .rdTable tr:has(button.rdChoose):hover {
   background-color: #86c3ff15;
@@ -155,6 +158,8 @@
 }
 .rdChoose .art {
   width: 2.1em;
+  border: 0;
+  border-radius: 0.42rem;
 }
 .rdChoose .truncate {
   max-width: 9em;
@@ -180,8 +185,16 @@ button.rdChoose:active:not(:disabled) {
 }
 .rdDetailStats {
   padding-block: 0.75rem;
-  border-bottom: 1px solid var(--line);
-  gap: 0.46rem;
+  gap: 0.52rem;
+  background: radial-gradient(ellipse at 10% 12%, #62928c0a, transparent 68%);
+}
+.rdDetailStats > .row:first-child h3 {
+  font: 540 1.42rem/1.1 var(--serif);
+  color: var(--paper);
+}
+.rdDetailStats > .row:first-child span {
+  color: var(--gold);
+  font-size: var(--text-label);
 }
 .rdDetailStats .rdValues b {
   font-size: 1.13rem;
@@ -196,11 +209,19 @@ button.rdChoose:active:not(:disabled) {
 .rdComparePlayer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 2fr 7em;
-  padding: 0.16rem;
+  gap: 0.65rem;
+  padding: 0.22rem 0.46rem;
   text-align: right;
+  border-radius: var(--radius);
 }
 .rdComparePlayer span:first-child {
   text-align: left;
+}
+.rdComparePlayer:hover {
+  background: var(--surface-hover);
+}
+.rdComparePlayer .bar i {
+  border-radius: inherit;
 }
 .rdComparePlayer[aria-pressed='true'] {
   color: var(--gold);
@@ -226,8 +247,9 @@ button.rdChoose:active:not(:disabled) {
 }
 .rdLegend span::before {
   content: '';
-  width: 0.86em;
-  height: 0.86em;
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
   background: var(--arc);
 }
 .rdLegend span:last-child::before {
@@ -261,11 +283,10 @@ button.rdChoose:active:not(:disabled) {
 }
 .rdChart {
   display: flex;
-  gap: 1px;
+  gap: clamp(1px, 0.13vw, 3px);
   position: relative;
   min-width: 0;
-  background: repeating-linear-gradient(#7085b345 0 1px, transparent 1px 25%);
-  border-bottom: 1px solid #8a9cbc6b;
+  background: repeating-linear-gradient(transparent, #dcefff07 25%);
 }
 .rdChart > div {
   flex: 1;
@@ -275,14 +296,22 @@ button.rdChoose:active:not(:disabled) {
 .rdChart i,
 .rdChart b {
   display: block;
-  background: linear-gradient(#85f7df, #28b6b3);
+  border-radius: 0.22rem 0.22rem 0 0;
+  background: linear-gradient(var(--arc), #238c95b5);
 }
 .rdChart b {
-  background: linear-gradient(#ffde90, #eab256);
+  background: linear-gradient(var(--gold), #d1994ec2);
+}
+/* A short run has only a few ten-second intervals. Keep the hover
+   targets full width while giving the individual columns room to breathe. */
+.rdChart:not(:has(> div:nth-child(11))) :is(i, b) {
+  align-self: center;
+  width: min(72%, 8rem);
+  border-radius: 0.45rem 0.45rem 0 0;
 }
 .rdChart > div.focused {
-  filter: brightness(1.35);
-  background: #d2f3ff22;
+  filter: brightness(1.24);
+  background: linear-gradient(var(--surface-hover), transparent);
 }
 .rdChart input {
   position: absolute;
@@ -295,6 +324,7 @@ button.rdChoose:active:not(:disabled) {
 }
 .rdChart:focus-within {
   outline: 2px solid var(--arc);
+  outline-offset: 0.2rem;
 }
 .rdChart > div.rdChartEmpty {
   position: absolute;

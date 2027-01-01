@@ -6,6 +6,8 @@ The red gates are where enemies enter. The Heartstones are what you defend. Losi
 
 ![An Engineer and companion by the campfire](images/hearth.jpg)
 
+At camp, select the coin icon for **Balances**. On desktop, hover over **Daily challenges** or focus it with the keyboard to check progress. Select it to open **Challenges**. Pin a challenge there to keep its progress visible at camp.
+
 ## Your first defense
 
 Open [the public game](https://relicdefenders.ykdbonte.dev) or your host's HTTPS address in a browser with WebGPU and hardware acceleration. On a phone or tablet, see [touch controls](#touch-controls). If you're running the [local game](../README.md#local-game), open [localhost on port 4210](http://localhost:4210) on the same computer.
@@ -14,8 +16,8 @@ Start immediately as a guest or choose **Create account**. You can [keep your gu
 
 **What’s new** opens once at camp when an update has new patch notes. Your account remembers the update across devices and realms. To open the notes again, select the version on the title screen or **Settings → Patch notes**. Choose **Copy version** to include the build number and short commit ID in a bug report.
 
-1. Choose **Play as guest** or sign in if offered. Compare the six starting classes. Use **Portrait** and **Full body** to check your hero's appearance, then select **Enter camp**. The Engineer starts with an assault rifle, a shotgun and a turret that can hit flying enemies. On a guest-only server, keep using the same browser profile. If the host offers account linking, [link your save](#keeping-your-save) before signing out or clearing browser data.
-2. Select **Play** and choose **Campaign**. Use **Find map** to pick **Emberfall Keep**. Set the difficulty to **Normal**, leave **Modifiers** empty and choose **Start mission**. The first preparation has no time limit.
+1. Choose **Play as guest** or sign in if offered. If you’re already signed in, you go straight to camp or hero creation. Compare the six starting classes. Use **Portrait** and **Full body** to check your hero's appearance, then select **Enter camp**. The Engineer starts with an assault rifle, a shotgun and a turret that can hit flying enemies. On a guest-only server, keep using the same browser profile. If the host offers account linking, [link your save](#keeping-your-save) before signing out or clearing browser data.
+2. Select **Play** to enter Headquarters. Choose **World map** in the courtyard, then **Campaign**. Use **Find map** to pick **Emberfall Keep**. Set the difficulty to **Normal**, leave **Modifiers** empty and choose **Start mission**. The first preparation has no time limit.
 3. Press **Tab**. Follow the dotted routes from all three gates to the Heartstone. Select **Remote build**. As the Engineer, choose **1** for a **Bolt turret**. Place one beside a bend, then check **Range** to see how much of the approach it covers. Cover each route before doubling up.
 4. Close the map and press **Enter** when ready. Click in the world to aim. Hold the left mouse button to fire, try the right button for a different attack and use your abilities to break up groups. Watch for enemies slipping past the towers.
 5. After each wave, take as long as you like to repair, upgrade and reposition before anyone readies up. Open the map and check **Kills**. A quiet turret may be more useful at the next junction. On wave five, flank the Cinder Marshal's shield and finish the remaining enemies to earn the victory chest.
@@ -170,7 +172,7 @@ Press a button with the game in focus. Choose **Auto**, **Xbox** or **PlayStatio
 
 **Start the Campaign at Emberfall Keep.** Win a Campaign chapter on any difficulty to open the next one and make the region you just defended available in the other modes. A loss, checkpoint, early extraction or victory outside Campaign doesn't count. The victory screen offers **Next chapter** when there is another chapter to play.
 
-- **Replay your last setup.** On the **Play** screen, **Last mission** restores the mode, map, difficulty and modifiers you launched most recently on this device.
+- **Replay your last setup.** On the **World map**, **Last mission** restores the mode, map, difficulty and modifiers you launched most recently on this device.
 - **Check the gates on the world map.** The Campaign counter tracks your victories out of ten. A check marks a clear and a lock shows an unmet requirement. Select a locked activity for the reason, then use **Go to Campaign**. You can scout any region before unlocking it.
 - **Play together.** Everyone must be eligible for the selected chapter. Outdoor activities beyond Campaign require everyone to have won that map in Campaign. New parties can play all four [indoor maps](#indoor-siege) together immediately. To help a new player, replay their next Campaign chapter with them. Both players get credit if they finish. An invite never skips a lock.
 - **Choose a route.** Expedition and Raid visit three distinct regions. Your group needs at least three Campaign clears in common. Every destination comes from that shared pool. With one region left, the risk and reward can differ even when the destination is the same. An Expedition also lets you pick the [stops along the way](#expedition-routes). A Daily challenge follows its featured activity and region.
@@ -205,7 +207,7 @@ The briefing also shows the starting HP of each Heartstone. On **Hard** each sto
 
 ### Indoor siege
 
-Choose **Play → Indoor siege** at camp. On a small screen, use **Choose activity** first. The roof lifts away in the preview so you can trace the gates. Change the **Indoor map** or use the arrows. Start alone or bring up to three friends. All four sites are open from your first visit. You can also search for a room by name in **Find map** or open it from its region or boss in the **Codex**.
+Choose **Play → World map → Indoor siege** at camp. On a small screen, use **Choose activity** first. The roof lifts away in the preview so you can trace the gates. Change the **Indoor map** or use the arrows. Start alone or bring up to three friends. All four sites are open from your first visit. You can also search for a room by name in **Find map** or open it from its region or boss in the **Codex**.
 
 ![Crown Hall in Indoor siege with three routes, the west aisle switch and the mission selector](images/crown-hall.jpg)
 
@@ -357,8 +359,8 @@ For a specific upgrade, choose **Loot → Target equipment** on the world map. T
 
 Get everyone on the same server and in the same [realm](#keeping-your-save). Open **Party & friends** in camp, or press **P** and choose **Browse** in the castle. Search by party or leader and narrow the list by activity, map, difficulty and free seats. **Refresh parties** updates the list immediately. The connection time in milliseconds applies to every party on this server.
 
-1. **Host a party.** Give the group an optional name. **Public** lets everyone find and join it. **Friends only** limits discovery and direct joins to the leader's friends. **Private** hides the group and requires an invitation. The leader can change the name or visibility under **Members** at any time. Current members stay in the group. Headquarters can hold eight players.
-2. **Share the link.** In any visibility mode, press **P** and choose **Copy party link**. Share it privately. Current links let guests request a seat even in friends-only and private parties. The usual realm, Campaign, block and capacity checks apply. Links change every 30 minutes and when leadership changes. A localhost link works on the same computer. Use a separate browser profile for the second player.
+1. **Host a party.** Give the group an optional name, set its visibility and choose **Headquarters**. **Public** lets everyone find and join it. **Friends only** limits discovery and direct joins to the leader's friends. **Private** hides the group and requires an invitation. The leader can change the name or visibility under **Members** at any time. Current members stay in the group. Headquarters can hold eight players.
+2. **Share the link.** In any visibility mode, press **P** and choose **Copy party link**. Share it privately. Signed-in players with a hero can **Accept party invitation** at camp. Players creating their first hero can select **Join party**. Current links let guests request a seat even in friends-only and private parties. The usual realm, Campaign, block and capacity checks apply. Links change every 30 minutes and when leadership changes. A localhost link works on the same computer. Use a separate browser profile for the second player.
 3. **Add a friend.** Ask for their friend code and enter it under **Friends → Add friend**. The recipient accepts under **Requests**. From **Friends**, use **Message**, **Invite** or **Trade**. You can inspect another player's heroes and equipped gear or join a friend's listed party directly.
 4. **Travel together.** Choose a destination and select **Propose mission**. Everyone must **Accept** to travel. The leader controls **Hero scaling**. **Unrestricted** uses full builds, **Synchronized** scales core stats to the encounter while keeping unique effects, and **Mentor** scales higher-level heroes down.
 
@@ -376,6 +378,8 @@ After the final wave, **Ready to Finish** uses the same votes and countdown. You
 
 Drag the battlefield to orbit, scroll or pinch to zoom, and use the legend to switch layers on and off. Select a gate to trace its route. Select a defense type to see its surviving towers’ coverage, or a tower on the map for individual results. Earlier regions retain their terrain and kill density. On smaller screens, switch between **Map** and **Party**.
 
+**Kill density** shows where enemies fell. Violet marks a single kill. When an area has several kills, the colors run up to gold for the busiest area in that region. Hover over a glow or tap it for the exact count. With a keyboard, Tab to **Inspect kill density** and use the arrow keys to visit each area, starting with the busiest.
+
 **XP & Loot** shows your private gains. Check hero levels, weapon and defense proficiency, companions, runes and mastery on **Experience**. In **Loot**, choose a kept item to see how replacing equipped gear would change your build. **Salvaged** lists automatic salvage and its returns. **Materials** includes new runes and eggs. On long runs, a partial label means the report includes only recent drops and automatic salvage. It excludes unrelated transactions such as salvaging old gear. If the starting profile is unavailable after reconnecting, the report shows current levels and confirmed totals without estimating individual gains. Use **Run history** to revisit saved records.
 
 On the victory or defeat report, any party member can choose **Return to Headquarters**. The proposer votes yes automatically. Once everyone accepts, the whole party returns to the leader's castle together with the same privacy setting. Declining cancels the trip and keeps the report open. **Return to camp** leaves the party on your own.
@@ -390,7 +394,11 @@ Divide the gates in **Party chat**. When the gate names would overlap, the tacti
 
 ## Headquarters
 
-Choose **Headquarters** at camp. If you disconnected from Headquarters, this button rejoins your reserved seat while it is available. Walk up to a resident and press **F**. For a shortcut, open **Residents & rooms**, select a room and choose **Visit**, or press **Tab** and pick a resident. At their station, interact and choose a service. You can also greet people passing through the courtyard.
+Choose **Play** at camp to enter Headquarters or reclaim your reserved seat there. If you disconnected during a mission, choose **Rejoin** at camp to resume it.
+
+Choose **World map** in the courtyard or pause menu to plan a mission. The map opens on the next Campaign chapter available to your party. If you preview a mission from camp through the Codex or Run history, **Enter Headquarters** keeps that setup for the next time you open **World map**.
+
+Walk up to a resident and press **F**. For a shortcut, open **Residents & rooms**, select a room and choose **Visit**, or press **Tab** and pick a resident. At their station, interact and choose a service. You can also greet people passing through the courtyard.
 
 **Walk into the castle.** Cross the arrival bridge, walk beneath the floating Heartstone and head for the clock between the two towers. Follow the blue carpet through the Armory, past Sera Flint, and through the open doors to the throne. At the throne, press **F** to open Crown Hall. If your cursor is free, you can also click **Plan an indoor siege**. On a touch screen, tap it. You can scout any of the four rooms and use **Propose mission** to travel with your party. Back out to stay in the castle. Take either side staircase up to the gallery. You can step out onto the Armory roof and return the same way. To start closer, use **Residents & rooms → Armory → Visit**.
 
@@ -417,7 +425,7 @@ Brann and Mira handle forge work and market transactions in person. If a shortcu
 
 ### The Outskirts
 
-In **Eternal**, choose **Headquarters → Residents & rooms → Rowan → Visit Rowan**. On foot, look for the compass banner in the Portal Chamber. Rowan stands to the left of Vaelor, who offers the mission map. Talk to Rowan with **F** or tap the prompt, then choose **Enter Open World**. Your party votes on the trip. The cursor unlocks during the vote. Use **Tab** to move between answers and **Enter** to choose. In the **Party browser**, look for **Open World** to see who is exploring or defending a castle. If Rowan says the road is closed, the server has disabled Open World travel.
+In **Eternal**, choose **Play → Residents & rooms → Rowan → Visit Rowan**. On foot, look for the compass banner in the Portal Chamber. Rowan stands to the left of Vaelor, who offers the mission map. Talk to Rowan with **F** or tap the prompt, then choose **Enter Open World**. Your party votes on the trip. The cursor unlocks during the vote. Use **Tab** to move between answers and **Enter** to choose. In the **Party browser**, look for **Open World** to see who is exploring or defending a castle. If Rowan says the road is closed, the server has disabled Open World travel.
 
 Use **Tab** for the Local map. Look for tents at raider camps, shields at keeps and chests at roadside treasures. The arrow beside each place points toward its pin, with north at the top. Pick a place name to follow the lights with the map closed. The first light stays close for sharp turns. If your walls block the route, look for a light at a door, gate or raised drawbridge. Use **F** to open the way. Select the destination again to dismiss the guide. Routes follow a moving caravan while it remains in sight. Other parties can meet you in Greenvale. Their members have separate party chat and loot. **Esc → Return to camp** leaves the field. Return through Rowan to continue your journey.
 
@@ -587,7 +595,7 @@ When playing Arcanist, look for the ice spires of **Hoarfrost**, the branches of
 
 Vanguard’s **Citadel** raises golden battlements. The Engineer’s **Sky battery** turns above its target and fires twelve times. Huntress vines wrap around rooted enemies. The Reaper’s **Night parade** calls in spirits, and the Alchemist’s **Transmutation** changes element with each burst. Watch your companion when you give a command. The dragon breathes fire and the wolf starts a chain of lightning.
 
-In **Settings → Graphics → Combat effects**, choose **Auto**, **Low**, **Medium** or **High**. You can adjust friendly effects, particle density, camera shake, screen flash and bloom separately. **Reduced effects** locks quality to Low until you turn it off. **Reduced motion** stops camera shake and holds the main spell shapes steady. Even at minimum intensity, friendly attacks keep a visible cue. These preferences stay on this device.
+In **Settings → Graphics → Combat effects**, choose **Auto**, **Low**, **Medium** or **High**. Adjust friendly effects and particle density separately. Even at minimum intensity, friendly attacks keep a visible cue. **Reduced effects** locks quality to Low until you turn it off. Under **Motion & light**, adjust camera shake, screen flash and bloom. **Reduced motion** stops camera shake and holds the main spell shapes steady. These preferences stay on this device.
 
 Open **Skills** with **K**. Your hero starts at the center of one connected tree. You have six points at level 1 and gain one per level through level 100, plus two more at every tenth level. When saved rewards raise a level during a mission, light bursts around the hero and a banner shows the new level and points. Every tenth level has a golden version. Your party sees the light too. Combat stats and skill points from the new level count from your next mission or loadout change after victory. Start with **Vigor** for health, **Arcanum** for abilities, **Siegecraft** for defenses, **Swift step** for movement, **Blood oath** for weapon damage or **Runesmith** for elemental damage. You can mix all six.
 
@@ -716,7 +724,7 @@ The server stores progress. A guest needs the original browser session to reach 
 
 ### Move a guest save to another device
 
-1. On the device and browser where you played, open the same game address. Select **Continue**, leave the party and open **Account → Link guest account**. If the host shows **Guest save** with no link option, keep using that browser until registration is available.
+1. On the device and browser where you played, open the same game address. Leave your party if needed and open **Account → Link guest account** at camp. If the host shows **Guest save** with no link option, keep using that browser until registration is available.
 2. Choose a username and password and select **Create account**. Use **3–24** letters, numbers or underscores and start with an English letter. Uppercase and lowercase are equivalent when signing in. The username is separate from the public name your friends see. Your password must have **10–128** characters. You do not need an email address.
 3. Check that **Linked account** appears and that your hero, gear and friend code are the same. If a username is taken, choose another while still signed in as the guest.
 4. Open the **same server** on the other device and choose **Sign in**. Choose the same realm. Your progress lives on that server. A local development game and the public game have separate saves.
@@ -733,7 +741,7 @@ Keep your password in a safe place. **Change password** requires the current pas
 
 ### See your playtime
 
-Choose **Playtime** at the bottom of camp or open **Account → View playtime**.
+At camp, open **Account → View playtime**.
 
 - **You** shows your total across both realms, your streak and longest day, and the battlegrounds, heroes and activities you spend the most time on. Longer play earns an honorary title, from Recruit to Legend. Titles give no reward.
 - **Everyone** adds up all players. The whole community lights beacons together at set totals. Individual times are never listed. These totals refresh about every three hours.
@@ -750,7 +758,11 @@ Time counts while you are connected to a mission, Headquarters or the Open World
 
 ## Settings and troubleshooting
 
-Settings and bindings are saved in this browser. Check them again when changing devices or profiles.
+Open **Settings** with the gear at camp or from the pause menu. Pick a category to see its controls. Changes save automatically in this browser. Use **Back** to return. Check your settings again when changing devices or profiles.
+
+Find **Captions** under **Audio**. In **Keyboard & mouse**, **Find action** searches both actions and assigned keys. **Reset bindings** restores the selected input assignments and keeps your controller layout, dead zone and vibration. **Reset HUD** restores the interface layout. **Reset all** asks before restoring every category.
+
+If Settings says storage is unavailable, you can still change options in this tab. The browser may lose those changes when you reload.
 
 | Problem                                 | What to try                                                                                                                                                                                                                                                                                                                                                    |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

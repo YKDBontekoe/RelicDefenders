@@ -3,6 +3,7 @@ import { batch } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import { Clock, Copy, Globe2, Hourglass, LogOut, ShieldCheck, Trophy, Link2, KeyRound } from 'lucide-preact';
 import { startChoice } from '../../../packages/contracts';
+import { rememberRealm } from '../preferences';
 import type { Realm } from '../../../packages/progression';
 import {
   act,
@@ -131,7 +132,7 @@ async function changeRealm(next: Realm) {
     realm.value = next;
     try {
       const p = await refresh();
-      localStorage.setItem('rd.realm', next);
+      rememberRealm(next);
       batch(() => {
         social.value = null;
         inspected.value = null;

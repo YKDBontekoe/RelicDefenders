@@ -1,15 +1,13 @@
-.worldRail {
-  position: relative;
-  z-index: 2;
-}
 .worldPage {
-  background: linear-gradient(90deg, #030a18f0, #06132285 14%, transparent 28% 58%, #070d1d7d);
+  background: linear-gradient(90deg, #050c19f2, #06101faf 15%, transparent 32% 57%, #070d1d80);
 }
 .worldPage .stage {
   padding: 0;
   gap: 0;
 }
 .worldRail {
+  position: relative;
+  z-index: 2;
   width: clamp(222px, 18vw, 355px);
   max-height: 100%;
   margin: auto 0 auto var(--edge);
@@ -23,34 +21,25 @@
 .worldPage .panel.modes {
   padding: 0;
   flex-shrink: 1;
-  border: none;
   box-shadow: none;
   background: none;
   backdrop-filter: none;
-  border-radius: 0;
   margin-bottom: 1.55rem;
-}
-.modes:after {
-  content: '';
-  flex: none;
-  height: 1px;
-  background: linear-gradient(90deg, #ffdfa37a, transparent);
-  margin: 1vh 0 0;
 }
 .modes .row {
   padding-right: var(--space-4);
 }
 .modes .kicker {
-  color: #eed9af;
+  color: var(--brass);
   letter-spacing: 0.21em;
 }
 .modes .icon {
-  border-color: #fff1cf4a;
   padding-inline: 0.64rem;
   min-height: 2.4rem;
   font-size: 0.95rem;
   gap: var(--space-2);
-  background: #04101e5e;
+  border-radius: var(--radius);
+  background: var(--surface-control);
 }
 .modes .mode,
 .worldRail > .btn {
@@ -65,7 +54,8 @@
   font: 540 1.14rem var(--cond);
   padding: 0.55em 0.82em;
   letter-spacing: 0.015em;
-  color: #e3e5e9;
+  color: var(--paper);
+  border-radius: var(--radius);
 }
 .modes .mode span:last-of-type {
   transition: translate 0.24s var(--ease);
@@ -79,32 +69,27 @@
 }
 .mode svg,
 .worldRail > .btn svg {
-  color: #e4c794;
+  color: var(--brass);
   stroke-width: 1.45;
   width: 1.32em;
   height: 1.32em;
 }
-.mode[aria-pressed='true'],
-.mode:hover {
-  background: linear-gradient(90deg, #fbd79930, #f9c3780c 83%, transparent);
-  color: var(--gold);
+.mode:is(:hover, :focus-visible) {
+  background: linear-gradient(90deg, var(--surface-hover), transparent);
 }
-.mode[aria-pressed='true']:before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 2px;
-  background: linear-gradient(transparent, #f8d694 50%, transparent);
+.mode[aria-pressed='true'] {
+  background: linear-gradient(90deg, #fbd79933, #f9c3780d 74%, transparent);
+  color: var(--gold);
+  font-weight: 650;
 }
 .mode[aria-pressed='true']:after {
   content: '';
   position: absolute;
-  left: -0.18em;
+  left: -0.3em;
   background: var(--gold);
-  width: 0.5em;
-  height: 0.5em;
-  transform: rotate(45deg);
-  box-shadow: 0 0 16px #fbc467;
+  width: 0.78em;
+  height: 0.78em;
+  clip-path: var(--star);
   animation: selectMode 0.42s var(--ease);
 }
 @keyframes selectMode {
@@ -114,10 +99,6 @@
     rotate: -90deg;
   }
 }
-.mode[aria-pressed='true'] {
-  border-image: linear-gradient(90deg, #ffda9775, transparent) 1;
-  border-block: 1px solid;
-}
 .modes .scroll {
   padding-left: 0.38em;
   margin-inline: -0.38em 0;
@@ -126,11 +107,11 @@
 .worldRail > .btn {
   font-size: var(--text-body);
   font-weight: 510;
-  color: #dedfe4;
+  color: var(--soft);
+  background: none;
   padding-left: 0.98rem;
 }
-.worldRail > .btn:hover:not(:disabled) {
-  background: none;
-  border-color: transparent;
+.worldRail > .btn:is(:hover, :focus-visible):enabled {
+  background: linear-gradient(90deg, var(--surface-hover), transparent);
   color: var(--gold);
 }

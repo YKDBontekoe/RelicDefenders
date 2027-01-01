@@ -12,7 +12,7 @@ export interface Plate {
   emblem?: Emblem;
   /** Leave a channel along the lower edge for a live health meter. */
   meter?: boolean;
-  /** 0 plain, 1 tinted frame, 2 adds a glow. */
+  /** 0 plain, 1 tinted background, 2 adds a glow. */
   rank?: number;
 }
 /** A finished label. Width and height exclude the soft shadow around it. */
@@ -75,30 +75,40 @@ export function stamp(c: Paint, sprite: Sprite, x: number, y: number) {
   c.drawImage(image, left, top, image.width / density, image.height / density);
 }
 
-/** A banner with pointed ends. A medallion covers the left end when present. */
-function banner(c: Paint, x: number, y: number, w: number, h: number, flat: boolean) {
-  const tip = h * 0.36;
-  c.beginPath();
-  if (flat) {
-    c.moveTo(x, y);
-    c.lineTo(x, y + h);
-  } else {
-    c.moveTo(x + tip, y);
-    c.lineTo(x, y + h / 2);
-    c.lineTo(x + tip, y + h);
+/** Fade the backdrop on both axes before painting the text and emblem. */
+function shade(c: Paint, left: number, top: number, width: number, height: number, plate: Plate) {
+  const { color, rank, size } = plate;
+  const x = left - 4,
+    y = top - 4,
+    w = width + 8,
+    h = height + 8;
+  c.save();
+  const field = c.createLinearGradient(0, y, 0, y + h);
+  field.addColorStop(0, '#1b2f4b00');
+  field.addColorStop(0.23, '#192a42c8');
+  field.addColorStop(0.62, '#071323de');
+  field.addColorStop(0.8, '#030914c0');
+  field.addColorStop(1, '#03091400');
+  c.fillStyle = field;
+  c.fillRect(x, y, w, h);
+  if (rank) {
+    const tint = c.createLinearGradient(x, 0, x + w, 0);
+    tint.addColorStop(0, color + '58');
+    tint.addColorStop(0.8, color + '00');
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = tint;
+    c.fillRect(x, y, w, h);
   }
-  c.lineTo(x + w - tip, y + h);
-  c.lineTo(x + w, y + h / 2);
-  c.lineTo(x + w - tip, y);
-  c.closePath();
-}
-function brass(c: Paint, y: number, h: number) {
-  const metal = c.createLinearGradient(0, y, 0, y + h);
-  metal.addColorStop(0, '#fff2c6');
-  metal.addColorStop(0.34, '#d9a760');
-  metal.addColorStop(0.62, '#a8733a');
-  metal.addColorStop(1, '#f3cd8c');
-  return metal;
+  const fade = c.createLinearGradient(x, 0, x + w, 0);
+  const stop = Math.min(0.4, (size * 1.45) / w);
+  fade.addColorStop(0, 'transparent');
+  fade.addColorStop(stop, '#000');
+  fade.addColorStop(1 - stop, '#000');
+  fade.addColorStop(1, 'transparent');
+  c.globalCompositeOperation = 'destination-in';
+  c.fillStyle = fade;
+  c.fillRect(x, y, w, h);
+  c.restore();
 }
 function gem(c: Paint, x: number, y: number, r: number, color: string) {
   c.beginPath();
@@ -115,33 +125,24 @@ function medallion(c: Paint, r: number, y: number, emblem: Emblem, color: string
   c.save();
   c.translate(r, y);
   const high = emblem.kind === 'highGate';
-  const ring = (radius: number) => {
-    c.beginPath();
-    if (high) {
-      // The same raised peak marks a high gate on the compass and in Scout.
-      c.arc(0, 0, radius, -0.24 * Math.PI, 1.24 * Math.PI);
-      c.lineTo(0, -radius * 1.42);
-      c.closePath();
-    } else c.arc(0, 0, radius, 0, 2 * Math.PI);
-  };
+  c.beginPath();
+  if (high) {
+    // The same raised peak marks a high gate on the compass and in Scout.
+    c.arc(0, 0, r, -0.24 * Math.PI, 1.24 * Math.PI);
+    c.lineTo(0, -r * 1.42);
+    c.closePath();
+  } else c.arc(0, 0, r, 0, 2 * Math.PI);
   c.save();
   c.shadowColor = rank > 1 ? color : '#02060fe0';
   c.shadowBlur = (rank > 1 ? 7 : 4) * density;
-  ring(r);
-  c.fillStyle = brass(c, -r, r * 2);
-  c.fill();
-  c.restore();
-  ring(r * 0.88);
-  c.fillStyle = '#2d1a12';
-  c.fill();
-  ring(r * 0.8);
   const enamel = c.createRadialGradient(0, -r * 0.35, r * 0.1, 0, 0, r);
   const garnet = high || emblem.kind === 'gate';
   enamel.addColorStop(0, garnet ? '#7b2b2f' : '#2c4a69');
   enamel.addColorStop(1, garnet ? '#2a0d18' : '#0a1526');
   c.fillStyle = enamel;
   c.fill();
-  drawEmblem(c, emblem, r * 0.8, color, clear);
+  c.restore();
+  drawEmblem(c, emblem, emblem.kind === 'resident' ? r : r * 0.87, color, clear);
   c.restore();
 }
 
@@ -155,7 +156,7 @@ function lettering(c: Paint, str: string, x: number, y: number, color: string, b
   c.shadowOffsetY = 0;
 }
 
-/** An engraved plaque in the style of the game's menus, for places and items. */
+/** Floating type for places, residents and items. */
 export function nameplate(plate: Plate): Sprite {
   const size = step(plate.size);
   const { title, aside = '', line = '', color, emblem, meter = false, rank = 0 } = plate;
@@ -174,7 +175,7 @@ export function nameplate(plate: Plate): Sprite {
     const row = titleWidth + gap + asideWidth;
     const text = Math.max(row, lineWidth);
     const body = size * (line ? 2.75 : meter ? 2.2 : 1.72);
-    // The setting stands proud of the banner so it reads first at a distance.
+    // Leave enough room to recognize faces from a distance.
     const proud = emblem?.kind === 'resident' ? 0.5 : 0.24;
     const r = emblem ? Math.max(body * 0.5 + size * proud, size * 1.12) : 0;
     const height = Math.max(body, r * 2);
@@ -186,34 +187,7 @@ export function nameplate(plate: Plate): Sprite {
     const { board, c } = sheet(width, height, pad);
     if (text) {
       const left = emblem ? r : 0;
-      const wide = width - left;
-      c.save();
-      c.shadowColor = rank > 1 ? color + 'a0' : '#02060fc8';
-      c.shadowBlur = 7 * density;
-      banner(c, left, top, wide, body, !!emblem);
-      const field = c.createLinearGradient(0, top, 0, top + body);
-      field.addColorStop(0, '#1b2f4bf0');
-      field.addColorStop(0.5, '#0d1a2ef2');
-      field.addColorStop(1, '#070f1df5');
-      c.fillStyle = field;
-      c.fill();
-      c.restore();
-      if (rank) {
-        const tint = c.createLinearGradient(left, 0, width, 0);
-        tint.addColorStop(0, color + '58');
-        tint.addColorStop(0.75, color + '08');
-        c.fillStyle = tint;
-        c.fill();
-      }
-      c.lineWidth = 1.3;
-      c.strokeStyle = brass(c, top, body);
-      c.stroke();
-      banner(c, left, top + 2.6, wide - 4.4, body - 5.2, !!emblem);
-      c.lineWidth = 0.7;
-      c.strokeStyle = color + '70';
-      c.stroke();
-      gem(c, width, mid, size * 0.2, '#ffe6ab');
-      if (!emblem) gem(c, 0, mid, size * 0.2, '#ffe6ab');
+      shade(c, left, top, width - left, body, plate);
       const y = line ? mid - size * 0.5 : meter ? mid - size * 0.25 : mid + size * 0.03;
       const x = start + (text - row) / 2;
       c.textAlign = 'left';
@@ -259,7 +233,7 @@ export function caption(str: string, color: string, size: number, serif = false,
     c.shadowBlur = 4 * density;
     c.strokeText(str, inset, height / 2);
     c.shadowBlur = 0;
-    // Light the upper half of each letter, like the engraved menu headings.
+    // Light the upper half of each letter.
     const top = (height - size * 1.1) / 2;
     const light = c.createLinearGradient(0, top, 0, height - top);
     light.addColorStop(0.2, '#ffffff');
@@ -287,24 +261,12 @@ function sliver(c: Paint, x: number, y: number, w: number, h: number) {
   c.closePath();
 }
 /** A tapered health bar centered on x, with y at its top edge. */
-export function gauge(
-  c: Paint,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  ratio: number,
-  color: string,
-  frame = '#e3bd80c8',
-) {
+export function gauge(c: Paint, x: number, y: number, w: number, h: number, ratio: number, color: string) {
   const left = x - w / 2,
     filled = Math.max(0, Math.min(1, ratio)) * w;
   sliver(c, left - 2, y - 1.5, w + 4, h + 3);
   c.fillStyle = '#060c18ea';
   c.fill();
-  c.lineWidth = 0.9;
-  c.strokeStyle = frame;
-  c.stroke();
   if (filled < 0.5) return;
   sliver(c, left, y, filled, h);
   c.fillStyle = color;
