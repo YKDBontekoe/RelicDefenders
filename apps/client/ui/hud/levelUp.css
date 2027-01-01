@@ -1,0 +1,257 @@
+/* The player's own level gain. It sits between the Ready button and the crosshair, and never takes input. */
+.hud .levelUp {
+  --light: #7fe3ff;
+  --glow: #2fa8ff;
+  position: absolute;
+  top: 18.5%;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(34rem, 60%);
+  padding: 0.4rem 2.5rem 1.1rem;
+  text-align: center;
+  color: var(--paper);
+  background: radial-gradient(closest-side, #081629eb 30%, #081629a8 65%, transparent);
+  pointer-events: none;
+}
+.hud .levelUp[data-grand] {
+  --light: #ffd873;
+  --glow: #ff9d2e;
+}
+.levelMedal {
+  position: relative;
+  width: 9.4rem;
+  height: 9.4rem;
+  flex: none;
+  filter: drop-shadow(0 0 0.9rem color-mix(in srgb, var(--glow) 70%, transparent));
+}
+.levelMedal svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.levelRays {
+  fill: var(--light);
+  opacity: 0.75;
+}
+.levelWave {
+  fill: none;
+  stroke: var(--light);
+  stroke-width: 3;
+  opacity: 0;
+}
+.levelWings {
+  fill: #e9bd72;
+  stroke: #5a3714;
+  stroke-width: 1.5;
+}
+.levelRim {
+  fill: #c08a45;
+  stroke: #ffe3a6;
+  stroke-width: 2;
+}
+.levelFace {
+  fill: #0a1a30;
+  stroke: #4c2d10;
+  stroke-width: 2;
+}
+.levelTrack {
+  fill: none;
+  stroke: var(--light);
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  rotate: -90deg;
+}
+.levelGem {
+  fill: var(--light);
+  stroke: #ffe3a6;
+  stroke-width: 2;
+}
+.levelMedal b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 2.9rem/1 var(--serif);
+  font-variant-numeric: lining-nums;
+  text-shadow:
+    0 0 0.9rem var(--glow),
+    0 1px 2px #020812;
+}
+.levelMedal .levelOld {
+  opacity: 0;
+}
+.levelText small {
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--light);
+}
+.levelText h2 {
+  font: 600 1.9rem/1.15 var(--serif);
+  text-shadow: 0 0 1.2rem var(--glow);
+}
+.levelText p {
+  margin: 0.15rem 0 0;
+  color: #ffe3a6;
+}
+.levelDeck {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.45rem;
+}
+.levelDeck span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.levelDeck .art {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+}
+/* The level on the hero bar lights up with the banner. */
+.heroLevel[data-raised] {
+  color: #fff;
+  border-color: #7fe3ff;
+  background: #2fa8ff66;
+  box-shadow: 0 0 0.9em #2fa8ff;
+}
+/* A phone keeps the banner to one strip under the wave status. */
+[data-touch-ui] .hud .levelUp {
+  top: 10rem;
+  flex-direction: row;
+  gap: 0.7rem;
+  width: min(21rem, calc(100% - 1.25rem));
+  padding: 0.3rem 0.8rem 0.3rem 0.4rem;
+  text-align: left;
+  background: linear-gradient(90deg, #0c2542f5, #081629d9);
+  border-left: 3px solid var(--light);
+}
+[data-touch-ui] .levelMedal {
+  width: 4.4rem;
+  height: 4.4rem;
+}
+[data-touch-ui] .levelMedal b {
+  font-size: 1.35rem;
+}
+[data-touch-ui] .levelText {
+  min-width: 0;
+}
+[data-touch-ui] .levelText h2 {
+  font-size: 1.05rem;
+}
+[data-touch-ui] .levelDeck {
+  display: none;
+}
+@media (orientation: portrait) {
+  [data-touch-ui] .hud .levelUp {
+    top: 15.6rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .levelUp {
+    animation: levelShow 4.6s ease-out both;
+  }
+  .levelRays {
+    animation:
+      levelSpin 9s linear infinite,
+      levelRays 0.9s 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+  }
+  .levelWave {
+    animation: levelWave 0.9s 0.45s ease-out;
+  }
+  .levelWings {
+    animation: levelWings 0.55s 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+  }
+  .levelTrack {
+    animation: levelFill 0.45s ease-in backwards;
+  }
+  .levelMedal .levelOld {
+    animation: levelOld 0.5s ease-in;
+  }
+  .levelMedal .levelNew {
+    animation: levelNew 0.5s 0.42s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+  }
+  .levelText > * {
+    animation: levelText 0.4s 0.6s ease-out backwards;
+  }
+  .heroLevel[data-raised] {
+    animation: levelPulse 0.8s 0.42s ease-in-out 3 alternate;
+  }
+}
+@keyframes levelShow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  4%,
+  91% {
+    opacity: 1;
+  }
+}
+@keyframes levelSpin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes levelRays {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+@keyframes levelWave {
+  from {
+    r: 50px;
+    opacity: 1;
+  }
+  to {
+    r: 150px;
+    opacity: 0;
+  }
+}
+@keyframes levelWings {
+  from {
+    scale: 0.3 0.7;
+    opacity: 0;
+  }
+}
+@keyframes levelFill {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes levelOld {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+@keyframes levelNew {
+  from {
+    opacity: 0;
+    scale: 2.6;
+  }
+}
+@keyframes levelText {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+@keyframes levelPulse {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.18;
+  }
+}

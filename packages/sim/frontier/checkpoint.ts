@@ -150,6 +150,8 @@ export function bindDefender(a: Arena, d: DefenderSave, seat?: Member) {
     lowerWeapons(a, m);
     // Companion posts hold live references to their owner and targets. Recall on recovery.
     delete m.view.petPost;
+    // Its tick belongs to the clock of the earlier arena.
+    delete m.view.rise;
     m.build = d.build;
     m.earn = d.earn;
     Object.assign(m, d.timers);

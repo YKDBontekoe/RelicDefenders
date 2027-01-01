@@ -8,6 +8,8 @@ import { rallyFlares } from '../world/watch';
 import { drawCaches } from '../world/landmarks';
 import { drawFrontier } from '../world/frontier';
 import { arcanistSkill } from './arcanist';
+import { levelSurge } from './levelSurge';
+import { milestonesBetween } from '../../../../packages/progression/skills';
 import { CompanionId, EnemyId, RegionId } from '../../../../packages/content/ids';
 import type { GroundPlan } from '../world/ground';
 import { Groundwork } from '../world/groundwork';
@@ -590,6 +592,15 @@ export class MissionScene {
       state.trails,
     );
     this.combat.pause();
+    if (p.rise && p.state === 'alive')
+      levelSurge(
+        body,
+        camera,
+        point(p),
+        (view.snapshot.tick + this.subTick - p.rise.tick) / 30,
+        p.rise.gains.some((g) => milestonesBetween(g.from, g.to) > 0),
+        { low: e.low, still: e.still, clear: self && !!view.aiming },
+      );
     if (p.state === 'alive')
       enchantment(
         body,

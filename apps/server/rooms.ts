@@ -589,6 +589,7 @@ export class Siege extends Room {
     const renamed = m.profile.name !== p.name;
     m.profile = p;
     if (renamed) this.sim.rename(p.id, p.name);
+    this.sim.raiseLevels(p.id, p.heroes);
     if (notify) {
       m.dirty = true;
       if (this.phaseEnded && m.client) this.delivery.keyframe(m.client);
@@ -752,6 +753,7 @@ export class Siege extends Room {
     if (p.revision >= m.profile.revision) {
       m.profile = p;
       m.dirty = true;
+      this.sim.raiseLevels(p.id, p.heroes);
     }
     // The victory snapshot waits for outstanding writes. A held reward can
     // recover later without another phase change, so republish shared

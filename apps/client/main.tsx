@@ -13,6 +13,7 @@ import { settings } from './settings';
 import { setupAudio, caption } from './play/sound';
 import { setupRumble } from './play/rumble';
 import { setupHerald } from './play/herald';
+import { setupLevelUps } from './play/levelUps';
 import { ScreenBoundary } from './recovery';
 import { toast, go } from './store';
 import { leave, onMissionChange } from './net';
@@ -135,6 +136,7 @@ startTelemetry(() => settings.peek());
 setupAudio();
 setupRumble();
 setupHerald();
+setupLevelUps();
 setupControls();
 setupSoloPause();
 onMissionChange({

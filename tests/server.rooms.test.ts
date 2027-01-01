@@ -752,6 +752,38 @@ void test('a transport failure retries only delivery and preserves the committed
   assert.equal(room.info().size, 1);
 });
 
+void test('a committed reward shows the new level to the party, but never before it is saved', async (t) => {
+  let save = () => {};
+  const saved = new Promise<void>((resolve) => (save = resolve));
+  t.after(() => save());
+  const { a, b, join, tick, config } = harness(t, 0, async (_id, r) => {
+    await saved;
+    const next = structuredClone(a);
+    applyReward(next, r, source());
+    next.revision++;
+    return next;
+  });
+  await join(a);
+  const mate = await join(b);
+  tick(2);
+  const batch = [reward(a, { config, xp: 250 })];
+  t.mock.method(Mission.prototype, 'drainRewards', () => batch.splice(0));
+  let frame = 0;
+  const shown = () => {
+    mate.reset();
+    // Every 300th tick sends a full frame.
+    tick((frame += 300));
+    return mate.last<Snapshot>('s').players.find((p) => p.id === a.id)!;
+  };
+  assert.equal(shown().deck[0].level, 1);
+  assert.equal(shown().rise, undefined);
+  save();
+  for (let i = 0; i < 4; i++) await turn();
+  const risen = shown();
+  assert.equal(risen.deck[0].level, 3);
+  assert.deepEqual(risen.rise?.gains, [{ hero: a.heroes[0].id, from: 1, to: 3 }]);
+});
+
 void test('a slow connection skips stale updates and resumes from one full frame', async (t) => {
   const { a, b, join, tick } = harness(t, 7);
   const slow = await join(a),

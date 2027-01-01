@@ -1,7 +1,9 @@
 import { effect, signal } from '@preact/signals';
 import { tiers, previewLoot } from '../../../packages/progression';
-import type { Drop, Input, Player, Snapshot } from '../../../packages/sim/types';
+import { milestonesBetween } from '../../../packages/progression/skills';
+import type { Drop, Input, Player, Rise, Snapshot } from '../../../packages/sim/types';
 import { TriggerQueue } from './trigger';
+import { describeRise, newRise } from './rises';
 import { localPlayer, page, party, pocket, profile, snap } from '../store';
 import { defenses, twists } from '../../../packages/content';
 import { settings } from '../settings';
@@ -310,6 +312,7 @@ class Listener {
       play('warning', 0.83, 0, 0.7, true);
     }
     if (s.relic && s.relic.start !== old.relic?.start) relicFanfare(s.relic);
+    levelSounds(old, s, listener);
     if (s.objectives.some((o) => o.hit > 0) && s.tick - this.lastThreat > 180) {
       this.lastThreat = s.tick;
       say(1);
@@ -458,6 +461,27 @@ export function prestigeSound(own: boolean) {
   chime('bell', own ? 700 : 0, 0.9, 0.62);
   for (const [i, rate] of [0.75, 1, 1.26, 1.5].entries())
     chime('treasure', (own ? 760 : 80) + i * 150, 0.72, rate);
+}
+/** A rush of air, then a rising run over a bell on the burst. Every tenth level climbs further. */
+function levelSound(gain: number, { gains }: Rise) {
+  const play = (cue: Cue, delay: number, volume: number, rate: number) =>
+    window.setTimeout(() => activeFoley()?.play(cue, volume * gain, 0, rate), delay);
+  play('wind', 0, 0.8, 1.3);
+  play('bell', 440, 0.7, 1);
+  const notes = [1, 1.26, 1.5, 2];
+  if (gains.some((g) => milestonesBetween(g.from, g.to) > 0)) notes.push(2.52, 3);
+  for (const [i, rate] of notes.entries()) play('treasure', 440 + i * 95, 0.62, rate);
+}
+/** The player hears their own gain in full, and a teammate's from where it happens. */
+function levelSounds(old: Snapshot, s: Snapshot, listener: Player) {
+  for (const p of s.players) {
+    const rise = newRise(old, s, p.id);
+    if (!rise) continue;
+    const own = p === listener;
+    levelSound(own ? 1 : 0.35 * spatial(listener, p).volume, rise);
+    const news = own && describeRise(p, rise);
+    if (news) subtitle(news.name + ' reached level ' + news.to, 2.6);
+  }
 }
 /** Two falling chimes and a caption for a named core. Everyone in the battle hears them. */
 function relicFanfare({ finders, twist }: NonNullable<Snapshot['relic']>) {

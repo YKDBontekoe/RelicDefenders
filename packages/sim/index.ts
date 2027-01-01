@@ -13,7 +13,7 @@ import { recallPet, tickPets } from './companions';
 import { collectCore } from './cores';
 import { canTalk } from './interactions';
 import { advanceLifts } from './lifts';
-import { addPlayer, processRecovery, reconnect, updateDeck } from './party';
+import { addPlayer, processRecovery, raiseLevels, reconnect, updateDeck } from './party';
 import { privateView } from './private';
 import { settle } from './rewards';
 import { planJourney } from './route';
@@ -114,6 +114,11 @@ export class Mission {
   rename(id: string, name: string) {
     const m = this.a.members.get(id);
     if (m) m.view.name = name;
+  }
+  /** Show levels from a saved reward to the whole party. */
+  raiseLevels(id: string, heroes: readonly { id: string; level: number }[]) {
+    const m = this.a.members.get(id);
+    if (m && !this.a.training) raiseLevels(m, heroes, this.a.tick);
   }
   updateDeck(id: string, deck: HeroBuild[]) {
     const m = this.a.members.get(id);

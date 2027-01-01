@@ -53,6 +53,7 @@ function restoreLoadout(field: Member, defender: Member) {
     const source = prior.find((p) => p.id === q.id);
     if (source) {
       q.weapon = source.weapon;
+      q.level = Math.max(q.level, source.level);
       if (q.pet >= 0 && q.pet === source.pet) q.cooldowns[5] = source.cooldowns[5];
     }
   }

@@ -6,6 +6,7 @@ import { key, padActive, settings } from '../../settings';
 import { heroKeys, building, capture, toggleMap, slot } from '../../play/controls';
 import { Diamond, Heart, Zap, MousePointer2 } from 'lucide-preact';
 import { lowHealth } from '../../play/ally';
+import { levelUp } from '../../play/levelUps';
 import type { PlayerView } from './status';
 import { captured, go } from '../../store';
 import { AbilityTray, Supplies } from '../tactical';
@@ -36,7 +37,9 @@ function HeroHud({ p }: { p: Player }) {
         <div class="row between">
           <PrestigeMark rank={h.prestige} />
           <h3>{h.name}</h3>
-          <span class="heroLevel">Lv. {h.level}</span>
+          <span class="heroLevel" data-raised={levelUp.value?.hero === h.id || undefined}>
+            Lv. {h.level}
+          </span>
           <span class="grow" />
           <b class="dodges" title="Dodges">
             {[0, 1].map((i) => (
