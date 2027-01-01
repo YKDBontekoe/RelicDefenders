@@ -20,6 +20,7 @@ import { ModeId } from '../../../../packages/content/ids';
 import { TargetSlot, senseText } from '../builds/rules';
 import { go } from '../../store';
 import { VisibilityPicker } from '../party/browser';
+import { PowerInfo } from '../powers';
 import type { RunChoice } from '../../../../packages/contracts';
 
 export function Loot({ model }: { model: WorldSetup }) {
@@ -85,6 +86,7 @@ export function Loot({ model }: { model: WorldSetup }) {
         {uniqueChance(p, map, bonus + (actual === ModeId.BossHunt ? economy.boss.hunt : 0))}% chance.
         Guaranteed by the {economy.boss.pity}th eligible drop. {p.pity[map]} misses.
       </p>
+      <PowerInfo boss={map} brief />
       <Head
         extra={
           <b class="aqua">

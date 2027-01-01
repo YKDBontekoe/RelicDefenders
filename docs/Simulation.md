@@ -145,6 +145,14 @@ A named core skips all of these states. `rollUnique` draws once per player when 
 
 Damage is a multiple of one ordinary hit and keeps the weapon's element, critical chance and skills. Thrown weapons fly by their own `Shell.step`. The client gets `technique` with a weapon ID on effects and projectiles and draws them in [techniques.ts](../apps/client/render/core/techniques.ts). `lastShot.technique` keeps a move out of the client's prediction of the ordinary trigger.
 
+## Boss powers
+
+[The catalog](../packages/content/powers.ts) holds the name, text and numbers of one power per boss. An item carries it through `Gear.unique`, so nothing extra is saved and older items have theirs. `buildHero` puts the boss ID on a weapon or relic as `power` and lists worn powers in `HeroBuild.powers`. Joining with a power in the wrong kind of slot is refused.
+
+[The rules](../packages/sim/powers.ts) fill the hooks in [reactions.ts](../packages/sim/reactions.ts) for kills, weak points, blocks, wounds and swings. Dodges, landings, casts and defenses call them directly. Each strike has its own hit budget, drops bonuses that multiply hits and is marked as an echo, so a power cannot set off another power or itself. Every power also rests or spends something its owner had to do. Keep both limits when you add one, because a horde puts hundreds of enemies in reach.
+
+`PrivateState.powers` gives the active hero's powers to their owner, with the tick each is ready and what it has stored. An effect that came from a power carries its boss ID in `power`. The client draws those in [powers.ts](../apps/client/render/core/powers.ts). Run [the power tests](../tests/sim.powers.test.ts) after a change and compare the [balance table](Balance.md#boss-powers).
+
 ## Movement handling
 
 The `handling` values in [move.ts](../packages/sim/move.ts) set how a hero speeds up, coasts and carries momentum. The server and local prediction share them, so change them in one place and rebuild both.

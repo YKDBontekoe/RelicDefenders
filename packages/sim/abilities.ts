@@ -21,6 +21,7 @@ import {
 import { area, areaRadius, chain, hit, ignite, originAttack } from './damage';
 import { accelerate, charge, empower, fortify, grantResource, heal, mend, revive } from './party';
 import { direction, HZ, plus, slideBody } from './move';
+import { powerOnCast } from './powers';
 import { aimPoint, shoot } from './weapons';
 
 function line(a: Arena, attack: Attack, range: number, width: number, damage: number) {
@@ -268,6 +269,7 @@ export function cast(a: Arena, m: Member, slot: number): string | null {
   }
   casts[tool.id](prepareCast(a, m, attack, skill, tool.id, ult));
   if (!ult) petOnCast(a, m, slot, cost);
+  powerOnCast(a, m);
   // Reward the next shot, not the cast that triggered it.
   if (hasBoon(m, BoonId.BattleRhythm)) {
     h.ammo[h.weapon] = h.capacity[h.weapon];

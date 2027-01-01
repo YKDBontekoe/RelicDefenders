@@ -9,7 +9,7 @@ export interface Component extends Design {
   hp: number;
   maxHp: number;
   cost: number;
-  imprint?: { stats: Partial<Record<string, number>>; element: number; twist?: FittedTwist };
+  imprint?: { stats: Partial<Record<string, number>>; element: number; twist?: FittedTwist; power?: number };
   unfinished?: true;
   open?: true;
   discount?: number;

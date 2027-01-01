@@ -26,6 +26,7 @@ import {
 import { Head, Button, Bar, fmt, Purse } from '../common';
 import { openMap } from '../../store';
 import { MoveInfo } from '../techniques';
+import { PowerInfo } from '../powers';
 import { ArrowRight } from 'lucide-preact';
 import { serviceNotes, title } from './entries';
 import { secret } from './filter';
@@ -152,6 +153,7 @@ export function EntryInfo({ entry: d, p }: { entry: Discovery; p: Profile }) {
           {indoorMaps[n] && field('Indoor siege', indoorMaps[n].name)}
           {field('Local material', regions[n])}
           {field('Boss unique', uniques[n].name)}
+          <PowerInfo boss={n} brief />
         </>
       );
     }
@@ -162,6 +164,7 @@ export function EntryInfo({ entry: d, p }: { entry: Discovery; p: Profile }) {
         <>
           {field('Type', u.weapon >= 0 ? weapons[u.weapon].name : slotNames[u.slot])}
           {element(u.element)}
+          <PowerInfo boss={n} />
           <h3 class="honey">{special.name}</h3>
           <p>{special.description}</p>
           <small>

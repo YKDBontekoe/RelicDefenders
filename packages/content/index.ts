@@ -20,6 +20,7 @@ export * from './classes';
 export * from './weapons';
 export * from './techniques';
 export * from './boons';
+export * from './powers';
 export * from './journey';
 export * from './defenses';
 export * from './twists';

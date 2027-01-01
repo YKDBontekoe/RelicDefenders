@@ -29,6 +29,7 @@ import { Settings } from '../../apps/client/ui/settings';
 import { Merchant } from '../../apps/client/ui/merchant';
 import { Overlay } from '../../apps/client/ui/common';
 import { setupLevelUps } from '../../apps/client/play/levelUps';
+import { setupSignatures } from '../../apps/client/play/signatures';
 import { previewBounds, setPins } from '../../apps/client/ui/preview';
 import { adjust, hudBounds, settings } from '../../apps/client/settings';
 import {
@@ -68,6 +69,7 @@ import '../../apps/client/ui/touch.css';
 
 setupViewport(() => {});
 setupLevelUps();
+setupSignatures();
 function App() {
   if (page.value === 'login' || page.value === 'camp')
     return (
@@ -497,6 +499,9 @@ const checks = {
   measureFloor,
   preferences: () => settings.peek(),
   /** Deliver the next frame of a running mission. */
+  deliverPocket(info: PrivateState) {
+    pocket.value = info;
+  },
   deliver(state: Snapshot) {
     notices.value = [];
     snap.value = state;

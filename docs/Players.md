@@ -353,6 +353,25 @@ Use **F** at a region control to change the battlefield. Some boss counters depe
 
 **On Crown of Chains**, stand on a low lift and press **F** to ride to the bridge. The paired lift travels the other way. A teammate can operate the switch underneath the bridge. Watch for the automatic change during combat. Jump to leave a moving platform. See [the terrain guide](Environment.md) for all ten regions.
 
+#### Powers of signature items
+
+Every signature item has a power of its own on top of its stats, whatever its rarity. Items you already own have theirs too. An icon above your health shows what is ready, resting or stored. Defense relics do not show one there, because their power belongs to the defense. The item, the boss and the signature in the **Codex** all explain the power, and a golden banner names it when one drops for you.
+
+| Signature item  | Goes on          | Power          | What it does                                                                                                               |
+| --------------- | ---------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Ashen Oath      | Sword and shield | Oathfire       | Each blocked blow stores an ember, a perfect block two, up to five. Your next swing throws them ahead as a wave of fire.   |
+| Briar Crown     | Helm             | Thornburst     | When you are hurt, thorns root and poison everyone within 6 metres. Ready every 8 seconds.                                 |
+| Waterwheel      | Defense relic    | Floodgate      | After 12 enemies fall within 18 metres of the defense, a flood soaks the others and washes them back.                      |
+| Shardspitter    | Sniper rifle     | Refraction     | A weak point hit splits into three shards that seek other enemies. A shard that kills splits again.                        |
+| Mantle of White | Cape             | Whiteout       | Dodge to leave a blizzard for 4 seconds. Enemies inside slow down and freeze. Ready every 6 seconds.                       |
+| Vulcan          | Hammer           | Fissure        | Every third swing splits the ground and sends fire 12 metres ahead.                                                        |
+| Skyrunner       | Boots            | Skydive        | Land after a double jump to call down lightning that stuns. A longer fall hits harder. Ready every 5 seconds.              |
+| Equinox         | Necklace         | Alignment      | Casting an ability also calls a star where you aim: first a moon that freezes, then a sun that shatters the frozen.        |
+| Crown Breaker   | Scythe           | Severed chains | Each kill drags up to five nearby enemies in and cuts them for part of the victim's health.                                |
+| Event Horizon   | Defense relic    | Collapse       | When four enemies bunch up within 18 metres of the defense, a rift pulls them together and bursts. Ready every 15 seconds. |
+
+A weapon power only works with that weapon in hand. Powers never set each other off.
+
 For a specific upgrade, choose **Loot → Target equipment** on the world map. This favors a slot without guaranteeing it. Signature items have a separate chance per boss. After 14 eligible misses on that boss, the next eligible drop is guaranteed. Check the displayed count before planning another hunt.
 
 ## Playing together

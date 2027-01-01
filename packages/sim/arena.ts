@@ -171,6 +171,8 @@ export interface Member extends ReturnType<typeof memberTimers> {
   combo: number;
   comboEnd: number;
   technique: TechniqueState;
+  /** Highest point of the current flight, and whether it had a second jump. */
+  flight?: { peak: number; doubled: boolean };
   slam: boolean;
   summon: number;
   lastPing: number;
@@ -213,6 +215,24 @@ export const equipped = (m: Member) => buildOf(m).weapons[active(m).weapon];
 /** Apply any active slow. Treat the result as read-only because it may alias the build’s stats. */
 export const movementStats = (m: Member) =>
   m.slow > 0 ? combine(buildOf(m).stats, { move: -45 }) : (buildOf(m).stats ?? {});
+/** List the boss powers of the active hero, keeping what each has stored and its rest. */
+function refreshPowers(m: Member) {
+  const { powers = [], weapons } = buildOf(m);
+  const held: { id: number; slot?: number }[] = [];
+  for (const [slot, { power }] of weapons.entries()) {
+    const twin = held.find((p) => p.id === power);
+    // The same weapon in both hands shares one power that either can use.
+    if (twin) delete twin.slot;
+    else if (power !== undefined) held.push({ id: power, slot });
+  }
+  const list = [...held, ...powers.map((id) => ({ id }))];
+  if (!list.length) delete m.data.powers;
+  else
+    m.data.powers = list.map((power) => {
+      const { ready = 0, stacks } = m.data.powers?.find((old) => old.id === power.id) ?? {};
+      return { ...power, ready, ...(stacks && { stacks }) };
+    });
+}
 /** Refresh private placement, movement and per-slot reload bonuses after the active build changes. */
 export function refreshPrivate(m: Member) {
   const build = buildOf(m);
@@ -229,6 +249,7 @@ export function refreshPrivate(m: Member) {
     defenseProfile(t.id, combine(build.stats, t.stats), t.element, t.twist),
   );
   m.data.mobility = build.mobility ?? [];
+  refreshPowers(m);
   m.data.stats = movementStats(m);
 }
 /**
@@ -249,6 +270,10 @@ export interface Structure {
   twist?: FittedTwist;
   /** Twist the defense was built with, kept while a slotted core replaces it. */
   fitted?: FittedTwist;
+  /** Boss whose power its relic carries, the tick it is ready and the foes fallen nearby. */
+  power?: number;
+  powerAt?: number;
+  fallen?: number;
   /** Progress a twist keeps between attacks: volleys, stored bolts, healing or damage taken. */
   tally?: number;
   /** Tick of the last shot of a spinning turret. */
@@ -418,7 +443,9 @@ export interface Attack {
   rolls?: boolean;
   /** Damage of the splinters when this attack kills. */
   shatter?: number;
-  /** Damage passed on by a named core. It never spreads a second time. */
+  /** Boss whose power the tool behind this attack carries. */
+  power?: number;
+  /** Damage passed on by a named core or a boss power. It never spreads a second time. */
   echo?: true;
   /** Extra effect where a cannon or mortar shell lands. */
   aftermath?: (p: Point) => void;
@@ -732,6 +759,7 @@ export class Arena {
         | 'ultimate'
         | 'weapon'
         | 'technique'
+        | 'power'
         | 'ability'
         | 'pet'
         | 'casterSlot'

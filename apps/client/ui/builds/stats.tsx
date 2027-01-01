@@ -13,7 +13,7 @@ import {
   addStats,
 } from '../../../../packages/progression';
 import { Head, Rule, Button } from '../common';
-import { weapons, defenses, classes, twists } from '../../../../packages/content';
+import { weapons, defenses, classes, powers, twists } from '../../../../packages/content';
 import { go } from '../../store';
 import { PrestigeMark } from '../insignia';
 import { SlotId } from '../../../../packages/progression/catalog';
@@ -56,6 +56,7 @@ export function HeroStats({ h, p }: { h: Hero; p: Profile }) {
           <summary>
             {defenses[d.id].name} · Proficiency {proficiency(p.defenses[d.id])}
             {d.twist && ' · ' + twists[d.twist.id].name}
+            {d.power !== undefined && ' · ' + powers[d.power].name}
           </summary>
           <StatsRows stats={d.stats ?? {}} />
         </details>

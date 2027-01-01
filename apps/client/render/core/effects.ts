@@ -1,6 +1,7 @@
 import { landing, travel } from './traversal';
 import { wake } from './wake';
 import { glory } from './glory';
+import { powerEffect } from './powers';
 import { techniqueEffect, thrownWeapon } from './techniques';
 import { commandEffect } from './companion-commands';
 import { pets } from '../../../../packages/content/pets';
@@ -532,6 +533,7 @@ function directed(f: Effect) {
   if (f.hostile) return blastCue(f);
   return (
     f.technique != null ||
+    f.power != null ||
     f.kind === 'explosion' ||
     broken(f) ||
     f.kind === 'gas' ||
@@ -545,9 +547,10 @@ function directed(f: Effect) {
     (f.weapon != null && (f.kind === 'shield' || f.kind === 'mark'))
   );
 }
-/** Clouds and mastery moves need nothing but their own event. */
+/** Clouds, mastery moves and boss powers need nothing but their own event. */
 function standalone(pass: CombatBudget, f: Effect, k: number, anchors: Map<string, Anchor>) {
   if (f.kind === 'gas') gasCloud(pass.source(0.5), f, k);
+  else if (f.power != null) powerEffect(pass.source(0.5), f, k);
   else if (f.technique != null)
     techniqueEffect(pass.source(0.5), f, k, f.owner ? anchors.get(f.owner) : undefined);
   else return false;

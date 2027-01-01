@@ -1,4 +1,6 @@
 import { RelicReveal } from './relic';
+import { SignatureReveal } from '../powers';
+import { signatureDrop } from '../../play/signatures';
 import type { Snapshot, Player } from '../../../../packages/sim/types';
 import { building, decor, training, locked, practicingUntil, ready } from '../../play/controls';
 import { mapView, chatOpen } from '../../store';
@@ -68,11 +70,16 @@ export function MainHud({ s, p, exploring }: Context) {
           <TopHud s={s} p={p} />
           {hq && training.value && <Training s={s} p={p} />}
           <RelicReveal s={s} p={p} />
-          {s.notice && !s.relic && !levelUp.value && !s.enemies.some((e) => e.boss === s.noticeBoss) && (
-            <div class="notice glass" key={s.notice} role="status">
-              {s.notice}
-            </div>
-          )}
+          <SignatureReveal s={s} />
+          {s.notice &&
+            !s.relic &&
+            !levelUp.value &&
+            !signatureDrop.value &&
+            !s.enemies.some((e) => e.boss === s.noticeBoss) && (
+              <div class="notice glass" key={s.notice} role="status">
+                {s.notice}
+              </div>
+            )}
           {(b || decor.value) && <BuildCard s={s} p={p} />}
           <EquipmentHud s={s} p={p} />
         </>

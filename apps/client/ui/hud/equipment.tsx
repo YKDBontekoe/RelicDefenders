@@ -14,8 +14,9 @@ import { touchUI } from '../../play/touchViewport';
 import { PrestigeMark } from '../insignia';
 import { TouchReload } from '../touch';
 import { MoveHud } from '../techniques';
+import { PowerHud } from '../powers';
 
-function HeroHud({ p }: { p: Player }) {
+function HeroHud({ s, p }: PlayerView) {
   const h = p.deck[p.active],
     cls = classes[h.classId];
   return (
@@ -33,6 +34,7 @@ function HeroHud({ p }: { p: Player }) {
         ))}
         {p.swap > 0 && <small>{timer(p.swap / 30)}</small>}
       </div>
+      <PowerHud s={s} />
       <div class="heroBar glass" key={h.id}>
         <div class="row between">
           <PrestigeMark rank={h.prestige} />
@@ -81,7 +83,7 @@ export function EquipmentHud({ s, p }: PlayerView) {
   if (s.phase === 'postmatch')
     return (
       <>
-        <HeroHud p={p} />
+        <HeroHud s={s} p={p} />
         {!touchUI.value && (
           <div class="abilitiesWrap">
             <div class="keytip row center">
@@ -104,7 +106,7 @@ export function EquipmentHud({ s, p }: PlayerView) {
     free = canCapture(p);
   return (
     <>
-      <HeroHud p={p} />
+      <HeroHud s={s} p={p} />
       <div class="abilitiesWrap">
         <div class="keytip row center">
           {free && (

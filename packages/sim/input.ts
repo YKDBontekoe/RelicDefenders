@@ -7,6 +7,7 @@ import { area, areaRadius, originAttack } from './damage';
 import { interactions } from './interactions';
 import { heldButtons, move } from './move';
 import { clockMember } from './party';
+import { powerInFlight, powerOnDodge } from './powers';
 import { inputSchema, type Input } from './schemas';
 import { technique } from './techniques';
 import { fire } from './weapons';
@@ -175,9 +176,13 @@ function advanceMovement(a: Arena, m: Member, frame: Input) {
       area(a, attack, p, 5, 145);
     }
   }
+  powerInFlight(a, m);
   if (!wasGrounded && p.grounded) a.fx('jump', p, 0.5, 8, { owner: p.id });
   if (p.dodgeTicks === 8) {
-    if (a.inBattle || a.training) petOnDodge(a, m);
+    if (a.inBattle || a.training) {
+      petOnDodge(a, m);
+      powerOnDodge(a, m);
+    }
     const dash = a.fx('dash', p, 0.5, 10, { owner: p.id });
     if (p.traversal?.skill === 'airDash' || p.traversal?.skill === 'grapple')
       dash.mobility = p.traversal.skill;

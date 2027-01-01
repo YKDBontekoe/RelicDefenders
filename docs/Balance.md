@@ -275,6 +275,29 @@ Holding out for Nova is meant to be a gamble. Each cell counts one script over 1
 
 In the first version no core broke below Apocalypse, and Nightmare and Inferno never reached Nova. Rift hunters now open closer, come three times per wave, are tougher and feed the core when they fall. Reproduce with `node --import tsx tests/twists.balance.ts 10 16 6` and `node --import tsx tests/cores.balance.ts <difficulty> 16 0 <level> 0,3,5`.
 
+## Boss powers
+
+Scripted solo Campaigns on Emberfall Keep with an Engineer, without gear stats, cores or skills, over the same 16 seeds (100 to 115). Each row adds one power and nothing else. Weapon powers compare with the same weapon without one, at a difficulty where that weapon wins about half its battles. The script jumps twice, dodges and blocks on a fixed rhythm on both sides, aims at weak points and casts whenever it can.
+
+| Power          | Difficulty, hero level | Wins without | Wins with | Last wave without | Last wave with |
+| -------------- | ---------------------- | -----------: | --------: | ----------------: | -------------: |
+| Oathfire       | Inferno, 50            |            6 |        10 |               2.8 |            3.7 |
+| Fissure        | Inferno, 50            |            7 |        12 |               3.1 |            4.2 |
+| Severed chains | Inferno, 25            |            9 |        14 |               3.6 |            4.6 |
+| Refraction     | Inferno, 25            |           10 |        16 |               3.6 |            5.0 |
+| Thornburst     | Chaos, 25              |            8 |         9 |               3.4 |            3.6 |
+| Floodgate      | Chaos, 25              |            8 |         8 |               3.4 |            3.4 |
+| Whiteout       | Chaos, 25              |            8 |         7 |               3.4 |            3.6 |
+| Skydive        | Chaos, 25              |            8 |         9 |               3.4 |            3.6 |
+| Alignment      | Chaos, 25              |            8 |        11 |               3.4 |            4.1 |
+| Collapse       | Chaos, 25              |            8 |        11 |               3.4 |            3.8 |
+
+On Apocalypse at level 85 the same Engineer wins 2 of 16 without a power, 5 with Skydive, 4 with Alignment, 5 with Collapse and 5 with Thornburst, Whiteout, Skydive, Alignment and Collapse together. An earlier version reached 10 with those five, so the sun and the rift were cut. Differences of one or two wins are within chance. The script triggers Thornburst and Whiteout less than once a minute and never lures enemies, so a person should get more from them.
+
+With 400 enemies around one hero and two defenses, a power added at most 0.02 ms to the mean time for input, defenses and shots, and its 99th percentile stayed under 0.6 ms of a 33 ms step. Enemy thinking is not part of that time. Measured on a shared cloud machine.
+
+Reproduce with `node --import tsx tests/powers.balance.ts 4:25 16 none brave`, `node --import tsx tests/powers.balance.ts 4:25 16 7+9 brave` and `node --import tsx tests/powers.bench.ts`.
+
 ## Mastery moves
 
 Extra damage over one simulated minute, against holding the trigger alone. The targets do not move, every move is used the moment it is ready and the hero returns to the starting point after it. Real fights will differ: this leaves out what the moves do to enemies and to the hero's position, which is most of their value. Moves that take the weapon out of your hands can cost damage against one target.

@@ -48,7 +48,7 @@ import {
 } from './arena';
 import { assist, charge, grantResource, heal, hurt, mend, revive } from './party';
 import { coreFury, towerLost } from './cores';
-import { petReactions } from './reactions';
+import { petReactions, powerReactions } from './reactions';
 import { creditKill } from './rewards';
 import { clamp, dist2, HZ } from './move';
 import type { Tool } from './types';
@@ -73,6 +73,7 @@ export function originAttack(
     stats: combine(buildOf(m).stats, tool.stats),
     element: tool.element ?? element,
     budget: { left: 54 },
+    ...(tool.power !== undefined && { power: tool.power }),
   };
 }
 /** Last stand holds once per wave. Return whether the defense survives this blow. */
@@ -415,6 +416,7 @@ function kill(a: Arena, attack: Attack, e: EnemyState, impact: number, crit: boo
   }
   mourn(a, e, attack);
   petReactions.kill(a, m, e);
+  powerReactions.kill(a, attack, e);
   creditKill(a, e, attack);
   if (!inPlay(m)) return;
   if (!a.frontier && m.view.state === 'down') revive(a, m, m);
@@ -953,7 +955,10 @@ export function hit(
   if (!amount) return 0;
   if (crit && attack.source === 'weapon' && hasBoon(attack.owner, BoonId.LiveWire)) conduct(a, attack.owner);
   contactEffects(a, attack, e, amount, crit, weak, depth, trace, guard, part, shield, casting);
-  if (depth === 0 && attack.budget.left > 0) secondaryHits(a, attack, e, amount, crit);
+  if (depth === 0) {
+    if (attack.budget.left > 0) secondaryHits(a, attack, e, amount, crit);
+    if (weak) powerReactions.weakPoint(a, attack, e, power);
+  }
   if (e.chained) shareChain(a, attack, e, amount);
   alertPets(a, attack, e, amount, depth, crit || weak);
   return amount;

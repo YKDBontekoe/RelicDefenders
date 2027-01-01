@@ -183,6 +183,8 @@ export interface Tower extends Point {
   twist?: number;
   /** Charge from 0 through 100 while a core is slotted. */
   core?: number;
+  /** Boss whose power its relic carries. */
+  power?: number;
   /** Built with a perfect core. */
   perfect?: true;
 }
@@ -270,6 +272,8 @@ export interface Effect extends Point {
   mobility?: Mobility;
   /** Weapon whose mastery move made this cue. */
   technique?: number;
+  /** Boss whose power made this cue. */
+  power?: number;
   /** Weapon that produced this trail. Confirmed impacts use impactOf instead. */
   weapon?: number;
   /** Direct activation only. Ricochets and secondary effects keep their own origins. */
@@ -417,6 +421,15 @@ export interface DefenseProfile {
   arc: number;
   element: number;
 }
+/** A boss power at hand. `ready` is the absolute tick at which it can trigger again. */
+export interface PowerState {
+  id: number;
+  ready: number;
+  /** Stored charges, or which half of a pair comes next. */
+  stacks?: number;
+  /** Weapon slot it needs in hand. */
+  slot?: number;
+}
 /**
  * Replicate to the owning seat only. Costs and placement follow the active defense slots. `risk`
  * holds unbanked rolls. `banked` is a bounded list, so read `secured` for cumulative totals.
@@ -440,6 +453,8 @@ export interface PrivateState {
   /** Additional reload percent per active hero weapon slot, excluding the hero’s own stats. */
   weaponReload?: number[];
   costs: number[];
+  /** Boss powers of the active hero's weapons and armor. Omitted without any. */
+  powers?: PowerState[];
   /** Active deck slots only. Other players see these properties on placed towers. */
   placement?: DefenseProfile[];
   drops: Drop[];

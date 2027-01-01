@@ -16,6 +16,7 @@ import {
   companionOf,
   priorities,
   twists,
+  powers,
   FacilityId,
   residentRoomName,
   npcs,
@@ -215,6 +216,11 @@ function TowerActions({ t, p, s }: { t: Tower; p: Player; s: Snapshot }) {
           {t.twist !== undefined && (
             <div class="towerTwist" title={twists[t.twist].description}>
               {twists[t.twist].name}
+            </div>
+          )}
+          {t.power !== undefined && (
+            <div class="towerTwist" title={powers[t.power].description}>
+              {powers[t.power].name}
             </div>
           )}
           <small>

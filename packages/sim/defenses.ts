@@ -50,6 +50,7 @@ import {
 } from './build';
 import { attract, provoke } from './crowd';
 import { reclaimCore } from './cores';
+import { runTowerPowers } from './powers';
 import { type DefenseHandler, idleTwist, netted, withTwist } from './twists';
 import { normalize } from './weapons';
 
@@ -63,7 +64,12 @@ export function towerStats(source: HeroBuild, tool: Tool, deck: HeroBuild[]) {
     deck.some((h) => h.classId === ClassId.Engineer)
   )
     stats.towerSpeed = (stats.towerSpeed ?? 0) + 15;
-  return { stats, element, ...(tool.twist && { twist: { ...tool.twist } }) };
+  return {
+    stats,
+    element,
+    ...(tool.twist && { twist: { ...tool.twist } }),
+    ...(tool.power !== undefined && { power: tool.power }),
+  };
 }
 
 /** Assemble the original chassis. Callers supply the owner's real hero and tool calculations. */
@@ -120,8 +126,9 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
     const source = buildOf(m),
       tool = source.defenses[c.slot];
     const cost = m.data.costs[c.slot];
-    const { stats, element, twist } = towerStats(source, tool, m.build);
+    const { stats, element, twist, power } = towerStats(source, tool, m.build);
     const t = towerForm(a.uid(), v.id, source.id, c, cost, tool.id, stats, element, twist);
+    if (power !== undefined) t.power = power;
     if (!a.training) v.mana -= cost;
     a.addTower({
       view: t,
@@ -131,6 +138,7 @@ export function build(a: Arena, m: Member, c: BuildAction): string | null {
       boost: 0,
       expires: 0,
       ...(twist && { twist }),
+      ...(power !== undefined && { power }),
     });
     a.fx('summon', t, 1, 16, { element: t.element, owner: v.id });
     return null;
@@ -482,6 +490,7 @@ export function runDefenses(a: Arena) {
     if (support) withTwist(service)(a, structure, attack, damage, all);
     else engage(a, structure, attack, damage, all, hazard, handler);
   }
+  runTowerPowers(a);
 }
 type Ratings = Pick<Structure, 'view' | 'stats' | 'twist'>;
 function attackInterval({ view: t, stats, twist }: Ratings, cooled: boolean) {

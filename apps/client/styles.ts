@@ -30,6 +30,7 @@ import './ui/hud/journey.css';
 import './ui/hud/core.css';
 import './ui/hud/levelUp.css';
 import './ui/techniques.css';
+import './ui/powers.css';
 import './ui/residents.css';
 import './ui/hud.css';
 import './ui/frontier.css';
