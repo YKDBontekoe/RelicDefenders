@@ -8,14 +8,14 @@ import {
   setCounts,
   proficiency,
   sets,
-  prestigePreview,
   type Gear,
   setEquipment,
   addStats,
 } from '../../../../packages/progression';
 import { Head, Rule, Button } from '../common';
 import { weapons, defenses, classes, twists } from '../../../../packages/content';
-import { working, ask, act } from '../../store';
+import { go } from '../../store';
+import { PrestigeMark } from '../insignia';
 import { SlotId } from '../../../../packages/progression/catalog';
 
 function StatsRows({ stats }: { stats: Stats }) {
@@ -74,19 +74,9 @@ export function HeroStats({ h, p }: { h: Hero; p: Profile }) {
         </details>
       ))}
       <Rule />
-      <p>{prestigePreview}</p>
-      <Button
-        disabled={h.level < 100 || working.value}
-        onClick={() =>
-          ask(
-            'Prestige ' + h.name + '?',
-            prestigePreview,
-            'Prestige',
-            () => void act({ type: 'prestige', hero: h.id, confirm: true }, 'Prestige earned'),
-          )
-        }
-      >
-        Prestige · Lv. 100
+      <Button onClick={() => go('prestige')}>
+        <PrestigeMark rank={h.prestige} plain />
+        Prestige and attributes
       </Button>
     </>
   );

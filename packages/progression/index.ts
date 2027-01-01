@@ -2,6 +2,7 @@ export * from './types';
 export * from './catalog';
 export * from './economy';
 export * from './skills';
+export * from './attributes';
 export * from './loot';
 export * from './curses';
 export * from './merchant';

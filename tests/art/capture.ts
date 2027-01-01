@@ -51,7 +51,12 @@ try {
     await p.goto('http://127.0.0.1:5308/?scene=' + encodeURIComponent(name));
     const result = await ready;
     if (process.env.ART_METRICS_ONLY !== '1') {
-      if (process.env.ART_JPEG === '1')
+      const plate =
+        process.env.DEBUG_WEBGPU === 'swiftshader'
+          ? await p.evaluate(() => (window as { plate?: string }).plate)
+          : undefined;
+      if (plate) await writeFile(base + '/' + name + '.png', Buffer.from(plate, 'base64'));
+      else if (process.env.ART_JPEG === '1')
         await p.screenshot({ path: base + '/' + name + '.jpg', type: 'jpeg', quality: 92 });
       else await p.screenshot({ path: base + '/' + name + '.png' });
     }

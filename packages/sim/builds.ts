@@ -73,6 +73,8 @@ export interface HeroBuild {
   name: string;
   classId: number;
   level: number;
+  /** Times this hero started over from level 100. Shown to the party, without an effect of its own. */
+  prestige?: number;
   appearance?: Appearance;
   weapons: Tool[];
   defenses: Tool[];

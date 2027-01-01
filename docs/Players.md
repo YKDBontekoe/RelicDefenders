@@ -602,6 +602,23 @@ A full tree costs 1,248 points, far more than a level 100 hero's 125. It holds e
 
 At hero level 100, extra XP goes toward **Account mastery**. Each rank gives two skill points to every hero that has reached level 100. You can choose **Prestige** to reset that hero to level one, refund skills and restore their starting abilities and defenses. That hero gains 10 permanent skill points per prestige and keeps using mastery points from level 1. You keep equipment, companions, mastery and proficiencies. Saved builds need enough skill points before you can apply them again.
 
+### Prestige
+
+Open **Prestige** from **Heroes**, from your hero's stats, or from camp when a hero is ready. Each prestige lets you choose one permanent attribute for that hero. A choice cannot be changed, and each attribute can be taken three times, for 24 choices in total. Later ranks still give skill points. A hero that prestiged before attributes existed can choose one for every rank it already has.
+
+| Attribute     | Each time you choose it                   |
+| ------------- | ----------------------------------------- |
+| Strength      | +12% weapon damage, +8% crit damage       |
+| Vitality      | +12% health, +6% regeneration             |
+| Agility       | +4% move speed, +10% dodge recovery       |
+| Precision     | +4% crit chance, +10% precision damage    |
+| Intellect     | +12% ability power, +8% ultimate charge   |
+| Fortification | +10% defense power, +10% defense health   |
+| Bond          | +15% pet power, +8% pet cooldown recovery |
+| Wisdom        | +15% hero XP until level 100              |
+
+Your crest appears beside your name in camp, missions, the party and the results. It changes at each of the first five ranks: Ember, Dawn, Zenith, Corona and Eternal Sun. Higher ranks keep the last crest and show their number. Your hero also gains light at each of those ranks, from a sunburst at the feet to a double sun behind the shoulders. The sun steps aside while you aim. Party members in the Headquarters see a message when you prestige there.
+
 ### Equipment and the forge
 
 **Inventory → Equipment** lets you compare an item with what you're wearing. Check **Advanced stats** for the effects of the whole build. Your 16 slots include two weapons and four defense relics. Set bonuses activate at two, four and six matching pieces. **Lock item** protects favorites from changes or sale.

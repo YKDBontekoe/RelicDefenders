@@ -44,6 +44,8 @@ export interface Hero {
   name: string;
   classId: number;
   level: number;
+  /** Omitted before the first prestige. */
+  prestige?: number;
   appearance?: Appearance;
   weapons: number[];
   skins: number[];

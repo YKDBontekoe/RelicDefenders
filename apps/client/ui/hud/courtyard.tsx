@@ -6,6 +6,7 @@ import { trainingStart, training, toggleMap, setBuild, capture } from '../../pla
 import { Panel, fmt, Button, Art } from '../common';
 import { enemies } from '../../../../packages/content';
 import { send } from '../../net';
+import { PrestigeMark } from '../insignia';
 import type { PlayerView } from './status';
 import { party, go, pocket, captured } from '../../store';
 import { passerby, greetPasserby } from '../../play/street';
@@ -64,6 +65,7 @@ export function Courtyard({ s, p }: PlayerView) {
             {other.map((m) => (
               <button class="row" onClick={() => go('party')}>
                 <Art sheet="heroes" n={m.deck[m.active].classId} />
+                <PrestigeMark rank={m.deck[m.active].prestige} />
                 <span class="truncate">{m.name}</span>
                 {speaking.value.includes(m.id) && <Mic />}
                 {!m.connected && (

@@ -209,6 +209,20 @@ The hours below are estimates. On 31 December 2026, with [horde waves](#horde-wa
 
 The skill point change left the time to level 100 alone. Without horde waves it was 37.9, 28.9, 22.1, 17.8 and 13.5 hours. Extra points past level 100 mostly help in high Rifts. A one-off check gave a level 100 Engineer with starter gear 125 points, all hero paths or a full tree on the same three seeds. All three builds won every run from Chaos through Rift 10. At Rift 15 and Rift 20 the 125-point build won two of three, while the larger builds won all of them with the Heartstone undamaged. Other classes, party play and geared heroes were not measured. Reproduce the pacing table with `node --import tsx tests/skills.pacing.ts`.
 
+## Prestige attributes
+
+Every prestige adds one permanent [attribute](../packages/progression/attributes.ts) to the 10 skill points. Each can be taken three times, so bonuses stop growing after 24 choices however often a hero prestiges. These are scripted solo Chaos Campaigns on Emberfall Keep with a level 25 Engineer, without gear, cores or skills, over 16 seeds (100 to 115).
+
+| Attributes             |  Wins | Average last wave |
+| ---------------------- | ----: | ----------------: |
+| None                   | 11/16 |               3.9 |
+| Fortification, 3 times | 13/16 |               4.4 |
+| Strength, 3 times      | 15/16 |               4.8 |
+| Each of the eight once | 15/16 |               4.8 |
+| All 24                 | 16/16 |               5.0 |
+
+Two or three wins are within the noise of 16 battles. At level 50 the script won seven of eight with or without one Strength. Wisdom's effect is an estimate: three choices give 45% more hero XP, so the next level 100 takes about 31% less time, from 33.7 to 23.2 hours on Normal. Other classes, parties, geared heroes and high Rifts were not measured. Reproduce with `node --import tsx tests/prestige.balance.ts 4:25 16 "" 555 000 01234567 000111222333444555666777`.
+
 ## Defense cores
 
 A core changes behavior and never adds direct damage. The [rules](../packages/content/cores.ts) and [powers](../packages/content/twists.ts) hold every number. These are scripted Apocalypse battles over 16 seeds with a level 85 builder and no gear. Six of the twelve or so placed defenses carry the core.

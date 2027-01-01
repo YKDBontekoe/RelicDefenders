@@ -94,6 +94,8 @@ export interface Hero extends Loadout {
   /** Within current level. */
   xp: number;
   prestige: number;
+  /** Attribute chosen at each prestige, oldest first. Omitted before the first choice. */
+  attributes?: number[];
   loadouts: Loadout[];
 }
 /**
@@ -428,7 +430,8 @@ export type Action =
   | { type: 'loadout'; hero: string; op: 'save' | 'apply' | 'delete'; index: number; name?: string }
   | { type: 'skills'; hero: string; skills: number[] }
   | { type: 'tool'; hero: string; kind: 'ability' | 'defense' | 'ultimate'; slot: number; id: number }
-  | { type: 'prestige'; hero: string; confirm: true }
+  | { type: 'prestige'; hero: string; confirm: true; attribute?: number }
+  | { type: 'attribute'; hero: string; attribute: number }
   | { type: 'favorite'; item: string }
   | { type: 'store'; item: string; location: 'bag' | 'vault' }
   | { type: 'lock'; item: string; affix: number }

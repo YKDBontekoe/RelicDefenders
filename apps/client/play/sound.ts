@@ -453,6 +453,15 @@ class Listener {
     }
   }
 }
+/** Rising chimes for a new prestige rank, over a deep bell when it is the player's own. */
+export function prestigeSound(own: boolean) {
+  if (own) sealSound('crack');
+  const chime = (cue: Cue, delay: number, gain: number, rate: number) =>
+    window.setTimeout(() => activeFoley()?.play(cue, own ? gain : gain * 0.6, 0, rate), delay);
+  chime('bell', own ? 700 : 0, 0.9, 0.62);
+  for (const [i, rate] of [0.75, 1, 1.26, 1.5].entries())
+    chime('treasure', (own ? 760 : 80) + i * 150, 0.72, rate);
+}
 /** A rush of air, then a rising run over a bell on the burst. Every tenth level climbs further. */
 function levelSound(gain: number, { gains }: Rise) {
   const play = (cue: Cue, delay: number, volume: number, rate: number) =>

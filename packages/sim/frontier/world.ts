@@ -477,7 +477,9 @@ export class FrontierWorld {
           state,
           ready: false,
           active: 0,
-          deck: [{ name: h.name, classId: h.classId, level: h.level }],
+          deck: [
+            { name: h.name, classId: h.classId, level: h.level, ...(h.prestige && { prestige: h.prestige }) },
+          ],
         });
       }
     return list;

@@ -45,6 +45,7 @@ import { chat, headquarters, join, leave } from '../net';
 import { speaking, toggleVoice, voiceActive } from '../play/voice';
 import { Art, Button, Head, IconButton, ItemArt, Panel, Rule, Shell, Tabs, Tool, useScene } from './common';
 import { Friends } from './community';
+import { PrestigeMark } from './insignia';
 import './party.css';
 function GroupChat() {
   const [text, update] = useState('');
@@ -100,6 +101,7 @@ function PartyRoster() {
           <Art sheet="heroes" n={m.deck[m.active].classId} />
           <div class="grow">
             <div class="row">
+              <PrestigeMark rank={m.deck[m.active].prestige} />
               <b>
                 {m.name}
                 {m.id === me().id ? ' · You' : ''}
@@ -300,7 +302,9 @@ export function Inspect() {
             <button class="listrow" aria-pressed={i === idx} onClick={() => choose(i)}>
               <Art sheet="heroes" n={h.classId} />
               <div>
-                <b>{h.name}</b>
+                <b>
+                  <PrestigeMark rank={h.prestige} /> {h.name}
+                </b>
                 <small>
                   {classes[h.classId].name} · {h.level}
                 </small>

@@ -206,7 +206,7 @@ export function registerGameRoutes(app: FastifyInstance, dependencies: Dependenc
           room.host.realm === data.realm &&
           room.host.config.mode !== ModeId.Headquarters &&
           !(data.action.type === 'equip' && room.canEquipAfterVictory(id)) &&
-          ['equip', 'deck', 'skills', 'pet', 'tool', 'prestige', 'loadout', 'create'].includes(
+          ['equip', 'deck', 'skills', 'pet', 'tool', 'prestige', 'attribute', 'loadout', 'create'].includes(
             data.action.type,
           )
         )
