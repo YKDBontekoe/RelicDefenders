@@ -194,6 +194,7 @@ export function bindRenderer(
     ray: (x, y) => camera.ray(x, y),
     aim: (x, y) => camera.aim(x, y),
     lineOfSight: (from, to) => camera.lineOfSight(from, to),
+    flushed: () => game.flushed(),
     fireAim: () => camera.fireAim(),
     stats: () => ({ ...stage.stats(), combat: inMission ? { ...game.combat.stats } : undefined }),
     dispose() {

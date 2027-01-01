@@ -211,7 +211,7 @@
     },
     {
       "path": "apps/client/render/core/api.ts",
-      "sha256": "52a76f769383ad936ccd7a9fbae05b033d35fd1fdcab01dce8f211d13712c7f1"
+      "sha256": "f92aa4b83229d0c43084fd9adc3773b41a2c80e53342b297fac884eda37b7392"
     },
     {
       "path": "apps/client/render/core/arcanist.ts",
@@ -331,7 +331,7 @@
     },
     {
       "path": "apps/client/render/core/index.ts",
-      "sha256": "91ab4928d5b9a220f945a36459693be4491aa15404845648c9e9f10b911450af"
+      "sha256": "a2aada1be1f33424414bbd8da5af6524339825761d648849268764dbbc3eb682"
     },
     {
       "path": "apps/client/render/core/indicators.ts",
@@ -351,7 +351,7 @@
     },
     {
       "path": "apps/client/render/core/mission.ts",
-      "sha256": "9c02d44a9ab45290bd58660fe4d8d434238e9080d6c3187c9dd285da975afa9f"
+      "sha256": "86b440746fff1370f5993dbd0caa1efb8d0041b9db9feef4772c9d5b34303b1a"
     },
     {
       "path": "apps/client/render/core/model-bank.ts",
@@ -979,11 +979,23 @@
     },
     {
       "path": "apps/client/render/world/waysideWildlife.ts",
-      "sha256": "9f72dae87989751d53d81db1aced2e7c15451a7bbc69b56100be4bd8d45795d3"
+      "sha256": "14b360ddac85ab17029234d4bf17d437b6cdd13be64de18f1fb5a908c3a19fbf"
     },
     {
       "path": "apps/client/render/world/waysides.ts",
       "sha256": "0f4d9d2b9f353ca24af137f987052cb870b4737c5f76817ee4fc7483db5b1cf0"
+    },
+    {
+      "path": "apps/client/render/world/wildGround.ts",
+      "sha256": "bad9f4b1b612148523f618a50ba954b43f6759c474728ebd16ea739648d20e13"
+    },
+    {
+      "path": "apps/client/render/world/wildHerds.ts",
+      "sha256": "ef9970781bcfde83346266eedd26fe61a48731f9a4c246086ed70c66e2b741f6"
+    },
+    {
+      "path": "apps/client/render/world/wildlife.ts",
+      "sha256": "a09ca0ea8f63c962e53cdd2cfa4bae7b65026194c64c4f589142f15c29aa36ab"
     },
     {
       "path": "apps/client/render/world/workdays.ts",

@@ -224,6 +224,8 @@ export interface Renderer {
   /** First structural surface intersection in the mission, or null if aiming at sky. */
   aim(x?: number, y?: number): AimHit | null;
   lineOfSight(from: Point, to: Point): boolean;
+  /** Where wild flocks burst into the air since the last call. Presentation only. */
+  flushed(): Point[];
   fireAim(): { yaw: number; pitch: number };
   stats(): {
     width: number;

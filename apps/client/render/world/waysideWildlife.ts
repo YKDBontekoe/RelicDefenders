@@ -26,7 +26,7 @@ function eyes(s: Sculpt, x: number, y: number, z: number) {
     if (s.detail) s.oval([d * x, y + 0.009, z + 0.018], [0.008, 0.009, 0.006], 0xffffff, Mat.Paint, 5, 3);
   }
 }
-function hare(s: Sculpt, c: number) {
+export function hare(s: Sculpt, c: number) {
   s.oval([0, 0.222, -0.023], [0.169, 0.197, 0.279], c, Mat.Fur, 8, 6);
   s.oval([0, 0.298, -0.321], [0.096, 0.088, 0.087], cream, Mat.Fur, 7, 5);
   s.bind(1, () => {
@@ -48,7 +48,7 @@ function hare(s: Sculpt, c: number) {
   }
 }
 
-function fox(s: Sculpt, c: number) {
+export function fox(s: Sculpt, c: number) {
   s.oval([0, 0.512, 0], [0.178, 0.207, 0.403], c, Mat.Fur, 9, 6);
   s.oval([0, 0.504, 0.213], [0.151, 0.214, 0.203], cream, Mat.Fur, 7, 5);
   s.bind(1, () => {
@@ -102,7 +102,7 @@ function heron(s: Sculpt, c: number) {
   });
 }
 
-function smooth(t: number) {
+export function smooth(t: number) {
   const x = clamp(t);
   return x * x * (3 - 2 * x);
 }

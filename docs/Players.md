@@ -180,6 +180,8 @@ Press a button with the game in focus. Choose **Auto**, **Xbox** or **PlayStatio
 
 ![A victory opens the next Campaign chapter and the cleared region in other activities](images/chapter-clear.jpg)
 
+**Look around before a wave.** Birds, deer, hares and foxes live on the outdoor battlefields. They scatter when you shoot or walk up to them, flee as a wave starts and come back once it is quiet. They can't be hit and never block your shots, paths or defenses.
+
 **Scout map** opens a 3D view of the actual battlefield. Drag to orbit. Choose a numbered portal or use **Trace gate** to see its route, length and assigned Heartstone. A **High gate** starts above the main floor. Try the switches in **Mission** to see how they change the approaches. The preview leaves the starting state of the mission intact. In Survival, enemies pursue the defenders instead.
 
 ![The high approach to Galehook Isles with its route to Heartstone A](images/scout-galehook.jpg)
