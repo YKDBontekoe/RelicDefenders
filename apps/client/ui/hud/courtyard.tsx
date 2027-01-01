@@ -7,9 +7,9 @@ import { Panel, fmt, Button, Art } from '../common';
 import { enemies } from '../../../../packages/content';
 import { send } from '../../net';
 import type { PlayerView } from './status';
-import { party, go, pocket, captured } from '../../store';
+import { party, go, openCampaign, pocket, captured } from '../../store';
 import { passerby, greetPasserby } from '../../play/street';
-import { Castle, ChevronRight, Mic, MousePointer2 } from 'lucide-preact';
+import { Castle, ChevronRight, Compass, Mic, MousePointer2 } from 'lucide-preact';
 import { openDirectory } from '../../play/visits';
 import { speaking, voiceActive } from '../../play/voice';
 import { padActive, key, settings } from '../../settings';
@@ -56,6 +56,9 @@ export function Courtyard({ s, p }: PlayerView) {
           {host}
         </div>
         <h1>Headquarters</h1>
+        <button class="roomLink missionLink" onClick={openCampaign}>
+          <Compass /> World map
+        </button>
         <button class="roomLink" aria-label="Residents & rooms" onClick={() => openDirectory()}>
           Residents & rooms <ChevronRight />
         </button>

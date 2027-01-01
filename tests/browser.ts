@@ -16,10 +16,11 @@ try {
   p = await createPage('host');
   await start(p, base, 'Lumen');
   await button(p, 'Play').click();
+  await button(p, 'World map').click();
   await button(p, 'Start mission').waitFor();
   await shot(p, 'world', 550);
   await button(p, 'Start mission').click();
-  await p.locator('.hud').waitFor();
+  await p.locator('.waveTitle').waitFor();
   await shot(p, 'prep', 1200);
   await p.keyboard.press('Tab');
   await button(p, /Remote build/).click();

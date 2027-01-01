@@ -188,6 +188,7 @@ export function bindRenderer(
     frame,
     project: (x, y, z) => camera.project(x, y, z),
     worldPins: () => camera.worldPins(),
+    reportSpot: (target) => camera.reportSpot(target),
     campPins: () => camera.campSlots.map(([x, y, z]) => camera.project(x, y + 2.19, z)),
     realmTargets: () => targets,
     ray: (x, y) => camera.ray(x, y),

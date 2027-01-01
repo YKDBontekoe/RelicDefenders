@@ -24,7 +24,6 @@
 
 .shell.rdReport {
   --rd-dark: #061321;
-  --rd-fine: #b4cfdf4f;
   --rd-gap: clamp(1rem, 1.8vw, 2.1rem);
   --rd-edge: max(var(--edge), (100% - 122rem)/2);
   background: none;
@@ -34,27 +33,30 @@
   gap: 1.3rem;
   padding-inline: var(--rd-edge);
   height: clamp(54px, 6.6vh, 85px);
-  background: linear-gradient(90deg, #061321, #0c1a2a, #061321);
+  border: none;
+  background: linear-gradient(90deg, #061321ef, #101e30c9, #061321ef);
+}
+.rdReport header .money {
+  border: none;
 }
 .rdReport header h2 {
   font-size: 2rem;
   white-space: nowrap;
 }
 .rdReport header .tabs {
-  align-self: stretch;
-  border-bottom: 0;
+  border: none;
 }
 .rdReport header .tabs button {
-  height: 100%;
+  border: none;
+  border-radius: 0.62rem;
   padding-inline: 1.42rem;
   font-size: 1.12rem;
 }
-.rdReport header .tabs::before,
-.rdReport header .tabs::after {
-  content: '';
-  border-left: 1px solid var(--rd-fine);
-  height: 1.45rem;
-  margin: auto;
+.rdReport header .tabs button[aria-pressed='true'] {
+  background: linear-gradient(120deg, #ffdb9333, #fff4d80f);
+}
+.rdReport header .tabs button::after {
+  content: none;
 }
 .rdHistoryLink {
   padding-inline: 0;
@@ -100,21 +102,32 @@
   padding-right: var(--rd-gap);
 }
 .rdLoot {
-  border-left: 1px solid var(--rd-fine);
   padding-left: var(--rd-gap);
 }
 .rdActions {
   padding: 0.8rem var(--rd-edge);
-  background: linear-gradient(180deg, #0b1927, #050e19);
-  border-top: 1px solid #b6955a8e;
+  background: linear-gradient(180deg, #0b1927c9, #050e19ef);
+  backdrop-filter: var(--frost);
 }
 .rdActions .btn {
   min-height: clamp(39px, 5.25vh, 62px);
   font-size: 1.05rem;
   padding-inline: 1.25rem;
+  border: none;
+  box-shadow: none;
+  border-radius: 0.64rem;
+  background: #ddecff10;
+}
+.rdActions .btn.bare {
+  background: transparent;
 }
 .rdActions .btn.gold {
   min-width: 12rem;
+  background: linear-gradient(115deg, #ffd48b3b, #ffdc931c);
+}
+.rdActions .btn.gold:enabled:hover {
+  box-shadow: 0 0 24px #ffd17621;
+  background-color: #e7af4f1c;
 }
 @media (max-width: 1180px) {
   .rdReport header {
@@ -192,10 +205,6 @@
   .rdReport .rdActions {
     padding-top: 5px;
   }
-  .rdReport header .tabs::before,
-  .rdReport header .tabs::after {
-    display: none;
-  }
 }
 @media (max-height: 480px) {
   .rdReport .rdActions .btn {
@@ -208,5 +217,25 @@
   .rdPaneTabs .tabs button {
     padding-block: 0.24rem;
     min-height: 32px;
+  }
+}
+@media (min-width: 501px) and (max-width: 860px) and (max-height: 459px) {
+  .rdReport .rdActions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .rdReport .rdTogether {
+    grid-template-columns: 1.35fr 1fr 1fr 0.85fr 1fr 1fr;
+  }
+  .rdReport .rdActions .grow {
+    display: none;
+  }
+  .rdReport .rdActions .btn {
+    padding: 0.28em;
+    font-size: clamp(12px, 2.1vw, 14px);
+    white-space: normal;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
   }
 }

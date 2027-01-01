@@ -1,4 +1,4 @@
-import { firstPatch } from './browser.chrome';
+import { firstPatch, reloadSignedIn } from './browser.chrome';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { base32 } from '@better-auth/utils/base32';
@@ -138,9 +138,9 @@ await scenario('Accounts', async (create, step) => {
   await p.keyboard.press('j');
   await text(button(p, /Interact \/ revive/), 'J');
   await text(button(p, /Rotate/), 'F');
-  await click(p, 'Done');
-  await p.reload();
-  await click(p, 'Continue');
+  await camp(p);
+  step('returning directly to the signed-in seasonal camp with saved preferences');
+  await reloadSignedIn(p, 'camp');
   await p.getByTitle('Moonrise', { exact: true }).first().waitFor({ state: 'attached' });
   await click(p, 'Settings');
   assert.equal(await reduced.isChecked(), expectedReduced);
@@ -150,10 +150,13 @@ await scenario('Accounts', async (create, step) => {
   await click(p, 'Interface');
   assert.equal(await field(p, 'Minimap on left').isChecked(), true);
   await click(p, 'Keyboard & mouse');
+  await field(p, 'Find action').fill(' j ');
   await text(button(p, /Interact \/ revive/), 'J');
+  assert.equal(await button(p, /Rotate/).count(), 0, 'Search follows the reassigned key');
+  await field(p, 'Find action').fill('');
   await click(p, 'Reset bindings');
   await text(button(p, /Interact \/ revive/), 'F');
-  await click(p, 'Done');
+  await camp(p);
   await account(p);
   await signOut(p);
   await p.close();
@@ -284,7 +287,7 @@ await scenario('Accounts', async (create, step) => {
   await firstPatch(visitor);
   assert.equal(await visitor.evaluate(() => document.getAnimations().length), 0);
   assert.equal(await button(visitor, 'Link guest account').count(), 0);
-  await click(visitor, 'Guest save');
+  await account(visitor);
   await visitor.getByText(/This server accepts guests only/).waitFor();
   assert.equal(await button(visitor, 'Link guest account').count(), 0);
   await click(visitor, 'Sign out');
@@ -293,15 +296,13 @@ await scenario('Accounts', async (create, step) => {
     .getByText(/permanently end access/)
     .waitFor();
   await click(visitor.locator('.modal'), 'Cancel');
-  await visitor.reload();
-  await click(visitor, /^Continue/);
+  await reloadSignedIn(visitor, 'camp');
   await visitor.getByTitle('Daystar', { exact: true }).first().waitFor({ state: 'attached' });
 
   step('returning as a guest after registration becomes available and trying an occupied username');
   const prior = await save(visitor);
   await visitor.unroute('**/api/release');
   await visitor.reload();
-  await click(visitor, /^Continue/);
   await account(visitor);
   await click(visitor, 'Link guest account');
   const chosen = randomBytes(28).toString('base64url');

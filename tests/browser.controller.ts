@@ -91,11 +91,11 @@ await scenario('Controller', async (create, step) => {
   assert.equal((await stored()).fov, 65);
   await tap(1);
   await p.locator('.campnav').waitFor();
+  await button(p, 'Play').and(p.locator(':focus')).waitFor();
   await p.mouse.move(17, 21);
   assert.equal(await active(), false);
   step('reloading the guest and verifying both input profiles');
   await p.reload();
-  await click(p, 'Continue');
   await p.locator('.campnav').waitFor();
   const saved = await stored();
   assert.deepEqual(saved.pad.slice(0, 2), ['dodge', 'jump']);
@@ -106,7 +106,7 @@ await scenario('Controller', async (create, step) => {
   await set([], [0, -1, 0, 0]);
   await set();
   assert.ok(await active());
-  await seek(button(p, 'Headquarters'), 4);
+  await seek(button(p, 'Play'), 4);
   await tap(0);
   await p.locator('.hud').waitFor();
 
@@ -123,7 +123,7 @@ await scenario('Controller', async (create, step) => {
   const room = field(p, 'Indoor map');
   await room.waitFor();
   assert.equal(await room.inputValue(), '0');
-  await button(p, 'Propose mission').waitFor();
+  await button(p, 'Start mission').waitFor();
   await tap(1);
   await throne.waitFor();
   await p.keyboard.press('j');
@@ -222,10 +222,15 @@ await scenario('Controller', async (create, step) => {
   assert.ok(!sent.has('ping'), 'Trigger carried over from wheel into tactical map');
   await tap(8);
   await map.waitFor({ state: 'hidden' });
-  step('checking the pause shortcut and deployment controls');
+  step('opening the World map from pause and returning to deployment controls');
   await set([9]);
   await set([8, 9]);
   await set();
+  await p.locator('.pause').waitFor();
+  await seek(button(p, 'World map'));
+  await tap(0);
+  await button(p, 'Start mission').waitFor();
+  await tap(1);
   await p.locator('.pause').waitFor();
   await tap(1);
   await p.locator('.pause').waitFor({ state: 'hidden' });

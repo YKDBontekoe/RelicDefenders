@@ -10,11 +10,10 @@
 .siegeCommit {
   background: #713e344a;
   padding: 1em 1.3em;
-  border-left: 2px solid #bd7456;
+  border-radius: var(--radius);
 }
 .siegeRisk[aria-pressed='true'] {
   background: linear-gradient(133deg, #17666589, #2a58596b);
-  border-color: #6bf7d086;
 }
 .siegeRisk[aria-pressed='true'] svg {
   color: #80efce;

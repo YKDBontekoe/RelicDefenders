@@ -32,8 +32,31 @@ function checkButtons() {
   return issues;
 }
 
+/** Follow the Headquarters shortcuts with the active safe area and touch layout. */
+async function checkHeadquarters(p: Page, castle: Scene) {
+  const tap = (name: string) => p.getByRole('button', { name, exact: true }).tap({ timeout: 6100 });
+  await p.evaluate(async (scene) => {
+    await window.hudChecks.showRooms(scene);
+    await window.hudChecks.show('play', scene);
+  }, castle);
+  await p.locator('[data-touch="pause"]:visible').tap();
+  await tap('World map');
+  await p.getByRole('button', { name: 'Start mission', exact: true }).waitFor();
+  await tap('Back');
+  await p.route('**/api/session', (r) => r.fulfill({ json: { profile: castle.owner } }), { times: 1 });
+  await tap('Return to camp');
+  await p.locator('.campnav').waitFor();
+  assert.equal(await p.getByRole('button', { name: 'Headquarters', exact: true }).count(), 0);
+  assert.equal(await p.getByRole('button', { name: 'Play', exact: true }).count(), 1);
+}
+
 /** Tap the actual card actions with a private pile while all other controls are live. */
-export async function checkTouch(p: Page, raid: Record<'prep' | 'combat' | 'postmatch', Scene>, out: string) {
+export async function checkTouch(
+  p: Page,
+  raid: Record<'prep' | 'combat' | 'postmatch', Scene>,
+  castle: Scene,
+  out: string,
+) {
   const cdp = await p.context().newCDPSession(p);
   const errors: string[] = [];
   const full = structuredClone(raid.postmatch);
@@ -52,21 +75,9 @@ export async function checkTouch(p: Page, raid: Record<'prep' | 'combat' | 'post
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: right, right, top, bottom } });
     await p.setViewportSize({ width, height });
     await p.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height]);
-    if (height <= 440) {
-      await p.evaluate((scene) => window.hudChecks.show('settings', scene), raid.prep);
-      await p.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: 'Graphics' }).tap();
-      const last = p.getByLabel('Bloom', { exact: true });
-      await last.evaluate((control) => control.scrollIntoView({ block: 'center' }));
-      const panel = p.locator('.graphicsPrefs');
-      assert.ok(
-        await panel.evaluate((n) => n.scrollHeight <= n.clientHeight + 1),
-        'Only the list should scroll',
-      );
-      const reset = await p.getByRole('button', { name: 'Reset all' }).boundingBox();
-      const bounds = await panel.boundingBox();
-      assert.ok(reset && bounds && reset.y >= bounds.y && reset.y + reset.height <= bounds.y + bounds.height);
-      await p.screenshot({ path: out + '/graphics-' + width + '.png', animations: 'disabled' });
-    }
+    await checkHeadquarters(p, castle);
+    await p.evaluate((scene) => window.hudChecks.show('settings', scene), raid.prep);
+    await checkTouchSettings(p, out, width);
     for (const phase of ['prep', 'combat', 'postmatch'] as const) {
       const label = 'touch-' + phase + '-' + width;
       await p.evaluate(
@@ -95,4 +106,38 @@ export async function checkTouch(p: Page, raid: Record<'prep' | 'combat' | 'post
   console.log('Touch layouts with issues', errors.length);
   for (const problem of errors) console.log(problem);
   assert.equal(errors.length, 0);
+}
+
+async function checkTouchSettings(p: Page, out: string, width: number) {
+  const nav = p.getByRole('navigation', { name: 'Settings categories' });
+  const panel = p.locator('.settingsContent');
+  await p.getByLabel('Render resolution').waitFor();
+  for (const name of [
+    'Interface',
+    'Audio',
+    'Keyboard & mouse',
+    'Controller',
+    'Camera & controls',
+    'Graphics',
+  ]) {
+    const category = nav.getByRole('button', { name, exact: true });
+    await category.tap();
+    await panel.getByRole('heading', { name, exact: true }).waitFor();
+    assert.equal(await category.getAttribute('aria-pressed'), 'true');
+    assert.ok(
+      await p.evaluate(() =>
+        [...document.querySelectorAll('header,.settingsBook,.options,.settingsNav nav')].every(
+          (n) => n.scrollWidth <= n.clientWidth + 1,
+        ),
+      ),
+      name + ' fits at ' + width,
+    );
+  }
+  const last = p.getByLabel('Bloom', { exact: true });
+  await last.evaluate((control) => control.scrollIntoView({ block: 'center' }));
+  assert.ok(await panel.evaluate((n) => n.scrollHeight <= n.clientHeight + 1), 'Only the list should scroll');
+  const reset = await p.getByRole('button', { name: 'Reset all' }).boundingBox();
+  const bounds = await panel.boundingBox();
+  assert.ok(reset && bounds && reset.y >= bounds.y && reset.y + reset.height <= bounds.y + bounds.height);
+  await p.screenshot({ path: out + '/graphics-' + width + '.png', animations: 'disabled' });
 }

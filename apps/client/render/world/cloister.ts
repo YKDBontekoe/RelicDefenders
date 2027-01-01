@@ -28,11 +28,14 @@ import {
 // Inlaid threads go across the individual treads, ending just inside
 // the stair nosings so the leading edge remains easy to judge.
 function carpet(s: Sculpt, r: Region, z: number, y: number, d: number) {
-  s.box([0, y + 0.021, z], [2.872, 0.023, d], r.cloth, Mat.Cloth);
-  for (const sign of sides) {
-    s.box([sign * 1.332, y + 0.035, z], [0.067, 0.007, d], edge, Mat.Brass);
-    s.box([sign * 1.211, y + 0.035, z], [0.029, 0.007, d], brass, Mat.Brass);
-  }
+  // The runner covers the walkable surface and must receive projected marks too.
+  s.terrain(() => {
+    s.box([0, y + 0.021, z], [2.872, 0.023, d], r.cloth, Mat.Cloth);
+    for (const sign of sides) {
+      s.box([sign * 1.332, y + 0.035, z], [0.067, 0.007, d], edge, Mat.Brass);
+      s.box([sign * 1.211, y + 0.035, z], [0.029, 0.007, d], brass, Mat.Brass);
+    }
+  });
 }
 
 // A small repoussé lion on the lever repeats the heraldry of the aisle.

@@ -17,6 +17,7 @@ export async function checkResults(p: Page, data: Report[0], out: string, gpu = 
   for (const [width, height] of [
     [320, 568],
     [390, 844],
+    [568, 320],
     [844, 390],
     [1024, 768],
     [1280, 720],
@@ -28,17 +29,28 @@ export async function checkResults(p: Page, data: Report[0], out: string, gpu = 
     assert.ok(await action('Return to camp').isEnabled());
     assert.ok(await action('World map').isEnabled());
     assert.ok(await action('Vote to replay').isEnabled());
-    const visible = await home.evaluate((el) => {
-      const { x, y, right, bottom } = el.getBoundingClientRect();
-      return (
-        x >= 0 &&
-        y >= 0 &&
-        right <= innerWidth + 1 &&
-        bottom <= innerHeight + 1 &&
-        el.scrollWidth <= el.clientWidth + 1
-      );
-    });
-    assert.ok(visible, 'Party return button fits at ' + width + '×' + height);
+    const clipped = await p.locator('.rdActions button, .rdHeading').evaluateAll((nodes) =>
+      nodes
+        .filter((el) => {
+          const { x, y, right, bottom } = el.getBoundingClientRect();
+          return (
+            x < 0 ||
+            y < 0 ||
+            right > innerWidth + 1 ||
+            bottom > innerHeight + 1 ||
+            el.scrollWidth > el.clientWidth + 1
+          );
+        })
+        .map((node) => node.className),
+    );
+    assert.deepEqual(clipped, [], 'Report heading and all party actions fit at ' + width + '×' + height);
+    if (width === 320) {
+      const tools = await p.locator('.rdCameraTools').boundingBox();
+      const field = await p.locator('.rdMapViewport > .sceneWindow').boundingBox();
+      assert.ok(tools && field && tools.y + tools.height <= field.y, 'Camera controls clear the top gate');
+      await action('Rotate left').click();
+      await action('Reset camera').click();
+    }
     if (width === 320 || width === 1280)
       await p.screenshot({ path: out + '/report-' + width + '.png', animations: 'disabled' });
     await show('vote');
@@ -47,8 +59,9 @@ export async function checkResults(p: Page, data: Report[0], out: string, gpu = 
     assert.ok(await action('Decline').isEnabled());
     assert.match(await p.locator('.vote').innerText(), /Return to Headquarters together\?/);
   }
-  console.log('Verified solo and party report actions, including the return vote, at six viewport sizes');
+  console.log('Verified solo and party report actions, including the return vote, at seven viewport sizes');
   await checkDetails(p, out, gpu);
+  await checkRegionDensity(p);
   await checkReveal(p);
   await p.setViewportSize({ width: 1280, height: 720 });
   await p.evaluate((fixture) => window.hudChecks.showBrowser(fixture), data);
@@ -68,6 +81,52 @@ export async function checkResults(p: Page, data: Report[0], out: string, gpu = 
   await p.getByLabel('Available slots').selectOption('3');
   assert.equal(await rows.count(), 1);
   assert.match(await rows.innerText(), /Lantern Court/);
+}
+
+async function inspectDensity(p: Page, heat: number[]) {
+  const peak = Math.max(...heat);
+  const lowest = Math.min(...heat.filter(Boolean));
+  const reading = p.locator('.rdHeatSpot strong');
+  const probe = p.getByLabel('Inspect kill density');
+  await probe.focus();
+  assert.equal(await reading.innerText(), peak + ' kills');
+  await probe.press('End');
+  assert.equal(await reading.innerText(), lowest + (lowest === 1 ? ' kill' : ' kills'));
+  await probe.press('Home');
+  assert.match((await probe.getAttribute('aria-valuetext'))!, /Row \d+, column \d+/);
+  const marker = await p.locator('.rdHeatSpot i').boundingBox();
+  assert.ok(marker);
+  await probe.blur();
+  assert.equal(await reading.count(), 0);
+  await p.mouse.move(marker.x + marker.width / 2, marker.y + marker.height / 2);
+  assert.equal(await reading.innerText(), peak + ' kills');
+  await p.getByRole('button', { name: 'Rotate left' }).hover();
+  assert.equal(await reading.count(), 0);
+}
+
+async function checkRegionDensity(p: Page) {
+  const data = victoryFixture();
+  const heat = Array<number>(256).fill(0);
+  data.state.previousMaps = [
+    { map: 1, state: 0, heat },
+    { map: 2, state: 0, heat: heat.map((_, i) => Number(i === 44)) },
+  ];
+  await p.setViewportSize({ width: 1280, height: 720 });
+  await p.evaluate((fixture) => window.hudChecks.showResults(fixture, 'member'), data);
+  await p.getByRole('button', { name: 'Overview' }).click();
+  const region = p.getByLabel('Battlefield region');
+  const button = p.getByRole('button', { name: 'Kill density', exact: true });
+  await region.selectOption('0');
+  assert.ok(await button.isDisabled());
+  assert.match(await button.innerText(), /No kills/);
+  assert.equal(await p.getByLabel('Inspect kill density').count(), 0);
+  await region.selectOption('1');
+  assert.ok(await button.isEnabled());
+  assert.match(await button.innerText(), /1 kill/);
+  await region.selectOption('2');
+  const peak = Math.max(...data.state.heat);
+  assert.equal(await button.getAttribute('aria-pressed'), 'true');
+  assert.equal(await button.locator('strong').textContent(), '1' + peak);
 }
 
 async function inspectMap(p: Page, gpu: boolean) {
@@ -97,9 +156,14 @@ async function inspectMap(p: Page, gpu: boolean) {
   assert.equal(await p.locator('.rdHeartPin').count(), 0);
   await layer('Heartstone').click();
   assert.equal(await p.locator('.rdHeartPin').count(), 1);
-  await layer('Kill density').click();
-  assert.equal(await layer('Kill density').getAttribute('aria-pressed'), 'false');
-  await layer('Kill density').click();
+  const heat = layer('Kill density');
+  assert.equal(await heat.getAttribute('aria-pressed'), 'true');
+  await heat.click();
+  assert.equal(await heat.getAttribute('aria-pressed'), 'false');
+  assert.match(await heat.innerText(), /Off/);
+  assert.equal(await p.getByLabel('Inspect kill density').count(), 0);
+  await heat.click();
+  assert.equal(await heat.getAttribute('aria-pressed'), 'true');
 }
 
 async function inspectParty(p: Page) {
@@ -177,6 +241,8 @@ async function checkDetails(p: Page, out: string, gpu: boolean) {
     if (mobile) await action('Map').click();
     await p.locator('.rdMapViewport').waitFor();
     if (gpu) await p.evaluate(() => window.hudChecks.paint(1, true));
+    const fits = await p.locator('.rdMapLegend').evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+    assert.ok(fits, 'Battlefield layers fit at ' + width + '×' + height);
     await capture('overview');
     if (mobile) {
       await action('Party').click();
@@ -184,6 +250,7 @@ async function checkDetails(p: Page, out: string, gpu: boolean) {
       await capture('party');
     }
     if (width === 1440) {
+      if (gpu) await inspectDensity(p, data.state.heat);
       await inspectMap(p, gpu);
       await inspectParty(p);
     }
@@ -245,6 +312,8 @@ async function checkReveal(p: Page) {
   assert.equal(await action('Skip XP animation').count(), 0);
   assert.match(await p.locator('.rdXpHero').innerText(), /105 \/ 180 XP/);
   await action('Run history').click();
+  await p.locator('.rdHistory').waitFor();
+  if (await action('Report').isVisible()) await action('Report').click();
   await p.locator('.rdRecordDetails').waitFor();
   await action('Back').click();
   await action('XP & Loot').click();

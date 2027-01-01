@@ -73,6 +73,9 @@ try {
   assert.equal(await complexion.inputValue(), '#653647');
   await button(p, 'Back').click();
   await p.locator('.campnav').waitFor();
+  assert.equal(await p.getByRole('button', { name: 'Play', exact: true }).count(), 1);
+  assert.equal(await button(p, 'Headquarters').count(), 0);
+  await button(p, 'Play').getByText('Enter Headquarters', { exact: true }).waitFor();
   const routes = [
     'Heroes',
     'Inventory',
@@ -92,9 +95,22 @@ try {
     if (name === 'Account') await p.locator('.accountBadge').click();
     else await button(p, name).click();
     await p.locator('.campnav').waitFor({ state: 'hidden' });
+    if (name === 'Play') {
+      await p.getByRole('heading', { name: 'Headquarters', exact: true }).waitFor();
+      await p.locator('.scrim.busy:visible').first().waitFor({ state: 'hidden' });
+      await shot(p, 'headquarters');
+      // Enter normally readies the hero. An explicitly focused courtyard action wins.
+      await button(p, 'World map').press('Enter');
+    }
     await p.locator('header').waitFor();
-    await measure(name);
-    await shot(p, name.replace(/\W+/g, '-').toLowerCase(), 300);
+    const screen = name === 'Play' ? 'World map' : name;
+    await measure(screen);
+    await shot(p, screen.replace(/\W+/g, '-').toLowerCase(), 300);
+    if (name === 'Field guide') {
+      await button(p, 'Remap controls').click();
+      await p.getByRole('searchbox', { name: 'Find action' }).waitFor();
+      await button(p, 'Back').click();
+    }
     if (name === 'Codex') {
       await p.getByLabel('Codex category').selectOption('Defenses');
       const search = p.getByLabel('Search names, sources or maps');
@@ -208,6 +224,10 @@ try {
       await button(p, 'Start mission').waitFor();
     }
     await button(p, 'Back').click();
+    if (name === 'Play') {
+      await button(p, 'Menu').click();
+      await button(p, 'Return to camp').click();
+    }
     await p.locator('.campnav').waitFor();
   }
   await button(p, 'Codex').click();
@@ -216,6 +236,15 @@ try {
   await button(p, indoorMaps[3].name).click();
   await p.getByRole('heading', { name: indoorMaps[3].name, exact: true }).waitFor();
   assert.equal(await p.getByLabel('Indoor map').inputValue(), '3');
+  // Camp shortcuts can preview a destination. They still start the player in Headquarters.
+  assert.equal(await button(p, 'Start mission').count(), 0);
+  await p.getByLabel('Difficulty', { exact: true }).selectOption('2');
+  await button(p, 'Enter Headquarters').click();
+  await p.getByRole('heading', { name: 'Headquarters', exact: true }).waitFor();
+  await button(p, 'World map').click();
+  await button(p, 'Start mission').waitFor();
+  assert.equal(await p.getByLabel('Indoor map').inputValue(), '3');
+  assert.equal(await p.getByLabel('Difficulty', { exact: true }).inputValue(), '2');
   assert.deepEqual(faults, []);
 } catch (e) {
   console.error((await p.locator('body').innerText()).slice(0, 260));

@@ -110,12 +110,29 @@ export async function checkPlaytime({ page, width, mobile, button, press, shot }
   await fits();
   await shot('playtime-everyone');
   await scrolled('playtime-everyone');
+  await show('account');
   await page.evaluate((owner) => window.hudChecks.showUpdate('camp', owner), scene.owner);
   await shot('playtime-camp');
+  assert.equal(await button('Playtime').count(), 0);
   if (!mobile) {
-    await press(button('Playtime'));
-    await heading('44 h 31 min');
+    const balances = button('Balances');
+    const money = page.locator('.campChrome .money');
+    assert.ok(!(await money.isVisible()));
+    await press(balances);
+    await page.keyboard.press('Tab');
+    assert.ok(await money.locator(':focus').count());
+    await page.keyboard.press('Escape');
+    assert.ok(!(await money.isVisible()));
+    assert.equal(await balances.getAttribute('aria-expanded'), 'false');
+    const tasks = page.locator('.campTasks .taskList');
+    assert.ok(!(await tasks.isVisible()));
+    await button('Challenges').hover();
+    await tasks.waitFor({ state: 'visible' });
+    assert.equal(await tasks.locator('.challenge').count(), 3, 'All three daily challenges are visible');
   }
+  await press(button('Account'));
+  await press(button('View playtime'));
+  await heading('44 h 31 min');
   // A new player and a failed request, from a fresh visit each time.
   fresh = true;
   await show('account');

@@ -39,7 +39,6 @@ const gold = (p: Page, amount: number) =>
     .waitFor();
 const refresh = async (p: Page) => {
   await p.reload();
-  await click(p, 'Continue');
   await p.locator('.campnav').waitFor();
 };
 const service = async (p: Page, n: number) => {
@@ -476,7 +475,7 @@ async function home(p: Page, step: Step) {
   await refresh(p);
   const saved = await profile(p);
   assert.deepEqual(saved.home.decor, [moved]);
-  await click(p, 'Headquarters');
+  await click(p, 'Play');
   await click(p, 'Residents & rooms');
   await text(p, 'Level 1 / 3');
   await click(p, 'Atmosphere');

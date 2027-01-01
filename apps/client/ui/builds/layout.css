@@ -19,18 +19,19 @@
 .buildScreen .buildSide {
   width: clamp(21rem, 29.3vw, 30rem);
 }
+.itemInspector {
+  overflow-wrap: anywhere;
+}
 .itemInspector .gearDetails {
   gap: 0.7rem;
   animation: appear 0.23s var(--ease);
 }
 .itemInspector .gearDetails > .row:first-child {
-  padding: 0.85rem;
+  padding-block: 0.55rem;
   gap: 0.92rem;
-  background: linear-gradient(108deg, color-mix(in srgb, var(--grade) 17%, transparent), transparent);
-  border-left: 1px solid var(--grade);
 }
 .itemInspector .gearDetails h3 {
-  font: 570 1.51rem/1.17 var(--serif);
+  font: 540 1.62rem/1.12 var(--serif);
   margin-bottom: 0.15rem;
 }
 .itemInspector .itemAffix {
@@ -57,13 +58,10 @@
   color: var(--paper);
 }
 .buildScreen .buildBand {
-  padding: 0.72rem 0.8rem;
-  border-block: 1px solid #eec98635;
-  background: linear-gradient(90deg, #bac7e114, transparent);
+  padding-block: 0.72rem;
 }
 .buildScreen details {
   padding: 0.45rem 0;
-  border-top: 1px solid var(--line);
   flex: none;
   pointer-events: auto;
 }
@@ -79,7 +77,8 @@
   font-size: var(--text-label);
 }
 .buildScreen summary:focus-visible {
-  outline: 1px solid var(--arc);
+  outline: 2px solid var(--arc);
+  outline-offset: -2px;
 }
 .buildSearch {
   position: relative;
@@ -118,17 +117,15 @@
   color: var(--gold);
 }
 .buildItem {
+  position: relative;
   width: 100%;
   text-align: left;
   justify-content: flex-start;
   align-items: center;
   gap: 0.7rem;
   padding: 0.62rem 0.72rem;
-  border-radius: 1px;
+  border-radius: var(--radius);
   min-height: 2.84rem;
-  border-block: 1px solid transparent;
-  border-bottom-color: #b6cadd26;
-  background: transparent;
   line-height: 1.26;
   overflow-wrap: anywhere;
 }
@@ -136,13 +133,22 @@
   margin-top: 0.18rem;
 }
 .buildItem:hover:not(:disabled) {
-  background: #e8eeff0b;
+  background: var(--surface-hover);
 }
 .buildItem[aria-pressed='true'] {
-  border-image: linear-gradient(90deg, #f6d69d46, transparent) 1;
-  box-shadow: inset 2px 0 var(--gold);
-  color: #ffe4b2;
-  background: linear-gradient(105deg, #dbad6329, transparent);
+  color: var(--gold);
+  background: var(--surface-active);
+}
+.buildItem[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  left: 0.02rem;
+  top: 50%;
+  width: 0.54rem;
+  height: 0.54rem;
+  translate: 0 -50%;
+  background: var(--gold);
+  clip-path: var(--star);
 }
 .buildItem[aria-pressed='true']:disabled {
   opacity: 1;
@@ -162,10 +168,8 @@
   height: 2.7rem;
   flex: none;
   color: var(--gold);
-  border: 1px solid currentColor;
-  background: linear-gradient(155deg, #51446b, #091224);
-  box-shadow: inset 0 0 0 2px var(--ink);
-  border-radius: 4px;
+  background: radial-gradient(ellipse at 42% 25%, #a784dc36, #51446b12);
+  border-radius: var(--radius);
   font-size: 1.24rem;
 }
 .runeGlyph svg {

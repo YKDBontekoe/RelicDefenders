@@ -5,11 +5,13 @@ Start with [main.tsx](../apps/client/main.tsx) for screen selection. It starts [
 ## From the title screen to camp
 
 1. Boot checks the secure context and WebGPU, requests a high-performance adapter and probes a temporary device. An unsupported browser gets an explanation and a retry button.
-2. The [release watcher](../apps/client/maintenance.ts) polls `GET /api/release` with one request in flight. Boot waits for a valid response outside the validating phase. It then reads `GET /api/auth/get-session`, checks the content revision and protocol against the client, and creates the renderer. The title screen can show **Continue** or **Play as guest**. It then fetches the [remaining screens](../apps/client/screens.ts) and the [room connection libraries](../apps/client/transport.ts) in the background.
-3. Entering checks the account again, chooses the realm from the invitation or saved preference and calls `POST /api/session`. This returns the game profile and any active room. A player with heroes goes to camp. Opening Headquarters from camp rechecks any prior reservation and rejoins an existing Headquarters seat. A mission reservation still requires an explicit Rejoin. An empty roster opens creation. An invitation can take an existing hero directly into a party.
+2. [Boot](../apps/client/boot.ts) overlaps the WebGPU probe with the renderer download and `GET /api/auth/get-session`. The [release watcher](../apps/client/maintenance.ts) polls `GET /api/release` with one request in flight. Once validation finishes, boot retries a failed session lookup and checks the content revision and protocol. A signed-out visitor sees the title. A valid session, including a guest session, proceeds directly to the saved realm without displaying sign-in controls.
+3. Manual sign-in verifies the session again. Both paths use the invitation's realm or the browser's saved realm and call `POST /api/session` for the profile and room reservation. A session that expired during startup returns to sign-in. A player with heroes goes to camp. An empty roster opens creation with access to Account. An existing session opened from an invitation link requires explicit acceptance before admission.
 4. The visible tab polls `POST /api/status` for social changes, presence and newer profile data. Polling slows outside the party and market screens. A response for a different viewer or realm is discarded. A newer local social result takes precedence over an outstanding poll.
 
 `user` describes the account. `profile` represents a player in one realm. Use the player ID to find the local actor. For the same player and realm, `apply` ignores older profile revisions. Both progression and social actions retry a network `TypeError` once with the same request ID, realm and action. A service rejection ends the request. Read [Persistence](Persistence.md) before changing retry behavior.
+
+[Play](../apps/client/ui/camp.tsx) opens Headquarters through the [existing admission path](../apps/client/net.ts). It rechecks a reserved Headquarters seat. A mission reservation has a separate Rejoin action. From Headquarters, the [World map](../apps/client/navigation.ts) starts with the party’s next Campaign chapter. A preview launched from outside a room keeps its planned setup until the player opens the map or returns to camp. The server still checks every proposal and resolves travel.
 
 ### Code that loads after the title
 
@@ -71,6 +73,8 @@ Use [Dialog](../apps/client/ui/common/dialog.tsx) for modal panels. Its title pr
 Run `node --import tsx --test tests/client.screens.test.ts` for filtering, mission selection, route length, price history and damage graph examples. Use `npm run test:browser` for live navigation and input checks.
 
 ### Client styles
+
+Camp and Settings leave the 3D scene visible around the controls. Use the serif face for screen titles and large navigation choices, Manrope for controls and values, and the gold star for the current choice. Shared glass surfaces use `--pane` or `--glass-fill` with `--frost` and `--glass-light`. Group related controls with spacing. Use `--surface-control`, `--surface-hover` and `--surface-active` for interactive fills, and keep a visible keyboard focus outline.
 
 [style.css](../apps/client/style.css) loads the [theme](../apps/client/ui/common/tokens.css) first. Use its colors, font families, type sizes and spacing variables for shared values. A spacing step is 0.25rem. Keep local measurements and responsive overrides with the component that uses them. Compare screenshots before replacing one shade with another.
 

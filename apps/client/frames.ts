@@ -4,6 +4,7 @@ import { signal } from '@preact/signals';
 import {
   displayBuild,
   fail,
+  gpu,
   graphics,
   liveFPS,
   me,
@@ -47,7 +48,7 @@ function draw(dt: number, time: number) {
     screen = page.peek(),
     opt = settings.peek();
   const motion = controlsFrame(s, dt);
-  if (!r) {
+  if (!r || gpu.peek() === 'checking') {
     preparing.value = false;
     clearLabels();
     return;

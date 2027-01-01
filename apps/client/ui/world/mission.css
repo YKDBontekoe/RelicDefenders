@@ -3,12 +3,8 @@
   width: clamp(371px, 32vw, 655px);
   padding: 0 var(--padX) clamp(18px, 3.2vh, 46px);
   gap: var(--space-4);
-  border: none;
-  border-left: 1px solid #fff3da38;
-  border-radius: 0;
-  box-shadow: -15px 0 65px #080f1c44;
-  background: var(--pane);
-  backdrop-filter: var(--frost);
+  border-radius: 1rem 0 0 0;
+  overflow: hidden;
 }
 .sceneCard {
   position: relative;
@@ -19,7 +15,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, #101c2dda 3%, #101b2d42 60%, transparent 84%);
+  background: linear-gradient(0deg, #091323b8, #09132363 45%, transparent 85%);
 }
 .sceneCard > div {
   position: absolute;
@@ -31,12 +27,11 @@
   animation: appear 0.31s var(--ease);
 }
 .sceneCard .kicker {
-  color: #ffe0a6;
+  color: var(--gold);
   margin-bottom: 0.3rem;
 }
 .sceneCard h2 {
-  font-size: clamp(26px, 2.4vw, 47px);
-  font-weight: 550;
+  font: 500 clamp(26px, 2.6vw, 51px)/1.05 var(--serif);
   letter-spacing: 0.01em;
 }
 .sceneCard > .icon {
@@ -44,13 +39,12 @@
   right: 1.1rem;
   top: 1.08rem;
   z-index: 1;
-  backdrop-filter: blur(16px);
-  background: #151e2f57;
-  border-color: #ffeccb77;
+  backdrop-filter: var(--frost);
+  background: var(--glass-fill);
 }
 .sceneCard .lands {
-  border: 0;
   display: block;
+  mask-image: linear-gradient(black 52%, transparent);
   aspect-ratio: 2.26;
   border-radius: 0;
   max-height: 25vh;
@@ -66,7 +60,7 @@
 }
 .facts {
   font: 550 0.98rem var(--cond);
-  color: #e0e5ed;
+  color: var(--paper);
   letter-spacing: 0.005em;
   white-space: nowrap;
   gap: 0.32rem;
@@ -78,7 +72,7 @@
 }
 .facts svg {
   width: 1.05rem;
-  color: #dbb97d;
+  color: var(--brass);
 }
 .details .tabs button {
   padding-inline: 0.4em;
@@ -115,7 +109,7 @@
 .missionCopy p {
   font-size: 1.01rem;
   line-height: 1.58;
-  color: #d0d5df;
+  color: var(--soft);
   font-weight: 480;
 }
 .missionCopy .row + p {
@@ -125,9 +119,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.38rem;
-  border-left: 2px solid #94d6cfad;
-  background: linear-gradient(90deg, #54c9c312, transparent);
-  padding: 0.65rem 0.2rem 0.65rem 0.98rem;
+  padding-block: 0.5rem;
 }
 .missionMechanic strong {
   font-weight: 590;
@@ -174,7 +166,6 @@
   flex: none;
   gap: 0.3rem;
   padding-top: 0.7rem;
-  border-top: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
 }
 .waveOutlook small {

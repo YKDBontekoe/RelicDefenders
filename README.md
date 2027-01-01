@@ -25,7 +25,7 @@ npm run build
 npm start
 ```
 
-Open [localhost on port 4210](http://localhost:4210). Choose **Play as guest**, pick or customize a hero, enter camp, and select **Play**. The first preparation is untimed. Select **Headquarters** to explore the fortress or practice against training targets.
+Open [localhost on port 4210](http://localhost:4210). Choose **Play as guest**, customize your hero and select **Enter camp**. Returning players with a hero go straight to camp. Choose **Play** to enter Headquarters. Explore the fortress, practice against training targets or choose **World map** to start a mission. The first preparation is untimed.
 
 The local server listens on loopback. PostgreSQL and Redis use ports 55473 and 56383. The server applies migrations at startup. Keep the database volume and the local session secret in `.data` between runs. The development defaults in `.env.example` are for a private local machine. Use separate secrets for hosting. Username registration works without a mail service. For local passkeys, use `localhost` in the browser. The public game uses its configured HTTPS origin. Social sign-in providers are optional.
 
@@ -48,7 +48,7 @@ The forge and marketplace are run by **Brann Copperhand** and **Mira Goldleaf**.
 
 ## Open World and Castle Defense
 
-In Eternal, open **Headquarters → Residents & rooms → Rowan → Visit Rowan**. He stands beside Vaelor in the Portal Chamber. Talk to Rowan and choose **Enter Open World**. From the Greenvale crossroads, follow the sign to Hearthcross for a village quest or ride out to find a plot. Press **M** to mount or dismount and **B** on foot to preview your first castle core.
+In Eternal, open **Play → Residents & rooms → Rowan → Visit Rowan**. He stands beside Vaelor in the Portal Chamber. Talk to Rowan and choose **Enter Open World**. From the Greenvale crossroads, follow the sign to Hearthcross for a village quest or ride out to find a plot. Press **M** to mount or dismount and **B** on foot to preview your first castle core.
 
 Your castle stays in the world while you are away. Start a siege at the core when you are ready. Other players can defend it with you. **Cash out after a wave to secure rewards. Losing the core destroys your castle and all unclaimed spoils.** Saved designs survive.
 
@@ -58,9 +58,9 @@ Read [the player guide](docs/Players.md#the-outskirts) for builders, travel and 
 
 ## First defense
 
-Start with **Play → Campaign → Emberfall Keep**. A victory on any difficulty opens the next chapter and lets you revisit that region in the other modes. In co-op, choose a map everyone has unlocked. Expedition and Raid need three shared clears. [Campaign progress](docs/Players.md#choosing-a-mission) explains guest saves, group access and Daily challenges.
+Start with **Play → World map → Campaign → Emberfall Keep**. A victory on any difficulty opens the next chapter and lets you revisit that region in the other modes. In co-op, choose a map everyone has unlocked. Expedition and Raid need three shared clears. [Campaign progress](docs/Players.md#choosing-a-mission) explains guest saves, group access and Daily challenges.
 
-For a shorter battle, **Play → Indoor siege** opens four [indoor maps](docs/Players.md#indoor-siege) immediately. Defend the castle aisle, guard the cloister stairs, hold a waterwheel island or split your team between two crypt vaults. Each takes four waves with a regional boss at the end. Campaign progress is separate.
+For a shorter battle, **Play → World map → Indoor siege** opens four [indoor maps](docs/Players.md#indoor-siege) immediately. Defend the castle aisle, guard the cloister stairs, hold a waterwheel island or split your team between two crypt vaults. Each takes four waves with a regional boss at the end. Campaign progress is separate.
 
 Select **Scout map** to orbit a region, trace a portal to its Heartstone and preview switch routes. The ten [outdoor battlefields](docs/Environment.md) span 96–160 metres, including outer roads, high approaches, bridges and shortcuts.
 

@@ -8,7 +8,7 @@ const audio = new Set<string>();
 p.on('response', (response) => {
   const url = new URL(response.url());
   // Built files carry a content hash between the name and the extension.
-  const name = /^(?:\/assets)?\/audio\/(?:places\/)?(\w+)\.(?:[\w-]+\.)?mp3$/.exec(url.pathname)?.[1];
+  const name = /^(?:\/assets)?\/audio\/(?:places\/)?([\w-]+)\.(?:[\w-]+\.)?mp3$/.exec(url.pathname)?.[1];
   if (name && response.ok()) audio.add(name);
 });
 declare global {
@@ -45,7 +45,7 @@ try {
   assert.ok(quiet < 1e-5, 'Master mute should silence the complete local output, measured ' + quiet);
   await mute.uncheck();
   await p.waitForFunction(() => (window.inspectMix?.() ?? 0) > 0.001);
-  await click('Done');
+  await click('Back');
   await click('Add hero');
   await click('Vanguard');
   await p.locator('.heroform input[maxlength]').fill('Northwind');
@@ -70,8 +70,9 @@ try {
   await p.getByText('Skills applied', { exact: true }).waitFor();
   await click('Back');
   await click('Play');
+  await click('World map');
   await click('Start mission');
-  await p.locator('.hud').waitFor();
+  await p.locator('.waveTitle').waitFor();
   await press('F2');
   await p.locator('.heroBar h3').filter({ hasText: 'Northwind' }).waitFor();
   await press('F1');

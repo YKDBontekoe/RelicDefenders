@@ -10,12 +10,10 @@ import {
   Clock,
   Crown,
   Heart,
-  Hourglass,
   Plus,
   RotateCcw,
   Settings,
   Users,
-  UserRoundCog,
   Compass,
   LockKeyhole,
   Check,
@@ -32,9 +30,8 @@ import {
   modes,
   weapons,
 } from '../../../packages/content';
+import { ModeId } from '../../../packages/content/ids';
 import {
-  campaignAccess,
-  nextCampaign,
   armorSkins,
   availableAppearance,
   bodyTypes,
@@ -61,7 +58,6 @@ import {
   ask,
   back,
   canLinkAccount,
-  destination,
   display,
   go,
   invitation,
@@ -269,9 +265,17 @@ export function CreateHero() {
     },
     celebrate: step === 2,
   });
+  const invite = p.heroes.length ? undefined : invitation();
   const submit = (
     <Button class="cta" accent="gold" disabled={working.value} onClick={() => void confirm()}>
-      {original ? 'Save appearance' : p.heroes.length ? 'Recruit hero' : 'Enter camp'} <ArrowRight />
+      {original
+        ? 'Save appearance'
+        : p.heroes.length
+          ? 'Recruit hero'
+          : invite?.room
+            ? 'Join party'
+            : 'Enter camp'}{' '}
+      <ArrowRight />
     </Button>
   );
   async function confirm() {
@@ -288,15 +292,20 @@ export function CreateHero() {
       return;
     }
     go('camp', true);
-    const { room, invite } = invitation();
-    if (room) await join(room, invite);
+    if (invite?.room) await join(invite.room, invite.invite);
   }
   return (
     <main class="shell creation">
       <Header
         title={original ? 'Customize hero' : p.heroes.length ? 'Recruit a hero' : 'Choose your hero'}
         exit={p.heroes.length ? back : null}
-      />
+      >
+        {!p.heroes.length && (
+          <IconButton title="Account" onClick={() => go('account')}>
+            <ShieldHalf />
+          </IconButton>
+        )}
+      </Header>
       <Stage gallery panes={['Class', 'Customize']} initialPane={original ? 1 : 0}>
         <Panel class="rail originClass" kicker={original ? 'Current class' : 'Starting class'}>
           <div class="scroll stack">
@@ -470,6 +479,7 @@ function heroClip() {
 
 function CampHeader() {
   const p = me();
+  const guest = user.value?.isAnonymous;
   return (
     <header class="campChrome">
       <div class="wordmark">
@@ -480,14 +490,22 @@ function CampHeader() {
       </div>
       <RealmWindow />
       <div class="row rightActions">
-        <HeaderPurse />
-        <button class="accountBadge" aria-label="Account" title="Account" onClick={() => go('account')}>
+        <button
+          class="accountBadge"
+          aria-label="Account"
+          title={guest ? (canLinkAccount.value ? 'Account · Link guest account' : 'Guest save') : 'Account'}
+          onClick={() => go('account')}
+        >
           <span class="truncate">
             {p.name}
-            <small>{realm.value === 'eternal' ? 'Eternal' : p.season}</small>
+            <small>
+              {guest ? 'Guest account' : 'Account'} · {realm.value === 'eternal' ? 'Eternal' : p.season}
+            </small>
           </span>
           <ShieldHalf />
+          <span class="compactAccount">Account</span>
         </button>
+        <HeaderPurse />
         <IconButton title="Settings" onClick={() => go('settings')}>
           <Settings />
         </IconButton>
@@ -498,7 +516,53 @@ function CampHeader() {
 function campChallenges(p: Profile) {
   return p.pinned.length
     ? p.challenges.filter((c) => p.pinned.includes(c.id))
-    : p.challenges.filter((c) => c.category === 'daily').slice(0, 2);
+    : p.challenges.filter((c) => c.category === 'daily');
+}
+function CampJournal() {
+  const p = me();
+  const event = featured();
+  const tasks = campChallenges(p);
+  const ready = tasks.filter((c) => !c.claimed && c.progress >= c.goal).length;
+  return (
+    <aside class="campJournal">
+      <div class="eventTile">
+        <Art sheet="lands" n={event} />
+        <div class="eventCopy">
+          <span class="kicker">
+            <Compass />
+            Featured region
+          </span>
+          <h3>{maps[event].name}</h3>
+          <span class="honey">+15% loot</span>
+        </div>
+      </div>
+      <button
+        class="campTasks"
+        aria-label="Challenges"
+        data-pinned={!!p.pinned.length}
+        onClick={() => go('challenges')}
+      >
+        <span class="taskTitle">
+          <span>{p.pinned.length ? 'Pinned challenges' : 'Daily challenges'}</span>
+          {!!ready && <span class="aqua">{ready} ready</span>}
+          <ChevronRight />
+        </span>
+        <span class="taskList">
+          {tasks.map((c) => (
+            <span class="challenge" title={c.name} key={c.id}>
+              <div class="row between full">
+                <span>{c.description}</span>
+                <b class={c.progress >= c.goal ? 'aqua' : ''}>
+                  {c.claimed ? 'Claimed' : c.progress >= c.goal ? 'Ready' : c.progress + ' / ' + c.goal}
+                </b>
+              </div>
+              <Bar val={c.progress} max={c.goal} />
+            </span>
+          ))}
+        </span>
+      </button>
+    </aside>
+  );
 }
 function CampFooter() {
   return (
@@ -511,21 +575,11 @@ function CampFooter() {
         <Clock />
         Run history
       </button>
-      <button class="campPlaytime" onClick={() => go('playtime')}>
-        <Hourglass />
-        Playtime
-      </button>
+      <div class="grow" />
       <button onClick={() => go('help')}>
         <BookOpen />
         Field guide
       </button>
-      <div class="grow" />
-      {user.value?.isAnonymous && (
-        <button onClick={() => go('account')}>
-          <UserRoundCog />
-          {canLinkAccount.value ? 'Link guest account' : 'Guest save'}
-        </button>
-      )}
     </footer>
   );
 }
@@ -534,11 +588,10 @@ export function Camp() {
     deck = p.deck.map((id) => p.heroes.find((h) => h.id === id)!);
   // A hero inspected in storage need not be equipped in the party.
   const hero = deck.find((h) => h.id === selected.value) ?? deck[0];
-  const event = featured();
   usePatchNotes(p.id);
   const other = previousRoom.value;
+  const returningHome = other?.choice.mode === ModeId.Headquarters;
   const q = invitation();
-  const challenges = campChallenges(p);
   useScene({
     mode: 'camp',
     heroes: Array.from({ length: 4 }, (_, i) => (deck[i] ? display(p, deck[i]) : null)),
@@ -558,22 +611,18 @@ export function Camp() {
       <div class="stage campStage">
         <Preview />
         <div class="campl">
-          <div class="journeyList">
-            <button
-              class="journey primary"
-              onClick={() => {
-                const next = nextCampaign(campaignAccess(p));
-                destination.value = { ...destination.peek(), mode: 0, map: next, modifiers: [] };
-                go('world');
-              }}
-            >
-              <span>Play</span>
-              <ArrowRight />
-            </button>
-            <button class="journey" onClick={() => void headquarters()}>
-              <span>Headquarters</span>
-            </button>
-          </div>
+          <button
+            class="journey primary"
+            aria-label="Play"
+            title={returningHome ? 'Rejoin ' + other.host + ' in Headquarters' : 'Enter Headquarters'}
+            onClick={() => void headquarters()}
+          >
+            <span class="playCopy">
+              Play
+              <small class="truncate">{returningHome ? 'Rejoin ' + other.host : 'Enter Headquarters'}</small>
+            </span>
+            <ArrowRight />
+          </button>
           <nav class="campnav" aria-label="Hero management">
             {hall.map(([k, label]) => (
               <button aria-label={label} onClick={() => go(k)}>
@@ -589,55 +638,19 @@ export function Camp() {
           </button>
         </div>
         <div class="campr">
-          {other && (
-            <Button accent="teal" onClick={() => void join(other.id)}>
-              Rejoin {other.host} · {modes[other.choice.mode].name}
-            </Button>
-          )}
-          {!other && q.room && (
-            <Button accent="teal" onClick={() => void join(q.room, q.invite)}>
-              Accept party invitation
-            </Button>
-          )}
-          <aside class="campJournal">
-            <button
-              class="eventTile"
-              onClick={() => {
-                destination.value = { ...destination.peek(), mode: 0, map: event };
-                go('world');
-              }}
-            >
-              <Art sheet="lands" n={event} />
-              <div class="eventCopy">
-                <span class="kicker">
-                  <Compass />
-                  Featured region
-                </span>
-                <h3>{maps[event].name}</h3>
-                <span class="row between">
-                  <span>+15% loot</span>
-                  <ArrowRight />
-                </span>
-              </div>
-            </button>
-            <div class="campTasks">
-              <button class="taskTitle" aria-label="Challenges" onClick={() => go('challenges')}>
-                <span>{p.pinned.length ? 'Pinned challenges' : 'Daily challenges'}</span>
-                <ChevronRight />
-              </button>
-              {challenges.map((c) => (
-                <button class="challenge" title={c.name} onClick={() => go('challenges')}>
-                  <div class="row between full">
-                    <span>{c.description}</span>
-                    <b class={c.progress >= c.goal ? 'aqua' : ''}>
-                      {c.claimed ? 'Claimed' : c.progress >= c.goal ? 'Ready' : c.progress + ' / ' + c.goal}
-                    </b>
-                  </div>
-                  <Bar val={c.progress} max={c.goal} />
-                </button>
-              ))}
-            </div>
-          </aside>
+          <div class="campInvites">
+            {other && !returningHome && (
+              <Button accent="teal" onClick={() => void join(other.id)}>
+                Rejoin {other.host} · {modes[other.choice.mode].name}
+              </Button>
+            )}
+            {q.room && q.room !== other?.id && (
+              <Button accent="teal" onClick={() => void join(q.room, q.invite)}>
+                Accept party invitation
+              </Button>
+            )}
+          </div>
+          <CampJournal />
         </div>
         <div class="campPins" style={{ clipPath: heroClip() }}>
           {deck.map((h, i) => (
@@ -651,21 +664,15 @@ export function Camp() {
           ))}
         </div>
         <div class="deckStrip">
-          <button
-            class="campName"
-            title="Hero roster"
-            onClick={() => {
-              selected.value = hero.id;
-              go('roster');
-            }}
-          >
+          <div class="campName">
             <span class="heroName" key={hero.id}>
               {hero.name}
             </span>
             <span class="degree">
-              {classes[hero.classId].name} · Level {hero.level}
+              {hero.name !== classes[hero.classId].name && classes[hero.classId].name + ' · '}Level{' '}
+              {hero.level}
             </span>
-          </button>
+          </div>
           <div class="deckRule" title={hero.xp + ' / ' + xpRequired(hero.level) + ' XP'}>
             <Bar val={hero.xp} max={xpRequired(hero.level)} color="gold" />
           </div>

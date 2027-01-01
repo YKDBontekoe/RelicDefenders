@@ -11,8 +11,8 @@
 }
 .partyLog {
   padding: 0.86rem;
-  background: #0b1223;
-  border-radius: 4px;
+  background: #030b1780;
+  border-radius: var(--radius);
   overflow-wrap: anywhere;
   user-select: text;
 }
@@ -20,9 +20,8 @@
   line-height: 1.6;
 }
 .playerCard {
-  background: #111c32;
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  background: var(--surface-control);
+  border-radius: var(--radius);
   padding: 0.64rem 0.87rem;
 }
 .partyMain .playerCard > svg {

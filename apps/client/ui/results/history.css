@@ -2,41 +2,88 @@
   width: 34%;
   min-width: 22rem;
 }
-.rdRecord {
+.rdHistory .rdArchive {
+  background: var(--glass-fill);
+  box-shadow: none;
+}
+.rdArchive .rdRecord {
   position: relative;
   overflow: hidden;
-  gap: 0.86rem;
+  padding: 0.8rem 1rem 0.8rem 35%;
+  min-height: 6.7rem;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  box-shadow: none;
 }
-.rdRecord .lands {
-  width: 29%;
-  aspect-ratio: 1.28;
-  border-color: transparent;
+.rdArchive .rdRecord:hover {
+  background: var(--surface-hover);
+}
+.rdArchive .rdRecord[aria-pressed='true'] {
+  color: var(--gold);
+  background: var(--surface-active);
+}
+.rdRecord .art.lands {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  height: 100%;
+  border-radius: 0;
+  mask-image: linear-gradient(90deg, black 5%, #000c 39%, transparent 88%);
 }
 .rdRecord .stack {
-  gap: 0.15rem;
+  position: relative;
+  gap: 0.16rem;
+  text-shadow: 0 1px 5px #07111f;
+}
+.rdRecord h3,
+.rdRecordDetails .rdSum h3 {
+  font: 540 1.48rem/1.1 var(--serif);
 }
 .rdRecord .row {
   font-weight: 600;
 }
+.rdRecordDetails {
+  container-type: inline-size;
+}
+.rdRecordDetails > .row:first-child > :first-child small {
+  color: var(--brass);
+  font: 670 0.8rem/1.2 var(--cond);
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+.rdRecordDetails h2 {
+  font: 540 2.45rem/1.09 var(--serif);
+  color: var(--paper);
+  margin-top: 0.2rem;
+}
 .rdRecordDetails .rdValues > div {
-  padding: 0.42rem 0 0.33rem;
+  padding: 0.46rem 0;
 }
 .rdRecordDetails .rdValues b {
   font-size: 1.36rem;
 }
 .rdRecordDetails .rdTimeline {
-  padding: 0.77rem 0.88rem 0.6rem;
+  flex: 1 0 auto;
+  padding: 0.4rem 0.6rem 0.6rem 0;
 }
 .rdRecordDetails .rdChart {
-  min-height: clamp(69px, 11vh, 160px);
+  min-height: clamp(5rem, 12vh, 10rem);
 }
 .rdRecordDetails .tabs {
   overflow: visible;
 }
-.rdArchivedTower {
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  background: #131e36c9;
-  text-align: left;
-  border-radius: 4px;
+@container (max-width: 32rem) {
+  .rdRecordDetails h2 {
+    font-size: 1.92rem;
+  }
+  .rdRecordDetails .rdValues {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 899px) {
+  .rdHistory .rdArchive,
+  .rdHistory .rdRecordDetails {
+    min-width: 0;
+  }
 }

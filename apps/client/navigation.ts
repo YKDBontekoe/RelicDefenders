@@ -1,8 +1,11 @@
 import { signal } from '@preact/signals';
+import type { RunChoice } from '../../packages/contracts';
+import { campaignAccess, nextCampaign } from '../../packages/progression';
 import { listening } from './settings';
 import {
   type Screen,
   page,
+  me,
   profile,
   inventoryItem,
   storageFilter,
@@ -23,12 +26,21 @@ export function ask(title: string, message: string, label: string, confirm: () =
   dialog.value = { title, message, label, confirm };
 }
 const historyStack: Screen[] = [];
+let missionPlan: RunChoice | undefined;
+type SettingsCategory = 'graphics' | 'camera' | 'interface' | 'audio' | 'keyboard' | 'controller';
+export const settingsCategory = signal<SettingsCategory>('graphics');
+export function openSettings(category: SettingsCategory) {
+  settingsCategory.value = category;
+  go('settings');
+}
 export function go(next: Screen, reset = false) {
   if (next !== 'play') document.exitPointerLock?.();
   const prev = page.peek();
   const open = dialog.peek();
   if (open && 'notesSince' in open && next !== prev) dialog.value = undefined;
   if (prev === 'inventory' && next !== 'inventory') storageFilter.value = undefined;
+  if (prev === 'settings' && next !== 'settings') settingsCategory.value = 'graphics';
+  if (next === 'camp' || next === 'world') missionPlan = undefined;
   if (reset) historyStack.length = 0;
   else if (next !== prev) historyStack.push(prev);
   listening.value = undefined;
@@ -51,6 +63,17 @@ export function openCores(defense?: number) {
 export function openMap(map: number, mode = 0) {
   destination.value = { ...destination.peek(), mode, map, modifiers: [] };
   go('world');
+}
+/** Keep a camp preview separate from the room's authoritative destination. */
+export function planMission(choice: RunChoice) {
+  missionPlan = choice;
+}
+/** Resume a preview once, otherwise start on the party's next available chapter. */
+export function openCampaign() {
+  if (missionPlan) {
+    destination.value = missionPlan;
+    go('world');
+  } else openMap(nextCampaign(party.peek()?.campaign ?? campaignAccess(me())));
 }
 export function back() {
   if (dialog.peek()) {

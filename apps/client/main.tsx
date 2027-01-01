@@ -4,8 +4,8 @@ import { updateMessage } from './maintenance';
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Login } from './ui/login';
-import { Overlay } from './ui/common';
-import { connected, gpu, liveFPS, page, party, pingMs, profile, snap, status } from './store';
+import { Crest, Overlay } from './ui/common';
+import { connected, gpu, gpuMessage, liveFPS, page, party, pingMs, profile, snap, status } from './store';
 import { setBuild, setupControls, resetRun } from './play/controls';
 import { corrections } from './play/prediction';
 import { setupSoloPause } from './play/soloPause';
@@ -43,7 +43,16 @@ function Screen() {
   if (gpu.value === 'lost') return <Login enter={enter} />;
   return (
     <>
-      {Component ? <Component /> : <Login enter={enter} />}
+      {gpu.value === 'checking' && !gpuMessage.value ? (
+        <div class="scrim busy" role="status">
+          <Crest />
+          <h3>Loading…</h3>
+        </div>
+      ) : Component ? (
+        <Component />
+      ) : (
+        <Login enter={enter} />
+      )}
       {menus && party.value?.proposal && <menus.Proposal />}
       <Overlay />
       {updateMessage.value && (

@@ -3,36 +3,14 @@
   text-align: center;
   position: relative;
   padding: 0.4em 1.18em 0.64em;
-  border-color: #ffe8b145;
 }
 .statusTop .wave {
-  border: none;
   box-shadow: none;
   backdrop-filter: none;
-  background: linear-gradient(90deg, transparent, #040d1a70 14% 86%, transparent);
+  background: none;
   text-shadow:
     0 2px 6px #030b18,
     0 1px 2px #07101f;
-}
-.wave:before {
-  content: '';
-  position: absolute;
-  left: 8%;
-  top: -1px;
-  width: 84%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #fce6ad 50%, transparent);
-}
-.wave:after {
-  content: '';
-  position: absolute;
-  left: calc(50% - 0.21em);
-  top: -0.26em;
-  width: 0.42em;
-  height: 0.42em;
-  background: var(--gold);
-  transform: rotate(45deg);
-  box-shadow: 0 0 9px #ffe0aa85;
 }
 .waveTitle {
   display: grid;
@@ -58,7 +36,7 @@
 .wave h2 {
   font-size: 1.9em;
   line-height: 1.23;
-  color: #fff4da;
+  color: var(--paper);
   letter-spacing: 0.004em;
 }
 .wave h2 svg {
@@ -133,16 +111,15 @@
   padding: 0.57em 1.52em;
   gap: 0.76em;
   color: var(--gold);
-  border: 0;
-  border-block: 1px solid #f8d59c96;
-  background: linear-gradient(90deg, #0c1525a1, #101d2bea 16% 84%, #0c1525a1);
+  border-radius: var(--radius);
+  background: var(--surface-active), var(--pane);
+  backdrop-filter: var(--frost);
+  box-shadow: var(--glass-light);
   text-shadow: 0 1px 3px #050910;
-  clip-path: polygon(0 50%, 0.8em 0, calc(100% - 0.8em) 0, 100% 50%, calc(100% - 0.8em) 100%, 0.8em 100%);
 }
 .ready[aria-pressed='true'] {
   color: var(--arc);
-  border-color: #7ef0e1aa;
-  background: linear-gradient(90deg, #083143c7, #0e3737ec, #083143c7);
+  background: linear-gradient(110deg, #18605d8a, #1676752b), var(--pane);
 }
 .finishInfo {
   margin-top: 0.25em;
@@ -152,15 +129,16 @@
 .ready > span {
   font-variant-numeric: tabular-nums;
 }
-.ready:hover {
-  background-color: #643d20b0;
+.ready:enabled:hover,
+.raidInvite:hover {
+  background-color: var(--surface-hover);
 }
 .raidInvite {
   color: var(--paper);
   font-size: 0.96em;
   padding: 0.4em 0.72em;
-  background: #071323d6;
-  border-left: 1px solid var(--gold);
+  background: var(--pane);
+  border-radius: var(--radius);
 }
 .raidInvite svg {
   color: var(--gold);
@@ -174,7 +152,8 @@
   padding: 0.5em 1em;
   animation: appear 0.4s var(--ease);
   background: linear-gradient(135deg, #341924d9, #091323cb 78%);
-  border-block-color: #e7af815e;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 .bossMeters b {
   font: 530 1.28em var(--serif);
@@ -199,7 +178,7 @@
   font-size: 0.77em;
 }
 .hud .skip {
-  background: #111b2dbd;
+  background: var(--pane);
 }
 .entrance {
   position: fixed;
@@ -226,19 +205,13 @@
   gap: 0.35vh;
   animation: appear 0.72s ease-out;
 }
-.opponent:before {
-  content: '';
-  width: clamp(240px, 49vh, 640px);
-  height: 3.6vh;
-  background: url('/flourish.svg') center/contain no-repeat;
-}
 .opponent h1 {
-  font: 600 5.85vh/1.1 var(--roman);
-  letter-spacing: 0.045em;
-  color: var(--gold);
+  font: 500 6.4vh/1.1 var(--serif);
+  color: var(--paper);
 }
 .opponent span {
-  font: 500 2.45vh var(--serif);
+  font: 500 2.2vh var(--cond);
+  color: var(--gold);
 }
 .entrance button {
   position: absolute;
@@ -262,9 +235,6 @@ body:has(.entrance, .rdCelebrate) .notices {
   display: none;
 }
 body:has(.hud) .notices > div {
-  background: #0b1528bd;
-  border-radius: 1px;
-  border: 0;
-  border-inline-start: 1px solid var(--brass);
+  text-shadow: 0 1px 3px var(--night);
   padding: 0.53em 0.9em;
 }

@@ -5,10 +5,9 @@
   flex: none;
   width: 2.9rem;
   height: 2.9rem;
-  border-radius: 4px;
-  background: linear-gradient(145deg, #2c4264, #141c32);
+  border-radius: var(--radius);
+  background: radial-gradient(circle, #8cb4f236, transparent 76%);
   color: var(--gold);
-  border: 1px solid #aa874774;
 }
 .journalIcon > svg {
   width: 1.55rem;
@@ -18,6 +17,7 @@
 .journal .journalIcon .itemart {
   width: 100%;
   height: 100%;
+  border-radius: inherit;
 }
 .journalIcon.unknown > *:first-child {
   filter: grayscale(1) brightness(0.42);
@@ -29,7 +29,7 @@
   bottom: -3px;
   right: -3px;
   border-radius: 50%;
-  background: #090f21;
+  background: var(--deep);
   color: var(--soft);
 }
 .journalPreview {
@@ -38,20 +38,12 @@
 }
 .journalPreview .row {
   position: relative;
-  background: #080d1eac;
-  border: 1px solid var(--line);
+  background: var(--glass-fill);
+  backdrop-filter: var(--frost);
+  box-shadow: var(--glass-light);
   padding: var(--space-1);
   border-radius: 3rem;
   font: 600 var(--text-body) var(--cond);
-}
-.journalPreview .row .icon {
-  background: none;
-  border-color: transparent;
-  box-shadow: none;
-}
-.journalPreview .row .icon:hover {
-  color: #fff;
-  background: #476d96a0;
 }
 .journalPreview :is(button, select) {
   pointer-events: auto;
@@ -63,13 +55,12 @@
   gap: 0.35rem;
   color: var(--gold);
   border-radius: 2rem;
-  background: #d3ac5320;
-  border: 1px solid #deb96a6b;
+  background: var(--surface-active);
   padding: 0.48rem 0.91rem;
   font: inherit;
 }
 .journalPreview button.replayDefense:hover {
-  background: #d3ac5338;
+  background-color: var(--surface-hover);
 }
 .journalPreview select {
   width: min(18rem, 87%);

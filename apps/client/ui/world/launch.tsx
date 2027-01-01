@@ -3,10 +3,10 @@ import { difficulties, maps, difficultyName } from '../../../../packages/content
 import { type WorldSetup, patch } from './setup';
 import { LockKeyhole, Castle, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-preact';
 import { Button, IconButton } from '../common';
-import { join } from '../../net';
+import { headquarters, join } from '../../net';
 import { rememberMission } from '../../preferences';
 import { overflowLock } from '../../../../packages/progression';
-import { go, party, storageFilter } from '../../store';
+import { go, party, planMission, storageFilter } from '../../store';
 import { ModeId } from '../../../../packages/content/ids';
 
 const levels = difficulties.map((x) => x.name);
@@ -29,6 +29,7 @@ export function Launch({ model }: { model: WorldSetup }) {
       </>
     );
   const warning = d.mode === ModeId.Headquarters ? '' : storageWarning(model.p);
+  const preview = !party.value;
   return (
     <>
       {warning && (
@@ -92,12 +93,24 @@ export function Launch({ model }: { model: WorldSetup }) {
             class="cta"
             accent="gold"
             disabled={limit > mode.max}
+            title={preview ? 'Open the World map in Headquarters to start this mission' : undefined}
             onClick={() => {
+              if (preview) {
+                planMission({ ...d, map });
+                void headquarters();
+                return;
+              }
               rememberMission(model.p, { ...d, map });
               void join(undefined, undefined, { ...d, map });
             }}
           >
-            {party.value ? 'Propose mission' : d.mode === ModeId.Raid ? 'Open raid lobby' : 'Start mission'}
+            {preview
+              ? 'Enter Headquarters'
+              : limit > 1
+                ? 'Propose mission'
+                : d.mode === ModeId.Raid
+                  ? 'Open raid lobby'
+                  : 'Start mission'}
             <ArrowRight />
           </Button>
         </>

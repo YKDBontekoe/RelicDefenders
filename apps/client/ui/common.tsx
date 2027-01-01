@@ -3,7 +3,7 @@ import { type ComponentChildren, type JSX } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { openResources } from './economy/links';
 import { CurseDetails } from './curseDetails';
-import { PatchNotes } from './patchNotes';
+import { PatchNotes, VersionLink } from './patchNotes';
 import { Dialog } from './common/dialog';
 import { TabButtons } from './common/tabs';
 export { Rule } from './common/list';
@@ -301,19 +301,31 @@ export function Purse({ balances, header = false }: { balances?: Partial<Money>;
 export function HeaderPurse() {
   const [open, show] = useState(false);
   return (
-    <>
+    <div
+      class="headerPurse"
+      onFocusOut={(event) => {
+        if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)))
+          show(false);
+      }}
+      onKeyDown={(event) => {
+        if (!open || event.key !== 'Escape') return;
+        event.stopPropagation();
+        event.currentTarget.querySelector('button')?.focus();
+        show(false);
+      }}
+    >
       <button
         type="button"
         class="walletToggle"
         aria-label="Balances"
+        title="Balances"
         aria-expanded={open}
         onClick={() => show(!open)}
-        onBlur={() => show(false)}
       >
         <Coins />
       </button>
       <Purse header />
-    </>
+    </div>
   );
 }
 export function Header({
@@ -334,7 +346,7 @@ export function Header({
       <h2>{title}</h2>
       {children}
       <div class="grow" />
-      {profile.value && <HeaderPurse />}
+      {page.value === 'settings' ? <VersionLink /> : profile.value && <HeaderPurse />}
       {account && (
         <Button accent="bare" onClick={() => go('party')}>
           <Users />

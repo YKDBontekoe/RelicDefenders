@@ -63,8 +63,9 @@ async function start(p: Page, url: string, name: string, heroClass?: string) {
     await shot(p, 'portrait', 450);
     await button(p, 'Full body').click();
   }
-  await button(p, 'Enter camp').click();
-  if (!url.includes('party=')) {
+  const invited = new URL(url).searchParams.has('party');
+  await button(p, invited ? 'Join party' : 'Enter camp').click();
+  if (!invited) {
     await p.locator('.campnav').waitFor();
     await firstPatch(p);
     await shot(p, 'camp', 560);

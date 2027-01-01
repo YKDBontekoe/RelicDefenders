@@ -7,7 +7,14 @@ import { liftStop, positionLifts } from '../../../../packages/content/lifts';
 import { inField } from '../../../../packages/content/footprint';
 import type { View, Projection, AimHit } from './api';
 import type { CameraFrame } from './pipeline';
-import { type Point, type Solid, type Layout, layout, gradient } from '../../../../packages/content/layout';
+import {
+  type Point,
+  type Solid,
+  type Layout,
+  layout,
+  gradient,
+  approachHeight,
+} from '../../../../packages/content/layout';
 import { classes, enemyShape, maps, weapons } from '../../../../packages/content';
 import { defaultAppearance } from '../../../../packages/progression/catalog';
 import { bodyScale } from '../actors/costumes';
@@ -359,6 +366,40 @@ export class Director implements CameraFrame {
       return pins;
     }
     return atlas.map(([x, y, z]) => this.project(x, y + 0.31, z));
+  }
+  /** Convert the miniature back to mission metres before casting. This keeps
+   * inspection on the correct stair, bridge or landing at oblique angles. */
+  reportSpot(target: number | { x: number; y: number }) {
+    const heat = this.view?.mode === 'world' ? this.view.scout?.report?.heat : undefined;
+    if (!heat) return;
+    const k = this.tableScale,
+      step = this.layout.bounds / 8;
+    let cell: number;
+    if (typeof target === 'number') cell = target;
+    else {
+      const origin = scale(this.eye, 1 / k);
+      const direction = this.facing(target.x, target.y);
+      if (direction[1] >= -EPS) return;
+      // The report cuts away the perimeter, ceiling and overhead scenery.
+      // Test walkable approaches only, matching the route heights below.
+      let reach = -origin[1] / direction[1];
+      for (const solid of this.layout.solids) {
+        if (!solid.approach) continue;
+        // A sample can land exactly on the seam between a ramp and its shelf.
+        const hit = castSolid(origin, direction, solid, EPS);
+        if (hit?.surface === 'ground') reach = min(reach, hit.time);
+      }
+      const [x, , z] = sum(origin, scale(direction, reach));
+      const col = Math.floor(x / step + 8),
+        row = Math.floor(z / step + 8);
+      if (col < 0 || col >= 16 || row < 0 || row >= 16) return;
+      cell = row * 16 + col;
+    }
+    if (!heat[cell]) return;
+    const x = ((cell % 16) - 7.5) * step,
+      z = (Math.floor(cell / 16) - 7.5) * step;
+    const p = this.project(x * k, approachHeight(this.layout, x, z) * k, z * k);
+    return { cell, x: p.x, y: p.y };
   }
   /** Fit the rotating field into a pane anywhere on the results screen.
    * A long lens keeps near and far gates close to the same scale. */

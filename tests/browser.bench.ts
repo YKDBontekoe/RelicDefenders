@@ -326,7 +326,7 @@ async function browserDefense(p: Page, width: number) {
 }
 
 async function openRoom(p: Page, bots: Bot[]) {
-  if (!bots.length) await click(p, 'Headquarters');
+  if (!bots.length) await click(p, 'Play');
   else {
     const leader = bots[0];
     if (bots.length === 7)
@@ -338,7 +338,7 @@ async function openRoom(p: Page, bots: Bot[]) {
     const link = new URL(origin);
     link.search = new URLSearchParams({ party: room, invite, realm: 'eternal' }).toString();
     await p.goto(link.href);
-    await click(p, 'Join party');
+    await click(p, 'Accept party invitation');
   }
   await button(p, 'Residents & rooms').waitFor();
 }
@@ -349,7 +349,7 @@ async function travel(p: Page, bots: Bot[]) {
   const mode = bots.length === 7 ? 4 : 0;
   await click(p, modes[mode].name);
   assert.equal(await field(p, 'Difficulty').inputValue(), '0');
-  await click(p, 'Propose mission');
+  await click(p, bots.length ? 'Propose mission' : 'Start mission');
   if (bots.length) {
     await waitFor(() => bots.every((bot) => bot.party?.proposal?.choice.mode === mode), 'party proposal');
     for (const bot of bots) bot.room!.send('vote', true);
@@ -415,7 +415,7 @@ await scenario('WebGPU workload', async (create, step) => {
   };
   await writeFile(save, JSON.stringify(metadata) + '\n');
   console.log(metadata);
-  await click(p, 'Done');
+  await click(p, 'Back');
   for (const width of widths) {
     await p.setViewportSize({ width, height });
     await delay(1200);

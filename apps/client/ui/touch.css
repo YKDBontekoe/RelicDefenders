@@ -57,7 +57,7 @@
 }
 [data-touch-ui] .hud .touchButton,
 .touchRadar {
-  --hue: #ffe4ae;
+  --hue: var(--gold);
   position: relative;
   box-sizing: border-box;
   width: var(--button);
@@ -66,11 +66,8 @@
   background:
     radial-gradient(ellipse at 50% 112%, #36708261, transparent 70%),
     linear-gradient(145deg, #102439b3, #091421c7);
-  border: 1px solid #f6dfa66b;
   border-radius: 50%;
-  box-shadow:
-    inset 0 0 0 3px #09142773,
-    0 2px 6px #03101c52;
+  box-shadow: 0 2px 8px #03101c63;
   touch-action: manipulation;
   transition:
     background-color 0.15s,
@@ -91,11 +88,9 @@
 [data-touch-ui] .hud .touchButton:is([data-held], [aria-pressed='true'], :active) {
   color: #fffce9;
   box-shadow:
-    inset 0 0 0 2px #123946,
     inset 0 0 14px #76eee999,
     0 0 13px #51e4d788;
   background-color: #2a9fa6;
-  border-color: #adfff0;
   transform: none;
 }
 .touchBar,
@@ -106,16 +101,14 @@
   top: var(--top);
   left: var(--left);
   z-index: 1;
-  background: linear-gradient(125deg, #061321ba, #15263485);
-  border-block: 1px solid #f4d8a84a;
-  box-shadow: inset 2px 0 #f4d8a8a6;
+  background: var(--pane);
+  border-radius: var(--radius);
 }
 [data-touch-ui] .touchBar .touchButton,
 [data-touch-ui] .touchMapBar .touchButton {
   background: transparent;
   box-shadow: none;
-  border: none;
-  border-radius: 0;
+  border-radius: var(--radius);
 }
 .hud .touchRadar {
   position: absolute;
@@ -124,14 +117,13 @@
   width: calc(var(--radar) + 20px);
   height: var(--radar-height);
   padding: 0;
-  border: 0;
   background: none;
   box-shadow: none;
   align-items: flex-end;
 }
 .touchRadar span {
-  background: #061323c4;
-  border-block: 1px solid #f3d9ae75;
+  background: var(--pane);
+  border-radius: var(--radius);
   padding: 0.12em 0.65em;
   font: 650 0.94em/1 var(--cond);
   white-space: nowrap;
@@ -169,7 +161,7 @@
 [data-touch-ui] .touchExtras .touchButton {
   width: 100%;
   height: 5em;
-  border-radius: 3px;
+  border-radius: var(--radius);
   font-size: 0.94em;
   flex-direction: column;
   gap: 0.23em;
@@ -258,10 +250,7 @@
   height: var(--size);
   bottom: calc(var(--button) * 0.83);
   right: calc(var(--button) * 0.68);
-  border-color: #ffeab3d9;
-  box-shadow:
-    0 0 0 3px #050e214d,
-    inset 0 0 0 3px #11202fdb;
+  box-shadow: 0 3px 14px #050e2166;
   background: radial-gradient(circle at 50% 120%, #c88a489e, transparent 72%), #0a1a2ecd;
 }
 .touchCombat [data-touch='fire'] svg {
@@ -306,8 +295,8 @@
   min-height: var(--button);
   height: auto;
   bottom: calc(var(--bottom) + 2.46 * var(--button));
-  color: #ffe8bc;
-  border-radius: 2px;
+  color: var(--gold);
+  border-radius: var(--radius);
   padding: 0.52em 1.2em;
   background: linear-gradient(125deg, #081625dc, #183044d9);
   font: 600 1.02em var(--cond);
@@ -344,7 +333,7 @@
   top: var(--top);
   width: max-content;
   height: var(--button);
-  border-radius: 2px;
+  border-radius: var(--radius);
   padding-inline: 0.83em;
 }
 [data-touch-ui] .hud .residence {
@@ -439,9 +428,6 @@
 [data-touch-ui] .hud .tray .ultimate {
   margin-left: 0.25em;
 }
-[data-touch-ui] .hud .tray .ultimate:before {
-  left: -0.4em;
-}
 [data-touch-ui] .hud .tray .chargeValue {
   top: auto;
   bottom: 0;
@@ -472,8 +458,7 @@
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
-  border: 1px solid #edcd905c;
-  background: linear-gradient(130deg, #08131fc9, #0913229e);
+  background: var(--pane);
 }
 [data-touch-ui] .hud .gun {
   width: calc(2.42 * var(--button));
@@ -497,9 +482,7 @@
   align-self: center;
 }
 [data-touch-ui] .hud [data-touch='reload'] {
-  border-radius: 0;
-  border: none;
-  border-left: 1px solid #dfcf9940;
+  border-radius: var(--radius);
   box-shadow: none;
   background: transparent;
 }
@@ -513,8 +496,6 @@
   min-height: var(--button);
   justify-content: center;
   gap: 0.68em;
-  border-bottom: 0;
-  border-right: 1px solid #dfcf9940;
   font-size: 0.95em;
 }
 [data-touch-ui] .hud .supply span {
@@ -771,10 +752,9 @@
 [data-touch-ui] .touchPlace [data-touch='place'] {
   grid-column: 1 / -1;
   width: 100%;
-  border-radius: 3px;
+  border-radius: var(--radius);
   color: #b5fff2;
   background: linear-gradient(130deg, #135050d4, #092e36db);
-  border-color: #8cebd9a3;
   font-weight: 700;
 }
 [data-touch-ui] .touchPlace [data-touch='cancel'] {

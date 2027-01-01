@@ -109,7 +109,8 @@
     gap: 0.8rem;
     background: var(--frosted-panel);
     box-shadow: var(--shine);
-    border-block: 1px solid #dfbf8973;
+    border-radius: var(--radius);
+    backdrop-filter: var(--frost);
     padding: var(--space-4);
     position: absolute;
     top: 100%;
@@ -166,8 +167,10 @@
     display: flex;
     grid-area: 1 / 1;
     z-index: 3;
-    background: linear-gradient(100deg, #101c2dda, #050e1dea);
-    border-top: 1px solid #e8c59061;
+    background: var(--pane);
+    border-radius: var(--radius);
+    backdrop-filter: var(--frost);
+    margin-bottom: 4px;
     pointer-events: auto;
   }
   .shell :is(.paneSwitch, .worldSwitch) button {
@@ -179,14 +182,11 @@
     gap: 0.4em;
     padding: 0.3rem;
   }
-  .shell :is(.paneSwitch, .worldSwitch) button + button {
-    border-left: 1px solid var(--line);
-  }
   .shell .paneSwitch [aria-pressed='true'],
   .worldSwitch button:first-child {
     color: var(--gold);
-    background: linear-gradient(transparent, #ffdc8c26);
-    box-shadow: inset 0 2px #efc682af;
+    background: var(--surface-active);
+    border-radius: var(--radius);
   }
   .shell .paneStage > :is(.buildColumns, .marketLayout, .rankingColumns) {
     display: contents;
@@ -226,25 +226,6 @@
   }
   .paneStage .panel > :is(.kicker, h2) + .scroll {
     min-height: min(9rem, 100%);
-  }
-  .pref,
-  .padBinding {
-    min-height: 44px;
-    padding: 0.45rem 0;
-  }
-  .pref.slider input {
-    height: 36px;
-  }
-  .pref select {
-    max-width: 64%;
-  }
-  .settingsNav nav {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(162px, 1fr));
-    align-content: start;
-  }
-  .settingsNav nav .btn {
-    min-height: 46px;
   }
   .shell .tip {
     padding: var(--space-3);
@@ -351,6 +332,15 @@
   }
 }
 
+@media (max-width: 360px) {
+  .shell header h2:has(+ select + button + button) {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .shell header h2 + select:has(+ button + button) {
+    max-width: calc(100vw - 230px);
+  }
+}
 @media (max-width: 500px) {
   .shell > header:has(h2 + select) {
     gap: 2px;
@@ -391,23 +381,6 @@
   .shell .grid.cols3,
   .shell .grid.cols4 {
     grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-  }
-  .shell .settingsNav .btn {
-    min-height: 44px;
-  }
-  .shell .pref.slider {
-    display: grid;
-    grid-template-columns: 1fr 5rem;
-    gap: 4px;
-  }
-  .shell .pref.slider input {
-    width: 100%;
-    height: 30px;
-    grid-row: 2;
-    grid-column: span 2;
-  }
-  .shell .pref.slider b {
-    justify-self: end;
   }
   .shell .rdActions {
     display: grid;

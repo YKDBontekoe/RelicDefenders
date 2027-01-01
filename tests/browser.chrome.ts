@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import type { LaunchOptions, Page } from 'playwright-core';
 
 /** Match the optional software WebGPU benchmark in a disposable gameplay tab. */
@@ -48,4 +49,24 @@ export async function firstPatch(page: Page, dismiss?: () => Promise<void>) {
   if (dismiss) await dismiss();
   else await panel.getByRole('button', { name: 'Close', exact: true }).click();
   await panel.waitFor({ state: 'hidden' });
+}
+
+/** Watch from the first render so even a brief return to the title fails the test. */
+export async function reloadSignedIn(page: Page, destination: 'camp' | 'create') {
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const first = document.querySelector('.login, .campnav, .heroform');
+      if (!first) return;
+      document.documentElement.dataset.firstMenu = first.matches('.login')
+        ? 'title'
+        : first.matches('.campnav')
+          ? 'camp'
+          : 'create';
+      observer.disconnect();
+    });
+    observer.observe(document, { subtree: true, childList: true });
+  });
+  await page.reload();
+  await page.locator('html[data-first-menu]').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('html').getAttribute('data-first-menu'), destination);
 }

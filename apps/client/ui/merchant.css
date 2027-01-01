@@ -1,24 +1,17 @@
 .merchant {
   --violet: #dfaeff;
   --amethyst: #bd83e4;
-  --seal-line: #b687df52;
   background: radial-gradient(ellipse at 50% 40%, #4c197419 12%, #1a0e30a1 70%, #090716df);
 }
 .merchant .panel {
-  background:
-    radial-gradient(ellipse at top left, #442453ee, transparent 48%),
-    linear-gradient(140deg, #19142dfa, #0d1323fa 73%);
-  border-color: var(--seal-line);
+  background: radial-gradient(ellipse at top left, #60255a70, transparent 48%), var(--pane);
 }
 .merchant .listrow {
   min-height: 3.34rem;
   padding: 0.42rem 0.76rem;
-  border: 1px solid transparent;
-  background: #080b2054;
 }
 .merchant .listrow[aria-pressed='true'],
 .merchant .sealBands button[aria-pressed='true'] {
-  border-color: var(--amethyst);
   background: linear-gradient(115deg, #492758d6, #52265c57);
   color: var(--violet);
 }
@@ -84,9 +77,8 @@
   justify-items: center;
   gap: 0.25rem;
   padding: 0.7rem 0;
-  border: 1px solid var(--seal-line);
-  border-radius: 4px;
-  background: #0f0b20b3;
+  border-radius: var(--radius);
+  background: var(--surface-control);
 }
 .sealBands button span {
   font-size: 0.92em;
@@ -100,7 +92,6 @@
 }
 .sealOdds > * {
   padding: 0.5em 0;
-  border-block-end: 1px solid var(--seal-line);
   align-self: stretch;
 }
 .sealOdds > :nth-child(3n) {
@@ -130,7 +121,7 @@
 .sealProperties {
   padding: 0.58em 0.74em;
   background: #44215e6b;
-  border-left: 2px solid #c791f4;
+  border-radius: var(--radius);
 }
 .sealCurse b,
 .sealProperties strong,

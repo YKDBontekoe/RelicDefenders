@@ -2,7 +2,7 @@ import { approachHeight, waterAt, type Layout, type Point } from '../../../../pa
 import type { Director } from '../core/camera';
 import type { Scout } from '../core/api';
 import type { Environment, Stage } from '../core/pipeline';
-import { type V, type Sculpt, Mat, O, T, TAU, sin, cos, multiply, point, scale, blend } from '../core/sculpt';
+import { type V, type Sculpt, Mat, O, T, TAU, sin, cos, multiply, point, scale } from '../core/sculpt';
 import { coverage } from '../core/indicators';
 import { drawTower } from '../defenses/fortifications';
 import { chamber } from './chamber';
@@ -168,31 +168,15 @@ function drawTrail(stage: Stage, scene: Layout, lane: Point[], t: number, bright
   }
 }
 
-function debrief(table: Stage, camera: Director, e: Environment, report: NonNullable<Scout['report']>) {
+function drawReportTowers(
+  table: Stage,
+  camera: Director,
+  e: Environment,
+  report: NonNullable<Scout['report']>,
+) {
   for (const t of report.towers) {
     drawTower(table, t, e, camera);
     if (report.coverage.includes(t.id)) coverage(table, camera, t, true);
-  }
-  const { heat } = report;
-  if (!heat) return;
-  const peak = Math.max(1, ...heat);
-  const scene = camera.layout;
-  // The server counts kills in a 16 by 16 grid, increasing along +X and +Z.
-  const cell = scene.bounds / 8;
-  for (let i = 0; i < heat.length; i++) {
-    if (!heat[i]) continue;
-    const power = Math.sqrt(heat[i] / peak);
-    const x = ((i % 16) - 7.5) * cell;
-    const z = (Math.floor(i / 16) - 7.5) * cell;
-    const center: V = [x, surface(scene, x, z) + cell * 0.53, z];
-    halo(
-      table,
-      camera,
-      center,
-      cell * (0.95 + power * 0.75),
-      blend(0xea3016, 0xff9a22, power),
-      0.35 + power * 0.63,
-    );
   }
 }
 
@@ -202,20 +186,19 @@ function drawTable(stage: Stage, compact: boolean) {
   stage.draw('scout-compass', tableCompass, frame, 0xffffff, compact ? 0.38 : 0.683, 'translucent');
 }
 
-export function scoutMap(
-  stage: Stage,
-  camera: Director,
-  e: Environment,
-  map: number,
-  { gate, state, survival, report }: Scout,
-) {
+export function scoutMap(stage: Stage, camera: Director, e: Environment, map: number, settings: Scout) {
+  const { gate, state, survival, report } = settings;
   const scene = camera.layout;
   const table = miniature(stage, camera.tableScale);
   const r = scene.indoor ? indoorStyles[map] : regions[map],
     key = camera.layoutKey + '/' + r.roof;
   const chosen = scene.lanes[gate] ? gate : -1;
-  const overhead = chosen >= 0 && !survival;
   const detail = e.low ? 0 : 1;
+  e.density =
+    report?.heat?.length === 256
+      ? { levels: report.heat, cellSize: (scene.bounds * camera.tableScale) / 8 }
+      : undefined;
+  const overhead = !!e.density || (chosen >= 0 && !survival);
   drawTable(stage, !!report);
   table.draw(
     'court/' + key,
@@ -242,28 +225,8 @@ export function scoutMap(
   else boundary(table, r, scene, map, e.low, true);
   banks(table, scene, r, map, e.low);
   machines(table, camera, e, r, { map, state, tick: 0, effects: [] }, true);
-  if (report) debrief(table, camera, e, report);
-  for (const [i, lane] of scene.lanes.entries()) {
-    const portal = point(lane[0]);
-    spawnVortex(table, portal, gateYaw(portal), i, e);
-    if ((report && !report.routes) || (chosen >= 0 && i !== chosen)) continue;
-    if (survival) {
-      // Survival enemies hunt a moving player, so only show the entry point.
-      const k = camera.tableScale;
-      const p: V = [portal[0] * k, portal[1] * k + 0.057, portal[2] * k];
-      band(stage, p, (chosen < 0 ? 0.53 : 0.88) + 0.08 * sin(e.time * 2), 0xff8a66, 0.86, true);
-      continue;
-    }
-    table.draw(
-      'scout-trace/' + key + '/' + i,
-      (s) => trace(s, scene, lane),
-      undefined,
-      chosen < 0 ? 0xf9ae57 : 0xffcc48,
-      chosen < 0 ? 0.68 : 1,
-      'translucent',
-    );
-    drawTrail(table, scene, lane, e.time, chosen >= 0);
-  }
+  if (report) drawReportTowers(table, camera, e, report);
+  drawRoutes(stage, table, camera, e, key, chosen, settings);
   for (const [i, p] of scene.switches.entries()) {
     const k = camera.tableScale;
     const active = (state >> i) & 1;
@@ -280,6 +243,41 @@ export function scoutMap(
   }
   if (survival || (report && !report.hearts)) return;
   drawHeartstones(stage, camera, e, chosen);
+}
+
+function drawRoutes(
+  stage: Stage,
+  table: Stage,
+  camera: Director,
+  e: Environment,
+  key: string,
+  chosen: number,
+  { survival, report }: Scout,
+) {
+  const scene = camera.layout;
+  // Gate selection asks for the moving route arrows even with density shown.
+  const quiet = e.density && chosen < 0;
+  for (const [i, lane] of scene.lanes.entries()) {
+    const portal = point(lane[0]);
+    spawnVortex(table, portal, gateYaw(portal), i, e);
+    if ((report && !report.routes) || (chosen >= 0 && i !== chosen)) continue;
+    if (survival) {
+      // Survival enemies hunt a moving player, so only show the entry point.
+      const k = camera.tableScale;
+      const p: V = [portal[0] * k, portal[1] * k + 0.057, portal[2] * k];
+      band(stage, p, (chosen < 0 ? 0.53 : 0.88) + 0.08 * sin(e.time * 2), 0xff8a66, 0.86, true);
+      continue;
+    }
+    table.draw(
+      'scout-trace/' + key + '/' + i,
+      (s) => trace(s, scene, lane),
+      undefined,
+      quiet ? 0xffe6c6 : chosen < 0 ? 0xf9ae57 : 0xffcc48,
+      quiet ? 0.2 : chosen < 0 ? 0.68 : 1,
+      'translucent',
+    );
+    if (!quiet) drawTrail(table, scene, lane, e.time, chosen >= 0);
+  }
 }
 
 function drawHeartstones(stage: Stage, camera: Director, e: Environment, chosen: number) {
