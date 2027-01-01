@@ -60,6 +60,14 @@ To compare stills, run `DEBUG_WEBGPU=swiftshader VFX_SINGLE=1 ART_SIZE=640x360 n
 
 Lightning is one soft pulse, always more than three seconds after the last. It follows the **Screen flash** setting and is off with **Reduced motion**, which also hides the moving showers. [Thunder](../apps/client/play/sound.ts) answers the same strike 0.8 to 2.8 seconds later. The [storm tests](../tests/art-storm.test.ts) cover the forecast, spacing, drying, draw counts and settings. Add `tick2775` to a sky still of map 0 at wave 5 to capture a bolt.
 
+## Wildlife between the waves
+
+[Herds](../apps/client/render/world/wildHerds.ts) give each of the ten outdoor battlefields its own birds, deer, hares or foxes. They feed during preparation. A gunshot within 30 metres, an explosion or a hero who walks up sends them away from the source. When a wave starts they look at the nearest gate and leave before the fight, so no animal is drawn or moved during a wave. About four quiet seconds after the last enemy they start to come back to new places. Indoor sieges and Headquarters are left out, and the Open World keeps its [roadside animals](../apps/client/render/world/waysideWildlife.ts).
+
+The animals are scenery. Shots pass through them, they block nothing and nothing can target them. Each client runs its own copy from the mission seed, so party members start with the same animals but may see them move a little differently. [Wild ground](../apps/client/render/world/wildGround.ts) marks the open cells of the shared layout once per map state. Runners follow it to an edge at least 13 metres from every gate and dissolve over the last five metres. [Wildlife](../apps/client/render/world/wildlife.ts) is drawn last, so animals are the first to go if the instance buffer ever fills. **Reduced effects** keeps one group of each species. With **Reduced motion** the animals stand still and fade instead of running.
+
+To see a flock take off, run `DEBUG_WEBGPU=swiftshader VFX_SINGLE=1 ART_SIZE=640x360 node --import tsx tests/art/spell-capture.ts wild-map1-group0-away7-shot@0,2,4,6,8,10,12,14,16,18,20,22,24,26`. The [scene key](../tests/art/wild.ts) chooses the map, group and distance. Leave out `shot` to start a wave, and add `close` to hide the hero. The [wildlife tests](../tests/art-wildlife.test.ts) check all ten maps.
+
 ## Terrain and travel
 
 - [The inner districts](../packages/content/missions.ts) and [strongholds](../packages/content/strongholds.ts) place cores, original gatehouses, crossings and switch variants. [Outskirts](../packages/content/outskirts.ts) extend every lane through its gatehouse. [Side routes](../packages/content/districts.ts) connect ridges, add shortcuts or open a second front. Use metre-scale doors and stairways throughout.

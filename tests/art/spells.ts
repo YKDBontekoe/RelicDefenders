@@ -15,6 +15,7 @@ import { addPlayer, clockMember } from '../../packages/sim/party';
 import { spawn } from '../../packages/sim/spawn';
 import { fire, projectiles } from '../../packages/sim/weapons';
 import { skyFrames } from './skies';
+import { wildFrames } from './wild';
 import { blastFrames } from './blasts';
 import { techniqueFrames } from './techniques';
 import { levelFrames } from './levels';
@@ -123,6 +124,7 @@ function travelFrames(key: string, skill: Mobility) {
 export function spellFrames(key: string) {
   if (key === 'battle') return fightFrames();
   if (key.startsWith('sky')) return skyFrames(key);
+  if (key.startsWith('wild')) return wildFrames(key);
   if (key.startsWith('blast')) return blastFrames(key);
   if (key.startsWith('mastery')) return techniqueFrames(key);
   if (key.startsWith('levelup')) return levelFrames(key);

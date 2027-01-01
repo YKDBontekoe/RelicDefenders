@@ -33,6 +33,7 @@ import { exhibitTower } from '../world/exhibits';
 import { suspenders } from '../world/architecture';
 import { routeMarkers } from '../world/roads';
 import { wayside } from '../world/verges';
+import { Wildlife } from '../world/wildlife';
 import { skyline } from '../world/skyline';
 import { heartstones, interactables } from '../world/shrines';
 import { contact, embers } from '../world/ambient';
@@ -202,6 +203,7 @@ export class MissionScene {
   private shifts = new TerrainShift();
   private buildings = new CastleSections();
   private debris = new FallingStone();
+  private wildlife = new Wildlife();
   constructor(private readonly groundwork = new Groundwork()) {}
   /** False until there is ground to stand on. Hold the previous picture. */
   prepare(stage: Stage, view: Mission, camera: Director, r: Region, low: boolean) {
@@ -233,6 +235,11 @@ export class MissionScene {
     this.shifts = new TerrainShift();
     this.buildings = new CastleSections();
     this.debris = new FallingStone();
+    this.wildlife = new Wildlife();
+  }
+  /** Where flocks burst into the air since the last call. */
+  flushed() {
+    return this.wildlife.flushed();
   }
 
   private readonly anchors = new Map<string, Anchor>();
@@ -270,6 +277,14 @@ export class MissionScene {
       coverage(stage, camera, g, true, true);
       drawTower(stage, tower, e, camera, { ghost: true, valid: g.valid });
     }
+    this.drawWildlife(stage, view, e, camera);
+  }
+  /** The Open World, Headquarters and indoor sieges have their own residents or none. */
+  private drawWildlife(stage: Stage, view: Mission, e: Environment, camera: Director) {
+    const { snapshot: snap } = view;
+    if (snap.frontier || snap.phase === 'fortress' || camera.layout.indoor) return;
+    this.wildlife.update(snap, camera.layout, e);
+    if (!view.overhead && !camera.entrance) this.wildlife.draw(stage, camera, e, crowdBounds(camera));
   }
 
   private drawWorld(stage: Stage, view: Mission, e: Environment, camera: Director, r: Region) {

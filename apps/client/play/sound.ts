@@ -4,7 +4,7 @@ import { milestonesBetween } from '../../../packages/progression/skills';
 import type { Drop, Input, Player, Rise, Snapshot } from '../../../packages/sim/types';
 import { TriggerQueue } from './trigger';
 import { describeRise, newRise } from './rises';
-import { localPlayer, page, party, pocket, profile, snap } from '../store';
+import { graphics, localPlayer, page, party, pocket, profile, snap } from '../store';
 import { defenses, twists } from '../../../packages/content';
 import { settings } from '../settings';
 import { scene } from './prediction';
@@ -232,6 +232,10 @@ function heroVoice(p: Player, line: number) {
 }
 
 function sceneryCues(sound: Foley, listener: Player, old: Snapshot, s: Snapshot) {
+  for (const p of graphics.peek()?.flushed() ?? []) {
+    const { volume, pan } = spatial(listener, p);
+    sound.play('wing', volume * 0.8, pan, 1.3);
+  }
   if (s.state !== old.state || (old.liftStep != null && s.liftStep == null)) {
     for (const { cue, gain, pan, rate } of switchSounds(listener, old, s, scene(s)))
       sound.play(cue, gain, pan, rate);
