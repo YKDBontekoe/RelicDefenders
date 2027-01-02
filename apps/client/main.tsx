@@ -11,6 +11,8 @@ import { corrections } from './play/prediction';
 import { setupSoloPause } from './play/soloPause';
 import { settings } from './settings';
 import { setupAudio, caption } from './play/sound';
+import { setupPicker } from './play/picker';
+import { setupTips } from './play/tips';
 import { setupRumble } from './play/rumble';
 import { setupHerald } from './play/herald';
 import { setupLevelUps } from './play/levelUps';
@@ -150,6 +152,8 @@ setupHerald();
 setupLevelUps();
 setupSignatures();
 setupControls();
+setupPicker();
+setupTips();
 setupTransitions();
 setupSoloPause();
 onMissionChange({

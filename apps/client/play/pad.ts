@@ -1,4 +1,5 @@
 import { bindPad, gamepad, padActive, padDraft, settings, type Binding } from '../settings';
+import { closePicker, openPicker } from './picker';
 
 type PadFrame = {
   axes: number[];
@@ -119,6 +120,7 @@ function show(el?: HTMLElement) {
 }
 function scope() {
   return (
+    document.querySelector<HTMLElement>('.picker') ??
     Array.from(document.querySelectorAll<HTMLElement>('.modal')).at(-1) ??
     document.querySelector<HTMLElement>('.vote') ??
     document.querySelector<HTMLElement>('[role="dialog"],.training,.chatbox') ??
@@ -200,6 +202,16 @@ function focusPad(root: ParentNode, current: HTMLElement, dx: number, dy: number
   show(best);
 }
 
+function confirm(current: HTMLElement) {
+  const draft = padDraft.peek();
+  if (current instanceof HTMLSelectElement) {
+    if (draft && current.dataset.mapbutton === String(draft.index)) bindPad(draft.index, draft.binding);
+    else if (current.dataset.mapbutton !== undefined)
+      padDraft.value = { index: Number(current.dataset.mapbutton), binding: current.value as Binding };
+    else if (!openPicker(current)) adjustField(current, 1);
+  } else if (!current.matches('input[type="range"],input[type="number"]')) current.click();
+}
+
 export function resetNavigation() {
   focusScope = undefined;
   repeating = '';
@@ -217,6 +229,7 @@ export function navigatePad(frame: PadFrame, back: () => void, dt: number, map =
     focusScope = root;
   }
   if (pressed.includes(1)) {
+    if (closePicker()) return;
     if (padDraft.peek()) {
       padDraft.value = undefined;
       return;
@@ -240,13 +253,7 @@ export function navigatePad(frame: PadFrame, back: () => void, dt: number, map =
     if (!current || pressed.includes(0)) return;
   }
   if (pressed.includes(0)) {
-    const draft = padDraft.peek();
-    if (current instanceof HTMLSelectElement) {
-      if (draft && current.dataset.mapbutton === String(draft.index)) bindPad(draft.index, draft.binding);
-      else if (current.dataset.mapbutton !== undefined)
-        padDraft.value = { index: Number(current.dataset.mapbutton), binding: current.value as Binding };
-      else adjustField(current, 1);
-    } else if (!current.matches('input[type="range"],input[type="number"]')) current.click();
+    confirm(current);
     return;
   }
   if (!map && Math.abs(axes[3]) > 0.1) {

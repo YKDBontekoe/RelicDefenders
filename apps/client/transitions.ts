@@ -1,4 +1,5 @@
 import { options } from 'preact';
+import { openPicker } from './play/picker';
 
 /** How the old screen leaves. `level` only fades, for neighbouring screens and for menus over live play. */
 export type Passage = 'deeper' | 'back' | 'level';
@@ -33,9 +34,13 @@ function press() {
 function passClick(event: MouseEvent) {
   if (!pressed || event.target !== document.documentElement) return;
   pressed = false;
-  const control = document
-    .elementFromPoint(event.clientX, event.clientY)
-    ?.closest<HTMLElement>('button,a,label,input');
+  const below = document.elementFromPoint(event.clientX, event.clientY);
+  // A list opens on the press itself, which the fade swallowed.
+  if (below instanceof HTMLSelectElement) {
+    openPicker(below);
+    return;
+  }
+  const control = below?.closest<HTMLElement>('button,a,label,input');
   control?.focus({ preventScroll: true });
   control?.click();
 }

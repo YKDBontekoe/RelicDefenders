@@ -1,0 +1,142 @@
+/* Lists and tooltips that open above every screen. Their behavior is in play/picker.ts and play/tips.ts. */
+select:not([multiple]) {
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23e5bf84' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.3 3.5 3.6 3.5-3.6'/%3E%3C/svg%3E");
+  appearance: none;
+  text-overflow: ellipsis;
+  /* Screens restyle a field with the background shorthand, which would otherwise drop the arrow. */
+  background-image: var(--arrow) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.6em center !important;
+  background-size: 0.8em !important;
+  padding-right: 1.85em !important;
+}
+select[data-open] {
+  outline: 2px solid #e5bf8499;
+  outline-offset: -2px;
+}
+.picker {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: none;
+  color: var(--paper);
+}
+.pickerList {
+  position: absolute;
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 16px));
+  max-height: min(25rem, 62vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.35rem;
+  /* The highlighted row shows the focus. */
+  outline: none !important;
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, #1b2b40, #0a1422 62%);
+  box-shadow:
+    inset 0 0 0 1px #e5bf8440,
+    inset 0 1px 0 #ffe1a02e,
+    0 18px 50px #01040db8 !important;
+  animation: pickerIn 0.16s var(--ease);
+}
+.pickerRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  min-height: 2.3rem;
+  padding: 0.35rem 0.85rem 0.35rem 1.9rem;
+  border-radius: calc(var(--radius) - 0.2rem);
+  font-weight: 560;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.pickerRow > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--tint, inherit);
+}
+.pickerRow > small {
+  flex-shrink: 0;
+  max-width: 55%;
+  text-align: right;
+}
+.pickerRow[data-active] {
+  background: var(--surface-active), var(--surface-hover);
+}
+.pickerRow[aria-selected='true'] {
+  color: var(--gold);
+}
+.pickerRow[aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  left: 0.72rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  background: var(--brass);
+  clip-path: var(--star);
+}
+.pickerRow[aria-disabled='true'] {
+  color: #8b97a8;
+  cursor: default;
+}
+.pickerRow[aria-disabled='true'] > small {
+  color: inherit;
+}
+[data-touch-ui] .pickerRow {
+  min-height: 44px;
+  font-size: 16px;
+}
+.gameTip {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  max-width: min(21rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  border: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--soft);
+  font-size: var(--text-small);
+  line-height: 1.38;
+  overflow-wrap: break-word;
+  border-radius: calc(var(--radius) * 0.8);
+  background: linear-gradient(160deg, #1b2b40, #0a1422 70%);
+  box-shadow:
+    inset 0 0 0 1px #e5bf843d,
+    0 8px 26px #01040d9e;
+  animation: tipIn 0.14s var(--ease);
+  --from: -4px;
+}
+.gameTip[data-side='above'] {
+  --from: 4px;
+}
+.gameTip b {
+  color: var(--paper);
+  font-weight: 620;
+}
+.gameTip kbd {
+  margin-left: 0.55rem;
+}
+.gameTip span {
+  display: block;
+}
+@keyframes pickerIn {
+  from {
+    opacity: 0;
+    transform: scaleY(0.94);
+  }
+}
+@keyframes tipIn {
+  from {
+    opacity: 0;
+    transform: translateY(var(--from));
+  }
+}

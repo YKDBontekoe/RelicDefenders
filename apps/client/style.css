@@ -3,6 +3,7 @@
 @import './ui/common/components.css';
 @import './ui/common/lists.css';
 @import './ui/common/map.css';
+@import './ui/common/floating.css';
 @import './ui/login/login.css';
 
 @keyframes breathe {

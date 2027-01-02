@@ -209,7 +209,9 @@ export function GearBrowser({
           >
             <option value="-1">Any rarity</option>
             {tiers.map((t, i) => (
-              <option value={i}>{t.name}</option>
+              <option value={i} data-tint={t.color}>
+                {t.name}
+              </option>
             ))}
           </select>
           <select

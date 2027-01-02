@@ -22,6 +22,7 @@ import { checkTechniques } from './hud/techniques';
 import { checkLevelUps } from './hud/levelUps';
 import { checkLoot } from './hud/loot';
 import { checkPowers } from './hud/powers';
+import { checkPickers } from './hud/pickers';
 import { hudControls, type HudControls } from './hud/controls';
 import { checkEquipment } from './hud/equipment';
 import { chromeOptions, configureDebugGraphics } from './browser.chrome';
@@ -445,6 +446,7 @@ try {
       '--moves': checkTechniques,
       '--levels': checkLevelUps,
       '--powers': checkPowers,
+      '--pickers': checkPickers,
       '--loot': (controls: HudControls) => checkLoot(controls, out),
     }).filter(([flag]) => process.argv.includes(flag));
     if (checks.length) {

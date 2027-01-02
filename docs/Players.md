@@ -163,7 +163,7 @@ Press a button with the game in focus. Choose **Auto**, **Xbox** or **PlayStatio
 - **While placing**, the four ability buttons select defenses. Rotate with **LT / L2**, place with **RT / R2** and cancel with **B / Circle**.
 - **On the map**, use **X / Square** to build and the right stick to point. **RT / R2** pings or places. Select **Draw route** and hold the trigger to draw.
 - **In the radial menu**, choose with a stick or the D-pad and confirm with **A / Cross** or **RT / R2**. Use **Hero deck** to cycle heroes. The wheel also has **Ultimate** and **Pet**. Press **Y / Triangle** here to open the pause menu, or press both map and menu buttons together during play.
-- **In menus**, navigate with the left stick, D-pad or bumpers. Left and right adjust sliders and lists. Confirm with **A / Cross** or go back with **B / Circle**. In **Controller**, preview a new button assignment, then confirm or cancel. Conflicting actions swap. These assignments affect gameplay. Menu navigation keeps its own controls.
+- **In menus**, navigate with the left stick, D-pad or bumpers. Left and right adjust sliders and lists. Open a list or confirm with **A / Cross** or go back with **B / Circle**. In **Controller**, preview a new button assignment, then confirm or cancel. Conflicting actions swap. These assignments affect gameplay. Menu navigation keeps its own controls.
 - **Vibration** answers your own heavy hits, shield breaks and boss kills, and any real damage you take. Rapid weapons do not buzz. Set the strength in **Settings → Controller**, or lower it to 0% to turn it off. Your browser and controller must support vibration.
 
 ## Choosing a mission
