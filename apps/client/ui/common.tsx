@@ -384,12 +384,17 @@ export function Step({
       <span>{label}</span>
       <IconButton
         title={'Previous ' + label}
+        data-sound="select"
         onClick={() => change((value + options.length - 1) % options.length)}
       >
         <ChevronLeft />
       </IconButton>
       <b>{options[value]}</b>
-      <IconButton title={'Next ' + label} onClick={() => change((value + 1) % options.length)}>
+      <IconButton
+        title={'Next ' + label}
+        data-sound="select"
+        onClick={() => change((value + 1) % options.length)}
+      >
         <ChevronRight />
       </IconButton>
     </div>

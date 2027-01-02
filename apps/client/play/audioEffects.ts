@@ -5,8 +5,11 @@ import type { Player, Effect } from '../../../packages/sim/types';
 import { transition } from './soundtrack';
 import { openAir, RecordedBank, recordedGain } from './recordedBank';
 import { WeaponAudio } from './weaponAudio';
+import type { MenuCue } from './menuSound';
+import { menuShapes } from './menuShapes';
 
 export type Cue =
+  | MenuCue
   | 'seal'
   | 'crack'
   | 'reveal'
@@ -55,7 +58,7 @@ export type Cue =
   | 'restore'
   | 'signal'
   | 'telegraph';
-type Part = [
+export type Part = [
   source: 'noise' | 'sine' | 'triangle',
   first: number,
   last: number,
@@ -67,6 +70,7 @@ type Part = [
 // Generated stand-ins for recordings that have not arrived. Noise, material
 // resonances and pitch sweeps shape each short, aperiodic envelope.
 const shapes: Record<Cue, Part[]> = {
+  ...menuShapes,
   seal: [
     ['noise', 129, 1173, 0.88, 0.114, 0, 0.49],
     ['sine', 82, 249, 1.28, 0.116, 0.041, 0.65],

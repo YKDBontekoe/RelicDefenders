@@ -97,7 +97,7 @@ export function Conversation({ index }: { index: number }) {
               <span>{choice.question}</span>
             </button>
           ))}
-          <button class="goodbye" aria-label="Farewell" onClick={dismiss}>
+          <button class="goodbye" data-sound="back" aria-label="Farewell" onClick={dismiss}>
             <ArrowUpRight />
             <span>Farewell</span>
             <kbd>{cancelKey()}</kbd>

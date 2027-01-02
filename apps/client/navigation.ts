@@ -26,6 +26,8 @@ export function ask(title: string, message: string, label: string, confirm: () =
   document.exitPointerLock?.();
   dialog.value = { title, message, label, confirm };
 }
+/** The player's last step between screens. Every step is a new object, so repeats still count. */
+export const moved = signal<{ cue: 'open' | 'back' } | undefined>(undefined);
 const historyStack: Screen[] = [];
 let missionPlan: RunChoice | undefined;
 type SettingsCategory = 'graphics' | 'camera' | 'interface' | 'audio' | 'keyboard' | 'controller';
@@ -42,6 +44,11 @@ function passage(prev: Screen, next: Screen, returning: boolean): Passage {
 }
 /** Arriving on a battlefield has its own presentation, so only a return to the same run fades. */
 type Move = 'forward' | 'return' | 'arrive';
+/** A reset without a return is the game's own doing, so it stays silent. */
+function sound(move: Move, reset: boolean) {
+  if (move === 'return') moved.value = { cue: 'back' };
+  else if (!reset) moved.value = { cue: 'open' };
+}
 export function go(next: Screen, reset = false, move: Move = 'forward') {
   if (next !== 'play') document.exitPointerLock?.();
   const prev = page.peek();
@@ -62,6 +69,7 @@ export function go(next: Screen, reset = false, move: Move = 'forward') {
   orbit.yaw = orbit.pitch = 0;
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   page.value = next;
+  if (next !== prev) sound(move, reset);
 }
 export function openInventory(item?: string) {
   if (item) {
@@ -93,6 +101,7 @@ export function openCampaign() {
 export function back() {
   if (dialog.peek()) {
     dialog.value = undefined;
+    moved.value = { cue: 'back' };
     return;
   }
   if (listening.peek() != null) {
@@ -125,7 +134,7 @@ function trueIfOrphan(p?: Screen) {
   return !p;
 }
 export function escapeToPlay() {
-  if (snap.peek()) go('play', true);
+  if (snap.peek()) go('play', true, 'return');
 }
 export const invite = () => new URLSearchParams(location.search);
 export function invitation() {
