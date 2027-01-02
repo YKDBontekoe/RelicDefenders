@@ -55,6 +55,10 @@ Troops have [more health and damage](Balance.md#harder-normal-to-inferno) on the
 
 Expeditions now send a [journey](Replication.md#protocol-10-expedition-journey) in place of two route fields that every mode carried empty. The test puts those empty fields back before hashing. With that projection every earlier digest still matches except the Expedition opening, whose digest is recorded anew. No other mode changed a frame.
 
+## Spread out loot
+
+Several items from one enemy now [land apart](Simulation.md#loot-on-the-ground) instead of on one point. Compared with `44aa093`, only the complete Indoor siege changed. Every public snapshot and every reward is identical. Leaving out drop positions and the pickup prompt, which depends on them, reproduced every private view too. The [effects list](../tests/golden.effects.hashes.json) records new digests for this scenario.
+
 ## Inspecting a difference
 
 The [digest list](../tests/golden.hashes.json) starts at revision `445bb96`. Each scenario streams JSON arrays followed by a newline into SHA-256. Serialize in the original order, before the next step can mutate a view. Changing field order can change a digest even if the numeric values are equal.

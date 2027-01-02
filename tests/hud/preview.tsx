@@ -60,7 +60,9 @@ import { setupPicker } from '../../apps/client/play/picker';
 import { setupTips } from '../../apps/client/play/tips';
 import { setupViewport } from '../../apps/client/play/touchViewport';
 import { press, transitionMenu } from '../../apps/client/play/dispatch';
-import { building, holds, pressed, selectTower } from '../../apps/client/play/inputState';
+import { setupControls } from '../../apps/client/play/controls';
+import { building, camera, holds, pressed, selectTower } from '../../apps/client/play/inputState';
+import { aimLoot } from '../../apps/client/play/lootAim';
 import { chosenLoot } from '../../apps/client/play/lootMap';
 import { clearLabels, drawLabels, ratedDrops } from '../../apps/client/play/labels';
 import { miniLayout } from '../../apps/client/play/labelSpace';
@@ -401,7 +403,7 @@ async function paint(scale: number, lowEffects: boolean, multisample = false) {
   const renderer = (graphics.value ??= await (
     await import('../../apps/client/render/core/index')
   ).createRenderer(canvas, console.error, multisample));
-  const { state, drops, mission, frame } = frameInput(scale, lowEffects, true);
+  const { state, mission, frame } = frameInput(scale, lowEffects, true);
   let submitted = false;
   for (let tries = 0; !submitted && tries < 120; tries++) {
     await nextPaint();
@@ -410,8 +412,10 @@ async function paint(scale: number, lowEffects: boolean, multisample = false) {
   if (!submitted) throw Error('No WebGPU submission');
   await window.lastQueue?.onSubmittedWorkDone();
   if (frame.mode === 'world' && frame.scout?.report) setPins(renderer, 'world', frame.preview);
-  if (mission) drawLabels(state, drops);
-  else clearLabels();
+  if (mission) {
+    aimLoot();
+    drawLabels(state, ratedDrops(state));
+  } else clearLabels();
   await nextPaint();
   await nextPaint();
   return renderer.stats();
@@ -507,6 +511,26 @@ const checks = {
     mapView.value = map;
     await show('play', fixture);
     notices.value = [];
+  },
+  /** Install the game's input listeners and place each drop at a known screen point, so a
+   * pointer check needs no GPU. Returns the points in drop order. */
+  layOutLoot() {
+    setupControls();
+    const drops = pocket.peek()!.drops;
+    const spots = drops.map((_, i) => ({
+      x: innerWidth * 0.5 + ((i % 3) - 1) * 70,
+      y: innerHeight * 0.38 + Math.floor(i / 3) * 60,
+    }));
+    const project = (x: number, _y: number, z: number) => {
+      const spot = spots[drops.findIndex((d) => d.x === x && d.z === z)];
+      return { ...spot, depth: 4, pixelsPerMeter: 100, visible: true };
+    };
+    graphics.value = { project } as unknown as typeof graphics.value;
+    return spots;
+  },
+  aimLoot,
+  turn(yaw: number) {
+    camera.yaw += yaw;
   },
   showBriefing,
   showDaily,

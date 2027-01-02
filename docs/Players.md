@@ -109,7 +109,7 @@ Open a weapon in the **Codex** or in **Skills** to see its steps and progress.
 | Switch weapon, switch hero                | **1** or **2**, **F1–F4** or **Numpad 1–4**                           |
 | Abilities, ultimate, pet command          | **Q E C V**, **Z**, **X**                                             |
 | Interact, collect, revive                 | **F** near the target, hold to revive or collect the whole pile       |
-| Cycle nearby equipment                    | **]** or mouse wheel when several drops are in reach                  |
+| Step through equipment in reach           | **]** or mouse wheel. Turn to go back to aiming                       |
 | Ready, tactical map, build                | **Enter**, **Tab**, **B**                                             |
 | Choose defense, rotate, toggle snapping   | **1–4**, mouse wheel or **J**, **G**                                  |
 | Place, cancel                             | Left click, right click                                               |
@@ -258,7 +258,7 @@ Guests appear only to their friends. [Link your save](#keeping-your-save) to sho
 
 **Compare deck** shows the attribute changes for each hero in your deck. Select it from the inventory inspector, a floor drop’s details or a kept item on the report. For weapons, rings and relics, the comparison favors an empty slot and then the lowest-level item. Use **Compare slot** to choose a specific position. Previewing a change leaves your gear in place.
 
-**Pick up equipment yourself.** Point at an item for a comparison against your current gear. The card shows the item's stats and the change to your build, including set bonuses. Green means a gain and red means a loss. Approach within 3.5 metres with a clear path, then press **F** or tap the interaction button. Hold **F**, or tap **All**, to collect up to 24 reachable items at once. Use **]**, the wheel or **Next** to cycle overlapping items. On touch screens, **Inspect** expands the card. The highlighted item is the one you will collect.
+**Pick up equipment yourself.** Point the crosshair at the item you want. It gets a bright outline and its name, and the card compares it against your current gear. The card shows the item's stats and the change to your build, including set bonuses. Green means a gain and red means a loss. Approach within 3.5 metres with a clear path, then press **F** or tap the interaction button. Hold **F**, or tap **All**, to collect up to 24 reachable items at once. The card lists the items in reach from best to worst. Use **]**, the wheel or **Next** to step through them, which helps with overlapping items. Turning gives the choice back to the crosshair. On touch screens, tap an item on the ground to collect it. **Inspect** expands the card. The highlighted item is the one you will collect.
 
 Select the diamond counter or press **Tab** to track a drop. The marker shows its direction and height. Piles share a marker. **Collect nearby** takes up to 24 reachable items together. Equipment stays on the ground between waves and through the victory interval. Unclaimed gear follows you to the next arrival point on multi-region runs. Collect it before extraction or finishing the mission.
 

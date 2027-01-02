@@ -58,7 +58,7 @@ import {
 } from './inputState';
 import { choosingStop, closeRoute, openRoute, routeKey } from './journey';
 import { routeView } from './routeView';
-import { cycleLoot } from './lootMap';
+import { stepLoot } from './lootAim';
 import { setBuild, toggleMap, slot, operation, place, rotate, branch } from './building';
 export function pickWheel(i: number) {
   wheelOpen.value = false;
@@ -231,7 +231,7 @@ const commands: Record<Command, (key: Binding, s: Snapshot) => void> = {
     else if (!prompt) greetPasserby(s);
   },
   cycleLoot: () => {
-    if (!building.peek() && !mapView.peek()) cycleLoot(pocket.peek());
+    if (!building.peek() && !mapView.peek()) stepLoot();
   },
   quick: (key) => go(quick[key]),
   map: toggleMap,

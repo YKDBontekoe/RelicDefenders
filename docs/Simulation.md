@@ -123,6 +123,10 @@ Use the [ready tests](../tests/sim.ready.test.ts) for vote changes, countdowns a
 
 The cannonball is a server projectile. It flies level and bursts on the first foe, hazard or wall in its way. Bolts and mortar shells are timed effects, so a battery of turrets adds no projectile traffic. A bolt whose target dies first strikes a foe within 2 metres of its landing point or is lost. Beams, lightning, drones, flame and the short drop of the Ceiling volley still land at once.
 
+## Loot on the ground
+
+`spread` in [rewards.ts](../packages/sim/rewards.ts) lays the items from one enemy, or the haul that follows a player to the next region, up to 2.9 metres around the landing point. The first stays in the middle, and after twelve the spots repeat. An item whose spot is behind a wall, off a ledge or out of walking reach stays in the middle. The layout uses no random numbers. The client chooses the item closest to the crosshair and sends its ID with the press. The room still checks ownership, distance and a clear path.
+
 ## Defense cores
 
 [cores.ts](../packages/sim/cores.ts) owns a player's core for the run. It is on the ground, in hand or inside one tower. The ground and hand states live in the owner's `PrivateState.core`, and the power stays hidden until the core has worked once. A working core is public as `Tower.core`, because everyone has to defend it. Pickup adds no shared effect, so a private find cannot shift entity IDs in an otherwise identical battle.

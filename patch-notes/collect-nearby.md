@@ -1,1 +1,1 @@
-Hold the Interact button beside a pile of loot, or tap All on the item card, to collect everything within reach.
+Aim at the loot you want, or tap it on touch screens, to pick up exactly that item. Drops now land spread out, and the item card lists everything in reach.

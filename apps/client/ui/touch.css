@@ -622,6 +622,18 @@
   display: block;
   min-height: 38px;
 }
+[data-touch-ui] .hud .pickup .reachList button {
+  display: flex;
+  position: static;
+  min-height: 34px;
+  margin: 0;
+}
+/* A short screen needs its height for the comparison. Next and a tap on the item still work. */
+@media (max-height: 600px) {
+  [data-touch-ui] .hud .pickup .reachList {
+    display: none;
+  }
+}
 [data-touch-ui] .hud .pickup.expanded {
   z-index: 20;
   top: 50%;

@@ -23,8 +23,9 @@ import { stopPad } from './pad';
 import { resetTouch, setupTouch } from './touchControls';
 import { touchUI } from './touchViewport';
 import { visit } from './visits';
+import { chosenLoot } from './lootMap';
+import { collectAt, stepLoot } from './lootAim';
 import { opening, skipOpening } from './opening';
-import { chosenLoot, cycleLoot } from './lootMap';
 import { heroKeys } from './inputPriority';
 import {
   building,
@@ -235,6 +236,7 @@ function setupTouchControls() {
       if (step === 'end') finishStroke();
       if (step === 'cancel') clearStroke();
     },
+    tap: collectAt,
     ping() {
       if (allow() && mapView.peek() && !building.peek() && !decor.peek()) ping();
     },
@@ -347,7 +349,7 @@ function setupMouse() {
           !decor.peek() &&
           (info?.pickupIds?.length ?? 0) > 1
         )
-          cycleLoot(info, e.deltaY);
+          stepLoot(e.deltaY);
         else rotate(Math.sign(e.deltaY));
       } else orbit.yaw += Math.sign(e.deltaY) * 0.14;
     },

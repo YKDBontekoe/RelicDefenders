@@ -50,6 +50,40 @@
   padding: 0.36em 0;
   color: var(--gold);
 }
+.reachList {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 0.12em;
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid color-mix(in srgb, var(--gold) 22%, transparent);
+}
+.pickup .reachList button {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.22em 0.5em;
+  color: color-mix(in srgb, var(--loot) 60%, var(--paper));
+  text-align: left;
+  opacity: 0.72;
+  border-left: 2px solid transparent;
+}
+.pickup .reachList button[aria-pressed='true'] {
+  opacity: 1;
+  border-left-color: var(--loot);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--loot) 24%, transparent), transparent);
+}
+.reachList i {
+  color: var(--loot);
+  font-style: normal;
+}
+.reachList span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .flip .pickup {
   right: auto;
   left: var(--space);

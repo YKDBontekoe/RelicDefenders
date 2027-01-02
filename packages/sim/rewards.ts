@@ -129,7 +129,7 @@ function groundRewards(a: Arena, m: Member, e: EnemyState) {
   }
   if (!result.length) return;
   const point = landing(a, e.view);
-  for (const loot of result) m.data.drops.push({ ...point, loot });
+  for (const [i, loot] of result.entries()) m.data.drops.push({ ...spread(a, point, i), loot });
 }
 
 function waveChest(a: Arena, m: Member) {
@@ -273,6 +273,28 @@ export function landing(a: Arena, where: Point) {
   // was already sitting on. Never promote drops under a player skyway.
   const y = Math.max(a.nav.height(x, z), groundAt(scene, x, z, where.y + 0.25));
   return y <= 0.23 && a.nav.blocked(x, z) ? a.nav.nearest({ x, y, z }) : { x, y, z };
+}
+
+/** Lay several pieces out around one landing point so each can be aimed at. The first stays in the
+ * middle. A piece that would hit a wall, a ledge or water stays there too, as do larger hauls after
+ * every twelfth piece. Uses no random numbers, so seeded runs are unaffected. */
+export function spread(a: Arena, center: Point, index: number): Point {
+  const spot = index % 12;
+  const origin = { x: center.x, y: center.y, z: center.z };
+  if (!spot) return origin;
+  const reach = 0.85 * Math.sqrt(spot),
+    heading = spot * 2.4;
+  const p = { ...origin };
+  if (Math.abs(a.nav.height(center.x, center.z) - center.y) <= 0.3) a.nav.push(p, heading, reach);
+  else {
+    // Enemy paths do not cover upper decks and walkways. Look for the same deck underneath.
+    p.x += reach * Math.sin(heading);
+    p.z += reach * Math.cos(heading);
+    p.y = groundAt(a.scene, p.x, p.z, center.y + 0.25);
+  }
+  const moved = dist2(p, origin);
+  const level = Math.abs(p.y - origin.y) <= 0.5;
+  return moved > (reach * 0.9) ** 2 && level && a.physics.clear(at(origin, 0.53), at(p, 0.53)) ? p : origin;
 }
 
 // A density such as 3× gives a third of a kill's credit. Floating-point

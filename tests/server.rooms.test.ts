@@ -438,7 +438,7 @@ void test('one boss kill gives each defender a private pile even at the same spo
   action(first, { type: 'claim', id: drop.id });
   assert.match(first.last<string>('reject'), /unavailable/);
   action(first, { type: 'claim', id: own });
-  send(second, 'i', { seq: 1, x: 0, z: 0, pitch: 0, yaw: 0, interact: true });
+  send(second, 'i', { seq: 1, x: 0, z: 0, pitch: 0, yaw: 0, interact: true, pickupId: drop.id });
   tick(3);
   await turn();
   tick(4);
