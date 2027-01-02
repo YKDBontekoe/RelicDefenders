@@ -41,6 +41,7 @@ import {
   clearStroke,
 } from './inputState';
 import { routeView } from './routeView';
+import { opening, skipOpening } from './opening';
 import { toggleMap, slot, rotate } from './building';
 import { pickWheel, cancel, down, press } from './dispatch';
 let padLayer = '';
@@ -51,6 +52,7 @@ function controllerLayer() {
   if (dialog.peek()) return 'modal';
   if (party.peek()?.proposal) return 'vote';
   if (page.peek() !== 'play') return page.peek();
+  if (opening.peek()) return 'opening';
   if (visit.peek()) return 'visit';
   if (pocket.peek()?.talkingTo != null) return 'conversation';
   if (chatOpen.peek()) return 'chat';
@@ -106,6 +108,10 @@ export function gamepadFrame(dt: number) {
   if (pauseShortcut && ['play', 'interval', 'wheel', 'map', 'placement'].includes(layer)) {
     wheelOpen.value = false;
     go('pause');
+    return;
+  }
+  if (layer === 'opening') {
+    if (pressed.length) skipOpening();
     return;
   }
   if (layer === 'listening' || layer === 'visit') {

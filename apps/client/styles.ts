@@ -29,6 +29,7 @@ import './ui/hud/boons.css';
 import './ui/hud/journey.css';
 import './ui/hud/core.css';
 import './ui/hud/levelUp.css';
+import './ui/hud/opening.css';
 import './ui/techniques.css';
 import './ui/powers.css';
 import './ui/residents.css';

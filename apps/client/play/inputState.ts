@@ -21,6 +21,7 @@ import { touchUI } from './touchViewport';
 import { send } from '../net';
 import { visit } from './visits';
 import { routeView } from './routeView';
+import { opening } from './opening';
 export const building = signal(false);
 export const buildSlot = signal(0);
 export const snapGrid = signal(false);
@@ -68,6 +69,7 @@ export const allow = () =>
   !recovering.peek() &&
   !party.peek()?.proposal &&
   !visit.peek() &&
+  !opening.peek() &&
   pocket.peek()?.talkingTo == null &&
   !chatOpen.peek() &&
   !dialog.peek() &&
