@@ -17,6 +17,7 @@ import { setupLevelUps } from './play/levelUps';
 import { setupSignatures } from './play/signatures';
 import { ScreenBoundary } from './recovery';
 import { toast, go } from './store';
+import { setupTransitions } from './transitions';
 import { leave, onMissionChange } from './net';
 import { stats, frame, preparing } from './frames';
 import { boot, enter } from './boot';
@@ -149,6 +150,7 @@ setupHerald();
 setupLevelUps();
 setupSignatures();
 setupControls();
+setupTransitions();
 setupSoloPause();
 onMissionChange({
   run: () => {
