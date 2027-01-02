@@ -7,15 +7,15 @@ import {
   capacity,
   bagSpace,
   canonicalSlots,
-  possibleUpgrade,
 } from '../../../../packages/progression';
 import { IconButton, Button, ItemArt } from '../common';
 import { working, act, storageFilter } from '../../store';
 import { LockKeyhole, UnlockKeyhole, Filter, Check, Vault, ShoppingBag } from 'lucide-preact';
 import type { RefObject } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { SearchFilter, NoItems, GearRow } from '../buildsCommon';
 import { CompareHover } from './compare';
+import { upgradesHero } from './verdict';
 import { visitService } from '../../play/visits';
 
 import type { GearDrag } from './gearDrag';
@@ -76,11 +76,7 @@ function BagSlot({
   upgrade: boolean;
 }) {
   const description =
-    tiers[g.tier].name +
-    ' · ' +
-    g.location +
-    (g.favorite ? ' · Locked' : '') +
-    (upgrade ? ' · Possible upgrade' : '');
+    tiers[g.tier].name + ' · ' + g.location + (g.favorite ? ' · Locked' : '') + (upgrade ? ' · Upgrade' : '');
   return (
     <button
       type="button"
@@ -168,6 +164,11 @@ function Bag({
   drag,
   grid,
 }: Omit<BrowserProps, 'forge' | 'recent'> & { values: Gear[]; grid: RefObject<HTMLDivElement | null> }) {
+  // Searching and sorting reuse the result. Only new gear or another hero changes it.
+  const upgrades = useMemo(
+    () => new Set(p.items.flatMap((g) => (hero && upgradesHero(p, hero, g) ? [g.id] : []))),
+    [p, hero],
+  );
   return (
     <>
       <div ref={grid} class="bagGrid scroll grow" {...drag?.handlers}>
@@ -177,7 +178,7 @@ function Bag({
             g={g}
             selected={selected?.id === g.id}
             change={change}
-            upgrade={g.location !== 'equipped' && possibleUpgrade(p, g)}
+            upgrade={upgrades.has(g.id)}
             compare={!!hero && g.location !== 'escrow' && !hero.gear.includes(g.id)}
           />
         ))}
@@ -274,7 +275,9 @@ export function GearBrowser({ p, selected, change, forge = false, drag, recent, 
       )}
       <small>
         {values.length} {values.length === 1 ? 'item' : 'items'} ·{' '}
-        {forge ? 'Stars show protected gear.' : '↑ Possible upgrade · ✓ Equipped'}
+        {forge
+          ? 'Stars show protected gear.'
+          : '↑ Upgrade' + (hero ? ' for ' + hero.name : '') + ' · ✓ Equipped'}
       </small>
     </>
   );

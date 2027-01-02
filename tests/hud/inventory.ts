@@ -23,6 +23,12 @@ async function checkGearHover({ page, mobile, shot, press, button }: HudControls
     await page.waitForTimeout(400);
     assert.equal(await page.locator('.gameTip').count(), 0);
     await shot('inventory-hover');
+    for (const other of (await page.locator('.bagSlot[data-compare]').all()).slice(0, 4)) {
+      await other.hover();
+      await page.waitForTimeout(260);
+      const upgrade = (await card.locator('.compareVerdict > b').innerText()) === 'Upgrade';
+      assert.equal(await other.locator('.upgradeMark').count(), +upgrade, 'The arrow must match the card.');
+    }
     await page.mouse.move(640, 90);
     await card.waitFor({ state: 'detached' });
     await page.getByLabel('Storage', { exact: true }).focus();

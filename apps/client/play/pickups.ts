@@ -93,9 +93,13 @@ export function compareGear(
   // is reflected without copying unrelated account history or changing gear.
   const projected = { ...owned, gear: owned.gear.map((id) => (id === gear.id ? null : id)) };
   projected.gear[target.slot] = gear.id;
-  const before = buildHero(profile, owned);
-  const items = profile.items.includes(gear) ? profile.items : [...profile.items, gear];
-  const after = buildHero({ ...profile, items }, projected);
+  // A build only reads what the hero wears. Leaving out the rest keeps a full bag quick to compare.
+  const items = profile.items.filter((it) => it !== gear && owned.gear.includes(it.id));
+  const before = buildHero(
+    { ...profile, items: owned.gear.includes(gear.id) ? [...items, gear] : items },
+    owned,
+  );
+  const after = buildHero({ ...profile, items: [...items, gear] }, projected);
   const bonuses = (build: typeof before) => {
     const stats = { ...build.stats };
     const tool =

@@ -275,7 +275,7 @@ Choose one Sense in **Inventory → Loot rules**. The highest-level hero in the 
 | Artisan            | A quarter of drops are Pristine. Every bonus on them starts in the top half of its range. |
 | Prospector         | The chances of materials, runes and eggs increase by half.                                |
 
-**Automatic salvage** starts off. Tick each rarity you want to recycle when the server saves incoming rewards. Legendary and higher each require confirmation. Your existing gear stays put. A **Possible upgrade** can fill an empty slot on a deck hero or improve rarity or level without lowering the other. The rules always keep possible upgrades, signature gear, your protected drop, locked gear and saved builds. Check the results for what was recycled, the matching rules and the returns.
+**Automatic salvage** starts off. Tick each rarity you want to recycle when the server saves incoming rewards. Legendary and higher each require confirmation. Your existing gear stays put. A **Possible upgrade** can fill an empty slot on a deck hero or improve rarity or level without lowering the other. This is broader than the green arrow in Inventory, so the rules also keep trade-offs worth a look. They always keep possible upgrades, signature gear, your protected drop, locked gear and saved builds. Check the results for what was recycled, the matching rules and the returns.
 
 ### Securing risk rewards
 
@@ -650,7 +650,7 @@ Your crest appears beside your name in camp, missions, the party and the results
 
 ### Equipment and the forge
 
-**Inventory → Equipment** lets you compare an item with what you're wearing. Point at an item in your bag, or reach it with the keyboard or a controller, to see it beside the worn one with every bonus you would gain or lose. **Upgrade** means nothing gets worse and **Trade-off** means some bonuses drop. On touch screens, select the item to see the same changes under its name. Check **Advanced stats** for the effects of the whole build. Your 16 slots include two weapons and four defense relics. Set bonuses activate at two, four and six matching pieces. **Lock item** protects favorites from changes or sale.
+**Inventory → Equipment** lets you compare an item with what you're wearing. Point at an item in your bag, or reach it with the keyboard or a controller, to see it beside the worn one with every bonus you would gain or lose. **Upgrade** means nothing gets worse and **Trade-off** means some bonuses drop. A green arrow marks each **Upgrade** for the hero you have selected. On touch screens, select the item to see the same changes under its name. Check **Advanced stats** for the effects of the whole build. Your 16 slots include two weapons and four defense relics. Set bonuses activate at two, four and six matching pieces. **Lock item** protects favorites from changes or sale.
 
 Use **Loadouts → Save current build** to keep up to eight builds per hero. Applying one can move gear from another hero. Selling or dismantling an item can remove saved loadouts that depend on it.
 

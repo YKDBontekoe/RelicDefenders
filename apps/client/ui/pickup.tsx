@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { Player, PrivateState } from '../../../packages/sim/types';
-import { bagSpace, tiers, economy, possibleUpgrade, wouldSalvage } from '../../../packages/progression';
-import { focusDrop, pickupPreview } from '../play/pickups';
+import { bagSpace, tiers, economy, wouldSalvage } from '../../../packages/progression';
+import { compareGear, focusDrop, pickupPreview } from '../play/pickups';
 import { stepLoot } from '../play/lootAim';
 import { interactOnce } from '../play/controls';
 import { key, padActive } from '../settings';
@@ -21,12 +21,25 @@ import {
 } from '../play/lootMap';
 
 import { touchUI } from '../play/touchViewport';
+import { isUpgrade } from './builds/verdict';
 import { EquipmentSummary } from './equipmentSummary';
 
 const listed = 5;
 /** Everything in reach, with the next pickup highlighted. Select a row to compare that item. */
-function ReachList({ entries, choice }: { entries: ReturnType<typeof reachableItems>; choice: string }) {
+function ReachList({
+  entries,
+  choice,
+  hero,
+}: {
+  entries: ReturnType<typeof reachableItems>;
+  choice: string;
+  hero: { id: string; weapon: number };
+}) {
   const profile = me();
+  const better = (gear: (typeof entries)[number]['gear']) => {
+    const view = compareGear(profile, hero, gear);
+    return !!view && isUpgrade(view);
+  };
   const index = entries.findIndex(({ drop }) => drop.loot.id === choice);
   const start = Math.max(0, Math.min(index - 2, entries.length - listed));
   return (
@@ -40,8 +53,8 @@ function ReachList({ entries, choice }: { entries: ReturnType<typeof reachableIt
         >
           <i aria-hidden="true">{tiers[gear.tier].icon}</i>
           <span>{gear.name}</span>
-          {possibleUpgrade(profile, gear) && (
-            <b class="leaf" aria-label="Possible upgrade">
+          {better(gear) && (
+            <b class="leaf" aria-label="Upgrade">
               ↑
             </b>
           )}
@@ -82,7 +95,9 @@ export function Pickup({ p, info, difficulty }: { p: Player; info: PrivateState;
       style={{ '--loot': tier.color }}
       aria-label="Loot comparison"
     >
-      {ready && ids.length > 1 && (!mobile || detail) && <ReachList entries={entries} choice={choice} />}
+      {ready && ids.length > 1 && (!mobile || detail) && (
+        <ReachList entries={entries} choice={choice} hero={{ id: heroId, weapon }} />
+      )}
       <EquipmentSummary view={view} profile={profile} />
       {ready && (salvaged || full) && (
         <strong class="honey bagNotice">
