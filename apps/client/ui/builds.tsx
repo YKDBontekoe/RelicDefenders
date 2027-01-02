@@ -25,7 +25,9 @@ import { Loadouts } from './builds/loadouts';
 import { battlefield, classes, defenses } from '../../../packages/content';
 import { DragPreview, useGearDrag } from './builds/gearDrag';
 import { Equipped } from './builds/equipment';
-import { HeroStats, Comparison } from './builds/stats';
+import { HeroStats } from './builds/stats';
+import { GearChanges } from './builds/compare';
+import { compareTarget } from '../play/pickups';
 import './builds.css';
 import './openScreen.css';
 
@@ -51,7 +53,7 @@ function useInventory() {
       ? h.gear.indexOf(g.id)
       : choices.includes(chooseSlot)
         ? chooseSlot
-        : (choices.find((i) => !h.gear[i]) ?? choices[0]);
+        : g && (compareTarget(p, h, g)?.slot ?? -1);
   const pick = (id: string, slot = -1) => {
     inventoryItem.value = id;
     if (right !== 2) setRight(0);
@@ -152,7 +154,9 @@ function Inspector({
               </small>
               <Favourite item={g} />
             </div>
-            <GearDetails g={g} large />
+            <GearDetails g={g} large>
+              <GearChanges p={p} h={h} g={g} slot={slot} />
+            </GearDetails>
             {g.set >= 0 && (
               <details>
                 <summary>Set effects</summary>
@@ -163,7 +167,6 @@ function Inspector({
                 ))}
               </details>
             )}
-            <Comparison p={p} h={h} g={g} slot={slot} />
           </div>
           {g.location !== 'escrow' && (
             <>
@@ -305,6 +308,7 @@ export function Inventory() {
               recent={recent}
               drag={drag}
               p={p}
+              hero={h}
               selected={g}
               change={model.choose}
             />

@@ -50,6 +50,8 @@ function differences(next: Partial<Record<Stat, number>>, prior: Partial<Record<
     .map((stat) => ({
       stat,
       value: Math.round(((next[stat] ?? 0) - (prior[stat] ?? 0)) * 100) / 100,
+      before: prior[stat] ?? 0,
+      after: next[stat] ?? 0,
       defense: stat.startsWith('tower') || stat === 'repair' || stat === 'mana',
     }))
     .filter((d) => d.value !== 0)
@@ -65,6 +67,15 @@ export function pickupPreview(
 ) {
   return compareGear(profile, hero, mappedItem(profile, drop, difficulty));
 }
+/** The position an item would take: an empty one first, then the one with the lowest-level item. */
+export function compareTarget(profile: Profile, owned: Profile['heroes'][number], gear: Gear) {
+  return wornAt(profile, owned, gear).sort((a, b) => (a.worn?.level ?? 0) - (b.worn?.level ?? 0))[0];
+}
+function wornAt(profile: Profile, owned: Profile['heroes'][number], gear: Gear) {
+  return owned.gear.flatMap((id, slot) =>
+    fits(gear, slot) ? [{ slot, worn: id ? profile.items.find((it) => it.id === id) : undefined }] : [],
+  );
+}
 export function compareGear(
   profile: Profile,
   hero: Pick<Hero, 'id' | 'weapon'>,
@@ -73,13 +84,10 @@ export function compareGear(
 ) {
   const owned = profile.heroes.find((h) => h.id === hero.id);
   if (!owned) return;
-  const slots = owned.gear.flatMap((id, slot) =>
-    fits(gear, slot) ? [{ slot, worn: id ? profile.items.find((it) => it.id === id) : undefined }] : [],
-  );
   const target =
     compareSlot >= 0
-      ? slots.find((s) => s.slot === compareSlot)
-      : slots.sort((a, b) => (a.worn?.level ?? 0) - (b.worn?.level ?? 0))[0];
+      ? wornAt(profile, owned, gear).find((s) => s.slot === compareSlot)
+      : compareTarget(profile, owned, gear);
   if (!target) return;
   // Project the whole build so a replaced set piece, proficiency or socket
   // is reflected without copying unrelated account history or changing gear.

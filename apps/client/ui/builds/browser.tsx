@@ -1,6 +1,7 @@
 import {
   type Profile,
   type Gear,
+  type Hero,
   slotNames,
   tiers,
   capacity,
@@ -11,8 +12,10 @@ import {
 import { IconButton, Button, ItemArt } from '../common';
 import { working, act, storageFilter } from '../../store';
 import { LockKeyhole, UnlockKeyhole, Filter, Check, Vault, ShoppingBag } from 'lucide-preact';
+import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { SearchFilter, NoItems, GearRow } from '../buildsCommon';
+import { CompareHover } from './compare';
 import { visitService } from '../../play/visits';
 
 import type { GearDrag } from './gearDrag';
@@ -63,8 +66,11 @@ function BagSlot({
   selected,
   change,
   upgrade,
+  compare,
 }: {
   g: Gear;
+  /** The comparison card names the item, so this tile has no tooltip of its own. */
+  compare: boolean;
   selected: boolean;
   change: (id: string) => void;
   upgrade: boolean;
@@ -83,14 +89,15 @@ function BagSlot({
       data-open-pane="1"
       aria-label={g.name + ' · Lv. ' + g.level}
       aria-description={description}
-      title={g.name + ' · ' + description}
+      data-compare={compare ? g.id : undefined}
+      title={compare ? undefined : g.name + ' · ' + description}
       aria-pressed={selected}
       onClick={() => change(g.id)}
     >
       <ItemArt gear={g} />
       <span class="gearLevel">{g.level}</span>
       {upgrade && (
-        <span class="upgradeMark" title="Possible upgrade">
+        <span class="upgradeMark" aria-hidden="true">
           ↑
         </span>
       )}
@@ -141,21 +148,46 @@ function EmptyGear({
   );
 }
 
-export function GearBrowser({
-  p,
-  selected,
-  change,
-  forge = false,
-  drag,
-  recent,
-}: {
+type BrowserProps = {
   p: Profile;
+  /** Hovering a tile compares it with what this hero wears. */
+  hero?: Hero;
   selected?: Gear;
   change: (id: string) => void;
   forge?: boolean;
   drag?: GearDrag;
   recent?: RecentScope;
-}) {
+};
+
+function Bag({
+  p,
+  hero,
+  values,
+  selected,
+  change,
+  drag,
+  grid,
+}: Omit<BrowserProps, 'forge' | 'recent'> & { values: Gear[]; grid: RefObject<HTMLDivElement | null> }) {
+  return (
+    <>
+      <div ref={grid} class="bagGrid scroll grow" {...drag?.handlers}>
+        {values.map((g) => (
+          <BagSlot
+            key={g.id}
+            g={g}
+            selected={selected?.id === g.id}
+            change={change}
+            upgrade={g.location !== 'equipped' && possibleUpgrade(p, g)}
+            compare={!!hero && g.location !== 'escrow' && !hero.gear.includes(g.id)}
+          />
+        ))}
+      </div>
+      {hero && <CompareHover p={p} h={hero} grid={grid} />}
+    </>
+  );
+}
+
+export function GearBrowser({ p, selected, change, forge = false, drag, recent, hero }: BrowserProps) {
   const shortcut = forge || recent ? undefined : storageFilter.peek();
   const key = !forge && shortcut === undefined ? inventoryKey(p, recent) : undefined;
   const grid = useRef<HTMLDivElement>(null);
@@ -238,17 +270,7 @@ export function GearBrowser({
           ))}
         </div>
       ) : (
-        <div ref={grid} class="bagGrid scroll grow" {...drag?.handlers}>
-          {values.map((g) => (
-            <BagSlot
-              key={g.id}
-              g={g}
-              selected={selected?.id === g.id}
-              change={change}
-              upgrade={g.location !== 'equipped' && possibleUpgrade(p, g)}
-            />
-          ))}
-        </div>
+        <Bag {...{ p, hero, values, selected, change, drag, grid }} />
       )}
       <small>
         {values.length} {values.length === 1 ? 'item' : 'items'} ·{' '}
