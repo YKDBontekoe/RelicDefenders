@@ -1,4 +1,4 @@
-/** Bake the mastery move drawings into the atlas used by the hotbar, skill tree and Codex. */
+/** Bake the mastery move symbols into the atlas used by the hotbar, skill tree and Codex. */
 import { bakeIcons } from './iconShapes';
 import { techniqueIcons } from './techniqueArt';
 

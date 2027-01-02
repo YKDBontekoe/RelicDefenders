@@ -138,6 +138,14 @@ function HudPreferences() {
         <Toggle name="Contextual hints" id="hints" />
         <Toggle name="Damage numbers" id="motionNumbers" />
       </div>
+      <p>
+        Icon symbols made by Lorc, Delapouite, Skoll, Caro Asercion, DarkZaitzev and HeavenlyDog from
+        Game-icons.net, adapted under{' '}
+        <a href="/licenses/icons.txt" target="_blank" rel="noopener">
+          CC BY 3.0
+        </a>
+        .
+      </p>
     </>
   );
 }

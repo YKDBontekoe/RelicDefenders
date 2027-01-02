@@ -1,1 +1,1 @@
-Every hero’s abilities and Ultimates have redrawn icons in the hotbar, Skills and camp, with bold shapes that are easier to tell apart in a fight.
+Every ability, pet, defense, weapon move and boss power has a new icon: one clear ivory symbol on dark glass that matches the rest of the interface.

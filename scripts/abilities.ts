@@ -1,4 +1,4 @@
-/** Bake the ability drawings into the atlas used by the hotbar, skill tree and camp. */
+/** Bake the ability symbols into the atlas used by the hotbar, skill tree and camp. */
 import { abilityIcons } from './abilityArt';
 import { bakeIcons } from './iconShapes';
 

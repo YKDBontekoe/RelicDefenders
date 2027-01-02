@@ -40,11 +40,13 @@ The [weapon recipes](../apps/client/render/actors/weapons.ts) share their grips,
 
 The [icon exporter](../scripts/equipment.ts) samples the actual triangles, depth, normals and materials at four times the tile resolution, then shades and downsamples them into five WebP sheets. Sharp processes the sheets during export only. The client uses the [same cell lookup](../apps/client/ui/equipmentArt.ts) for all five. The bag, gear rack and pickup cards use the same illustrations. See the [art record](../assets/illustrations.json) for the source and the archived early concept.
 
-### Ability, pet and defense icons
+### Symbol icons
 
-These icons are vector drawings for [abilities](../scripts/abilityArt.ts), [pets](../scripts/petArt.ts) and [defenses](../scripts/defenseArt.ts). They share their [materials, outline and lighting](../scripts/iconShapes.ts). Each shows one object in three flat tones with a dark outline, lit from the upper left. Abilities and defenses take the color of their hero. Ultimates stand in front of a sunburst and defenses on a strip of ground. Each pet has its own contrasting backdrop.
+Abilities, pets, defenses, weapon moves and boss powers each show one ivory symbol on dark glass, like the line symbols in the rest of the interface. Lists pick a symbol per [ability](../scripts/abilityArt.ts), [pet](../scripts/petArt.ts), [defense](../scripts/defenseArt.ts), [move](../scripts/techniqueArt.ts) and [power](../scripts/powerArt.ts). [One renderer](../scripts/iconShapes.ts) engraves them all. Abilities and defenses have a faint glow in the color of their hero. Symbols sit above the center because key labels and build prices cover the bottom of an icon.
 
-Ability cells follow the `icon` field in the [ability catalog](../packages/content/abilities.ts). Pets and defenses follow catalog order. After changing a drawing run `npm run assets:abilities`, `npm run assets:pets` or `npm run assets:defenses`. Changes to the shared shapes need all three. Then look at every hotbar, build bar and Codex list with `npm run test:hud -- --abilities`, adding `--touch` for the phone layout.
+The [symbols](../assets/symbols.json) come from Game-icons.net under CC BY 3.0, except the otter and the moth. The license asks for credit, so when adding one, record its artist there, in the [notice](../apps/client/public/licenses/icons.txt) and in the credit under Settings, Interface.
+
+Ability cells follow the `icon` field in the [ability catalog](../packages/content/abilities.ts). The other sheets follow catalog order. After changing a symbol run its `npm run assets:abilities`, `assets:pets`, `assets:defenses`, `assets:techniques` or `assets:powers` command. Changes to the renderer need all five. Then look at every hotbar, build bar and Codex list with `npm run test:hud -- --abilities`, adding `--touch` for the phone layout. `--moves` and `--powers` show the last two sets.
 
 ## Regeneration
 

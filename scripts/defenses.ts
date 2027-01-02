@@ -1,4 +1,4 @@
-/** Bake the defense drawings into the atlas used by the build bar, tactical map and Codex. */
+/** Bake the defense symbols into the atlas used by the build bar, tactical map and Codex. */
 import { defenseIcons } from './defenseArt';
 import { bakeIcons } from './iconShapes';
 
