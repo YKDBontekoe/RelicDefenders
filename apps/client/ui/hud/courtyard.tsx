@@ -41,7 +41,9 @@ export function Training({ s, p }: { s: Snapshot; p: Player }) {
       >
         Reset targets
       </Button>
-      <Button onClick={() => (training.value = false)}>Close panel</Button>
+      <Button data-sound="back" onClick={() => (training.value = false)}>
+        Close panel
+      </Button>
     </Panel>
   );
 }

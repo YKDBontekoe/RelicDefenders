@@ -22,6 +22,7 @@ import {
   previousRoom,
   busy,
   working,
+  settled,
   id,
   toast,
   fail,
@@ -82,6 +83,7 @@ export async function act(action: Action, msg?: string): Promise<Profile | undef
   try {
     const p = await submit<Profile>('act', action);
     apply(p);
+    settled.value = { path: 'act', action };
     if (msg) toast(msg);
     return p;
   } catch (e) {
@@ -99,6 +101,7 @@ export async function interact(action: SocialAction, msg?: string) {
       social.value = r.social;
       apply(r.profile);
     });
+    settled.value = { path: 'social', action };
     if (msg) toast(msg);
     return r;
   } catch (e) {

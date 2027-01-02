@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { renderSample, type SampleName } from '../apps/client/play/weaponBank';
 import { sampleRate } from '../apps/client/play/transient';
 import { decode, loudness, mix, rate, run, sourceRoot, type Clip } from './effectMixer';
 import { abilityRecipes, contactRecipes, weaponRecipes, type Recipe } from './effectRecipes';
 import { cueRecipes, defenseRecipes } from './sceneRecipes';
+import { menuRecipes } from './menuRecipes';
 
 /** Layer the recorded effects, or check the published ones. See docs/Audio.md for the sources. */
 /** Real attacks peak higher than the generated ones. The mixer adds 3 dB back. A stereo file also
@@ -18,7 +19,9 @@ const recipes: Record<string, Recipe> = {
   ...contactRecipes,
   ...Object.fromEntries(Object.entries(abilityRecipes).map(([id, r]) => ['ability' + id, r])),
   ...Object.fromEntries(Object.entries(defenseRecipes).map(([id, r]) => ['defense' + id, r])),
-  ...Object.fromEntries(Object.entries(cueRecipes).map(([cue, r]) => ['cue-' + cue, r])),
+  ...Object.fromEntries(
+    Object.entries({ ...cueRecipes, ...menuRecipes }).map(([cue, r]) => ['cue-' + cue, r]),
+  ),
 };
 /** Level before any lift, as a plain amplitude. */
 const reference = (like: string | number) =>
@@ -62,11 +65,18 @@ if (process.argv.includes('--export')) {
     }
   }
   for (const [id, pack] of Object.entries(packs)) {
+    const known = pack.files ?? {};
     pack.files = {};
-    for (const file of [...used].filter((f) => f.startsWith(id + '/')).sort())
-      pack.files[file.slice(id.length + 1)] = createHash('sha256')
-        .update(readFileSync(sourceRoot + file))
-        .digest('hex');
+    for (const file of [...used].filter((f) => f.startsWith(id + '/')).sort()) {
+      const name = file.slice(id.length + 1);
+      // Exporting a few sounds only needs the packs they use. The others keep their recorded digest.
+      pack.files[name] =
+        only.length && known[name] && !existsSync(sourceRoot + file)
+          ? known[name]
+          : createHash('sha256')
+              .update(readFileSync(sourceRoot + file))
+              .digest('hex');
+    }
   }
   const unlisted = [...used].filter((f) => !(f.split('/')[0] in packs));
   if (unlisted.length) throw Error('No source record for ' + unlisted.join());

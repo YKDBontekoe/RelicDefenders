@@ -190,7 +190,9 @@ function Result({
         <Button accent="teal" disabled={!comparison || working.value} onClick={() => void equip()}>
           Equip
         </Button>
-        <Button onClick={clear}>Keep</Button>
+        <Button data-sound="back" onClick={clear}>
+          Keep
+        </Button>
         <Button disabled={!canSell || working.value} onClick={sell}>
           Sell · {resale(gear)}
         </Button>

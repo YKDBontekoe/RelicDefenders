@@ -25,6 +25,8 @@ export function ask(title: string, message: string, label: string, confirm: () =
   document.exitPointerLock?.();
   dialog.value = { title, message, label, confirm };
 }
+/** The player's last step between screens. Every step is a new object, so repeats still count. */
+export const moved = signal<{ cue: 'open' | 'back' } | undefined>(undefined);
 const historyStack: Screen[] = [];
 let missionPlan: RunChoice | undefined;
 type SettingsCategory = 'graphics' | 'camera' | 'interface' | 'audio' | 'keyboard' | 'controller';
@@ -33,7 +35,11 @@ export function openSettings(category: SettingsCategory) {
   settingsCategory.value = category;
   go('settings');
 }
+/** Show a screen. `reset` forgets the way back, which only the game itself does, so it stays silent. */
 export function go(next: Screen, reset = false) {
+  travel(next, reset, reset ? undefined : 'open');
+}
+function travel(next: Screen, reset: boolean, cue?: 'open' | 'back') {
   if (next !== 'play') document.exitPointerLock?.();
   const prev = page.peek();
   const open = dialog.peek();
@@ -47,6 +53,7 @@ export function go(next: Screen, reset = false) {
   orbit.yaw = orbit.pitch = 0;
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   page.value = next;
+  if (cue && next !== prev) moved.value = { cue };
 }
 export function openInventory(item?: string) {
   if (item) {
@@ -78,6 +85,7 @@ export function openCampaign() {
 export function back() {
   if (dialog.peek()) {
     dialog.value = undefined;
+    moved.value = { cue: 'back' };
     return;
   }
   if (listening.peek() != null) {
@@ -99,14 +107,12 @@ export function back() {
     return;
   }
   const prior = historyStack.pop();
-  go(prior || (snap.peek() ? 'play' : profile.peek()?.heroes.length ? 'camp' : 'login'), trueIfOrphan(prior));
+  const home = snap.peek() ? 'play' : profile.peek()?.heroes.length ? 'camp' : 'login';
+  travel(prior || home, !prior, 'back');
   if (prior) historyStack.pop();
 }
-function trueIfOrphan(p?: Screen) {
-  return !p;
-}
 export function escapeToPlay() {
-  if (snap.peek()) go('play', true);
+  if (snap.peek()) travel('play', true, 'back');
 }
 export const invite = () => new URLSearchParams(location.search);
 export function invitation() {
