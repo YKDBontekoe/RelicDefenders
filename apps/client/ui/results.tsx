@@ -229,7 +229,7 @@ function RunResults({ s }: { s: Snapshot }) {
               animate={animate}
             />
           </div>
-          <Spoils run={run} p={p} rewards={rewards} hero={hero} />
+          <Spoils p={p} rewards={rewards} hero={hero} />
         </div>
       )}
       {tab === 1 && <Banked rewards={rewards} />}

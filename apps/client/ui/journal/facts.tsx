@@ -23,24 +23,23 @@ import {
   defenses,
   classes,
 } from '../../../../packages/content';
-import { Head, Button, Bar, fmt, Purse } from '../common';
+import { Art, Head, Button, Bar, fmt, Purse } from '../common';
 import { openMap } from '../../store';
 import { MoveInfo } from '../techniques';
 import { PowerInfo } from '../powers';
-import { ArrowRight } from 'lucide-preact';
 import { serviceNotes, title } from './entries';
 import { secret } from './filter';
 import { reachText } from '../../play/defensePlacement';
 
 const field = (label: string, value: string | number) => (
-  <div class="row between">
-    <span class="muted">{label}</span>
+  <div class="fact">
+    <span>{label}</span>
     <b>{value}</b>
   </div>
 );
 const element = (i: number) => (
-  <div class="row between">
-    <span class="muted">Element</span>
+  <div class="fact">
+    <span>Element</span>
     <b style={{ color: elements[i].color }}>{elements[i].name}</b>
   </div>
 );
@@ -95,6 +94,23 @@ function EquipmentFacts({ d, p }: { d: Discovery; p: Profile }) {
   }
   return null;
 }
+function Habitats({ enemy }: { enemy: number }) {
+  return (
+    <>
+      <Head>Habitats</Head>
+      <div class="grid">
+        {maps.map((m, i) =>
+          m.roster.includes(enemy) ? (
+            <Button class="codexHabitat" onClick={() => openMap(i)}>
+              <Art sheet="lands" n={i} />
+              <span>{m.name}</span>
+            </Button>
+          ) : null,
+        )}
+      </div>
+    </>
+  );
+}
 export function EntryInfo({ entry: d, p }: { entry: Discovery; p: Profile }) {
   const n = d.kind;
   switch (d.category) {
@@ -122,15 +138,7 @@ export function EntryInfo({ entry: d, p }: { entry: Discovery; p: Profile }) {
           {field('Base hit', enemy.damage)}
           {field('Reach', enemy.reach + ' m')}
           {field('Speed', enemy.speed + ' m/s')}
-          <Head>Habitats</Head>
-          {maps.map((m, i) =>
-            m.roster.includes(n) ? (
-              <Button onClick={() => openMap(i)}>
-                {m.name}
-                <ArrowRight />
-              </Button>
-            ) : null,
-          )}
+          <Habitats enemy={n} />
         </>
       );
     }

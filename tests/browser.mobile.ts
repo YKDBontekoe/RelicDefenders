@@ -155,7 +155,7 @@ await scenario('Mobile', async (create, step) => {
   await compactCamp(p);
   step('replaying a tier-five defense in the portrait Codex');
   await tap('Codex');
-  await p.getByLabel('Codex category').selectOption('Defenses');
+  await p.getByRole('group', { name: 'Codex category' }).getByRole('button', { name: 'Defenses · ' }).click();
   await p.getByLabel('Search names, sources or maps').fill('Bolt turret');
   await touchTarget(p.locator('.journal .buildItem').first(), 'Bolt turret');
   if (await button(p, 'Preview model').isVisible()) await tap('Preview model');

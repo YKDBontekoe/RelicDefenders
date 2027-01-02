@@ -106,7 +106,7 @@ function publish(s: Snapshot) {
     finished.value = null;
     mapView.value = chatOpen.value = wheelOpen.value = false;
     status.value = '';
-    go('play', true, 'arrive');
+    go('play', true);
     events?.run();
   } else if (!s.frontier) notifyRoster(prev, s);
   if (prev && prev.wave !== s.wave) mapView.value = false;

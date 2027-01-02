@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Egg, Gem, Hammer, ChevronLeft, ChevronRight, Package, SkipForward, Trash2 } from 'lucide-preact';
+import { Egg, Gem, Hammer, ChevronLeft, ChevronRight, Package, Trash2 } from 'lucide-preact';
 import {
   type Hero,
   type Profile,
@@ -14,8 +14,6 @@ import { compareGear } from '../../play/pickups';
 import { EquipmentSummary } from '../equipmentSummary';
 import { ClearOut } from '../economy/clear';
 import { Goal } from '../economy/quote';
-import { galleryPage, grandTier } from './lootPlan';
-import { useLootReveal } from './lootReveal';
 import { SalvageReport } from './salvage';
 import type { RunRewards } from './rewards';
 import { localPlayer, openInventory, openCores } from '../../store';
@@ -55,16 +53,8 @@ function Materials({ rewards }: { rewards: RunRewards }) {
   );
 }
 
-interface GalleryProps {
-  gear: Gear[];
-  item: Gear;
-  select: (id: string) => void;
-  /** How many of the first page still lie face down, from the best one. */
-  sealed: number;
-  revealing: boolean;
-}
-function Gallery({ gear, item, select, sealed, revealing }: GalleryProps) {
-  const perPage = galleryPage;
+function Gallery({ gear, item, select }: { gear: Gear[]; item: Gear; select: (id: string) => void }) {
+  const perPage = 7;
   const page = Math.floor(gear.indexOf(item) / perPage);
   const pages = Math.ceil(gear.length / perPage);
   return (
@@ -79,30 +69,17 @@ function Gallery({ gear, item, select, sealed, revealing }: GalleryProps) {
         </IconButton>
       )}
       <div class="rdGallery grow" aria-label={'Gear page ' + (page + 1) + ' of ' + pages}>
-        {gear.slice(page * perPage, (page + 1) * perPage).map((g, i) =>
-          i < sealed ? (
-            <button
-              key={g.id}
-              class={'rdSealed' + (sealed === 1 ? ' last' : '')}
-              aria-label="Find not revealed yet"
-              onClick={() => select(g.id)}
-            >
-              <i />
-            </button>
-          ) : (
-            <button
-              key={g.id}
-              class={revealing ? 'rdTurned' + (g.tier >= grandTier ? ' grand' : '') : ''}
-              style={{ '--loot': tiers[g.tier].color }}
-              aria-label={g.name + ' · ' + tiers[g.tier].name}
-              aria-pressed={!revealing && g.id === item.id}
-              title={g.name + ' · Lv. ' + g.level}
-              onClick={() => select(g.id)}
-            >
-              <ItemArt gear={g} />
-            </button>
-          ),
-        )}
+        {gear.slice(page * perPage, (page + 1) * perPage).map((g) => (
+          <button
+            key={g.id}
+            aria-label={g.name + ' · ' + tiers[g.tier].name}
+            aria-pressed={g.id === item.id}
+            title={g.name + ' · Lv. ' + g.level}
+            onClick={() => select(g.id)}
+          >
+            <ItemArt gear={g} />
+          </button>
+        ))}
       </div>
       {pages > 1 && (
         <IconButton
@@ -117,43 +94,14 @@ function Gallery({ gear, item, select, sealed, revealing }: GalleryProps) {
   );
 }
 
-/** The find being turned over. The full item details take its place once the best one has landed. */
-function Spotlight({ item, best }: { item?: Gear; best: boolean }) {
-  if (!item) return <div class="rdSpotlight" />;
-  const tier = tiers[item.tier];
-  return (
-    <div
-      key={item.id}
-      class={'rdSpotlight' + (best ? ' best' : '') + (item.tier >= grandTier ? ' grand' : '')}
-      style={{ '--loot': tier.color }}
-    >
-      <div class="rdSpotArt">
-        <ItemArt gear={item} />
-      </div>
-      <div class="rdSpotName">
-        {best && <div class="rdKicker">Best find</div>}
-        <h3>{item.name}</h3>
-        <small>
-          {tier.icon} {tier.name} · Lv. {item.level}
-        </small>
-      </div>
-    </div>
-  );
-}
-
-function SavedCores({ rewards: { cores }, shown }: { rewards: RunRewards; shown: number }) {
+function SavedCores({ rewards: { cores } }: { rewards: RunRewards }) {
   if (!cores.length) return null;
   return (
     <div class="rdCores">
-      {cores.map((core, i) => {
+      {cores.map((core) => {
         const { defense } = twists[core.twist];
         return (
-          <button
-            key={core.id}
-            type="button"
-            class={i < shown ? 'found' : 'hidden'}
-            onClick={() => openCores(defense)}
-          >
+          <button key={core.id} type="button" onClick={() => openCores(defense)}>
             <CoreArt core={core} />
             <span class="grow">
               <b>
@@ -171,17 +119,8 @@ function SavedCores({ rewards: { cores }, shown }: { rewards: RunRewards; shown:
     </div>
   );
 }
-
-type SpoilsProps = { run: string; p: Profile; hero: Hero; rewards: RunRewards };
-interface FindProps {
-  p: Profile;
-  hero: Hero;
-  item: Gear;
-  best: boolean;
-  /** Ease in the details that replace the spotlight. */
-  landed: boolean;
-}
-function Find({ p, hero, item, best, landed }: FindProps) {
+type SpoilsProps = { p: Profile; hero: Hero; rewards: RunRewards };
+function Find({ p, hero, item, best }: { p: Profile; hero: Hero; item: Gear; best: boolean }) {
   const weapon = localPlayer()?.deck.find((h) => h.id === hero.id)?.weapon ?? 0;
   const equipped = hero.gear.indexOf(item.id);
   const comparison =
@@ -189,7 +128,7 @@ function Find({ p, hero, item, best, landed }: FindProps) {
       ? { gear: item, slot: equipped, worn: item, changes: [] }
       : compareGear(p, { id: hero.id, weapon }, item);
   return (
-    <div class={'rdFind' + (landed && best ? ' landed' : '')} style={{ '--loot': tiers[item.tier].color }}>
+    <div class="rdFind" style={{ '--loot': tiers[item.tier].color }}>
       {comparison && (
         <EquipmentSummary view={comparison} profile={p} report={best ? 'Best find' : 'Selected gear'} />
       )}
@@ -214,37 +153,12 @@ function Find({ p, hero, item, best, landed }: FindProps) {
   );
 }
 
-function LootTitle({ rewards: { entry, count }, revealing }: { rewards: RunRewards; revealing: boolean }) {
-  return (
-    <div class="row between rdLootTitle">
-      <h3>{entry ? 'Loot secured' : 'Loot so far'}</h3>
-      {revealing ? (
-        <button class="rdSkip" aria-label="Skip loot reveal">
-          <SkipForward /> Skip
-        </button>
-      ) : (
-        <span>
-          {fmt(count)} {count === 1 ? 'drop' : 'drops'}
-        </span>
-      )}
-    </div>
-  );
-}
-
-export function Spoils({ run, p, hero, rewards }: SpoilsProps) {
+export function Spoils({ p, hero, rewards }: SpoilsProps) {
   const [tab, setTab] = useState(0);
   const [selected, select] = useState('');
   const [clearing, clear] = useState(false);
-  const { gear, cores, recycled, salvaged, count, entry } = rewards;
+  const { gear, recycled, salvaged, count, entry } = rewards;
   const item = gear.find((g) => g.id === selected) ?? gear[0];
-  const reveal = useLootReveal(
-    run,
-    !!entry,
-    cores.length,
-    gear.map((g) => g.tier),
-  );
-  const { active, gearShown } = reveal;
-  const sealed = active ? Math.min(galleryPage, gear.length) - gearShown : 0;
   if (clearing)
     return (
       <section class="rdLoot rdClear">
@@ -252,14 +166,14 @@ export function Spoils({ run, p, hero, rewards }: SpoilsProps) {
       </section>
     );
   return (
-    <section
-      class={'rdLoot' + (active ? ' rdRevealing' : '')}
-      ref={reveal.panel}
-      // Any press settles the reveal and still does what it says.
-      onClickCapture={active ? reveal.finish : undefined}
-    >
-      <LootTitle rewards={rewards} revealing={active} />
-      <SavedCores rewards={rewards} shown={active ? reveal.shown : cores.length} />
+    <section class="rdLoot">
+      <div class="row between rdLootTitle">
+        <h3>{entry ? 'Loot secured' : 'Loot so far'}</h3>
+        <span>
+          {fmt(count)} {count === 1 ? 'drop' : 'drops'}
+        </span>
+      </div>
+      <SavedCores rewards={rewards} />
       <Tabs
         tabs={['Kept (' + gear.length + ')', 'Salvaged (' + salvaged + ')', 'Materials']}
         value={tab}
@@ -268,18 +182,9 @@ export function Spoils({ run, p, hero, rewards }: SpoilsProps) {
       {tab === 0 ? (
         <>
           <div class="scroll grow rdItems">
-            {item && <Gallery gear={gear} item={item} select={select} sealed={sealed} revealing={active} />}
-            {item && active ? (
-              <Spotlight item={gearShown ? gear[sealed] : undefined} best={!sealed} />
-            ) : item ? (
-              <Find
-                key={item.id}
-                p={p}
-                hero={hero}
-                item={item}
-                best={item === gear[0]}
-                landed={reveal.played}
-              />
+            {item && <Gallery gear={gear} item={item} select={select} />}
+            {item ? (
+              <Find key={item.id} p={p} hero={hero} item={item} best={item === gear[0]} />
             ) : (
               <p>
                 {!entry
@@ -291,7 +196,7 @@ export function Spoils({ run, p, hero, rewards }: SpoilsProps) {
                       : 'No gear secured this time.'}
               </p>
             )}
-            {!active && p.display?.pinned && <Goal compact />}
+            {p.display?.pinned && <Goal compact />}
           </div>
           <div class="row lootTools">
             {!!gear.length && (

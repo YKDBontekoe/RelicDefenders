@@ -57,7 +57,7 @@ function EntryDetails({ d, p, known }: { d: Discovery; p: Profile; known: boolea
   const tracked = p.tracked.includes(d.id);
   const Icon = icons[d.category];
   return (
-    <Panel class="buildSide">
+    <Panel class="buildSide codexEntry">
       <Head
         extra={
           <IconButton
@@ -88,7 +88,7 @@ function EntryDetails({ d, p, known }: { d: Discovery; p: Profile; known: boolea
           </>
         )}
       </b>
-      <div class="scroll grow stack" key={d.id}>
+      <div class="scroll codexFacts" key={d.id}>
         <EntryInfo entry={d} p={p} />
         {!hidden && d.category !== 'Achievements' && (
           <>

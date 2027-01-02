@@ -39,7 +39,7 @@ The card includes bonuses from equipped gear. A mortar cannot fire within 3.8 me
 
 ### Watch a defense in action
 
-Open **Codex** to see a **NEW** badge beside discoveries made since you first played on this browser. Select an entry to clear its badge. Both realms share this list.
+Open **Codex** to see a **NEW** badge beside discoveries made since you first played on this browser. Select an entry to clear its badge. Both realms share this list. The icons above the search filter the collection by category. Dark pictures are entries you have yet to discover.
 
 To inspect a tower, filter by **Defenses** and choose a defense. If you haven't discovered it yet, select **Preview model**. Drag to rotate and use the selector below the model to try any of its 14 upgrade variants. A preview costs no mana and leaves your collection unchanged.
 
@@ -401,7 +401,7 @@ Drag the battlefield to orbit, scroll or pinch to zoom, and use the legend to sw
 
 **Kill density** shows where enemies fell. Violet marks a single kill. When an area has several kills, the colors run up to gold for the busiest area in that region. Hover over a glow or tap it for the exact count. With a keyboard, Tab to **Inspect kill density** and use the arrow keys to visit each area, starting with the busiest.
 
-**XP & Loot** shows your private gains. Check hero levels, weapon and defense proficiency, companions, runes and mastery on **Experience**. The first time you open **Loot** for a mission, your finds turn over one by one and the best comes last. Choose **Skip** or press anything in the loot column to see them all. **Reduced motion** shows them at once. In **Loot**, choose a kept item to see how replacing equipped gear would change your build. **Salvaged** lists automatic salvage and its returns. **Materials** includes new runes and eggs. On long runs, a partial label means the report includes only recent drops and automatic salvage. It excludes unrelated transactions such as salvaging old gear. If the starting profile is unavailable after reconnecting, the report shows current levels and confirmed totals without estimating individual gains. Use **Run history** to revisit saved records.
+**XP & Loot** shows your private gains. Check hero levels, weapon and defense proficiency, companions, runes and mastery on **Experience**. In **Loot**, choose a kept item to see how replacing equipped gear would change your build. **Salvaged** lists automatic salvage and its returns. **Materials** includes new runes and eggs. On long runs, a partial label means the report includes only recent drops and automatic salvage. It excludes unrelated transactions such as salvaging old gear. If the starting profile is unavailable after reconnecting, the report shows current levels and confirmed totals without estimating individual gains. Use **Run history** to revisit saved records.
 
 On the victory or defeat report, any party member can choose **Return to Headquarters**. The proposer votes yes automatically. Once everyone accepts, the whole party returns to the leader's castle together with the same privacy setting. Declining cancels the trip and keeps the report open. **Return to camp** leaves the party on your own.
 

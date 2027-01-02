@@ -60,7 +60,10 @@ export async function checkAbilities({ page, shot, width }: HudControls) {
   ] as const) {
     owner.collection = entries.map((_, n) => category + '-' + n);
     await page.evaluate((scene) => window.hudChecks.show('codex', scene), scene);
-    await page.getByLabel('Codex category', { exact: true }).selectOption(category);
+    await page
+      .getByRole('group', { name: 'Codex category' })
+      .getByRole('button', { name: category + ' · ' })
+      .click();
     assert.equal(await page.locator('.buildItem .art.' + category.toLowerCase()).count(), entries.length);
     await shot('codex-' + category.toLowerCase());
   }

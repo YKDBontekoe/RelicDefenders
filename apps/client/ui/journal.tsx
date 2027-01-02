@@ -1,18 +1,52 @@
 import { seenDiscoveries, markDiscovery } from '../preferences';
 import { me, codexTarget, orbit, go } from '../store';
 import { useState } from 'preact/hooks';
-import { type Category, groups, JournalIcon } from './journal/entries';
+import { type Category, groups, icons, JournalIcon } from './journal/entries';
 import { matchingEntries, secret } from './journal/filter';
 import { codex, collectionPercent, type Discovery } from '../../../packages/progression';
-import { Shell, Button, Panel, Head, Bar, Tabs } from './common';
-import { Trophy, Bookmark, Check, ChevronRight } from 'lucide-preact';
+import { Shell, Button, Panel, Tabs } from './common';
+import { Trophy, Bookmark, LayoutGrid } from 'lucide-preact';
 import { SearchFilter, NoItems } from './buildsCommon';
 import { CollectionAwards } from './journal/actions';
 import { CodexPreview } from './journal/preview';
 import './builds.css';
 import './journal.css';
+import './openScreen.css';
 
 export { Challenges } from './journal/challenges';
+function Tile({
+  entry,
+  name,
+  known,
+  fresh,
+  tracked,
+  selected,
+  pick,
+}: {
+  entry: Discovery;
+  name: string;
+  known: boolean;
+  fresh: boolean;
+  tracked: boolean;
+  selected: boolean;
+  pick: (entry: Discovery) => void;
+}) {
+  return (
+    <button
+      type="button"
+      class={'buildItem codexTile' + (known ? '' : ' unknown')}
+      aria-pressed={selected}
+      aria-description={known ? 'Discovered' : 'Undiscovered'}
+      data-open-pane="1"
+      onClick={() => pick(entry)}
+    >
+      <JournalIcon entry={entry} hidden={!known} />
+      <span>{name}</span>
+      {fresh && <strong class="newDiscovery">NEW</strong>}
+      {tracked && <Bookmark class="tileMark" fill="currentColor" aria-label="Tracked" />}
+    </button>
+  );
+}
 export function Codex() {
   const p = me();
   const [seen, setSeen] = useState(() => seenDiscoveries(p));
@@ -35,7 +69,7 @@ export function Codex() {
       title="Codex"
       panes={d ? ['Collection', 'Details'] : ['Collection']}
       gallery={!!d}
-      class={'buildScreen journal ' + (!d ? 'dark' : '')}
+      class={'buildScreen journal openScreen ' + (!d ? 'dark' : '')}
       tools={
         <Button accent="bare" onClick={() => go('challenges')}>
           <Trophy />
@@ -44,59 +78,69 @@ export function Codex() {
       }
     >
       <Panel class="buildRail">
-        <Head
-          extra={
+        <div class="openScore">
+          <strong class="engraved">
+            {score}
+            <span>%</span>
+          </strong>
+          <div>
+            <b>
+              {known.size} / {codex.length} discovered
+            </b>
             <small>
-              {unread > 0 && <span class="honey">{unread} new · </span>}
-              {known.size} / {codex.length}
+              {unread > 0 ? <span class="honey">{unread} new</span> : 'Shared by every hero on your account'}
             </small>
-          }
-        >
-          Account collection
-        </Head>
-        <Bar val={score} color="gold" />
-        <SearchFilter value={term} change={search} label="Search names, sources or maps" />
-        <select
-          aria-label="Codex category"
-          value={category}
-          onChange={(e) => choose(e.currentTarget.value as Category | '')}
-        >
-          <option value="">All categories · {score}%</option>
-          {groups.map((key) => (
-            <option value={key}>
-              {key} · {collectionPercent(p, key)}%
-            </option>
-          ))}
-        </select>
-        <Tabs value={tab} onChange={show} tabs={['All', 'Missing', 'Tracked ' + p.tracked.length, 'Known']} />
-        {options.length ? (
-          <div class="scroll grow stack tight" key={term + category + tab}>
-            {options.map((entry) => (
+          </div>
+        </div>
+        <CollectionAwards score={score} />
+        <div class="codexGroups" role="group" aria-label="Codex category">
+          {(['', ...groups] as const).map((key) => {
+            const Icon = key ? icons[key] : LayoutGrid;
+            const label = (key || 'All categories') + ' · ' + (key ? collectionPercent(p, key) : score) + '%';
+            return (
               <button
                 type="button"
-                class="buildItem"
-                key={entry.id}
-                aria-pressed={entry === d}
-                data-open-pane="1"
-                onClick={() => pick(entry)}
+                key={key}
+                title={label}
+                aria-label={label}
+                aria-pressed={category === key}
+                onClick={() => choose(key)}
               >
-                <JournalIcon entry={entry} hidden={!known.has(entry.id)} />
-                <div class="grow">
-                  <b>{secret(p, entry) ? 'Hidden achievement' : entry.name}</b>
-                  <small>
-                    {entry.category}{' '}
-                    {known.has(entry.id) && !seen.has(entry.id) && <strong class="newDiscovery">NEW</strong>}
-                  </small>
-                </div>
-                {p.tracked.includes(entry.id) ? (
-                  <Bookmark class="honey" fill="currentColor" />
-                ) : known.has(entry.id) ? (
-                  <Check class="leaf" />
-                ) : (
-                  <ChevronRight />
-                )}
+                <Icon />
               </button>
-            ))}
+            );
+          })}
+        </div>
+        <SearchFilter value={term} change={search} label="Search names, sources or maps" />
+        <Tabs value={tab} onChange={show} tabs={['All', 'Missing', 'Tracked ' + p.tracked.length, 'Known']} />
+        {options.length ? (
+          <div class="scroll grow" key={term + category + tab}>
+            {groups.map((key) => {
+              const entries = options.filter((entry) => entry.category === key);
+              return (
+                entries.length > 0 && (
+                  <section class="codexShelf" key={key}>
+                    <h3>
+                      {key} <small>{collectionPercent(p, key)}%</small>
+                    </h3>
+                    <div class="codexTiles">
+                      {entries.map((entry) => (
+                        <Tile
+                          key={entry.id}
+                          entry={entry}
+                          name={secret(p, entry) ? 'Hidden achievement' : entry.name}
+                          known={known.has(entry.id)}
+                          fresh={known.has(entry.id) && !seen.has(entry.id)}
+                          tracked={p.tracked.includes(entry.id)}
+                          selected={entry === d}
+                          pick={pick}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )
+              );
+            })}
           </div>
         ) : (
           <NoItems title="No matching entries">
@@ -111,7 +155,6 @@ export function Codex() {
             </Button>
           </NoItems>
         )}
-        <CollectionAwards p={p} />
       </Panel>
       {d ? (
         <CodexPreview key={d.id} entry={d} p={p} select={move} amount={options.length} />

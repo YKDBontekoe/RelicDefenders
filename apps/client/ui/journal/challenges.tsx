@@ -1,25 +1,10 @@
 import { type Challenge, type Profile, milestones } from '../../../../packages/progression';
-import {
-  CalendarDays,
-  RefreshCw,
-  Trophy,
-  Sword,
-  Shield,
-  Compass,
-  Swords,
-  Skull,
-  Sparkles,
-  LockKeyhole,
-  BadgeCheck,
-  Pin,
-  Award,
-  BookOpen,
-  ChevronRight,
-} from 'lucide-preact';
+import { RefreshCw, Trophy, BadgeCheck, Pin, BookOpen, ChevronRight } from 'lucide-preact';
 import { unresolved, title } from './entries';
+import { Medal } from './medal';
 import { useState, useEffect } from 'preact/hooks';
 import { refresh, fail, ask, act, working, codexTarget, go, me } from '../../store';
-import { fmt, Bar, Purse, Button, Shell, Panel, Head, Tabs, Rule } from '../common';
+import { fmt, Purse, Button, Shell, Panel, Head, Tabs, Rule } from '../common';
 import { useSource, NoItems } from '../buildsCommon';
 
 const sections: Challenge['category'][] = [
@@ -34,18 +19,6 @@ const sections: Challenge['category'][] = [
   'experimental',
   'hidden',
 ];
-const emblems = {
-  daily: CalendarDays,
-  weekly: RefreshCw,
-  career: Trophy,
-  weapon: Sword,
-  defense: Shield,
-  exploration: Compass,
-  cooperative: Swords,
-  hardcore: Skull,
-  experimental: Sparkles,
-  hidden: LockKeyhole,
-};
 const ready = (c: Challenge) => !c.claimed && c.progress >= c.goal;
 const challengeLabel = (c: Challenge) => (unresolved(c) ? 'Hidden challenge' : c.name);
 export function DailyReset() {
@@ -76,37 +49,35 @@ function ChallengeCard({
   selected: boolean;
   click: () => void;
 }) {
-  const Icon = emblems[c.category],
-    hidden = unresolved(c);
+  const hidden = unresolved(c);
   return (
     <button
       type="button"
       data-open-pane="2"
-      class={'buildItem journalChallenge ' + (ready(c) ? 'complete' : '')}
+      class={'buildItem journalChallenge ' + (c.claimed ? 'claimed' : ready(c) ? 'complete' : '')}
       aria-pressed={selected}
       onClick={click}
     >
-      <span class="journalIcon">{c.claimed ? <BadgeCheck class="leaf" /> : <Icon />}</span>
-      <div class="grow stack tight">
-        <div class="row between">
-          <h3>
-            {challengeLabel(c)} {p.pinned.includes(c.id) && <Pin class="honey" fill="currentColor" />}
-          </h3>
-          {c.claimed ? (
-            <small class="leaf">Claimed</small>
-          ) : ready(c) ? (
-            <small class="honey">Ready</small>
-          ) : (
-            !hidden && (
-              <small>
-                {fmt(c.progress)} / {fmt(c.goal)}
-              </small>
-            )
-          )}
-        </div>
+      <Medal c={c} />
+      <div class="grow">
+        <h3>
+          {challengeLabel(c)} {p.pinned.includes(c.id) && <Pin class="honey" fill="currentColor" />}
+        </h3>
         <small>{hidden ? 'Discover this challenge through play.' : c.description}</small>
-        {!hidden && !c.claimed && <Bar val={c.progress} max={c.goal} color={ready(c) ? 'gold' : ''} />}
       </div>
+      {c.claimed ? (
+        <small class="leaf">
+          <BadgeCheck /> Claimed
+        </small>
+      ) : ready(c) ? (
+        <b class="honey">Ready</b>
+      ) : (
+        !hidden && (
+          <small>
+            {fmt(c.progress)} / {fmt(c.goal)}
+          </small>
+        )
+      )}
     </button>
   );
 }
@@ -121,25 +92,23 @@ function ChallengeReward({ p, c }: { p: Profile; c: Challenge }) {
     );
   return (
     <>
+      <Medal c={c} grand />
       <span class="kicker">{title(c.category)} challenge</span>
       <h2>{challengeLabel(c)}</h2>
       {!unresolved(c) && (
         <>
           <p>{c.description}</p>
-          <Bar val={c.progress} max={c.goal} color={ready(c) ? 'gold' : ''} />
-          <small>
+          <strong class="engraved">
             {fmt(c.progress)} / {fmt(c.goal)}
-          </small>
+          </strong>
         </>
       )}
       <div class="journalReward stack">
-        <h3>
-          <Award /> {c.claimed ? 'Rewards collected' : 'Rewards'}
-        </h3>
+        <h3>{c.claimed ? 'Rewards collected' : 'Rewards'}</h3>
         <Purse balances={c.reward} />
       </div>
       {!c.claimed && (
-        <>
+        <div class="trialActions">
           <Button
             accent="gold"
             disabled={working.value || !ready(c)}
@@ -163,7 +132,7 @@ function ChallengeReward({ p, c }: { p: Profile; c: Challenge }) {
               Reroll · {p.rerolls} left
             </Button>
           )}
-        </>
+        </div>
       )}
       {c.category === 'weekly' && (
         <small>New challenges arrive each Monday. Unclaimed weeklies stay available.</small>
@@ -194,31 +163,94 @@ function RewardPanel({
   jump: (section: Challenge['category'], id: string) => void;
 }) {
   return (
-    <Panel>
+    <Panel class="trialPrize">
       <div class="scroll grow stack" key={c?.id}>
         {c && <ChallengeReward p={p} c={c} />}
         <Rule />
-        <Head extra={<small>{p.pinned.length} / 3</small>}>Pinned</Head>
-        {p.pinned.length ? (
-          p.pinned.map((id) => {
-            const challenge = p.challenges.find((item) => item.id === id)!;
-            return (
-              <button type="button" class="buildItem" onClick={() => jump(challenge.category, id)}>
-                <Pin />
-                <div class="grow">
-                  <b>{challengeLabel(challenge)}</b>
-                  <small>
-                    {fmt(challenge.progress)} / {fmt(challenge.goal)}
-                  </small>
-                </div>
-                <ChevronRight />
-              </button>
-            );
-          })
-        ) : (
-          <p>Pin challenges to follow your progress at camp.</p>
-        )}
+        <div class="trialPins stack">
+          <Head extra={<small>{p.pinned.length} / 3</small>}>Pinned</Head>
+          {p.pinned.length ? (
+            p.pinned.map((id) => {
+              const challenge = p.challenges.find((item) => item.id === id)!;
+              return (
+                <button type="button" class="buildItem" onClick={() => jump(challenge.category, id)}>
+                  <Pin />
+                  <div class="grow">
+                    <b>{challengeLabel(challenge)}</b>
+                    <small>
+                      {fmt(challenge.progress)} / {fmt(challenge.goal)}
+                    </small>
+                  </div>
+                  <ChevronRight />
+                </button>
+              );
+            })
+          ) : (
+            <p>Pin challenges to follow your progress at camp.</p>
+          )}
+        </div>
       </div>
+    </Panel>
+  );
+}
+function Groups({
+  p,
+  group,
+  jump,
+}: {
+  p: Profile;
+  group: Challenge['category'] | '';
+  jump: (section: Challenge['category'] | '') => void;
+}) {
+  const claimed = p.challenges.filter((c) => c.claimed).length;
+  const pending = p.challenges.filter(ready).length;
+  return (
+    <Panel class="trialGroups">
+      <div class="openScore">
+        <strong class="engraved">
+          {claimed}
+          <span>/ {p.challenges.length}</span>
+        </strong>
+        <div>
+          <b>Claimed</b>
+          <small>{p.realm === 'eternal' ? 'Eternal' : p.season}</small>
+        </div>
+      </div>
+      <div class="grow scroll">
+        <button
+          type="button"
+          class="buildItem"
+          data-open-pane="1"
+          aria-pressed={!group}
+          onClick={() => jump('')}
+        >
+          <b class="grow">All challenges</b>
+          {pending > 0 && <small class="honey">{pending} ready</small>}
+        </button>
+        {sections.map((section) => {
+          const values = p.challenges.filter((x) => x.category === section);
+          const waiting = values.filter(ready).length;
+          return (
+            <button
+              type="button"
+              class="buildItem"
+              data-open-pane="1"
+              aria-pressed={section === group}
+              onClick={() => jump(section)}
+            >
+              <b class="grow">{title(section)}</b>
+              {waiting ? (
+                <small class="honey">{waiting} ready</small>
+              ) : (
+                <small>
+                  {values.filter((x) => x.claimed).length} / {values.length}
+                </small>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <DailyReset />
     </Panel>
   );
 }
@@ -249,7 +281,7 @@ export function Challenges() {
       title="Challenges"
       panes={['Categories', 'Challenges', 'Rewards']}
       initialPane={1}
-      class="dark buildScreen journal"
+      class="buildScreen journal openScreen trials"
       tools={
         <>
           <Button accent="bare" onClick={() => go('rankings')}>
@@ -263,48 +295,10 @@ export function Challenges() {
         </>
       }
     >
-      <div class="buildColumns journalColumns">
+      <div class="buildColumns trialColumns">
+        <Groups p={p} group={group} jump={jump} />
         <Panel>
-          <Head extra={<small>{p.realm === 'eternal' ? 'Eternal' : p.season}</small>}>Challenge log</Head>
-          <div class="grow scroll stack tight">
-            <button
-              type="button"
-              class="buildItem"
-              data-open-pane="1"
-              aria-pressed={!group}
-              onClick={() => jump('')}
-            >
-              <Award />
-              <b class="grow">All challenges</b>
-              <span>
-                {p.challenges.filter((x) => x.claimed).length} / {p.challenges.length}
-              </span>
-            </button>
-            {sections.map((section) => {
-              const values = p.challenges.filter((x) => x.category === section);
-              const Icon = emblems[section];
-              return (
-                <button
-                  type="button"
-                  class="buildItem"
-                  data-open-pane="1"
-                  aria-pressed={section === group}
-                  onClick={() => jump(section)}
-                >
-                  <Icon />
-                  <b class="grow">{title(section)}</b>
-                  {values.some(ready) && <Sparkles class="honey" />}
-                  <small>
-                    {values.filter((x) => x.claimed).length} / {values.length}
-                  </small>
-                </button>
-              );
-            })}
-          </div>
-          <DailyReset />
-        </Panel>
-        <Panel>
-          <Head extra={<small>{options.length} shown</small>}>{group ? title(group) : 'All challenges'}</Head>
+          <h2 class="trialTitle">{group ? title(group) : 'All challenges'}</h2>
           <Tabs
             value={tab}
             onChange={filter}
@@ -316,7 +310,7 @@ export function Challenges() {
             ]}
           />
           {options.length ? (
-            <div class="scroll grow stack" key={group + tab}>
+            <div class="scroll grow stack tight" key={group + tab}>
               {options.map((item) => (
                 <ChallengeCard
                   key={item.id}

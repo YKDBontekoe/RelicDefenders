@@ -72,10 +72,6 @@ Use [Dialog](../apps/client/ui/common/dialog.tsx) for modal panels. Its title pr
 
 Run `node --import tsx --test tests/client.screens.test.ts` for filtering, mission selection, route length, price history and damage graph examples. Use `npm run test:browser` for live navigation and input checks.
 
-### Changing screens
-
-Always change screens with [`go` or `back`](../apps/client/navigation.ts). [Transitions](../apps/client/transitions.ts) fade a picture of the old screen over the new one. `page` changes at once, but rendering waits up to 250 ms for that picture, so never read the new screen's elements in the same step. Pass `arrive` when a new battlefield opens, because it has its own presentation. Reduced motion, a return to play on touch and browsers without view transitions change at once. Run `node --import tsx --test tests/client.transitions.test.ts` after editing the hold.
-
 ### Client styles
 
 Camp and Settings leave the 3D scene visible around the controls. Use the serif face for screen titles and large navigation choices, Manrope for controls and values, and the gold star for the current choice. Shared glass surfaces use `--pane` or `--glass-fill` with `--frost` and `--glass-light`. Group related controls with spacing. Use `--surface-control`, `--surface-hover` and `--surface-active` for interactive fills, and keep a visible keyboard focus outline.
