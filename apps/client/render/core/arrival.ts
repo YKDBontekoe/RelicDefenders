@@ -1,7 +1,7 @@
 import { type V, clamp, cos, lerp, mix, scale, sin, sub, sum } from './sculpt';
 
 /** The live shoulder camera at the end of the sweep. */
-export interface Landing {
+interface Landing {
   pivot: V;
   eye: V;
   yaw: number;
