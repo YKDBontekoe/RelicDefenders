@@ -128,7 +128,7 @@ async function pets(p: Page, step: Step) {
   await camp(p);
   step('abandoning a recipe visit without carrying it into the pet catalogue');
   await click(p, 'Codex');
-  await field(p, 'Codex category').selectOption('Recipes');
+  await p.getByRole('group', { name: 'Codex category' }).getByRole('button', { name: 'Recipes · ' }).click();
   await click(p, /Masterwork/);
   await click(p, 'Open Blacksmith');
   await click(p, 'Talk to ' + npcs[1].name);
@@ -206,7 +206,7 @@ async function starterForge(p: Page, step: Step) {
 async function source(p: Page, step: Step) {
   step('tracing an undiscovered weapon from its Codex entry to the correct mission and merchant');
   await click(p, 'Codex');
-  await field(p, 'Codex category').selectOption('Weapons');
+  await p.getByRole('group', { name: 'Codex category' }).getByRole('button', { name: 'Weapons · ' }).click();
   await field(p, 'Search names, sources or maps').fill('Sniper rifle');
   await text(p.locator('.buildSide'), 'Undiscovered');
   await click(p, 'Preview model');
@@ -506,7 +506,7 @@ async function realms(p: Page, before: Profile, step: Step) {
   assert.ok(season.collection?.includes('Weapons-2'));
   assert.ok(!season.discovered.includes('Weapons-2'));
   await click(p, 'Codex');
-  await field(p, 'Codex category').selectOption('Weapons');
+  await p.getByRole('group', { name: 'Codex category' }).getByRole('button', { name: 'Weapons · ' }).click();
   await field(p, 'Search names, sources or maps').fill('Sniper rifle');
   await text(p.locator('.buildSide'), 'Discovered');
   assert.equal(await button(p, 'View owned gear').count(), 0);

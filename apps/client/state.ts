@@ -19,6 +19,7 @@ import {
   type Inspection,
 } from '../../packages/progression';
 import { type HeroBuild, type PrivateState, type Snapshot } from '../../packages/sim/types';
+import type { Settled } from './play/menuSound';
 import { type Renderer, type View, type DisplayHero } from './render/core/api';
 export type Screen =
   | 'login'
@@ -85,6 +86,8 @@ export const started = signal<Profile | null>(null);
 export const finished = signal<Profile | null>(null);
 export const busy = signal('');
 export const working = signal(false);
+/** The last change the server accepted. Menus sound it. */
+export const settled = signal<Settled | undefined>(undefined);
 export const status = signal('');
 export const liveFPS = signal(0);
 export const pingMs = signal(0);

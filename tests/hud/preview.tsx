@@ -31,7 +31,7 @@ import { Overlay } from '../../apps/client/ui/common';
 import { setupLevelUps } from '../../apps/client/play/levelUps';
 import { setupSignatures } from '../../apps/client/play/signatures';
 import { previewBounds, setPins } from '../../apps/client/ui/preview';
-import { adjust, hudBounds, settings } from '../../apps/client/settings';
+import { adjust, hudBounds, padActive, settings } from '../../apps/client/settings';
 import {
   canvas,
   connected,
@@ -55,6 +55,9 @@ import {
   user,
   view,
 } from '../../apps/client/store';
+import { navigatePad } from '../../apps/client/play/pad';
+import { setupPicker } from '../../apps/client/play/picker';
+import { setupTips } from '../../apps/client/play/tips';
 import { setupViewport } from '../../apps/client/play/touchViewport';
 import { press, transitionMenu } from '../../apps/client/play/dispatch';
 import { setupControls } from '../../apps/client/play/controls';
@@ -70,6 +73,8 @@ import '../../apps/client/ui/mobile-menus.css';
 import '../../apps/client/ui/touch.css';
 
 setupViewport(() => {});
+setupPicker();
+setupTips();
 setupLevelUps();
 setupSignatures();
 function App() {
@@ -417,6 +422,20 @@ async function paint(scale: number, lowEffects: boolean, multisample = false) {
 }
 
 const checks = {
+  /** One controller press in a menu, as the game loop would deliver it. */
+  pad(button: number) {
+    padActive.value = true;
+    const held = Array.from({ length: 16 }, (_, i) => i === button);
+    const idle = { axes: [0, 0, 0, 0], held: held.map(() => false), released: [], fresh: false };
+    navigatePad(
+      { ...idle, held, pressed: [button] },
+      () => {
+        throw Error('The list let a controller press through');
+      },
+      16,
+    );
+    navigatePad({ ...idle, pressed: [] }, () => {}, 16);
+  },
   /** The inner square of each circular portrait should be filled, including portraits outside the atlas. */
   missingPortraits() {
     const c = new OffscreenCanvas(48, 48).getContext('2d')!;

@@ -2,6 +2,7 @@ import {
   type Discovery,
   type Challenge,
   type CraftOperation,
+  milestones,
   uniques,
 } from '../../../../packages/progression';
 import {
@@ -17,9 +18,11 @@ import {
   Trophy,
   Hammer,
   ShieldCheck,
-  CircleHelp,
+  type LucideIcon,
 } from 'lucide-preact';
 import { ItemArt, Art } from '../common';
+import { runeColor } from '../runeColor';
+import { MedalArt } from './medalArt';
 
 export type Category = Discovery['category'];
 export const icons = {
@@ -53,6 +56,15 @@ export const serviceNotes: Record<CraftOperation, string> = {
   infuse:
     'Sacrifice a higher-level item for the same slot. The receiving item keeps its rolls and takes the new level.',
 };
+/** A symbol over the painting of the region where the entry is found. */
+function Scene({ map, icon: Icon }: { map: number; icon: LucideIcon }) {
+  return (
+    <span class="scene">
+      {map >= 0 && <Art sheet="lands" n={map} />}
+      <Icon />
+    </span>
+  );
+}
 export function JournalIcon({ entry: d, hidden }: { entry: Discovery; hidden: boolean }) {
   const n = d.kind,
     Icon = icons[d.category];
@@ -70,10 +82,17 @@ export function JournalIcon({ entry: d, hidden }: { entry: Discovery; hidden: bo
         <Art sheet="defenses" n={n} />
       ) : d.category === 'Maps' ? (
         <Art sheet="lands" n={n} />
+      ) : d.category === 'Bosses' ? (
+        <Art sheet="powers" n={n} />
+      ) : d.category === 'Achievements' && !hidden ? (
+        <MedalArt metric={milestones[n].metric} />
+      ) : d.category === 'Runes' ? (
+        <Icon color={runeColor(n)} />
+      ) : d.category === 'Bestiary' || d.category === 'Cosmetics' ? (
+        <Scene map={d.map} icon={Icon} />
       ) : (
         <Icon />
       )}
-      {hidden && <CircleHelp />}
     </span>
   );
 }

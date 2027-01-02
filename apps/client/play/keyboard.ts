@@ -25,6 +25,7 @@ import { touchUI } from './touchViewport';
 import { visit } from './visits';
 import { chosenLoot } from './lootMap';
 import { collectAt, stepLoot } from './lootAim';
+import { opening, skipOpening } from './opening';
 import { heroKeys } from './inputPriority';
 import {
   building,
@@ -113,6 +114,18 @@ function voteKeys(e: KeyboardEvent) {
   }
   return true;
 }
+const walking: readonly Binding[] = ['forward', 'back', 'left', 'right'];
+/** Any game key ends the opening. Only a walking key also does its own job, so nobody readies up by accident. */
+function openingKey(e: KeyboardEvent) {
+  if (!opening.peek() || page.peek() !== 'play' || dialog.peek()) return false;
+  const key = keyFor(e.code);
+  if (key === 'pushVoice' || e.metaKey) return false;
+  if (!key && !['Escape', 'Enter', 'Space'].includes(e.code)) return false;
+  e.preventDefault();
+  if (e.repeat) return true;
+  skipOpening();
+  return !key || !walking.includes(key);
+}
 export function setupControls() {
   setupTouchControls();
   effect(() => {
@@ -138,7 +151,7 @@ export function setupControls() {
       e.preventDefault();
       return;
     }
-    if (voteKeys(e)) return;
+    if (voteKeys(e) || openingKey(e)) return;
     if (e.code === 'Escape') {
       e.preventDefault();
       if (!e.repeat) cancel();
@@ -188,7 +201,8 @@ export function setupControls() {
     }
   });
   const obscured = computed(
-    () => !!(status.value || party.value?.proposal || snap.value?.bossIntro || training.value),
+    () =>
+      !!(status.value || party.value?.proposal || snap.value?.bossIntro || opening.value || training.value),
   );
   effect(() => {
     if (obscured.value) resetTouch();
@@ -249,6 +263,8 @@ function setupMouse() {
         e.stopPropagation();
         return;
       }
+      // A captured pointer never reaches the page, so the opening cannot hear this click itself.
+      if (captured.peek() && skipOpening()) return;
       if (e.target !== canvas && !captured.peek()) return;
       if (page.peek() !== 'play') {
         if (e.button === 0) device.dragging = true;

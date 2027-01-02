@@ -1,26 +1,9 @@
 @import './journal/preview.css';
 @import './journal/awards.css';
 
-@media (max-height: 760px) {
-  .journal .journalChallenge {
-    padding: 0.74rem;
-  }
-  .journal .journalAwards > div {
-    padding: 0.32rem 0.42rem;
-  }
-  .journal .buildRail .buildItem {
-    min-height: 2.5rem;
-  }
-}
 @media (max-width: 940px) {
-  .journal .journalColumns {
-    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.12fr) minmax(0, 1fr);
-  }
   .journal .buildRail .tabs button {
     padding: var(--space-2) 0.3rem;
-  }
-  .journal .journalAwards b {
-    font-size: var(--text-small);
   }
 }
 

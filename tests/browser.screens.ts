@@ -112,7 +112,10 @@ try {
       await button(p, 'Back').click();
     }
     if (name === 'Codex') {
-      await p.getByLabel('Codex category').selectOption('Defenses');
+      await p
+        .getByRole('group', { name: 'Codex category' })
+        .getByRole('button', { name: 'Defenses · ' })
+        .click();
       const search = p.getByLabel('Search names, sources or maps');
       for (const [item, choice] of [
         ['Iron wall', 'V · Extend · Rapid pulse'],
@@ -231,7 +234,7 @@ try {
     await p.locator('.campnav').waitFor();
   }
   await button(p, 'Codex').click();
-  await p.getByLabel('Codex category').selectOption('Maps');
+  await p.getByRole('group', { name: 'Codex category' }).getByRole('button', { name: 'Maps · ' }).click();
   await p.getByLabel('Search names, sources or maps').fill(indoorMaps[3].name);
   await button(p, indoorMaps[3].name).click();
   await p.getByRole('heading', { name: indoorMaps[3].name, exact: true }).waitFor();

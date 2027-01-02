@@ -11,6 +11,8 @@ import { Roadside } from './hud/roadside';
 import { CommandWheel } from './hud/menus';
 import { AscentBanner } from './hud/ascent';
 import { LevelUpBanner } from './hud/levelUp';
+import { MissionOpening } from './hud/opening';
+import { opening } from '../play/opening';
 import { FrontierHud } from './frontier';
 import './hud.css';
 
@@ -28,6 +30,7 @@ export function Hud() {
   const miniLeft = opts.minimapLeft && !map;
   const boss = entranceBoss(s, p);
   if (boss) return <Entrance id={boss.boss} />;
+  if (opening.value) return <MissionOpening />;
   if (visit.value) return <VisitFade />;
   if (hq && info?.talkingTo != null) return <Conversation key={info.talkingTo} index={info.talkingTo} />;
   return (

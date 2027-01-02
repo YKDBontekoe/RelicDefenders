@@ -146,7 +146,9 @@ function OfferEditor({ trade, meIndex, close }: { trade: Trade; meIndex: number;
         remove its runes. Eligible party items can be traded here.
       </small>
       <div class="row end">
-        <Button onClick={close}>Back</Button>
+        <Button data-sound="back" onClick={close}>
+          Back
+        </Button>
         <Button accent="teal" disabled={!canSend || working.value} onClick={applyOffer}>
           Update offer
         </Button>

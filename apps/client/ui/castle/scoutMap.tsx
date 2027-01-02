@@ -48,8 +48,12 @@ function Overview({ s, p, report }: Props) {
         {bearings.map((i) => {
           const { x, y } = fire(i);
           return (
-            <g key={i} class="scoutFire" transform={`translate(${x} ${y}) rotate(${45 * i}) scale(${unit})`}>
-              <title>{'Signal fire · ' + compass[i]}</title>
+            <g
+              key={i}
+              class="scoutFire"
+              data-tip={'Signal fire · ' + compass[i]}
+              transform={`translate(${x} ${y}) rotate(${45 * i}) scale(${unit})`}
+            >
               <path d="M-17 -2 Q0 -11 17 -2 L0 33Z" fill="#ff8c43" opacity=".145" />
               <path d="M-8 -4 0 0 8 -4 0 7Z" fill="#ff884b" stroke="#351408" stroke-width=".75" />
               <path d="M-5 5 0 9 5 5 0 14Z" fill="#ffdb92" />

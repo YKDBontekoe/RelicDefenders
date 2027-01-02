@@ -20,6 +20,7 @@ import { camera, controlsFrame, consumeView } from './play/controls';
 import { clearLabels, drawLabels, ratedDrops } from './play/labels';
 import { aimLoot } from './play/lootAim';
 import { renderState } from './play/prediction';
+import { opening, openingFrame, sweepProgress } from './play/opening';
 import { movementSounds } from './play/sound';
 import { menuRealms } from './play/realms';
 import { settings } from './settings';
@@ -100,13 +101,15 @@ function draw(dt: number, time: number) {
       smoothing: opt.smoothing,
       shoulder: opt.shoulder,
       fixed: opt.fixed,
+      arrival: sweepProgress(),
     };
     const submitted = r.frame(missionView);
     if (submitted && screen === 'play') aimLoot();
     // A skipped frame cannot release the arrival screen. Hold the controls
     // and labels until the first frame of this battlefield has been submitted.
     if (submitted || r.loading) preparing.value = r.loading;
-    if (preparing.peek()) clearLabels();
+    if (submitted) openingFrame(time);
+    if (preparing.peek() || opening.peek()) clearLabels();
     else drawLabels(frame, drops);
     return submitted;
   } else {

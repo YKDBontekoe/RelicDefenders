@@ -14,6 +14,7 @@ import { ageEnemy } from '../../packages/sim/damage';
 import { addPlayer, clockMember } from '../../packages/sim/party';
 import { spawn } from '../../packages/sim/spawn';
 import { fire, projectiles } from '../../packages/sim/weapons';
+import { arrivalFrames } from './arrivals';
 import { skyFrames } from './skies';
 import { wildFrames } from './wild';
 import { blastFrames } from './blasts';
@@ -124,6 +125,7 @@ function travelFrames(key: string, skill: Mobility) {
  * initPhysics once before constructing a sequence. Tick zero is the cast. */
 export function spellFrames(key: string) {
   if (key === 'battle') return fightFrames();
+  if (key.startsWith('arrival')) return arrivalFrames(key);
   if (key.startsWith('sky')) return skyFrames(key);
   if (key.startsWith('wild')) return wildFrames(key);
   if (key.startsWith('blast')) return blastFrames(key);

@@ -11,12 +11,16 @@ import { corrections } from './play/prediction';
 import { setupSoloPause } from './play/soloPause';
 import { settings } from './settings';
 import { setupAudio, caption } from './play/sound';
+import { setupPicker } from './play/picker';
+import { setupTips } from './play/tips';
 import { setupRumble } from './play/rumble';
 import { setupHerald } from './play/herald';
 import { setupLevelUps } from './play/levelUps';
+import { opening, setupOpening } from './play/opening';
 import { setupSignatures } from './play/signatures';
 import { ScreenBoundary } from './recovery';
 import { toast, go } from './store';
+import { setupTransitions } from './transitions';
 import { leave, onMissionChange } from './net';
 import { stats, frame, preparing } from './frames';
 import { boot, enter } from './boot';
@@ -62,7 +66,7 @@ function Screen() {
           {updateMessage.value}
         </div>
       )}
-      {(status.value || preparing.value) && (
+      {(status.value || (preparing.value && !opening.value)) && (
         <div class="scrim busy">
           <h3>{status.value || 'Preparing the battlefield…'}</h3>
         </div>
@@ -147,8 +151,12 @@ setupAudio();
 setupRumble();
 setupHerald();
 setupLevelUps();
+setupOpening();
 setupSignatures();
 setupControls();
+setupPicker();
+setupTips();
+setupTransitions();
 setupSoloPause();
 onMissionChange({
   run: () => {

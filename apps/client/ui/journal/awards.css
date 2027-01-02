@@ -1,51 +1,11 @@
-.journal .journalAwards {
-  gap: 0.4rem;
-}
-.journalAwards > div {
-  color: var(--soft);
-  border-radius: var(--radius);
-  padding: 0.52rem 0.55rem;
-}
-.journalAwards .earned {
-  color: var(--gold);
-  background: var(--surface-active);
-}
-.journalAwards small {
-  font-size: 0.84rem;
-  margin-bottom: 0.17rem;
-}
-.journalAwards b {
-  font-family: var(--cond);
-  font-size: 1.04rem;
-}
-.journal .journalColumns {
-  grid-template-columns: minmax(16rem, 0.7fr) minmax(24rem, 1.35fr) minmax(20rem, 1fr);
-}
-.journal .journalChallenge {
-  padding: var(--space-4);
-}
 .journal .journalChallenge h3 {
   overflow-wrap: anywhere;
-}
-.journalChallenge .row > small {
-  flex: none;
-}
-.journalChallenge .bar {
-  height: 0.45rem;
 }
 .journalChallenge.complete {
   color: var(--gold);
 }
-.journal .journalChallenge.complete .journalIcon {
-  background: radial-gradient(circle, #f7bd4c38, transparent 72%);
-  filter: drop-shadow(0 0 0.48rem #f7bd4c69);
-}
 .journalReward {
   padding-block: 0.7rem;
-}
-.journalReward h3 {
-  color: var(--gold);
-  font: 510 1.55rem/1.1 var(--serif);
 }
 .journalReward .money {
   flex-wrap: wrap;

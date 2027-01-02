@@ -384,24 +384,39 @@ export function Step({
       <span>{label}</span>
       <IconButton
         title={'Previous ' + label}
+        data-sound="select"
         onClick={() => change((value + options.length - 1) % options.length)}
       >
         <ChevronLeft />
       </IconButton>
       <b>{options[value]}</b>
-      <IconButton title={'Next ' + label} onClick={() => change((value + 1) % options.length)}>
+      <IconButton
+        title={'Next ' + label}
+        data-sound="select"
+        onClick={() => change((value + 1) % options.length)}
+      >
         <ChevronRight />
       </IconButton>
     </div>
   );
 }
-export function GearDetails({ g, p = me(), compact = false }: { g: Gear; p?: Profile; compact?: boolean }) {
+export function GearDetails({
+  g,
+  p = me(),
+  compact = false,
+  large = false,
+}: {
+  g: Gear;
+  p?: Profile;
+  compact?: boolean;
+  large?: boolean;
+}) {
   const t = tiers[g.tier],
     e = elements[g.element];
   return (
-    <div class="gearDetails" style={{ '--grade': t.color }}>
+    <div class={large ? 'gearDetails large' : 'gearDetails'} style={{ '--grade': t.color }}>
       <div class="row">
-        <ItemArt gear={g} size={52} />
+        <ItemArt gear={g} size={large ? undefined : 52} />
         <div>
           <h3 style={{ color: t.color }}>
             {g.name}

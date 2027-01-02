@@ -1,0 +1,573 @@
+/* Inventory, Codex and Challenges sit straight on the scene, like camp and Settings.
+   Shade at the edges keeps the text readable where panels used to be. */
+.shell.openScreen {
+  background:
+    linear-gradient(90deg, #030916f0, #040b19d1 24%, transparent 41% 59%, #040b19d1 76%, #030916f0),
+    linear-gradient(0deg, #030814b8, transparent 24% 82%, #03081499);
+}
+.openScreen > header {
+  background: none;
+}
+.openScreen .stage .panel {
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  border-radius: 0;
+  text-shadow: 0 1px 5px #030713c7;
+}
+.openScreen .panel > .scroll {
+  padding-bottom: 1.6rem;
+  mask-image: linear-gradient(#000 calc(100% - 1.8rem), transparent);
+}
+.openScreen .panel .btn:not(.gold, .bare, [aria-pressed='true']) {
+  background: #dfedff0d;
+}
+.openScreen .buildItem[aria-pressed='true'] {
+  background: linear-gradient(90deg, #ffdb9326, transparent);
+}
+
+/* Large numerals cut like the title lettering. */
+.engraved {
+  font: 600 clamp(2.6rem, 6.4vh, 4.2rem) / 1 var(--roman);
+  font-variant-numeric: lining-nums proportional-nums;
+  color: transparent;
+  background: linear-gradient(#fffdf1 16%, #faedcf 52%, #e6b368);
+  background-clip: text;
+  filter: drop-shadow(0 2px 3px #030816);
+  text-shadow: none;
+  white-space: nowrap;
+}
+.engraved > span {
+  font-size: 0.5em;
+  padding-left: 0.12em;
+}
+.openScore {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: none;
+}
+.openScore b,
+.openScore small {
+  display: block;
+}
+
+/* Inventory */
+.openScreen .bagGrid {
+  gap: 0.62rem;
+  grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr));
+}
+.openScreen .bagSlot .itemart {
+  background: linear-gradient(0deg, color-mix(in srgb, var(--rarity) 42%, #070d1d), #080e1d66 46%);
+}
+.openScreen .bagSlot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #ffe9c01f;
+  pointer-events: none;
+}
+.openScreen .rackSlot > .art,
+.openScreen .rackSlot > .itemart {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #e5bf846b,
+    0 0 0 4px #060d1b8c,
+    0 4px 16px #030816b3;
+}
+.openScreen .rackSlot > .itemart {
+  overflow: visible;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--rarity) 72%, #e5bf84),
+    0 0 0 5px #060d1b8c,
+    0 0 20px color-mix(in srgb, var(--rarity) 48%, transparent);
+}
+.openScreen .rackSlot > .itemart > .equipment {
+  border-radius: 50%;
+}
+.openScreen .rackSlot[aria-pressed='true'] .itemart {
+  outline-offset: 4px;
+}
+.itemInspector .gearDetails.large {
+  gap: 0.85rem;
+}
+.gearDetails.large > .row:first-child {
+  gap: 1.2rem;
+}
+.gearDetails.large > .row:first-child .itemart {
+  width: clamp(5.4rem, 14vh, 8.4rem);
+  border-radius: 1rem;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--grade) 60%, transparent),
+    0 0 1.5rem color-mix(in srgb, var(--grade) 34%, transparent);
+}
+.itemInspector .gearDetails.large h3 {
+  font-size: clamp(1.7rem, 3.5vh, 2.35rem);
+}
+/* Let the actions follow the item instead of a tall gap. */
+.openScreen .itemInspector {
+  flex: 0 1 auto;
+  margin-left: -1.5rem;
+  padding-left: 1.5rem;
+}
+.openScreen .itemInspector ~ small:last-of-type {
+  margin-top: -0.3rem;
+}
+
+/* Codex */
+.codexTrack {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background:
+    linear-gradient(90deg, #d99e4e, #ffe9b8) 0 0.4rem / calc(var(--share) * 1%) 3px no-repeat,
+    linear-gradient(#ffffff2b, #ffffff2b) 0 0.4rem / 100% 3px no-repeat;
+}
+.codexTrack > div {
+  position: relative;
+  padding: 1.15rem 0.1rem 0 0.4rem;
+  text-align: right;
+  color: #aab6c4;
+}
+.codexTrack > div::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0.95rem;
+  height: 0.95rem;
+  background: #7f8b9c;
+  clip-path: var(--star);
+}
+.codexTrack .earned::before {
+  background: #fff0c4;
+}
+.codexTrack b {
+  display: block;
+  font: 560 1.02rem/1.15 var(--serif);
+}
+.codexTrack small {
+  font-size: 0.78rem;
+  color: inherit;
+}
+.codexTrack .earned {
+  color: var(--gold);
+}
+.codexGroups {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 0.2rem 0;
+}
+.codexGroups button {
+  position: relative;
+  height: 2.3rem;
+  color: #b9c4d0;
+  border-radius: var(--radius);
+}
+.codexGroups svg {
+  width: 1.42rem;
+  height: 1.42rem;
+}
+.codexGroups button:hover {
+  color: var(--paper);
+}
+.codexGroups [aria-pressed='true'] {
+  color: var(--gold);
+  background: radial-gradient(closest-side, #ffcf7a4d, transparent);
+}
+.codexGroups [aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: -0.15rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--gold);
+  clip-path: var(--star);
+}
+/* Leave room for the outline of a selected tile. */
+.openScreen .buildRail > .scroll:has(.codexShelf) {
+  padding-inline: 4px;
+  margin-inline: -4px;
+}
+.codexShelf + .codexShelf {
+  margin-top: 1.2rem;
+}
+.codexShelf > h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.55rem;
+  font: 520 1.5rem/1.15 var(--serif);
+}
+.codexShelf > h3 small {
+  font-family: var(--cond);
+}
+.codexTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 0.8rem 0.6rem;
+}
+.openScreen .codexTile {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.42rem;
+  padding: 0;
+  min-height: 0;
+  text-align: center;
+  font-size: var(--text-small);
+  line-height: 1.18;
+}
+.openScreen .codexTile:is(:hover, [aria-pressed='true']) {
+  background: none;
+}
+.openScreen .codexTile[aria-pressed='true']::before {
+  display: none;
+}
+.journal .codexTile .journalIcon {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 1px #ffe9c01f,
+    0 5px 16px #02051270;
+  transition: translate 0.2s var(--ease);
+}
+.codexTile:hover .journalIcon {
+  translate: 0 -2px;
+}
+.codexTile[aria-pressed='true'] .journalIcon {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  box-shadow: 0 0 22px #ffc56557;
+}
+.codexTile .rarityMark {
+  display: none;
+}
+.codexTile .journalIcon > svg,
+.codexTile .journalIcon > .scene > svg {
+  width: 46%;
+  height: 46%;
+  filter: drop-shadow(0 2px 5px #030816);
+}
+.codexTile .journalIcon > .scene {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.codexTile .scene > .art {
+  grid-area: 1 / 1;
+  filter: brightness(0.5) saturate(0.85);
+}
+.codexTile .scene > svg {
+  grid-area: 1 / 1;
+  position: relative;
+}
+.codexTile.unknown {
+  color: #9aa6b4;
+}
+.codexTile .tileMark {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--gold);
+  filter: drop-shadow(0 1px 3px #000);
+}
+.openScreen .codexTile .newDiscovery {
+  position: absolute;
+  top: 0.3rem;
+  left: 0.3rem;
+  margin: 0;
+  color: #1b1204;
+  background: var(--gold);
+  border-radius: 3px;
+  text-shadow: none;
+  font-size: 0.68rem;
+}
+.openScreen .codexEntry > h2 {
+  font-size: clamp(2.3rem, 5vh, 3.3rem);
+  line-height: 1.04;
+}
+.openScreen .codexFacts {
+  flex: 0 1 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 0.85rem 1.2rem;
+}
+.codexFacts > :not(.fact) {
+  grid-column: 1 / -1;
+}
+.codexFacts .fact > span {
+  display: block;
+  font-size: var(--text-caption);
+  color: #b4c0cd;
+}
+.codexFacts .fact > b {
+  display: block;
+  font: 560 1.38rem/1.15 var(--serif);
+  font-variant-numeric: lining-nums;
+  overflow-wrap: anywhere;
+}
+.codexActions {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 0.5rem;
+}
+.openScreen .codexActions .btn {
+  padding: 0.5rem;
+  font-size: var(--text-label);
+}
+.codexActions .gold {
+  order: -1;
+  grid-column: 1 / -1;
+}
+
+/* Challenges */
+.shell.openScreen.trials {
+  background:
+    linear-gradient(90deg, #020a18e6, #051120b5 30%, #07102175 60%, #030c1ac2),
+    linear-gradient(0deg, #020713cf, #050d1c6b 24%, #050a1440 70%, #010511a6);
+  backdrop-filter: blur(13px) saturate(0.95);
+}
+.openScreen .trialGroups .buildItem {
+  min-height: clamp(2.2rem, 5.7vh, 3.9rem);
+  padding-left: 1.5rem;
+  font: 470 clamp(1.25rem, 2.75vh, 1.85rem) / 1.15 var(--serif);
+  color: var(--soft);
+  background: none;
+}
+.trialGroups .buildItem b {
+  font-weight: inherit;
+}
+.openScreen .trialGroups .buildItem:is(:hover, [aria-pressed='true']) {
+  color: #ffedc6;
+  text-shadow: 0 0 22px #ffc76f80;
+}
+.trialGroups .buildItem small {
+  font-family: var(--cond);
+}
+.trialGroups .buildItem small.honey::before {
+  content: '';
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.4em;
+  background: currentColor;
+  clip-path: var(--star);
+}
+.trialGroups .buildItem[aria-pressed='true']::before {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.trialTitle {
+  font-size: clamp(1.9rem, 4.3vh, 2.8rem);
+}
+.openScreen .journalChallenge {
+  gap: 1.1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 3rem var(--radius) var(--radius) 3rem;
+}
+.openScreen .journalChallenge[aria-pressed='true']::before {
+  display: none;
+}
+.openScreen .journalChallenge h3 {
+  font: 540 1.42rem/1.15 var(--serif);
+}
+.openScreen .journalChallenge.claimed {
+  opacity: 0.66;
+}
+.medal {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 4.1rem;
+  aspect-ratio: 1;
+  color: var(--gold);
+}
+.medal > :is(.art, .medalSeal) {
+  width: 82%;
+  height: 82%;
+  border-radius: 50%;
+}
+.medalSeal {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 40% 30%, #26364f, #0a1224);
+}
+.medalSeal > svg {
+  width: 46%;
+  height: 46%;
+}
+.medal > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #ffffff24;
+  stroke-width: 5;
+  transform: rotate(-90deg);
+}
+.medal > svg circle + circle {
+  stroke: #82eddd;
+}
+.medal.full > svg circle + circle {
+  stroke: var(--gold);
+}
+.medal.full {
+  filter: drop-shadow(0 0 9px #f7bd4c70);
+}
+.medal.waiting > .art {
+  filter: brightness(0.72);
+}
+.medal.grand {
+  width: clamp(8.5rem, 29vh, 16rem);
+  margin: 0 auto 0.4rem;
+}
+.medal.grand::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('./astrolabe.svg') center/contain no-repeat;
+}
+.medal.grand > :is(.art, .medalSeal) {
+  width: 60%;
+  height: 60%;
+}
+.medal.grand > svg {
+  inset: 15%;
+  width: 70%;
+  height: 70%;
+  stroke-width: 4;
+}
+.trialPrize > .scroll {
+  text-align: center;
+}
+.trialPrize h2 {
+  font-size: clamp(2rem, 4.6vh, 3rem);
+}
+.trialPrize .engraved {
+  display: block;
+  font-size: 1.9rem;
+}
+.journalReward h3 {
+  color: var(--gold);
+  font: 510 1.55rem/1.1 var(--serif);
+}
+.openScreen .journalReward .money {
+  justify-content: center;
+  font: 600 1.55rem var(--serif);
+  gap: 0.6rem 1.6rem;
+}
+.openScreen .trialPrize .buildItem {
+  text-align: left;
+}
+.trialPins {
+  text-align: left;
+}
+.trialActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.trialActions .btn {
+  flex: 1 1 40%;
+}
+.trialActions .gold {
+  flex-basis: 100%;
+}
+.journal .trialColumns {
+  grid-template-columns: minmax(14rem, 0.62fr) minmax(24rem, 1.35fr) minmax(19rem, 0.9fr);
+  gap: calc(var(--gap) * 1.6);
+}
+
+.openScreen .codexHabitat.btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  justify-content: flex-start;
+  align-items: flex-end;
+  min-height: clamp(3.6rem, 8.5vh, 5.4rem);
+  padding: 0.5rem 0.7rem;
+  text-align: left;
+  font: 560 1.12rem/1.1 var(--serif);
+  text-shadow: 0 1px 4px #000;
+}
+.codexHabitat > .art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.codexHabitat > .art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 5%, #050b19e0 90%);
+}
+
+@media (max-width: 1100px) {
+  .codexTrack small {
+    display: none;
+  }
+  .journal .trialColumns {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+}
+@media (pointer: coarse), (max-width: 899px), (max-height: 640px) {
+  /* The controls sit right of the model in landscape and below it in portrait. */
+  .shell.openScreen:not(.trials) {
+    background: linear-gradient(90deg, transparent 38%, #040b19d6 56%, #030916ed);
+  }
+  .openScreen .gearDetails.large > .row:first-child .itemart {
+    width: 4rem;
+  }
+  .openScreen .gearDetails.large > .row:first-child {
+    gap: 0.9rem;
+  }
+  .itemInspector .gearDetails.large h3 {
+    font-size: 1.5rem;
+  }
+  /* The score scrolls away with the tiles, which leaves them the whole sheet. */
+  .openScreen .panel.buildRail:has(.codexShelf) > .scroll {
+    flex: none;
+    overflow: visible;
+    mask-image: none;
+  }
+  .openScreen .openScore .engraved {
+    font-size: 2.3rem;
+  }
+  .codexTrack small {
+    display: none;
+  }
+  .codexGroups {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .codexGroups button {
+    height: 40px;
+  }
+  .medal.grand {
+    width: clamp(6.5rem, 24vh, 11rem);
+  }
+}
+@media (max-width: 899px) and (max-aspect-ratio: 11/10), (pointer: coarse) and (orientation: portrait) {
+  .shell.openScreen:not(.trials) {
+    background: linear-gradient(transparent 32%, #040b19d6 48%, #030916ed);
+  }
+}
+@media (max-height: 520px) {
+  .openScreen .panel > .itemInspector {
+    flex: none;
+    overflow: visible;
+    mask-image: none;
+  }
+}

@@ -125,6 +125,7 @@ export const defaultSettings = {
   fov: 66,
   shoulder: 1 as 1 | 0 | -1,
   fixed: false,
+  missionOpening: true,
   smoothing: 0.6,
   sensitivity: 0.95,
   vertical: 0.9,

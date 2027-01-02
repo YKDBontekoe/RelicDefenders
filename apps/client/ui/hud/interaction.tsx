@@ -116,7 +116,11 @@ export function Chat() {
             }}
           />
           <Button type="submit">Send</Button>
-          {touchUI.value && <Button onClick={cancel}>Cancel</Button>}
+          {touchUI.value && (
+            <Button data-sound="back" onClick={cancel}>
+              Cancel
+            </Button>
+          )}
         </form>
       ) : null}
     </>

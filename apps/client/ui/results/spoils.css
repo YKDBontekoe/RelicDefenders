@@ -278,3 +278,264 @@
     display: none;
   }
 }
+
+.rdSkip {
+  gap: 0.35rem;
+  font-size: var(--text-small);
+  color: var(--gold);
+  min-height: 2.2rem;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius);
+}
+.rdSkip:hover {
+  background: var(--surface-hover);
+}
+@media (pointer: coarse) {
+  .rdSkip {
+    min-height: 40px;
+  }
+}
+.rdRevealing .rdCores .hidden {
+  visibility: hidden;
+}
+.rdGallery .rdSealed {
+  display: grid;
+  grid-template-columns: 100%;
+  justify-items: center;
+  align-items: center;
+}
+.rdGallery .rdSealed i {
+  position: relative;
+  display: block;
+  width: 84%;
+  max-width: 5.1rem;
+  aspect-ratio: 1;
+  border-radius: 0.7rem;
+  background: radial-gradient(circle at 50% 40%, #33506c, #14263b 74%);
+  box-shadow:
+    inset 0 1px 0 #d8eaff2e,
+    inset 0 0 0 1px #a9c9e81c,
+    0 4px 12px #02081266;
+}
+.rdGallery .rdSealed i::after {
+  content: '';
+  position: absolute;
+  inset: 36%;
+  rotate: 45deg;
+  border-radius: 12%;
+  background: linear-gradient(135deg, #f4d9a0, #a97b3b);
+  opacity: 0.72;
+}
+.rdGallery .rdSealed.last i {
+  animation: rdHush 0.56s ease-in both;
+}
+.rdGallery .rdTurned .itemart {
+  animation: rdTurn 0.42s cubic-bezier(0.2, 1.25, 0.4, 1) both;
+}
+.rdGallery .rdTurned::before {
+  content: '';
+  position: absolute;
+  inset: -18%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, var(--loot), transparent);
+  animation: rdFlare 0.7s ease-out both;
+}
+.rdRevealing .rdCores .found {
+  animation: rdLand 0.4s ease-out both;
+}
+.rdSpotlight {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  min-height: 19rem;
+  text-align: center;
+  overflow: hidden;
+}
+.rdSpotArt {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  animation: rdLand 0.2s ease-out both;
+}
+.rdSpotArt::before,
+.rdSpotArt::after {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--loot) 34%, transparent), transparent);
+}
+.rdSpotArt::after {
+  content: none;
+  background: repeating-conic-gradient(
+    color-mix(in srgb, var(--loot) 46%, transparent) 0deg 7deg,
+    transparent 15deg 22deg,
+    color-mix(in srgb, var(--loot) 46%, transparent) 30deg
+  );
+  mask-image: radial-gradient(closest-side, transparent 22%, #000 42%, transparent);
+  animation: rdRays 14s linear infinite;
+}
+.rdSpotlight .itemart {
+  width: 8.2rem;
+}
+.rdSpotlight .itemart .rarityMark {
+  display: none;
+}
+.rdSpotName {
+  animation: rdLand 0.2s 0.03s ease-out both;
+}
+.rdSpotName .rdKicker {
+  justify-content: center;
+  text-align: center;
+}
+.rdSpotName h3 {
+  font: 540 1.7rem/1.16 var(--serif);
+  color: var(--loot);
+}
+.rdSpotName small {
+  color: var(--soft);
+  font-size: 1rem;
+}
+.rdSpotlight.best .itemart {
+  width: 11rem;
+}
+.rdSpotlight.best .rdSpotArt {
+  animation: rdBest 0.7s cubic-bezier(0.18, 1.3, 0.4, 1) both;
+}
+.rdSpotlight:is(.best, .grand) .rdSpotArt::after {
+  content: '';
+}
+.rdSpotlight.best .rdSpotName {
+  animation: rdLand 0.45s 0.28s ease-out both;
+}
+.rdSpotlight.best h3 {
+  font-size: 2.3rem;
+}
+.rdFind.landed {
+  animation: appear 0.3s ease-out;
+}
+@keyframes rdHush {
+  to {
+    scale: 0.9;
+    filter: brightness(1.7);
+  }
+}
+@keyframes rdTurn {
+  from {
+    transform: perspective(24rem) rotateY(88deg) scale(0.86);
+    filter: brightness(2.6);
+  }
+}
+@keyframes rdFlare {
+  0% {
+    opacity: 0.85;
+    scale: 0.5;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.25;
+  }
+}
+@keyframes rdLand {
+  from {
+    opacity: 0;
+    transform: translateY(0.6rem);
+  }
+}
+@keyframes rdBest {
+  from {
+    opacity: 0;
+    transform: scale(0.45);
+    filter: brightness(3);
+  }
+}
+@keyframes rdRays {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (max-width: 899px), (max-height: 760px) {
+  .rdSpotlight {
+    min-height: 13.5rem;
+    gap: 0.5rem;
+  }
+  .rdSpotlight .itemart {
+    width: 6.2rem;
+  }
+  .rdSpotlight.best .itemart {
+    width: 7.8rem;
+  }
+  .rdSpotlight.best h3 {
+    font-size: 1.8rem;
+  }
+}
+/* Short screens have room for one line of loot. The banner and actions return with the details. */
+@media (max-width: 899px) and (max-height: 640px) {
+  .rdBanner:has(~ .rdEarnings[data-pane='1'] .rdRevealing),
+  .rdRevealing .lootTools {
+    display: none;
+  }
+  .rdSpotlight {
+    flex-direction: row;
+    gap: 1.4rem;
+    min-height: 5.6rem;
+  }
+  .rdSpotlight .itemart,
+  .rdSpotlight.best .itemart {
+    width: 4.2rem;
+  }
+  .rdSpotlight.best h3 {
+    font-size: 1.4rem;
+  }
+}
+/* A phone on its side plays the reveal on a bare stage: cores in one row, then gear, then the find. */
+@media (max-height: 480px) {
+  .rdRevealing {
+    position: relative;
+  }
+  .rdRevealing > .tabs,
+  .rdRevealing .rdLootTitle h3 {
+    display: none;
+  }
+  .rdRevealing .rdLootTitle {
+    display: block;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    padding: 0;
+  }
+  .rdRevealing .rdCores {
+    flex-direction: row;
+    margin-block: 0;
+  }
+  .rdRevealing .rdCores button {
+    flex: 1;
+    min-width: 0;
+    padding: 0.2rem 0.5rem;
+  }
+  .rdRevealing .rdCores .grow {
+    min-width: 0;
+  }
+  .rdRevealing .rdCores :is(b, small) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rdRevealing .rdGallery :is(.itemart, .rdSealed i) {
+    max-width: 2.9rem;
+    margin-inline: auto;
+  }
+  .rdRevealing .rdPager {
+    padding-block: 0;
+  }
+  .rdSpotlight {
+    min-height: 4.8rem;
+  }
+}

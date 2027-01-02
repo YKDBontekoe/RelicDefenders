@@ -1,22 +1,8 @@
-import {
-  type Discovery,
-  type Profile,
-  slotNames,
-  collectionPercent,
-  collectionAwards,
-} from '../../../../packages/progression';
+import { type Discovery, type Profile, slotNames, collectionAwards } from '../../../../packages/progression';
 import { maps, indoorMaps, indoorSiege } from '../../../../packages/content';
-import { Button, Head } from '../common';
+import { Button } from '../common';
 import { working, act, openInventory, openMap } from '../../store';
-import {
-  Crosshair,
-  ArrowRight,
-  MapPinned,
-  ChevronRight,
-  DoorClosed,
-  Check,
-  LockKeyhole,
-} from 'lucide-preact';
+import { Crosshair, ArrowRight, MapPinned, ChevronRight, DoorClosed } from 'lucide-preact';
 import { visitSource } from '../buildsCommon';
 
 export function EntryActions({ entry: d, p }: { entry: Discovery; p: Profile }) {
@@ -35,7 +21,7 @@ export function EntryActions({ entry: d, p }: { entry: Discovery; p: Profile }) 
   const direct = ['Weapons', 'Armor', 'Cosmetics'].includes(d.category);
   const zone = maps[d.map];
   return (
-    <div class="stack tight">
+    <div class="codexActions">
       {target >= 0 && (
         <Button
           aria-pressed={p.target === target}
@@ -102,21 +88,18 @@ export function EntryActions({ entry: d, p }: { entry: Discovery; p: Profile }) 
     </div>
   );
 }
-export function CollectionAwards({ p }: { p: Profile }) {
-  const score = collectionPercent(p);
+/** The four collection rewards, each placed at its share of the progress line. */
+export function CollectionAwards({ score }: { score: number }) {
   return (
-    <>
-      <Head extra={<small>{score}% complete</small>}>Milestones</Head>
-      <div class="grid journalAwards">
-        {collectionAwards.map((v) => (
-          <div class={score >= v.percent ? 'earned' : ''}>
-            <small>
-              {score >= v.percent ? <Check /> : <LockKeyhole />} {v.percent}% · {v.description}
-            </small>
-            <b>{v.name}</b>
-          </div>
-        ))}
-      </div>
-    </>
+    <div class="codexTrack" role="group" aria-label="Milestones" style={{ '--share': score }}>
+      {collectionAwards.map((v) => (
+        <div class={score >= v.percent ? 'earned' : ''}>
+          <b>{v.name}</b>
+          <small>
+            {v.percent}% {v.description}
+          </small>
+        </div>
+      ))}
+    </div>
   );
 }

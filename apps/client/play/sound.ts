@@ -4,7 +4,7 @@ import { milestonesBetween } from '../../../packages/progression/skills';
 import type { Drop, Input, Player, Rise, Snapshot } from '../../../packages/sim/types';
 import { TriggerQueue } from './trigger';
 import { describeRise, newRise } from './rises';
-import { graphics, localPlayer, page, party, pocket, profile, snap } from '../store';
+import { graphics, localPlayer, moved, notices, settled, page, party, pocket, profile, snap } from '../store';
 import { defenses, twists } from '../../../packages/content';
 import { settings } from '../settings';
 import { scene } from './prediction';
@@ -21,6 +21,7 @@ import { contactMix, shotMix, triggerMix } from './combatMix';
 import { DefenseSound } from './defenseSound';
 import { MovementSound } from './movementSound';
 import { passageSound, switchSounds } from './terrainSound';
+import { pressCue, settledCue } from './menuSound';
 import { reloadCue } from './weaponTimbres';
 import { Atmosphere } from './atmosphere';
 import { landmarkCues, landscape, siegeWeather, surroundings } from './surroundings';
@@ -221,6 +222,17 @@ export function residentLine(index: number, cue: number) {
 }
 export function sealSound(cue: 'seal' | 'crack' | 'reveal', outcome = 0) {
   activeFoley()?.play(cue, 0.79, 0, cue === 'reveal' ? 0.61 + outcome * 0.112 : 1);
+}
+/** One chime per find on the mission report, higher for rarer gear. The last one rings out as a chord. */
+export function lootSound(tier = 2, last = false) {
+  const foley = activeFoley();
+  if (!last) {
+    foley?.play('treasure', 0.42, 0, 0.84 + tier * 0.09);
+    return;
+  }
+  foley?.play('reveal', 0.7, 0, 0.72 + tier * 0.06);
+  for (const [i, rate] of [1, 1.26, 1.5, 2].entries())
+    window.setTimeout(() => activeFoley()?.play('treasure', 0.56, 0, rate), i * 80);
 }
 export function voicePreview(index: number) {
   speak('hero' + index + '-0');
@@ -496,6 +508,24 @@ function relicFanfare({ finders, twist }: NonNullable<Snapshot['relic']>) {
     activeFoley()?.play('treasure', gain, 0, rate);
   subtitle(finders.map((f) => f.name).join(' and ') + ' found ' + twists[twist].name, 5, true);
 }
+/** Sound the player's own steps between screens and the changes that the server accepts or refuses. */
+function menuSounds() {
+  effect(() => {
+    const step = moved.value;
+    if (step) activeFoley()?.play(step.cue);
+  });
+  effect(() => {
+    const cue = settled.value && settledCue(settled.value);
+    if (cue) activeFoley()?.play(cue);
+  });
+  let heard = 0;
+  effect(() => {
+    const last = notices.value.at(-1);
+    if (!last || last.id <= heard) return;
+    heard = last.id;
+    if (last.bad && page.peek() !== 'play') activeFoley()?.play('deny');
+  });
+}
 export function setupAudio() {
   const session = new Listener();
   let core: 'none' | 'ground' | 'hand' = 'none';
@@ -516,11 +546,24 @@ export function setupAudio() {
   document.addEventListener(
     'click',
     (e) => {
-      if (e.target instanceof Element && e.target.closest('button:not(:disabled)'))
-        activeFoley()?.play('click');
+      const control =
+        e.target instanceof Element && e.target.closest('button:not(:disabled),[role="option"]');
+      if (!control) return;
+      // Read the control now, because its own handler may remove it. A press that changes the screen
+      // is heard as that step instead.
+      const cue = pressCue(control),
+        before = moved.peek();
+      setTimeout(() => {
+        if (moved.peek() === before) activeFoley()?.play(cue);
+      });
     },
     true,
   );
+  document.addEventListener('change', (e) => {
+    if (e.target instanceof Element && e.target.matches('select,input[type="checkbox"],input[type="radio"]'))
+      activeFoley()?.play('select');
+  });
+  menuSounds();
   document.addEventListener('visibilitychange', () => {
     player?.refresh();
     if (document.hidden) player?.silence();

@@ -60,7 +60,31 @@ In the Open World, your mount’s [stride](../apps/client/render/actors/mountStr
 3. [impact.ts](../packages/content/impact.ts) decodes contact details supplied by the simulation. [combatMix.ts](../apps/client/play/combatMix.ts) selects flesh, wood, armour or shield sounds, then adds accents for weak points, critical hits, interrupts and breaks. A confirmed death gets a separate fall or boss collapse. A miss produces no damage cue.
 4. Per snapshot, the mixer selects one personal hit, one nearby world hit, one death, one cast and one explosion. This keeps pellets and chains from stacking dozens of copies. Personal weapon and spell hits remain audible at range. Pet, tower and allied impacts stay spatial. The listener tracks effect IDs and establishes a fresh baseline on rejoin.
 
-[recordedBank.ts](../apps/client/play/recordedBank.ts) downloads 320 layered recordings after the first key press or pointer press, six at a time. Weapons, contacts and general cues decode as they arrive. The 30 ability casts and the reports of the 24 defenses stay compressed until first used. Repeated sounds rotate through their takes. If a sound is needed before its file arrives, the game synthesizes the older generated version. If a file fails to download, [weaponBank.worker.ts](../apps/client/play/weaponBank.worker.ts) prepares all 52 generated effects in the background. [defenseSound.ts](../apps/client/play/defenseSound.ts) plays each defense from where it stands. It keeps the loudest of each kind, at most three kinds per update, and rests a kind for four ticks. [weaponAudio.ts](../apps/client/play/weaponAudio.ts) varies pitch slightly and schedules each source with gain, stereo pan and a room send. New distant sounds stop entering the mix at seven active combat sources, textures at 14, contacts at 20 and trigger sounds at 24. General effects have a separate budget.
+[recordedBank.ts](../apps/client/play/recordedBank.ts) downloads 353 layered recordings after the first key press or pointer press, six at a time. Weapons, contacts and general cues decode as they arrive. The 30 ability casts and the reports of the 24 defenses stay compressed until first used. Repeated sounds rotate through their takes. If a sound is needed before its file arrives, the game synthesizes the older generated version. If a file fails to download, [weaponBank.worker.ts](../apps/client/play/weaponBank.worker.ts) prepares all 52 generated effects in the background. [defenseSound.ts](../apps/client/play/defenseSound.ts) plays each defense from where it stands. It keeps the loudest of each kind, at most three kinds per update, and rests a kind for four ticks. [weaponAudio.ts](../apps/client/play/weaponAudio.ts) varies pitch slightly and schedules each source with gain, stereo pan and a room send. New distant sounds stop entering the mix at seven active combat sources, textures at 14, contacts at 20 and trigger sounds at 24. General effects have a separate budget.
+
+## Menu sounds
+
+[menuSound.ts](../apps/client/play/menuSound.ts) chooses a sound for each step in the menus.
+
+| What you do                                                          | What you hear               |
+| -------------------------------------------------------------------- | --------------------------- |
+| Open another screen                                                  | A page turning              |
+| Go back, close or cancel                                             | A book put down softly      |
+| Switch a tab, a choice, a list or a checkbox                         | A small wooden tick         |
+| Equip gear, a skill, a companion or a loadout                        | Leather, then a buckle      |
+| Take something off or put it in the vault                            | Cloth and leather           |
+| Fit a rune or a defense core                                         | A click and a ring of glass |
+| Favorite, lock, pin or track                                         | A small latch               |
+| Save a name, deck, look, rule or loadout                             | A heavy book closing        |
+| Buy, sell, bid or list                                               | Coins                       |
+| Claim a challenge                                                    | Coins and two rising bells  |
+| Upgrade or reforge gear, craft a rune, reroll a core, restore a room | Two strikes on metal        |
+| Learn skills, fuse, hatch, evolve, enchant or ascend, or open a core | Three rising bells          |
+| Salvage gear, extract a power or break cores                         | Metal giving way            |
+| Do something the game refuses                                        | Two dull knocks             |
+| Press any other button                                               | The ordinary click          |
+
+A press sounds at once. The sound of a change waits until the server accepts it, so a failed purchase never sounds like a successful one. Vesper's seals, prestige and mission events keep their own sounds. Add a `data-sound` attribute of `back` or `select` to a button whose role cannot be read from its markup. A new profile action needs an entry in `menuSound.ts` or the type check fails.
 
 ## Places
 
@@ -106,7 +130,7 @@ The greetings for Vaelor, Pippa Moss and Mira Goldleaf and the first two Rugged 
 
 Listen to all of a speaker’s lines together before accepting a new recording. Compare the greeting with both replies, or the hero preview with every call. Check for changes in accent, vocal tone and microphone distance even within a single take. After review, update that speaker’s `sha256` in [voices.json](../assets/voices.json) with the digest of the published MP3 bytes concatenated in cue order. The [audio test](../tests/client.audio.test.ts) flags changed or swapped files. Listening is still needed to judge a new performance.
 
-[effects.ts](../scripts/effects.ts) builds the recorded effects from the recipes for [combat](../scripts/effectRecipes.ts) and for [defenses and scenery](../scripts/sceneRecipes.ts). Each recipe layers an attack, a body, the material and a tail. The [offline mixer](../scripts/effectMixer.ts) finds the onset of each source and matches the finished clip to the loudness of the generated effect named in `like`, or to a level in decibels, so the gains in the combat mix keep their meaning. Use `lift` to move a sound against that level. Run the script without `--export` to check the published files. Only add sources whose author released them as CC0, and record the pack in `effects.json` first.
+[effects.ts](../scripts/effects.ts) builds the recorded effects from the recipes for [combat](../scripts/effectRecipes.ts), [defenses and scenery](../scripts/sceneRecipes.ts) and [menus](../scripts/menuRecipes.ts). Each recipe layers an attack, a body, the material and a tail. The [offline mixer](../scripts/effectMixer.ts) finds the onset of each source and matches the finished clip to the loudness of the generated effect named in `like`, or to a level in decibels, so the gains in the combat mix keep their meaning. Use `lift` to move a sound against that level. Exporting named sounds only needs the packs they use. Run the script without `--export` to check the published files. Only add sources whose author released them as CC0, and record the pack in `effects.json` first.
 
 [places.ts](../scripts/places.ts) builds the places from [placeRecipes.ts](../scripts/placeRecipes.ts). It levels each long recording, adds them together, overlaps the end of the loop with its opening and sets the result to -24 LUFS. Distant sounds are cut from the same recordings, made duller and given echoes.
 
