@@ -459,7 +459,10 @@ void test('community panels in two browsers against PostgreSQL', options, async 
     await press(p, /Target Weapon drops/);
     await settle(p);
     assert.equal((await check()).target, 0);
-    await p.getByLabel('Codex category').selectOption('Uniques');
+    await p
+      .getByRole('group', { name: 'Codex category' })
+      .getByRole('button', { name: 'Uniques · ' })
+      .click();
     await p.getByLabel('Search names, sources or maps').fill('Shardspitter');
     await press(p, 'Preview model');
     await screenshot(p, 'unique');
@@ -467,7 +470,10 @@ void test('community panels in two browsers against PostgreSQL', options, async 
     await p.getByRole('heading', { name: 'World map' }).waitFor();
     await p.getByRole('heading', { name: 'Lantern Quarry' }).waitFor();
     await open('codex', 'Codex');
-    await p.getByLabel('Codex category').selectOption('Recipes');
+    await p
+      .getByRole('group', { name: 'Codex category' })
+      .getByRole('button', { name: 'Recipes · ' })
+      .click();
     await press(p, /Masterwork/);
     await p.evaluate('globalThis.meetResident(1)');
     await press(p, 'Open Blacksmith');

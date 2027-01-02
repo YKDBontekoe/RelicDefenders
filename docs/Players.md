@@ -39,7 +39,7 @@ The card includes bonuses from equipped gear. A mortar cannot fire within 3.8 me
 
 ### Watch a defense in action
 
-Open **Codex** to see a **NEW** badge beside discoveries made since you first played on this browser. Select an entry to clear its badge. Both realms share this list.
+Open **Codex** to see a **NEW** badge beside discoveries made since you first played on this browser. Select an entry to clear its badge. Both realms share this list. The icons above the search filter the collection by category. Dark pictures are entries you have yet to discover.
 
 To inspect a tower, filter by **Defenses** and choose a defense. If you haven't discovered it yet, select **Preview model**. Drag to rotate and use the selector below the model to try any of its 14 upgrade variants. A preview costs no mana and leaves your collection unchanged.
 

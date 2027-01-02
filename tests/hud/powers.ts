@@ -46,7 +46,10 @@ export async function checkPowers({ page, mobile, shot }: HudControls) {
 
   owner.collection = ['Uniques-' + BossId.ChainSovereign];
   await page.evaluate((data) => window.hudChecks.show('codex', data), scene);
-  await page.getByLabel('Codex category', { exact: true }).selectOption('Uniques');
+  await page
+    .getByRole('group', { name: 'Codex category' })
+    .getByRole('button', { name: 'Uniques · ' })
+    .click();
   await page.locator('.buildItem').filter({ hasText: uniques[BossId.ChainSovereign].name }).click();
   await page.locator('.powerInfo').getByText(powers[BossId.ChainSovereign].name).first().waitFor();
   await shot('power-codex');

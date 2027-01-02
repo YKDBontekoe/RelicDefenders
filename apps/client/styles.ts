@@ -9,6 +9,7 @@ import './ui/community.css';
 import './ui/party.css';
 import './ui/builds.css';
 import './ui/journal.css';
+import './ui/openScreen.css';
 import './ui/rankings.css';
 import './ui/cores.css';
 import './ui/playtime.css';

@@ -63,7 +63,10 @@ export async function checkTechniques({ page, shot, width, mobile }: HudControls
 
   owner.collection = ['Weapons-' + WeaponId.Hammer];
   await page.evaluate((scene) => window.hudChecks.show('codex', scene), { owner, ...scene(3400) });
-  await page.getByLabel('Codex category', { exact: true }).selectOption('Weapons');
+  await page
+    .getByRole('group', { name: 'Codex category' })
+    .getByRole('button', { name: 'Weapons · ' })
+    .click();
   await page.locator('.buildItem').filter({ hasText: 'Hammer' }).click();
   await page.locator('.moveInfo').getByText('Hammer throw').waitFor();
   await shot('move-codex');

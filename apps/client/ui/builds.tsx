@@ -27,6 +27,7 @@ import { DragPreview, useGearDrag } from './builds/gearDrag';
 import { Equipped } from './builds/equipment';
 import { HeroStats, Comparison } from './builds/stats';
 import './builds.css';
+import './openScreen.css';
 
 export { Runes, Pets } from './buildsCompanions';
 export { Skills } from './buildsSkills';
@@ -151,7 +152,7 @@ function Inspector({
               </small>
               <Favourite item={g} />
             </div>
-            <GearDetails g={g} />
+            <GearDetails g={g} large />
             {g.set >= 0 && (
               <details>
                 <summary>Set effects</summary>
@@ -260,7 +261,7 @@ export function Inventory() {
       title="Inventory"
       panes={['Storage', 'Inspect gear']}
       gallery
-      class="buildScreen"
+      class="buildScreen openScreen"
       tools={<InventoryTools />}
     >
       <Panel class={browsing ? 'buildRail gearStorage' : 'buildRail'}>

@@ -1,3 +1,4 @@
+import { runeColor } from './runeColor';
 import { SlotId } from '../../../packages/progression/catalog';
 import { ElementId } from '../../../packages/content/ids';
 import { visitService } from '../play/visits';
@@ -222,10 +223,6 @@ function RuneStudy({ r, p }: { r: Rune; p: Profile }) {
     </div>
   );
 }
-const runeColor = (kind: number) =>
-  runeTypes[kind].element
-    ? elements[runeTypes[kind].element].color
-    : ['#e8c67d', '#b799e7', '#82ede2'][kind % 3];
 export function Runes() {
   const p = me(),
     entry = useSource();
