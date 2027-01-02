@@ -1,5 +1,6 @@
 @import './builds/layout.css';
 @import './builds/inventory.css';
+@import './builds/compare.css';
 
 @media (pointer: fine) and (min-width: 900px) and (min-height: 641px) {
   .buildScreen:has(.galleryStage) {

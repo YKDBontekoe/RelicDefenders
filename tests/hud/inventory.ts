@@ -7,6 +7,40 @@ import { checkGearDrag } from './gearDrag';
 import { raidHud } from './fixture';
 import { victoryFixture } from './resultFixture';
 
+/** Mouse and keyboard open the card, a press closes it and touch never shows it. */
+async function checkGearHover({ page, mobile, shot, press, button }: HudControls) {
+  const tile = page.locator('.bagSlot[data-compare]').first();
+  const card = page.locator('.compareCard');
+  if (!mobile) {
+    await tile.hover();
+    await card.waitFor();
+    assert.match(await card.innerText(), /Worn · [\s\S]+This item/);
+    assert.equal(await tile.getAttribute('title'), null, 'A second tooltip would cover the card.');
+    const box = (await card.boundingBox())!;
+    const list = (await page.locator('.bagGrid').boundingBox())!;
+    assert.ok(box.x >= list.x + list.width, 'The card must leave the other tiles visible.');
+    assert.ok(box.y >= 0 && box.y + box.height <= 720, 'The card must fit the window.');
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('.gameTip').count(), 0);
+    await shot('inventory-hover');
+    await page.mouse.move(640, 90);
+    await card.waitFor({ state: 'detached' });
+    await page.getByLabel('Storage', { exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await card.waitFor();
+    await page.keyboard.press('Shift+Tab');
+    await card.waitFor({ state: 'detached' });
+    await tile.hover();
+    await card.waitFor();
+  }
+  await press(tile);
+  await page.locator('.gearChanges').waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await card.count(), 0);
+  await shot('inventory-changes');
+  if (await button('Storage').isVisible()) await press(button('Storage'));
+}
+
 export async function checkInventory(controls: HudControls) {
   await checkGearDrag(controls);
   const { page, width, mobile, shot, press, button } = controls;
@@ -22,6 +56,7 @@ export async function checkInventory(controls: HudControls) {
   owner.items.push({ ...items[0], id: ctx.uuid(), sourceDrop: undefined, name: 'Trade delivery' });
   const inventory = () => page.evaluate((scene) => window.hudChecks.show('inventory', scene), data);
   await inventory();
+  await checkGearHover(controls);
   assert.ok(
     await button('Settings').evaluate((node) => node.getBoundingClientRect().right <= innerWidth),
     'Inventory must leave room for Settings beside Defense cores and Train',

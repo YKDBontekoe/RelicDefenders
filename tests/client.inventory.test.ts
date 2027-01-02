@@ -11,7 +11,8 @@ import {
   salvageYield,
   type Gear,
 } from '../packages/progression';
-import { compareGear } from '../apps/client/play/pickups';
+import { compareGear, compareTarget } from '../apps/client/play/pickups';
+import { verdict } from '../apps/client/ui/builds/verdict';
 import { inventoryFilters, inventoryKey, storageWarning, visibleGear } from '../apps/client/ui/builds/filter';
 import { fixture, reward, drop } from './progress.fixture';
 
@@ -113,6 +114,35 @@ void test('deck comparison can target either hand without changing equipment', (
   }
   assert.equal(compareGear(p, { id: h.id, weapon: 0 }, gear, 2), undefined);
   assert.deepEqual(p, before);
+});
+
+void test('the comparison picks an empty position before the lowest-level item and shows both totals', () => {
+  const { p, h } = fixture();
+  const ring = { ...p.items[0], slot: 8, weapon: -1, affixes: [], effects: [], sockets: [] };
+  const gold = { ...ring, id: 'gold', level: 40 };
+  const iron = { ...ring, id: 'iron', level: 12 };
+  const found = { ...ring, id: 'found', level: 30 };
+  p.items.push(gold, iron, found);
+  h.gear[8] = gold.id;
+  assert.equal(compareTarget(p, h, found)?.slot, 9);
+  h.gear[9] = iron.id;
+  assert.equal(compareTarget(p, h, found)?.worn?.id, iron.id);
+  const view = compareGear(p, { id: h.id, weapon: 0 }, found, -1)!;
+  assert.ok(view.changes.length > 0);
+  for (const { value, before, after } of view.changes) {
+    assert.ok(value > 0);
+    assert.ok(Math.abs(after - before - value) < 0.01);
+  }
+});
+
+void test('only a change without any loss is called an upgrade', () => {
+  const up = { value: 4 },
+    down = { value: -2 };
+  assert.equal(verdict([up, up], false, false).title, 'Upgrade');
+  assert.equal(verdict([up, down], false, false).title, 'Trade-off');
+  assert.equal(verdict([up], false, true).title, 'Trade-off');
+  assert.equal(verdict([down], false, false).title, 'Weaker');
+  assert.equal(verdict([], false, false).title, 'No difference');
 });
 
 void test('salvage total matches single-item yields including starter gear', () => {

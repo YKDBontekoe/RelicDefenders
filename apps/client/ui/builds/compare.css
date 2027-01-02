@@ -1,0 +1,131 @@
+/* The comparison of an item with the one the hero wears: a card beside the bag, and the same facts
+   under the selected item. */
+.compareCard {
+  position: fixed;
+  inset: auto;
+  width: min(25rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 1.1rem 1.2rem 1.15rem;
+  border: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--paper);
+  border-radius: 1rem;
+  background:
+    radial-gradient(75% 11rem at 78% 0, color-mix(in srgb, var(--grade) 30%, transparent), transparent),
+    linear-gradient(160deg, #1b2b40, #0a1422 62%);
+  box-shadow:
+    inset 0 0 0 1px #e5bf8447,
+    inset 0 1px 0 #ffe1a02e,
+    0 18px 50px #01040dc9;
+  animation: appear 0.16s var(--ease);
+}
+.compareCard:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.compareSides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.4rem minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.compareSides > svg {
+  margin-top: 1.65rem;
+  color: var(--brass);
+}
+.compareSide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.1rem;
+}
+.compareSide > .itemart,
+.compareSide > .art {
+  width: 4.7rem;
+  margin-bottom: 0.45rem;
+  border-radius: 0.9rem;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--grade) 65%, transparent),
+    0 0 1.3rem color-mix(in srgb, var(--grade) 34%, transparent);
+}
+.compareSide:first-child > .itemart,
+.compareSide:first-child > .art {
+  filter: brightness(0.82);
+}
+.compareSide > b {
+  color: var(--grade);
+  font-weight: 620;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+.compareSide > small {
+  font-size: 0.8rem;
+}
+.compareVerdict {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.9rem;
+}
+.compareVerdict > b {
+  margin-right: auto;
+  font: 560 1.5rem/1.15 var(--serif);
+}
+.compareVerdict[data-verdict='Upgrade'] > b {
+  color: var(--arc);
+}
+.compareVerdict[data-verdict='Weaker'] > b {
+  color: var(--ember);
+}
+.compareVerdict[data-verdict='Trade-off'] > b {
+  color: var(--gold);
+}
+.compareVerdict > span {
+  font-size: 0.9rem;
+  font-weight: 620;
+}
+.compareRows {
+  display: grid;
+  gap: 2px;
+}
+.compareRows > div {
+  --tone: #ff8c77;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 4.3rem;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.3rem;
+  background: linear-gradient(90deg, transparent 30%, color-mix(in srgb, var(--tone) 17%, transparent));
+}
+.compareRows > [data-better='true'] {
+  --tone: #82eddd;
+}
+.compareRows b {
+  color: var(--tone);
+  text-align: right;
+}
+.compareRows small {
+  white-space: nowrap;
+}
+.compareExtras {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.92rem;
+}
+.compareExtras:empty {
+  display: none;
+}
+.gearChanges {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+@media (hover: hover) {
+  .bagSlot[data-compare]:hover:not([aria-pressed='true']) {
+    outline: 1px solid #ffe1a0a6;
+    outline-offset: 1px;
+  }
+}

@@ -405,8 +405,11 @@ export function GearDetails({
   p = me(),
   compact = false,
   large = false,
+  children,
 }: {
   g: Gear;
+  /** Shown under the name. The inspector puts its comparison here. */
+  children?: ComponentChildren;
   p?: Profile;
   compact?: boolean;
   large?: boolean;
@@ -427,7 +430,8 @@ export function GearDetails({
           </small>
         </div>
       </div>
-      {g.location !== 'equipped' && possibleUpgrade(p, g) && (
+      {children}
+      {!large && g.location !== 'equipped' && possibleUpgrade(p, g) && (
         <small class="upgradeBadge">↑ Possible upgrade</small>
       )}
       {g.discovery && <strong class="aqua">{g.discovery}</strong>}
