@@ -222,6 +222,17 @@ export function residentLine(index: number, cue: number) {
 export function sealSound(cue: 'seal' | 'crack' | 'reveal', outcome = 0) {
   activeFoley()?.play(cue, 0.79, 0, cue === 'reveal' ? 0.61 + outcome * 0.112 : 1);
 }
+/** One chime per find on the mission report, higher for rarer gear. The last one rings out as a chord. */
+export function lootSound(tier = 2, last = false) {
+  const foley = activeFoley();
+  if (!last) {
+    foley?.play('treasure', 0.42, 0, 0.84 + tier * 0.09);
+    return;
+  }
+  foley?.play('reveal', 0.7, 0, 0.72 + tier * 0.06);
+  for (const [i, rate] of [1, 1.26, 1.5, 2].entries())
+    window.setTimeout(() => activeFoley()?.play('treasure', 0.56, 0, rate), i * 80);
+}
 export function voicePreview(index: number) {
   speak('hero' + index + '-0');
 }
