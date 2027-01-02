@@ -1,1 +1,1 @@
-Point at gear in your bag to see it beside what you wear, with every bonus you gain or lose. On a phone, select the item to see the same changes.
+A green arrow on gear now means a real upgrade for your hero: nothing gets worse. Point at the item, or select it on a phone, to see every bonus you gain or lose.

@@ -84,6 +84,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* An open comparison needs the height. Next and the wheel still change the item. */
+.pickup:has(.compareDrop[aria-expanded='true']) .reachList {
+  display: none;
+}
 .flip .pickup {
   right: auto;
   left: var(--space);

@@ -22,7 +22,7 @@ import { compareGear } from '../../play/pickups';
 import { Art } from '../art';
 import { ItemArt } from '../common';
 import { equipmentIcon } from '../equipmentArt';
-import { verdict } from './verdict';
+import { viewVerdict } from './verdict';
 
 type View = NonNullable<ReturnType<typeof compareGear>>;
 type Extra = { text: string; gain: boolean };
@@ -58,13 +58,7 @@ function extras(p: Profile, h: Hero, { gear, worn, slot }: View): Extra[] {
 }
 
 function Verdict({ view }: { view: View }) {
-  const { gear, worn, changes } = view;
-  const swapped = gear.unique !== worn?.unique;
-  const { better, worse, title } = verdict(
-    changes,
-    swapped && gear.unique >= 0,
-    swapped && (worn?.unique ?? -1) >= 0,
-  );
+  const { better, worse, title } = viewVerdict(view);
   return (
     <div class="compareVerdict" data-verdict={title}>
       <b>{title}</b>

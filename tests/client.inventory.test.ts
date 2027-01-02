@@ -12,7 +12,7 @@ import {
   type Gear,
 } from '../packages/progression';
 import { compareGear, compareTarget } from '../apps/client/play/pickups';
-import { verdict } from '../apps/client/ui/builds/verdict';
+import { upgradesHero, verdict } from '../apps/client/ui/builds/verdict';
 import { inventoryFilters, inventoryKey, storageWarning, visibleGear } from '../apps/client/ui/builds/filter';
 import { fixture, reward, drop } from './progress.fixture';
 
@@ -143,6 +143,21 @@ void test('only a change without any loss is called an upgrade', () => {
   assert.equal(verdict([up], false, true).title, 'Trade-off');
   assert.equal(verdict([down], false, false).title, 'Weaker');
   assert.equal(verdict([], false, false).title, 'No difference');
+});
+
+void test('an arrow marks an item only when nothing gets worse for that hero', () => {
+  const { p, h } = fixture();
+  const plain = { ...p.items[0], slot: 2, weapon: -1, affixes: [], effects: [], sockets: [], level: 20 };
+  const regen = { stat: 'regen' as const, value: 5, min: 1, max: 9, locked: false, masterwork: 0 };
+  const worn = { ...plain, id: 'worn', affixes: [regen] };
+  const better = { ...worn, id: 'better', level: 40 };
+  const tradeOff = { ...plain, id: 'trade-off', tier: 6, level: 40 };
+  p.items.push(worn, better, tradeOff);
+  h.gear[2] = worn.id;
+  assert.ok(upgradesHero(p, h, better));
+  assert.ok(!upgradesHero(p, h, tradeOff), 'Higher rarity and level still lose the regeneration.');
+  assert.ok(!upgradesHero(p, h, worn));
+  assert.ok(!upgradesHero(p, h, { ...better, id: 'theirs', sockets: ['unknown rune'] }));
 });
 
 void test('salvage total matches single-item yields including starter gear', () => {

@@ -1,7 +1,6 @@
 import { CompareDrop } from './deckComparison';
 import {
   countStats,
-  possibleUpgrade,
   effects,
   itemStats,
   slots,
@@ -16,6 +15,7 @@ import { type compareGear } from '../play/pickups';
 import { GearPower, PowerName } from './powers';
 import { CurseDetails } from './curseDetails';
 import { ItemArt } from './common';
+import { isUpgrade } from './builds/verdict';
 
 type Preview = NonNullable<ReturnType<typeof compareGear>>;
 const amount = (stat: Stat, n: number) => Math.round(n * 100) / 100 + (countStats.has(stat) ? '' : '%');
@@ -75,9 +75,7 @@ export function EquipmentSummary({
               <h3>{gear.name}</h3>
             </>
           )}
-          {worn?.id !== gear.id && possibleUpgrade(profile, gear) && (
-            <small class="leaf">↑ {report ? 'Possible deck upgrade' : 'Possible upgrade'}</small>
-          )}
+          {worn?.id !== gear.id && isUpgrade(view) && <small class="leaf">↑ Upgrade</small>}
           {gear.discovery && <small class="aqua">{gear.discovery}</small>}
         </div>
       </div>

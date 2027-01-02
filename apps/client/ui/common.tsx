@@ -16,6 +16,7 @@ import { cancelKey } from '../settings';
 import { ChevronLeft, ChevronRight, Coins, LockKeyhole, Settings, Star, Users, X } from 'lucide-preact';
 import { currencies, CurrencyMark, RarityMark } from './insignia';
 import { equipmentIcon } from './equipmentArt';
+import { upgradesHero } from './builds/verdict';
 import { abilities, classes, defenses, elements, pets, weapons } from '../../../packages/content';
 import {
   affixText,
@@ -24,7 +25,6 @@ import {
   currencyNames,
   effects,
   formatStats,
-  possibleUpgrade,
   quality,
   regions,
   rollQuality,
@@ -416,6 +416,7 @@ export function GearDetails({
 }) {
   const t = tiers[g.tier],
     e = elements[g.element];
+  const hero = selectedHero(p);
   return (
     <div class={large ? 'gearDetails large' : 'gearDetails'} style={{ '--grade': t.color }}>
       <div class="row">
@@ -431,8 +432,8 @@ export function GearDetails({
         </div>
       </div>
       {children}
-      {!large && g.location !== 'equipped' && possibleUpgrade(p, g) && (
-        <small class="upgradeBadge">↑ Possible upgrade</small>
+      {!large && hero && upgradesHero(p, hero, g) && (
+        <small class="upgradeBadge">↑ Upgrade for {hero.name}</small>
       )}
       {g.discovery && <strong class="aqua">{g.discovery}</strong>}
       <div class="row">
