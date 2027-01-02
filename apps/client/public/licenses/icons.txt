@@ -1,0 +1,39 @@
+Icon symbols
+
+The ability, pet, defense, weapon move and boss power icons use symbols from
+https://game-icons.net under the Creative Commons Attribution 3.0 license,
+https://creativecommons.org/licenses/by/3.0/
+
+The symbols were cropped, recolored, lightly embossed and placed on a dark tile.
+
+Icons made by Lorc, https://lorcblog.blogspot.com
+  anvil-impact, auto-repair, beast-eye, bloody-sword, bottled-bolt,
+  bubbling-bowl, bullets, burning-meteor, cannon, concentration-orb,
+  crested-helmet, crown-of-thorns, crystal-growth, crystal-shine,
+  crystal-wand, dragon-head, dread-skull, eagle-emblem, earth-crack, eclipse,
+  electric-whip, fire-shield, fox-head, gears, harpoon-chain, haunting,
+  hunting-horn, implosion, land-mine, lantern-flame, laser-precision,
+  lightning-branches, lightning-storm, missile-swarm, owl, pierced-body,
+  poison-gas, reaper-scythe, rocket, scarab-beetle, scarecrow, scythe,
+  sentry-gun, shield-echoes, small-fire, snowflake-1, snowing, spiked-fence,
+  spinning-blades, stone-tower, striking-arrows, tesla-coil, thorny-vine,
+  thrown-knife, triorb, volcano, vortex, wave-crest, winged-sword, wingfoot,
+  wolf-head, wolf-trap
+
+Icons made by Delapouite, https://delapouite.com
+  beam-satellite, broken-wall, delivery-drone, dungeon-gate, finch,
+  flamethrower, golem-head, health-potion, jump-across, lynx-head, manta-ray,
+  mimic-chest, mortar, prism, shield-bash, slime, stalactites, thor-hammer,
+  time-dynamite, vertical-banner
+
+Icons made by Skoll
+  ballista, breaking-chain, bullseye, raise-skeleton
+
+Icons made by Caro Asercion
+  deer, deer-head, round-potion
+
+Icons made by DarkZaitzev, https://darkzaitzev.deviantart.com
+  hooded-assassin, smoke-bomb
+
+Icons made by HeavenlyDog, http://www.gnomosygoblins.blogspot.com
+  defensive-wall

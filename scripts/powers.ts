@@ -1,4 +1,4 @@
-/** Bake the boss power drawings into the atlas used on items, the battle display and the Codex. */
+/** Bake the boss power symbols into the atlas used on items, the battle display and the Codex. */
 import { bakeIcons } from './iconShapes';
 import { powerIcons } from './powerArt';
 

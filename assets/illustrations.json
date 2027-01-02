@@ -11,22 +11,22 @@
   },
   "apps/client/public/art/abilities.webp": {
     "generator": "Relic Defenders project with Claude Code, scripts/abilities.ts",
-    "source": "Original vector drawings in scripts/abilityArt.ts",
+    "source": "Symbols chosen in scripts/abilityArt.ts from assets/symbols.json, adapted from Game-icons.net artists under CC BY 3.0",
     "export": "npm run assets:abilities, 5 × 6 cells at 192 px, WebP quality 90"
   },
   "apps/client/public/art/techniques.webp": {
     "generator": "Relic Defenders project with Claude Code, scripts/techniques.ts",
-    "source": "Original vector drawings in scripts/techniqueArt.ts",
+    "source": "Symbols chosen in scripts/techniqueArt.ts from assets/symbols.json, adapted from Game-icons.net artists under CC BY 3.0",
     "export": "npm run assets:techniques, 5 × 3 cells at 192 px, WebP quality 90"
   },
   "apps/client/public/art/powers.webp": {
     "generator": "Relic Defenders project with Claude Code, scripts/powers.ts",
-    "source": "Original vector drawings in scripts/powerArt.ts",
+    "source": "Symbols chosen in scripts/powerArt.ts from assets/symbols.json, adapted from Game-icons.net artists under CC BY 3.0",
     "export": "npm run assets:powers, 5 × 2 cells at 192 px, WebP quality 90"
   },
   "apps/client/public/art/defenses.webp": {
     "generator": "Relic Defenders project with Claude Code, scripts/defenses.ts",
-    "source": "Original vector drawings in scripts/defenseArt.ts",
+    "source": "Symbols chosen in scripts/defenseArt.ts from assets/symbols.json, adapted from Game-icons.net artists under CC BY 3.0",
     "export": "npm run assets:defenses, 4 × 6 cells at 192 px, WebP quality 90"
   },
   "assets/concepts/equipment.webp": {
@@ -61,7 +61,7 @@
   },
   "apps/client/public/art/pets.webp": {
     "generator": "Relic Defenders project with Claude Code, scripts/pets.ts",
-    "source": "Original vector drawings in scripts/petArt.ts",
+    "source": "Symbols chosen in scripts/petArt.ts from assets/symbols.json, adapted from Game-icons.net artists under CC BY 3.0",
     "export": "npm run assets:pets, 5 × 3 cells at 192 px, WebP quality 90"
   },
   "apps/client/public/art/lands.webp": {

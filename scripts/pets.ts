@@ -1,4 +1,4 @@
-/** Bake the pet drawings into the atlas used by the hotbar, companions and Codex. */
+/** Bake the pet symbols into the atlas used by the hotbar, companions and Codex. */
 import { petIcons } from './petArt';
 import { bakeIcons } from './iconShapes';
 
