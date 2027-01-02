@@ -61,6 +61,7 @@ export function selection(args) {
     'play',
     'graphics',
     'mobile',
+    'opening',
     'controller',
     'collection',
     'journey',

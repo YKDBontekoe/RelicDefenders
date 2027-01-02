@@ -150,6 +150,8 @@ export type View = Quality &
         /** Transition smoothing 0..1. 0 snaps. */
         smoothing?: number;
         fixed?: boolean;
+        /** Progress 0..1 of the opening sweep over the battlefield. Omit once the hero has control. */
+        arrival?: number;
         aiming?: boolean;
         /** Track the rendered opponent from the offset shoulder camera. */
         focusEnemy?: number;

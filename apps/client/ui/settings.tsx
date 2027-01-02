@@ -235,7 +235,10 @@ function CameraPreferences() {
         </select>
       </label>
       <Range name="Camera smoothing" id="smoothing" from={0} to={1} step={0.05} factor={100} />
-      <Toggle name="Fixed camera" id="fixed" />
+      <div class="prefPair">
+        <Toggle name="Fixed camera" id="fixed" />
+        <Toggle name="Mission opening" id="missionOpening" />
+      </div>
       <h3>Aiming</h3>
       <Range name="Horizontal sensitivity" id="sensitivity" from={0.05} to={3} step={0.05} factor={100} />
       <Range name="Vertical sensitivity" id="vertical" from={0.05} to={3} step={0.05} factor={100} />

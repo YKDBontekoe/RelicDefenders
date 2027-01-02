@@ -25,6 +25,7 @@ import { ImpactRoll, steady } from './combat-feedback';
 import { HitStop } from './heavyHit';
 import { SpeedLens } from './speedLens';
 import { Showcase } from './showcase';
+import { glide, planSweep, sweepPose, type Sweep } from './arrival';
 import {
   type V,
   unit,
@@ -253,6 +254,9 @@ export class Director implements CameraFrame {
   dialogueBlend = 0;
   dialogueDepth = 0;
   entrance?: { id: number; height: number; radius: number; distance: number };
+  /** The opening sweep is flying this camera down to the hero. */
+  arriving = false;
+  private sweep?: { key: string; path?: Sweep };
   private shotId = -1;
   private shotOffset = 0;
   private shotTime = 0;
@@ -298,7 +302,7 @@ export class Director implements CameraFrame {
   /** Does a floating object actually cross the line from this shoulder
    * camera to the player? Leave objectives ahead of the hero visible. */
   obscuresHero(center: V, radius: number) {
-    if (this.view?.mode !== 'mission' || this.view.overhead || this.entrance) return false;
+    if (this.view?.mode !== 'mission' || this.view.overhead || this.entrance || this.arriving) return false;
     const reach = sub(this.pivot, this.eye);
     const to = sub(center, this.eye);
     const t = dot(to, reach) / max(0.001, dot(reach, reach));
@@ -567,6 +571,7 @@ export class Director implements CameraFrame {
     this.overhead = overhead;
     this.mode = key;
     this.entrance = undefined;
+    this.arriving = false;
     if (instant || view.mode !== 'mission' || !view.snapshot.bossIntro) this.shotId = -1;
     this.localOpacity = 1;
     this.shadowOrigin = [0, 0, 0];
@@ -718,6 +723,7 @@ export class Director implements CameraFrame {
     }
     if (view.watching && player.state === 'dead') return this.watch(view.watching, pYaw, pPitch);
     this.followPlayer(view, player, dt, aspect, instant, at, pYaw, pPitch);
+    if (view.arrival !== undefined) this.arrive(view, at, view.arrival);
   }
   private watch(subject: NonNullable<Mission['watching']>, yaw: number, pitch: number) {
     this.pivot = point(subject);
@@ -843,6 +849,48 @@ export class Director implements CameraFrame {
     this.frameDialogue(view, dt, instant, aspect);
     const roll = this.impactRoll.sample(view, player, this.right, dt) + this.speedLens.lean;
     if (roll) this.impactRoll.bank(roll, this.right, this.up);
+  }
+  /** Start high over the battlefield and glide down to the live shoulder camera. */
+  private arrive(view: Mission, at: V, progress: number) {
+    const end = {
+      pivot: this.pivot,
+      eye: this.eye,
+      yaw: atan2(this.forward[0], this.forward[2]),
+      pitch: Math.asin(this.forward[1]),
+      fov: this.fov,
+    };
+    const key = this.mode + '/' + this.layoutKey;
+    if (this.sweep?.key !== key)
+      this.sweep = {
+        key,
+        path: planSweep(end, this.layout.bounds * (this.layout.indoor ? 0.72 : 0.66), {
+          open: (from, to) => this.passes(from, to, 0.45),
+          sees: (from, to) => this.lineOfSight(toPoint(from), toPoint(to)),
+        }),
+      };
+    const { path } = this.sweep;
+    if (!path) return;
+    const share = glide(progress);
+    const { eye, yaw, pitch, fov, focus } = sweepPose(path, end, share);
+    this.arriving = true;
+    this.eye = eye;
+    this.direction(yaw, pitch);
+    this.fov = fov;
+    this.shadowOrigin = lerp(focus, this.shadowOrigin, share);
+    this.shadowExtent = mix(view.lowEffects ? 26 : 38, this.shadowExtent, share);
+    this.localOpacity = this.foreground(at, 0.546, 1.89, 'self');
+  }
+  /** Whether a lens of this radius can travel between two points on the field. */
+  private passes(from: V, to: V, radius: number) {
+    const way = sub(to, from),
+      length = hypot(...way);
+    if (length < EPS) return true;
+    const dir = scale(way, 1 / length);
+    // A lens that already touches a wall is inside its padded shape. Test the bare wall as well.
+    return (
+      [radius, 0].every((pad) => (castLevel(from, dir, this.layout, pad)?.time ?? Infinity) > length) &&
+      cameraReach(from, dir, this.layout, 0.8) > length
+    );
   }
   private approachWeight(view: Mission, at: V, pYaw: number, motion: boolean, build: boolean) {
     const snap = view.snapshot;
@@ -1142,7 +1190,8 @@ export class Director implements CameraFrame {
     const body = clamp(radius, 0.42, 1.42);
     const near = clamp((range - body - 0.12) / max(role === 'self' ? 0.484 : 0.66, body * 0.74));
     const smooth = near * near * (3 - 2 * near);
-    if (role === 'self' || role === 'target' || near === 0) return smooth;
+    // From above, nobody stands between a close lens and the hero.
+    if (role === 'self' || role === 'target' || near === 0 || this.arriving) return smooth;
     const depth = dot(d, this.forward);
     const ahead = dot(sub(this.pivot, this.eye), this.forward) - depth;
     if (ahead <= 0.095 || depth < -body) return smooth;
@@ -1217,7 +1266,7 @@ export class Director implements CameraFrame {
   fireAim() {
     const view = this.view;
     const fallback = { yaw: view?.yaw ?? 0, pitch: view?.pitch ?? 0 };
-    if (view?.mode !== 'mission' || view.overhead || view.building) return fallback;
+    if (view?.mode !== 'mission' || view.overhead || view.building || this.arriving) return fallback;
     const me = view.snapshot.players.find((p) => p.id === view.me);
     if (!me) return fallback;
     const origin: V = [me.x, me.y + (me.state === 'down' ? 0.65 : 1.35), me.z],
