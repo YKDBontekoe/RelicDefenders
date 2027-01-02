@@ -19,6 +19,7 @@ import {
 } from '../store';
 import { settings, padActive, placementButtons, listening, type Binding } from '../settings';
 import { gateHeld, navigatePad, readPad, resetNavigation } from './pad';
+import { pickerOpen } from './picker';
 import { visit } from './visits';
 import {
   building,
@@ -113,6 +114,7 @@ export function gamepadFrame(dt: number) {
     return;
   }
 
+  if (pickerOpen()) return navigatePad(pad, cancel, dt);
   if (layer === 'wheel') return wheelFrame(pad);
   if (layer === 'map') return mapControls(pad, dt);
   if (layer !== 'play' && layer !== 'placement' && layer !== 'interval') {

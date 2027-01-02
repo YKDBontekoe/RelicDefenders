@@ -71,7 +71,9 @@ function OrderForm({ order, setOrder }: { order: Order; setOrder: (o: Order) => 
               onChange={(e) => setOrder({ ...order, tier: +e.currentTarget.value })}
             >
               {tiers.slice(0, 7).map((t, i) => (
-                <option value={i}>{t.name}</option>
+                <option value={i} data-tint={t.color}>
+                  {t.name}
+                </option>
               ))}
             </select>
           </label>

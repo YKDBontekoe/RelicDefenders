@@ -336,8 +336,8 @@ function ControllerPreferences() {
       <Range name="Stick dead zone" id="deadzone" from={0.02} to={0.4} step={0.01} factor={100} />
       <Range name="Vibration" id="rumble" />
       <p>
-        Navigate with the left stick or D-pad. Left and right adjust a slider or list. Use the bumpers to move
-        between controls. Confirm with {buttons[0]} or go back with {buttons[1]}.
+        Navigate with the left stick or D-pad. Left and right adjust a slider or list. Press {buttons[0]} to
+        open a list or confirm, and {buttons[1]} to go back. Use the bumpers to move between controls.
       </p>
       <h3>Button assignments</h3>
       <p>

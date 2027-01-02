@@ -21,6 +21,7 @@ import { checkAbilities } from './hud/abilities';
 import { checkTechniques } from './hud/techniques';
 import { checkLevelUps } from './hud/levelUps';
 import { checkPowers } from './hud/powers';
+import { checkPickers } from './hud/pickers';
 import { hudControls } from './hud/controls';
 import { checkEquipment } from './hud/equipment';
 import { chromeOptions, configureDebugGraphics } from './browser.chrome';
@@ -444,6 +445,7 @@ try {
       '--moves': checkTechniques,
       '--levels': checkLevelUps,
       '--powers': checkPowers,
+      '--pickers': checkPickers,
     }).filter(([flag]) => process.argv.includes(flag));
     if (checks.length) {
       const controls = await hudControls(p, out, mobile);
