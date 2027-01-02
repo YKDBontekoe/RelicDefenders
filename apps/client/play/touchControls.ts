@@ -11,6 +11,8 @@ type Handlers = {
   point: (x: number, y: number) => void;
   draw: (step: 'start' | 'move' | 'end' | 'cancel') => void;
   ping: () => void;
+  /** A short, still touch on the scene, in CSS pixels. */
+  tap: (x: number, y: number) => void;
   resize: () => void;
 };
 
@@ -20,8 +22,18 @@ const elements = new Map<number, HTMLElement>();
 // Browsers synthesize clicks only for a primary touch. Track secondary
 // gameplay taps so the other thumb can act without releasing the stick.
 const taps = new Map<number, HTMLButtonElement>();
+const tapMs = 280,
+  tapSlop = 10;
+let glance: { id: number; x: number; y: number; time: number } | undefined;
 let radius = 36;
 let drawing = false;
+/** End the look gesture. True if it was short and still enough to be a tap. */
+function endGlance(e: PointerEvent) {
+  if (glance?.id !== e.pointerId) return false;
+  const quick = e.timeStamp - glance.time < tapMs;
+  glance = undefined;
+  return quick;
+}
 function restore(el: HTMLElement) {
   el.removeAttribute('data-held');
   el.removeAttribute('data-sprint');
@@ -37,6 +49,7 @@ export function resetTouch() {
   touch.clear();
   touchAim.value = false;
   drawing = false;
+  glance = undefined;
 }
 
 export function setupTouch(canvas: HTMLCanvasElement, handlers: Handlers) {
@@ -57,6 +70,8 @@ export function setupTouch(canvas: HTMLCanvasElement, handlers: Handlers) {
   const update = (e: PointerEvent) => {
     const element = elements.get(e.pointerId);
     if (!element) return;
+    if (glance?.id === e.pointerId && Math.hypot(e.clientX - glance.x, e.clientY - glance.y) > tapSlop)
+      glance = undefined;
     const change = touch.move(e.pointerId, e.clientX, e.clientY, radius);
     if (!change) return;
     const { role, dx, dy } = change;
@@ -118,6 +133,7 @@ export function setupTouch(canvas: HTMLCanvasElement, handlers: Handlers) {
       }
       if (!touch.begin(e.pointerId, role, x, y)) return;
       elements.set(e.pointerId, element);
+      if (role === 'look') glance = { id: e.pointerId, x, y, time: e.timeStamp };
       element.setPointerCapture(e.pointerId);
       if (element !== canvas) element.setAttribute('data-held', '');
       if (role === 'map' || role === 'draw') {
@@ -148,6 +164,7 @@ export function setupTouch(canvas: HTMLCanvasElement, handlers: Handlers) {
     elements.delete(e.pointerId);
     restore(element);
     if (role === 'map' && !cancelled) handlers.ping();
+    if (endGlance(e) && !cancelled) handlers.tap(e.clientX, e.clientY);
     if (role === 'draw') {
       drawing = false;
       handlers.draw(cancelled ? 'cancel' : 'end');

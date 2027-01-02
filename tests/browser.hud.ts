@@ -20,6 +20,7 @@ import { checkJourney } from './hud/journey';
 import { checkAbilities } from './hud/abilities';
 import { checkTechniques } from './hud/techniques';
 import { checkLevelUps } from './hud/levelUps';
+import { checkPickup, recordClaims } from './hud/pickup';
 import { checkPowers } from './hud/powers';
 import { hudControls } from './hud/controls';
 import { checkEquipment } from './hud/equipment';
@@ -425,6 +426,7 @@ try {
           return submit.apply(this, args);
         };
       });
+    if (process.argv.includes('--pickup')) await recordClaims(p);
     await p.goto('http://127.0.0.1:5395/');
     await p.waitForFunction(() => window.hudChecks);
     const checks = Object.entries({
@@ -444,6 +446,7 @@ try {
       '--moves': checkTechniques,
       '--levels': checkLevelUps,
       '--powers': checkPowers,
+      '--pickup': checkPickup,
     }).filter(([flag]) => process.argv.includes(flag));
     if (checks.length) {
       const controls = await hudControls(p, out, mobile);

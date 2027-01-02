@@ -55,6 +55,21 @@ export function labelScenes() {
   Object.assign(loot.state.objectives[0], { hp: 1200, hit: 5 });
   loot.info.drops.push({ ...loot.info.drops[1], loot: { ...loot.info.drops[1].loot, id: 'label-pile' } });
 
+  // A boss haul at the hero's feet, laid out as the server spreads it.
+  const reach = structuredClone(heartstone);
+  const finder = stand(reach, { x: 0.8, z: -1, yaw: Math.PI });
+  reach.info.drops = everyTier(reach).map(([, gear], i) => {
+    const far = 0.85 * Math.sqrt(i);
+    const x = finder.x + far * Math.sin(i * 2.4),
+      z = finder.z - 1.6 + far * Math.cos(i * 2.4);
+    return { x, y: groundAt(layout(0), x, z), z, loot: gear };
+  });
+  reach.info.pickupIds = reach.info.drops
+    .filter((d) => Math.hypot(d.x - finder.x, d.z - finder.z) < 3.5)
+    .map((d) => d.loot.id);
+  reach.info.promptKind = 'loot';
+  reach.info.prompt = 'Collect loot';
+
   const gate = structuredClone(heartstone);
   stand(gate, { x: 33, z: 4, yaw: Math.PI / 2 });
   gate.info.drops = [];
@@ -74,7 +89,7 @@ export function labelScenes() {
   const castle = merchantHud().approach;
   clearPrompt(castle);
   stand(castle, { x: 13, z: 2, yaw: Math.PI * 0.55 });
-  return { heartstone, loot, gate, combat, castle };
+  return { heartstone, loot, reach, gate, combat, castle };
 }
 
 export async function captureLabels(p: Page, out: string, mobile: boolean) {
@@ -88,6 +103,8 @@ export async function captureLabels(p: Page, out: string, mobile: boolean) {
   for (const [size, width, height] of sizes as [string, number, number][]) {
     await p.setViewportSize({ width, height });
     for (const [name, scene] of Object.entries(labelScenes())) {
+      // Name a scene to capture it alone, as in LABEL_SCENE=reach.
+      if (process.env.LABEL_SCENE && process.env.LABEL_SCENE !== name) continue;
       for (const map of name === 'heartstone' || name === 'castle' ? [false, true] : [false]) {
         await p.evaluate(([scene, map]) => window.hudChecks.showLabels(scene, map), [scene, map] as const);
         // The second frame includes portraits that arrived after the first.

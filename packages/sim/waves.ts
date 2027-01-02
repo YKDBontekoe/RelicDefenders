@@ -8,7 +8,7 @@ import { clearPrompt } from './cues';
 import { openRifts, reclaimCore, stirHunters } from './cores';
 import { initialMana, resetHeroes, spawnPlayer } from './party';
 import { bodyAt, HZ } from './move';
-import { closeWave, markCarrier, practiceWeapons, settle } from './rewards';
+import { closeWave, markCarrier, practiceWeapons, settle, spread } from './rewards';
 import { spawn } from './spawn';
 import {
   chosenGate,
@@ -279,7 +279,7 @@ function advanceRegion(a: Arena) {
       m.view.mana = Math.max(m.view.mana, initialMana(a, buildOf(m)));
       Object.assign(m.view, bodyAt(spawnPlayer(a, index++)));
       // Re-home remaining personal rolls at the arrival point, preserving their source region.
-      for (const drop of m.data.drops) Object.assign(drop, at(m.view));
+      for (const [i, drop] of m.data.drops.entries()) Object.assign(drop, spread(a, at(m.view), i));
       clearPrompt(m.data);
     }
   a.lastControl = -Infinity;

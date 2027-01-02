@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initPhysics, Mission, type Drop } from '../packages/sim';
 import { at, type Arena } from '../packages/sim/arena';
-import { claim, creditKill, reachableDrop, rollLoot } from '../packages/sim/rewards';
+import { claim, creditKill, reachableDrop, rollLoot, spread } from '../packages/sim/rewards';
 import { interactions } from '../packages/sim/interactions';
 import { originAttack } from '../packages/sim/damage';
 import { spawn } from '../packages/sim/spawn';
@@ -87,6 +87,31 @@ void test('one explicit press collects the selected private item once, including
   } finally {
     chosenLoot.value = undefined;
     game.dispose();
+  }
+});
+
+void test('a haul lands in separate reachable spots on every map and never floats', () => {
+  for (const map of Object.values(RegionId).filter((id) => id !== RegionId.Headquarters)) {
+    const game = new Mission(config({ map }));
+    try {
+      game.join('a', 'Mira', [basicHero()]);
+      const a = (game as unknown as { a: Arena }).a;
+      const m = a.members.get('a')!;
+      const center = at(m.view);
+      const points = Array.from({ length: 12 }, (_, i) => spread(a, center, i));
+      assert.deepEqual(points[0], center);
+      assert.deepEqual(spread(a, center, 12), center);
+      for (const p of points) assert.equal(reachableDrop(a, m, { ...p, loot: rollLoot(a, m) }), true);
+      const moved = points.filter((p) => p.x !== center.x || p.z !== center.z);
+      assert.ok(moved.length >= 6, map + ' spread only ' + moved.length);
+      for (const [i, p] of moved.entries())
+        for (const q of moved.slice(i + 1)) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > 0.7);
+      // Nothing holds a piece up here, so it keeps to the landing point.
+      const raised = { ...center, y: center.y + 4 };
+      assert.deepEqual(spread(a, raised, 3), raised);
+    } finally {
+      game.dispose();
+    }
   }
 });
 

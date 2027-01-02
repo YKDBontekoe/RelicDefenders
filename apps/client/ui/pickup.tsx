@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { Player, PrivateState } from '../../../packages/sim/types';
-import { bagSpace, tiers, economy, wouldSalvage } from '../../../packages/progression';
+import { bagSpace, tiers, economy, possibleUpgrade, wouldSalvage } from '../../../packages/progression';
 import { focusDrop, pickupPreview } from '../play/pickups';
+import { stepLoot } from '../play/lootAim';
 import { interactOnce } from '../play/controls';
 import { key, padActive } from '../settings';
 import { me, graphics } from '../store';
@@ -9,22 +10,51 @@ import { send } from '../net';
 import { Head, ItemArt, Button } from './common';
 import { MapPin, MapPinCheck } from 'lucide-preact';
 import {
+  aimedLoot,
   chosenLoot,
-  cycleLoot,
   selectedLoot,
   dropDistance,
   trackedLoot,
   toggleTrack,
   mapItems,
+  reachableItems,
 } from '../play/lootMap';
 
 import { touchUI } from '../play/touchViewport';
 import { EquipmentSummary } from './equipmentSummary';
 
+const listed = 5;
+/** Everything in reach, with the next pickup highlighted. Select a row to compare that item. */
+function ReachList({ entries, choice }: { entries: ReturnType<typeof reachableItems>; choice: string }) {
+  const profile = me();
+  const index = entries.findIndex(({ drop }) => drop.loot.id === choice);
+  const start = Math.max(0, Math.min(index - 2, entries.length - listed));
+  return (
+    <div class="reachList" role="group" aria-label="Items in reach">
+      {entries.slice(start, start + listed).map(({ drop, gear }) => (
+        <button
+          key={drop.loot.id}
+          aria-pressed={drop.loot.id === choice}
+          style={{ '--loot': tiers[gear.tier].color }}
+          onClick={() => (chosenLoot.value = drop.loot.id)}
+        >
+          <i aria-hidden="true">{tiers[gear.tier].icon}</i>
+          <span>{gear.name}</span>
+          {possibleUpgrade(profile, gear) && (
+            <b class="leaf" aria-label="Possible upgrade">
+              ↑
+            </b>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Pickup({ p, info, difficulty }: { p: Player; info: PrivateState; difficulty: number }) {
   const profile = me(),
     active = p.deck[p.active];
-  const choice = selectedLoot(info, chosenLoot.value, trackedLoot.value);
+  const choice = selectedLoot(info, chosenLoot.value, trackedLoot.value, aimedLoot.value);
   const drop = focusDrop(p, info.drops, info.promptKind, choice, graphics.value?.lineOfSight);
   const heroId = active.id,
     weapon = active.weapon;
@@ -33,13 +63,18 @@ export function Pickup({ p, info, difficulty }: { p: Player; info: PrivateState;
     [profile, heroId, weapon, drop, difficulty],
   );
   const full = useMemo(() => bagSpace(profile) <= 0, [profile]);
+  const { drops, pickupIds } = info;
+  const entries = useMemo(
+    () => reachableItems(profile, { drops, pickupIds }, difficulty),
+    [profile, drops, pickupIds, difficulty],
+  );
   const [detail, expand] = useState(false);
   if (!view || !drop) return null;
   const { gear } = view,
     tier = tiers[gear.tier],
     mobile = touchUI.value;
   const ready = info.promptKind === 'loot' && !!choice;
-  const ids = info.pickupIds ?? [];
+  const ids = entries.map((entry) => entry.drop.loot.id);
   const salvaged = wouldSalvage(profile, gear, info.protectedId);
   return (
     <aside
@@ -47,6 +82,7 @@ export function Pickup({ p, info, difficulty }: { p: Player; info: PrivateState;
       style={{ '--loot': tier.color }}
       aria-label="Loot comparison"
     >
+      {ready && ids.length > 1 && (!mobile || detail) && <ReachList entries={entries} choice={choice} />}
       <EquipmentSummary view={view} profile={profile} />
       {ready && (salvaged || full) && (
         <strong class="honey bagNotice">
@@ -76,7 +112,7 @@ export function Pickup({ p, info, difficulty }: { p: Player; info: PrivateState;
           </button>
         )}
         {ready && ids.length > 1 && (
-          <button data-touch="cycleLoot" aria-label="Next drop" onClick={() => cycleLoot(info)}>
+          <button data-touch="cycleLoot" aria-label="Next drop" onClick={() => stepLoot()}>
             {!padActive.value && !mobile && <kbd>{key('cycleLoot')}</kbd>}Next {ids.indexOf(choice) + 1}/
             {ids.length}
           </button>

@@ -66,7 +66,7 @@ const teal = '#69fff5',
 export function ratedDrops(s: Snapshot) {
   const info = pocket.peek();
   if (!info?.drops.length) return [];
-  return visibleGear(me(), info.drops, s.config.difficulty, selectedLoot(info));
+  return visibleGear(me(), info.drops, s.config.difficulty, selectedLoot(info), info.pickupIds);
 }
 type RatedDrops = ReturnType<typeof ratedDrops>;
 const labels = document.createElement('canvas');
@@ -789,6 +789,9 @@ function drawDrops(
     } else if (d.targeted) {
       lootDiamond(a.x, a.y, unit * 5, tier.color, true);
       space.reserve(a.x, a.y, 30 * unit, 30 * unit);
+      // Touch screens already show the name on a bar close to the item.
+      if (d !== tracked && !touchUI.peek())
+        plate({ title: d.name, color: tier.color, size: 14 * unit, rank: 1 }, a.x, a.y - 27 * unit);
     } else if (d !== tracked && a.depth < (d.rarity >= 4 ? 30 : 14) && remaining > 0) {
       if (d.rarity < 3 && d.count < 2) return;
       const size = Math.max(11.5, clamp(15.4 - a.depth * 0.13, 12, 14.5) * unit);
