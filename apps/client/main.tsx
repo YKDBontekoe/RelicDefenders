@@ -18,6 +18,7 @@ import { opening, setupOpening } from './play/opening';
 import { setupSignatures } from './play/signatures';
 import { ScreenBoundary } from './recovery';
 import { toast, go } from './store';
+import { setupTransitions } from './transitions';
 import { leave, onMissionChange } from './net';
 import { stats, frame, preparing } from './frames';
 import { boot, enter } from './boot';
@@ -151,6 +152,7 @@ setupLevelUps();
 setupOpening();
 setupSignatures();
 setupControls();
+setupTransitions();
 setupSoloPause();
 onMissionChange({
   run: () => {

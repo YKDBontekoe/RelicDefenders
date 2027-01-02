@@ -1,7 +1,8 @@
 import { signal } from '@preact/signals';
 import type { RunChoice } from '../../packages/contracts';
 import { campaignAccess, nextCampaign } from '../../packages/progression';
-import { listening } from './settings';
+import { listening, settings } from './settings';
+import { passScreen, type Passage } from './transitions';
 import {
   type Screen,
   page,
@@ -33,9 +34,23 @@ export function openSettings(category: SettingsCategory) {
   settingsCategory.value = category;
   go('settings');
 }
-export function go(next: Screen, reset = false) {
+/** The hero's build screens sit side by side. */
+const builds: Screen[] = ['inventory', 'skills', 'pets', 'runes', 'forge'];
+function passage(prev: Screen, next: Screen, returning: boolean): Passage {
+  if (snap.peek() || (builds.includes(prev) && builds.includes(next))) return 'level';
+  return returning || next === 'login' || (next === 'camp' && prev !== 'login') ? 'back' : 'deeper';
+}
+/** Arriving on a battlefield has its own presentation, so only a return to the same run fades. */
+type Move = 'forward' | 'return' | 'arrive';
+export function go(next: Screen, reset = false, move: Move = 'forward') {
   if (next !== 'play') document.exitPointerLock?.();
   const prev = page.peek();
+  // The sticks must answer a thumb the moment the battle returns, so touch skips that fade too.
+  const atOnce =
+    next === 'play' &&
+    (move === 'arrive' || !snap.peek() || document.documentElement.dataset.touchUi !== undefined);
+  if (next !== prev && !atOnce && !settings.peek().reducedMotion)
+    passScreen(passage(prev, next, move === 'return'));
   const open = dialog.peek();
   if (open && 'notesSince' in open && next !== prev) dialog.value = undefined;
   if (prev === 'inventory' && next !== 'inventory') storageFilter.value = undefined;
@@ -99,7 +114,11 @@ export function back() {
     return;
   }
   const prior = historyStack.pop();
-  go(prior || (snap.peek() ? 'play' : profile.peek()?.heroes.length ? 'camp' : 'login'), trueIfOrphan(prior));
+  go(
+    prior || (snap.peek() ? 'play' : profile.peek()?.heroes.length ? 'camp' : 'login'),
+    trueIfOrphan(prior),
+    'return',
+  );
   if (prior) historyStack.pop();
 }
 function trueIfOrphan(p?: Screen) {
