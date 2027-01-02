@@ -516,6 +516,10 @@ void test(
       }
       await screenshot(p, 'style-locked');
       await store.settle(a.id, 'eternal', reward(await check(), { bosses: [0, 1], loot: [] }));
+      // The unlock arrives with the game's ordinary refresh, up to 12 seconds apart on this screen.
+      await aura
+        .locator('option:enabled', { hasText: 'Ember' })
+        .waitFor({ state: 'attached', timeout: 15_000 });
       await aura.selectOption({ label: 'Ember' });
       await trail.selectOption({ label: 'Grove' });
       await screenshot(p, 'style-unlocked');

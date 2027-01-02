@@ -20,9 +20,10 @@ import { checkJourney } from './hud/journey';
 import { checkAbilities } from './hud/abilities';
 import { checkTechniques } from './hud/techniques';
 import { checkLevelUps } from './hud/levelUps';
+import { checkLoot } from './hud/loot';
 import { checkPowers } from './hud/powers';
 import { checkPickers } from './hud/pickers';
-import { hudControls } from './hud/controls';
+import { hudControls, type HudControls } from './hud/controls';
 import { checkEquipment } from './hud/equipment';
 import { chromeOptions, configureDebugGraphics } from './browser.chrome';
 import { merchantHud, raidHud } from './hud/fixture';
@@ -446,6 +447,7 @@ try {
       '--levels': checkLevelUps,
       '--powers': checkPowers,
       '--pickers': checkPickers,
+      '--loot': (controls: HudControls) => checkLoot(controls, out),
     }).filter(([flag]) => process.argv.includes(flag));
     if (checks.length) {
       const controls = await hudControls(p, out, mobile);
