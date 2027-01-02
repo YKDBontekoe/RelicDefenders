@@ -79,6 +79,13 @@ function playLayer() {
   }
   return 'play';
 }
+function enterLayer(fresh: boolean, layer: typeof padLayer) {
+  if (fresh) release();
+  else reset();
+  resetNavigation();
+  clearStroke();
+  padLayer = layer;
+}
 export function gamepadFrame(dt: number) {
   const prior = padActive.peek();
   const pad = readPad();
@@ -92,13 +99,7 @@ export function gamepadFrame(dt: number) {
   const layer = controllerLayer();
   const pauseShortcut = pad.held[8] && pad.held[9] && (pad.pressed.includes(8) || pad.pressed.includes(9));
   gateHeld(pad, pad.fresh || layer !== padLayer);
-  if (pad.fresh || layer !== padLayer) {
-    if (pad.fresh) release();
-    else reset();
-    resetNavigation();
-    clearStroke();
-    padLayer = layer;
-  }
+  if (pad.fresh || layer !== padLayer) enterLayer(pad.fresh, layer);
   if (layer === 'busy') return;
   const { pressed, released } = pad;
   for (const i of released) {
